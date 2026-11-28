@@ -426,13 +426,17 @@ describe('Audit log', () => {
       }
     });
 
-    it('R-OPS-055 the log of one download lists every item as an event, oldest first, names the download as a filter and offers no export', async () => {
+    it('R-OPS-055 the log of one download lists every item as an event, oldest first, names the download as a filter and exports that row', async () => {
       const { root } = await open({ group: '0193b4a0-0000-7000-8000-000000000000' }, world);
       const rows = [...root.querySelectorAll('table.data > tbody > tr:not(.expansion)')];
       expect(rows).toHaveLength(13);
       expect(rows[0]!.querySelector('td.target')?.textContent).toContain('acme/app/_tags/1.4.0');
       expect(chipTexts(root)).toEqual(['Events of: acme/app 1.4.0']);
-      expect(root.querySelectorAll('a[download]')).toHaveLength(0);
+      const links = [...root.querySelectorAll<HTMLAnchorElement>('a[download]')].map((a) => a.getAttribute('href'));
+      expect(links).toEqual([
+        '/api/v1/audit/events/export?row=0193b4a0-0000-7000-8000-000000000000&format=csv',
+        '/api/v1/audit/events/export?row=0193b4a0-0000-7000-8000-000000000000&format=jsonl',
+      ]);
       expect(root.querySelector('caption')?.textContent).toContain('The events of one row');
       await expectAccessible(root);
     });

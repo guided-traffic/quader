@@ -392,6 +392,21 @@ func TestR_OPS_056_APushAndADeleteAreOneRowInEveryFormat(t *testing.T) {
 			if a.Status != http.StatusOK || len(a.JSON(t)["items"].([]any)) != int(g["items"].(float64)) {
 				t.Errorf("the push's events: %d %s, want %v", a.Status, a.Body, g["items"])
 			}
+			// The export of the row streams the same events, one line each, and records audit.exported naming the row (R-OPS-017).
+			exp := w.st.Do(w.api, "GET", "/api/v1/audit/events/export?row="+id, w.admin, nil)
+			if exp.Status != http.StatusOK || strings.Count(string(exp.Body), "\n") != int(g["items"].(float64)) {
+				t.Errorf("the row's export: %d, %d lines, want %v", exp.Status, strings.Count(string(exp.Body), "\n"), g["items"])
+			}
+			exported := w.st.Do(w.api, "GET", "/api/v1/audit/events?limit=1&action=audit.exported", w.admin, nil).JSON(t)["items"].([]any)
+			if len(exported) != 1 || exported[0].(map[string]any)["details"].(map[string]any)["row"] != id {
+				t.Errorf("audit.exported of the row's export: %v", exported)
+			}
+			if bad := w.st.Do(w.api, "GET", "/api/v1/audit/events/export?row="+id+"&from=2026-01-01T00:00:00Z", w.admin, nil); bad.Status != http.StatusBadRequest {
+				t.Errorf("a row with a range: %d, want 400", bad.Status)
+			}
+			if gone := w.st.Do(w.api, "GET", "/api/v1/audit/events/export?row=01933b2a-7c41-7d1e-9a52-3f0e4b8c2d11", w.admin, nil); gone.Status != http.StatusNotFound {
+				t.Errorf("a row that does not exist: %d, want 404", gone.Status)
+			}
 			for _, p := range []string{"/api/v1/audit/rows" + q, "/api/v1/audit/rows/" + id + "/events", "/api/v1/audit/events" + q} {
 				if a := w.st.Do(w.api, "GET", p, w.read, nil); a.Status != http.StatusForbidden {
 					t.Errorf("a reader of the repository without audit:read on %s: %d", p, a.Status)

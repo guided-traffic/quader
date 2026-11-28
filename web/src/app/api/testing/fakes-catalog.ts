@@ -1403,6 +1403,10 @@ export class FakeAuditApi extends AuditApi {
   ): string {
     return `/api/v1/audit/events/export?from=${encodeURIComponent(filters.from)}&to=${encodeURIComponent(filters.to)}&format=${format}`;
   }
+
+  override rowExportUrl(id: string, format: ExportFormat): string {
+    return `/api/v1/audit/events/export?row=${encodeURIComponent(id)}&format=${format}`;
+  }
 }
 
 export function sampleJob(over: Partial<Job> = {}): Job {

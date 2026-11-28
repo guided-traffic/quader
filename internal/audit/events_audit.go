@@ -18,9 +18,11 @@ func init() {
     "from": {"type": "string", "format": "date-time"},
     "to": {"type": "string", "format": "date-time"},
     "filters": {"type": "object", "additionalProperties": {"type": "string"}},
-    "format": {"type": "string", "enum": ["jsonl", "csv"]}
+    "format": {"type": "string", "enum": ["jsonl", "csv"]},
+    "row": {"type": "string"}
   },
-  "required": ["from", "to", "format"]
+  "required": ["format"],
+  "oneOf": [{"required": ["from", "to"]}, {"required": ["row"]}]
 }`,
 	})
 }

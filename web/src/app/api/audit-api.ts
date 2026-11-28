@@ -64,6 +64,8 @@ export abstract class AuditApi {
     filters: AuditFilters & { readonly from: string; readonly to: string },
     format: ExportFormat,
   ): string;
+  /** The URL of the export of the events of the row whose first event is `id`, without a range (R-OPS-055). */
+  abstract rowExportUrl(id: string, format: ExportFormat): string;
 }
 
 @Injectable()
@@ -99,5 +101,9 @@ export class HttpAuditApi extends AuditApi {
       if (value) query.set(name, value);
     }
     return `/api/v1/audit/events/export?${query.toString()}`;
+  }
+
+  rowExportUrl(id: string, format: ExportFormat): string {
+    return `/api/v1/audit/events/export?${new URLSearchParams({ row: id, format }).toString()}`;
   }
 }

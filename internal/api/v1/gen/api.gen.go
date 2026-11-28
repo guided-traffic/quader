@@ -23243,10 +23243,13 @@ type ListAuditEventsParams struct {
 
 // ExportAuditEventsParams defines parameters for ExportAuditEvents.
 type ExportAuditEventsParams struct {
-	// From Start of the range, inclusive (RFC 3339). Required; a missing value answers `400 invalid_audit_range`.
+	// Row The ID of the first event of one row of several events, such as one download (R-OPS-055). Excludes the range and the filters.
+	Row *string `form:"row,omitempty" json:"row,omitempty"`
+
+	// From Start of the range, inclusive (RFC 3339). Required without `row`; a missing value answers `400 invalid_audit_range`.
 	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
 
-	// To End of the range, exclusive (RFC 3339). Required; a missing value answers `400 invalid_audit_range`.
+	// To End of the range, exclusive (RFC 3339). Required without `row`; a missing value answers `400 invalid_audit_range`.
 	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
 
 	// Action An event name, or a prefix ending in `.*` such as `authz.*`.
@@ -28642,6 +28645,19 @@ func (siw *ServerInterfaceWrapper) ExportAuditEvents(w http.ResponseWriter, r *h
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ExportAuditEventsParams
+
+	// ------------- Optional query parameter "row" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "row", r.URL.Query(), &params.Row, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "row"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "row", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "from" -------------
 

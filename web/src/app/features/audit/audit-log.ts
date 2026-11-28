@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Router, RouterLink } from '@angular/router';
-import { AUDIT_CATEGORIES, AuditApi, AuditEvent, AuditFilters, AuditGroup, AuditRow } from '../../api/audit-api';
+import { AUDIT_CATEGORIES, AuditApi, AuditEvent, AuditFilters, AuditGroup, AuditRow, ExportFormat } from '../../api/audit-api';
 import { PageFetcher } from '../../api/pagination';
 import { filesCommands } from '../../core/project-links';
 import { CopyButton } from '../../shared/copy-button';
@@ -242,8 +242,14 @@ export class AuditLog {
     if (!name) return this.group() ?? '';
     return typeof d['version'] === 'string' ? `${name} ${d['version']}` : name;
   });
-  protected readonly csvUrl = computed(() => this.api.exportUrl(this.filters(), 'csv'));
-  protected readonly jsonlUrl = computed(() => this.api.exportUrl(this.filters(), 'jsonl'));
+  /** The exports of the filter, or of the one row whose events the list shows (R-OPS-055). */
+  protected readonly csvUrl = computed(() => this.exportUrl('csv'));
+  protected readonly jsonlUrl = computed(() => this.exportUrl('jsonl'));
+
+  private exportUrl(format: ExportFormat): string {
+    const group = this.group();
+    return group ? this.api.rowExportUrl(group, format) : this.api.exportUrl(this.filters(), format);
+  }
 
   protected readonly selected = resource({
     params: () => this.event() ?? null,

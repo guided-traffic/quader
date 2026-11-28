@@ -5676,7 +5676,7 @@ Priority: **MVP** · Covers: OPS-023
   [Q-UI-1397](#q-ui-1397--the-log-of-one-download-lists-its-events-oldest-first-and-offers-no-export),
   [Q-UI-1493](#q-ui-1493--the-log-of-one-rows-events-is-group-and-its-chip-events-of)) lists every event of it from
   `GET /api/v1/audit/rows/{id}/events`, oldest first, one row each, with **Load more**; the head names it as the chip **Events of**,
-  whose removal returns to the log; it offers no export, which takes the log's filters.
+  whose removal returns to the log; its **Export CSV** and **Export JSON Lines** export that row's events (`row`, R-OPS-017).
 - **The German words** ([Q-UI-1490](#q-ui-1490--the-audit-log-holds-its-german-actions-by-the-acts-word-and-a-shorter-word-where-it-reads-right),
   [Q-UI-1494](#q-ui-1494--german-counts-a-rows-items-as-einträge-and-a-days-volume-as-gbtag)): the acts' words fit the action's 7.5 rem in
   both languages; "File downloaded" is "Heruntergeladen", "File deployed" "Bereitgestellt", the act "Data keys handed" "Datenschlüssel"; a row's items are "Einträge".
@@ -5697,7 +5697,7 @@ Acceptance criteria:
   items", their bytes and "for 12 s"; an anonymous pull of the same image is a row of its own named by its first item's digest; an event
   before the unit has no chevron; the opened row lists ten items, its first item's path links the file and its digest's title is the
   whole digest, an item's time opens its event, **All 13 items** links the download's log; a fourteenth item read every 30 s grows the
-  row, which stays open; the log of one download lists its 13 events with the chip and no export.
+  row, which stays open; the log of one download lists its 13 events with the chip and exports that row.
 - Unit (`web`, [audit-log.spec.ts](../../web/src/app/features/audit/audit-log.spec.ts), the describe "R-OPS-056 a push, a publish and a
   delete are one row", milliseconds): a push of two layers, its tag and its version is one row **Pushed** named `acme/app 1.4.0` with
   "4 items" and the bytes of its three files, its writes a row **Writes allowed** beside it, an npm package's delete of three versions one
@@ -30943,7 +30943,8 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 | (b) A page of its own | A screen for a download | — | A second frame for the same events |
 
 **Choice:** (a). **Rationale:** the download's events are audit events; they read in the log's frame, in the order they were served
-(Q-OPS-443). An export would take the log's filters, not the download, so it is not offered here.
+(Q-OPS-443). An export would take the log's filters, not the download, so it is not offered here. Revisited on 2026-11-28: the export
+takes the row (`row`, R-OPS-017), and the log of one row offers both exports of that row.
 
 **Applied in the spec:** R-UI-037.
 

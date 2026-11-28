@@ -13,14 +13,10 @@
     />
     <span i18n="@@audit.utc">Show times in UTC</span>
   </label>
-  <!-- The export holds one line per event, a row's items each a line of its own (R-OPS-054); it takes the log's filters, so the list
-       of one row's events has none (R-OPS-055). -->
-  @if (!group()) {
-    <a headEnd class="btn btn-default" [href]="csvUrl()" download i18n="@@audit.export.csv">Export CSV</a>
-  }
-  @if (!group()) {
-    <a headEnd class="btn btn-default" [href]="jsonlUrl()" download i18n="@@audit.export.jsonl">Export JSON Lines</a>
-  }
+  <!-- The export holds one line per event, a row's items each a line of its own (R-OPS-054): the log's filters, or on the list of one
+       row's events that row's events (R-OPS-055). -->
+  <a headEnd class="btn btn-default" [href]="csvUrl()" download i18n="@@audit.export.csv">Export CSV</a>
+  <a headEnd class="btn btn-default" [href]="jsonlUrl()" download i18n="@@audit.export.jsonl">Export JSON Lines</a>
 </quader-list-head>
 
 @if (list.error(); as f) {

@@ -408,7 +408,9 @@ export interface paths {
          *     transaction while the client reads, so a cut export is resumed on any replica with an inclusive
          *     `from` set to the `occurredAt` of the last complete line, dropping the IDs already received.
          *     The event `audit.exported` is written before the first byte; if it cannot be written nothing is
-         *     streamed.
+         *     streamed. With `row` the export streams the events of one row of several events (R-OPS-055), as
+         *     `GET /api/v1/audit/rows/{id}/events` lists them, without a range: only `format` may stand beside it, and a
+         *     row that does not exist answers `404` before the event is written.
          */
         get: operations["exportAuditEvents"];
         put?: never;
@@ -22099,9 +22101,11 @@ export interface operations {
     exportAuditEvents: {
         parameters: {
             query?: {
-                /** @description Start of the range, inclusive (RFC 3339). Required; a missing value answers `400 invalid_audit_range`. */
+                /** @description The ID of the first event of one row of several events, such as one download (R-OPS-055). Excludes the range and the filters. */
+                row?: string;
+                /** @description Start of the range, inclusive (RFC 3339). Required without `row`; a missing value answers `400 invalid_audit_range`. */
                 from?: string;
-                /** @description End of the range, exclusive (RFC 3339). Required; a missing value answers `400 invalid_audit_range`. */
+                /** @description End of the range, exclusive (RFC 3339). Required without `row`; a missing value answers `400 invalid_audit_range`. */
                 to?: string;
                 /** @description An event name, or a prefix ending in `.*` such as `authz.*`. */
                 action?: string;
@@ -22146,6 +22150,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];

@@ -2605,7 +2605,7 @@ API (requires `audit:read`, the capability of R-AUTHZ-010; a system administrato
 |---|---|---|
 | `GET /api/v1/audit/events` | `from`, `to` (default: the last 24 h), `action` (exact, or a prefix ending in `.*`), `category`, `outcome` (`success`, `failure`, `denied`, `warning`), `actor` (a UUID is a principal's ID, anything else an actor's name; Q-OPS-452), `project`, `repository` (qualified name `<projectKey>/<repoKey>`), `resourceType`, `resourceId`, `traceId`, `limit` (≤ 1000, default 100), `cursor` | `200 {"items":[…],"nextCursor":"…"}`, newest first |
 | `GET /api/v1/audit/events/{id}` | — | `200` one event; `404` |
-| `GET /api/v1/audit/events/export` | `from`, `to` (both required, range ≤ 400 days), the same filters, `format=jsonl` (default) or `csv` | `200` streamed as [JSON Lines](https://jsonlines.org/) (`application/x-ndjson`) or CSV, oldest first, one line per event (a download one line per item, R-OPS-054); `400` for a missing or oversized range |
+| `GET /api/v1/audit/events/export` | `from`, `to` (both required, range ≤ 400 days), the same filters, `format=jsonl` (default) or `csv`; or `row` (the first event of one row of several events, R-OPS-055) with `format` alone | `200` streamed as [JSON Lines](https://jsonlines.org/) (`application/x-ndjson`) or CSV, oldest first, one line per event (a download one line per item, R-OPS-054); with `row` every event of that row; `400` for a missing or oversized range or a filter beside `row`; `404` for a row that does not exist |
 | `GET /api/v1/audit/rows` | the filters, `limit` and `cursor` of the query | `200 {"items":[{"event":…,"group":…}],"nextCursor":"…"}`, the rows of the screen: one act of several items (a download, a push or a publish, a delete) is one row (R-OPS-055, R-OPS-056) |
 | `GET /api/v1/audit/rows/{id}/events` | `limit`, `cursor` | `200` the events of the row whose first event is `id`, oldest first (R-OPS-055, R-OPS-056); `404` |
 
@@ -2627,7 +2627,7 @@ API (requires `audit:read`, the capability of R-AUTHZ-010; a system administrato
 }
 ```
 
-- **Exports are audited.** Every export writes `audit.exported`.
+- **Exports are audited.** Every export writes `audit.exported` with its range and filters, or its `row`.
 - **Long exports and drains** follow [api-and-ui.md](api-and-ui.md) R-API-017 and the streamed
   downloads of R-API-051. The export is ordered by `(occurred_at, id)`, which the primary key of
   `audit_event` already indexes, and read in keyset batches. Each batch is one short query on a
@@ -7846,8 +7846,8 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 | (b) A filter `download=` on `GET /api/v1/audit/events`, newest first | One operation | One order | Newest first needs the download's end before its first page: the whole walk for every page |
 | (c) The log filtered by the row's range, repository and actor | No new operation | — | Another download of the same caller in the same minutes, of another unit, would stand among the items; an anonymous caller has no actor to filter by |
 
-**Choice:** (a). **Rationale:** a download reads in the order its items were served. The export takes the log's filters, not a download:
-the list of a download's events offers no export (H-2268).
+**Choice:** (a). **Rationale:** a download reads in the order its items were served. The export walks the same row with `row`
+(R-OPS-017), so the list of a download's events offers its export.
 
 **Applied in the spec:** R-OPS-055; [api-and-ui.md](api-and-ui.md) R-UI-037.
 
@@ -8220,13 +8220,6 @@ index by its digest; the row names the image and the index's digest, not the tag
 inside a pull, a pull split by H-2266, a manifest's event lost because the audit buffer was full) names that blob's digest as if it had
 been asked for. The items and their paths say which is which. What would close it: an event of the `HEAD` of a tag, which R-OPS-015 does
 not record as a download.
-
-### H-2268 · The export has no filter for one download
-
-Component: the export (R-OPS-017) and the list of one download's events (Q-OPS-443). Subject: an auditor who wants one download's events
-as a file. Live: the list of a download's events offers no export, and the export takes the log's filters only; the events of one download
-are exported with a range and the actor's filter, among the caller's other events of that range. What would close it: a `download` filter
-on the export, walking the download as its list does.
 
 ### H-2269 · With every allowed read recorded, a pull is one row per request
 

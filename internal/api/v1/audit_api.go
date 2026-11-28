@@ -247,6 +247,10 @@ func (s *Server) ExportAuditEvents(w http.ResponseWriter, r *http.Request, _ gen
 		httpserver.Problem(w, r, err)
 		return
 	}
+	if r.URL.Query().Has("row") {
+		s.exportRow(w, r, store)
+		return
+	}
 	names := append([]string{"from", "to", "format"}, auditFilters()...)
 	if err := onlyParams(r.URL.Query(), names); err != nil {
 		httpserver.Problem(w, r, err)
@@ -270,11 +274,58 @@ func (s *Server) ExportAuditEvents(w http.ResponseWriter, r *http.Request, _ gen
 		httpserver.Problem(w, r, err)
 		return
 	}
-	if err := s.recordExport(r, filter, params, format); err != nil {
+	details := map[string]any{
+		"from": filter.From.UTC().Format(time.RFC3339Nano), "to": filter.To.UTC().Format(time.RFC3339Nano),
+		"filters": usedFilters(params), "format": format,
+	}
+	if err := s.recordExport(r, details); err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "audit.export"))
 		return
 	}
+	streamExport(w, r, format, "audit-"+filter.From.UTC().Format("20060102T150405Z"), func(after *audit.Cursor) ([]audit.Entry, *audit.Cursor, error) {
+		res, err := store.Query(r.Context(), filter, audit.Page{Limit: exportBatch, After: after, Oldest: true})
+		return res.Items, res.Next, err
+	})
+}
 
+// exportRow is the export of one row of several events (R-OPS-017, R-OPS-055): row names the row's first event, and every event its
+// list reads (GET /api/v1/audit/rows/{id}/events) is streamed oldest first, without a range or another filter. A row that does not
+// exist answers 404 before audit.exported is written.
+func (s *Server) exportRow(w http.ResponseWriter, r *http.Request, store *audit.Store) {
+	names := []string{"row", "format"}
+	err := onlyParams(r.URL.Query(), names)
+	var params map[string]string
+	if err == nil {
+		params, err = onceEach(r.URL.Query(), names...)
+	}
+	format := "jsonl"
+	if err == nil && params["format"] != "" {
+		if format = params["format"]; format != "jsonl" && format != "csv" {
+			err = errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"format\" must be jsonl or csv.")
+		}
+	}
+	row := strings.ToLower(params["row"])
+	if err == nil {
+		// The row exists: its first page is read before the export is recorded.
+		_, err = store.GroupItems(r.Context(), row, audit.Page{Limit: 1})
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	if err := s.recordExport(r, map[string]any{"row": row, "format": format}); err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "audit.export"))
+		return
+	}
+	streamExport(w, r, format, "audit-row-"+row, func(after *audit.Cursor) ([]audit.Entry, *audit.Cursor, error) {
+		res, err := store.GroupItems(r.Context(), row, audit.Page{Limit: exportBatch, After: after})
+		return res.Items, res.Next, err
+	})
+}
+
+// streamExport writes the export's response: the headers, then batch after batch in the format, flushed after each. A batch that
+// fails after the first byte cuts the response, so a client never takes a cut export for a whole one.
+func streamExport(w http.ResponseWriter, r *http.Request, format, name string, batch func(after *audit.Cursor) ([]audit.Entry, *audit.Cursor, error)) {
 	var enc exportEncoder = jsonlEncoder{}
 	ctype := "application/x-ndjson"
 	if format == "csv" {
@@ -282,14 +333,13 @@ func (s *Server) ExportAuditEvents(w http.ResponseWriter, r *http.Request, _ gen
 	}
 	w.Header().Set("Content-Type", ctype+"; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="audit-%s.%s"`,
-		filter.From.UTC().Format("20060102T150405Z"), format))
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.%s"`, name, format))
 	w.WriteHeader(http.StatusOK)
 	rc := http.NewResponseController(w)
 	var buf bytes.Buffer
 	var after *audit.Cursor
 	for first := true; ; first = false {
-		res, err := store.Query(r.Context(), filter, audit.Page{Limit: exportBatch, After: after, Oldest: true})
+		items, next, err := batch(after)
 		if err != nil {
 			httpserver.Logger(r.Context()).Error("audit export: a batch failed, the export is cut", "error", err)
 			panic(http.ErrAbortHandler)
@@ -298,7 +348,7 @@ func (s *Server) ExportAuditEvents(w http.ResponseWriter, r *http.Request, _ gen
 		if first {
 			enc.header(&buf)
 		}
-		for _, e := range res.Items {
+		for _, e := range items {
 			if err := enc.event(&buf, toAuditEvent(e)); err != nil {
 				httpserver.Logger(r.Context()).Error("audit export: an event could not be encoded, the export is cut", "error", err)
 				panic(http.ErrAbortHandler)
@@ -310,10 +360,10 @@ func (s *Server) ExportAuditEvents(w http.ResponseWriter, r *http.Request, _ gen
 			}
 			_ = rc.Flush()
 		}
-		if res.Next == nil {
+		if next == nil {
 			return
 		}
-		after = res.Next
+		after = next
 	}
 }
 
@@ -332,19 +382,21 @@ func onlyParams(vals url.Values, allowed []string) error {
 	return nil
 }
 
-// recordExport writes audit.exported in a transaction of its own and returns
-// when it committed.
-func (s *Server) recordExport(r *http.Request, f audit.Filter, params map[string]string, format string) error {
+// usedFilters are the filters of the log an export names.
+func usedFilters(params map[string]string) map[string]string {
 	filters := map[string]string{}
 	for _, n := range auditFilters() {
 		if v := params[n]; v != "" {
 			filters[n] = v
 		}
 	}
-	details, err := json.Marshal(map[string]any{
-		"from": f.From.UTC().Format(time.RFC3339Nano), "to": f.To.UTC().Format(time.RFC3339Nano),
-		"filters": filters, "format": format,
-	})
+	return filters
+}
+
+// recordExport writes audit.exported with the export's details (its range and filters, or the row) in a transaction of its own and
+// returns when it committed.
+func (s *Server) recordExport(r *http.Request, d map[string]any) error {
+	details, err := json.Marshal(d)
 	if err != nil {
 		return err
 	}
