@@ -188,7 +188,7 @@
     </unit>
     <unit id="shell.menu.language">
       <notes>
-        <note category="location">src/app/app.html:103,104</note>
+        <note category="location">src/app/app.html:110,111</note>
       </notes>
       <segment>
         <source>Language</source>
@@ -197,7 +197,7 @@
     </unit>
     <unit id="shell.menu.sign-out">
       <notes>
-        <note category="location">src/app/app.html:108,111</note>
+        <note category="location">src/app/app.html:115,118</note>
       </notes>
       <segment>
         <source> Sign out </source>
@@ -206,7 +206,7 @@
     </unit>
     <unit id="shell.close-nav">
       <notes>
-        <note category="location">src/app/app.html:148,151</note>
+        <note category="location">src/app/app.html:155,158</note>
       </notes>
       <segment>
         <source>Close navigation</source>
@@ -215,7 +215,7 @@
     </unit>
     <unit id="shell.nav">
       <notes>
-        <note category="location">src/app/app.html:164,165</note>
+        <note category="location">src/app/app.html:171,172</note>
       </notes>
       <segment>
         <source>Main navigation</source>
@@ -224,7 +224,7 @@
     </unit>
     <unit id="nav.recent">
       <notes>
-        <note category="location">src/app/app.html:239,240</note>
+        <note category="location">src/app/app.html:246,247</note>
       </notes>
       <segment>
         <source>Recently opened</source>
@@ -233,7 +233,7 @@
     </unit>
     <unit id="shell.collapse">
       <notes>
-        <note category="location">src/app/app.html:270,272</note>
+        <note category="location">src/app/app.html:277,279</note>
       </notes>
       <segment>
         <source>Collapse sidebar</source>
@@ -242,7 +242,7 @@
     </unit>
     <unit id="shell.breadcrumbs">
       <notes>
-        <note category="location">src/app/app.html:281,283</note>
+        <note category="location">src/app/app.html:288,290</note>
       </notes>
       <segment>
         <source>Breadcrumb</source>
@@ -251,7 +251,7 @@
     </unit>
     <unit id="shell.loading">
       <notes>
-        <note category="location">src/app/app.html:303,305</note>
+        <note category="location">src/app/app.html:310,312</note>
       </notes>
       <segment>
         <source>Loading Quader.</source>
