@@ -103,10 +103,11 @@ const signatureFetchQueue = `-- name: SignatureFetchQueue :many
 
 INSERT INTO signature_fetches AS f (repo_id, target, format, subject_sha256, queued_at)
 VALUES ($1::bigint, $2::text, $3::text, NULLIF($4::bytea, ''::bytea), now())
-ON CONFLICT (repo_id, target) DO UPDATE SET queued_at = now(), subject_sha256 = COALESCE(EXCLUDED.subject_sha256, f.subject_sha256)
+ON CONFLICT (repo_id, target) DO UPDATE SET queued_at = now(), subject_sha256 = COALESCE(EXCLUDED.subject_sha256, f.subject_sha256),
+       fetched_at = CASE WHEN $5::boolean THEN NULL ELSE f.fetched_at END
  WHERE (f.queued_at IS NULL OR f.queued_at < now() - interval '1 day')
-   AND (f.fetched_at IS NULL
-        OR ($5::boolean AND f.fetched_at < now() - make_interval(secs => $6::float8)))
+   AND ($5::boolean OR f.fetched_at IS NULL
+        OR ($6::boolean AND f.fetched_at < now() - make_interval(secs => $7::float8)))
 RETURNING f.repo_id
 `
 
@@ -115,21 +116,24 @@ type SignatureFetchQueueParams struct {
 	Target              string
 	Format              string
 	Subject             []byte
+	Again               bool
 	Refresh             bool
 	RefreshAfterSeconds float64
 }
 
 // The statements of the background fetch of a remote's signatures (signatures.md R-SIG-026, R-SIG-067, Q-SIG-33, Q-SIG-106;
 // internal/signatures/fetch).
-// Claims a target for the job signature-fetch: a new target, one never fetched (a failed one included), or, as a refresh, one whose
-// last fetch is older than the refresh period; a target queued less than a day ago is not queued again (a job that never ended frees it
-// after a day). The subject is kept once known. A row comes back when the job is to be queued.
+// Claims a target for the job signature-fetch: a new target, one never fetched (a failed one included), as a refresh one whose last
+// fetch is older than the refresh period, or, again, any target, whose fetch is then forgotten so that the gate waits for the new run
+// (an npm tarball stored anew, R-SIG-026); a target queued less than a day ago is not queued again (a job that never ended frees it after a
+// day). The subject is kept once known. A row comes back when the job is to be queued.
 func (q *Queries) SignatureFetchQueue(ctx context.Context, arg SignatureFetchQueueParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, signatureFetchQueue,
 		arg.RepoID,
 		arg.Target,
 		arg.Format,
 		arg.Subject,
+		arg.Again,
 		arg.Refresh,
 		arg.RefreshAfterSeconds,
 	)

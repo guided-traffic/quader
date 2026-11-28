@@ -28,6 +28,9 @@ type Store interface {
 	// for the remote's keys document, with the zero subject. A target fetched before is fetched again only with refresh. tx nil
 	// runs a transaction of the port's own.
 	EnqueueSignatureFetch(ctx context.Context, tx formats.Tx, repoID int64, target string, subject [32]byte, refresh bool) error
+	// EnqueueSignatureFetchAgain queues the fetch of a version's signatures for a tarball the remote stored, whatever an earlier fetch
+	// says, and forgets that fetch: the tarball may be a fill after an eviction that took the attestations with it (R-SIG-026).
+	EnqueueSignatureFetchAgain(ctx context.Context, tx formats.Tx, repoID int64, target string, subject [32]byte) error
 	// RegistryKeys answers the keys of a local repository (signatures.md R-SIG-050): Quader's own, the same for every local
 	// repository; none while no signing identity is current (R-SIG-045).
 	RegistryKeys(ctx context.Context) ([]rows.RegistryKey, error)

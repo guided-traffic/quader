@@ -82,6 +82,7 @@ func (s *Store) RegistryKeys(ctx context.Context) ([]rows.RegistryKey, error) {
 // implements it.
 type SignatureFetchQueue interface {
 	Enqueue(ctx context.Context, tx meta.Tx, repoID int64, format, target string, subject [32]byte, refresh bool) error
+	EnqueueAgain(ctx context.Context, tx meta.Tx, repoID int64, format, target string, subject [32]byte) error
 }
 
 // EnqueueSignatureFetch queues the background fetch of a remote's signatures (R-SIG-026) through the queue the composition root
@@ -91,6 +92,14 @@ func (s *Store) EnqueueSignatureFetch(ctx context.Context, tx meta.Tx, repoID in
 		return nil
 	}
 	return s.o.Signatures.Enqueue(ctx, tx, repoID, "npm", target, subject, refresh)
+}
+
+// EnqueueSignatureFetchAgain queues the fetch of a version's signatures for a tarball stored anew, whatever the last fetch says (R-SIG-026).
+func (s *Store) EnqueueSignatureFetchAgain(ctx context.Context, tx meta.Tx, repoID int64, target string, subject [32]byte) error {
+	if s.o.Signatures == nil {
+		return nil
+	}
+	return s.o.Signatures.EnqueueAgain(ctx, tx, repoID, "npm", target, subject)
 }
 
 // Store implements the data port of the npm format.

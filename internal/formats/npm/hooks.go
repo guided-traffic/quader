@@ -105,10 +105,11 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return linkCached(ctx, c, info.Package, info.Version)
 	}
 	// The version's attestations are fetched in the background when its entry names dist.attestations (signatures.md R-SIG-026); the
-	// job reads the stored document, so a version without them costs no upstream request.
+	// job reads the stored document, so a version without them costs no upstream request. A tarball stored again after an eviction is
+	// fetched again: the attestations may have gone with it, and the gate must not read the earlier fetch (R-SIG-026).
 	var subject [32]byte
 	copy(subject[:], c.Digests.SHA256)
-	if err := st.EnqueueSignatureFetch(ctx, tx, c.Repo.ID, info.Package+"@"+info.Version, subject, false); err != nil {
+	if err := st.EnqueueSignatureFetchAgain(ctx, tx, c.Repo.ID, info.Package+"@"+info.Version, subject); err != nil {
 		return err
 	}
 	if err := linkCached(ctx, c, info.Package, info.Version); err != nil {

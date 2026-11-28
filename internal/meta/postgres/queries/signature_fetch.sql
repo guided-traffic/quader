@@ -2,14 +2,16 @@
 -- internal/signatures/fetch).
 
 -- name: SignatureFetchQueue :many
--- Claims a target for the job signature-fetch: a new target, one never fetched (a failed one included), or, as a refresh, one whose
--- last fetch is older than the refresh period; a target queued less than a day ago is not queued again (a job that never ended frees it
--- after a day). The subject is kept once known. A row comes back when the job is to be queued.
+-- Claims a target for the job signature-fetch: a new target, one never fetched (a failed one included), as a refresh one whose last
+-- fetch is older than the refresh period, or, again, any target, whose fetch is then forgotten so that the gate waits for the new run
+-- (an npm tarball stored anew, R-SIG-026); a target queued less than a day ago is not queued again (a job that never ended frees it after a
+-- day). The subject is kept once known. A row comes back when the job is to be queued.
 INSERT INTO signature_fetches AS f (repo_id, target, format, subject_sha256, queued_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(target)::text, sqlc.arg(format)::text, NULLIF(sqlc.arg(subject)::bytea, ''::bytea), now())
-ON CONFLICT (repo_id, target) DO UPDATE SET queued_at = now(), subject_sha256 = COALESCE(EXCLUDED.subject_sha256, f.subject_sha256)
+ON CONFLICT (repo_id, target) DO UPDATE SET queued_at = now(), subject_sha256 = COALESCE(EXCLUDED.subject_sha256, f.subject_sha256),
+       fetched_at = CASE WHEN sqlc.arg(again)::boolean THEN NULL ELSE f.fetched_at END
  WHERE (f.queued_at IS NULL OR f.queued_at < now() - interval '1 day')
-   AND (f.fetched_at IS NULL
+   AND (sqlc.arg(again)::boolean OR f.fetched_at IS NULL
         OR (sqlc.arg(refresh)::boolean AND f.fetched_at < now() - make_interval(secs => sqlc.arg(refresh_after_seconds)::float8)))
 RETURNING f.repo_id;
 

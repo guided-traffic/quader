@@ -86,6 +86,17 @@ func NewQueue(o Options) *Queue {
 // the digest of the item whose signatures the target fetches (the gate of stage 3 finds the row by it, R-SIG-067); the zero digest is
 // a target of no item (npm's keys).
 func (qu *Queue) Enqueue(ctx context.Context, tx meta.Tx, repoID int64, format, target string, subject [32]byte, refresh bool) error {
+	return qu.enqueue(ctx, tx, repoID, format, target, subject, refresh, false)
+}
+
+// EnqueueAgain queues the job of a target whatever its last fetch says, and forgets that fetch, so that the gate waits for the new run:
+// the item it fetches for was stored anew (an npm tarball filled again after an eviction, R-SIG-026). A target that is queued already is not
+// queued again.
+func (qu *Queue) EnqueueAgain(ctx context.Context, tx meta.Tx, repoID int64, format, target string, subject [32]byte) error {
+	return qu.enqueue(ctx, tx, repoID, format, target, subject, false, true)
+}
+
+func (qu *Queue) enqueue(ctx context.Context, tx meta.Tx, repoID int64, format, target string, subject [32]byte, refresh, again bool) error {
 	if qu == nil || qu.o.Jobs == nil {
 		return nil // a replica that has not wired the fetch queues nothing (the composition root wires it where the database is)
 	}
@@ -96,7 +107,7 @@ func (qu *Queue) Enqueue(ctx context.Context, tx meta.Tx, repoID int64, format, 
 		if qu.o.DB == nil {
 			return errors.New("signatures: the fetch queue has no runner")
 		}
-		return qu.o.DB.InTx(ctx, func(tx meta.Tx) error { return qu.Enqueue(ctx, tx, repoID, format, target, subject, refresh) })
+		return qu.o.DB.InTx(ctx, func(tx meta.Tx) error { return qu.enqueue(ctx, tx, repoID, format, target, subject, refresh, again) })
 	}
 	ptx, ok := postgres.Unwrap(tx)
 	if !ok {
@@ -107,7 +118,7 @@ func (qu *Queue) Enqueue(ctx context.Context, tx meta.Tx, repoID int64, format, 
 		sub = subject[:]
 	}
 	claimed, err := q.New(ptx).SignatureFetchQueue(ctx, q.SignatureFetchQueueParams{
-		RepoID: repoID, Target: target, Format: format, Subject: sub, Refresh: refresh, RefreshAfterSeconds: qu.o.RefreshAfter.Seconds(),
+		RepoID: repoID, Target: target, Format: format, Subject: sub, Again: again, Refresh: refresh, RefreshAfterSeconds: qu.o.RefreshAfter.Seconds(),
 	})
 	if err != nil || len(claimed) == 0 {
 		return err

@@ -3169,8 +3169,8 @@ line and waits a bounded time.
   only a row with none of the three (the remote's `signatures.fetch` was switched off before the run), so its gate judges what clients
   brought: an image whose signatures no client pulled reads `missing`, and the section of R-SIG-074 says so. "Fetched, nothing found" is a
   row with `fetched_at` and no attachment of the subject's signatures. An OCI row goes with its manifest's row (the data port's
-  `RemoveManifest`), so a manifest stored again is fetched again; an npm row stays when the cache loses the tarball
-  ([H-1201](../security/artifact-signatures.md#h-1201--an-npm-versions-fetch-state-outlives-its-tarball)).
+  `RemoveManifest`), so a manifest stored again is fetched again; an npm row stays when the cache loses the tarball, and the fill that
+  stores it again queues it again whatever it reads and forgets its `fetched_at` (`Queue.EnqueueAgain`), so the gate waits for the new run.
   The retries and their pauses are the job queue's (5 attempts, its backoff), so the table carries no `not_before`.
 - **The priority work.** The gate makes the subject's pending signatures due at priority 0 with `not_before` now (R-SIG-011), raises the
   priority of the subject's waiting `signature-fetch` job or queues one at priority 0 (its builder adds the statement that raises a waiting
@@ -5194,8 +5194,8 @@ subject, with `due`, `asked`, `failed` and `not_before`. Two tables of one fact 
 returns the waiting job unchanged today), the signal `signature_verdict` after a run's commit, and nothing in this table. **The row's
 lifetime:** an OCI row goes with its manifest's row in the data port's `RemoveManifest`, one statement in the transaction of the removal,
 so a manifest stored again is fetched again; with its repository by the cascade and the purge of a retired well-known repository; an npm
-row stays when the cache loses its tarball, since the npm hook of that removal has no transaction of the data port
-([H-1201](../security/artifact-signatures.md#h-1201--an-npm-versions-fetch-state-outlives-its-tarball)). **Applied in the
+row stays when the cache loses its tarball, since the npm hook of that removal has no transaction of the data port; the fill that stores
+the tarball again queues the row again and forgets its fetch (refined on 2026-11-28). **Applied in the
 spec:** R-SIG-026, R-SIG-067, R-SIG-076.
 
 ### Q-SIG-107 · Posting and removing an Ansible signature are audit events of the format

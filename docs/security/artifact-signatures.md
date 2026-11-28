@@ -454,17 +454,6 @@ it answers the manifest's digest, size and media type, none of its content, and 
 not stop the pull, and an event the full buffer drops is in the log stream only (R-OPS-015). What makes it real: a deploy token used also to
 pull into a cluster, or a CI job that pushes and runs images with one credential.
 
-### H-1201 · An npm version's fetch state outlives its tarball
-
-Component: the row of `signature_fetches` of an npm version (R-SIG-026, R-SIG-067,
-[Q-SIG-106](../spec/signatures.md#q-sig-106--one-table-of-fetch-state-for-both-stages-keyed-by-target-with-the-subject-beside-it)). Subject: a
-remote npm repository whose cache lost a tarball (an eviction, a delete of the cached item) and fills it again. Live from stage 1 for the
-badge, and for the gate, which reads the row. The OCI row goes with its manifest's row; the npm row stays, because the npm hook of the removal
-writes through the package writer and has no transaction of the data port. A tarball stored again is not fetched again (its row reads
-fetched, and npm queues no refresh of a version), so attestations the cache lost with it come back only when a client asks the attestations
-endpoint, and the gate reads "fetched" from the earlier run. What makes it real: an eviction of a version's attestations document
-together with its tarball, and a later fill of the tarball alone.
-
 ### H-1202 · A project that starts to reach a signature is served the installation's trust until the next recomputation
 
 Component: the trust job (R-SIG-008, R-SIG-012). Subject: readers of a project with anchors of its own (switch on) when a signature it did not

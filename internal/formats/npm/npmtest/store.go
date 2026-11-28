@@ -402,6 +402,14 @@ func (s *Store) EnqueueSignatureFetch(_ context.Context, _ formats.Tx, _ int64, 
 	return nil
 }
 
+// EnqueueSignatureFetchAgain records the target the format queued again, "!" before it.
+func (s *Store) EnqueueSignatureFetchAgain(_ context.Context, _ formats.Tx, _ int64, target string, _ [32]byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Fetches = append(s.Fetches, "!"+target)
+	return nil
+}
+
 // QueueDescribe records the package whose cached versions the format asked to describe (R-NPM-050), "?" before one queued only while the
 // repository holds a version of it.
 func (s *Store) QueueDescribe(_ context.Context, _ formats.Tx, repoID int64, name string, ifHeld bool) error {
