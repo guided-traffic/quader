@@ -263,12 +263,17 @@
     </article>
   }
 
-  @if (r.attestations.length > 0) {
+  @if (r.attestations.length > 0 || receiptFollows()) {
     @if (otherAttestations().length > 0) {
       <p class="sig-heading" role="heading" [attr.aria-level]="level()" i18n="@@sig.attestations">Attestations and SBOMs</p>
     } @else {
       <p class="sig-heading" role="heading" [attr.aria-level]="level()" i18n="@@sig.attestations-only">Attestations</p>
     }
+  }
+  @if (receiptFollows()) {
+    <p class="sig-sentence muted" data-testid="signature-receipt-pending" i18n="@@sig.receipt.pending">
+      This installation's receipt follows once the checks of the artifact have answered.
+    </p>
   }
   <!-- Quader's own receipt (R-SIG-056): its issue time, the malware state it names, where it is served, and its download; never a badge (Q-SIG-1). -->
   @for (e of receipts(); track e.id; let i = $index) {

@@ -41,6 +41,8 @@ export interface SignatureReportView {
   readonly stale: boolean;
   readonly signatures: readonly SignatureEntry[];
   readonly attestations: readonly SignatureEntry[];
+  /** This installation's receipt is queued and follows the checks (R-SIG-053). */
+  readonly receiptPending: boolean;
   readonly covering: readonly SignatureCovering[];
   readonly origin: SignatureOrigin | null;
 }
@@ -83,6 +85,8 @@ export class SignatureReport {
   /** Quader's receipts stand apart from the attestations of others under Attestations (R-SIG-056); the others keep their table. */
   protected readonly receipts = computed(() => this.report().attestations.filter(isReceipt));
   protected readonly otherAttestations = computed(() => this.report().attestations.filter((e) => !isReceipt(e)));
+  /** The receipt is queued and none is listed yet: the details say that it follows (R-SIG-053, R-SIG-056). */
+  protected readonly receiptFollows = computed(() => this.report().receiptPending && this.receipts().length === 0);
   /** No badge, yet the list below holds a registry's signature or this installation's own (Q-SIG-235). */
   private readonly listedWithoutPublisher = computed(() => {
     const r = this.report();

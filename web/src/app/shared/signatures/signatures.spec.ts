@@ -183,6 +183,20 @@ describe('The details of the signatures (R-SIG-035)', () => {
     await expectAccessible(r);
   });
 
+  it('R-SIG-056 a receipt that waits for the checks is named under Attestations until it is listed; passes axe', async () => {
+    let r = await report(repositoryReport({ receiptPending: true }));
+    expect([...r.querySelectorAll('.sig-heading')].map(text)).toEqual(['Attestations']);
+    expect(text(r.querySelector('[data-testid="signature-receipt-pending"]')!)).toBe(
+      "This installation's receipt follows once the checks of the artifact have answered.",
+    );
+    await expectAccessible(r);
+    r = await report(repositoryReport({ receiptPending: true, attestations: [issuedReceiptEntry()] }));
+    expect(r.querySelector('[data-testid="signature-receipt-pending"]')).toBeNull();
+    r = await report(repositoryReport());
+    expect(r.querySelector('[data-testid="signature-receipt-pending"]')).toBeNull();
+    expect(r.querySelectorAll('.sig-heading').length).toBe(0);
+  });
+
   it('R-SIG-056 an image\'s receipt served through the API names why; a retired identity\'s offers no download; a receipt alone is headed Attestations', async () => {
     const hidden = issuedReceiptEntry({ servedAs: 'api', servedReason: 'hides_signature' });
     let r = await report(repositoryReport({ attestations: [hidden] }));

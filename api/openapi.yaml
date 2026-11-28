@@ -16697,6 +16697,7 @@ paths:
                         size: 4211
                         original: /api/v1/signatures/objects/2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae
                     attestations: []
+                    receiptPending: false
                     covering: []
                     origin:
                       kind: uploaded
@@ -35721,7 +35722,7 @@ components:
     SignatureRepositoryReport:
       type: object
       additionalProperties: false
-      required: [repository, class, state, stale, members, signatures, attestations, covering, origin]
+      required: [repository, class, state, stale, members, signatures, attestations, receiptPending, covering, origin]
       description: What one repository shows of a version's signatures (R-SIG-034), and its gate while it is on (R-SIG-073).
       properties:
         repository:
@@ -35747,6 +35748,9 @@ components:
           description: The attachments of the role attestation (OCI - attestations and SBOMs, R-SIG-024), with their type and size.
           items:
             $ref: "#/components/schemas/SignatureEntry"
+        receiptPending:
+          type: boolean
+          description: Quader's receipt of the files is queued and follows once their checks have answered (R-SIG-053); a receipt already given stays among the attestations.
         covering:
           type: array
           description: |
@@ -35776,7 +35780,7 @@ components:
     SignatureFileReport:
       type: object
       additionalProperties: false
-      required: [repository, path, sha256, state, stale, signatures, attestations, covering, origin]
+      required: [repository, path, sha256, state, stale, signatures, attestations, receiptPending, covering, origin]
       description: What a stored file shows of its signatures (R-SIG-034).
       properties:
         repository:
@@ -35798,6 +35802,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SignatureEntry"
+        receiptPending:
+          type: boolean
+          description: Quader's receipt of the files is queued and follows once their checks have answered (R-SIG-053); a receipt already given stays among the attestations.
         covering:
           type: array
           description: As in the version's answer; empty until the format answers the coverage.

@@ -2568,9 +2568,10 @@ Simple by default ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details
   state `issued` of `package-version-signatures` (a local npm version with Quader's signature and receipt beside a publisher's provenance),
   the state `receipt` of `package-version-signatures-oci` (a referrer) and its state `untrusted` (an image whose older cosign signature
   puts its receipt behind the API, with the reason), the state `details` of `files-signatures` (a generic file with its receipt beside three
-  signature files) and the states `upload` (a busy backlog) and `helm` ("Nothing waits to be signed") of `admin-settings-signing`. Not
-  shown: a receipt that waits for its checks
-  ([H-1241](#h-1241--a-receipt-that-waits-for-its-checks-is-not-shown-at-the-artifact)). **With this half the second stage is whole.**
+  signature files) and its state `receipt-pending`, and the states `upload` (a busy backlog) and `helm` ("Nothing waits to be signed") of
+  `admin-settings-signing`. A receipt that waits for its checks (a `signing_work` row of the kind `attestation`, not failed) is named in
+  the answers as `receiptPending` and under **Attestations**: "This installation's receipt follows once the checks of the artifact have
+  answered" (`Store.ReceiptPending`, one indexed read per answer). **With this half the second stage is whole.**
 
 Acceptance criteria:
 
@@ -6844,12 +6845,3 @@ Component: the section **Releases** of the dashboard's view ([Q-SIG-227](#q-sig-
 Subject: an auditor who reviews releases after blocking a signer ([H-1223](../security/artifact-signatures.md#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked)).
 Live since package 3 of stage 3. The releases are listed per repository, one repository at a time, and a release whose bytes no refused download
 of the retention shows is named by its digest only. What makes it real: many gated repositories with releases.
-
-### H-1241 · A receipt that waits for its checks is not shown at the artifact
-
-Component: the details of a version and a file (R-SIG-056) and the signatures answers (R-SIG-055). Subject: a reader who opens an artifact
-in the seconds to an hour between its commit and its receipt (R-SIG-053: the receipt waits for the checks' first verdicts or
-`signing.attestations.wait_for_checks`). Live since the second half of package 4 of stage 2. The answers list what the store holds, and a
-receipt that waits is a row of the job's work (`signing_work`), not a signature, so the details show no receipt and no word that one is
-coming; the section **Signing identity** counts it in its backlog. What makes it real: a pipeline that verifies an artifact's receipt right
-after the push and a reader who looks for it at the page meanwhile.

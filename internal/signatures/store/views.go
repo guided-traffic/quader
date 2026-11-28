@@ -78,6 +78,20 @@ func (s *Store) Views(ctx context.Context, vq signatures.ViewQuery) ([]signature
 	return out, err
 }
 
+// ReceiptPending reports whether Quader's receipt of one of the items is queued (signing_work, kind attestation, not failed): the
+// details say that the receipt follows the checks (R-SIG-055, R-SIG-056).
+func (s *Store) ReceiptPending(ctx context.Context, itemIDs []int64) (bool, error) {
+	if len(itemIDs) == 0 {
+		return false, nil
+	}
+	var pending bool
+	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {
+		pending, err = qs.SigningReceiptPending(ctx, itemIDs)
+		return err
+	})
+	return pending, err
+}
+
 func viewRows(ctx context.Context, qs *q.Queries, vq signatures.ViewQuery) ([]q.SignatureViewsRow, error) {
 	subjects := make([][]byte, 0, len(vq.Subjects))
 	for _, d := range vq.Subjects {

@@ -105,8 +105,8 @@ found" with the scan's time, or "No verdict yet when it was issued" for one made
 referrer of the image", or "Through the API" with the reason for an image), and **Download attestation**. **Technical details** hold the
 rest of what it says: when Quader received the artifact, from whom or where, the signature database, the vulnerability state with the date
 of its advisories, and the signatures it names with what their check said then. One made with an identity an administrator retired says so
-and offers no download; Quader makes it again with the current identity. A receipt that waits for its checks is not shown until it is
-made.
+and offers no download; Quader makes it again with the current identity. While a receipt waits for the artifact's checks, **Attestations**
+says that it follows.
 
 To check it, open **Set up client** of the repository: the last step, **Verify**, shows the one command for your client. For an image it is
 `cosign verify-attestation` against the image by its digest; for every other artifact the command downloads the file's attestation from

@@ -223,6 +223,17 @@ func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(
 	if a := f.st.Do(f.web, "PUT", path, f.admin, body); a.Status/100 != 2 {
 		t.Fatalf("PUT: %d %s", a.Status, a.Body)
 	}
+	// R-SIG-056: while the receipt waits for the checks, the file's answer says that it follows (or, past the two seconds, has it).
+	pending := func() bool {
+		var rep struct {
+			ReceiptPending bool `json:"receiptPending"`
+		}
+		unmarshal(t, f.call("GET", "/api/v1/projects/"+testenv.DefaultProject+"/repositories/files/signatures?path=tools/a.bin", f.admin, nil, http.StatusOK), &rep)
+		return rep.ReceiptPending
+	}
+	if !pending() && f.attestation("files", "tools/a.bin") == nil {
+		t.Error("a receipt that waits for the checks is not named")
+	}
 	raw, p := f.await("the attestation at the bound of wait_for_checks", "files", "tools/a.bin", func(raw []byte, p receipt) bool { return raw != nil })
 	if p.Malware.State != statement.MalwarePending || p.Origin.Kind != statement.OriginUpload || p.Artifact.Name != "tools/a.bin" {
 		t.Fatalf("the first attestation: %+v", p)
@@ -244,6 +255,9 @@ func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(
 	time.Sleep(time.Second)
 	if _, again := f.await("the rescan settled", "files", "tools/a.bin", func(_ []byte, p receipt) bool { return true }); again.IssuedAt != issued {
 		t.Errorf("a rescan that kept the state made the attestation again: %s, then %s", issued, again.IssuedAt)
+	}
+	if pending() {
+		t.Error("a receipt that was made is still named as waiting")
 	}
 
 	setup := f.call("GET", "/api/v1/projects/"+testenv.DefaultProject+"/repositories/files/client-setup?client=curl&credentials=none", f.admin, nil, http.StatusOK)

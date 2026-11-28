@@ -26,8 +26,10 @@ func sigT0() time.Time { return time.Date(2026, 11, 21, 9, 12, 44, 0, time.UTC) 
 type fakeSigStore struct {
 	mu       sync.Mutex
 	settings signatures.Settings
-	anchors  map[int64]signatures.AnchorRecord
-	blocks   []signatures.BlockRecord
+	// receiptPending are the items whose receipt ReceiptPending says is queued.
+	receiptPending map[int64]bool
+	anchors        map[int64]signatures.AnchorRecord
+	blocks         []signatures.BlockRecord
 	// views answers Views and Counts: every view whose attachment is in the query's repositories and whose subject or subject
 	// name the query asks for.
 	views   []signatures.View
@@ -375,6 +377,15 @@ func mustJSON(v any) json.RawMessage {
 }
 
 // VersionBlobs answers the fake's version blobs of the repositories and versions asked.
+func (f *fakeSigStore) ReceiptPending(_ context.Context, itemIDs []int64) (bool, error) {
+	for _, id := range itemIDs {
+		if f.receiptPending[id] {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (f *fakeSigStore) VersionBlobs(_ context.Context, repoIDs []int64, _ string, versions []string) ([]signatures.VersionBlob, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

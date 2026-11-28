@@ -46,6 +46,8 @@ type sigSubject struct {
 type sigSubjects struct {
 	list  []sigSubject
 	names []string
+	// items are the stored items the subjects were read from: whose queued receipt the answer names (R-SIG-053).
+	items []int64
 }
 
 func (ss *sigSubjects) add(d [32]byte, path, platform string) {
@@ -477,6 +479,7 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 		for _, sub := range got.list {
 			ss.add(sub.digest, sub.path, sub.platform)
 		}
+		ss.items = append(ss.items, got.items...)
 		ss.names = got.names
 		if first.ID == 0 {
 			first = it
@@ -493,6 +496,11 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 	state, stale := signatures.Badge(countedOf(views))
 	rep.State, rep.Stale = gen.SignatureBadgeState(state), stale
 	rep.Signatures, rep.Attestations = sigEntries(views, ss, names)
+	pending, err := sv.Store.ReceiptPending(ctx, ss.items)
+	if err != nil {
+		return rep, err
+	}
+	rep.ReceiptPending = pending
 	for _, h := range holders {
 		hr, ok := in.topo.Repository(h)
 		if !ok {
@@ -582,6 +590,7 @@ func versionSubjects(ctx context.Context, in sigVersion, repo qname.Repo, docs [
 			continue
 		}
 		ss.add(it.Digest, f.Path, "")
+		ss.items = append(ss.items, it.ID)
 		if first.ID == 0 {
 			first = it
 		}
@@ -701,6 +710,9 @@ func (s *Server) fileSignatureReport(ctx context.Context, sv SignatureServices, 
 	state, stale := signatures.Badge(countedOf(views))
 	out.State, out.Stale = gen.SignatureBadgeState(state), stale
 	out.Signatures, out.Attestations = sigEntries(views, ss, func(int64) string { return repoKey.String() })
+	if out.ReceiptPending, err = sv.Store.ReceiptPending(ctx, []int64{it.ID}); err != nil {
+		return out, err
+	}
 	if out.Covering, err = s.covering(ctx, sv, repo.NumericID(), repoKey, repo.Format, string(repo.Class), scopeProject(repo), ss); err != nil {
 		return out, err
 	}

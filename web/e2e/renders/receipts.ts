@@ -122,6 +122,11 @@ export function issuedImage(served: 'referrer' | 'hides_signature'): (body: Body
   });
 }
 
+/** A file's answer while its receipt waits for the checks (R-SIG-053): none listed yet, the details say that it follows. */
+export function pendingReceiptFile(body: Body): Body {
+  return { ...body, receiptPending: true };
+}
+
 /**
  * A generic file's answer with its receipt, which names the three signature files beside it (R-SIG-051). The profile runs no malware
  * scanner, so the file's own fact reads "Checking": its receipt is the one made at the bound of `wait_for_checks` (an hour after the

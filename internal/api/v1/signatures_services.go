@@ -50,6 +50,8 @@ type SignatureStore interface {
 	// Views answers the signatures of subjects attached in the repositories of q, with their trust in q's scope; Counts the same, only
 	// what the badge reads, per subject (the member signatures of a list of files or versions).
 	Views(ctx context.Context, q signatures.ViewQuery) ([]signatures.View, error)
+	// ReceiptPending reports whether Quader's receipt of one of the items is queued: it follows the checks (R-SIG-053).
+	ReceiptPending(ctx context.Context, itemIDs []int64) (bool, error)
 	Counts(ctx context.Context, q signatures.ViewQuery) (map[[32]byte][]signatures.Counted, error)
 	// VersionBlobs answers the blobs of the files of versions of a package in repositories, in one statement: the subjects a page of the
 	// version list counts.

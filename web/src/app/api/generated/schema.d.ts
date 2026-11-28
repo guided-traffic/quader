@@ -17435,6 +17435,8 @@ export interface components {
             signatures: components["schemas"]["SignatureEntry"][];
             /** @description The attachments of the role attestation (OCI - attestations and SBOMs, R-SIG-024), with their type and size. */
             attestations: components["schemas"]["SignatureEntry"][];
+            /** @description Quader's receipt of the files is queued and follows once their checks have answered (R-SIG-053); a receipt already given stays among the attestations. */
+            receiptPending: boolean;
             /**
              * @description Debian: the releases whose signed index names the package (R-SIG-030). Filled once the format answers the coverage
              *     through its data port; empty until then and for every other format.
@@ -17457,6 +17459,8 @@ export interface components {
             stale: boolean;
             signatures: components["schemas"]["SignatureEntry"][];
             attestations: components["schemas"]["SignatureEntry"][];
+            /** @description Quader's receipt of the files is queued and follows once their checks have answered (R-SIG-053); a receipt already given stays among the attestations. */
+            receiptPending: boolean;
             /** @description As in the version's answer; empty until the format answers the coverage. */
             covering: components["schemas"]["SignatureCovering"][];
             origin: components["schemas"]["SignatureOrigin"] | null;
@@ -34767,6 +34771,7 @@ export interface operations {
                      *             }
                      *           ],
                      *           "attestations": [],
+                     *           "receiptPending": false,
                      *           "covering": [],
                      *           "origin": {
                      *             "kind": "uploaded",

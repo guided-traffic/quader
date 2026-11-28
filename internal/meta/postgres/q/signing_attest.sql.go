@@ -516,6 +516,20 @@ func (q *Queries) SigningPutAttestation(ctx context.Context, arg SigningPutAttes
 	return err
 }
 
+const signingReceiptPending = `-- name: SigningReceiptPending :one
+SELECT EXISTS (SELECT 1 FROM signing_work
+                WHERE kind = 'attestation' AND item_id = ANY($1::bigint[]) AND NOT failed)::boolean
+`
+
+// Whether Quader's receipt of one of the items is queued and not given up: the job's work of the kind attestation, which waits for the
+// checks' first verdicts (R-SIG-053) or its turn. One indexed read per answer of the signatures of a version or a file (R-SIG-055).
+func (q *Queries) SigningReceiptPending(ctx context.Context, itemIds []int64) (bool, error) {
+	row := q.db.QueryRow(ctx, signingReceiptPending, itemIds)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const signingReferrerStored = `-- name: SigningReferrerStored :one
 SELECT EXISTS (SELECT 1 FROM items WHERE repo_id = $1::bigint AND blob_sha256 = $2::bytea
                                      AND kind = 'file' AND trashed_at IS NULL)::boolean

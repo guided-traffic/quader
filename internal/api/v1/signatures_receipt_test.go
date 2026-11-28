@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signing/bundle"
 	"github.com/guided-traffic/quader/internal/signing/signingtest"
@@ -136,6 +138,31 @@ func TestR_SIG_055_QuadersReceiptInTheSignaturesAnswers(t *testing.T) {
 		receipt(st, tgz, &signatures.Receipt{Bundle: []byte(`{"mediaType":"application/octet-stream"}`), ServedAs: "referrer"})
 		if e := ownReceipt(answer(t, st)); e == nil || e["servedAs"] != "referrer" || e["attestation"] != nil {
 			t.Fatalf("%v", e)
+		}
+	})
+	// R-SIG-053, R-SIG-056: a receipt that waits for the checks is named at the version of the repository that queued it, and of the
+	// virtual repository that serves it from there, before it exists.
+	t.Run("a receipt that waits for its checks is named", func(t *testing.T) {
+		st, in, tgz := sigFixture()
+		st.receiptPending = map[int64]bool{42: true}
+		lookup := func(_ context.Context, repo qname.Repo, _ string) (items.Item, bool, error) {
+			if repo.Key != "npm-local" {
+				return items.Item{}, false, nil
+			}
+			return items.Item{ID: 42, Digest: tgz}, true, nil
+		}
+		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, lookup)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, rep := range out.Repositories {
+			if rep.ReceiptPending != (rep.Repository != "upstream/npmjs") {
+				t.Errorf("%s: receiptPending %v", rep.Repository, rep.ReceiptPending)
+			}
+		}
+		st.receiptPending = nil
+		if out, _ = (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, lookup); out.Repositories[0].ReceiptPending {
+			t.Error("a receipt that is not queued is named as waiting")
 		}
 	})
 	t.Run("a signature that is no receipt carries none of the three", func(t *testing.T) {

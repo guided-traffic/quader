@@ -19078,13 +19078,16 @@ type SignatureFileReport struct {
 	// when one of its artifacts is (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed:
 	// a release of the repository, or the counting signature of the id (the first artifact's); null when nothing of the entry is an
 	// artifact or nothing passed. Absent while the repository's gate is off.
-	Gate       *SignatureGateView `json:"gate,omitempty"`
-	Origin     *SignatureOrigin   `json:"origin"`
-	Path       string             `json:"path"`
-	Repository string             `json:"repository"`
-	Sha256     string             `json:"sha256"`
-	Signatures []SignatureEntry   `json:"signatures"`
-	Stale      bool               `json:"stale"`
+	Gate   *SignatureGateView `json:"gate,omitempty"`
+	Origin *SignatureOrigin   `json:"origin"`
+	Path   string             `json:"path"`
+
+	// ReceiptPending Quader's receipt of the files is queued and follows once their checks have answered (R-SIG-053); a receipt already given stays among the attestations.
+	ReceiptPending bool             `json:"receiptPending"`
+	Repository     string           `json:"repository"`
+	Sha256         string           `json:"sha256"`
+	Signatures     []SignatureEntry `json:"signatures"`
+	Stale          bool             `json:"stale"`
 
 	// State The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
@@ -19490,9 +19493,12 @@ type SignatureRepositoryReport struct {
 	Gate *SignatureGateView `json:"gate,omitempty"`
 
 	// Members For a virtual repository, the members that hold the version and that the caller may read, whose attachments are listed; empty otherwise.
-	Members    []string         `json:"members"`
-	Origin     *SignatureOrigin `json:"origin"`
-	Repository string           `json:"repository"`
+	Members []string         `json:"members"`
+	Origin  *SignatureOrigin `json:"origin"`
+
+	// ReceiptPending Quader's receipt of the files is queued and follows once their checks have answered (R-SIG-053); a receipt already given stays among the attestations.
+	ReceiptPending bool   `json:"receiptPending"`
+	Repository     string `json:"repository"`
 
 	// Signatures The signatures of the roles publisher, provenance and registry, ordered by role, then by the time received.
 	Signatures []SignatureEntry `json:"signatures"`

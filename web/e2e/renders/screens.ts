@@ -45,7 +45,7 @@ import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage } fro
 import { trivyDatabases } from './scanners';
 import { gradeDetailsWaiting, vulnScanningSettings } from './vuln-scanning';
 import { signedFile, signedImage, signedVersions } from './signatures';
-import { issuedFile, issuedImage, issuedVersion } from './receipts';
+import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
 import { routeTooMany } from './suggestions';
@@ -2359,6 +2359,14 @@ async function* signatureFile(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="signature-receipt"]')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'details';
+  await page.unroute(report);
+  // R-SIG-056: the same file while its receipt waits for the checks, before any is listed.
+  await routeWith(page, report, pendingReceiptFile);
+  await page.reload();
+  await sectionHeaded(page, 'Signatures').toggle.click();
+  await expect(page.locator('main [data-testid="signature-receipt-pending"]')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'receipt-pending';
   await page.unroute(report);
   await page.goto(`${P}/repositories/${signedFile.repo}/files/${signedFile.folder}/${signedFile.name}.asc`);
   await expect(page.locator('main dl.file-facts')).toBeVisible();

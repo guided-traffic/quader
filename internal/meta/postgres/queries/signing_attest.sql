@@ -84,6 +84,12 @@ WITH gone AS (DELETE FROM signing_attestations WHERE item_id = sqlc.arg(item_id)
 DELETE FROM signature_attachments a USING gone
  WHERE a.item_id = gone.item_id AND a.signature_id = gone.signature_id AND a.source = 'issued';
 
+-- name: SigningReceiptPending :one
+-- Whether Quader's receipt of one of the items is queued and not given up: the job's work of the kind attestation, which waits for the
+-- checks' first verdicts (R-SIG-053) or its turn. One indexed read per answer of the signatures of a version or a file (R-SIG-055).
+SELECT EXISTS (SELECT 1 FROM signing_work
+                WHERE kind = 'attestation' AND item_id = ANY(sqlc.arg(item_ids)::bigint[]) AND NOT failed)::boolean;
+
 -- name: SigningAttestationReferrersAmong :many
 -- Those of the manifest digests that are the referrers of Quader's attestations in one of the repositories: the union of a virtual
 -- repository leaves them out where a member holds an older cosign signature tag of the subject (R-SIG-054, Q-SIG-66).
