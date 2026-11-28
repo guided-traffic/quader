@@ -2700,7 +2700,7 @@
         },
         "max_waiting": {
           "default": 512,
-          "description": "Downloads one replica holds waiting for a verdict; a further one is answered 503 malware_check_pending at once (R-MAL-014).",
+          "description": "Downloads one replica holds waiting for a verdict, one caller (the principal, else the client's address) at most an eighth of them; a further one is answered 503 malware_check_pending at once (R-MAL-014).",
           "maximum": 100000,
           "minimum": 1,
           "type": "integer",

@@ -2424,7 +2424,7 @@ malware:
   enabled: true                         # default; false: no scan, no verdict, nothing refused for malware; the stored verdicts stay
   max_size: 4GiB                        # default; a larger blob is unscannable too_large, refused under the switch until released
   download_wait: 25s                    # default; 0s to 60s, counted from the request's arrival: how long a download of unchecked content waits where only checked artifacts are served
-  max_waiting: 512                      # default; 1 to 100000 waiting downloads per replica
+  max_waiting: 512                      # default; 1 to 100000 waiting downloads per replica, one caller at most an eighth
   run_slice: 10m                        # default
   max_attempts: 5                       # default; then the blob is failed, refused under the switch
   read_timeout: 10m                     # default; 1m to 1h: the malware scanner's read of one blob and the blob token's lifetime
