@@ -5089,7 +5089,8 @@ rows and touches no object.
 3. `POST /api/v1/system/tasks/secrets-reencrypt/run` reseals every registered value under the active key: the upstream credentials, the
    signing keys, `storage_keys.sealed_key` and the open sessions' `upload_sessions.sealed_data_key`. The keys inside do not change, so no
    replica reloads anything and no object is read or written. The task's existing guards hold for the new rows: it answers `409
-   key_ring_incompatible` while a live replica's ring lacks a key that seals one of them.
+   key_ring_incompatible` while a live replica's ring lacks a key that seals one of them. When storage keys moved, the job's result carries
+   `storageKeysResealed` and its log line says to export again (step 5).
 4. When `quader admin secrets status` shows no value under the old key, its file is removed; rollout. The start-up canary refuses a replica
    whose ring cannot open a key that a sealed row still names, the storage keys' rows included.
 5. The operator exports the storage keys again (R-STOR-085): an export made before step 3 opens only with the old key, which escrow then keeps

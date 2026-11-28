@@ -283,7 +283,11 @@ func (a *App) registerSecretsReencrypt(r *jobs.Registry) {
 			res.Resealed += skeys.Resealed
 			res.Current += skeys.Current
 			res.Failed += skeys.Failed
-			if err := run.SetResult(map[string]int64{"columns": int64(len(secrets.Columns())), "resealed": res.Resealed, "current": res.Current, "failed": res.Failed}); err != nil {
+			if skeys.Resealed > 0 {
+				a.log.Info("storage keys were resealed under the active root key; export the storage keys again (quader admin storage keys export): an older export opens only with the root keys it names",
+					"resealed", skeys.Resealed)
+			}
+			if err := run.SetResult(reencryptResult(len(secrets.Columns()), res.Resealed, res.Current, res.Failed, skeys.Resealed)); err != nil {
 				return err
 			}
 			if res.Failed > 0 {
@@ -293,4 +297,14 @@ func (a *App) registerSecretsReencrypt(r *jobs.Registry) {
 		}),
 	})
 	r.RegisterTask(v1.KindSecretsReencrypt, jobs.TaskSpec{ManualOnly: true})
+}
+
+// reencryptResult is the result of secrets-reencrypt. storageKeysResealed is set when storage keys moved to the active root
+// key, the operator's cue to export them again (step 5 of R-STOR-084): an older export opens only with the root keys it names.
+func reencryptResult(columns int, resealed, current, failed, storageResealed int64) map[string]int64 {
+	out := map[string]int64{"columns": int64(columns), "resealed": resealed, "current": current, "failed": failed}
+	if storageResealed > 0 {
+		out["storageKeysResealed"] = storageResealed
+	}
+	return out
 }

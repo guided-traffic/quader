@@ -150,10 +150,10 @@ R-BAK-028), which the README and the manual say again ([storage.md](../spec/stor
 ### H-1306 · An export opens only with the root key that sealed it
 
 Component: the export of the storage keys ([storage.md](../spec/storage.md) R-STOR-085). Subject: a recovery that rests on an export. The
-export holds the rows as they lie, sealed under the root keys it names; after a rotation's last step removes such a key, an older export opens
-only with that key from escrow. An operator who keeps the old export and drops the old key has no export. Live after every rotation of the root
-until the operator exports again (step 5 of R-STOR-084); the database's own backups are not affected, since their manifests list their root keys
-and escrow keeps those (R-BAK-028).
+export holds the rows sealed under the root keys it names; after a rotation removes such a key, an older export opens only with that key
+from escrow. The re-sealing job tells the operator to export again (`storageKeysResealed` in its result, a log line); nothing stops the
+operator from dropping the old key before doing so. Live after every rotation of the root until the next export; the database's own backups
+are not affected, since their manifests list their root keys and escrow keeps those (R-BAK-028).
 
 ### H-1307 · A leaked storage key is answered by a refill that takes as long as the data
 

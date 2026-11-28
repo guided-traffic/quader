@@ -66,3 +66,15 @@ func TestR_STOR_075_AnEncryptedConnectionNeedsMetadata(t *testing.T) {
 		}
 	})
 }
+
+// TestR_STOR_084_TheReencryptResultNamesResealedStorageKeys: the result of secrets-reencrypt carries storageKeysResealed when the
+// walk moved storage keys to the active root key, the cue of step 5 to export them again, and leaves it out when none moved.
+func TestR_STOR_084_TheReencryptResultNamesResealedStorageKeys(t *testing.T) {
+	got := reencryptResult(5, 7, 2, 0, 3)
+	if got["storageKeysResealed"] != 3 || got["resealed"] != 7 || got["columns"] != 5 {
+		t.Errorf("result = %v, want storageKeysResealed 3 beside the counts", got)
+	}
+	if _, ok := reencryptResult(5, 4, 2, 0, 0)["storageKeysResealed"]; ok {
+		t.Error("storageKeysResealed is set although no storage key moved")
+	}
+}
