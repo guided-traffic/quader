@@ -63,7 +63,15 @@ function matches(e: PackageDocEntry, terms: readonly string[]): boolean {
 
 export function docTree(fx: DocsFixture, q?: string): PackageDocTree {
   if (fx.state !== 'available') {
-    return { state: fx.state, repository: fx.repository, ...(fx.reason ? { reason: fx.reason } : {}) };
+    // The changelog is read from the archive, so the server names it in every state (R-ANS-053).
+    return {
+      state: fx.state,
+      repository: fx.repository,
+      ...(fx.reason ? { reason: fx.reason } : {}),
+      ...(fx.changelog
+        ? { changelog: { name: 'changelog', source: fx.changelog.source, format: fx.changelog.format, truncated: fx.changelog.truncated ?? false } }
+        : {}),
+    };
   }
   const terms = (q ?? '').toLowerCase().split(/\s+/).filter((t) => t !== '');
   const searching = terms.length > 0;

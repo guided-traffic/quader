@@ -7,10 +7,12 @@
     <p i18n="@@docs.pending">The documentation of this version is being fetched.</p>
     <button type="button" class="btn btn-default" (click)="refresh.emit()" i18n="@@docs.refresh">Refresh</button>
   </div>
+  <ng-container *ngTemplateOutlet="changelogAlone" />
 } @else if (state() === 'unavailable') {
   <div class="docs-state" data-testid="docs-unavailable">
     <p>{{ reason() }}</p>
   </div>
+  <ng-container *ngTemplateOutlet="changelogAlone" />
 } @else {
   <ng-template #nodeList let-nodes="nodes" let-parent="parent">
     @for (node of nodes; track node.id) {
@@ -141,18 +143,7 @@
           <quader-loading i18n="@@docs.page.loading">Loading the page.</quader-loading>
         } @else if (pageValue(); as p) {
           @if (p.kind === 'file' && p.file.name === changelogFile) {
-            <header class="changelog-head" data-testid="docs-changelog">
-              <h3 i18n="@@docs.changelog.title" [class.visually-hidden]="!changelogTitled()">Changelog</h3>
-              @if (changelogSource(); as src) {
-                <p class="doc-muted"><ng-container i18n="@@docs.changelog.source">Source in the archive:</ng-container>{{ ' ' }}<code translate="no">{{ src }}</code></p>
-              }
-            </header>
-            @if (p.file.truncated) {
-              <p class="readme-note" role="note" i18n="@@docs.changelog.truncated">
-                The changelog is shortened: it is longer than Quader keeps. The whole changelog is in the collection's archive.
-              </p>
-            }
-            <quader-package-readme [readme]="asReadme(p.file, false)" />
+            <ng-container *ngTemplateOutlet="changelogFileTpl; context: { $implicit: p.file }" />
           } @else if (p.kind === 'file') {
             <quader-package-readme [readme]="asReadme(p.file, p.file.truncated)" />
           } @else {
@@ -179,3 +170,32 @@
     </section>
   </div>
 }
+
+<!-- The changelog as the page pane draws it (R-ANS-053). -->
+<ng-template #changelogFileTpl let-file>
+  <header class="changelog-head" data-testid="docs-changelog">
+    <h3 i18n="@@docs.changelog.title" [class.visually-hidden]="!changelogTitled()">Changelog</h3>
+    @if (changelogSource(); as src) {
+      <p class="doc-muted"><ng-container i18n="@@docs.changelog.source">Source in the archive:</ng-container>{{ ' ' }}<code translate="no">{{ src }}</code></p>
+    }
+  </header>
+  @if (file.truncated) {
+    <p class="readme-note" role="note" i18n="@@docs.changelog.truncated">
+      The changelog is shortened: it is longer than Quader keeps. The whole changelog is in the collection's archive.
+    </p>
+  }
+  <quader-package-readme [readme]="asReadme(file, false)" />
+</ng-template>
+
+<!-- A version whose documentation is pending or unavailable still shows the changelog its archive holds (R-ANS-053). -->
+<ng-template #changelogAlone>
+  @if (pageFailure(); as pf) {
+    <quader-error-notice [error]="pf" (retry)="pageFailure.retry()" />
+  } @else if (page.isLoading()) {
+    <quader-loading i18n="@@docs.changelog.loading">Loading the changelog.</quader-loading>
+  } @else if (pageValue(); as p) {
+    @if (p.kind === 'file' && p.file.name === changelogFile) {
+      <ng-container *ngTemplateOutlet="changelogFileTpl; context: { $implicit: p.file }" />
+    }
+  }
+</ng-template>

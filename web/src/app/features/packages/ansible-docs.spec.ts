@@ -313,6 +313,19 @@ describe('The Documentation tab of an Ansible collection', () => {
       expect(groups(r)).toEqual(['Documentation 2', 'Modules 8', 'Plugins 24']);
     });
 
+    it('R-ANS-053 a version whose documentation is pending or unavailable still shows the changelog its archive holds', async () => {
+      const changelog = { source: 'CHANGELOG.md', format: 'markdown' as const, html: '<h2>v1.2.0</h2>', truncated: false };
+      for (const state of ['pending', 'unavailable'] as const) {
+        const r = await open({}, (fake) =>
+          ansibleDocsFixture(fake, { ...commonFixture({ state, ...(state === 'unavailable' ? { reason: 'too_large' as const } : {}) }), changelog }),
+        );
+        expect(r.root.querySelector('[data-testid="docs-changelog"]'), state).not.toBeNull();
+        expect(r.root.querySelector('.readme h2')?.textContent, state).toBe('v1.2.0');
+        expect(r.fake.docCalls, state).toContain('file:changelog');
+        if (state === 'pending') await expectAccessible(r.root);
+      }
+    });
+
     it('R-UI-060 unavailable gives the reason in words', async () => {
       const reasons = {
         upstream_error: 'The upstream did not deliver the documentation of this version.',

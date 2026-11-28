@@ -32,6 +32,7 @@ import {
   allBranches,
   branchesOf,
   docNodes,
+  fileDoc,
   firstDoc,
   holdsDoc,
   parseDoc,
@@ -139,10 +140,14 @@ export class AnsibleDocs {
     return all && view && all.state === 'available' ? docNodes(view, all, this.narrowed() !== null) : [];
   });
 
-  /** The page that is open: `doc` when the whole tree holds it, else the first page. */
+  /**
+   * The page that is open: `doc` when the whole tree holds it, else the first page. A tree that is not available names its changelog in
+   * every state (R-ANS-053): it is the one page shown then.
+   */
   protected readonly current = computed<string | null>(() => {
     if (this.readmeOnly()) return README_DOC;
     const t = this.tree();
+    if (t && t.state !== 'available' && t.changelog) return fileDoc(CHANGELOG_FILE);
     if (!t || t.state !== 'available') return null;
     const doc = this.doc();
     return doc && holdsDoc(t, parseDoc(doc)) ? doc : firstDoc(t);

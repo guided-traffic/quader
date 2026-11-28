@@ -6608,7 +6608,8 @@ the tab is wiki content and follows the wiki check of [R-ANS-037](formats/ansibl
 - **Requests.** The tree is one call of `getPackageVersionDocs` per version, repeated only for a search (300 ms after the last key, at least 2 characters); a page is one call of
   `getPackageVersionDocEntry` or `getPackageVersionDocFile`; nothing is requested for a tab that is not shown, and `include` of the version details is not used to learn the state.
 - **Pages** are R-UI-061. **States**: `pending` shows "The documentation of this version is being fetched." and a refresh action; `unavailable` shows the reason in words
-  (upstream error, too large, invalid document); `none` shows no tab. A search with no match shows "No entries match" in the pane, never an empty tree.
+  (upstream error, too large, invalid document); both show the changelog of the archive under their sentence when the tree names one
+  (R-ANS-053); `none` shows no tab. A search with no match shows "No entries match" in the pane, never an empty tree.
 
 Acceptance criteria:
 
@@ -34112,12 +34113,13 @@ Component: the page of the system repository `upstream/clamav` in the admin area
 addresses with a client certificate are address fields with copy buttons, not freshclam's command in the panel of R-UI-218. Live while
 ClamAV definition updates is on; the repository's **Set up client** shows freshclam's line.
 
-### H-2143 · A remote whose documentation is not available shows no changelog on its tab
+### H-2143 · A version whose documentation is none shows no changelog on its tab
 
-The tree answers the changelog in every state of the documentation (R-ANS-053), but the Documentation tab draws its tree only for the
-state available: a remote version whose upstream documentation is pending, unavailable or none (with `ansible.fetchDocumentation` off)
-shows the state's sentence and not the changelog its cached archive holds. Live for such remote versions; the operation
-`getPackageVersionDocFile` with the name `changelog` answers it.
+The tree answers the changelog in every state of the documentation (R-ANS-053), and the Documentation tab shows it under the sentence of
+the states pending and unavailable. For the state none (a remote with `ansible.fetchDocumentation` off, a version without documentation)
+the page asks for no tree: its tab is the README alone, or absent, because `metadata.docs` does not say whether a changelog exists. Live
+for such versions; the operation `getPackageVersionDocFile` with the name `changelog` answers it. A changelog flag in `metadata.docs`
+would close it.
 
 ### H-2151 · The page of a name names no principal who may publish
 

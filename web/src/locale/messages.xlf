@@ -58205,7 +58205,7 @@
     </unit>
     <unit id="docs.tree.no-docs">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:62,64</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:64,66</note>
       </notes>
       <segment>
         <source>no documentation</source>
@@ -58213,7 +58213,7 @@
     </unit>
     <unit id="docs.tree.heading">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:74,75</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:76,77</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -58221,8 +58221,8 @@
     </unit>
     <unit id="docs.search.label">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:84,85</note>
         <note category="location">src/app/views/packages/ansible-docs.html:86,87</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:88,89</note>
       </notes>
       <segment>
         <source>Search the documentation</source>
@@ -58230,7 +58230,7 @@
     </unit>
     <unit id="docs.search.none">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:103,104</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:105,106</note>
       </notes>
       <segment>
         <source>No entries match</source>
@@ -58238,7 +58238,7 @@
     </unit>
     <unit id="docs.search.clear">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:104,106</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:106,108</note>
       </notes>
       <segment>
         <source>Clear the search</source>
@@ -58246,7 +58246,7 @@
     </unit>
     <unit id="docs.tree.label">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:112,113</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:114,115</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -58254,7 +58254,7 @@
     </unit>
     <unit id="docs.truncated">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:121,122</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:123,124</note>
       </notes>
       <segment>
         <source> Not every entry is listed: the documentation of this version is larger than Quader keeps. </source>
@@ -58262,7 +58262,7 @@
     </unit>
     <unit id="docs.page.heading">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:130,131</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:132,133</note>
       </notes>
       <segment>
         <source>Page</source>
@@ -58270,7 +58270,7 @@
     </unit>
     <unit id="docs.back">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:135,136</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:137,138</note>
       </notes>
       <segment>
         <source>Back to the tree</source>
@@ -58278,39 +58278,15 @@
     </unit>
     <unit id="docs.page.loading">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:141,142</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:143,144</note>
       </notes>
       <segment>
         <source>Loading the page.</source>
       </segment>
     </unit>
-    <unit id="docs.changelog.title">
-      <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:145,146</note>
-      </notes>
-      <segment>
-        <source>Changelog</source>
-      </segment>
-    </unit>
-    <unit id="docs.changelog.source">
-      <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:147</note>
-      </notes>
-      <segment>
-        <source>Source in the archive:</source>
-      </segment>
-    </unit>
-    <unit id="docs.changelog.truncated">
-      <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:152,154</note>
-      </notes>
-      <segment>
-        <source> The changelog is shortened: it is longer than Quader keeps. The whole changelog is in the collection&apos;s archive. </source>
-      </segment>
-    </unit>
     <unit id="docs.empty">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:162,164</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:153,155</note>
       </notes>
       <segment>
         <source>This version has no documentation pages.</source>
@@ -58318,7 +58294,7 @@
     </unit>
     <unit id="docs.source.upstream">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:167,168</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:158,159</note>
       </notes>
       <segment>
         <source>Taken from the upstream</source>
@@ -58326,7 +58302,7 @@
     </unit>
     <unit id="docs.source.generated">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:169</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:160</note>
       </notes>
       <segment>
         <source>Generated by Quader from the archive</source>
@@ -58334,15 +58310,47 @@
     </unit>
     <unit id="docs.source.repository">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.html:173</note>
+        <note category="location">src/app/views/packages/ansible-docs.html:164</note>
       </notes>
       <segment>
         <source>Repository</source>
       </segment>
     </unit>
+    <unit id="docs.changelog.title">
+      <notes>
+        <note category="location">src/app/views/packages/ansible-docs.html:177,178</note>
+      </notes>
+      <segment>
+        <source>Changelog</source>
+      </segment>
+    </unit>
+    <unit id="docs.changelog.source">
+      <notes>
+        <note category="location">src/app/views/packages/ansible-docs.html:179</note>
+      </notes>
+      <segment>
+        <source>Source in the archive:</source>
+      </segment>
+    </unit>
+    <unit id="docs.changelog.truncated">
+      <notes>
+        <note category="location">src/app/views/packages/ansible-docs.html:184,187</note>
+      </notes>
+      <segment>
+        <source> The changelog is shortened: it is longer than Quader keeps. The whole changelog is in the collection&apos;s archive. </source>
+      </segment>
+    </unit>
+    <unit id="docs.changelog.loading">
+      <notes>
+        <note category="location">src/app/views/packages/ansible-docs.html:195,196</note>
+      </notes>
+      <segment>
+        <source>Loading the changelog.</source>
+      </segment>
+    </unit>
     <unit id="docs.search.too-short">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.ts:189</note>
+        <note category="location">src/app/views/packages/ansible-docs.ts:194</note>
       </notes>
       <segment>
         <source>Enter at least 2 characters to search.</source>
@@ -58350,7 +58358,7 @@
     </unit>
     <unit id="docs.search.pending">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.ts:190</note>
+        <note category="location">src/app/views/packages/ansible-docs.ts:195</note>
       </notes>
       <segment>
         <source>Searching.</source>
@@ -58358,7 +58366,7 @@
     </unit>
     <unit id="docs.search.count">
       <notes>
-        <note category="location">src/app/views/packages/ansible-docs.ts:193</note>
+        <note category="location">src/app/views/packages/ansible-docs.ts:198</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="matches" disp="n.matchCount"/> of <ph id="1" equiv="total" disp="total"/> entries</source>
