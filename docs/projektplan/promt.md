@@ -1785,6 +1785,17 @@ records the recorder that tells such a stall apart).
   `web-i18n-check`, `coverage -check` and `-links`, the layout tests, the Bastion admin, image and package list and Bastion repository
   screens in English and German, 0 failed, 0 layout findings; I looked at the German image list at 1,440 px.
 
+- **Open since 2026-11-28, about 17:00, the owner after I counted the open gaps for him (972: 553 on the security pages, 419 on the spec
+  pages; numbers given up to H-2450).** (1) "Der Bastion braucht die Möglichkeit mit einem Valkey verbunden werden zu können. Wichtig ist,
+  dass der Bastion nicht an die Valkeys der Hauptinstanz verbunden wird. Damit wir keine weiteren Wege zwischen diesen beiden Instanztypen
+  herstellen. Das Kontingent mehrerer Bastions muss damit zentral verwaltet werden können. Das bitte als Subagent vorbereiten lassen."
+  The configuration has `bastion.valkey` already; missing are a supported production path, a guard against the main installation's
+  Valkey, and a quota shared across deployments (H-2449, H-2446). A planner prepares it since 17:05
+  (`.dev/briefs/bastion-valkey-plan.md`, the plan to `.dev/bastion-valkey-plan.md`). (2) "Kannst du die Grenzen unseres Designs auf
+  mögliche low hanging fruits untersuchen, ausarbeiten und mit vorstellen?" Four researchers read every open gap in four groups (the
+  Bastion and the edge; the formats and the UI; scanning, signatures and curation; storage, identity and the platform) against the code
+  and sort them into low-hanging fruits, worth it but a decision, and accepted bounds (`.dev/briefs/lhf-research.md`).
+
 - **Open since 2026-11-27, 11:18, the owner on the Bastions page of his installation (the card before W39-P2): "Ich weiß nicht
   wie du es schaffst, dass jede Seite immer so gnadenlos überladen aussieht, wenn du mit ihr fertig bist."** His points: the page
   reads as if there could be one Bastion only (each card folds); the head names the Bastion, its ingress address in grey and
