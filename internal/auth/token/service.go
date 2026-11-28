@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -171,6 +173,10 @@ type CreateRequest struct {
 	// token of a project service account (Q-AUTHZ-177). The token then names no system item, has admin false and
 	// is never non-expiring, whatever else the request says (422 invalid_scope).
 	Delegated bool
+	// Project and Repository are the project and, for a repository's account, the repository a service account belongs to;
+	// [Service.CreateTechnicalTx] and [Service.NewSecretTx] set them from the account. A scope that names a repository outside
+	// them is refused (422 invalid_scope), since the account's rights never reach there.
+	Project, Repository string
 	// TechnicalTokenID is the technical token a new service-account secret belongs to (R-AUTH-045): every SAT names one.
 	// [Service.CreateTechnicalTx] creates the technical token and sets it; [Service.NewSecretTx] sets an existing one.
 	TechnicalTokenID string
@@ -261,6 +267,9 @@ func (s *Service) prepareCreate(ctx context.Context, r CreateRequest) (insertSpe
 			return insertSpec{}, err
 		}
 	}
+	if err := checkAccountScope(sc, r.Project, r.Repository); err != nil {
+		return insertSpec{}, err
+	}
 	// A binding to an endpoint that does not accept the token's type would work nowhere
 	// (R-EP-011). The check is the service's, so the API, the command and every other
 	// caller have it, and a caller who may not create the token is refused before it
@@ -334,6 +343,35 @@ func checkDelegated(sc scope.Scope, selfRotatable bool) error {
 			Pointer: "/selfRotatable", Code: "invalid_value",
 			Detail: "a token an Owner of the project issues is not self-rotatable: it lives at most as long as it was issued for",
 		}))
+	}
+	return nil
+}
+
+// checkAccountScope refuses a scope of a project's or a repository's service account that names a repository outside the account:
+// a class selector, which reaches every project, a key or key pattern whose project part is not the account's project literally,
+// and, for a repository's account, one whose key part is not its repository (R-AUTH-024, Q-AUTHZ-179). The scope would read wider
+// than the account's rights, which never reach outside. An instance-wide account (project "") is not checked.
+func checkAccountScope(sc scope.Scope, project, repository string) error {
+	if project == "" {
+		return nil
+	}
+	for _, g := range sc.Repositories {
+		for _, sel := range g.Repositories {
+			bare := sel
+			if i := strings.LastIndexByte(bare, ':'); i >= 0 {
+				bare = bare[:i]
+			}
+			p, k, ok := strings.Cut(bare, "/")
+			if ok && p == project && (repository == "" || k == repository) {
+				continue
+			}
+			within := "project " + project
+			if repository != "" {
+				within = "repository " + project + "/" + repository
+			}
+			return errs.E(errs.Unprocessable, errs.CodeInvalidScope,
+				"The scope is invalid: a token of this service account names its "+within+" only, and "+strconv.Quote(sel)+" reaches beyond it.")
+		}
 	}
 	return nil
 }

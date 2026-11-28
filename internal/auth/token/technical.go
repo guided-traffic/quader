@@ -101,7 +101,7 @@ func (s *Service) CreateTechnicalTx(ctx context.Context, tx meta.Tx, acct princi
 		return Created{}, err
 	}
 	req := secretRequest(r.Request, r.Name)
-	req.OwnerID = acct.ID
+	req.OwnerID, req.Project, req.Repository = acct.ID, acct.Project, acct.Repository
 	sp, err := s.prepareCreate(ctx, req)
 	if err != nil {
 		return Created{}, err
@@ -143,7 +143,7 @@ func (s *Service) NewSecretTx(ctx context.Context, tx meta.Tx, acct principal.Se
 		return Created{}, principal.NotFound("The technical token")
 	}
 	req := secretRequest(r, name)
-	req.OwnerID = acct.ID
+	req.OwnerID, req.Project, req.Repository = acct.ID, acct.Project, acct.Repository
 	sp, err := s.prepareCreate(ctx, req)
 	if err != nil {
 		return Created{}, err

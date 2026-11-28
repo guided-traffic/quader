@@ -40,3 +40,41 @@ func TestR_AUTH_027_DelegatedTokenRules(t *testing.T) {
 		})
 	}
 }
+
+// TestR_AUTH_024_AnAccountsScopeNamesNoRepositoryOutsideIt: a token of a project's service account names repositories of that
+// project only, and one of a repository's account that repository only; a class selector, another project, a glob in the project
+// part and, for a repository's account, another repository are 422 invalid_scope. An instance-wide account is not checked.
+func TestR_AUTH_024_AnAccountsScopeNamesNoRepositoryOutsideIt(t *testing.T) {
+	grant := func(sel ...string) scope.Scope {
+		return scope.Scope{Repositories: []scope.Grant{{Repositories: sel, Actions: []string{"read"}}}}
+	}
+	for _, c := range []struct {
+		name                string
+		sc                  scope.Scope
+		project, repository string
+		ok                  bool
+	}{
+		{"an inheriting scope of a project's account", scope.Scope{Inherit: true}, "web", "", true},
+		{"a key and a key pattern of the project", grant("web/npm-internal", "web/npm-*:npm"), "web", "", true},
+		{"a key of another project", grant("web/npm-internal", "shop/npm-internal"), "web", "", false},
+		{"a glob in the project part", grant("w*/npm-internal"), "web", "", false},
+		{"a class selector", grant("@any-local:npm"), "web", "", false},
+		{"the repository of a repository's account", grant("web/npm-internal"), "web", "npm-internal", true},
+		{"another repository of the same project for a repository's account", grant("web/npm-other"), "web", "npm-internal", false},
+		{"a pattern for a repository's account", grant("web/npm-*"), "web", "npm-internal", false},
+		{"an instance-wide account names any repository", grant("@any", "shop/x"), "", "", true},
+	} {
+		t.Run("R-AUTH-024 "+c.name, func(t *testing.T) {
+			err := checkAccountScope(c.sc, c.project, c.repository)
+			if c.ok {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if e, ok := errs.As(err); !ok || e.Code != errs.CodeInvalidScope || e.Status() != 422 {
+				t.Fatalf("%v", err)
+			}
+		})
+	}
+}

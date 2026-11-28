@@ -294,6 +294,7 @@ the command and a test have the same rule (Q-AUTH-190):
 |---|---|---|
 | lifetime | never non-expiring (`Admin` stays false), at most the SAT maximum | `resolveLifetime` |
 | scope | no `system` item and `admin: false`, else 422 `invalid_scope`; repository grants, `inherit` and an `endpoints` binding are allowed | `checkDelegated` in `prepareCreate` |
+| repositories of the scope | only the account's project (a repository's account: its repository), named literally; a class, another project or a glob in the project part is 422 `invalid_scope`, for every issuer | `checkAccountScope` in `prepareCreate` |
 | rotation by itself | never: `selfRotatable: true` is 422 at `/selfRotatable`, because each self-rotation gives the successor the original lifetime and the partner would renew the token for good (Q-AUTH-192) | `checkDelegated` |
 | renewal | an Owner does not rotate; it revokes and issues a new secret with a scope and a lifetime it chooses, so it never holds a copy of a secret an administrator issued (Q-AUTH-419) | `technicalIssuer` in [technical_tokens_api.go](../../internal/api/v1/technical_tokens_api.go) |
 | owner | an account of a project the caller owns, or of an active repository of it; a project the caller is no member of answers 404, a member who is no Owner 403, and an account of another project or an instance-wide one the plain 403 whether it exists or not; under a repository's route the name is the account's within that repository, so an account of another repository is not found (404), and a repository that is not active (being deleted) answers 404 | the project and repository routes; `principal.GetProjectServiceAccount`, `principal.GetRepositoryServiceAccount` |
@@ -418,12 +419,3 @@ account and its tokens without an administrator, as long as it is an Owner. What
 to renew credentials. Taking the Owner role away stops the issue; an account of a project or a repository is deleted or disabled by
 an Owner or by an administrator of Quader.
 
-### H-401 · The repository grants of a delegated token are not checked against the project
-
-Component: `checkDelegated` and the scope of a token a project Owner issues. Subject: the repository part of such a scope. Live for
-every such token. The scope names repositories as an instance context does (`<project>/<key>`, `<projectGlob>/<keyGlob>`, [R-AUTH-024](../spec/identity-and-authentication.md)), and the scope validation does not know the project; a grant that names
-a repository outside the project is accepted and does nothing, because the service account holds rights only through its project's
-policies, whose selectors never reach outside it ([Q-AUTHZ-179](../spec/authorization.md#q-authz-179--a-repository-that-leaves-a-project-leaves-its-policies-inert)),
-or, for a repository's account, through its actions on its own repository ([permissions.md](permissions.md#account-grants)).
-The effect is a scope that reads wider than the rights behind it, in the token list and in the audit event. What makes it real: a reviewer
-who reads the scope of such a token as the access it has; the access is the intersection with the project's policies.
