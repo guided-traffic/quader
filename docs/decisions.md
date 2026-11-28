@@ -10832,10 +10832,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-449 questions on [spec/bastion.md](spec/bastion.md).
+451 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 449 questions</summary>
+<summary>Q-BAS: 451 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11288,6 +11288,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-536](spec/bastion.md#q-bas-536--the-mark-is-one-fixed-key-quaderinstallationv1-whatever-the-main-installations-key-prefix) | The mark is one fixed key, quader:installation:v1, whatever the main installation's key prefix | Decided by the development agent on 2026-11-28 | (b), expiry 24 h: the mark outlasts a restart or an outage of the main installation of up to a day, and a Valkey restarted without persistence has it back within one probe of any main installation replica. | — |
 | [Q-BAS-537](spec/bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more) | No Quader configuration names a Valkey database any more | Decided by the development agent on 2026-11-28 | (a) Remove `valkey.database` from the Bastion's and the main installation's configuration | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
 | [Q-BAS-538](spec/bastion.md#q-bas-538--a-bastions-valkey-needs-a-password) | A Bastion's Valkey needs a password | Decided by the development agent on 2026-11-28 | (a) Required while `config.valkey.mode` is not `none`, in the chart and the binary | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
+| [Q-BAS-539](spec/bastion.md#q-bas-539--the-quota-of-several-bastions-the-replicas-share-through-their-valkey-the-deployments-of-a-registration-through-the-main-installation) | The quota of several Bastions: the replicas share through their Valkey, the deployments of a registration through the main installation | Decided by the development agent on 2026-11-28 | (r) The replicas of one Bastion (his two pods counted alone, H-2449); (a) The deployments of one registration (a pair, R-BAS-135) | — |
+| [Q-BAS-540](spec/bastion.md#q-bas-540--the-deployments-of-a-registration-divide-its-ceiling-slots-and-throughput-equally-among-those-heard-within-three-minutes) | The deployments of a registration divide its ceiling, slots and throughput equally among those heard within three minutes | Decided by the development agent on 2026-11-28 | (D) (C) with a window of 3 minutes and an immediate tell on a join | — |
 
 </details>
 

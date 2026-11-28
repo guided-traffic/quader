@@ -21,8 +21,8 @@ import (
 // BastionHandshake implements GET /api/v1/bastion/handshake (R-BAS-010): the interface version, the identity
 // and token expiry of the Bastion, the response base URL derived for this request, whether anonymous requests read
 // anything, the download switch, the feed position, the format table and the repository the Bastion's host is bound
-// to (R-BAS-057), and the registration's configuration (R-BAS-093). It records the last contact of the replica with what the
-// replica reports of itself in the headers of the contact (R-BAS-010).
+// to (R-BAS-057), and the registration's configuration (R-BAS-093) with its live deployments (R-BAS-138). It records the last
+// contact of the replica with what the replica reports of itself in the headers of the contact (R-BAS-010).
 func (s *Server) BastionHandshake(w http.ResponseWriter, r *http.Request, _ gen.BastionHandshakeParams) {
 	ctx := r.Context()
 	b := s.o.Bastion
@@ -73,6 +73,10 @@ func (s *Server) BastionHandshake(w http.ResponseWriter, r *http.Request, _ gen.
 		table = iface.HandshakeFormats{} // the member is required: an empty table, never null
 	}
 	configuration, err := b.configuration(r, rec)
+	if err == nil && b.Deployments != nil {
+		// Counted after the contact above, so a deployment's first handshake counts itself (R-BAS-138).
+		configuration.Deployments, err = b.Deployments(ctx, rec.BastionID)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

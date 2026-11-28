@@ -159,6 +159,31 @@ func TestR_BAS_093_TheHandshakeCarriesTheConfigurationAndRecordsTheContact(t *te
 	}
 }
 
+// TestR_BAS_138_TheHandshakeCarriesTheRegistrationsLiveDeployments: the handshake's configuration carries the count of the
+// registration's live deployments, asked for the recognized registration after its contact; a count that cannot be read fails the
+// handshake rather than sending a guess. Handlers only, no database.
+func TestR_BAS_138_TheHandshakeCarriesTheRegistrationsLiveDeployments(t *testing.T) {
+	var asked string
+	count, fail := 2, error(nil)
+	svc := BastionServices{
+		Feed: stillFeed{}, AnonymousReads: func(context.Context, string) bool { return false },
+		Configuration: func(context.Context, bastionmain.Recognition) (iface.Configuration, error) {
+			return newConfiguration(t, 3, iface.Switches{}), nil
+		},
+		Deployments: func(_ context.Context, bastionID string) (int, error) { asked = bastionID; return count, fail },
+	}
+	s := newSetup(t, func(o *Options) { o.Bastion = svc }, nil)
+	w := asBastion(s, http.MethodGet, iface.PathHandshake, "")
+	var h iface.Handshake
+	if err := iface.DecodeStrict(w.Body, &h); err != nil || w.Code != http.StatusOK || h.Configuration.Deployments != 2 || asked != partnersID {
+		t.Fatalf("%d %v: deployments %d asked for %q", w.Code, err, h.Configuration.Deployments, asked)
+	}
+	fail = errors.New("the database is away")
+	if w := asBastion(s, http.MethodGet, iface.PathHandshake, ""); w.Code != http.StatusInternalServerError {
+		t.Fatalf("a count that cannot be read answers %d", w.Code)
+	}
+}
+
 // TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments: the routes serve what the builder kept: the change list after a cursor and
 // clamped to its page, a document compressed with the SHA-256 of its raw bytes as the ETag, the batch's frames in the request's
 // order with a missing frame for a path not held and for documentation while docs is off, and the public set of the last build.

@@ -65,6 +65,7 @@ func feedActions() []string {
 		audit.EventSignatureReleaseWithdrawn, audit.EventSignatureAnchorRemoved, audit.EventSignatureAnchorUpdated,
 		audit.EventSignatureSettingsChanged, audit.EventSignatureSignerBlocked,
 		audit.EventBastionConfigurationChanged, audit.EventBastionDisabled, audit.EventBastionEnabled, audit.EventTimeFormatChanged,
+		audit.EventBastionDeploymentsChanged,
 		// What a Bastion may distribute (R-BAS-134, Q-BAS-521).
 		audit.EventBastionProjectAllowed, audit.EventBastionProjectRemoved, audit.EventRepositoryBastionAdded, audit.EventRepositoryBastionRemoved,
 	}
@@ -240,6 +241,9 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		audit.EventBastionProjectRemoved:    mapDistributionNarrowed,
 		audit.EventRepositoryBastionRemoved: mapDistributionNarrowed,
 	}
+	// A deployment joined a registration (R-BAS-138, Q-BAS-540): the count is the configuration's member deployments, so every Bastion
+	// handshakes again within one poll and the registration's deployments take their new share.
+	t[audit.EventBastionDeploymentsChanged] = mapSettings
 	// serviceaccount.updated narrows the actions of a repository's service account (R-AUTHZ-039): the answers of that account go.
 	for _, a := range []string{audit.EventUserDisabled, audit.EventUserDeleted, audit.EventSADisabled, audit.EventSADeleted, audit.EventSAUpdated} {
 		t[a] = mapPrincipal

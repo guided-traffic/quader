@@ -1,4 +1,4 @@
-interface version 14
+interface version 15
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -54,6 +54,7 @@ const CodeReadOnly = "read_only"
 const CodeTokenInvalid = "bastion_token_invalid"
 const CodeUnavailable = "unavailable"
 const CountedDownload = "download"
+const DeploymentWindow = 3 * time.Minute
 const DisableHard DisableMode = "hard"
 const DisableSoft DisableMode = "soft"
 const ErrorShapeDistribution ErrorShape = "distribution"
@@ -95,6 +96,7 @@ const HeaderSubject = "Quader-Bastion-Subject"
 const MaxCatalogueFrameHeaderBytes = 8 << 10
 const MaxCataloguePathBytes = 4096
 const MaxCatalogueSegmentBytes = 512
+const MaxDeployments = 1000
 const MaxHandoverBytes = 8 << 10
 const MaxPackageBytes = 512
 const MaxRegistryTokenBytes = 4096
@@ -326,6 +328,7 @@ type CheckRequest: field Packages CheckPackages `json:"packages"`
 type CheckRequest: field Repositories []string `json:"repositories"`
 type Class string
 type Configuration struct
+type Configuration: field Deployments int `json:"deployments"`
 type Configuration: field Disabled *DisableMode `json:"disabled"`
 type Configuration: field Display Display `json:"display"`
 type Configuration: field Limits Limits `json:"limits"`

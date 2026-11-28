@@ -14927,7 +14927,7 @@ paths:
         last contact at most once a minute, with the edge figure (`Quader-Bastion-Edge-Limit`) and whether its catalogue is kept
         (`Quader-Bastion-Catalogue-Kept`) when the replica reports them; a malformed value of either answers `400
         malformed_request`. Not part of the management API's v1 promise but of the interface version (R-ARCH-025, R-BAS-009).
-      x-quader-bastion-interface: 14
+      x-quader-bastion-interface: 15
       x-quader-permission:
         bastion: true
       parameters:
@@ -14981,7 +14981,7 @@ paths:
         (`npm-all` instead of `web/npm-all`) answers `400 malformed_request`, like a body that does not read; a pair that
         breaks a rule of R-BAS-083 answers `422` with a field error at `/packages/<i>`; another interface version answers
         `400 bastion_interface_mismatch`.
-      x-quader-bastion-interface: 14
+      x-quader-bastion-interface: 15
       x-quader-permission:
         bastion: true
       parameters:
@@ -15031,7 +15031,7 @@ paths:
         `cursor` of an earlier answer or a synthetic `t:<RFC 3339>`; the answer holds every entry newer than the cursor and the
         entries within `bastions.feed.lookback` behind it, which the Bastion skips by ID. `reset: true` tells the Bastion to
         drop every answer.
-      x-quader-bastion-interface: 14
+      x-quader-bastion-interface: 15
       x-quader-permission:
         bastion: true
       parameters:
@@ -15087,7 +15087,7 @@ paths:
         events stores neither, so a batch sent again is never counted twice. The body is at most `bastions.downloads.max_batch` ×
         10 KiB for the events, 640 bytes for each of 100,000 usage rows and 256 KiB for the rest (Q-BAS-442), about 71 MiB with
         the defaults.
-      x-quader-bastion-interface: 14
+      x-quader-bastion-interface: 15
       x-quader-permission:
         bastion: true
       parameters:
@@ -15133,7 +15133,7 @@ paths:
         `reset: true` tells the Bastion to read the list again from 0. While the registration's switch `gui` is off the answer is
         `404 not_found`. The list is what the builder kept at its last run (R-BAS-104, R-BAS-105); before its first run for the
         registration, and while the default endpoint admits no request without a credential, it is empty.
-      x-quader-bastion-interface: 14
+      x-quader-bastion-interface: 15
       x-quader-permission:
         bastion: true
       parameters:
@@ -15187,7 +15187,7 @@ paths:
         `400 malformed_request`; while the
         registration's switch `gui` is off, for a documentation path while `docs` is off, and for a path the builder's last run did
         not keep (R-BAS-104), the answer is `404 not_found`.
-      x-quader-bastion-interface: 14
+      x-quader-bastion-interface: 15
       x-quader-permission:
         bastion: true
       parameters:
@@ -15243,7 +15243,7 @@ paths:
         twice or more paths than the bound answer `400 malformed_request`; while the registration's switch `gui` is off the
         answer is `404 not_found`; a document the catalogue does not hold, and a documentation path while `docs` is off, is a
         frame with `missing: true`; the catalogue holds what the builder kept at its last run (R-BAS-104).
-      x-quader-bastion-interface: 14
+      x-quader-bastion-interface: 15
       x-quader-permission:
         bastion: true
       parameters:
@@ -15302,7 +15302,7 @@ paths:
         repository with its format, class and whether its wiki is public. While the registration's switch `gui` is off the
         answer is `404 not_found`. The set is the one of the builder's last run (R-BAS-104); before its first run for the
         registration, and while the default endpoint admits no request without a credential, it is empty.
-      x-quader-bastion-interface: 14
+      x-quader-bastion-interface: 15
       x-quader-permission:
         bastion: true
       parameters:
@@ -33287,8 +33287,15 @@ components:
         The registration's configuration (R-BAS-093, Q-BAS-320): applied whole by every replica; a figure is a positive integer
         or `null` for unlimited. The main installation answers it from its snapshot of the registrations: the registration's own
         members and the rules of its place with each rule's effective figures, of one moment, and the installation's display.
-      required: [revision, switches, limits, display, disabled]
+      required: [revision, switches, limits, display, disabled, deployments]
       properties:
+        deployments:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: |
+            The registration's deployments heard within the last 3 minutes (R-BAS-138, Q-BAS-540): the distinct base URLs of its
+            replicas' contacts, counted at the handshake. They divide the registration's anonymous ceiling, slots and throughput.
         disabled:
           type: [string, "null"]
           enum: [soft, hard, null]

@@ -48,7 +48,8 @@ func configuration() iface.Configuration {
 			Throughput:       iface.Throughput{AnonymousShare: 0.25, BytesPerHour: iface.ThroughputHours{Catalogue: figure(1 << 30)}},
 			AnonymousCeiling: iface.Ceiling{RequestsPerSecond: figure(100), Burst: figure(1000), RequestsPerHour: figure(100000)},
 		},
-		Display: iface.Display{TimeFormat: "iso"},
+		Display:     iface.Display{TimeFormat: "iso"},
+		Deployments: 2,
 	}
 }
 

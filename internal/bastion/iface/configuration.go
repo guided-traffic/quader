@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 	"sort"
+	"time"
 )
 
 // Configuration is the handshake's member configuration (R-BAS-093, Q-BAS-320): what the main installation decides for
@@ -22,7 +23,19 @@ type Configuration struct {
 	// Disabled is the registration's disable (R-BAS-133): null while the Bastion works, [DisableSoft] or [DisableHard] while an
 	// administrator has disabled it. Always present on the wire.
 	Disabled *DisableMode `json:"disabled"`
+	// Deployments is how many deployments of the registration the main installation heard within the last [DeploymentWindow]
+	// (R-BAS-138, Q-BAS-540): the distinct base URLs of its replicas' contacts, counted at the handshake, 1 to [MaxDeployments].
+	// The deployments divide the registration's anonymous ceiling, slots and throughput among them.
+	Deployments int `json:"deployments"`
 }
+
+// DeploymentWindow is how recent a contact counts its deployment in [Configuration.Deployments] (Q-BAS-540): a replica handshakes at
+// least once a minute and writes its contact at most once a minute, so a live deployment is always counted.
+const DeploymentWindow = 3 * time.Minute
+
+// MaxDeployments bounds [Configuration.Deployments]: a registration holds at most 256 contact rows, and no real registration runs
+// more than a handful of deployments.
+const MaxDeployments = 1000
 
 // DisableMode is how a Bastion is disabled (R-BAS-133): soft admits no new request and lets every request in flight finish; hard
 // also cuts every request in flight.
@@ -249,7 +262,7 @@ func refuse(format string, a ...any) error {
 }
 
 // Validate checks a configuration as a Bastion applies it (R-BAS-093): a revision not below 0; a known form of a time; a disable
-// that is null, soft or hard (R-BAS-133); a known mode and preset;
+// that is null, soft or hard (R-BAS-133); deployments from 1 to [MaxDeployments] (R-BAS-138); a known mode and preset;
 // rules with valid IDs and figures that are positive or null; address rules and exempt networks as canonical prefixes, no
 // prefix twice, each address rule and kind rule naming a rule of the table; flood figures that are positive with a block's
 // duration not above its longest; slots of at least one with a share in 0 to 1 and a wait not below 0; a throughput and a
@@ -264,6 +277,9 @@ func (c Configuration) Validate() error {
 	}
 	if c.Disabled != nil && !c.Disabled.Valid() {
 		return refuse("disabled %q", *c.Disabled)
+	}
+	if c.Deployments < 1 || c.Deployments > MaxDeployments {
+		return refuse("deployments %d lies outside 1 to %d", c.Deployments, MaxDeployments)
 	}
 	l := c.Limits
 	switch {

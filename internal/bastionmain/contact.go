@@ -104,7 +104,9 @@ func Release(userAgent string) string {
 // of this replica skips a repeat of unchanged values, and the statement itself writes a row only when it is a
 // minute old or a value differs, so replicas that share a registration never write more often. It records
 // bastion.contact (asynchronous) when the row is new or a reported value changed, and raises bastion_base_url when the written row
-// brings the registration a base URL its catalogue's builder does not read yet (R-BAS-105).
+// brings the registration a base URL its catalogue's builder does not read yet (R-BAS-105). A written row that raises the
+// registration's live deployments records bastion.deployments.changed in its transaction (R-BAS-138); a repeat the memory or the
+// statement skips writes no row, and its deployment is live already.
 func (c *Contacts) Record(ctx context.Context, rec Recognition, rep Report) error {
 	replica := rec.Replica
 	if replica == "" {
@@ -144,13 +146,28 @@ func (c *Contacts) Record(ctx context.Context, rec Recognition, rep Report) erro
 		row, err = qs.BastionContactUpsert(ctx, q.BastionContactUpsertParams{
 			ClientAddress: addr, Release: release, InterfaceVersion: int32(rec.Interface), //nolint:gosec // a small positive version
 			BaseUrl: baseURL, BastionID: rec.BastionID, Replica: replica, TokenID: rec.TokenID, EdgeLimit: edge, CatalogueKept: kept,
+			WindowSecs: iface.DeploymentWindow.Seconds(),
 		})
 		if err != nil || row.Written == 0 {
 			return err
 		}
 		// The replica name is the Bastion's to choose: keep the newest rows of the registration only.
-		_, err = qs.BastionContactTrim(ctx, q.BastionContactTrimParams{BastionID: rec.BastionID, Keep: maxReplicasPerBastion})
-		return err
+		if _, err = qs.BastionContactTrim(ctx, q.BastionContactTrimParams{BastionID: rec.BastionID, Keep: maxReplicasPerBastion}); err != nil {
+			return err
+		}
+		if !deploymentJoined(row) {
+			return nil
+		}
+		// A deployment joined (R-BAS-138): with the contact, so the feed's settings entry and the count of the next handshake agree.
+		return c.o.Audit.RecordTx(ctx, tx, audit.Event{
+			Type: audit.EventBastionDeploymentsChanged, Outcome: audit.Success,
+			Actor:   BastionActor(rec),
+			Source:  audit.Source{ClientAddr: addr, UserAgent: rep.UserAgent},
+			Subject: audit.Subject{Kind: "bastion", ID: rec.BastionID, Name: rec.Bastion},
+			Details: mustJSON(map[string]any{
+				"before": row.DeploymentsBefore, "after": row.DeploymentsAfter, "responseBaseUrl": baseURL, "replica": replica,
+			}),
+		})
 	})
 	if err != nil {
 		return err
@@ -192,6 +209,41 @@ func (c *Contacts) Record(ctx context.Context, rec Recognition, rep Report) erro
 		})
 	}
 	return nil
+}
+
+// deploymentJoined reports whether a contact's row raised its registration's live deployments to more than one (R-BAS-138,
+// Q-BAS-540): a written row whose base URL had no contact within iface.DeploymentWindow while another deployment had. A row the
+// statement did not write changes nothing, and a registration's only deployment (its first contact, or its return after a silence)
+// takes no other deployment's share: its replicas read the count at their own handshakes.
+func deploymentJoined(row q.BastionContactUpsertRow) bool {
+	return row.Written > 0 && row.DeploymentsAfter > row.DeploymentsBefore && row.DeploymentsAfter > 1
+}
+
+// Deployments counts the deployments of the registration bastionID heard within iface.DeploymentWindow (R-BAS-138, Q-BAS-540): the
+// handshake's member deployments. It is at least 1, since the replica that asks is live whatever its row says (a contact that
+// could not be written), and at most iface.MaxDeployments.
+func (c *Contacts) Deployments(ctx context.Context, bastionID string) (int, error) {
+	var n int64
+	err := c.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		ptx, ok := postgres.Unwrap(tx)
+		if !ok {
+			return errNotPostgres
+		}
+		var err error
+		n, err = q.New(ptx).BastionLiveDeployments(ctx, q.BastionLiveDeploymentsParams{
+			BastionID: bastionID, WindowSecs: iface.DeploymentWindow.Seconds(),
+		})
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return boundDeployments(n), nil
+}
+
+// boundDeployments holds a count to 1 to iface.MaxDeployments.
+func boundDeployments(n int64) int {
+	return int(min(max(n, 1), iface.MaxDeployments))
 }
 
 // BastionActor is the actor of an event a Bastion's call caused.

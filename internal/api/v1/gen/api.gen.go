@@ -11048,6 +11048,10 @@ type BastionCheckRequest struct {
 // or `null` for unlimited. The main installation answers it from its snapshot of the registrations: the registration's own
 // members and the rules of its place with each rule's effective figures, of one moment, and the installation's display.
 type BastionConfiguration struct {
+	// Deployments The registration's deployments heard within the last 3 minutes (R-BAS-138, Q-BAS-540): the distinct base URLs of its
+	// replicas' contacts, counted at the handshake. They divide the registration's anonymous ceiling, slots and throughput.
+	Deployments int `json:"deployments"`
+
 	// Disabled The registration's disable (R-BAS-133): null while the Bastion works; `soft` admits no new request and lets every request in
 	// flight finish, `hard` also cuts every request in flight.
 	Disabled *BastionConfigurationDisabled `json:"disabled"`

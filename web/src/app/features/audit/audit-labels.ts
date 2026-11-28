@@ -97,6 +97,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.bastion.configuration.changed:Bastion's configuration changed`;
     case 'bastion.deleted':
       return $localize`:@@audit.action.bastion.deleted:Bastion deleted`;
+    case 'bastion.deployments.changed':
+      return $localize`:@@audit.action.bastion.deployments.changed:Another deployment of a Bastion made contact`;
     case 'bastion.disabled':
       return $localize`:@@audit.action.bastion.disabled:Bastion disabled`;
     case 'bastion.downloads.dropped':

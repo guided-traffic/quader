@@ -248,6 +248,56 @@ func TestBastionMigration(t *testing.T) {
 		}
 	})
 
+	t.Run("R-BAS-138 the live deployments are the base URLs heard within three minutes, and a contact says when it raises them", func(t *testing.T) {
+		qs := q.New(admin)
+		const window = 180
+		contact := func(replica, baseURL string) q.BastionContactUpsertRow {
+			t.Helper()
+			row, err := qs.BastionContactUpsert(ctx, q.BastionContactUpsertParams{
+				BastionID: bastionPrincipal, Replica: replica, InterfaceVersion: 1, BaseUrl: baseURL, WindowSecs: window,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return row
+		}
+		live := func() int64 {
+			t.Helper()
+			n, err := qs.BastionLiveDeployments(ctx, q.BastionLiveDeploymentsParams{BastionID: bastionPrincipal, WindowSecs: window})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		const a, b = "https://a.packages.example.com", "https://b.packages.example.com"
+		for i, c := range []struct {
+			replica, baseURL       string
+			written, before, after int64
+			live                   int64
+		}{
+			{"a-1", a, 1, 0, 1, 1}, // the registration's first deployment
+			{"a-1", a, 0, 1, 1, 1}, // a repeat within the minute writes nothing
+			{"a-2", a, 1, 1, 1, 1}, // a new replica of a live deployment
+			{"b-1", b, 1, 1, 2, 2}, // a second deployment joins
+		} {
+			if row := contact(c.replica, c.baseURL); row.Written != c.written || row.DeploymentsBefore != c.before || row.DeploymentsAfter != c.after {
+				t.Fatalf("contact %d (%s): %+v", i, c.replica, row)
+			}
+			if n := live(); n != c.live {
+				t.Fatalf("after contact %d: %d live deployments, want %d", i, n, c.live)
+			}
+		}
+		// The second deployment silent for four minutes leaves the count; its next contact joins it again.
+		mustExec(t, admin, "UPDATE quader.bastion_contact SET contact_at = now() - interval '4 minutes' WHERE bastion_id = $1 AND replica = 'b-1'", bastionPrincipal)
+		if n := live(); n != 1 {
+			t.Fatalf("a deployment silent for four minutes still counts: %d", n)
+		}
+		if row := contact("b-1", b); row.Written != 1 || row.DeploymentsBefore != 1 || row.DeploymentsAfter != 2 {
+			t.Fatalf("the return of the silent deployment: %+v", row)
+		}
+		mustExec(t, admin, "DELETE FROM quader.bastion_contact WHERE bastion_id = $1", bastionPrincipal)
+	})
+
 	t.Run("the feed statements read the journaled events behind and ahead of a cursor", func(t *testing.T) { // R-BAS-015
 		qs := q.New(admin)
 		mustExec(t, admin, "SELECT quader.audit_maintain_partitions()")

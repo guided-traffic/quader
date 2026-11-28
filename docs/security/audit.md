@@ -125,6 +125,8 @@ installation writes two events about its dealings with Bastions itself. All thre
   ([H-439](../spec/bastion.md#h-439--download-events-enter-the-audit-trail-with-the-time-the-bastion-reports)).
 - `bastion.downloads.dropped` records events the Bastion lost or the intake dropped, so the loss is in the trail itself.
 - `bastion.contact` records the first report of a replica and a change of what it reports; the actor is the registration.
+- `bastion.deployments.changed` records a contact that raised a registration's live deployments above one (R-BAS-138); it carries
+  the counts, the base URL and the replica the Bastion reported, so it is the Bastion's word as `bastion.contact` is.
 
 The check of a Bastion writes `token.rejected` with the caller's address and the reason, as a direct request does, and no `authz.denied`.
 

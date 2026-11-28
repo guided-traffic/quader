@@ -724,7 +724,8 @@ H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of a pair of deployments under one
 registration (R-BAS-135, W-41's E), H-2446; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
-and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453;
+and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453; and of the deployments' share of a registration's
+figures (R-BAS-138, Bastion Valkey P5), H-2454 and H-2455;
 those of a Bastion's budgets are on [usage-and-limits.md](usage-and-limits.md#what-this-does-not-cover) (H-2284, H-2286 to H-2288, H-2368, H-2369). Numbers
 marked [derived] are calculated from the defaults, not measured.
 
@@ -1635,10 +1636,9 @@ deployments use. Each deployment counts the anonymous ceiling, the download slot
 or its replicas' shares without one), so two deployments admit up to twice each figure, three three times; the main installation sees
 the figure times the number of deployments. Live for every registration with more than one deployment, since W-41's E made the pair a
 supported setup. What makes it real: an administrator who sets the figures as the load the main installation can take from that
-registration, and an anonymous flood or a run of misses that reaches both deployments at once. What would close it: figures the main
-installation divides by the number of deployments it heard (it learns that number only from contacts that come and go, so a deployment
-that falls silent would leave the other at half its figure for a day), or one shared state across the deployments, which their separate
-clusters do not have. The manual tells the administrator to set half the figure for a pair.
+registration, and an anonymous flood or a run of misses that reaches both deployments at once. Since 2026-11-28 the main installation
+counts the deployments heard within 3 minutes and sends the count with every handshake (R-BAS-138); no Bastion divides its figures by it
+yet, so the gap stays as described. The manual tells the administrator to set half the figure for a pair.
 
 ### H-2449 · Without Valkey every limit and block counts per replica
 
@@ -1674,3 +1674,20 @@ window take about 50 to 100 MB [derived]. The guided-traffic valkey-operator set
 data pods grow to their container limit; an OOM kill fails over, and while both data pods are gone the replicas count per replica (H-2449).
 Live for every Bastion with Valkey from that operator. What makes it real: a flood from many addresses, an IPv6 range for example, against
 data pods with a small limit. The manual's example gives them 256 MiB.
+
+### H-2454 · A registration's figures are divided equally, whatever each deployment's demand
+
+Stage: the count of a registration's live deployments (R-BAS-138, Q-BAS-540). Subject: the capacity a registration's figures give its
+busy deployment. Every deployment heard within 3 minutes counts the same, so an idle deployment's share stays unused while the busy one
+refuses at its own; an administrator who raises the figure for the busy one raises the idle one's too. Live for every registration with
+more than one deployment once the Bastions divide by the count. What makes it real: a pair whose load is lopsided, a main site and a
+standby, for example.
+
+### H-2455 · For about one feed poll after a deployment joins, the registration's figures may be passed by its share
+
+Stage: the join of R-BAS-138 and the feed's `settings` entry (R-BAS-015). Subject: the main installation's capacity behind the
+registration. The joining deployment takes its share at its first handshake; the others keep the larger share until the feed's entry makes
+them handshake again, one feed poll and one handshake later (about 3 s at the defaults [derived]). Within that window the deployments
+together may admit up to one share above each figure. Live for every join once the Bastions divide by the count. What makes it real: a
+flood that reaches both deployments in the seconds a second deployment starts; a feed the others cannot read (an outage) keeps the window
+open until their next scheduled handshake.

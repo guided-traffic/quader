@@ -140,12 +140,21 @@ WITH old AS (
     SELECT DISTINCT base_url
       FROM bastion_contact
      WHERE bastion_id = $7::text::uuid AND base_url <> '' AND contact_at > now() - interval '24 hours'
+), live AS (
+    SELECT replica, base_url
+      FROM bastion_contact
+     WHERE bastion_id = $7::text::uuid AND base_url <> ''
+       AND contact_at > now() - make_interval(secs => $9::float8)
+), live_after AS (
+    SELECT base_url FROM live WHERE replica <> $8::text
+    UNION
+    SELECT $4::text WHERE $4::text <> ''
 ), up AS (
     INSERT INTO bastion_contact AS c (bastion_id, replica, contact_at, client_address, release, interface_version, base_url, token_id,
                                       edge_limit, catalogue_kept)
     VALUES ($7::text::uuid, $8::text, now(), NULLIF($1::text, '')::inet,
             $2::text, $3::int, $4::text,
-            NULLIF($9::text, '')::uuid, $5::text,
+            NULLIF($10::text, '')::uuid, $5::text,
             NULLIF($6::text, '')::boolean)
     ON CONFLICT (bastion_id, replica) DO UPDATE
        SET contact_at = excluded.contact_at, client_address = excluded.client_address, release = excluded.release,
@@ -165,7 +174,9 @@ SELECT (SELECT count(*) FROM up)::bigint AS written,
                        OR o.base_url <> $4::text OR o.edge_limit <> $5::text
                        OR o.catalogue_kept IS DISTINCT FROM NULLIF($6::text, '')::boolean))::boolean AS changed,
        ($4::text <> ''
-        AND NOT EXISTS (SELECT 1 FROM heard h WHERE h.base_url = $4::text))::boolean AS base_url_moved
+        AND NOT EXISTS (SELECT 1 FROM heard h WHERE h.base_url = $4::text))::boolean AS base_url_moved,
+       (SELECT count(DISTINCT base_url) FROM live)::bigint AS deployments_before,
+       (SELECT count(*) FROM live_after)::bigint AS deployments_after
 `
 
 type BastionContactUpsertParams struct {
@@ -177,13 +188,16 @@ type BastionContactUpsertParams struct {
 	CatalogueKept    string
 	BastionID        string
 	Replica          string
+	WindowSecs       float64
 	TokenID          string
 }
 
 type BastionContactUpsertRow struct {
-	Written      int64
-	Changed      bool
-	BaseUrlMoved bool
+	Written           int64
+	Changed           bool
+	BaseUrlMoved      bool
+	DeploymentsBefore int64
+	DeploymentsAfter  int64
 }
 
 // Queries of the last contact of a Bastion replica (R-BAS-010, R-BAS-007; work package 2 writes, work package
@@ -198,6 +212,10 @@ type BastionContactUpsertRow struct {
 // whose base URL is the lexically first listed one among the base URLs heard within 24 hours (BastionRecentBaseURLs, Q-BAS-524), so a new
 // deployment may move it (R-BAS-105, Q-BAS-499). It is false for a contact that reports none, for a new replica of a deployment that is
 // already heard, and for a pair of deployments whose replicas take turns, which would otherwise start a run at each of their writes.
+// deployments_before and deployments_after are the registration's live deployments (BastionLiveDeployments) before and after this
+// contact: after counts this replica's base URL in place of its old row. after above before is a deployment that joined, a base URL
+// without a contact within the window (R-BAS-138, Q-BAS-540); it is equal for a repeat, a new replica of a live deployment and a
+// replica that moved to another base URL alone.
 func (q *Queries) BastionContactUpsert(ctx context.Context, arg BastionContactUpsertParams) (BastionContactUpsertRow, error) {
 	row := q.db.QueryRow(ctx, bastionContactUpsert,
 		arg.ClientAddress,
@@ -208,11 +226,40 @@ func (q *Queries) BastionContactUpsert(ctx context.Context, arg BastionContactUp
 		arg.CatalogueKept,
 		arg.BastionID,
 		arg.Replica,
+		arg.WindowSecs,
 		arg.TokenID,
 	)
 	var i BastionContactUpsertRow
-	err := row.Scan(&i.Written, &i.Changed, &i.BaseUrlMoved)
+	err := row.Scan(
+		&i.Written,
+		&i.Changed,
+		&i.BaseUrlMoved,
+		&i.DeploymentsBefore,
+		&i.DeploymentsAfter,
+	)
 	return i, err
+}
+
+const bastionLiveDeployments = `-- name: BastionLiveDeployments :one
+SELECT count(DISTINCT base_url)::bigint AS deployments
+  FROM bastion_contact
+ WHERE bastion_id = $1::text::uuid AND base_url <> ''
+   AND contact_at > now() - make_interval(secs => $2::float8)
+`
+
+type BastionLiveDeploymentsParams struct {
+	BastionID  string
+	WindowSecs float64
+}
+
+// The deployments of a registration the main installation heard within the last window_secs seconds (3 minutes): the distinct base
+// URLs its replicas' contacts reported (R-BAS-138, Q-BAS-540). The handshake sends it as the configuration's member deployments, at
+// least 1, since the calling replica is live whatever its row says.
+func (q *Queries) BastionLiveDeployments(ctx context.Context, arg BastionLiveDeploymentsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, bastionLiveDeployments, arg.BastionID, arg.WindowSecs)
+	var deployments int64
+	err := row.Scan(&deployments)
+	return deployments, err
 }
 
 const bastionRecentBaseURLs = `-- name: BastionRecentBaseURLs :many

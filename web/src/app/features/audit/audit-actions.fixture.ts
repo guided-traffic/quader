@@ -50,6 +50,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'bastion.created',
   'bastion.data_key.handed',
   'bastion.deleted',
+  'bastion.deployments.changed',
   'bastion.disabled',
   'bastion.downloads.dropped',
   'bastion.enabled',

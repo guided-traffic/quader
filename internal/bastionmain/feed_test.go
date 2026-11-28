@@ -148,6 +148,10 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		// R-BAS-133: the disable is a member of the registration's configuration; every Bastion handshakes again and applies its own.
 		{"bastion.disabled asks for the handshake", FeedEvent{Action: audit.EventBastionDisabled, ResourceID: u1}, []rawEntry{{kind: iface.FeedSettings}}},
 		{"bastion.enabled asks for the handshake", FeedEvent{Action: audit.EventBastionEnabled, ResourceID: u1}, []rawEntry{{kind: iface.FeedSettings}}},
+		// R-BAS-138: the live deployments are the configuration's member deployments; every Bastion handshakes again for its share.
+		{"R-BAS-138 a deployment that joined asks for the handshake and drops nothing", FeedEvent{
+			Action: audit.EventBastionDeploymentsChanged, ResourceID: u1, Details: []byte(`{"before":1,"after":2}`),
+		}, []rawEntry{{kind: iface.FeedSettings}}},
 		{"bastion.deleted concerns no caller", FeedEvent{Action: audit.EventBastionDeleted, ResourceID: u1}, nil},
 		{"user.updated removes a pending link no caller holds", FeedEvent{Action: audit.EventUserUpdated, ResourceID: u1}, nil},
 		{"group.updated removes no membership", FeedEvent{Action: audit.EventGroupUpdated, ResourceID: u1}, nil},

@@ -653,7 +653,9 @@ The Bastion interface has a version of its own, separate from the release number
   unchanged), and the state document's `baseUrl`, the base URL the catalogue was rendered on, which each deployment of a pair replaces
   with its own (R-BAS-135, [Q-BAS-524](#q-bas-524--a-pair-of-deployments-shares-one-catalogue-built-on-a-stable-base-url-and-each-bastion-serves-it-on-its-own),
   built on 2026-11-27 by W-41's E); 14, the status's `sharedState`, how a replica counts its limits (R-BAS-137, built on 2026-11-28 by
-  Bastion Valkey P4). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  Bastion Valkey P4); 15, the configuration's `deployments`, the registration's live deployments (R-BAS-138, built on 2026-11-28 by
+  Bastion Valkey P5; 14 was released with P4 before it). The version is `iface.InterfaceVersion`; the comment beside it names the same
+  list.
 
 Acceptance criteria:
 
@@ -713,6 +715,8 @@ E9a (the chart's `bastion.edge_limit`), and the catalogue's since W-35's P7 (202
   when one of the reported values changes.
   The contact is bounded: a registration keeps at most 256 replica rows, the newest, and a failure to record it does not fail the
   handshake ([Q-BAS-69](#q-bas-69--the-last-contact-is-remembered-per-replica-bounded-per-registration-and-its-event-is-asynchronous)).
+- `configuration.deployments` is counted after the contact is recorded: the registration's deployments heard within the last three
+  minutes (R-BAS-138). A count the database does not answer fails the handshake (`500`).
 
 Acceptance criteria:
 
@@ -984,6 +988,7 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `settings.auth.changed` | `{"kind": "settings"}` |
 | `bastion.configuration.changed` (R-BAS-093; built by E8) | `{"kind": "settings"}`: every Bastion handshakes again and applies its registration's configuration; a change of one registration costs every replica of every Bastion one handshake |
 | `bastion.disabled`, `bastion.enabled` (R-BAS-133, *revised on 2026-11-27*: before, a disable yielded none) | `{"kind": "settings"}`: the disable is a member of the configuration, so the disabled Bastion applies it within one poll |
+| `bastion.deployments.changed` (R-BAS-138, built on 2026-11-28) | `{"kind": "settings"}`: the live deployments are the configuration's `deployments`, so every deployment of the registration takes its new share within one poll |
 | `authz.project.visibility_changed` | `{"kind": "settings"}`, so the Bastion asks the handshake for `anonymousReads` again, and `grants` when the level was lowered ([authorization.md](authorization.md) R-AUTHZ-036) |
 | `user.external_changed` | `principal` with the user when the flag was set: the user read by `internal` through a Bastion as at the main installation (Q-BAS-148), and the flag ends that, so every answer the Bastion keeps for the user's credentials goes; clearing the flag only widens and yields none |
 | `npm.unpublish`, `package.deleted` | `{"kind": "content", "repositories": [<projectKey>/<repoKey>, …]}`: the repository and every virtual repository that includes it, recursively, at the time the feed is read, by their qualified names |
@@ -6249,6 +6254,8 @@ measurement sets, and the ceiling's figures are examples for the same reason)*
   applies `switches.handover`. *Since E9a* the Bastion applies the whole member (R-BAS-093): the flood figures, the slots and the anonymous
   ceiling; *since E9b* `mode` and `place` (R-BAS-096). *Since E10* the Bastion applies the throughput (R-BAS-097), a new registration's the
   default of 200 MB/s with an anonymous share of 25 % (Q-BAS-455).
+- *Since interface version 15:* `deployments`, an integer from 1 to 1,000, the registration's live deployments (R-BAS-138); `display`
+  (R-BAS-128) and `disabled` (R-BAS-133) came with versions 10 and 13.
 
 **The subject's limits** (R-BAS-096). The check answer's `subject` gains `limits: {"key": "<limits_subject>", "rule": "<rule ID>"}` for a
 usable subject (`token`; for `anonymous` the member is absent, since the Bastion decides an anonymous caller's key and rule itself), and the
@@ -8166,6 +8173,64 @@ Acceptance criteria:
   contact rows): `TestR_BAS_135_APairOfDeploymentsRaisesTheSignalOnceEach`; (`postgres`) the statement `BastionRecentBaseURLs` empty after
   a day without contact.
 
+### R-BAS-138 · The deployments of one registration share its ceiling, slots and throughput
+Priority: **P1** · Covers: quader-only
+
+The owner's words of 2026-11-28: "Das Kontingent mehrerer Bastions muss damit zentral verwaltet werden können." Inside a deployment its
+own Valkey makes the replicas count together (R-BAS-034); across deployments only the main installation hears every one, so it counts
+them and each deployment takes an equal share
+([Q-BAS-539](#q-bas-539--the-quota-of-several-bastions-the-replicas-share-through-their-valkey-the-deployments-of-a-registration-through-the-main-installation),
+[Q-BAS-540](#q-bas-540--the-deployments-of-a-registration-divide-its-ceiling-slots-and-throughput-equally-among-those-heard-within-three-minutes)).
+
+```mermaid
+sequenceDiagram
+    participant A as Deployment A
+    participant M as Main installation
+    participant B as Deployment B
+    B->>M: handshake (first contact of base URL B)
+    M->>M: contact row; live deployments 1 → 2: bastion.deployments.changed
+    M-->>B: configuration.deployments = 2
+    A->>M: feed poll
+    M-->>A: settings entry
+    A->>M: handshake
+    M-->>A: configuration.deployments = 2
+```
+
+| What | Rule |
+|---|---|
+| A live deployment | A distinct base URL of the registration's contact rows (R-BAS-010) written within the last 3 minutes (`iface.DeploymentWindow`) |
+| The count | `configuration.deployments` of every handshake, counted after the contact is recorded (statement `BastionLiveDeployments`), at least 1 (the caller is live), at most 1,000; interface version 15 |
+| A join | A written contact row that raises the count above 1 records `bastion.deployments.changed` (transactional, the registration, `before`, `after`, the base URL and the replica; not journaled) in the contact's transaction; the feed maps it to `settings` (R-BAS-015). A repeat, a new replica of a live deployment and the only deployment's return record none |
+| A departure | No event: a deployment silent for 3 minutes leaves the count, and the others read it at their next handshake |
+| The share | The anonymous ceiling, the slots and the throughput ÷ `deployments`, rounded down, at least 1 where above 0 (the Bastion's part) |
+
+A deployment that cannot reach the main installation sends it nothing but handshakes and feed probes (R-BAS-027), so a share given away
+after 3 minutes of silence was not in use. What it does not cover is
+[H-2454](../security/bastion.md#h-2454--a-registrations-figures-are-divided-equally-whatever-each-deployments-demand) and
+[H-2455](../security/bastion.md#h-2455--for-about-one-feed-poll-after-a-deployment-joins-the-registrations-figures-may-be-passed-by-its-share).
+
+*Built on 2026-11-28 (Bastion Valkey P5), the main installation's part:* `deployments_before` and `deployments_after` of
+`BastionContactUpsert` and the statement `BastionLiveDeployments` ([bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql)),
+`Contacts.Record` and `Contacts.Deployments` of [contact.go](../../internal/bastionmain/contact.go), the event in
+[events_bastion_iface.go](../../internal/audit/events_bastion_iface.go), its mapping in [feed.go](../../internal/bastionmain/feed.go),
+the handshake's count in [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), `iface.Configuration.Deployments` in
+[configuration.go](../../internal/bastion/iface/configuration.go). *Not built (Bastion Valkey P6):* the Bastion validates the member and
+applies no share yet, so a pair still holds each figure twice
+([H-2446](../security/bastion.md#h-2446--a-pair-of-deployments-holds-the-anonymous-ceiling-the-slots-and-the-throughput-each)).
+
+Acceptance criteria:
+
+- Unit ([deployments_test.go](../../internal/bastion/iface/deployments_test.go), bytes): `TestR_BAS_138_TheConfigurationCarriesTheRegistrationsDeployments`
+  (round trip; 0 and 1,001 refused); ([deployments_test.go](../../internal/bastionmain/deployments_test.go))
+  `TestR_BAS_138_OnlyAWrittenContactThatRaisesTheCountIsAJoin`; ([bastion_catalogue_test.go](../../internal/api/v1/bastion_catalogue_test.go))
+  `TestR_BAS_138_TheHandshakeCarriesTheRegistrationsLiveDeployments` (the count of the recognized registration; an unreadable count `500`);
+  ([feed_test.go](../../internal/bastionmain/feed_test.go)) the event's `settings` row of `TestR_BAS_015_TheMappingTableOfTheFeed`.
+- Integration (`postgres`, [bastion_test.go](../../test/integration/postgres/bastion_test.go), under 0.5 s, four rows): the count and
+  `before`/`after` over a first deployment, a repeat, a new replica, a second deployment, and its return after four minutes' silence.
+- Integration (`bastioniface`, [deployments_test.go](../../test/integration/bastioniface/deployments_test.go), about 1 s, rows):
+  `TestR_BAS_138_ASecondDeploymentsFirstContactPutsASettingsEntryInTheFeed` (the first handshake counts 1; the second deployment's first
+  contact is one settings entry and the event; the next handshake counts 2; a new replica of it adds nothing).
+
 ## A registration the configuration declares
 
 The owner's wish of 2026-11-26: "Kannst du bitte dafür sorgen, dass der Bastion immer mit der Instanz verbunden wird, auch wenn du die DB
@@ -8283,6 +8348,7 @@ Acceptance criteria:
 | An address binding of the Bastion token | The main installation accepts the token from any address (H-386); a list of allowed client addresses on the registration is not specified. |
 | Prefetching | The cache fills only on demand; warming it from the main installation's download statistics is not specified. |
 | Properties, source-absence display, transitive search, parallel chunked transfer | RMT-042, RMT-043, RMT-045 and RMT-046 stay P2 (Q-BAS-47). |
+| A ceiling for several registrations together | The division of R-BAS-138 one level up, and a figure for all Bastions on the Bastions page ([Q-BAS-539](#q-bas-539--the-quota-of-several-bastions-the-replicas-share-through-their-valkey-the-deployments-of-a-registration-through-the-main-installation), reading b). |
 
 ## Security notes
 
@@ -16897,6 +16963,40 @@ Status: **Decided by the development agent** on 2026-11-28 — selected from the
 operator protects both with one password. **Applied in the spec:** R-BAS-034, R-BAS-046; code: `ValidateFor` of
 [bastion_role.go](../../internal/config/bastion_role.go), [_validate.tpl](../../deploy/helm/quader-bastion/templates/_validate.tpl); tests:
 `TestR_BAS_034_ABastionsValkeyNeedsAPasswordFile`, `TestR_BAS_034_AValkeyNeedsItsPassword`.
+
+### Q-BAS-539 · The quota of several Bastions: the replicas share through their Valkey, the deployments of a registration through the main installation
+
+Status: **Decided by the development agent** on 2026-11-28 — selected from the options below; the reading is the owner's to correct at
+the walkthrough.
+
+Context: the owner's words of 2026-11-28, "Das Kontingent mehrerer Bastions muss damit zentral verwaltet werden können." The figures are
+central already (the registration's card, R-BAS-093); the counting is not.
+
+| Reading | What it needs | Decision |
+|---|---|---|
+| (r) The replicas of one Bastion (his two pods counted alone, H-2449) | Their own Valkey (R-BAS-034, R-BAS-136, R-BAS-137) | built |
+| (a) The deployments of one registration (a pair, R-BAS-135) | The main installation counts them and each takes a share ([Q-BAS-540](#q-bas-540--the-deployments-of-a-registration-divide-its-ceiling-slots-and-throughput-equally-among-those-heard-within-three-minutes)) | built: R-BAS-138 |
+| (b) Several registrations under one ceiling the main installation sets | A figure "all Bastions" and the same division one level up | deferred (§ Deferred): the owner's installation has one registration, and the main installation protects itself per real caller as well (R-BAS-017) |
+
+**Choice:** (r) and (a). **Applied in the spec:** R-BAS-138, § Deferred.
+
+### Q-BAS-540 · The deployments of a registration divide its ceiling, slots and throughput equally among those heard within three minutes
+
+Status: **Decided by the development agent** on 2026-11-28 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | Round trips per request | For | Against |
+|---|---|---|---|
+| (A) The deployments share one Bastion Valkey | Today's count, each at cross-site latency | Exact across deployments for the ceiling, the throughput, the budgets and the blocks | A path between the deployments' networks; the slots are not in Valkey (Q-BAS-35) and stay doubled; the fetch lock and the sweep and catalogue leases would cross caches that are not shared; one outage degrades both |
+| (B) The main installation hands out shares by demand | None | Uses idle capacity | A rule that flaps with demand and lags a handshake; the status carries no rate of the ceiling |
+| (C) An equal share among the deployments heard within 24 hours | None | Simple | A deployment silent for a day leaves the other at half for a day |
+| (D) (C) with a window of 3 minutes and an immediate tell on a join (chosen) | None | All three figures of H-2446, the slots too; no new path; nothing per request; predictable ("two deployments, half each") | An idle deployment's share is unused (H-2454); about one feed poll of overshoot after a join (H-2455) |
+
+**Choice:** (D). The count travels as the configuration's member `deployments` (an integer from 1; a replica applies a configuration that
+differs in any member, R-BAS-093); a contact that raises it records `bastion.deployments.changed`, which the feed maps to `settings`;
+`bastion.main.handshake_interval` becomes 5 s to 1 minute (the Bastion's part), so a live deployment always writes a row within the
+window. A deployment that cannot reach the main installation sends it nothing but probes (R-BAS-027), so a share given away after the
+window was not in use. **Applied in the spec:** R-BAS-009, R-BAS-010, R-BAS-015, R-BAS-138; the Bastion's part R-BAS-025, R-BAS-094,
+R-BAS-097, R-BAS-135; code: [contact.go](../../internal/bastionmain/contact.go), [bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql).
 
 ## What this does not cover
 

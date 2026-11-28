@@ -233,8 +233,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1425 since a Bastion never uses the main installation's Valkey (R-BAS-136, one MVP requirement of the Bastion's Valkey, P2).
 		// 1426 since a replica reports whether its limits are shared and the card shows it (R-BAS-137, one MVP requirement, P4).
 		// 1427 since the documentation's illustrations stay current (R-UI-276, one P1 requirement of the docs package D3).
-		if len(m.Reqs) != 1427 || count[prioMVP] != 746 || count[prioP1] != 642 || count[prioP2] != 39 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1427 (746, 642, 39)",
+		// 1428 since the deployments of one registration share its ceiling, slots and throughput (R-BAS-138, one P1 requirement, P5).
+		if len(m.Reqs) != 1428 || count[prioMVP] != 746 || count[prioP1] != 643 || count[prioP2] != 39 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1428 (746, 643, 39)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

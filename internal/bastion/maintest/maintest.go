@@ -307,7 +307,8 @@ func Configuration(handover bool) iface.Configuration {
 			Throughput:       iface.Throughput{BytesPerSecond: figure(200_000_000), AnonymousShare: 0.25},
 			AnonymousCeiling: iface.Ceiling{RequestsPerSecond: figure(100), Burst: figure(2000), RequestsPerHour: figure(36000)},
 		},
-		Display: iface.Display{TimeFormat: iface.FactoryTimeFormat},
+		Display:     iface.Display{TimeFormat: iface.FactoryTimeFormat},
+		Deployments: 1,
 	}
 }
 

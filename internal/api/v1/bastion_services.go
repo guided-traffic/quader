@@ -50,6 +50,9 @@ type BastionServices struct {
 	// Configuration answers the configuration of the recognized registration (R-BAS-093): from the replica's snapshot of the
 	// registrations, read from the database for a registration the snapshot does not hold yet; nil answers 503.
 	Configuration func(ctx context.Context, rec bastionmain.Recognition) (iface.Configuration, error)
+	// Deployments counts the registration's deployments heard within iface.DeploymentWindow ((*bastionmain.Contacts).Deployments),
+	// the handshake's member deployments (R-BAS-138); nil leaves the member as Configuration answers it.
+	Deployments func(ctx context.Context, bastionID string) (int, error)
 	// Catalogue reads the public catalogue the builder keeps (R-BAS-101, *catalogue.DB); nil answers the catalogue routes with 503.
 	Catalogue catalogue.Reader
 	// SubjectLimits names what the Bastion of the registration bastionID charges a signed-in caller against (R-BAS-096, Q-BAS-328):

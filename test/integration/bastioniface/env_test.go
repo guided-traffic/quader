@@ -579,6 +579,7 @@ func (e *env) newSite(o siteOpts) *site {
 		}
 		return principalOf(res), nil
 	}
+	contacts := bastionmain.NewContacts(bastionmain.ContactOptions{DB: s.db, Audit: s.rec})
 	bs := v1.BastionServices{
 		Config: config.Bastions{
 			Check:     config.BastionsCheck{MaxRepositories: 4},
@@ -593,7 +594,8 @@ func (e *env) newSite(o siteOpts) *site {
 		Authenticate: credential,
 		Shapes:       s.shapes,
 		Feed:         s.feed,
-		Contacts:     bastionmain.NewContacts(bastionmain.ContactOptions{DB: s.db, Audit: s.rec}),
+		Contacts:     contacts,
+		Deployments:  contacts.Deployments,
 		Downloads:    bastionmain.NewIntake(bastionmain.IntakeOptions{DB: s.db, Audit: s.rec, MaxBatch: o.maxBatch, MaxAge: o.maxAge, Record: o.recordDownloads}),
 		// The registration's configuration as the composition root answers it for a registration its snapshot does not hold (R-BAS-093).
 		Configuration: func(ctx context.Context, rec bastionmain.Recognition) (iface.Configuration, error) {

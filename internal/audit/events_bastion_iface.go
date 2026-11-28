@@ -1,15 +1,18 @@
 package audit
 
-// The events of the Bastion interface that the main installation writes itself (R-BAS-010, R-BAS-016): the
-// change of what a Bastion replica reports about itself, and the count of download events a Bastion lost.
-// Both are asynchronous: they record access to the interface and never gate a change. The events of the
-// registration lifecycle (bastion.created and the like) belong to the registration service (R-BAS-004).
-// The actor is the Bastion registration (kind bastion) with the Bastion token that authenticated the call.
+// The events of the Bastion interface that the main installation writes itself (R-BAS-010, R-BAS-016, R-BAS-138): the
+// change of what a Bastion replica reports about itself, the count of download events a Bastion lost, and a deployment
+// that joined a registration. The first two are asynchronous: they record access to the interface and never gate a change.
+// The join is transactional, written with the contact that caused it, since the feed maps it to a settings entry that makes
+// every Bastion handshake again for the new count. The events of the registration lifecycle (bastion.created and the like)
+// belong to the registration service (R-BAS-004). The actor is the Bastion registration (kind bastion) with the Bastion token
+// that authenticated the call.
 
 // Names of the interface events, for the producers.
 const (
-	EventBastionContact          = "bastion.contact"
-	EventBastionDownloadsDropped = "bastion.downloads.dropped"
+	EventBastionContact            = "bastion.contact"
+	EventBastionDownloadsDropped   = "bastion.downloads.dropped"
+	EventBastionDeploymentsChanged = "bastion.deployments.changed"
 )
 
 func init() {
@@ -29,5 +32,13 @@ func init() {
 		Name: EventBastionDownloadsDropped, Category: CategorySystem, Mode: Async,
 		Schema: `{"type":"object","properties":{"count":{"type":"integer","minimum":1},"reported":{"type":"integer"},` +
 			`"expired":{"type":"integer"},"invalid":{"type":"integer"},"since":{"type":"string"},"replica":{"type":"string"}},"required":["count"]}`,
+	})
+	// A replica's contact raised its registration's live deployments (R-BAS-138, Q-BAS-540): before and after are the counts,
+	// responseBaseUrl the deployment that joined, replica the replica that made the contact. It narrows nothing a Bastion keeps
+	// and carries no journal entry.
+	Register(EventType{
+		Name: EventBastionDeploymentsChanged, Category: CategorySystem, Mode: Transactional,
+		Schema: `{"type":"object","required":["before","after"],"properties":{"before":{"type":"integer","minimum":0},` +
+			`"after":{"type":"integer","minimum":1},"responseBaseUrl":{"type":"string"},"replica":{"type":"string"}}}`,
 	})
 }

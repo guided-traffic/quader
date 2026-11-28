@@ -292,6 +292,7 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 	}
 	cfg := a.cfg
 	rec := a.auditRecorder()
+	contacts := bastionmain.NewContacts(bastionmain.ContactOptions{DB: in.db, Audit: rec, Signals: contactSignals(in.signals)})
 	return v1.BastionServices{
 		Config: cfg.Bastions, Release: buildVersion(), BaseURL: cfg.Server.BaseURL,
 		AnonymousReads: func(_ context.Context, bastionID string) bool {
@@ -302,7 +303,8 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 		Feed: bastionmain.NewFeed(bastionmain.FeedOptions{
 			DB: in.db, Lookback: cfg.Bastions.Feed.Lookback, MaxPage: cfg.Bastions.Feed.MaxPage, Endpoint: rt.cfg.Name, Log: a.log,
 		}),
-		Contacts: bastionmain.NewContacts(bastionmain.ContactOptions{DB: in.db, Audit: rec, Signals: contactSignals(in.signals)}),
+		Contacts:    contacts,
+		Deployments: contacts.Deployments,
 		Downloads: bastionmain.NewIntake(bastionmain.IntakeOptions{
 			DB: in.db, Audit: rec, MaxBatch: cfg.Bastions.Downloads.MaxBatch, MaxAge: cfg.Bastions.Downloads.MaxAge, Record: cfg.Audit.RecordDownloads,
 			Events: a.bastionEventBudget(), Unit: a.downloadUnitOf, Usage: a.bastionUsage(),

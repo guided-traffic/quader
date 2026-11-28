@@ -184,6 +184,8 @@ func Configuration(revision int64, sw iface.Switches, l Limits, rules []PlaceRul
 			AnonymousCeiling: l.AnonymousCeiling,
 		},
 		Display: iface.Display{TimeFormat: iface.FactoryTimeFormat},
+		// The handshake replaces it with the count of the registration's live deployments (R-BAS-138, Contacts.Deployments).
+		Deployments: 1,
 	}
 	if err := c.Validate(); err != nil {
 		return iface.Configuration{}, fmt.Errorf("the configuration of a Bastion registration: %w", err)
@@ -241,7 +243,7 @@ func ValidateLimits(l Limits) error {
 		Place: iface.PlaceTable{Rules: map[string]iface.Figures{"probe": {}}, KindRules: iface.KindRules{
 			Anonymous: "probe", User: "probe", TechnicalToken: "probe", CI: "probe", Administrator: "probe",
 		}},
-	}, Display: iface.Display{TimeFormat: iface.FactoryTimeFormat}}
+	}, Display: iface.Display{TimeFormat: iface.FactoryTimeFormat}, Deployments: 1}
 	return probe.Validate()
 }
 

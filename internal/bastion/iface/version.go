@@ -55,4 +55,8 @@ package iface
 // Version 14 (R-BAS-137): the status's [SharedState], how a replica counts its limits and blocks (through the Bastion's Valkey,
 // per replica, per replica while its Valkey is unavailable, or per replica because it refused the main installation's Valkey) and
 // the Bastion's bastion.replicas.
-const InterfaceVersion = 14
+//
+// Version 15 (R-BAS-138): the configuration's member deployments ([Configuration.Deployments]), the registration's deployments the
+// main installation heard within [DeploymentWindow], which divide its anonymous ceiling, slots and throughput. 14 went out with the
+// landing of R-BAS-137 before this, so the member raises to 15.
+const InterfaceVersion = 15
