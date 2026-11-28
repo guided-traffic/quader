@@ -1796,6 +1796,17 @@ records the recorder that tells such a stall apart).
   Bastion and the edge; the formats and the UI; scanning, signatures and curation; storage, identity and the platform) against the code
   and sort them into low-hanging fruits, worth it but a decision, and accepted bounds (`.dev/briefs/lhf-research.md`).
 
+- **Read on 2026-11-28, 17:10 (the window of 17:00 to 20:00): the day's CI runs and the owner's installation.** Every run of main since
+  11:21 red in `integration (shard d)`, `TestR_MAL_039_ListsCarryTheState`: the test set the signature set in use to a fixed
+  2026-11-26, 07:58 UTC, and with `malware.database.stale_after` of 48 h the set turned stale at 07:58 today, and with it every next check
+  (`nextCheckInDays` nil); no landing's cause. The set is built two hours before the run now (`c8c4d02dd`, both places of the file;
+  the area `malware` green against the stack in 61 s). `e2e (access-long)` failed once (12:10, the push of B-1128d): the visibility
+  journey's dialog "Lower project" did not appear within 15 s after **Save changes**; the same journey passed in the runs of 12:50 and
+  13:18 with the same code, so a flake, the first time seen. Releases of the day: v0.169.3, v0.170.0, v0.170.1, v0.171.0 (13:33 UTC,
+  everything up to B-1128g), each `Release Docker & Helm` green, the SPDX step with the account since `e76266d96`. The owner's installation
+  at 17:13 on 0.171.0, 13 pods ready without a restart, the migration job succeeded, no error in the API's last 30 minutes and no
+  warning in the Bastion's.
+
 - **Open since 2026-11-27, 11:18, the owner on the Bastions page of his installation (the card before W39-P2): "Ich weiß nicht
   wie du es schaffst, dass jede Seite immer so gnadenlos überladen aussieht, wenn du mit ihr fertig bist."** His points: the page
   reads as if there could be one Bastion only (each card folds); the head names the Bastion, its ingress address in grey and
