@@ -50,12 +50,14 @@ func NewWindow(c Clock, j Jitter, ceiling int) *Window {
 	return &Window{th: newThrottle(c, j, ceiling, nil), clock: c}
 }
 
-// EndAfter makes a wait longer than d end the run with a *DeferredError instead of the window's [LongWait], and returns the window. The
-// download queue's runs wait out only a short rate limit inside the run (remote-curation.md R-CUR-011, Q-CUR-171): a longer one hands
-// the row back to the queue, which holds the repository until the upstream's time. Call it before the first request.
+// EndAfter makes a wait longer than d, and every wait the upstream names no time for, end the run with a *DeferredError instead of the
+// window's [LongWait], and returns the window. The download queue's runs wait out only a short named limit inside the run
+// (remote-curation.md R-CUR-011, Q-CUR-171): a longer one, or one without a time, hands the row back to the queue, which holds the
+// repository until the upstream's time or for its own back-off. Call it before the first request.
 func (w *Window) EndAfter(d time.Duration) *Window {
 	w.th.mu.Lock()
 	w.th.longWait = max(d, 0)
+	w.th.endUnhinted = true
 	w.th.mu.Unlock()
 	return w
 }
@@ -107,7 +109,7 @@ func (w *Window) Do(ctx context.Context, fn func(context.Context) error) error {
 		if rl, ok := discover.AsRateLimited(err); ok {
 			hint, hinted := rl.RetryAfter()
 			waitFor, started := w.th.rateLimited(tk, hint, hinted)
-			if started && waitFor > w.longWait() {
+			if started && w.endsRun(waitFor, hinted) {
 				d := &DeferredError{Until: w.clock.Now().Add(waitFor), Cause: err}
 				w.mu.Lock()
 				w.deferred = d
@@ -121,9 +123,9 @@ func (w *Window) Do(ctx context.Context, fn func(context.Context) error) error {
 	}
 }
 
-// longWait is the wait beyond which the window ends its run.
-func (w *Window) longWait() time.Duration {
+// endsRun reports whether a wait ends the window's run.
+func (w *Window) endsRun(wait time.Duration, hinted bool) bool {
 	w.th.mu.Lock()
 	defer w.th.mu.Unlock()
-	return w.th.longWait
+	return w.th.endsRun(wait, hinted)
 }

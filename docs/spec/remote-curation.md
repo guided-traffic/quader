@@ -880,7 +880,8 @@ Priority: **P1** · Covers: RMT-027
   format's `Catalogue.VersionProbe` (its documents read and stored through the worker's upstream; the step `plan`); then
   `RemoteAdapter.ProbeContent` and each file through the format's gate, the vulnerability miss gate (R-CUR-014), the integrity checks and
   the store, as a background request (a slot of the background share, the circuit read and never moved, R-REPO-054, R-REPO-055). A rate
-  limit of at most 10 s is waited out inside the run; a longer one ends the attempt and holds the repository's queue (below). The rules
+  limit whose time the upstream names as at most 10 s is waited out inside the run; a longer one, or one without a time, ends the attempt and
+  holds the repository's queue (below). The rules
   are not asked (R-CUR-014), except for a row of a sync's run, whose fills store only what they deliver (R-CUR-027, Q-CUR-243). A file
   another fetch stored meanwhile costs nothing.
 - **An upstream's rate limit holds the queue** (the owner's report of 2026-11-25: Docker Hub answered every manifest request `429` after
@@ -890,8 +891,8 @@ Priority: **P1** · Covers: RMT-027
   answer is R-REPO-054's (`429`; `503` with `Retry-After` or S3's `SlowDown`; `403`, `429` or `503` with a remaining quota of 0) and the
   same for every format: the queue's run is the shared engine's, so npmjs, nuget.org, a Debian mirror, Galaxy, a generic host and an OCI
   registry are treated alike.
-  - A run waits out a limit of at most 10 s inside itself, as R-REPO-054's window does; a longer wait ends the attempt at once
-    ([Q-CUR-171](#q-cur-171--a-run-waits-out-a-limit-of-at-most-10-s-a-longer-one-ends-its-attempt)). Its row waits again with the
+  - A run waits out a limit the upstream names as at most 10 s inside itself, as R-REPO-054's window does; a longer one, or one without
+    a time, ends the attempt at once after one request ([Q-CUR-171](#q-cur-171--a-run-waits-out-a-limit-of-at-most-10-s-a-longer-one-ends-its-attempt)). Its row waits again with the
     failure of the answer (class and code `upstream_rate_limited`, the status, the address, the excerpt and the headers of the limit),
     and the attempt is not counted: a limit is no failure of the artifact, and `max_attempts` counts only those.
   - The repository's limit (one row of `remote_download_limits`) says since when the upstream limits, until when no row of the repository
@@ -3619,10 +3620,13 @@ Status: **Decided by the development agent** — selected from the options below
 |---|---|---|---|
 | (a) R-REPO-054's 300 s, as a pass | The window's long wait | One bound | A wait without the upstream's time never passes 300 s (the back-off is capped there): the run never ends, as on 2026-11-25 |
 | (b) None: every limit ends the attempt | The queue alone waits | Simplest | A burst limit of a second (a registry's per-second quota) costs a whole dispatch minute |
-| (c) 10 s (`queue.RunLimitWait`, `mirror.Window.EndAfter`) (chosen) | Short waits inside the run, a longer one to the queue | A second's burst is waited out; without the upstream's time a run sends at most five requests (waits of about 1, 2, 4 and 8 s) before it gives up | The five requests of a probe after each hold |
+| (c) 10 s (`queue.RunLimitWait`, `mirror.Window.EndAfter`) (chosen) | Short waits inside the run, a longer one to the queue | A second's burst the upstream names is waited out | A limit without a time costs a dispatch minute |
 
-**Choice:** (c). **Rationale:** a run should hold a worker's place only for a wait shorter than the queue's own minute; the development
-agent would revisit the five requests of a probe if a registry is seen counting refused requests against its limit.
+**Choice:** (c), and a limit whose time the upstream does not name ends the run at its first answer (refined on 2026-11-28, H-1881): the
+window's in-run back-off of 1, 2, 4 and 8 s sent five requests per probe, about sixty in the first six hours of a limit, from the
+address every neighbour shares; the queue's back-off of Q-CUR-172 times the next probe instead, so a probe is one request.
+**Rationale:** a run should hold a worker's place only for a wait shorter than the queue's own minute, and a guess at an unnamed limit
+belongs to the queue, which spaces it out.
 
 **Applied in the spec:** R-CUR-011. Code: `EndAfter` in [window.go](../../internal/mirror/window.go), `downloadUpstream` in
 [background_download.go](../../internal/formathost/background_download.go).
@@ -3639,7 +3643,7 @@ development machine's address at 0 of 100 pulls per hour (`ratelimit-limit: 100;
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The upstream's time where it names one (at most 6 h, R-REPO-054's cap); else `min(30 s × 2^(k−1), 1 h)` ±20 % over the waits in a row, the queue's back-off of R-CUR-011; after it, one row runs until an answer without a limit (chosen) | The queue's own words for a wait | The upstream's time is kept; without one the requests thin out to one probe an hour, the length of Docker Hub's window; the slow start of R-REPO-054 at the queue's level | A probe may start up to an hour after the window freed |
-| (b) The window's back-off, capped at 300 s | R-REPO-054 | One rule | About 72 probes in six hours, each of up to five requests |
+| (b) The window's back-off, capped at 300 s | R-REPO-054 | One rule | About 72 probes in six hours |
 | (c) The window's length for a quota header without a reset (the `w` of `RateLimit-Limit`, an hour on 2026-11-25) | The window's length | One probe per window | The window rolls: the first pulls are free long before; a guess from a parameter no standard fixes |
 
 **Choice:** (a). An answer that comes while the limit holds (a row that was running when it began) keeps the count and the later time,

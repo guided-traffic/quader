@@ -36,6 +36,15 @@ type throttle struct {
 	// longWait is the wait beyond which the throttle halts instead of sleeping: LongWait for a pass, shorter for a run of the
 	// download queue (Window.EndAfter).
 	longWait time.Duration
+	// endUnhinted ends the run at the first rate-limit answer that names no time, instead of the back-off inside it (the download
+	// queue's runs, Window.EndAfter): the queue's own back-off times the next probe (remote-curation.md Q-CUR-171).
+	endUnhinted bool
+}
+
+// endsRun reports whether a wait ends the run instead of being slept: longer than longWait, or named by no time where the run ends on
+// that (endUnhinted). The caller holds the lock.
+func (t *throttle) endsRun(wait time.Duration, hinted bool) bool {
+	return wait > t.longWait || (!hinted && t.endUnhinted)
 }
 
 // ticket is the right to send one request, with the number of the wait that was in force when it was given.
@@ -219,7 +228,7 @@ func (t *throttle) rateLimited(tk ticket, hint time.Duration, hinted bool) (wait
 	// A wait of nothing would send the request again at once and loop on an upstream that keeps asking for it.
 	wait = max(wait, time.Second)
 	t.until = t.clock.Now().Add(wait)
-	if wait > t.longWait {
+	if t.endsRun(wait, hinted) {
 		// A wait that ends the attempt halts the throttle before the end of the wait is visible to a worker: nobody sleeps it.
 		t.haltLocked()
 	}

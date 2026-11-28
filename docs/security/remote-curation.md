@@ -106,8 +106,8 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   not send a request per waiting row into a limit, and after the time one row asks first. The attempt is not counted, so a limit cannot
   end a row `failed`. The hold is the queue's alone: a mirror pass and a client's fetch of the same upstream do not read it
   ([H-1880](#h-1880--the-queue-and-a-mirror-pass-of-one-repository-meet-an-upstreams-limit-apart),
-  [H-1882](#h-1882--a-clients-fetch-asks-an-upstream-whose-limit-holds-the-queue)), and a probe after a limit without a time sends up to
-  five requests ([H-1881](#h-1881--a-probe-after-a-limit-without-a-time-sends-up-to-five-requests-into-it)).
+  [H-1882](#h-1882--a-clients-fetch-asks-an-upstream-whose-limit-holds-the-queue)), and a limit without a time is probed with one request per
+  hold ([H-1881](#h-1881--a-limit-without-a-time-is-probed-about-twelve-times-in-six-hours)).
 
 ## What a rule keeps from a client, and what it does not
 
@@ -314,16 +314,15 @@ mirror and a download queue. Each holds its own requests: a pass that waits for 
 waits does not stop a pass, so each spends its own refused requests to learn of the same limit. What makes it real: a mirror and a bulk of
 one registry with a pull limit, at the same time.
 
-### H-1881 · A probe after a limit without a time sends up to five requests into it
+### H-1881 · A limit without a time is probed about twelve times in six hours
 
-Component: the run's wait and the queue's back-off ([Q-CUR-171](../spec/remote-curation.md#q-cur-171--a-run-waits-out-a-limit-of-at-most-10-s-a-longer-one-ends-its-attempt),
+Component: the queue's back-off ([Q-CUR-171](../spec/remote-curation.md#q-cur-171--a-run-waits-out-a-limit-of-at-most-10-s-a-longer-one-ends-its-attempt),
 [Q-CUR-172](../spec/remote-curation.md#q-cur-172--the-limits-time-is-the-upstreams-else-the-queues-back-off-then-one-row-asks-first)).
 Subject: the upstream's quota of the installation's address. Live. Where the upstream names no time (Docker Hub's `429` of 2026-11-25),
-the probe after each hold waits about 1, 2, 4 and 8 s inside its run and asks five times before it hands the row back; the holds grow to an
-hour, so about twelve probes, sixty requests, fall into the first six hours of a limit. Whether a refused request counts against a
-registry's limit is not known for Docker Hub. A limit counts per address, so these requests are taken from every caller behind it: on
-2026-11-25 a CI job of the same site address was refused `429` while the profile's queue had used Docker Hub's hour. What makes it real:
-a registry that counts refused requests and names no time, and neighbours behind the installation's address.
+each hold ends in a probe of one request, and the run ends at its answer; the holds grow from 30 s to an hour, so about twelve requests fall
+into the first six hours of a limit. Whether a refused request counts against a registry's limit is not known for Docker Hub. A limit
+counts per address, so these requests are taken from every caller behind it. What makes it real: a registry that counts refused requests
+and names no time, and neighbours behind the installation's address.
 
 ### H-1882 · A client's fetch asks an upstream whose limit holds the queue
 

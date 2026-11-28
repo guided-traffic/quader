@@ -215,8 +215,8 @@ func TestR_REPO_054_ACallWaitingForTheWindowEndsWithItsContext(t *testing.T) {
 }
 
 // A run of the download queue waits out a short rate limit and hands a longer one back to the queue (remote-curation.md R-CUR-011):
-// a hint of 7 s is slept and the request sent again; a hint of 30 s ends the run at once with the time the upstream named; without a
-// hint the run sleeps the back-off until a wait passes the bound.
+// a hint of 7 s is slept and the request sent again; a hint of 30 s ends the run at once with the time the upstream named; an answer
+// without a hint ends it at once after one request, so that the queue's back-off times the next probe.
 func TestR_CUR_011_ARunOfTheQueueWaitsOutOnlyAShortRateLimit(t *testing.T) {
 	c := newClock()
 	w := newTestWindow(c, 4).EndAfter(10 * time.Second)
@@ -242,8 +242,12 @@ func TestR_CUR_011_ARunOfTheQueueWaitsOutOnlyAShortRateLimit(t *testing.T) {
 		calls.Add(1)
 		return &limited{}
 	})
-	// The draw 0.5 waits 0.75 d of 1, 2, 4 and 8 s (at least a second); 16 s × 0.75 = 12 s passes the bound: five requests.
-	if !errors.As(err, &d) || calls.Load() != 5 || len(c2.slept()) != 4 {
+	if !errors.As(err, &d) || calls.Load() != 1 || len(c2.slept()) != 0 {
 		t.Fatalf("no hint: %v after %d calls, waits %v", err, calls.Load(), c2.slept())
+	}
+	if rl, ok := discover.AsRateLimited(err); !ok {
+		t.Fatal("the deferred error hides the rate-limit answer")
+	} else if _, hinted := rl.RetryAfter(); hinted {
+		t.Fatal("the deferred error names a time the upstream did not")
 	}
 }
