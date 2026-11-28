@@ -10501,7 +10501,8 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   its head names it in the line after the badge, in the warning's colour with its sign: the first warning in the card's order and "+1",
   "+2" for more, the tooltip naming each ("Address not listed · Token expires soon"). The words: "Web interface not built", "Files through
   the main installation", "Ingress below the flood figures", "Address not listed", "No address listed", "No recent contact" (none heard
-  while the badge says otherwise), "Different versions", "Deployment without contact", "Token expired", "Token expires soon". A healthy
+  while the badge says otherwise), "Different versions", "Deployment without contact", "Valkey unreachable", "Valkey of the main
+  installation" (Q-UI-1667), "Token expired", "Token expires soon". A healthy
   card's head has none, and an open card shows the lines themselves instead. Inside an open card, **Replicas** and **Tokens** still open
   by themselves on a warning.
 - **Head** ([Q-UI-1641](#q-ui-1641--a-bastions-head-names-its-host-in-grey-one-state-badge-and-its-own-acts-at-the-right)): the fold's
@@ -10573,7 +10574,11 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   hours but not in the last 5 minutes beside a current one). Different base URLs are no warning: they are a pair of deployments. Inside,
   the table **Replica** (the address it connected from and "Version 0.42.0" under its name) and **Last contact**, its rows grouped by
   deployment under a row "pkgs-eu.example.com · 2 replicas" where there are several. Without a contact, "No replica has made contact yet."
-  in the section's place.
+  in the section's place. *Amended on 2026-11-28 ([bastion.md](bastion.md) R-BAS-137,
+  [Q-UI-1667](#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused)):*
+  the healthy line ends with how the replicas count their limits, "· limits shared through Valkey" or "· limits per replica" (nothing for
+  one replica without Valkey), its meaning behind the sign after **Replicas**; its two warnings are "Valkey unreachable: the replicas count
+  their limits alone." and "The configured Valkey is the main installation's; this Bastion does not use it.".
 - **Tokens** ([Q-UI-1623](#q-ui-1623--a-bastions-tokens-are-one-line-the-mark-says-expires-soon-without-a-number),
   [Q-UI-1642](#q-ui-1642--the-tokens-acts-say-what-they-do-and-stand-among-the-tokens)), a closed section with the count and one line:
   "The next expires in 12 months", "None expires", or a warning, which opens the section by itself: "“partners 2026” expires in 3 weeks."
@@ -10681,6 +10686,11 @@ list passes `single` and reads fast while a card is disabling or unconfirmed, an
 ([principal-field.ts](../../web/src/app/shared/ui/principal-field.ts)); the reads and writes are `projects`, `allowProject` and
 `removeProject` of [bastions-api.ts](../../web/src/app/api/bastions-api.ts).
 
+*Built on 2026-11-28 (Bastion Valkey P4):* the word and the warnings of **Replicas** from `sharing` and `sharingWarns` of
+[bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts), `shared`, `sharingHelp` and `contactsNote` of
+[bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts) (the help as the disclosure's `help`), the kinds `valkey-unavailable`
+and `valkey-refused` of `headWarnings` ([bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts)).
+
 Acceptance criteria:
 
 - Vitest ([bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts), "A Bastion's limits, throughput, switches and state
@@ -10713,6 +10723,9 @@ Acceptance criteria:
   …", "R-BAS-007 Issue token while there is none, Rotate token once there is one …"; the declared registration's unavailable **Delete**
   and **Rotate token** and the declared token's **Invalidate**; `deployments`, `headHosts`, `hostOf` and a pair's two buckets added as
   plain unit cases; a pair of deployments grouped and without a warning.
+- Vitest, Bastion Valkey P4 (about 1 s more): "Whether a Bastion's limits are shared (R-BAS-137)", three cases (`sharing` per state as
+  plain unit cases; the line for shared, per replica and one replica with its sign, no section opened; each Valkey warning in the folded head
+  and opening **Replicas** on its line; axe), and the two warnings in the case of `headWarnings`.
 - Rendered (rule 11): `admin-bastions`, `admin-bastions-read`, `admin-bastions-limits` in both schemes, at 1,440, 1,024 and 390 px,
   `admin-bastions-limits` in English and German, with the states `replicas-open` (a section its warning opened) and `help` (a help
   sign tapped) and four registrations: one with warnings in every row, one declared, one never contacted, one healthy;
@@ -33858,6 +33871,27 @@ and `repository-npm-vendor-menu`, and on the Bastion's `bastion-repository-image
 inside itself, and `row-offset` a head with one on its first lines.
 
 **Applied in the spec:** R-UI-174, R-UI-275; Q-UI-308. Style guide: [Lists](../developer/ui-style-guide.md#lists).
+
+### Q-UI-1667 · A Bastion's card says in its Replicas line whether its limits are shared, and warns when its Valkey is unreachable or refused
+
+Status: **Decided by the development agent on 2026-11-28** (Bastion Valkey P4) — selected from the options below; the owner reviews it at
+the walkthrough. R-UI-240, [bastion.md](bastion.md) R-BAS-137.
+
+Context: the owner on 2026-11-28: a Bastion's Valkey stays optional, and it is never the main installation's. Without Valkey each replica
+counts every limit and block alone (H-2449 of [security/bastion.md](../security/bastion.md)); the administrator could not see which setup a
+Bastion runs, nor that its Valkey was unreachable or refused.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A word at the end of the healthy **Replicas** line, "· limits shared through Valkey" or "· limits per replica" (nothing for one replica without Valkey), its meaning behind the sign after **Replicas**; two warnings that open the section and stand in the folded head ("Valkey unreachable", "Valkey of the main installation") (chosen) | A standing fact behind the sign, colour only for what is wrong now (Q-UI-1661) | The setup is readable on the line a reader looks at for the replicas; the no-Valkey setup stays a plain, supported state | One more phrase on the line |
+| (b) A fifth row in **Limits** | Its own row | Next to the figures it divides | An expert's fact on the plain path (R-UI-240's count of a healthy card) |
+| (c) A warning for every Bastion without Valkey | Push toward Valkey | Hard to miss | The owner keeps the setup without Valkey supported: a warning that never goes for a valid setup |
+
+**Choice:** (a). The card reads the reports of the last five minutes; one replica's warning is the Bastion's, the refusal before the
+unreachable Valkey, and a mix of shared and per-replica replicas (a rollout) reads "per replica". **Applied in the spec:** R-UI-240,
+[bastion.md](bastion.md) R-BAS-137; code: [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts),
+[bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts);
+the manual: [bastion.md](../manual/bastion/bastion.md).
 
 ### Q-UI-1669 · The documentation is a static site of its own, served by every installation under /docs and published for the internet
 

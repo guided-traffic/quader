@@ -26,7 +26,7 @@ import { BastionHandover } from './bastion-handover';
 import { BastionLimits } from './bastion-limits';
 import { BastionProjects, CARD_PROJECTS } from './bastion-projects';
 import { BastionSwitches } from './bastion-switches';
-import { ContactHealth, Deployment, TokenHealth, contactHealth, deployments, headHosts, newestContact, tokenExpiry, tokenHealth } from './bastion-state';
+import { ContactHealth, Deployment, Sharing, TokenHealth, contactHealth, deployments, headHosts, newestContact, sharing, sharingWarns, tokenExpiry, tokenHealth } from './bastion-state';
 import { ADDRESS_MARKS, PartsText } from '../../shared/break-parts';
 import { Busy } from '../../shared/ui/busy';
 
@@ -210,7 +210,8 @@ export function stateBadge(state: Bastion['state']): StateBadge {
             <p details-end class="created" data-testid="bastion-created" i18n="@@bastion.created">Created <quader-time-ago [at]="bastion().createdAt" absolute="title" /></p>
           </quader-bastion-limits>
 
-          <!-- The replicas, one line (Q-UI-1622): a warning opens the section by itself; none yet is a plain line in its place. -->
+          <!-- The replicas, one line (Q-UI-1622): a warning opens the section by itself; none yet is a plain line in its place. The line
+               says whether the limits are shared, its meaning behind the sign (Q-UI-1667). -->
           @if (contacts().kind === 'none') {
             <div class="section-plain" data-testid="bastion-replicas">
               <h3 i18n="@@bastion.replicas.heading">Replicas</h3>
@@ -223,6 +224,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
               heading="Replicas"
               [level]="3"
               [count]="bastion().contacts.length"
+              [help]="sharingHelp()"
               [note]="contactsNote()"
               [noteTone]="contactsWarn() ? 'warn' : 'muted'"
               [(expanded)]="replicasOpen"
@@ -698,9 +700,30 @@ export class BastionCard {
 
   protected readonly contacts = computed<ContactHealth>(() => contactHealth(this.bastion(), this.now()));
   protected readonly tokens = computed<TokenHealth>(() => tokenHealth(this.bastion(), this.now()));
+  /** How the replicas count their limits (R-BAS-137, Q-UI-1667): a word of the healthy line, or a warning about the Valkey. */
+  protected readonly shared = computed<Sharing | null>(() => sharing(this.bastion(), this.now()));
   protected readonly contactsWarn = computed(() => {
     const h = this.contacts();
-    return (h.kind === 'silent' && h.warn) || (h.kind === 'current' && (h.releases.length > 1 || h.silentDeployments.length > 0));
+    return (
+      (h.kind === 'silent' && h.warn) ||
+      (h.kind === 'current' && (h.releases.length > 1 || h.silentDeployments.length > 0 || sharingWarns(this.shared())))
+    );
+  });
+  /** What the word of the line means, behind the sign of **Replicas** (Q-UI-1667); none while the line says nothing of it. */
+  protected readonly sharingHelp = computed(() => {
+    const s = this.shared();
+    switch (s?.kind) {
+      case 'shared':
+        return $localize`:@@bastion.replicas.shared-help:The replicas count every limit and block together, through the Bastion's own Valkey.`;
+      case 'per-replica':
+        return $localize`:@@bastion.replicas.per-replica-help:Without Valkey each replica counts alone: each figure divided by ${s.replicas}:count: replicas, and a block holds only on the replica that set it. A Valkey of the Bastion's own shares them.`;
+      case 'unavailable':
+        return $localize`:@@bastion.replicas.unavailable-help:While the Bastion's Valkey cannot be reached, each replica counts alone at its share of each figure.`;
+      case 'refused':
+        return $localize`:@@bastion.replicas.refused-help:A Bastion never uses the main installation's Valkey: give it a Valkey of its own. Until then each replica counts alone.`;
+      default:
+        return '';
+    }
   });
   protected readonly tokensWarn = computed(() => {
     const k = this.tokens().kind;
@@ -750,10 +773,20 @@ export class BastionCard {
         for (const d of h.silentDeployments) {
           warnings.push($localize`:@@bastion.replicas.address-silent:${d.host}:host:: no contact for ${this.duration(d.since)}:duration:.`);
         }
+        const shared = this.shared();
+        if (shared?.kind === 'unavailable') {
+          warnings.push($localize`:@@bastion.replicas.valkey-unavailable:Valkey unreachable: the replicas count their limits alone.`);
+        } else if (shared?.kind === 'refused') {
+          warnings.push($localize`:@@bastion.replicas.valkey-refused:The configured Valkey is the main installation's; this Bastion does not use it.`);
+        }
         if (warnings.length > 0) return warnings.join(' ');
-        return h.deployments > 1
-          ? $localize`:@@bastion.replicas.ok-many:${h.deployments}:count: addresses · last contact ${this.ago(h.last)}:time: · version ${h.release}:release:`
-          : $localize`:@@bastion.replicas.ok:Last contact ${this.ago(h.last)}:time: · version ${h.release}:release:`;
+        const line =
+          h.deployments > 1
+            ? $localize`:@@bastion.replicas.ok-many:${h.deployments}:count: addresses · last contact ${this.ago(h.last)}:time: · version ${h.release}:release:`
+            : $localize`:@@bastion.replicas.ok:Last contact ${this.ago(h.last)}:time: · version ${h.release}:release:`;
+        if (shared?.kind === 'shared') return `${line} · ${$localize`:@@bastion.replicas.shared:limits shared through Valkey`}`;
+        if (shared?.kind === 'per-replica') return `${line} · ${$localize`:@@bastion.replicas.per-replica:limits per replica`}`;
+        return line;
       }
     }
   });

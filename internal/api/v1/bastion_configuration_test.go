@@ -154,6 +154,21 @@ func TestR_BAS_104_TheRegistrationSaysTheBuildersLastOutcome(t *testing.T) {
 	}
 }
 
+// TestR_BAS_137_TheReplicasSharedStateReachesTheDocument: each word of a replica's sharedState and its replicas pass through to the
+// registration's status as the replica reported them, a word of the document's enum. Microseconds, no database.
+func TestR_BAS_137_TheReplicasSharedStateReachesTheDocument(t *testing.T) {
+	for _, state := range iface.SharingStates() {
+		reg := bastionmain.Registration{Status: []bastionmain.ReplicaState{{
+			Replica: "bastion-0", ReportedAt: time.Now(),
+			Status: iface.ReplicaStatus{Replica: "bastion-0", SharedState: iface.SharedState{State: state, Replicas: 2}},
+		}}}
+		got := toBastion(reg).Status
+		if len(got) != 1 || string(got[0].SharedState.State) != string(state) || !got[0].SharedState.State.Valid() || got[0].SharedState.Replicas != 2 {
+			t.Errorf("%s: the document's status %+v", state, got)
+		}
+	}
+}
+
 // TestR_BAS_131_TheSwitchHideRepositoriesIsReadAndPatched: the registration's representation carries switches.hideRepositories, and a
 // merge patch reads it as the other switches: absent and null are unchanged, a boolean is the switch, any other value is refused. The
 // write, the revision and the 412 of a stale ETag are the service's (test/integration/bastionreg). Microseconds, no database.

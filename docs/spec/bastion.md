@@ -652,7 +652,8 @@ The Bastion interface has a version of its own, separate from the release number
   [Q-BAS-522](#q-bas-522--the-handshakes-anonymousreads-is-the-registrations), built on 2026-11-27 by W-41's B2; the surface file is
   unchanged), and the state document's `baseUrl`, the base URL the catalogue was rendered on, which each deployment of a pair replaces
   with its own (R-BAS-135, [Q-BAS-524](#q-bas-524--a-pair-of-deployments-shares-one-catalogue-built-on-a-stable-base-url-and-each-bastion-serves-it-on-its-own),
-  built on 2026-11-27 by W-41's E). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  built on 2026-11-27 by W-41's E); 14, the status's `sharedState`, how a replica counts its limits (R-BAS-137, built on 2026-11-28 by
+  Bastion Valkey P4). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -2193,6 +2194,43 @@ Acceptance criteria:
 - Integration (`valkey`, [mark_test.go](../../test/integration/valkey/mark_test.go), under 1 s):
   `TestR_BAS_136_TheMainInstallationsClientMarksItsValkey`; (`bastionshared`, [mark_test.go](../../test/integration/bastionshared/mark_test.go),
   under 1 s, a temporary ACL user removed at the end) `TestR_BAS_136_ABastionGivenTheMainInstallationsValkeyRefusesItAndWritesNothing`.
+
+### R-BAS-137 · A replica reports whether its limits are shared, and the card shows it
+Priority: **MVP** · Covers: quader-only
+
+Valkey stays optional (the owner, 2026-11-28), so the main installation's administrator must see which setup a Bastion runs. Every status
+a replica sends (R-LIM-045, with every flush) carries `sharedState`: `state`, the word of `quader_bastion_shared_state` (R-BAS-136), and
+`replicas`, the Bastion's `bastion.replicas`. Interface version 14 (R-BAS-009).
+
+| `state` | The replica counts its limits and blocks | The card ([api-and-ui.md](api-and-ui.md) R-UI-240, [Q-UI-1667](api-and-ui.md#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused)) |
+|---|---|---|
+| `shared` | through the Bastion's Valkey, with every replica | "· limits shared through Valkey" |
+| `per_replica` | alone, each figure ÷ `replicas` (no Valkey configured) | "· limits per replica"; nothing with one replica |
+| `unavailable` | alone, until its Valkey answers again | warning "Valkey unreachable: the replicas count their limits alone." |
+| `refused` | alone, for the life of the process: its Valkey is the main installation's | warning "The configured Valkey is the main installation's; this Bastion does not use it." |
+
+The main installation stores the status as it came (R-LIM-045) and refuses a status that names its replica with another word or with
+`replicas` below 1 (`422`); a batch without a replica's state carries none. The card reads the reports of the last five minutes: one
+replica's warning is the Bastion's, `refused` before `unavailable`.
+
+*Built on 2026-11-28 (Bastion Valkey P4):* `iface.SharedState`, `iface.Sharing` and its `Validate` rule in
+[usage.go](../../internal/bastion/iface/usage.go) (`shared.Sharing` is the same type), the member in `status` of
+[status.go](../../internal/bastion/server/status.go), the document's `BastionReplicaStatus.sharedState` in
+[openapi.yaml](../../api/openapi.yaml); the card's `sharing` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts).
+
+Acceptance criteria:
+
+- Unit ([sharedstate_test.go](../../internal/bastion/iface/sharedstate_test.go), bytes, milliseconds):
+  `TestR_BAS_137_TheStatusSaysHowTheReplicaCountsItsLimits` (each word round-trips; an unknown or empty word and no replica refused);
+  ([status_test.go](../../internal/bastion/server/status_test.go)) `TestR_BAS_137_TheStatusCarriesTheSharedStatesWordAndTheReplicas`
+  (the four words from the shared state, `per_replica` from the local state); ([bastion_configuration_test.go](../../internal/api/v1/bastion_configuration_test.go))
+  `TestR_BAS_137_TheReplicasSharedStateReachesTheDocument`.
+- Integration, no new case: `TestR_BAS_096_ASubjectOverItsBudgetIsRefusedInItsFormatsShapeAndItsUsageAndStateReachTheMainInstallation`
+  (`bastion`) asserts `per_replica` of one replica at the registration, `TestR_LIM_045_ABatchsUsageAndStateAreStored` (`bastionreg`) the
+  member through the intake.
+- Vitest ([bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts), "Whether a Bastion's limits are shared (R-BAS-137)",
+  three cases, about 1 s): `sharing` per state; the line for shared, per replica and one replica with its sign; each warning in the folded
+  head and opening **Replicas**; axe. `headWarnings` names both warnings (R-UI-240's case).
 
 ## Abuse protection
 
@@ -6269,6 +6307,7 @@ the Bastion's place, and a marking that names limits for a subject other than a 
   the rate since its previous status; `limited` the subjects a budget refused on this replica within the last five minutes (a subject
   refused at two replicas counts at each); `blocks` the blocks this replica set that have not ended, the newest first, at most 100;
   `blocked` the larger of their number and of the addresses the replica's block list holds (with Valkey the blocks every replica learned of).
+  *Since interface version 14:* `sharedState` says whether these counts are shared through Valkey or the replica's own (R-BAS-137).
 - **The reasons of a block** are a closed list (Q-BAS-474): `refusals`, an address that collected more than `flood.blocking.threshold` of
   the Bastion's refusals (R-BAS-037); `failed_auth`, an address in the failed-authentication timeout (R-BAS-036); `refused_requests`, an
   anonymous caller's address past its `refusedPerHour` at the Bastion's place (R-LIM-025, Q-BAS-472). A block's `address` is a canonical

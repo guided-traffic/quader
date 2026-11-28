@@ -18,7 +18,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/bastion/metrics"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 )
 
 // Rate is a token bucket: a sustained rate per second and a burst (R-BAS-035).
@@ -140,19 +140,16 @@ type State struct {
 	sharing func() Sharing
 }
 
-// Sharing says how a replica counts its limits (R-BAS-136): the word of quader_bastion_shared_state.
-type Sharing string
+// Sharing says how a replica counts its limits (R-BAS-136): the word of quader_bastion_shared_state and of the status's
+// sharedState (R-BAS-137).
+type Sharing = iface.Sharing
 
 // The words of Sharing.
 const (
-	// SharingShared: through the Bastion's Valkey, with every replica.
-	SharingShared Sharing = metrics.StateShared
-	// SharingPerReplica: without Valkey, at the figures ÷ bastion.replicas (Q-BAS-34).
-	SharingPerReplica Sharing = metrics.StatePerReplica
-	// SharingUnavailable: Valkey is configured and cannot be used now; per replica until it can.
-	SharingUnavailable Sharing = metrics.StateUnavailable
-	// SharingRefused: the configured Valkey carries the main installation's mark; per replica for the life of the process.
-	SharingRefused Sharing = metrics.StateRefused
+	SharingShared      = iface.SharingShared
+	SharingPerReplica  = iface.SharingPerReplica
+	SharingUnavailable = iface.SharingUnavailable
+	SharingRefused     = iface.SharingRefused
 )
 
 // Sharing returns how the replica counts its limits now.

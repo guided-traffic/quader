@@ -13538,10 +13538,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-879 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+880 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 879 questions</summary>
+<summary>Q-UI: 880 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14415,6 +14415,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1664](spec/api-and-ui.md#q-ui-1664--a-bastions-mode-is-a-segmented-control-of-its-two-states-the-other-one-opens-the-dialog) | A Bastion's mode is a segmented control of its two states; the other one opens the dialog | Decided by the development agent on 2026-11-28 | (a) A segmented control **Enforce** and **Audit**, the mode in force selected; the other segment opens the dialog of R-UI-182 for this Bastion, after recent authentication, as the button did; the one in force does nothing; a reader reads the word | — |
 | [Q-UI-1665](spec/api-and-ui.md#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside) | Every Bastion card starts folded, and a folded head names the warnings inside | Decided by the owner on 2026-11-28 | (a) Every card starts folded; where a folded card warns about something its badge does not say, the head's line after the badge holds one mark in the warning's colour: the sign, the first warning's words in the card's order, "+n" for more, a tooltip naming each; gone while the card is open | — |
 | [Q-UI-1666](spec/api-and-ui.md#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least) | A repository's image and package list is a table at 1,440 px in both languages; a header longer than its values may wrap, and the name takes 10 rem at least | Decided by the development agent on 2026-11-28 | (a), in [data-table.ts](../web/src/app/shared/ui/data-table.ts) (`wrap` of a column, the header's last word and its help sign in one unbreakable piece: a sign kept in the label's room by a negative margin made Chromium count that room once more in the least width), [_list-screens.scss](../web/src/styles/_list-screens.scss), `malwareColumn` of [malware-mark.ts](../web/src/app/shared/malware/malware-mark.ts) and the name's 10 rem of [repository-items.ts](../web/src/app/views/repositories/repository-items.ts), in both applications. | — |
+| [Q-UI-1667](spec/api-and-ui.md#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused) | A Bastion's card says in its Replicas line whether its limits are shared, and warns when its Valkey is unreachable or refused | Decided by the development agent on 2026-11-28 | (a) A word at the end of the healthy **Replicas** line, "· limits shared through Valkey" or "· limits per replica" (nothing for one replica without Valkey), its meaning behind the sign after **Replicas**; two warnings that open the section and stand in the folded head ("Valkey unreachable", "Valkey of the main installation") | — |
 | [Q-UI-1669](spec/api-and-ui.md#q-ui-1669--the-documentation-is-a-static-site-of-its-own-served-by-every-installation-under-docs-and-published-for-the-internet) | The documentation is a static site of its own, served by every installation under /docs and published for the internet | Decided by the owner on 2026-11-28 | (c). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
 | [Q-UI-1670](spec/api-and-ui.md#q-ui-1670--the-site-is-rendered-by-quaders-own-renderer-no-static-site-generator) | The site is rendered by Quader's own renderer, no static-site generator | Decided by the development agent on 2026-11-28 | (a). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
 | [Q-UI-1671](spec/api-and-ui.md#q-ui-1671--the-page-three-columns-in-quaders-frame) | The page: three columns in Quader's frame | Decided by the development agent on 2026-11-28 | (a). | — |

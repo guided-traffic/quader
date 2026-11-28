@@ -11,6 +11,8 @@ import (
 	"errors"
 
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 )
 
 // The names of R-BAS-040.
@@ -225,10 +227,11 @@ const (
 
 	// state of quader_bastion_shared_state (R-BAS-136): the limits shared through the Bastion's Valkey; per replica without
 	// Valkey; per replica while the Valkey is unavailable; per replica because the Valkey carries the main installation's mark.
-	StateShared      = "shared"
-	StatePerReplica  = "per_replica"
-	StateUnavailable = "unavailable"
-	StateRefused     = "refused"
+	// The words are the status's sharedState (R-BAS-137).
+	StateShared      = string(iface.SharingShared)
+	StatePerReplica  = string(iface.SharingPerReplica)
+	StateUnavailable = string(iface.SharingUnavailable)
+	StateRefused     = string(iface.SharingRefused)
 
 	// reason of quader_bastion_blocks_total and of a block in a replica's status (R-BAS-096's closed list): an address that
 	// collected too many of the Bastion's refusals (R-BAS-037), an address in the failed-authentication timeout (R-BAS-036), an

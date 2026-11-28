@@ -21,7 +21,7 @@ import { seriousViolations } from '../../testing/axe';
 import { DraftStore } from '../../shared/drafts';
 import { browserStorage, button, buttonByText, renderScreen, settle, sleep, storedText, text, type, typeAndLeave, typeInto, unavailableReason } from '../../testing/screen';
 import { ADDRESS_MARKS, breakParts } from '../../shared/break-parts';
-import { BASTION_TOKEN_WARN_DAYS, bastionState, contactHealth, deployments, headHosts, hostOf, tokenExpiry, tokenHealth } from './bastion-state';
+import { BASTION_TOKEN_WARN_DAYS, bastionState, contactHealth, deployments, headHosts, hostOf, sharing, tokenExpiry, tokenHealth } from './bastion-state';
 import { handoverLines } from './bastion-handover';
 import { inNetworks, unlistedContacts } from './egress';
 import { headWarnings } from './bastion-fold';
@@ -37,6 +37,23 @@ const described = (el: Element): string =>
     .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
     .join(' ')
     .trim();
+/** What a replica reported a minute ago with how it counts its limits (R-BAS-137), its other figures zero. */
+const sharedReport = (
+  replica: string,
+  state: Bastion['status'][number]['sharedState']['state'],
+  replicas = 2,
+  reportedAt = inDays(-1 / 1440),
+): Bastion['status'][number] => ({
+  replica,
+  reportedAt,
+  cache: { shared: false, bytes: 0, capacityBytes: 1, hits: 0, misses: 0, evictions: 0, protectedBytes: 0 },
+  throughput: { limited: false, bytesPerSecondByClass: { anonymous: 0, signedIn: 0, catalogue: 0 } },
+  limited: 0,
+  blocked: 0,
+  blocks: [],
+  operation: { disabled: null, running: 0 },
+  sharedState: { state, replicas },
+});
 /** The help signs of an element: each one's name and sentence. */
 const signs = (el: Element): [string, string][] =>
   [...el.querySelectorAll('button.help-sign')].map((b) => [b.getAttribute('aria-label') ?? '', described(b)]);
@@ -1059,6 +1076,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     blocked: 1,
     blocks: [{ address: '203.0.113.9/32', until: inDays(0.01), reason: 'refusals' }],
     operation: { disabled: null, running: 0 },
+    sharedState: { state: 'shared', replicas: 2 },
     ...over,
   });
   const withProfiles = (g: <A>(token: abstract new (...args: never[]) => A) => A): void => {
@@ -1640,6 +1658,13 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
     expect(
       kinds(sampleBastion({ contacts: [sampleBastionContact(), sampleBastionContact({ replica: 'quader-bastion-us-1', baseUrl: 'https://pkgs-us.example.com', contactAt: inDays(-1 / 24) })] })),
     ).toEqual(['deployment']);
+    // The Bastion's Valkey (Q-UI-1667): unreachable or the main installation's warns; shared or per replica does not.
+    const valkey = (state: Bastion['status'][number]['sharedState']['state']): Bastion =>
+      sampleBastion({ status: [sharedReport('quader-bastion-7d9c-x2k4q', state), sharedReport('quader-bastion-7d9c-m8v2j', 'shared')] });
+    expect(kinds(valkey('unavailable'))).toEqual(['valkey-unavailable']);
+    expect(kinds(valkey('refused'))).toEqual(['valkey-refused']);
+    expect(kinds(valkey('shared'))).toEqual([]);
+    expect(kinds(valkey('per_replica'))).toEqual([]);
     expect(kinds(sampleBastion({ tokens: [sampleBastionToken({ expiresAt: inDays(-1) })] }))).toEqual(['token-expired']);
     expect(kinds(sampleBastion({ egress: ['203.0.113.0/24'], tokens: [sampleBastionToken({ expiresAt: inDays(3) })] }))).toEqual(['egress-unlisted', 'token-soon']);
   });
@@ -1750,6 +1775,7 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
       blocked: 0,
       blocks: [],
       operation: { disabled: null, running: 0 },
+      sharedState: { state: 'shared', replicas: 2 },
     });
     const state = bastionState(
       { contacts, status: [shared('eu-1', 7e9), shared('eu-2', 7e9), shared('us-1', 5e9)] },
@@ -1837,6 +1863,89 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     });
     expect(text(section(root, 'partners', 'tokens').querySelector('.note.warning')!)).toBe('warning“partners 2026” expires in 2 weeks.');
     expect(text(section(root, 'standby', 'tokens').querySelector('.note.warning')!)).toBe('warning“Token of the Helm configuration” has expired.');
+  });
+});
+
+describe("Whether a Bastion's limits are shared (R-BAS-137)", () => {
+  const replicas = ['quader-bastion-7d9c-x2k4q', 'quader-bastion-7d9c-m8v2j'];
+  const both = (state: Bastion['status'][number]['sharedState']['state'], n = 2): Bastion['status'] => replicas.map((r) => sharedReport(r, state, n));
+  const section = (root: HTMLElement, name: string): HTMLElement => card(root, name).querySelector<HTMLElement>('[data-testid="bastion-replicas"]')!;
+  const fold = (root: HTMLElement, name: string): HTMLButtonElement => card(root, name).querySelector<HTMLButtonElement>('.head h2 button.fold')!;
+
+  it('R-BAS-137 the word of the replicas: shared, per replica above one replica, a warning before it, nothing without a report', () => {
+    const now = Date.now();
+    expect(sharing({ status: [] }, now)).toBeNull();
+    expect(sharing({ status: both('shared') }, now)).toEqual({ kind: 'shared' });
+    expect(sharing({ status: both('per_replica', 3) }, now)).toEqual({ kind: 'per-replica', replicas: 3 });
+    // One replica without Valkey divides nothing: no word.
+    expect(sharing({ status: [sharedReport('a', 'per_replica', 1)] }, now)).toBeNull();
+    // A replica still counting alone beside one that shares (a rollout to Valkey): per replica.
+    expect(sharing({ status: [sharedReport('a', 'shared'), sharedReport('b', 'per_replica')] }, now)).toEqual({ kind: 'per-replica', replicas: 2 });
+    // A warning of one replica is the Bastion's; the main installation's Valkey before an unreachable one.
+    expect(sharing({ status: [sharedReport('a', 'shared'), sharedReport('b', 'unavailable')] }, now)).toEqual({ kind: 'unavailable' });
+    expect(sharing({ status: [sharedReport('a', 'unavailable'), sharedReport('b', 'refused')] }, now)).toEqual({ kind: 'refused' });
+    // A report older than five minutes is no state now.
+    expect(sharing({ status: [sharedReport('a', 'refused', 2, inDays(-10 / 1440))] }, now)).toBeNull();
+  });
+
+  it('R-BAS-137 the line says shared or per replica with its meaning behind the sign, nothing for one replica; neither opens the section', async () => {
+    browserStorage.clear('local');
+    const { fixture, root } = await renderScreen(BastionList, {
+      setup: (g) =>
+        void ((g(BastionsApi) as FakeBastionsApi).bastions = [
+          sampleBastion({ status: both('shared') }),
+          sampleBastion({ id: 'b-2', name: 'edge', status: both('per_replica', 3) }),
+          sampleBastion({ id: 'b-3', name: 'solo', contacts: [sampleBastionContact()], status: [sharedReport(replicas[0]!, 'per_replica', 1)] }),
+        ]),
+    });
+    for (const name of ['partners', 'edge', 'solo']) {
+      fold(root, name).click();
+      await settle(fixture);
+    }
+    const note = (name: string): Element => section(root, name).querySelector('.note')!;
+    expect(text(note('partners'))).toBe('Last contact 1 minute ago · version 0.15.0 · limits shared through Valkey');
+    expect(text(note('edge'))).toBe('Last contact 1 minute ago · version 0.15.0 · limits per replica');
+    expect(text(note('solo'))).toBe('Last contact 1 minute ago · version 0.15.0');
+    for (const name of ['partners', 'edge', 'solo']) {
+      expect(note(name).classList).not.toContain('warning');
+      expect(section(root, name).querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('false');
+    }
+    // The heading's sign comes first; the column's sign of the table follows it.
+    expect(signs(section(root, 'partners'))[0]).toEqual(['About Replicas', "The replicas count every limit and block together, through the Bastion's own Valkey."]);
+    expect(signs(section(root, 'edge'))[0]).toEqual([
+      'About Replicas',
+      "Without Valkey each replica counts alone: each figure divided by 3 replicas, and a block holds only on the replica that set it. A Valkey of the Bastion's own shares them.",
+    ]);
+    expect(signs(section(root, 'solo')).map(([name]) => name)).not.toContain('About Replicas');
+    expect(await seriousViolations(root)).toEqual([]);
+    browserStorage.clear('local');
+  });
+
+  it('R-BAS-137 a Valkey unreachable or refused warns: the folded head names it, and the open card opens Replicas on its line', async () => {
+    browserStorage.clear('local');
+    const { fixture, root } = await renderScreen(BastionList, {
+      setup: (g) =>
+        void ((g(BastionsApi) as FakeBastionsApi).bastions = [
+          sampleBastion({ status: both('unavailable') }),
+          sampleBastion({ id: 'b-2', name: 'edge', status: [sharedReport(replicas[0]!, 'refused'), sharedReport(replicas[1]!, 'refused')] }),
+        ]),
+    });
+    const mark = (name: string): HTMLElement => card(root, name).querySelector<HTMLElement>('.head [data-testid="bastion-head-warning"]')!;
+    expect(text(mark('partners'))).toBe('warningValkey unreachable');
+    expect(text(mark('edge'))).toBe('warningValkey of the main installation');
+    for (const name of ['partners', 'edge']) {
+      fold(root, name).click();
+      await settle(fixture);
+      expect(section(root, name).querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true');
+    }
+    expect(text(section(root, 'partners').querySelector('.note.warning')!)).toBe('warningValkey unreachable: the replicas count their limits alone.');
+    expect(text(section(root, 'edge').querySelector('.note.warning')!)).toBe("warningThe configured Valkey is the main installation's; this Bastion does not use it.");
+    expect(signs(section(root, 'edge'))[0]).toEqual([
+      'About Replicas',
+      "A Bastion never uses the main installation's Valkey: give it a Valkey of its own. Until then each replica counts alone.",
+    ]);
+    expect(await seriousViolations(root)).toEqual([]);
+    browserStorage.clear('local');
   });
 });
 

@@ -199,7 +199,7 @@ func TestR_LIM_045_ABatchsUsageAndStateAreStored(t *testing.T) {
 			{BucketStart: bucket, Subject: "anonymous:198.51.100.7", Repository: "web/npm", Requests: 3},
 			{BucketStart: bucket, Subject: "technical_token:0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e42", Repository: "web/npm", Requests: 1, WouldLimit: map[string]int64{"requestsPerHour": 2}},
 		}, Overflow: []iface.UsageOverflow{{BucketStart: bucket, SubjectKind: "anonymous", Repository: "web/npm", Subjects: 3112, Requests: 41000}}},
-		Status: iface.ReplicaStatus{Replica: "quader-bastion-0", At: now, Blocks: []iface.StatusBlock{
+		Status: iface.ReplicaStatus{Replica: "quader-bastion-0", At: now, SharedState: iface.SharedState{State: iface.SharingShared, Replicas: 2}, Blocks: []iface.StatusBlock{
 			{Address: "203.0.113.0/24", Until: now.Add(10 * time.Minute), Reason: "refusals"},
 			{Address: "203.0.114.0/24", Until: now.Add(-time.Minute), Reason: "refusals"},
 		}},
@@ -230,7 +230,8 @@ func TestR_LIM_045_ABatchsUsageAndStateAreStored(t *testing.T) {
 			CatalogueKept *bool   `json:"catalogueKept"`
 		} `json:"contacts"`
 	}
-	if err := json.Unmarshal(reg.Body, &doc); err != nil || len(doc.Status) != 1 || len(doc.Status[0].Blocks) != 1 || doc.Status[0].Blocks[0].Address != "203.0.113.0/24" {
+	if err := json.Unmarshal(reg.Body, &doc); err != nil || len(doc.Status) != 1 || len(doc.Status[0].Blocks) != 1 || doc.Status[0].Blocks[0].Address != "203.0.113.0/24" ||
+		doc.Status[0].SharedState != (iface.SharedState{State: iface.SharingShared, Replicas: 2}) {
 		t.Fatalf("the registration's status: %s", reg.Body)
 	}
 	if c := doc.Contacts; len(c) != 1 || c[0].EdgeLimit == nil || *c[0].EdgeLimit != edge.Header() || c[0].CatalogueKept == nil || !*c[0].CatalogueKept {

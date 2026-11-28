@@ -637,6 +637,30 @@ func (e BastionPresetName) Valid() bool {
 	}
 }
 
+// Defines values for BastionReplicaStatusSharedStateState.
+const (
+	BastionReplicaStatusSharedStateStatePerReplica  BastionReplicaStatusSharedStateState = "per_replica"
+	BastionReplicaStatusSharedStateStateRefused     BastionReplicaStatusSharedStateState = "refused"
+	BastionReplicaStatusSharedStateStateShared      BastionReplicaStatusSharedStateState = "shared"
+	BastionReplicaStatusSharedStateStateUnavailable BastionReplicaStatusSharedStateState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the BastionReplicaStatusSharedStateState enum.
+func (e BastionReplicaStatusSharedStateState) Valid() bool {
+	switch e {
+	case BastionReplicaStatusSharedStateStatePerReplica:
+		return true
+	case BastionReplicaStatusSharedStateStateRefused:
+		return true
+	case BastionReplicaStatusSharedStateStateShared:
+		return true
+	case BastionReplicaStatusSharedStateStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BastionRepositoryReadRead.
 const (
 	BastionRepositoryReadReadFull    BastionRepositoryReadRead = "full"
@@ -11553,6 +11577,12 @@ type BastionReplicaStatus struct {
 	Operation  BastionOperation `json:"operation"`
 	Replica    string           `json:"replica"`
 	ReportedAt time.Time        `json:"reportedAt"`
+
+	// SharedState How the replica counts its limits and blocks (R-BAS-137): `shared` through the Bastion's Valkey with every replica; `per_replica` without Valkey, each replica at the figures ÷ `replicas`; `unavailable` per replica while its Valkey cannot be used; `refused` per replica because its Valkey carries the main installation's mark (R-BAS-136). `replicas` is the Bastion's `bastion.replicas`.
+	SharedState struct {
+		Replicas int                                  `json:"replicas"`
+		State    BastionReplicaStatusSharedStateState `json:"state"`
+	} `json:"sharedState"`
 	Throughput struct {
 		BytesPerSecondByClass struct {
 			Anonymous int64 `json:"anonymous"`
@@ -11562,6 +11592,9 @@ type BastionReplicaStatus struct {
 		Limited bool `json:"limited"`
 	} `json:"throughput"`
 }
+
+// BastionReplicaStatusSharedStateState defines model for BastionReplicaStatus.SharedState.State.
+type BastionReplicaStatusSharedStateState string
 
 // BastionRepositoryRead defines model for BastionRepositoryRead.
 type BastionRepositoryRead struct {

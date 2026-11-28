@@ -71,10 +71,15 @@ func TestR_BAS_096_ASubjectOverItsBudgetIsRefusedInItsFormatsShapeAndItsUsageAnd
 	a := w.mustAPI("GET", "/api/v1/bastions/partners", http.StatusOK, nil)
 	var reg struct {
 		Status []struct {
-			Replica string `json:"replica"`
+			Replica     string            `json:"replica"`
+			SharedState iface.SharedState `json:"sharedState"`
 		} `json:"status"`
 	}
 	if err := json.Unmarshal(a.Body, &reg); err != nil || len(reg.Status) == 0 {
 		t.Fatalf("the registration's status: %s (%v)", a.Body, err)
+	}
+	// One replica without Valkey counts alone (R-BAS-137).
+	if got := reg.Status[0].SharedState; got != (iface.SharedState{State: iface.SharingPerReplica, Replicas: 1}) {
+		t.Fatalf("the replica's shared state: %+v", got)
 	}
 }

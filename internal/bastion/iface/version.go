@@ -51,4 +51,8 @@ package iface
 // the status of a missing repository, for a repository the registration does not distribute, and the handshake's anonymousReads is
 // the registration's (Q-BAS-522); and the catalogue's state document's member baseUrl ([CatalogueStateDocument]), the base URL its
 // documents were rendered on, which each deployment of a pair under one registration replaces with its own (R-BAS-135).
-const InterfaceVersion = 13
+//
+// Version 14 (R-BAS-137): the status's [SharedState], how a replica counts its limits and blocks (through the Bastion's Valkey,
+// per replica, per replica while its Valkey is unavailable, or per replica because it refused the main installation's Valkey) and
+// the Bastion's bastion.replicas.
+const InterfaceVersion = 14

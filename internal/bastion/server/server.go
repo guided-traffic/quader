@@ -328,7 +328,7 @@ func (s *Server) buildDeps() (engine.Deps, error) {
 	})
 	gi, _ := g.(*guard.Instance)
 	s.reporting = &reporting{
-		replica: s.instance, m: s.bm, usage: use, budgets: budgets, pacer: pacer, guard: gi, state: st,
+		replica: s.instance, m: s.bm, usage: use, budgets: budgets, pacer: pacer, guard: gi, state: st, replicas: b.Replicas,
 		sharedCache: b.Cache.Backend == "bucket", now: time.Now,
 	}
 	d := engine.Deps{

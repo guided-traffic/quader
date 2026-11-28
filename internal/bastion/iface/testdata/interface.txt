@@ -1,4 +1,4 @@
-interface version 13
+interface version 14
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -132,6 +132,10 @@ const ReadNone Read = "none"
 const ReadPartial Read = "partial"
 const RegistryGrantPull = 1
 const RegistryTokenPrefix = "qdr_rgt_"
+const SharingPerReplica Sharing = "per_replica"
+const SharingRefused Sharing = "refused"
+const SharingShared Sharing = "shared"
+const SharingUnavailable Sharing = "unavailable"
 const SubjectAnonymous SubjectKind = "anonymous"
 const SubjectAnonymousRefused SubjectKind = "anonymous_refused"
 const SubjectInvalid SubjectKind = "invalid"
@@ -215,6 +219,7 @@ func RegistryTokenAnonymous(s string) bool
 func RegistryTokenExpiry(s string) (time.Time, bool)
 func RegistryTokenGrant(s string) (RegistryGrant, bool)
 func RegistryTokenWellFormed(s string) bool
+func SharingStates() []Sharing
 func StripMarking(h http.Header)
 func TimeFormats() []string
 func ValidPackage(name string) bool
@@ -498,10 +503,15 @@ type ReplicaStatus: field Cache CacheStatus `json:"cache"`
 type ReplicaStatus: field Limited int64 `json:"limited"`
 type ReplicaStatus: field Operation Operation `json:"operation"`
 type ReplicaStatus: field Replica string `json:"replica"`
+type ReplicaStatus: field SharedState SharedState `json:"sharedState"`
 type ReplicaStatus: field Throughput ThroughputStatus `json:"throughput"`
 type RepositoryRead struct
 type RepositoryRead: field Read Read `json:"read"`
 type RepositoryRead: field Status int `json:"status,omitempty"`
+type SharedState struct
+type SharedState: field Replicas int `json:"replicas"`
+type SharedState: field State Sharing `json:"state"`
+type Sharing string
 type Slots struct
 type Slots: field AnonymousShare float64 `json:"anonymousShare"`
 type Slots: field MaxConcurrent int `json:"maxConcurrent"`

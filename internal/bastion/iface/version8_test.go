@@ -167,7 +167,9 @@ func TestR_BAS_096_TheSubjectsLimitsTravelInTheCheckAndTheMarking(t *testing.T) 
 // TestR_BAS_016_ABatchCarriesUsageAndStatusWithoutADownload: the reporting batch's usage and status are always written, as []
 // where empty, a batch without an event decodes, and their bounds hold.
 func TestR_BAS_016_ABatchCarriesUsageAndStatusWithoutADownload(t *testing.T) {
-	b, err := iface.Marshal(iface.DownloadsRequest{Events: []iface.DownloadEvent{}, Status: iface.ReplicaStatus{Replica: "bastion-0"}})
+	b, err := iface.Marshal(iface.DownloadsRequest{Events: []iface.DownloadEvent{}, Status: iface.ReplicaStatus{
+		Replica: "bastion-0", SharedState: iface.SharedState{State: iface.SharingPerReplica, Replicas: 1},
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -87,6 +87,8 @@ function report(replica: string, blocks: readonly Json[], over: Json = {}): Json
     blocks,
     // Working (R-BAS-133): no disable applied, nothing to confirm.
     operation: { disabled: null, running: 0 },
+    // Two replicas without Valkey (R-BAS-137): each counts alone, the line says "limits per replica".
+    sharedState: { state: 'per_replica', replicas: 2 },
     ...over,
   };
 }
@@ -213,7 +215,13 @@ function registrations(frankfurtOn: boolean): { items: Json[] } {
         switches: { handover: false, gui: true, docs: true, hideRepositories: false },
         catalogue: { outcome: 'built', reason: null, checkedAt: at(-3 / 1440), builtAt: at(-60 / 1440) },
         limits: limits(),
-        status: [report('quader-bastion-dmz-munich-5c7d9f8b6-q7w3n', [], { limited: 0, throughput: { limited: false, bytesPerSecondByClass: { anonymous: 9_000_000, signedIn: 32_000_000, catalogue: 0 } } })],
+        status: [
+          report('quader-bastion-dmz-munich-5c7d9f8b6-q7w3n', [], {
+            limited: 0,
+            throughput: { limited: false, bytesPerSecondByClass: { anonymous: 9_000_000, signedIn: 32_000_000, catalogue: 0 } },
+            sharedState: { state: 'per_replica', replicas: 1 },
+          }),
+        ],
         egress: ['192.0.2.64/28'],
         createdAt: at(-60),
         tokens: [token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e45', 'munich 2027', 'qdr_bst_Q2vn', 30, 365)],
@@ -380,6 +388,8 @@ function reportBastionState(): void {
       { address: '2001:db8:4::/64', until: until(12), reason: 'failed_auth' },
       { address: '198.51.100.77/32', until: until(1), reason: 'refused_requests' },
     ],
+    operation: { disabled: null, running: 0 },
+    sharedState: { state: 'shared', replicas: 2 },
   };
   psql(`INSERT INTO bastion_status (bastion_id, replica, reported_at, status)
 SELECT p.id, 'quader-bastion-6c9f7d5b8-k2m4x', now(), '${JSON.stringify(status)}'::jsonb
@@ -531,13 +541,17 @@ function healthy(name: string, id: string, contacts: Json[], over: Json = {}): J
   };
 }
 
-/** What a replica of a deployment on the bucket backend reports: its deployment's bucket, which each of its replicas reports alike. */
-function bucketReport(replica: string, bytesPerSecond: number, operation: Json = { disabled: null, running: 0 }): Json {
+/**
+ * What a replica of a deployment on the bucket backend reports: its deployment's bucket, which each of its replicas reports alike, and its
+ * limits shared through the Bastion's Valkey unless `sharedState` says otherwise (R-BAS-137).
+ */
+function bucketReport(replica: string, bytesPerSecond: number, operation: Json = { disabled: null, running: 0 }, sharedState: Json = { state: 'shared', replicas: 3 }): Json {
   return report(replica, [], {
     cache: { shared: true, bytes: 3_500_000_000, capacityBytes: 5_000_000_000, hits: 9_700, misses: 300, evictions: 12, protectedBytes: 2_250_000_000 },
     throughput: { limited: false, bytesPerSecondByClass: { anonymous: bytesPerSecond / 4, signedIn: (bytesPerSecond * 3) / 4, catalogue: 0 } },
     limited: 0,
     operation,
+    sharedState,
   });
 }
 
@@ -646,6 +660,62 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
   await remove.click({ force: true });
   await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
   yield 'declared';
+  await page.keyboard.press('Escape');
+  await clearFolds(page);
+  await page.unroute('**/api/v1/bastions');
+  await page.unroute(projectsUrl);
+}
+
+/**
+ * How the replicas count their limits (R-BAS-137, Q-UI-1667), each Bastion of two replicas heard a minute ago: `artifacts` through its
+ * Valkey, `dmz-bonn` without Valkey, `dmz-cologne` whose Valkey cannot be reached, `dmz-leipzig` given the main installation's Valkey.
+ */
+function sharingRegistrations(): { items: Json[] } {
+  const pair = (name: string, id: string, address: string, state: string): Json => {
+    const replicas = [`quader-bastion-${id.slice(-2)}7c6d5b4-k2m4x`, `quader-bastion-${id.slice(-2)}7c6d5b4-p8r3t`];
+    return healthy(name, id, replicas.map((r, i) => contact(r, address, `https://packages.${name}.example.com`, i + 1)), {
+      status: replicas.map((r) => bucketReport(r, 8_000_000, { disabled: null, running: 0 }, { state, replicas: 2 })),
+    });
+  };
+  return {
+    items: [
+      pair('artifacts', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a70', '192.0.2.70', 'shared'),
+      pair('dmz-bonn', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a71', '192.0.2.72', 'per_replica'),
+      pair('dmz-cologne', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a72', '192.0.2.73', 'unavailable'),
+      pair('dmz-leipzig', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a73', '192.0.2.74', 'refused'),
+    ],
+  };
+}
+
+/**
+ * **Admin area › Bastions**, whether each Bastion's limits are shared (R-BAS-137, Q-UI-1667): every card folded, the heads of
+ * `dmz-cologne` and `dmz-leipzig` naming their Valkey's warning; then every card opened (`open`), the sections **Replicas** of the two that
+ * warn open by themselves, the two others closed on their one line; then the sign of `artifacts`' **Replicas** tapped (`help`). Locators
+ * are the markup's: the walk renders in German too. Nothing is saved.
+ */
+export async function* bastionSharing(page: Page): AsyncGenerator<string> {
+  await clearFolds(page);
+  await page.route('**/api/v1/bastions', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sharingRegistrations()) }),
+  );
+  await answerProjects(page);
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  const names = ['artifacts', 'dmz-bonn', 'dmz-cologne', 'dmz-leipzig'];
+  await expect(page.locator('main quader-bastion-card')).toHaveCount(names.length);
+  await expect(cardOf(page, 'dmz-cologne').locator('[data-testid="bastion-head-warning"]')).toBeVisible();
+  await expect(cardOf(page, 'dmz-leipzig').locator('[data-testid="bastion-head-warning"]')).toBeVisible();
+  await expect(cardOf(page, 'artifacts').locator('[data-testid="bastion-head-warning"]')).toHaveCount(0);
+  yield '';
+  await openCards(page, ...names);
+  await expect(cardOf(page, 'dmz-leipzig').locator('[data-testid="bastion-replicas"] button[aria-expanded]')).toHaveAttribute('aria-expanded', 'true');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  yield 'open';
+  const sign = cardOf(page, 'artifacts').locator('[data-testid="bastion-replicas"] .heading button.help-sign');
+  await sign.scrollIntoViewIfNeeded();
+  await sign.click();
+  await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
+  yield 'help';
   await page.keyboard.press('Escape');
   await clearFolds(page);
   await page.unroute('**/api/v1/bastions');

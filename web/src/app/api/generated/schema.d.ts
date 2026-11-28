@@ -15440,6 +15440,12 @@ export interface components {
         /** @description The state a replica reported with its last batch (R-LIM-045), the Bastion's word (H-2282). */
         BastionReplicaStatus: {
             replica: string;
+            /** @description How the replica counts its limits and blocks (R-BAS-137): `shared` through the Bastion's Valkey with every replica; `per_replica` without Valkey, each replica at the figures ÷ `replicas`; `unavailable` per replica while its Valkey cannot be used; `refused` per replica because its Valkey carries the main installation's mark (R-BAS-136). `replicas` is the Bastion's `bastion.replicas`. */
+            sharedState: {
+                /** @enum {string} */
+                state: "shared" | "per_replica" | "unavailable" | "refused";
+                replicas: number;
+            };
             /** Format: date-time */
             reportedAt: string;
             cache: {

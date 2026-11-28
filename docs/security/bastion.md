@@ -1723,6 +1723,9 @@ timeout and the block list. Live in every installation without Valkey. Each repl
 caller whose requests the ingress spreads over n replicas gets n times every figure, and a block or timeout set by one replica does not hold
 at the others. What makes it real: an installation with several replicas and no Valkey; in the test of 2026-11-27 one replica set the
 failed-authentication timeout after 20 failures while the other had not. Configuring Valkey closes it; this page does not require it.
+*Narrowed on 2026-11-28 (R-BAS-137):* the setup is visible: each replica's status carries `sharedState`, and the card's **Replicas** line
+says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. It stays live for every Bastion
+without Valkey and while its Valkey is unavailable or refused.
 
 ### H-2451 · The mark refuses a mistaken Valkey, not an operator who means it
 

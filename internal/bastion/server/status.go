@@ -28,6 +28,10 @@ type reporting struct {
 	pacer   *throughput.Pacer
 	guard   *guard.Instance
 	state   *shared.State
+	// replicas is bastion.replicas, the divisor of each figure while the replica counts alone (R-BAS-137).
+	replicas int
+	// sharing says how the replica counts its limits; nil reads the state's word.
+	sharing func() shared.Sharing
 	// sharedCache is the bucket backend: the cache's figures are the whole Bastion's, which every replica reports alike (Q-BAS-480).
 	sharedCache bool
 	now         func() time.Time
@@ -47,6 +51,12 @@ func (r *reporting) status() iface.ReplicaStatus {
 		st.Operation = r.operation()
 	}
 	st.Cache.Shared = r.sharedCache
+	// How the replica counts its limits now, the word of quader_bastion_shared_state (R-BAS-137).
+	sharing := r.state.Sharing
+	if r.sharing != nil {
+		sharing = r.sharing
+	}
+	st.SharedState = iface.SharedState{State: sharing(), Replicas: max(r.replicas, 1)}
 	m := r.m
 	// The cache: what the replica's view of its backend holds and may hold, and what of it is protected (the Bastion's own figure
 	// with the bucket backend, which every replica reports alike, the replica's own with a volume); hits, misses and evictions are

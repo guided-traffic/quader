@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/guard"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	bmetrics "github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/bastion/settings"
 	"github.com/guided-traffic/quader/internal/bastion/shared"
@@ -49,6 +50,32 @@ func TestR_LIM_045_TheStatusCarriesTheCacheTheThroughputAndTheBlocksByTheirCodes
 	}
 	if len(s.Blocks) != 1 || s.Blocks[0].Address != "203.0.113.9/32" || s.Blocks[0].Reason != bmetrics.BlockFailedAuth || s.Blocked != 1 {
 		t.Fatalf("the blocks %+v (blocked %d)", s.Blocks, s.Blocked)
+	}
+}
+
+// TestR_BAS_137_TheStatusCarriesTheSharedStatesWordAndTheReplicas: the status says each of the four words the shared state gives,
+// with bastion.replicas, and passes the interface's bounds; a replica without Valkey reports per_replica from its local state. No data.
+func TestR_BAS_137_TheStatusCarriesTheSharedStatesWordAndTheReplicas(t *testing.T) {
+	m, err := bmetrics.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := &reporting{replica: "bastion-0", m: m, usage: usage.New(0), state: shared.NewLocal(2, nil), replicas: 2, now: time.Now}
+	if got := local.status().SharedState; got != (iface.SharedState{State: iface.SharingPerReplica, Replicas: 2}) {
+		t.Errorf("without Valkey: %+v", got)
+	}
+	for _, word := range []shared.Sharing{shared.SharingShared, shared.SharingPerReplica, shared.SharingUnavailable, shared.SharingRefused} {
+		r := &reporting{replica: "bastion-0", m: m, usage: usage.New(0), replicas: 3, sharing: func() shared.Sharing { return word }, now: time.Now}
+		s := r.status()
+		if s.SharedState != (iface.SharedState{State: word, Replicas: 3}) {
+			t.Errorf("%s: the status says %+v", word, s.SharedState)
+		}
+		if err := s.Validate(); err != nil {
+			t.Errorf("%s: %v", word, err)
+		}
+	}
+	if got := (&reporting{replica: "bastion-0", m: m, usage: usage.New(0), now: time.Now}).status().SharedState; got.Replicas != 1 || got.State != iface.SharingPerReplica {
+		t.Errorf("no state and no replicas configured: %+v", got)
 	}
 }
 

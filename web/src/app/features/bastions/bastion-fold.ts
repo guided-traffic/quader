@@ -4,7 +4,7 @@ import { DownloadLinkConnection } from '../../api/download-links-api';
 import { BrowserStorage } from '../../core/storage';
 import { SessionStore } from '../../core/session-store';
 import { handoverLines } from './bastion-handover';
-import { catalogueNote, contactHealth, edgeBelowFigures, tokenHealth } from './bastion-state';
+import { catalogueNote, contactHealth, edgeBelowFigures, sharing, tokenHealth } from './bastion-state';
 import { unlistedContacts } from './egress';
 
 /**
@@ -21,6 +21,8 @@ export interface HeadWarning {
     | 'silent'
     | 'versions'
     | 'deployment'
+    | 'valkey-unavailable'
+    | 'valkey-refused'
     | 'token-expired'
     | 'token-soon';
   readonly text: string;
@@ -30,7 +32,8 @@ export interface HeadWarning {
  * The warnings of a Bastion's card beyond its state (R-UI-240, Q-UI-1665), in the order the card shows their lines: the web interface
  * that builds nothing, a connection whose files still come through the main installation, the edge's figure below the flood figures, an
  * address the Bastion connects from that is not listed (or none listed after a contact), the replicas (none heard while the badge does not
- * say **Contact lost**, different versions, a deployment silent beside another) and a token expired or about to expire. The same rules as
+ * say **Contact lost**, different versions, a deployment silent beside another, a Valkey unreachable or refused as the main installation's,
+ * Q-UI-1667) and a token expired or about to expire. The same rules as
  * the lines themselves. The state **Contact lost** or **Disable not confirmed** is the badge's and not repeated; a standing fact of the
  * deployment (a catalogue a restart loses) is no warning (Q-UI-1661).
  */
@@ -61,6 +64,9 @@ export function headWarnings(b: Bastion, now: number, connections: readonly Down
   if (contacts.kind === 'current' && contacts.silentDeployments.length > 0) {
     out.push({ kind: 'deployment', text: $localize`:@@bastion.head-warning.deployment:Deployment without contact` });
   }
+  const shared = sharing(b, now)?.kind;
+  if (shared === 'unavailable') out.push({ kind: 'valkey-unavailable', text: $localize`:@@bastion.head-warning.valkey-unavailable:Valkey unreachable` });
+  if (shared === 'refused') out.push({ kind: 'valkey-refused', text: $localize`:@@bastion.head-warning.valkey-refused:Valkey of the main installation` });
   const tokens = tokenHealth(b, now).kind;
   if (tokens === 'expired') out.push({ kind: 'token-expired', text: $localize`:@@bastion.head-warning.token-expired:Token expired` });
   if (tokens === 'soon') out.push({ kind: 'token-soon', text: $localize`:@@bastion.head-warning.token-soon:Token expires soon` });

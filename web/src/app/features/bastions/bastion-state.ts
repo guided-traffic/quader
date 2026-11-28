@@ -86,6 +86,34 @@ export function bastionState(bastion: Pick<Bastion, 'status' | 'contacts'>, now:
   };
 }
 
+/**
+ * How a Bastion's replicas count their limits and blocks (R-BAS-137, Q-UI-1667), from the reports of the last five minutes: `refused`
+ * where a replica refused its Valkey as the main installation's, otherwise `unavailable` where one cannot use its Valkey now (both
+ * warnings), `shared` where every replica shares through its Valkey, `per-replica` where they count alone and the Bastion runs more
+ * than one replica (`replicas`, the divisor of each figure). Null without a report, and for one replica without Valkey: nothing is
+ * divided, so the line says nothing.
+ */
+export type Sharing =
+  | { readonly kind: 'shared' }
+  | { readonly kind: 'per-replica'; readonly replicas: number }
+  | { readonly kind: 'unavailable' }
+  | { readonly kind: 'refused' };
+
+export function sharing(bastion: Pick<Bastion, 'status'>, now: number): Sharing | null {
+  const states = freshReports(bastion, now).map((s) => s.sharedState);
+  if (states.length === 0) return null;
+  if (states.some((s) => s.state === 'refused')) return { kind: 'refused' };
+  if (states.some((s) => s.state === 'unavailable')) return { kind: 'unavailable' };
+  if (states.every((s) => s.state === 'shared')) return { kind: 'shared' };
+  const replicas = Math.max(...states.map((s) => s.replicas));
+  return replicas > 1 ? { kind: 'per-replica', replicas } : null;
+}
+
+/** A warning of the section **Replicas** about the Bastion's Valkey (Q-UI-1667). */
+export function sharingWarns(s: Sharing | null): boolean {
+  return s?.kind === 'unavailable' || s?.kind === 'refused';
+}
+
 /** Every active block the replicas reported within the last hour, the one ending last first; an address per replica (R-UI-241). */
 export function reportedBlocks(bastion: Pick<Bastion, 'status'>, now: number): ReportedBlock[] {
   return bastion.status

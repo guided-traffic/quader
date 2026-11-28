@@ -115,6 +115,35 @@ type ReplicaStatus struct {
 	// Operation is the replica's own word on its disable (R-BAS-133): the way it applies and the requests it still runs, which the
 	// main installation reads as its confirmation.
 	Operation Operation `json:"operation"`
+	// SharedState says how the replica counts its limits and blocks (R-BAS-137).
+	SharedState SharedState `json:"sharedState"`
+}
+
+// SharedState is how a replica counts its limits and blocks (R-BAS-137): State is one of [SharingStates], Replicas the Bastion's
+// bastion.replicas, the divisor of each figure while the replica counts alone.
+type SharedState struct {
+	State    Sharing `json:"state"`
+	Replicas int     `json:"replicas"`
+}
+
+// Sharing is the word of [SharedState.State], the label state of quader_bastion_shared_state (R-BAS-136).
+type Sharing string
+
+// The words of [Sharing].
+const (
+	// SharingShared: through the Bastion's Valkey, with every replica.
+	SharingShared Sharing = "shared"
+	// SharingPerReplica: without Valkey, each replica at the figures ÷ replicas.
+	SharingPerReplica Sharing = "per_replica"
+	// SharingUnavailable: Valkey is configured and cannot be used now; per replica until it can.
+	SharingUnavailable Sharing = "unavailable"
+	// SharingRefused: the configured Valkey carries the main installation's mark; per replica for the life of the process.
+	SharingRefused Sharing = "refused"
+)
+
+// SharingStates are the words of [Sharing].
+func SharingStates() []Sharing {
+	return []Sharing{SharingShared, SharingPerReplica, SharingUnavailable, SharingRefused}
 }
 
 // Operation is what a replica applies of its registration's disable (R-BAS-133): Disabled is the way of the configuration it applies,
@@ -167,9 +196,18 @@ type StatusBlock struct {
 	Reason  string    `json:"reason"`
 }
 
-// Validate checks the bounds: at most [MaxStatusBlocks] blocks, each with a canonical prefix, counts not below 0, and an operation
-// whose way is null, soft or hard.
+// Validate checks the bounds: at most [MaxStatusBlocks] blocks, each with a canonical prefix, counts not below 0, an operation
+// whose way is null, soft or hard, and, where the status names its replica, a shared state of [SharingStates] with at least one
+// replica. A batch without a replica's state (no replica named) carries none.
 func (s ReplicaStatus) Validate() error {
+	if s.Replica != "" {
+		if !slices.Contains(SharingStates(), s.SharedState.State) {
+			return fmt.Errorf("bastion status: sharedState.state %q", s.SharedState.State)
+		}
+		if s.SharedState.Replicas < 1 {
+			return fmt.Errorf("bastion status: sharedState.replicas %d, at least 1", s.SharedState.Replicas)
+		}
+	}
 	if d := s.Operation.Disabled; d != nil && !d.Valid() {
 		return fmt.Errorf("bastion status: operation.disabled %q", *d)
 	}
