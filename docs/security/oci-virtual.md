@@ -29,6 +29,17 @@ made on the deployment target with the same check as for any format; a writer wh
 `Quader-Resolved-From` names the member that served an item. It is never sent on an endpoint with exposure rules, and a member's failure is worded as the addressed
 repository's there, so the code of a failure does not tell that the virtual repository reaches an upstream beyond what H-294 says for every format.
 
+Each pull's walk is counted in `quader_virtual_resolutions_total` through `Resolver.Resolved` (R-REPO-047, ADR-321):
+
+| Served by | `source` |
+|---|---|
+| a local member | `local` |
+| a remote member whose `Cache-Status` says `fwd=uri-miss`, or `fwd=stale` with a 2xx `fwd-status` | `upstream` |
+| any other answer of a remote member (a hit, a revalidation, the cache tier) | `cache` |
+| nothing (every member missed or failed) | `none` |
+
+A walk that a member's refusal ends counts nothing, as the engine's own walk; the link step of a push is no resolution and is not counted.
+
 ## Writes: where a push goes
 
 The write routes serve the class virtual (ADR-180). The handler resolves the deployment target, decides `deploy` and the ownership of the image name on a request made
@@ -47,12 +58,6 @@ A virtual repository without a deployment target takes no write: the decision po
 A `DELETE` through a virtual repository answers 405 `UNSUPPORTED` and reaches nothing.
 
 ## What this does not cover
-
-### H-700 · The resolution of a virtual repository is not counted in `quader_virtual_resolutions_total`
-
-The engine counts which tier served an artifact (`resolved`); the format's own walk calls the members' handlers and does not report the tier to the engine, so the metric
-does not move for a pull through an OCI virtual repository and an operator cannot see from it how often an upstream is asked. The remote members' own request metrics
-(`quader_http_requests_total`, the engine's fetch counters) show the upstream traffic. Live today.
 
 ### H-701 · A tags list the upstream cut is continued only when a client addresses the remote itself
 

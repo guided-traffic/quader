@@ -128,7 +128,20 @@ type step struct {
 //
 // A refusal of a member's delivery rules is a miss whose first one is the answer when nothing serves, after a failure and before "not
 // found": "not found" would hide the act that changes the answer (remote-curation.md R-CUR-004, Q-CUR-8). Its text names that member.
+//
+// A pull's walk is a resolution of the virtual repository and is counted in quader_virtual_resolutions_total (R-REPO-047) by the tier
+// that served it, or none when nothing served; a walk that a member's refusal ends counts nothing, as the engine's own walk does.
 func walk(ctx context.Context, rq *formats.Request, w http.ResponseWriter, steps []step, unknown func() error) error {
+	source, err := walkSteps(ctx, rq, w, steps, unknown)
+	if source != "" && rq.Host != nil {
+		rq.Host.Resolver().Resolved(rq, source)
+	}
+	return err
+}
+
+// walkSteps is the walk without the count, for the link step of a push, which reads what a member holds and is no resolution. source is
+// the tier that served, ResolvedNone when nothing did, and "" when an error ended the walk.
+func walkSteps(ctx context.Context, rq *formats.Request, w http.ResponseWriter, steps []step, unknown func() error) (formats.ResolutionSource, error) {
 	var failure, refusal error
 	for _, s := range steps {
 		rw := &resolvedWriter{ResponseWriter: w}
@@ -138,9 +151,9 @@ func walk(ctx context.Context, rq *formats.Request, w http.ResponseWriter, steps
 		err := s.run(rw)
 		switch {
 		case err == nil:
-			return nil
+			return servedBy(s.m, w.Header().Get("Cache-Status")), nil
 		case rw.wrote || ctx.Err() != nil:
-			return err
+			return "", err
 		case isMemberMiss(err):
 			if refusal == nil && errs.IsRuleRefusal(err) {
 				refusal = err
@@ -148,16 +161,29 @@ func walk(ctx context.Context, rq *formats.Request, w http.ResponseWriter, steps
 		case isMemberFailure(err):
 			failure = cmp.Or(failure, err)
 		default:
-			return err
+			return "", err
 		}
 	}
 	if failure != nil {
-		return asAddressed(rq, failure)
+		return formats.ResolvedNone, asAddressed(rq, failure)
 	}
 	if refusal != nil {
-		return refusal
+		return formats.ResolvedNone, refusal
 	}
-	return unknown()
+	return formats.ResolvedNone, unknown()
+}
+
+// servedBy is the tier of a member that served: a local member is local; a remote member is the upstream when its answer's Cache-Status
+// says it was forwarded and the upstream sent it (fwd=uri-miss, or a stale entry refetched with fwd-status=200), otherwise its cache (a
+// hit, a revalidated entry, or an answer of the cache tier, which sets no Cache-Status).
+func servedBy(m vmember, cacheStatus string) formats.ResolutionSource {
+	if m.pm.Tier == formats.TierLocal {
+		return formats.ResolvedLocal
+	}
+	if strings.Contains(cacheStatus, "fwd=uri-miss") || strings.Contains(cacheStatus, "fwd=stale") && strings.Contains(cacheStatus, "fwd-status=2") {
+		return formats.ResolvedUpstream
+	}
+	return formats.ResolvedCache
 }
 
 // asAddressed words a member's failure as the addressed repository's on an endpoint with exposure rules (R-EP-018): no answer there names a

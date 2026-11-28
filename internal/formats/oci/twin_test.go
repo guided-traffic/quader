@@ -431,6 +431,9 @@ func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (f
 	return formats.ShadowOutcome{Proceed: true}, nil
 }
 
+// Resolved counts nothing.
+func (proceedResolver) Resolved(*formats.Request, formats.ResolutionSource) {}
+
 // TagFacts is the twin of the statement OCITagFacts: the tag's manifest row and the rows of the children it holds, in platform order.
 func (t *twin) TagFacts(ctx context.Context, versionIDs []int64, full bool) ([]rows.TagFacts, error) {
 	t.note("TagFacts")

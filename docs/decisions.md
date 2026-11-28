@@ -3463,6 +3463,34 @@ Q-OCI-182). A line on the status screen (a UI choice, left open in H-713).
 
 **Spec:** [spec/formats/oci.md](spec/formats/oci.md) Q-OCI-182; [spec/operations-and-observability.md](spec/operations-and-observability.md) the event `mirror.pass_completed`.
 
+### ADR-321 · A format that walks a virtual repository's members itself counts the resolution
+
+**Status:** Decided by the development agent — owner review at the walkthrough.
+
+**Context.** The engine counts which tier served a resolution in `quader_virtual_resolutions_total` (R-REPO-047). OCI walks the plan's
+members itself, calling each member's handlers, so a pull through an OCI virtual repository never moved the metric.
+
+**Decision.**
+
+- `formats.Resolver` gains `Resolved(rq, source)` with the type `formats.ResolutionSource` (`local`, `cache`, `upstream`, `none`). The
+  host's resolver forwards it to the engine (`VirtualEngine.Resolved`, `virtual.Resolver.Resolved`) for a request to a virtual
+  repository; another class counts nothing.
+- OCI's `walk` counts the serving step: a local member is `local`; a remote member is `upstream` when its `Cache-Status` says it was
+  forwarded and fetched, `cache` otherwise; `none` when nothing served. A walk a refusal ends counts nothing; the link step of a push uses
+  the walk without the count.
+- `ContractVersion` stays (R-ARCH-025: a Host service gains a method; formats do not implement it); `internal/formats/testdata/contract.txt`
+  changes in the same change.
+
+**Consequences.** The metric moves for every OCI pull through a virtual repository. Every fake of `formats.Resolver` that does not embed
+the interface needs the method.
+
+**Alternatives considered.** OCI serving through `Resolver.Artifact` (it would lose the walk's member-specific handlers, R-OCI-027).
+Counting from the remote members' request metrics (they do not say which virtual repository asked).
+
+**Revisit condition:** a remote answer whose `Cache-Status` does not say whether the upstream was asked.
+
+**Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-047; [security/oci-virtual.md](security/oci-virtual.md).
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der

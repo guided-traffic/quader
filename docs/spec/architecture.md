@@ -2610,6 +2610,8 @@ all of it, which `ProbeContent` returns for the formats whose version is one fil
 background download.
 `Resolver.Plan` returns a `VirtualPlan` of `PlannedMember`s (member, tier, position, whether the caller may fill it);
 `Resolver.KeepsAway` answers whether a claim, pin rule or exclude pattern keeps a search term away from a member;
+`Resolver.Resolved` counts a resolution a format walked itself by its `ResolutionSource` (`ResolvedLocal`, `ResolvedCache`,
+`ResolvedUpstream`, `ResolvedNone`; [ADR-321](../decisions.md#adr-321--a-format-that-walks-a-virtual-repositorys-members-itself-counts-the-resolution));
 `Resolver.ReadScope` returns the caller's `ReadScope` for the rows of a listing, whose `ReadShape` says per repository whether
 every row, none or only the rows `MayRead` allows can be read; `MayRead` decides a version on the package document's path and on
 the path of its file, and `VersionsByPath` says whether the caller's own grants decide the versions of a package one by one

@@ -108,6 +108,12 @@ type fakeEngine struct {
 		member repository.Repository
 		term   string
 	}
+	// resolved records the resolutions counted, "<repo>/<source>".
+	resolved []string
+}
+
+func (e *fakeEngine) Resolved(repo qname.Repo, source string) {
+	e.resolved = append(e.resolved, repo.String()+"/"+source)
 }
 
 func (e *fakeEngine) KeepsAway(_ context.Context, via *repository.Repository, member repository.Repository, term string) (bool, error) {
@@ -546,6 +552,20 @@ func TestR_NUGET_016_BridgeKeepsAway(t *testing.T) {
 			t.Fatal("a direct request asked about another repository")
 		}
 	})
+}
+
+// TestR_REPO_047_BridgeCountsAResolutionOfAVirtualRepository: a format's own walk is counted under the request's virtual repository; a
+// request to another class counts nothing. Unit, microseconds.
+func TestR_REPO_047_BridgeCountsAResolutionOfAVirtualRepository(t *testing.T) {
+	b := newBridge(t)
+	b.r.Resolved(b.rq, formats.ResolvedUpstream)
+	r := vt.RemoteRepo(2, "member-remote")
+	rq := *b.rq
+	rq.Repo = &r
+	b.r.Resolved(&rq, formats.ResolvedCache)
+	if len(b.eng.resolved) != 1 || b.eng.resolved[0] != "it/all/upstream" {
+		t.Fatalf("resolved %v", b.eng.resolved)
+	}
 }
 
 func TestR_API_029_BridgeReadScope(t *testing.T) {

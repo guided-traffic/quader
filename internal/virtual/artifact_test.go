@@ -11,10 +11,26 @@ import (
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
 )
+
+// TestR_REPO_047_AResolutionAFormatWalkedItselfIsCounted: Resolved counts a format's own walk (OCI's) under the virtual repository and
+// the source; a source that is not one of the four counts nothing. Unit, microseconds.
+func TestR_REPO_047_AResolutionAFormatWalkedItselfIsCounted(t *testing.T) {
+	w := newWorld(t)
+	all := qname.Repo{Project: "it", Key: "npm-all"}
+	w.r.Resolved(all, "cache")
+	w.r.Resolved(all, "elsewhere")
+	if n := counter(t, w.reg, "quader_virtual_resolutions_total", map[string]string{"repo": "it/npm-all", "source": "cache"}); n != 1 {
+		t.Fatalf("quader_virtual_resolutions_total{cache} = %v", n)
+	}
+	if n := counter(t, w.reg, "quader_virtual_resolutions_total", map[string]string{"repo": "it/npm-all", "source": "elsewhere"}); n != 0 {
+		t.Fatalf("an unknown source was counted: %v", n)
+	}
+}
 
 const tgz = "left-pad/-/1.0.0.tgz"
 

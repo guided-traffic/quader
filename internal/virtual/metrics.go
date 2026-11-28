@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The sources of quader_virtual_resolutions_total (R-REPO-047).
@@ -65,5 +67,14 @@ func (r *Resolver) Forget(name string) {
 }
 
 func (m *metrics) resolved(repo, source string) { m.resolutions.WithLabelValues(repo, source).Inc() }
+
+// Resolved counts a resolution through the virtual repository repo that a format walked itself (OCI's walk over the Plan's members,
+// R-REPO-047); a source that is not one of the four counts nothing.
+func (r *Resolver) Resolved(repo qname.Repo, source string) {
+	switch source {
+	case sourceLocal, sourceCache, sourceUpstream, sourceNone:
+		r.m.resolved(repo.String(), source)
+	}
+}
 
 func (m *metrics) checked(repo, outcome string) { m.shadow.WithLabelValues(repo, outcome).Inc() }

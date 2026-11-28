@@ -486,6 +486,7 @@ formats.Request: method Member(*repository.Repository) (*Request, error)
 formats.Request: method RepoRef() RepoRef
 formats.Request: method WriteTarget(*repository.Repository) *Request
 formats.RequestKind: alias catalog.RequestKind
+formats.ResolutionSource: type string
 formats.Resolver: method Artifact(context.Context, *Request, Path, PathInfo, http.ResponseWriter) error
 formats.Resolver: method Check(context.Context, *Request, Path, PathInfo) error
 formats.Resolver: method DeployTarget(context.Context, *Request) (*repository.Repository, error)
@@ -493,6 +494,7 @@ formats.Resolver: method KeepsAway(context.Context, *Request, RepoRef, string) (
 formats.Resolver: method Metadata(context.Context, *Request, Path, PathInfo, string) (*Merged, error)
 formats.Resolver: method Plan(context.Context, *Request, Path, PathInfo) (*VirtualPlan, error)
 formats.Resolver: method ReadScope(context.Context, *Request, []qname.Repo) (ReadScope, error)
+formats.Resolver: method Resolved(*Request, ResolutionSource)
 formats.Resolver: method ShadowCheck(context.Context, *Request, string) (ShadowOutcome, error)
 formats.RevSeq: type int64
 formats.Revalidator: method RevalidationRequest(context.Context, RemoteContext, Path, string, RemoteDocument, *http.Request) (*http.Request, bool, error)
@@ -830,6 +832,10 @@ formats.ReadRows: value = (repeated, place 2 of its group)
 formats.ReferrerHidesSignature: value = "hides_signature"
 formats.ReferrerNoAPI: value = "no_referrers_api"
 formats.Remote: value = catalog.Remote
+formats.ResolvedCache: value ResolutionSource = "cache"
+formats.ResolvedLocal: value ResolutionSource = "local"
+formats.ResolvedNone: value ResolutionSource = "none"
+formats.ResolvedUpstream: value ResolutionSource = "upstream"
 formats.Revalidated: value = (repeated, place 1 of its group)
 formats.ServeDebLocal: value = servefacts.DebLocal
 formats.ServeDebRemote: value = servefacts.DebRemote

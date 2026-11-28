@@ -55,6 +55,60 @@ func TestAWalkServesTheFirstMemberThatHasTheItemAndNamesIt(t *testing.T) {
 	}
 }
 
+// countingResolver records the resolutions a walk counts.
+type countingResolver struct {
+	formats.Resolver
+	got *[]formats.ResolutionSource
+}
+
+func (r countingResolver) Resolved(_ *formats.Request, s formats.ResolutionSource) {
+	*r.got = append(*r.got, s)
+}
+
+// resolverHost is a Host whose only service is the resolver.
+type resolverHost struct {
+	formats.Host
+	r formats.Resolver
+}
+
+func (h resolverHost) Resolver() formats.Resolver { return h.r }
+
+// TestR_REPO_047_APullThroughAVirtualRepositoryIsCountedByTheTierThatServed: the walk counts local for a local member, upstream for a
+// remote member whose answer was forwarded, cache for one served from its cache, none when nothing serves, and nothing when a member's
+// refusal ends it. Unit, microseconds.
+func TestR_REPO_047_APullThroughAVirtualRepositoryIsCountedByTheTierThatServed(t *testing.T) {
+	var got []formats.ResolutionSource
+	rq := rqWith(false)
+	rq.Host = resolverHost{r: countingResolver{got: &got}}
+	local := memberOf("local")
+	local.pm.Tier = formats.TierLocal
+	remote := memberOf("hub")
+	remote.pm.Tier = formats.TierRemote
+	served := func(cs string) func(w http.ResponseWriter) error {
+		return func(w http.ResponseWriter) error {
+			if cs != "" {
+				w.Header().Set("Cache-Status", cs)
+			}
+			return ok(w)
+		}
+	}
+	miss := func(http.ResponseWriter) error { return errManifestUnknown() }
+	for _, steps := range [][]step{
+		{{local, served("")}},
+		{{local, miss}, {remote, served("quader; fwd=uri-miss; fwd-status=200; stored")}},
+		{{remote, served("quader; hit; ttl=300")}},
+		{{remote, served("")}},
+		{{local, miss}},
+		{{local, func(http.ResponseWriter) error { return errs.E(errs.Conflict, errs.CodeConflict, "blocked") }}},
+	} {
+		_ = walk(context.Background(), rq, httptest.NewRecorder(), steps, errManifestUnknown)
+	}
+	want := []formats.ResolutionSource{formats.ResolvedLocal, formats.ResolvedUpstream, formats.ResolvedCache, formats.ResolvedCache, formats.ResolvedNone}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("counted %v, want %v", got, want)
+	}
+}
+
 func TestAWalkNamesNoMemberOnAnEndpointWithRules(t *testing.T) {
 	rec := httptest.NewRecorder()
 	if err := walk(context.Background(), rqWith(true), rec, []step{{memberOf("a"), ok}}, errManifestUnknown); err != nil {

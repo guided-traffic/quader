@@ -92,7 +92,7 @@ func (f *Format) memberManifest(ctx context.Context, rq *formats.Request, name, 
 		return nil, "", false, err
 	}
 	mw := &memWriter{}
-	if err := walk(ctx, grq, mw, steps, errManifestUnknown); err != nil {
+	if _, err := walkSteps(ctx, grq, mw, steps, errManifestUnknown); err != nil {
 		if isMemberMiss(err) || errors.Is(err, errMemOverflow) || isMemberFailure(err) {
 			return nil, "", false, nil
 		}

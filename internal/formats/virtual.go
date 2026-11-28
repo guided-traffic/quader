@@ -231,4 +231,18 @@ type Resolver interface {
 	// ShadowCheck runs after Authorize allowed the write and before the commit,
 	// with no transaction open (R-REPO-048).
 	ShadowCheck(ctx context.Context, rq *Request, name string) (ShadowOutcome, error)
+	// Resolved counts one resolution through the request's virtual repository in quader_virtual_resolutions_total
+	// (R-REPO-047), for a format that walks the members of a Plan itself: the tier that served it, or ResolvedNone.
+	Resolved(rq *Request, source ResolutionSource)
 }
+
+// ResolutionSource is the tier that served a resolution through a virtual repository (R-REPO-047).
+type ResolutionSource string
+
+// The sources of quader_virtual_resolutions_total.
+const (
+	ResolvedLocal    ResolutionSource = "local"
+	ResolvedCache    ResolutionSource = "cache"
+	ResolvedUpstream ResolutionSource = "upstream"
+	ResolvedNone     ResolutionSource = "none"
+)

@@ -67,6 +67,9 @@ func (unsupportedRemote) Probed(context.Context, *formats.Request, formats.Probe
 
 type unsupportedResolver struct{}
 
+// Resolved counts nothing: there is no virtual engine.
+func (unsupportedResolver) Resolved(*formats.Request, formats.ResolutionSource) {}
+
 func (unsupportedResolver) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
 	return nil, errNoResolver()
 }

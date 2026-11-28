@@ -31,6 +31,7 @@ type VirtualEngine interface {
 	DeployTarget(v repository.Repository) (repository.Repository, error)
 	ShadowCheck(ctx context.Context, c virtual.Caller, local repository.Repository, name, docPath string) (virtual.ShadowOutcome, error)
 	KeepsAway(ctx context.Context, v *repository.Repository, member repository.Repository, term string) (bool, error)
+	Resolved(repo qname.Repo, source string)
 }
 
 var _ VirtualEngine = (*virtual.Resolver)(nil)
@@ -230,6 +231,15 @@ func (r *resolver) DeployTarget(_ context.Context, rq *formats.Request) (*reposi
 // which is the deploy target when the request was addressed to a virtual repository. A format
 // without package names has nothing to shadow. An outcome that does not proceed carries the
 // refusal to answer.
+// Resolved counts a resolution a format walked itself through the request's virtual repository; a request to another class counts
+// nothing.
+func (r *resolver) Resolved(rq *formats.Request, source formats.ResolutionSource) {
+	if rq == nil || rq.Repo == nil || rq.Repo.Class != repository.Virtual {
+		return
+	}
+	r.e.Resolved(rq.Repo.Name, string(source))
+}
+
 func (r *resolver) ShadowCheck(ctx context.Context, rq *formats.Request, name string) (formats.ShadowOutcome, error) {
 	f, ok := r.find(rq.Repo.Format)
 	if !ok {

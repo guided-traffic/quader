@@ -5205,7 +5205,8 @@ Priority: **MVP** · Covers: quader-only
 request of a virtual repository, by the tier that served it: `local`, `cache` (a merged document
 served from the merged-metadata cache or built from stored remote documents only, an artifact from
 a remote member's cache), `upstream` (an artifact fetched from, or a merge that refreshed a
-document from, an upstream) and `none` (404 or a failure). `quader_shadow_checks_total` counts the
+document from, an upstream) and `none` (404 or a failure). A format that walks the members itself (OCI) counts its walk the same
+way through `Resolver.Resolved` (ADR-321). `quader_shadow_checks_total` counts the
 checks that ran: a write that the check does not apply to (L already holds a version, or a claim of
 L covers the name) is not counted (Q-REPO-115).
 
