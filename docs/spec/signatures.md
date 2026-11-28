@@ -599,10 +599,10 @@ artifact is read again.
   `"stale": true` for it ([H-1175](../security/artifact-signatures.md#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)).
 - **Cost:** measured once on the development machine, a CA anchor's judgement with a chain of three certificates takes about 0.19 ms, an
   OpenPGP anchor's with the certificate's parse about 0.10 ms; a million signatures take a few minutes of one worker's CPU.
-- **What reaches a project** is computed when the trust job runs: a project that starts to reach a signature it did not reach (a new
-  attachment in one of its repositories) gets its row at the next change of the epoch or the next check of the signature; until then its
-  readers are served the installation's row
-  ([H-1202](../security/artifact-signatures.md#h-1202--a-project-that-starts-to-reach-a-signature-is-served-the-installations-trust-until-the-next-recomputation)).
+- **What reaches a project** is computed when the trust job runs. A batch that attaches a checked signature (`valid`, `no_key`) in a
+  repository that held no attachment of it deletes the signature's installation row in its transaction and wakes the trust job, which
+  computes it again with the projects that reach it now (`SignatureTrustForgetAttached`); until it has run, a reader reads the signature
+  as signed by a signer not trusted, never as more. Recording an attachment again changes nothing.
 
 Acceptance criteria:
 

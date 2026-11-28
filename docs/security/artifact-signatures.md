@@ -454,16 +454,6 @@ it answers the manifest's digest, size and media type, none of its content, and 
 not stop the pull, and an event the full buffer drops is in the log stream only (R-OPS-015). What makes it real: a deploy token used also to
 pull into a cluster, or a CI job that pushes and runs images with one credential.
 
-### H-1202 · A project that starts to reach a signature is served the installation's trust until the next recomputation
-
-Component: the trust job (R-SIG-008, R-SIG-012). Subject: readers of a project with anchors of its own (switch on) when a signature it did not
-reach before becomes attached in one of its repositories, or in a repository of `upstream` one of its virtual repositories lists. Live where
-project anchors are used. The project's row is computed when the signature is checked and when the anchor epoch changes; a new attachment of
-a signature that is checked already changes neither, so the project's readers see the installation's row (often **Signed · signer not
-trusted** where the project's anchor would say **Verified · internal**) until the next change of anchors, blocks or the switch. It errs
-towards less trust, never more. What makes it real: the same signed bytes pushed to a second project after the first project's push was
-checked.
-
 ### H-1203 · An object store that breaks off inside a package or an archive makes a signature unreadable instead of retried
 
 Component: the read of NuGet's signature entry and unsigned bytes and of an Ansible collection's files (R-SIG-006). Subject: a signature

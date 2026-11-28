@@ -1483,6 +1483,31 @@ func (q *Queries) SignatureTrustDropOther(ctx context.Context, rowLimit int32) (
 	return result.RowsAffected(), nil
 }
 
+const signatureTrustForgetAttached = `-- name: SignatureTrustForgetAttached :execrows
+DELETE FROM signature_trust t
+ USING signatures s
+ WHERE t.signature_id = s.id AND t.project_id IS NULL AND s.id = ANY($1::bigint[])
+   AND s.state IN ('valid', 'no_key')
+   AND NOT EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = $2::bigint)
+`
+
+type SignatureTrustForgetAttachedParams struct {
+	SignatureIds []int64
+	RepoID       int64
+}
+
+// Before a batch attaches signatures in a repository: the installation rows of the checked ones (valid, no_key) the repository holds no
+// attachment of yet (R-SIG-008). SignatureTrustBatch takes them again, and the trust step computes them with the projects that reach them
+// now, so a project that starts to reach a checked signature reads its own trust, not the installation's. A batch that records an
+// attachment again changes nothing.
+func (q *Queries) SignatureTrustForgetAttached(ctx context.Context, arg SignatureTrustForgetAttachedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, signatureTrustForgetAttached, arg.SignatureIds, arg.RepoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const signatureTrustOf = `-- name: SignatureTrustOf :many
 SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
        s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof

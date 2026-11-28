@@ -907,8 +907,6 @@ Notation's test certificate, an Ed25519 OpenPGP release key.
   ([H-1540](../spec/signatures.md#h-1540--docker-podman-and-the-kubelet-show-no-text-while-a-signature-is-being-checked)); and what
   `ansible-galaxy` shows of a refusal of an archive no repository stored before: the status alone
   ([H-1541](../spec/signatures.md#h-1541--ansible-galaxy-shows-only-the-status-of-a-refusal-of-an-archive-that-no-repository-stored-before)).
-- A project that starts to reach a checked signature gets its own trust row only at the next recomputation
-  ([H-1202](../security/artifact-signatures.md#h-1202--a-project-that-starts-to-reach-a-signature-is-served-the-installations-trust-until-the-next-recomputation)).
 - A format added later (ClamAV's definitions, [formats/clamav.md](../spec/formats/clamav.md)) declares its kinds and adds its row to the
   table of R-SIG-002 when it registers.
 - After a retirement, a cache outside the replica keeps a document whose signature names a key the keys endpoint dropped

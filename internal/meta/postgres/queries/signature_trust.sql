@@ -414,6 +414,17 @@ DELETE FROM signature_trust t
                                          unnest(sqlc.arg(keep_project_ids)::text[]) AS project_id) AS k
                     WHERE k.signature_id = t.signature_id AND k.project_id = t.project_id::text);
 
+-- name: SignatureTrustForgetAttached :execrows
+-- Before a batch attaches signatures in a repository: the installation rows of the checked ones (valid, no_key) the repository holds no
+-- attachment of yet (R-SIG-008). SignatureTrustBatch takes them again, and the trust step computes them with the projects that reach them
+-- now, so a project that starts to reach a checked signature reads its own trust, not the installation's. A batch that records an
+-- attachment again changes nothing.
+DELETE FROM signature_trust t
+ USING signatures s
+ WHERE t.signature_id = s.id AND t.project_id IS NULL AND s.id = ANY(sqlc.arg(signature_ids)::bigint[])
+   AND s.state IN ('valid', 'no_key')
+   AND NOT EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = sqlc.arg(repo_id)::bigint);
+
 -- name: SignatureTrustDelete :execrows
 -- Every trust row of the signatures named (an integrity verdict without a trust step).
 DELETE FROM signature_trust WHERE signature_id = ANY(sqlc.arg(signature_ids)::bigint[]);

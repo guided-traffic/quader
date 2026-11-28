@@ -313,6 +313,31 @@ func TestR_SIG_019_ProjectAnchorsApplyInTheirProjectOnly(t *testing.T) {
 	e.call("DELETE", "/api/v1/signatures/anchors/"+strconv.FormatInt(a.ID, 10), e.tokRita, nil, http.StatusNoContent)
 }
 
+// TestR_SIG_008_AProjectThatStartsToReachACheckedSignatureReadsItsOwnTrust: a signature checked while only ops holds it reaches web once
+// the same bytes are pushed there, and web's anchor decides it in web at once, not at the next change of anchors (R-SIG-008, R-SIG-012).
+// Integration, about 2 s, a file of four bytes.
+func TestR_SIG_008_AProjectThatStartsToReachACheckedSignatureReadsItsOwnTrust(t *testing.T) {
+	e := newTrustEnv(t)
+	k := newReleaseKey(t)
+	file := []byte("tool")
+	asc := k.sign(t, file)
+	settings := e.call("GET", "/api/v1/signatures/settings", e.tokRita, nil, http.StatusOK)
+	e.call("PATCH", "/api/v1/signatures/settings", e.tokRita, map[string]bool{"projectAnchors": true}, http.StatusOK, "If-Match", settings.Header.Get("ETag"))
+	e.call("POST", "/api/v1/projects/web/signatures/anchors", e.tokRita,
+		map[string]any{"key": "release-key", "title": "Release key", "kind": "openpgp", "openpgp": map[string]string{"keys": string(k.public)}}, http.StatusCreated)
+
+	e.put(e.tokRita, "ops/files/tool.bin", file)
+	e.put(e.tokRita, "ops/files/tool.bin.asc", asc)
+	e.waitFor("the check in ops alone", installationTrust, "untrusted", "files", "tool.bin")
+
+	e.put(e.tokRita, "web/files-internal/tool.bin", file)
+	e.put(e.tokRita, "web/files-internal/tool.bin.asc", asc)
+	e.waitFor("web's own trust", `SELECT t.state FROM signature_trust t JOIN project p ON p.id = t.project_id WHERE p.key = 'web'`, "internal")
+	if got := e.badge(e.tokOwen, "web", "files-internal", "tool.bin"); got != "verified_internal" {
+		t.Fatalf("badge in web = %s, want verified_internal", got)
+	}
+}
+
 // TestR_SIG_018_TheConfigurationsAnchorsAreAppliedByTheMigration: quader migrate applies the shipped anchors and a CA anchor of the
 // configuration; the API lists the latter read-only and refuses its removal with 409 anchor_managed; a shipped anchor can be switched
 // off and nothing else; an anchor no longer declared is removed at the next migration; an invalid certificate stops the migration with
