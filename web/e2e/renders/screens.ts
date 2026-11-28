@@ -87,7 +87,7 @@ import {
 import { auditRows } from './audit-rows';
 import { downloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
-import { brokenDeb, debRelationLookups, docsDeb, manyFilesDeb } from './debdocs';
+import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, manyFilesDeb } from './debdocs';
 import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, factsNugetTemplate, factsNugetTool } from './facts';
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
 import { bareRole, blockedRole, pipRole } from './roles';
@@ -3587,6 +3587,8 @@ export const screens: readonly Screen[] = [
   // not read (its reason to whoever reads the configuration).
   { id: 'package-version-deb-docs', path: `${ver(O, docsDeb, docsDeb.version)}?tab=details`, kinds: all, de: true, expected: debRelationLookups },
   { id: 'package-version-deb-changelog', path: `${ver(O, docsDeb, docsDeb.version)}?tab=changelog`, kinds: ['plain'], de: true, expected: debRelationLookups },
+  // A -dev package whose documentation directory links to the agent's: its tab Changelog links the agent's page (R-DEB-039).
+  { id: 'package-version-deb-doclink', path: `${ver(O, docLinkedDeb, docLinkedDeb.version)}?tab=changelog`, kinds: ['plain'], de: true, expected: debRelationLookups },
   { id: 'package-version-deb-files', path: `${ver(O, docsDeb, docsDeb.version)}?tab=files`, kinds: ['plain'], de: true, expected: debRelationLookups },
   { id: 'package-version-deb-many-files', path: `${ver(O, manyFilesDeb, manyFilesDeb.version)}?tab=files`, kinds: ['plain'], expected: debRelationLookups },
   { id: 'package-version-deb-refused', path: `${ver(O, brokenDeb, brokenDeb.version)}?tab=changelog`, kinds: all, de: true, expected: debRelationLookups },

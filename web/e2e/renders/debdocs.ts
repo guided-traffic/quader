@@ -12,6 +12,8 @@ import { ar, debPackage, expectStatus, otherProject, patient, tarGz } from './se
 export const docsDeb = { format: 'deb', name: 'acme-observability-agent', version: '4.2.0-3' } as const;
 export const manyFilesDeb = { format: 'deb', name: 'acme-icon-theme', version: '2026.11-1', files: 10_050 } as const;
 export const brokenDeb = { format: 'deb', name: 'acme-legacy-tools', version: '0.9-1' } as const;
+/** A package whose documentation directory links to the agent's, as a -dev package does (R-DEB-039): its tab Changelog links the agent. */
+export const docLinkedDeb = { format: 'deb', name: 'acme-observability-agent-dev', version: '4.2.0-3' } as const;
 /** A package that uses acme-observability-agent under its own name and under a name it provides (R-API-086, used-by.ts). */
 export const forwarderDeb = { format: 'deb', name: 'acme-log-forwarder', version: '1.0.0-1' } as const;
 
@@ -176,6 +178,31 @@ function brokenPackage(): Buffer {
   ]);
 }
 
+/** The -dev package of the agent: a header file and its documentation directory a link to the agent's. */
+function docLinkedPackage(): Buffer {
+  const { name, version } = docLinkedDeb;
+  const fields =
+    `Package: ${name}\nSource: acme-observability (4.2.0-3)\nVersion: ${version}\nArchitecture: all\n` +
+    'Maintainer: Platform engineering <platform@example.invalid>\nDepends: acme-observability-agent (= 4.2.0-3)\n' +
+    'Section: devel\nPriority: optional\nDescription: the headers of the agent\'s plugin interface\n';
+  return ar([
+    ['debian-binary', Buffer.from('2.0\n')],
+    ['control.tar.gz', control(fields)],
+    [
+      'data.tar.gz',
+      dataTar([
+        entry('./', Buffer.alloc(0)),
+        entry('./usr/', Buffer.alloc(0)),
+        entry('./usr/include/', Buffer.alloc(0)),
+        entry('./usr/include/acme-agent-plugin.h', Buffer.from('/* the plugin interface */\n')),
+        entry('./usr/share/', Buffer.alloc(0)),
+        entry('./usr/share/doc/', Buffer.alloc(0)),
+        entry(`./usr/share/doc/${name}`, Buffer.alloc(0), docsDeb.name),
+      ]),
+    ],
+  ]);
+}
+
 /** The package of "Used by": it depends on the agent and on a name the agent provides, and suggests a name the agent provides. */
 function forwarderPackage(): Buffer {
   const { name, version } = forwarderDeb;
@@ -198,7 +225,7 @@ async function until(seconds: number, what: string, ok: () => Promise<boolean>):
   }
 }
 
-/** Uploads the five package files and waits until Quader read (or refused) each one's data archive. */
+/** Uploads the six package files and waits until Quader read (or refused) each one's data archive. */
 export async function seedDebDocs(ctx: APIRequestContext, token: string): Promise<void> {
   const auth = { Authorization: `Bearer ${token}` };
   const uploads: [string, Buffer][] = [
@@ -207,6 +234,7 @@ export async function seedDebDocs(ctx: APIRequestContext, token: string): Promis
     [`${manyFilesDeb.name}_${manyFilesDeb.version}_all.deb`, manyFilesPackage()],
     [`${brokenDeb.name}_${brokenDeb.version}_amd64.deb`, brokenPackage()],
     [`${forwarderDeb.name}_${forwarderDeb.version}_all.deb`, forwarderPackage()],
+    [`${docLinkedDeb.name}_${docLinkedDeb.version}_all.deb`, docLinkedPackage()],
   ];
   for (const [file, data] of uploads) {
     const res = await patient(() =>
@@ -225,6 +253,7 @@ export async function seedDebDocs(ctx: APIRequestContext, token: string): Promis
     [manyFilesDeb, 'all'],
     [brokenDeb, 'amd64'],
     [forwarderDeb, 'all'],
+    [docLinkedDeb, 'all'],
   ];
   for (const [p, arch] of files) {
     await until(120, `the contents of ${p.name} ${p.version} ${arch}`, async () => {
