@@ -9088,7 +9088,7 @@ Q-HA-113 on 5 s), or when the owner's production controller is measured.
 **Applied in the spec:** R-HA-059 rule 4; the values of R-HA-031 and of the configuration in [operations-and-observability.md](operations-and-observability.md)
 (the "proposed" mark removed); [internal/config/health.go](../../internal/config/health.go), [values.yaml](../../deploy/helm/quader/values.yaml) and
 [values.schema.json](../../deploy/helm/quader/values.schema.json) keep 5 s and name the measurement; the manual's
-[limitations page](../manual/admin/limitations.md).
+[limitations page](../manual/operate/limitations.md).
 
 ### Q-HA-112 · Whether the dev profile keeps its drain delay of 15 s
 
@@ -9370,7 +9370,7 @@ followed by one with it at the next release. The order that keeps the leg green:
 change of the bundle. Operators read the one-time limit on the manual's upgrade page. Revisit if a release with a bundle change is cut
 without the store.
 
-**Applied in the spec:** R-HA-020; [docs/manual/admin/upgrades.md](../manual/admin/upgrades.md).
+**Applied in the spec:** R-HA-020; [docs/manual/operate/upgrades.md](../manual/operate/upgrades.md).
 
 ### Q-HA-126 · The node clearance moves the primaries before the cordon, and failover.sh waits for what a switchover needs
 
@@ -9485,7 +9485,7 @@ criteria), R-HA-020 (order), R-HA-021 (the row of the upgrade path), R-HA-029 (t
 [endpoint-services.yaml](../../deploy/helm/quader/templates/endpoint-services.yaml),
 [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl), [_notes.tpl](../../deploy/helm/quader/templates/_notes.tpl),
 [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl) (`QuaderBridgeLeftOn`), the upgrade guide
-([docs/manual/admin/upgrades.md](../manual/admin/upgrades.md)), `TestRolesBridge`, and `TestUpgrade_R_HA_064_AcrossTheCut` until
+([docs/manual/operate/upgrades.md](../manual/operate/upgrades.md)), `TestRolesBridge`, and `TestUpgrade_R_HA_064_AcrossTheCut` until
 its removal ([Q-HA-313](#q-ha-313--the-upgrade-across-the-cut-is-no-longer-tested-and-r-ha-064-loses-its-end-to-end-criterion)).
 
 ### Q-HA-131 · The upgrade tests read the edge's access lines for answers without a backend
@@ -9546,7 +9546,7 @@ the fallback without a readable edge if an installation with its own edge report
 
 **Applied in the spec:** R-HA-064 (the guard, the way back), R-HA-029 (the rows of the guard),
 [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl), `TestRolesBridge`, the upgrade guide
-([docs/manual/admin/upgrades.md](../manual/admin/upgrades.md)).
+([docs/manual/operate/upgrades.md](../manual/operate/upgrades.md)).
 
 ### Q-HA-135 · The names of the specification win, and the binary is renamed where it drifted
 
@@ -10161,7 +10161,7 @@ would then be dropped from the profile and the rule.
 
 **Applied:** R-HA-058 ("The pooler is highly available", the example), R-HA-059 rule 5 and its table row; `deploy/dev/pooler.yaml`,
 `values-pooler.yaml`, `postgres.yaml`, `up.sh`; [local-profile.md](../developer/local-profile.md); the README's `database.pooler`
-reference and [the admin configuration page](../manual/admin/configuration.md).
+reference and [the admin configuration page](../manual/operate/configuration.md).
 
 ### Q-HA-174 · Variant E places its backup pod on the drained node through a preferred node affinity
 
@@ -11343,7 +11343,7 @@ that gets no answer adds `server_connect_timeout` to a switchover, which the poo
 
 **Applied in the spec:** R-HA-058 (the switchover bullet and the example), R-HA-059 rule 5 (the pooler row), the failure table's switchover row; R-HA-058's acceptance criteria;
 [deploy/dev/pooler.yaml](../../deploy/dev/pooler.yaml), [docs/developer/local-profile.md](../developer/local-profile.md), the pooler requirements of the
-[README](../../README.md) and of the manual ([configuration](../manual/admin/configuration.md#behind-a-transaction-mode-pooler), [runbook](../manual/admin/runbook.md)).
+[README](../../README.md) and of the manual ([configuration](../manual/operate/configuration.md#behind-a-transaction-mode-pooler), [runbook](../manual/operate/runbook.md)).
 
 ### Q-HA-303 · The harness clients close their TLS connections without close_notify, so a closing connection does not end a kubectl port-forward
 
@@ -11712,7 +11712,7 @@ route) through the stepwise path its release notes give, as this test did for th
 **Applied in the spec:** R-HA-064 (the note, the status, the acceptance criteria), Q-HA-95, Q-HA-99, the roadmap's E6a.7. Code:
 [upgrade_test.go](../../test/e2e/upgrade_test.go), [upgrade_loops_test.go](../../test/e2e/upgrade_loops_test.go) (`requireClean`),
 [upgrade_env_test.go](../../test/e2e/upgrade_env_test.go); [e2e.md](../developer/e2e.md#the-upgrade-tests),
-[upgrades.md](../manual/admin/upgrades.md#what-is-not-verified-yet).
+[upgrades.md](../manual/operate/upgrades.md#what-is-not-verified-yet).
 
 ### Q-HA-314 · The nightly run runs the rolling upgrade of the commit; the upgrade from the published release stays on dispatch
 
@@ -12084,7 +12084,7 @@ time of a Valkey it does not run. Revisit when a start during an ordinary failov
 Sentinels fail over), or when the measured failover times change (a new Valkey operator, other Sentinel settings).
 
 **Applied:** R-HA-056 (the configuration block); [README.md](../../README.md) (the configuration reference);
-[operations.md](../manual/admin/operations.md). The chart passes `config.valkey.startup_answer_timeout` through like every other
+[operations.md](../manual/operate/operations.md). The chart passes `config.valkey.startup_answer_timeout` through like every other
 key of the section; no chart file changes.
 
 ### Q-HA-333 · The Bastion does not wait for Valkey's first answer
@@ -12505,7 +12505,7 @@ fails when the longest reaches `health.database_outage_grace` (Q-HA-370).
 
 **Applied in the spec:** R-HA-058 (the switchover bullet and the example), R-HA-059 rule 5 (the pooler row), the failure table's switchover
 row; [deploy/dev/pooler.yaml](../../deploy/dev/pooler.yaml), the pooler requirements of the [README](../../README.md) and of the manual
-([configuration](../manual/admin/configuration.md#behind-a-transaction-mode-pooler), [runbook](../manual/admin/runbook.md)).
+([configuration](../manual/operate/configuration.md#behind-a-transaction-mode-pooler), [runbook](../manual/operate/runbook.md)).
 
 ### Q-HA-372 · A unit that runs a tool carries the tool's name
 
@@ -12809,7 +12809,7 @@ Status: **Decided by the development agent** — selected from the options below
 only the registry's name differs. The development agent would revisit this if an operator's registry rewrites digests on copy.
 
 **Applied in the spec:** R-HA-070. **Built on 2026-11-21:** the README (Helm values, "Images from a mirror of your own, or nodes without a
-registry") and the operations manual ([operations.md](../manual/admin/operations.md#vulnerability-scanning)); the chart test renders a
+registry") and the operations manual ([operations.md](../manual/operate/operations.md#vulnerability-scanning)); the chart test renders a
 mirrored `trivy.image` with `global.imagePullSecrets`.
 
 ### Q-HA-384 · The mirror and the proxy are checked so that no value adds a line to `freshclam.conf`
@@ -13183,7 +13183,7 @@ neither the README's sizing table nor the manual said how much memory the primar
 **Choice:** (a). **Rationale:** the preflight checks what it can read, and it can read `max_connections` but not the memory the server
 has. The figure is one measurement on the development profile; it is replaced when a reference load test measures the profiles
 ([H-803](#h-803--the-sizing-profiles-are-not-measured)). **Applied in the spec:** R-HA-016; the [README](../../README.md)'s sizing
-profiles and the manual's [operations](../manual/admin/operations.md#scaling-api-packages-and-worker).
+profiles and the manual's [operations](../manual/operate/operations.md#scaling-api-packages-and-worker).
 
 ### Q-HA-487 · The Valkey outage with a replaced packages pod runs in the nightly's npm-ha, not only in the closing run
 

@@ -476,7 +476,7 @@ func TestR_HA_066_TheDocumentedPairsAllowTheLinksOfEachKind(t *testing.T) {
 	if dev := read(t, "deploy/dev/values-dev.yaml"); !strings.Contains(dev, "    issuerRef:\n      name: quader-dev-ca\n      kind: Issuer\n") {
 		t.Fatal("the dev profile does not let the chart issue its pairs from the dev CA")
 	}
-	manual := read(t, "docs/manual/admin/tls-and-certificates.md")
+	manual := read(t, "docs/manual/operate/tls-and-certificates.md")
 	for _, kind := range []string{"worker", "vuln-scanner-trivy", "malware-scanner-clamav", "malware-updater-freshclam"} {
 		if !strings.Contains(manual, "  name: quader-tls-"+kind+"\n") || !strings.Contains(manual, "- quader-"+kind+".quader.svc\n") {
 			t.Errorf("the manual's example of named Secrets lacks the pair of %s with its name", kind)

@@ -4482,7 +4482,7 @@ agent would revisit it if NuGet clients send the API key with the index request,
 a restore ask `nuget-all` only.
 
 **Applied in the spec:** the `nuget.config` of the Examples and the note under it. Also in
-[user/gitlab-ci-pipelines.md](../manual/user/gitlab-ci-pipelines.md). Code: `test/e2e/ci_env_test.go` reads the file from the Examples.
+[user/gitlab-ci-pipelines.md](../manual/use/gitlab-ci-pipelines.md). Code: `test/e2e/ci_env_test.go` reads the file from the Examples.
 
 ### Q-CI-45 · curl and jq in the client images of the end-to-end tests
 

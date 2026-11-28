@@ -836,7 +836,7 @@ BusyBox and macOS read alike (measured on Debian 13, Alpine 3.22 and macOS 27).
 the call and only its owner can read it. The development agent would revisit this when wget reads a header from the environment or
 from standard input again.
 
-**Applied in the spec:** R-GENERIC-017; the guide of wget's Configure step; [client-setup.md](../../manual/user/client-setup.md).
+**Applied in the spec:** R-GENERIC-017; the guide of wget's Configure step; [client-setup.md](../../manual/formats/client-setup.md).
 
 ### Q-GENERIC-14 · An anonymous reader's wget runs without a configuration file
 
@@ -865,7 +865,7 @@ mode is a fact of the request the templates may read, and no template sees a cre
 when a second format needs a shape of its own without a credential.
 
 **Applied in the spec:** R-GENERIC-017; R-API-030 ([api-and-ui.md](../api-and-ui.md)); the guide of wget's Configure step;
-[client-setup.md](../../manual/user/client-setup.md).
+[client-setup.md](../../manual/formats/client-setup.md).
 
 ## What this does not cover
 

@@ -247,7 +247,7 @@ run with them and with no worker on the default queue, so that the jobs of the e
 
 The decisions are [Q-VULN-30 to Q-VULN-34](../spec/vulnerability-scanning.md#q-vuln-30--a-full-sync-validates-before-it-writes-in-two-passes) and
 [Q-VULN-61 to Q-VULN-63](../spec/vulnerability-scanning.md#q-vuln-61--a-withdrawn-record-never-leads-an-alias-group-and-a-change-of-a-groups-kind-is-an-audit-event), the gaps
-[H-478, H-479, H-495 and H-496](../security/vulnerability-scanning.md#what-this-does-not-cover) (H-477 is closed by Q-VULN-62), the operator's page is [the manual](../manual/admin/vulnerability-sources.md).
+[H-478, H-479, H-495 and H-496](../security/vulnerability-scanning.md#what-this-does-not-cover) (H-477 is closed by Q-VULN-62), the operator's page is [the manual](../manual/security/vulnerability-sources.md).
 
 How a run is built, in the order the code runs it:
 
@@ -464,7 +464,7 @@ in the proportions above and run `EXPLAIN (ANALYZE, BUFFERS)` on the statement w
 ### F · The UI (R-VULN-022, R-VULN-023)
 
 Q-VULN-52 to Q-VULN-54, H-490. The description of the screens, their files and specs is in [web-ui.md](web-ui.md#the-vulnerability-screens); the manual page is
-[user/vulnerabilities.md](../manual/user/vulnerabilities.md) (registered in [internal/manual/manual.go](../../internal/manual/manual.go) and in the contents of
+[user/vulnerabilities.md](../manual/security/vulnerabilities.md) (registered in [internal/manual/manual.go](../../internal/manual/manual.go) and in the contents of
 [docs/manual/README.md](../manual/README.md)); the security view is [security/vulnerability-scanning.md](../security/vulnerability-scanning.md).
 
 - **Files.** `web/src/app/features/vulnerabilities/**`, `web/src/app/api/vulnerabilities-api.ts` (and its spec, and the fake in `api/testing/fakes-vulnerabilities.ts`),
@@ -479,7 +479,7 @@ Q-VULN-52 to Q-VULN-54, H-490. The description of the screens, their files and s
 - **The security dashboard (Q-UI-130, Q-UI-165, R-UI-158, R-UI-159).** `/security` of the main area, under the side bar's second context title **Security audit** (after **Your work**, R-UI-168) for the holder of `content:metadata-read`, mounts the report, finding and advisory screens a second time through
   `security.routes.ts` and `VULN_CONTEXT` (links, the project as the link of each qualified repository name ([Q-UI-380](../spec/api-and-ui.md#q-ui-380--the-reports-list-fits-at-1440-px-the-project-is-the-link-of-the-qualified-name-and-fixed-in-gives-way-below-64-rem)), search); the `project` filter is the API's, a whole advisory identifier in the search is its `advisory` filter and any other text its `q`. Files: `vuln-context.ts`, `security.routes.ts`,
   `vulnerability-report.*`, `report-summary.ts`, `report-trend.ts`, the section in `core/navigation.ts`, the guard in `core/auth-guard.ts`, the topic in `core/help-topics.ts`, the
-  manual page [user/security-dashboard.md](../manual/user/security-dashboard.md) (registered in `internal/manual/manual.go` and the contents of `docs/manual/README.md`), the integration tests
+  manual page [user/security-dashboard.md](../manual/security/security-dashboard.md) (registered in `internal/manual/manual.go` and the contents of `docs/manual/README.md`), the integration tests
   `dashboard_test.go` and `search_scale_test.go` in `test/integration/vulnapi`, and the journey `web/e2e/vuln/16-security-dashboard.spec.ts`. Description in [web-ui.md](web-ui.md#the-vulnerability-screens).
 - **Left to the e2e wave.** Running `web/e2e/vuln/15-vulnerabilities.spec.ts` in the scatter profile with the test advisory source and `QUADER_E2E_VULN=1` (and the Go harness that
   sets it), the acceptance criterion "the same journey across three `web` replicas with random distribution" (the journey asserts two replicas answered), and the browser tier's axe
@@ -670,7 +670,7 @@ R-EP-012, the scanning switched off, and `reference_test.go` (`TestR_VULN_017_Th
 | [app/app.go](../../internal/app/app.go), [testenv/replica.go](../../test/integration/testenv/replica.go) | `app.Options.VulnAdapters` and `testenv.ReplicaOptions.VulnAdapters`: replace the adapters of the format registry; production passes nil. The tests of the sync run with adapters of their own, so they need no format |
 | [app/wire_vuln.go](../../internal/app/wire_vuln.go) | the field `sync *vsync.Service` of `vulnArea` (built on a role that runs jobs only), `wireVuln` and `registerVulnJobs`; the logic is in `wire_vuln_sync.go` |
 | [config/vulnerabilities.go](../../internal/config/vulnerabilities.go) | not changed: the fixed list stays (Q-VULN-34), the registry check is the composition root's, and a test of the composition root fails when a registered ecosystem is not in the list |
-| [manual](../manual/admin/vulnerability-sources.md) | the page `vulnerability-sources`, in `internal/manual` and `docs/manual/README.md` |
+| [manual](../manual/security/vulnerability-sources.md) | the page `vulnerability-sources`, in `internal/manual` and `docs/manual/README.md` |
 **Tests**
 | Test | What it pins |
 | [osv_test.go](../../internal/vuln/osv/osv_test.go) | the example vectors of the CVSS 3.1 and 4.0 specifications and their scores (R-VULN-007), the severity rules and the alias rule, every rule of R-VULN-006 (identifier, times, schema version, cut and cleaned texts, references, aliases, affected entries, the unevaluable ranges, limits), the catalog (R-VULN-008) |

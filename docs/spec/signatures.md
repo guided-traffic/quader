@@ -5223,7 +5223,7 @@ reads `signatures.fetch` from the repository document (default `true`); the docu
 | (a) Stage 1's package 3 adds no member; until package 2 builds `signatures` every remote fetches, and the manual says nothing of a switch (chosen) | The user manual names the bound of 600 requests an hour instead | No half member that package 2 must reshape; the manual promises nothing an administrator cannot do | A remote with a tight upstream cannot be switched off before package 2 |
 | (b) Add `signatures: {fetch}` to the document now | | The switch works at once | A member whose schema, settings section and UI are another package's, written twice |
 
-**Choice:** (a). **Applied in the spec:** R-SIG-026; [manual/user/container-images.md](../manual/user/container-images.md).
+**Choice:** (a). **Applied in the spec:** R-SIG-026; [manual/formats/container-images.md](../manual/formats/container-images.md).
 **Built with package 2:** the member `signatures: {"fetch": …}` is settable on a remote repository and validated (`not_applicable` on a
 local or a virtual one, R-SIG-040), and the user manual says again that an administrator can switch a remote's fetch off.
 

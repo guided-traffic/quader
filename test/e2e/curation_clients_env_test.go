@@ -89,7 +89,7 @@ func awaitOnEveryPackagesReplica(t testing.TB, token, what, path string, ok func
 }
 
 // clientCuration is what a client printed and how it exited when a remote's rules refused it (R-CUR-004): one row of the manual's table
-// of the clients (docs/manual/user/remote-curation.md), written to .out/e2e/curation-clients.json.
+// of the clients (docs/manual/security/remote-curation.md), written to .out/e2e/curation-clients.json.
 type clientCuration struct {
 	Client  string  `json:"client"`
 	Printed string  `json:"printed"`

@@ -8,7 +8,7 @@ R-AUTHZ-041, [ADR-209](../decisions.md#adr-209--the-built-in-project-upstream-ho
 [ADR-211](../decisions.md#adr-211--scanner-trivy-is-a-system-repository-of-upstream-that-only-the-image-scanning-reads)). The security
 side is in [security/delegated-administration.md](../security/delegated-administration.md), [security/egress.md](../security/egress.md),
 [security/visibility.md](../security/visibility.md) and [security/data-and-secret-flow.md](../security/data-and-secret-flow.md); the
-administrator's view in the manual's [Upstream registries](../manual/admin/upstream-registries.md).
+administrator's view in the manual's [Upstream registries](../manual/administer/upstream-registries.md).
 
 ## What is built and what is not
 

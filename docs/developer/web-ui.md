@@ -2028,7 +2028,7 @@ Conventions these screens follow:
 ## Projects and delegated administration
 
 Requirements: [R-UI-041](../spec/api-and-ui.md), [R-AUTHZ-026](../spec/authorization.md), [R-REPO-001, R-REPO-002, R-REPO-060](../spec/repositories-and-proxy.md), Q-AUTHZ-206 to Q-AUTHZ-209; the contract between the work packages is
-[projects.md](projects.md). The manual page is [docs/manual/admin/projects.md](../manual/admin/projects.md).
+[projects.md](projects.md). The manual page is [docs/manual/administer/projects.md](../manual/administer/projects.md).
 
 The project is the context of the content screens ([Q-UI-129](../spec/api-and-ui.md#q-ui-129--the-project-is-the-context-of-the-content-chosen-from-your-projects),
 [Q-UI-163](../spec/api-and-ui.md#q-ui-163--the-url-is-the-project-what-stays-outside-a-project-and-where-the-packages-of-a-project-come-from)): every screen of a project lives under
@@ -2099,7 +2099,7 @@ How the pieces fit:
 ## CI identity
 
 Requirements: [R-UI-035, R-UI-036, R-UI-042](../spec/api-and-ui.md), [R-CI-009 to R-CI-014, R-CI-019, R-CI-020](../spec/gitlab-ci-oidc.md), Q-CI-16, Q-CI-26, Q-UI-99 to Q-UI-103; the contract between the
-work packages is [ci-oidc.md](ci-oidc.md). The manual page is `docs/manual/admin/gitlab-ci.md` (written by another work package; `HELP_TOPICS` names it, and `helpFor` maps
+work packages is [ci-oidc.md](ci-oidc.md). The manual page is `docs/manual/administer/gitlab-ci.md` (written by another work package; `HELP_TOPICS` names it, and `helpFor` maps
 the project routes to it as well). Folder `web/src/app/features/ci/`; the service is [ci-api.ts](../../web/src/app/api/ci-api.ts), its fake
 [fakes-ci.ts](../../web/src/app/api/testing/fakes-ci.ts).
 
@@ -2159,7 +2159,7 @@ How the pieces fit:
 
 R-BAS-007 against the operations of R-BAS-004; decisions [Q-BAS-95](../spec/bastion.md#q-bas-95--the-bastions-screen-is-one-page-with-a-card-per-registration) to
 [Q-BAS-97](../spec/bastion.md#q-bas-97--the-reported-address-is-matched-against-the-listed-addresses-and-the-setup-needs-no-base-url-of-its-own). The manual page is
-[admin/bastion.md](../manual/admin/bastion.md), which the "?" of the screen opens.
+[admin/bastion.md](../manual/bastion/bastion.md), which the "?" of the screen opens.
 
 | Route or place | Component | Services | Notes |
 |---|---|---|---|
@@ -2224,7 +2224,7 @@ Bastion that is not disabled, in order), and the same file words the options (`m
 R-VULN-022 (the section) and R-VULN-023 (the package page) against the operations of R-VULN-020 and R-VULN-021; decisions
 [Q-VULN-52](../spec/vulnerability-scanning.md#q-vuln-52--the-advisory-text-is-the-apis-sanitized-html-which-the-ui-binds) to
 [Q-VULN-54](../spec/vulnerability-scanning.md#q-vuln-54--the-mirror-commands-name-the-repository-the-source-item-carries). The manual page is
-[user/vulnerabilities.md](../manual/user/vulnerabilities.md), which the "?" of every screen under `/projects/:project/vulnerabilities` opens. The security view is
+[user/vulnerabilities.md](../manual/security/vulnerabilities.md), which the "?" of every screen under `/projects/:project/vulnerabilities` opens. The security view is
 [security/vulnerability-scanning.md](../security/vulnerability-scanning.md). The section is in the sidebar of every project for every signed-in
 user who sees the project; what a caller may read is narrowed by the API, so a caller without a readable repository sees an empty report.
 

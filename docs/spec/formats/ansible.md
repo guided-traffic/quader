@@ -1042,7 +1042,7 @@ codes are those of R-IMP-001 to R-IMP-008, and nothing in the runner, the report
   to the distribution `published` followed with the credential on the same origin; 3 collections, 7 versions would import, no conflict,
   nothing left out.
 - The format is [`internal/importer/ansible.go`](../../../internal/importer/ansible.go); the importer's tool page is
-  [developer/import.md](../../developer/import.md) and the operator's page [manual/admin/import.md](../../manual/admin/import.md).
+  [developer/import.md](../../developer/import.md) and the operator's page [manual/administer/import.md](../../manual/administer/import.md).
 - The importer's tests use the counting stub of R-ANS-032 as the source and a local repository of the integration stack as the target.
   The unit tests of the format run against a small Galaxy and Quader target of their own in the test file.
 - **The roles of the source** are counted once per run, through `GET v1/roles/?page_size=1` (the `count` of the answer), and named under

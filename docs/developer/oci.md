@@ -7,8 +7,8 @@ tokens, manifests and the push path, the upload sessions and the blob uploads ov
 remote class, the mirror and the virtual class, then the configuration, the tests, the conformance suite and the counting stub
 registry. The specification is [formats/oci.md](../spec/formats/oci.md); the decision for the contract is
 [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions).
-The user's and the administrator's view are the manual pages [Container images with Docker and Podman](../manual/user/container-images.md)
-and [Container image repositories](../manual/admin/container-repositories.md); the security views are the `oci-*.md` pages of
+The user's and the administrator's view are the manual pages [Container images with Docker and Podman](../manual/formats/container-images.md)
+and [Container image repositories](../manual/formats/container-repositories.md); the security views are the `oci-*.md` pages of
 [docs/security](../security/README.md). Everything below is built; [What is built and what is not](#what-is-built-and-what-is-not)
 names what is missing.
 

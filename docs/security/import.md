@@ -3,7 +3,7 @@
 Status: built ([internal/importer](../../internal/importer/), [cmd/quader/admin_import.go](../../cmd/quader/admin_import.go)). This page says
 what the command `quader admin import` is trusted with, what a source registry can make it do, what it can do to a Quader repository,
 and where its credentials live. The specification is [import.md](../spec/import.md) (R-IMP-001 to R-IMP-009), the operator's page is
-[the manual](../manual/admin/import.md), and the build is described in [developer/import.md](../developer/import.md).
+[the manual](../manual/administer/import.md), and the build is described in [developer/import.md](../developer/import.md).
 
 ## Roles and trust boundaries
 
@@ -131,4 +131,4 @@ The first publish of a name by the token's principal claims it under the reposit
 new versions of all of them for as long as the token lives. The command also does not ask for a narrower token than it needs, and it
 publishes every name the token may publish that the operator lists. What makes it real: a long-lived token left over from a
 migration. The remedy is the operator's: a service account with a short-lived token for the import, revoked afterwards
-([manual](../manual/admin/import.md)), and the ownership of the names moved to their teams.
+([manual](../manual/administer/import.md)), and the ownership of the names moved to their teams.

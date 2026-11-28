@@ -1,7 +1,7 @@
 # Import tooling
 
 Status: built (2026-11-10) for npm and NuGet, and for Ansible Galaxy collections; the tool as built is described on [developer/import.md](../developer/import.md), the
-operator's page is [manual/admin/import.md](../manual/admin/import.md), and the security perspective is
+operator's page is [manual/administer/import.md](../manual/administer/import.md), and the security perspective is
 [../security/import.md](../security/import.md). The decisions are Q-IMP-1 to Q-IMP-9, decided by the development agent for the
 owner's walkthrough.
 

@@ -41,14 +41,23 @@ const maxSourceBytes = 1 << 20
 // A function, not a variable: no package holds mutable state (R-ARCH-032).
 func contents() toc {
 	return toc{
-		{"user", "User guide", []string{
-			"getting-started", "search", "repositories", "remote-curation", "packages", "vulnerabilities", "security-dashboard", "signatures", "files", "client-setup", "browsing-a-bastion", "container-images", "apt-packages", "ansible-collections", "access-tokens", "usage-and-limits", "gitlab-ci-pipelines",
-			"troubleshooting",
+		{"get-started", "Get started", []string{"getting-started", "search"}},
+		{"use", "Use", []string{"repositories", "packages", "access-tokens", "usage-and-limits", "gitlab-ci-pipelines"}},
+		{"formats", "Formats", []string{
+			"client-setup", "container-images", "container-repositories", "apt-packages", "apt-repositories", "ansible-collections",
+			"ansible-repositories", "files",
 		}},
-		{"admin", "Administrator guide", []string{
-			"overview", "installation", "configuration", "tls-and-certificates", "endpoints", "bastion", "sign-in-and-identity",
-			"permissions", "projects", "tokens", "download-limits", "storage", "download-links", "gitlab-ci", "repositories", "upstream-registries", "container-repositories", "apt-repositories", "ansible-repositories", "import", "vulnerability-sources", "signatures", "dashboard", "operations", "backup-and-restore", "runbook", "upgrades",
-			"limitations",
+		{"security", "Security and compliance", []string{
+			"vulnerabilities", "security-dashboard", "signatures", "signature-settings", "remote-curation", "vulnerability-sources",
+		}},
+		{"administer", "Administer", []string{
+			"projects", "permissions", "sign-in-and-identity", "tokens", "gitlab-ci", "repositories", "upstream-registries", "import",
+			"download-limits", "download-links", "dashboard",
+		}},
+		{"bastion", "Bastion", []string{"bastion", "browsing-a-bastion"}},
+		{"operate", "Install and operate", []string{
+			"overview", "installation", "configuration", "tls-and-certificates", "endpoints", "storage", "upgrades", "operations",
+			"backup-and-restore", "runbook", "troubleshooting", "limitations",
 		}},
 	}
 }

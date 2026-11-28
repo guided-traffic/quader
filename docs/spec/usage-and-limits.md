@@ -83,7 +83,7 @@ The owner decided five more questions on 2026-11-20, each for every format:
 |---|---|---|
 | 18 | Larger default bursts, set from a measurement: the built-in profiles' request figures are set so that normal use never reaches them, because `docker pull` and `docker push` do not retry a 429; a caller that stays above a limit is still refused at once | R-LIM-010, [Q-LIM-59](#q-lim-59--the-built-in-profiles-request-figures-are-set-from-a-measurement-of-real-clients) |
 | 19 | A refused request is not counted in the request windows; the brake against a client that hammers is `refusedPerHour` with its block, which stays as it is | R-LIM-017, R-LIM-025, [Q-LIM-57](#q-lim-57--the-request-windows-are-decided-and-counted-in-one-step-by-a-script-in-the-round-trip-of-stage-7) |
-| 20 | podman's long wait at a byte figure stays: `Retry-After` there is honest, and the manual says so and names the CI job's timeout | R-LIM-020, the manual's [table of the clients](../manual/user/usage-and-limits.md#what-your-client-shows) |
+| 20 | podman's long wait at a byte figure stays: `Retry-After` there is honest, and the manual says so and names the CI job's timeout | R-LIM-020, the manual's [table of the clients](../manual/use/usage-and-limits.md#what-your-client-shows) |
 | 21 | The downloads that wait for a parallel slot hold at most a fixed share of a replica's request slots; a further one is refused at once (F-163) | R-LIM-024, [Q-LIM-60](#q-lim-60--waiting-downloads-hold-at-most-a-quarter-of-an-endpoints-request-slots) |
 | 22 | "Option B: Ein 429 zählt nicht zur Sperre": a `429` of a request figure is not a refused request and does not count toward `refusedPerHour`; a caller that keeps sending past its figure is held to the figure's rate, and the block of decision 19 stays what it was, a brake on the refusals R-LIM-008 names | R-LIM-008, R-LIM-025, [Q-LIM-58](#q-lim-58--a-429-of-a-request-figure-is-not-a-refused-request) |
 
@@ -2211,7 +2211,7 @@ refused version list a message of its own response cache (`Missing expected 'res
 which is why a Galaxy endpoint answers a rate limit `503` since 2026-11-26 ([bastion.md](bastion.md) Q-BAS-451): the version list's refusal
 then prints its detail and code, the archive's `HTTP Error 503: Service Unavailable` (derived from the client's source, not run); docker at a refused
 `HEAD`, which has no body, prints `unexpected status from HEAD request to …: 429 Too Many Requests`. npm, docker at a `GET` and
-podman print the `detail`. The manual's table of the clients ([usage-and-limits.md](../manual/user/usage-and-limits.md#what-your-client-shows))
+podman print the `detail`. The manual's table of the clients ([usage-and-limits.md](../manual/use/usage-and-limits.md#what-your-client-shows))
 holds every client's line.
 
 | Option | What it means | For | Against |
@@ -3817,7 +3817,7 @@ quota (about 16 pulls an hour for a whole installation) would fail every company
 remote's matter, where the credentials and the ceilings are. The development agent would revisit this with the owner's Gap 2, if a
 figure that counts the upstream's pulls is decided.
 
-**Applied in the spec:** R-LIM-010; the manual's [built-in profiles](../manual/admin/download-limits.md#the-built-in-profiles).
+**Applied in the spec:** R-LIM-010; the manual's [built-in profiles](../manual/administer/download-limits.md#the-built-in-profiles).
 
 ### Q-LIM-300 · A preset per Bastion, rules on demand, two profiles of the Bastion
 

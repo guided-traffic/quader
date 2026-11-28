@@ -110,7 +110,7 @@ Built on 2026-11-23. What each file does:
 | [web/…/download-links-api.ts](../../web/src/app/api/download-links-api.ts), [core/download-links-switch.ts](../../web/src/app/core/download-links-switch.ts) | The client of the operations; the switch read once per page load for the repository's section |
 | [settings/storage/download-links-section.ts](../../web/src/app/features/settings/storage/download-links-section.ts), [.html](../../web/src/app/features/settings/storage/download-links-section.html) | **Admin area › Settings › Storage** (R-UI-200): the status, the connections that can serve links, the switch, **Details** with the fields, the test link and the routes; the merge patch of the changed members |
 | [repositories/repository-download-links.ts](../../web/src/app/features/repositories/repository-download-links.ts) | The repository's section **Download links** (R-UI-201, Q-UI-956); its save is `saveDownloadLinks` of [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) |
-| [manual/admin/download-links.md](../manual/admin/download-links.md) | The administrator's page and the Owner's opt-out, with what a link means for a client behind a proxy or a firewall |
+| [manual/administer/download-links.md](../manual/administer/download-links.md) | The administrator's page and the Owner's opt-out, with what a link means for a client behind a proxy or a firewall |
 
 The integration case of area `blob` switches on and off through `PATCH` on the first replica (the `428` and an auditor's `403` first), so
 the store's change area, the snapshot and the serve point are reached through the operation an administrator uses.

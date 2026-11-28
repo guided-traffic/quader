@@ -136,13 +136,13 @@ Order: W2 first (pure), then W1 and W3, then W4, then W5 and W6; W7 throughout.
 
 ### The manual pages
 
-The behaviour is documented for users while it is built (owner, 2026-11-02): [admin/gitlab-ci.md](../manual/admin/gitlab-ci.md) (issuers,
+The behaviour is documented for users while it is built (owner, 2026-11-02): [admin/gitlab-ci.md](../manual/administer/gitlab-ci.md) (issuers,
 the Owner's how-tos, dry run, issuances, revocation, every refusal reason, rate limits, the `ci.*` keys) and
-[user/gitlab-ci-pipelines.md](../manual/user/gitlab-ci-pipelines.md) (`id_tokens:`, the exchange, `scope`, npm and NuGet, the closing
+[user/gitlab-ci-pipelines.md](../manual/use/gitlab-ci-pipelines.md) (`id_tokens:`, the exchange, `scope`, npm and NuGet, the closing
 revocation). A work package that changes a documented path, field, code, default or rule updates the page in the same change.
-The notes "Not available in this version yet" of both pages and the "not released yet" wording of [tokens.md](../manual/admin/tokens.md),
-[permissions.md](../manual/admin/permissions.md), [projects.md](../manual/admin/projects.md), [limitations.md](../manual/admin/limitations.md),
-[configuration.md](../manual/admin/configuration.md), [client-setup.md](../manual/user/client-setup.md) and [getting-started.md](../manual/user/getting-started.md)
+The notes "Not available in this version yet" of both pages and the "not released yet" wording of [tokens.md](../manual/administer/tokens.md),
+[permissions.md](../manual/administer/permissions.md), [projects.md](../manual/administer/projects.md), [limitations.md](../manual/operate/limitations.md),
+[configuration.md](../manual/operate/configuration.md), [client-setup.md](../manual/formats/client-setup.md) and [getting-started.md](../manual/get-started/getting-started.md)
 were removed by W7, which shipped the exchange; the admin page has a section for the screens (**In the administration area**). The open point on pinning a group with subgroups
 (admin page, "Groups with subgroups") is updated with the result of the check against a real GitLab (Q-CI-25).
 

@@ -619,7 +619,7 @@ means for trust:
 
 W-35's packages P9 to P11 with P9b, P9d and P9e, built on 2026-11-26 and 2026-11-27 ([spec/bastion.md](../spec/bastion.md#the-bastions-web-interface),
 R-BAS-116 to R-BAS-126, R-BAS-128, R-BAS-129; the administrator's side is the manual's
-[The web interface for visitors](../manual/admin/bastion.md#the-web-interface-for-visitors)). Anonymous visitors from the internet read
+[The web interface for visitors](../manual/bastion/bastion.md#the-web-interface-for-visitors)). Anonymous visitors from the internet read
 the public catalogue in a browser at the Bastion's own host, while the registration's switch `gui` is on (off for a new registration).
 
 **What a visitor can read.** Exactly what the main installation answers its anonymous caller of the default endpoint, through the
@@ -1487,7 +1487,7 @@ Stage: the sitemap (R-BAS-122, W-35's D3). Subject: the company's public package
 builds. The catalogue's search and the pages already enumerate what is public; the sitemap lists it in one file of up to 50,000 addresses,
 and a search engine makes it findable by a web search. Live by the owner's answer that public remotes are part of the catalogue: a public
 npmjs.com or Docker Hub remote lists everything internal builds pulled. The only mitigation is not to make such a remote public; the manual says so
-([What becomes public](../manual/admin/bastion.md#what-becomes-public), W-35's P12), the card's sentence of the switch does not name
+([What becomes public](../manual/bastion/bastion.md#what-becomes-public), W-35's P12), the card's sentence of the switch does not name
 remotes.
 
 ### H-2337 · A page a crawler reads costs the Bastion its reads, and a crawler that ignores robots.txt reaches the package API

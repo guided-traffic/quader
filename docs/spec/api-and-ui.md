@@ -8288,7 +8288,7 @@ Instanz-Administratoren."
 - **The search** offers **Security dashboard** to the holder as a place before anything is typed (R-UI-096) and as a page while
   typing (R-UI-097), unmarked: it is a page of the main area, so R-UI-099 does not apply to it
   ([Q-UI-626](#q-ui-626--the-security-dashboard-is-a-place-and-a-page-of-the-main-area-in-the-search)).
-- The manual's page is in the user guide (`docs/manual/user/security-dashboard.md`), and the "?" of the top bar opens it.
+- The manual's page is in the user guide (`docs/manual/security/security-dashboard.md`), and the "?" of the top bar opens it.
 
 Acceptance criteria:
 
@@ -9755,7 +9755,7 @@ download** clears it.
 Priority: **P1** · Covers: quader-only
 
 *Built* (T-26 package B): the same files as R-UI-211; the manual's section
-[Downloads from upstreams](../manual/admin/operations.md#downloads-from-upstreams).
+[Downloads from upstreams](../manual/operate/operations.md#downloads-from-upstreams).
 
 - **The section Finished (n)**, under Running, newest first, at most 100. Each row:
   - Line 1: as a running row; with an outcome other than `completed`, a badge after the name: **Failed** (error, with its icon) with
@@ -11844,7 +11844,7 @@ configuration file", "the Helm values" (German "Helm-Values" and "Helm-Werte") a
   `internal/signatures/store`. The Bastion card's own texts follow in its rework (R-UI-240).
 
 *Built on 2026-11-27 (W-39 P3):* the texts above in both locales and the server; the manual's
-[configuration.md](../manual/admin/configuration.md) says what **Helm configuration** means on the screens.
+[configuration.md](../manual/operate/configuration.md) says what **Helm configuration** means on the screens.
 
 Acceptance criteria (Vitest, [server-texts.spec.ts](../../web/src/app/shared/server-texts.spec.ts), about 0.1 s): no unit of the
 translation file says "the configuration", "configuration file", "Helm values", "the installation's configuration" or "the system
@@ -14170,7 +14170,7 @@ the structure; the shared filter panel and data table give the likeness to the l
 splitter is real work (a keyboard-operable separator, persistence) for a width that a clamp already sets sensibly.
 Revisit when a key or path in the tree is regularly cut off, or the owner asks for a resizable tree at the walkthrough.
 
-**Applied in the spec:** R-UI-010, R-UI-011; [web-ui.md](../developer/web-ui.md); [files.md](../manual/user/files.md).
+**Applied in the spec:** R-UI-010, R-UI-011; [web-ui.md](../developer/web-ui.md); [files.md](../manual/formats/files.md).
 
 ### Q-UI-99 · The CI screens sit under Identity, and a project's CI screens are the same components under the project
 
@@ -16271,7 +16271,7 @@ beyond what two copies in the binary cost.
 
 **Applied in the spec:** R-UI-001 (serving), R-UI-038 (the Installation card). Documented in
 [web-ui.md](../developer/web-ui.md#how-the-build-reaches-the-binary), [design-language.md](../developer/design-language.md) and the
-[manual](../manual/admin/overview.md#one-binary-several-roles). Code: [build-embed.mjs](../../web/scripts/build-embed.mjs),
+[manual](../manual/operate/overview.md#one-binary-several-roles). Code: [build-embed.mjs](../../web/scripts/build-embed.mjs),
 [system-status.html](../../web/src/app/features/system/system-status.html). Tests: `TestR_UI_001_ThirdPartyNotices`
 ([notices_test.go](../../internal/webui/notices_test.go)), and `R-UI-038 Q-UI-144` in
 [system-status.spec.ts](../../web/src/app/features/system/system-status.spec.ts).
@@ -16895,7 +16895,7 @@ the attempt line is.
 the room they take is room where it is needed. The development agent would revisit this if lists with many long details become hard
 to scan, with a clamp to a few lines and a control to expand.
 **Applied:** R-UI-038 (the Jobs bullet); [operations-and-observability.md](operations-and-observability.md) Q-OPS-186 types the
-members. Code: `web/src/app/features/system/job-table.ts`; the manual page [operations.md](../manual/admin/operations.md#jobs).
+members. Code: `web/src/app/features/system/job-table.ts`; the manual page [operations.md](../manual/operate/operations.md#jobs).
 
 ### Q-UI-173 · The slowest accepted avatar is measured against the decode deadline and pinned in the performance run
 
@@ -17217,7 +17217,7 @@ Context: the repository screen of R-UI-020 was the settings, and the content a r
 
 **Rationale:** the screen follows the mental model the owner named (images, tags, vulnerabilities, how to pull), and it reuses what exists (the install snippets of R-API-030, the client setup of R-UI-016, the list API of R-API-029) instead of a parallel set of format screens.
 
-**Applied in the spec:** R-UI-052 (new), R-UI-003, R-UI-006, R-UI-020, R-UI-041, R-API-029, [R-VULN-020](vulnerability-scanning.md#r-vuln-020--findings-api); [web-ui.md](../developer/web-ui.md); [repositories.md](../manual/user/repositories.md). Code: [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts).
+**Applied in the spec:** R-UI-052 (new), R-UI-003, R-UI-006, R-UI-020, R-UI-041, R-API-029, [R-VULN-020](vulnerability-scanning.md#r-vuln-020--findings-api); [web-ui.md](../developer/web-ui.md); [repositories.md](../manual/use/repositories.md). Code: [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts).
 
 **Open:** none. A remote OCI repository's cached images were the open item; they are listed since Q-OCI-215. Vulnerability counts for OCI are those of the image scanning of [vulnerability-scanning.md](vulnerability-scanning.md).
 
@@ -21188,7 +21188,7 @@ Status: **Decided by the development agent** — selected from the options below
 | A package's tab Repositories | **Show in browser** | **Open repository**, the repository's page |
 | The help of the top bar | `/help/user/files` on Browse | the same page on every page below `…/files` |
 | The search's suggestions and results, the start page | the repository's page already | unchanged |
-| The manual's pages on files and repositories | Browse | the repository's page ([files.md](../manual/user/files.md)) |
+| The manual's pages on files and repositories | Browse | the repository's page ([files.md](../manual/formats/files.md)) |
 
 The options were these: (a) each link to the place that holds what it named (chosen); (b) every link to the repository's page.
 **Choice:** (a): a link that named a file keeps naming the file. **Rationale:** a link is a promise of what opens. The development
@@ -23534,8 +23534,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) The hint of the checkbox says what starts the download, with an image's manifest as the example, and that it is charged to the client's limits; the description of **Platforms** says when the list is read (chosen) | Two sentences at most (R-UI-088) | A person who turns it off knows what they turn off and why it is safe to leave on | Docker Hub's counting of pulls is not named in the hint; the manual says it |
 | (b) Name Docker Hub's pull counting in the hint | Explicit | The cost of one upstream in the field | One upstream's rule in a field of every format |
 
-**Choice:** (a). **Applied in the spec:** R-UI-082, R-UI-083; the manual ([repositories.md](../manual/admin/repositories.md),
-[container-repositories.md](../manual/admin/container-repositories.md)) names Docker Hub's counting.
+**Choice:** (a). **Applied in the spec:** R-UI-082, R-UI-083; the manual ([repositories.md](../manual/administer/repositories.md),
+[container-repositories.md](../manual/formats/container-repositories.md)) names Docker Hub's counting.
 
 ### Q-UI-240 · An Ansible package has a Documentation tab and a Contents tab; the README tab is its first page
 
@@ -26036,7 +26036,7 @@ other filters are fields of its drawer; an opened event links its actor and its 
 **Choice:** (a). **Rationale:** the filters of a list are its drawer's (Q-UI-420); a link of the event would be the page's only such
 link. The development agent would revisit (b) if the page gains filter links for its other facts.
 
-**Applied in the spec:** R-UI-037; [manual](../manual/admin/bastion.md) "Which keys a Bastion received". Code:
+**Applied in the spec:** R-UI-037; [manual](../manual/bastion/bastion.md) "Which keys a Bastion received". Code:
 [audit-log.ts](../../web/src/app/features/audit/audit-log.ts), [audit-api.ts](../../web/src/app/api/audit-api.ts).
 
 ### Q-UI-999 · A finding's status stands under its severity and its repository under its package, so the findings keep one form
@@ -26512,7 +26512,7 @@ The development agent would revisit the paused state if a reader is seen clickin
 now" and its menu disabled …", "the sentence of a mirror without its bound says …"),
 [mirror-tab.spec.ts](../../web/src/app/features/repositories/mirror-tab.spec.ts). Rendered: `repository-settings-npm-mirror-unbounded`
 (`power`, `admin`), `repository-settings-oci-mirror-stored` and `repository-settings-deb-mirror-stored` (`stored-unbounded`). The manual:
-[repositories.md](../manual/admin/repositories.md#the-status-of-a-mirror).
+[repositories.md](../manual/administer/repositories.md#the-status-of-a-mirror).
 
 ### Q-UI-1062 · The trend's axis numbers are text of the page beside the drawing
 
@@ -26723,7 +26723,7 @@ uses too since Q-UI-1241), `commandVerb` of [content-shape.ts](../../web/src/app
 the button and a click outside with the focus back),
 [repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts) (a tag's and an image row's
 **Pull**, an npm version's **Install**, none in a system repository), the journey `08-packages`. Rendered: `repository-oci-cache-menu`,
-`repository-npm-vendor-menu`, `repository-deb-menu`, in English and German. Docs: [repositories.md](../manual/user/repositories.md#the-content-of-a-repository),
+`repository-npm-vendor-menu`, `repository-deb-menu`, in English and German. Docs: [repositories.md](../manual/use/repositories.md#the-content-of-a-repository),
 [web-ui.md](../developer/web-ui.md), the glossary.
 
 ### Q-UI-1067 · Details is the last tab of a repository's page, not a section under its list
@@ -26764,7 +26764,7 @@ remote repository, the tab's facts, the address of a repository without details)
 [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts) and
 [remote-upstream.spec.ts](../../web/src/app/features/repositories/upstream/remote-upstream.spec.ts) (the remote's strip ends with
 **Details**). Rendered: `repository-npm-local-details`, `repository-oci-remote-details`, `repository-npm-virtual-details`. Docs:
-[repositories.md](../manual/user/repositories.md#the-content-of-a-repository), [web-ui.md](../developer/web-ui.md).
+[repositories.md](../manual/use/repositories.md#the-content-of-a-repository), [web-ui.md](../developer/web-ui.md).
 ### Q-UI-1070 · The Downloads button stands between Documentation and the theme, and counts what runs
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
@@ -28136,8 +28136,8 @@ R-UI-102, R-UI-145, R-UI-168, R-UI-169, R-UI-173, R-UI-190, R-UI-193. Code: [app
 [repository-create.ts](../../web/src/app/features/repositories/repository-create.ts),
 [repository-format-chooser.ts](../../web/src/app/features/repositories/repository-format-chooser.ts),
 [dashboard.html](../../web/src/app/features/system/dashboard.html), [search-model.ts](../../web/src/app/features/search/search-model.ts),
-[help-topics.ts](../../web/src/app/core/help-topics.ts). The manual: [projects.md](../manual/admin/projects.md),
-[repositories.md](../manual/admin/repositories.md), [user/repositories.md](../manual/user/repositories.md).
+[help-topics.ts](../../web/src/app/core/help-topics.ts). The manual: [projects.md](../manual/administer/projects.md),
+[repositories.md](../manual/administer/repositories.md), [user/repositories.md](../manual/use/repositories.md).
 
 ### Q-UI-1041 · The Owners and the storage are columns on demand of the start page, for the holder of projects:read
 
@@ -32939,7 +32939,7 @@ chart's `values.yaml` (`config.ci.issuers`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every screen and server text that marks a fixed value says "Helm configuration" / "Helm-Konfiguration" and names the key as the chart's values have it (`config.server.base_url`, `endpoints.default.auth.anonymous`, `bastions.declared`); the "configuration file" variants go (chosen) | One wording | The owner's words; the chart is the installation ([installation.md](../manual/admin/installation.md): "Quader installs with its Helm chart"); a key an administrator can find in `values.yaml` | A run of the binary with its own file (the development profile, the tests) reads "Helm configuration" too |
+| (a) Every screen and server text that marks a fixed value says "Helm configuration" / "Helm-Konfiguration" and names the key as the chart's values have it (`config.server.base_url`, `endpoints.default.auth.anonymous`, `bastions.declared`); the "configuration file" variants go (chosen) | One wording | The owner's words; the chart is the installation ([installation.md](../manual/operate/installation.md): "Quader installs with its Helm chart"); a key an administrator can find in `values.yaml` | A run of the binary with its own file (the development profile, the tests) reads "Helm configuration" too |
 | (b) The server says whether it runs from the chart and the screen chooses | Two wordings | Exact for every run | Two texts and two tests for every place, for a way nobody installs |
 | (c) "configuration (Helm)" | A suffix | Short | Not the owner's word; the key stays a file key |
 
@@ -33664,8 +33664,8 @@ deployment, true for as long as it runs, about what would happen on a restart du
 
 | Line | Kept or moved | Why |
 |---|---|---|
-| "A restart during an outage of the main installation empties the web interface; a bucket or persistent volumes keep it." under **Web interface** | Moved to the manual ([bastion.md, Kept or lost across a restart](../manual/admin/bastion.md#kept-or-lost-across-a-restart)); no line, and no longer a reason to open a folded card (`cardWarns`) | A fact of the deployment, nothing to do now |
-| "These rules count what this Bastion serves. The installation's own rules count what it serves, including what this Bastion fetches." over the tab **Rules** of a Bastion's limits page (muted) | Moved to the manual ([Limits on the card](../manual/admin/bastion.md#limits-on-the-card)) | An explanation: R-UI-267's "never a paragraph of the page" |
+| "A restart during an outage of the main installation empties the web interface; a bucket or persistent volumes keep it." under **Web interface** | Moved to the manual ([bastion.md, Kept or lost across a restart](../manual/bastion/bastion.md#kept-or-lost-across-a-restart)); no line, and no longer a reason to open a folded card (`cardWarns`) | A fact of the deployment, nothing to do now |
+| "These rules count what this Bastion serves. The installation's own rules count what it serves, including what this Bastion fetches." over the tab **Rules** of a Bastion's limits page (muted) | Moved to the manual ([Limits on the card](../manual/bastion/bastion.md#limits-on-the-card)) | An explanation: R-UI-267's "never a paragraph of the page" |
 | "The web interface shows nothing: the Helm configuration admits no request without a credential …", "Not built: … is not in config.server.additional_base_urls …", "Not built: the Bastion reported no base URL." | Kept, under the pair of rows of the web interface | Wrong now: the switch is on and visitors see nothing |
 | "Files of … still come through the main installation: …" under the direct reads, and its link | Kept | Wrong now: the switch does not act for that connection, and its address is to be fixed |
 | "Hands this Bastion the key of each file it reads from an encrypted connection." under the direct reads (muted) | Kept, muted | What leaves for the DMZ, read before switching (Q-UI-1619) |
@@ -33774,7 +33774,7 @@ a live read and a change into a warning change nothing, and a Bastion just creat
 **Replicas** and **Tokens** of an open card still open themselves on a warning (Q-UI-1622, Q-UI-1623). **Applied in the spec:** R-UI-240,
 Q-UI-1640; code: [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts),
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts);
-the manual: [bastion.md](../manual/admin/bastion.md).
+the manual: [bastion.md](../manual/bastion/bastion.md).
 
 ### Q-UI-1666 · A repository's image and package list is a table at 1,440 px in both languages; a header longer than its values may wrap, and the name takes 10 rem at least
 

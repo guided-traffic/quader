@@ -670,8 +670,8 @@ Before the job `compat` is switched on, three things need a decision, because th
   first stable release, a new database; with the checks on, the remedy is a new step that fixes forward.
 
 The notes that say "before the first stable release" in R-ARCH-025, R-ARCH-026, R-HA-018 to R-HA-021,
-[database.md](database.md#migrations), [upgrades.md](../manual/admin/upgrades.md#before-the-first-stable-release) and
-[limitations.md](../manual/admin/limitations.md) change with the switches, in the same change.
+[database.md](database.md#migrations), [upgrades.md](../manual/operate/upgrades.md#before-the-first-stable-release) and
+[limitations.md](../manual/operate/limitations.md) change with the switches, in the same change.
 
 ### Running a job locally
 

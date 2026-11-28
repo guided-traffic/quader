@@ -6,7 +6,7 @@ package manual
 
 import "embed"
 
-// Files holds the pages of the two sections, `<section>/<page>.md`.
+// Files holds the pages of the sections, `<section>/<page>.md`.
 //
-//go:embed user/*.md admin/*.md
+//go:embed */*.md
 var Files embed.FS

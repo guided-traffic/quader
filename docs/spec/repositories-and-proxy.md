@@ -8781,7 +8781,7 @@ Tests: `TestR_REPO_040_TheRepositorysShareIsReturnedWhenTheExchangeEnds`, `TestR
 `TestR_REPO_055_ABackgroundFetchPastItsExchangeIsNotPreempted` (unit); `TestR_REPO_040_ABlockedCommitDoesNotHoldTheUpstreamShare`,
 `TestR_REPO_040_TheUpstreamBoundHoldsWhileEveryCommitIsHeld`, `TestR_REPO_055_ABackgroundFillWhoseCommitIsHeldIsNotPreempted`,
 `TestR_REPO_055_TheDiscoveryDocumentUnderABackgroundSlotKeepsTheItemsShare` (integration). Elsewhere: [developer/proxy.md](../developer/proxy.md),
-[developer/mirror.md](../developer/mirror.md), [manual/admin/repositories.md](../manual/admin/repositories.md).
+[developer/mirror.md](../developer/mirror.md), [manual/administer/repositories.md](../manual/administer/repositories.md).
 
 ### Q-REPO-236 · The next reading of clients first records the database's waits, the standby's lag, the runner's pressure, the test's events and the slot wait
 

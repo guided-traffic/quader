@@ -306,14 +306,14 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: warning
   annotations:
     summary: The certificate of Quader's signing identity ends within 14 days and no successor is announced.
-    description: When it ends, Quader signs nothing and its attestations stop verifying (R-SIG-045, R-SIG-057). With the Helm values, check that cert-manager renews the Certificate <fullname>-signing (kubectl describe certificate) and that its issuer still issues code signing; a renewal is announced within config.signing.identity.reload_interval. With an uploaded identity, an administrator creates a new key in Admin area › Settings › Signatures and uploads the certificate the CA issues for it (docs/manual/admin/runbook.md).
+    description: When it ends, Quader signs nothing and its attestations stop verifying (R-SIG-045, R-SIG-057). With the Helm values, check that cert-manager renews the Certificate <fullname>-signing (kubectl describe certificate) and that its issuer still issues code signing; a renewal is announced within config.signing.identity.reload_interval. With an uploaded identity, an administrator creates a new key in Admin area › Settings › Signatures and uploads the certificate the CA issues for it (docs/manual/operate/runbook.md).
 - alert: QuaderSigningIdentityExpired
   expr: min(quader_signing_identity_not_after_seconds{ {{ $ns }},state="current" }) - time() < 0
   labels:
     severity: critical
   annotations:
     summary: The certificate of Quader's signing identity has ended; Quader signs nothing.
-    description: Local npm versions published from now on carry no registry signature and npm audit signatures reports them missing; no attestation is made, and those made with this certificate stop verifying (R-SIG-045, R-SIG-057). Install a new identity at once (the Helm values or Admin area › Settings › Signatures); the job signs what waited (docs/manual/admin/runbook.md).
+    description: Local npm versions published from now on carry no registry signature and npm audit signatures reports them missing; no attestation is made, and those made with this certificate stop verifying (R-SIG-045, R-SIG-057). Install a new identity at once (the Helm values or Admin area › Settings › Signatures); the job signs what waited (docs/manual/operate/runbook.md).
 - alert: QuaderSigningIdentityNotLoaded
   expr: max(quader_signing_identity_loaded{ {{ $ns }} }) == 0 and on() count(quader_signing_identity_not_after_seconds{ {{ $ns }},state="current" }) > 0
   for: 15m

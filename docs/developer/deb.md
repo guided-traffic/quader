@@ -11,7 +11,7 @@ client, the remote class, the mirror, the virtual class, a restore, the screens,
 and [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote).
 The security views are [deb-signing.md](../security/deb-signing.md), [deb-index.md](../security/deb-index.md),
 [deb-remote.md](../security/deb-remote.md), [deb-mirror.md](../security/deb-mirror.md) and [deb-contents.md](../security/deb-contents.md); the manual pages are
-[apt-packages.md](../manual/user/apt-packages.md) and [apt-repositories.md](../manual/admin/apt-repositories.md).
+[apt-packages.md](../manual/formats/apt-packages.md) and [apt-repositories.md](../manual/formats/apt-repositories.md).
 
 ## What has to be in your head first
 

@@ -49,12 +49,12 @@ func TestR_API_054_TheManualOperations(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &contents) != nil {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
-	if w.Header().Get("ETag") != m.ETag() || len(contents.Sections) != 2 || contents.Sections[0].Id != "user" || contents.Sections[1].Id != "admin" {
+	if w.Header().Get("ETag") != m.ETag() || len(contents.Sections) != 7 || contents.Sections[0].Id != "get-started" || contents.Sections[1].Id != "use" {
 		t.Fatalf("%s %+v", w.Header().Get("ETag"), contents.Sections)
 	}
 	first := contents.Sections[0].Pages[0]
 
-	w = get(h, "/api/v1/manual/user/"+first.Id)
+	w = get(h, "/api/v1/manual/get-started/"+first.Id)
 	var p gen.ManualPage
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &p) != nil {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
@@ -63,14 +63,14 @@ func TestR_API_054_TheManualOperations(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 
-	r := httptest.NewRequest("GET", "/api/v1/manual/user/"+first.Id, nil)
+	r := httptest.NewRequest("GET", "/api/v1/manual/get-started/"+first.Id, nil)
 	r.Header.Set("If-None-Match", m.ETag())
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, r)
 	if rec.Code != http.StatusNotModified {
 		t.Errorf("If-None-Match: %d", rec.Code)
 	}
-	for _, path := range []string{"/api/v1/manual/user/nothing", "/api/v1/manual/nothing/" + first.Id} {
+	for _, path := range []string{"/api/v1/manual/get-started/nothing", "/api/v1/manual/nothing/" + first.Id} {
 		if w := get(h, path); w.Code != 404 {
 			t.Errorf("%s: %d", path, w.Code)
 		}

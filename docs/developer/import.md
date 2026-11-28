@@ -1,7 +1,7 @@
 # Import tooling
 
 Status: built (2026-11-10) for npm, NuGet and Ansible Galaxy collections. Specified on [import.md](../spec/import.md) (R-IMP-001 to R-IMP-009, Q-IMP-1 to Q-IMP-9);
-the operator's page is [manual/admin/import.md](../manual/admin/import.md), the security perspective is
+the operator's page is [manual/administer/import.md](../manual/administer/import.md), the security perspective is
 [security/import.md](../security/import.md).
 
 `quader admin import <format>` copies the packages of an existing registry into a Quader local repository. It is a **client**: it
@@ -78,7 +78,7 @@ that failed becomes a `*Refusal` with the task's code.
 3. Test the format against the stub of the source (as [test/npmstub](../../test/npmstub) and [test/nugetstub](../../test/nugetstub)):
    unit tests in `internal/importer`, and an integration test in [test/integration/importer](../../test/integration/importer) for the
    full import, the rerun, the cut run, a conflict, a digest the file does not have and a token without the publish right.
-4. Document it: the format's section in [manual/admin/import.md](../manual/admin/import.md) (what is kept), the spec page, and this
+4. Document it: the format's section in [manual/administer/import.md](../manual/administer/import.md) (what is kept), the spec page, and this
    page's table.
 
 ## Tests

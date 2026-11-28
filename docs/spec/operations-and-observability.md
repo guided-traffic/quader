@@ -6822,7 +6822,7 @@ with the metrics of R-OPS-008.
 
 **Applied in the spec:** R-OPS-003 (runtime snapshot, check duration), R-OPS-004 (overview), R-UI-038 (dashboard).
 Code: `replica.runtime` (migration 00044), the heartbeat in `internal/cluster`, the snapshot in `internal/app`, the
-overview handler in `internal/api/v1`; `web/src/app/features/system/dashboard.*`. Manual: [Admin dashboard](../manual/admin/dashboard.md).
+overview handler in `internal/api/v1`; `web/src/app/features/system/dashboard.*`. Manual: [Admin dashboard](../manual/administer/dashboard.md).
 
 ### Q-OPS-176 · A mirror pass that outlives its repository's name records through a handle that the deletion of the series invalidates
 

@@ -48,7 +48,7 @@ func TestR_API_054_ReadmeListsTheContents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item := regexp.MustCompile(`^\d+\. \[([^\]]+)\]\(([a-z]+)/([a-z0-9-]+)\.md\)$`)
+	item := regexp.MustCompile(`^\d+\. \[([^\]]+)\]\(([a-z-]+)/([a-z0-9-]+)\.md\)$`)
 	var got, want []string
 	section := ""
 	for line := range strings.SplitSeq(string(raw), "\n") {
