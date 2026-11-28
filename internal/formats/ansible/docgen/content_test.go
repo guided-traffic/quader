@@ -251,7 +251,7 @@ func TestR_ANS_052_WhereARoleKeepsItsArgumentSpecs(t *testing.T) {
 		"roles/both/meta/argument_specs.yml": spec("from the specs"), "roles/both/meta/main.yml": "galaxy_info: {}\n" + spec("from main"),
 		"roles/main/meta/main.yml":           "galaxy_info: {author: x}\n" + spec("from main"),
 		"roles/none/meta/main.yml":           "galaxy_info: {author: x}\n",
-		"roles/bad/meta/argument_specs.yaml": "argument_specs: &a {main: {}}\nx: *a\n", "roles/bad/README.md": "# bad\n",
+		"roles/bad/meta/argument_specs.yaml": "base: &a {short_description: x}\nargument_specs:\n  main:\n    <<: *a\n", "roles/bad/README.md": "# bad\n",
 	})
 	if e := entry(t, set, "role", "both"); e.ShortDescription != "from the specs" {
 		t.Errorf("both = %+v", e)
@@ -264,6 +264,45 @@ func TestR_ANS_052_WhereARoleKeepsItsArgumentSpecs(t *testing.T) {
 	}
 	if e := entry(t, set, "role", "bad"); e.HasDocs || e.ReadmeMD != "# bad\n" || !reflect.DeepEqual(codes(set), []string{docgen.CodeYAMLRefused}) {
 		t.Errorf("bad = %+v, warnings %v", e, set.Warnings)
+	}
+}
+
+// TestR_ANS_052_ArgumentSpecsThatShareAnOptionByAnAliasAreRead: an option shared between two entry points by an anchor and an alias is read
+// into both, while an alias bomb is refused by the copies it would make and a tag stays refused. Unit, about a millisecond, under 1 KiB of
+// YAML per role.
+func TestR_ANS_052_ArgumentSpecsThatShareAnOptionByAnAliasAreRead(t *testing.T) {
+	bomb := "a: &a [x, x, x, x, x, x, x, x, x]\n"
+	for _, l := range "bcdefgh" {
+		prev := string(l - 1)
+		bomb += string(l) + ": &" + string(l) + " [*" + prev + ", *" + prev + ", *" + prev + ", *" + prev + ", *" + prev + ", *" + prev + "]\n"
+	}
+	set := build(t, docgen.DefaultLimits(), "", map[string]string{
+		"roles/shared/meta/argument_specs.yml": "argument_specs:\n  main:\n    short_description: Installs\n    options:\n" +
+			"      port: &port {type: int, description: The port.}\n  agent:\n    options:\n      port: *port\n",
+		"roles/bomb/meta/argument_specs.yml": bomb + "argument_specs:\n  main:\n    options:\n      x: {type: list, default: *h}\n",
+		"roles/tag/meta/argument_specs.yml":  "argument_specs:\n  main: !!map {options: {x: {type: str}}}\n",
+	})
+	e := entry(t, set, "role", "shared")
+	if !e.HasDocs || e.ShortDescription != "Installs" {
+		t.Fatalf("shared = %+v, warnings %v", e, set.Warnings)
+	}
+	eps, _ := docOf(t, e)["entry_points"].([]any)
+	if len(eps) != 2 {
+		t.Fatalf("entry points = %v", eps)
+	}
+	for _, x := range eps {
+		ep := x.(map[string]any)
+		if port := named(ep["options"])["port"]; len(named(ep["options"])) != 1 || port["type"] != "int" {
+			t.Errorf("entry point %v options = %v", ep["name"], ep["options"])
+		}
+	}
+	for _, name := range []string{"bomb", "tag"} {
+		if e := entry(t, set, "role", name); e.HasDocs {
+			t.Errorf("%s = %+v", name, e)
+		}
+	}
+	if !reflect.DeepEqual(codes(set), []string{docgen.CodeYAMLRefused, docgen.CodeYAMLRefused}) {
+		t.Errorf("warnings = %v", set.Warnings)
 	}
 }
 

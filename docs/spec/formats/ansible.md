@@ -1991,13 +1991,17 @@ The generator reads a role's argument specs, as ansible-doc does for `-t role`
 - **The protocol document** (R-ANS-035) carries a generated role's entry points in `doc_strings.doc.entry_points`; a Galaxy's
   `doc_strings` of a role is `{}` (community.sops 2.2.1, read 2026-11-26), so a remote's role has none
   ([H-2141](#h-2141--a-remotes-role-has-no-entry-points)).
-- A role whose specs cannot be read keeps its README and has no entry points, with a warning (H-2140 for YAML with anchors).
+- **Anchors.** The specs are read under R-ANS-034's refusals with one exception: an anchor and a plain alias (an option shared between
+  entry points, as `sensu.sensu_go`'s roles do) are expanded, each copy counted against the 20,000 nodes and the depth of 24, so an alias
+  bomb is refused. A tag and a merge key stay refused. A role whose specs cannot be read keeps its README and has no entry points, with a
+  warning.
 
 Acceptance criteria:
 
 - `TestR_ANS_052_ARolesArgumentSpecsAreItsEntryPoints` (unit): the fixture's role has the entry points, descriptions and nested options
   `ansible-doc --json -t role` made (`ansible-doc-role.json`); `TestR_ANS_052_WhereARoleKeepsItsArgumentSpecs` (unit): the order of the
-  files, `meta/main.yml`, refused YAML.
+  files, `meta/main.yml`, refused YAML; `TestR_ANS_052_ArgumentSpecsThatShareAnOptionByAnAliasAreRead` (unit): an aliased option in two
+  entry points, an alias bomb and a tag refused.
 - `TestR_ANS_052_AnEntryPointsProseLinksItsOwnOptions` (unit) and `TestR_ANS_052_ARolesEntryPointsAreTablesWithAnchorsOfTheirOwn` (unit,
   the operation).
 - `ansiblelocal` (integration): a role's two entry points and the link to an entry point's option.
@@ -3881,7 +3885,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 | (c) Argument specs as a code block of YAML | — | Nothing to shape | Not searchable, no anchors, unlike every other option on the page |
 
 **Choice:** (a). **Rationale:** the documentation site shows one page per role with a section per entry point, and the option tables
-exist. YAML with anchors stays refused as everywhere in the generator (H-2140). **Revisit** if a role's page with many entry points is
+exist. Anchors and plain aliases in argument specs are expanded within the node bound (ansible-doc reads them). **Revisit** if a role's page with many entry points is
 too long to read. **Applied in the spec:** R-ANS-036, R-ANS-048 (H-2102 closed), R-ANS-052.
 
 ### Q-ANS-98 · The changelog is read from the archive into a table of its own, and changelog.yaml is rendered as escaped Markdown
@@ -4360,14 +4364,6 @@ at its top. Live for every such reference with a wrong path; the documentation s
 `M()`, `P()`, `O()` and `RV()` that name another collection, `ansible.builtin` included, are code (R-ANS-048); the documentation site links
 them to its pages of that collection. Quader would link only to a collection this installation holds, which needs a lookup across
 repositories the reader may read. Live for every entry that refers to `ansible.builtin` (most modules' see-also).
-
-### H-2140 · Argument specs with YAML anchors are not read
-
-A role's argument specs that use an anchor and an alias (to share an option between entry points) are refused like every YAML the
-generator reads (R-ANS-034, the refusals of `meta/runtime.yml`), so the role keeps its README and shows no entry points, with the warning
-`docs_yaml_refused`. ansible-doc reads them. Measured on 2026-11-26: 3 of the 20 roles with argument specs in the community package 8.7.0
-(`sensu.sensu_go`'s `agent`, `backend`, `install`). Live for such roles of a local publish; an expansion bounded by the node count would
-admit them and is not built.
 
 ### H-2141 · A remote's role has no entry points
 

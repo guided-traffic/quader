@@ -6,8 +6,9 @@ import "encoding/json"
 // first of meta/argument_specs.yml, .yaml and .json and meta/main.yml, .yaml and .json that exists (ansible-core's RoleMixin, the order of
 // C.YAML_FILENAME_EXTENSIONS), under the key argument_specs. Each entry point has a short description, a description and options, whose
 // nested options are written as options (not suboptions); the generator shapes an entry point like a plugin's documentation, so the screens
-// draw its options with the same tables. The file is YAML read under the refusals of every other YAML the generator reads; nothing in it is
-// evaluated, and a role whose specs cannot be read keeps its README and has no entry points, with a warning.
+// draw its options with the same tables. The file is YAML read under the refusals of every other YAML the generator reads, except that an
+// anchor and a plain alias are expanded within the same bounds (parseYAMLExpanded); nothing in it is evaluated, and a role whose specs cannot
+// be read keeps its README and has no entry points, with a warning.
 
 // argSpecFiles are the files below a role's meta/ that can hold its argument specs, in the order ansible-doc tries them.
 var argSpecFiles = [...]string{"argument_specs.yml", "argument_specs.yaml", "argument_specs.json", "main.yml", "main.yaml", "main.json"}
@@ -39,7 +40,7 @@ func (g *Generator) entryPoints(role string, w *searchWords) (eps []any, short s
 			g.warns.add(p, CodeFileTooLarge, "the argument specs of the role are larger than the bound of a file")
 			return nil, "", false
 		}
-		n, err := parseYAML(string(body))
+		n, err := parseYAMLExpanded(string(body))
 		if err != nil {
 			g.warns.add(p, CodeYAMLRefused, err.Error())
 			return nil, "", false

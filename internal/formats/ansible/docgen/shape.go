@@ -72,6 +72,54 @@ func parseYAMLWithin(text string, maxNodes int) (*yaml.Node, error) {
 	return &root, nil
 }
 
+// parseYAMLExpanded parses a role's argument specs (R-ANS-052): an anchor and a plain alias are admitted, and the tree returned holds a copy
+// of the anchored node in place of each alias, so the walkers never see an alias. Every node of the expanded tree counts against
+// maxYAMLNodes and its depth against maxYAMLDepth, so an alias bomb is refused by the copies it would make. A tag and a merge key stay
+// refused. Only the argument specs are read this way, as ansible-doc reads them; DOCUMENTATION, RETURN and a changelog keep the refusals.
+func parseYAMLExpanded(text string) (*yaml.Node, error) {
+	var root yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &root); err != nil {
+		return nil, errors.New("the text is not valid YAML")
+	}
+	if root.Kind == 0 {
+		return nil, nil
+	}
+	nodes := 0
+	var expand func(n *yaml.Node, depth int) (*yaml.Node, error)
+	expand = func(n *yaml.Node, depth int) (*yaml.Node, error) {
+		if nodes++; nodes > maxYAMLNodes || depth > maxYAMLDepth {
+			return nil, errYAMLRefused
+		}
+		for n.Kind == yaml.AliasNode {
+			if n.Alias == nil {
+				return nil, errYAMLRefused
+			}
+			n = n.Alias
+		}
+		if n.Style&yaml.TaggedStyle != 0 || n.Kind == yaml.ScalarNode && n.Tag == "!!merge" {
+			return nil, errYAMLRefused
+		}
+		c := *n
+		c.Anchor, c.Content = "", make([]*yaml.Node, 0, len(n.Content))
+		for _, child := range n.Content {
+			e, err := expand(child, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			c.Content = append(c.Content, e)
+		}
+		return &c, nil
+	}
+	top, err := expand(&root, 0)
+	if err != nil || top.Kind != yaml.DocumentNode {
+		return top, err
+	}
+	if len(top.Content) != 1 {
+		return nil, nil
+	}
+	return top.Content[0], nil
+}
+
 // pairs lists the key and value nodes of a mapping whose keys are scalars, in document order.
 func pairs(n *yaml.Node) (keys []string, vals []*yaml.Node) {
 	if n == nil || n.Kind != yaml.MappingNode {
