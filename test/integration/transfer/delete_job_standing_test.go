@@ -157,8 +157,8 @@ func TestR_STOR_018_TheDeleteJobDecidesEveryBatchOnTheStandingOfItsSubject(t *te
 		}
 	})
 
-	// R-AUTH-023: the token row is read by ID for every batch, so the batch after the revocation's commit removes nothing; the batch
-	// in flight at that moment finishes (H-658), which with batches of one file is at most one file.
+	// R-AUTH-023: every batch holds the token row in its transaction, so a revocation waits for the batch in flight and no batch
+	// removes anything after the revocation's commit.
 	t.Run("R-STOR-018 a token revoked while a running worker is between two batches stops the job at the next one", func(t *testing.T) {
 		const many = 120
 		oneByOne := []string{"QUADER_STORAGE_DELETE_MAX_SYNC_ITEMS=5", "QUADER_STORAGE_DELETE_BATCH_SIZE=1"}
@@ -184,8 +184,8 @@ func TestR_STOR_018_TheDeleteJobDecidesEveryBatchOnTheStandingOfItsSubject(t *te
 		if state != "failed" || !strings.Contains(failure, "token that asked for this delete was revoked") {
 			t.Errorf("the job must fail naming the revocation: %s %q", state, failure)
 		}
-		if removed > removedAtRevoke+1 {
-			t.Errorf("%d files removed in all, %d when the revocation had committed: more than the one batch in flight went after it", removed, removedAtRevoke)
+		if removed != removedAtRevoke {
+			t.Errorf("%d files removed in all, %d when the revocation had committed: a batch removed files after it", removed, removedAtRevoke)
 		}
 		wantStopEvent(t, e, "invalid_token", removed)
 	})

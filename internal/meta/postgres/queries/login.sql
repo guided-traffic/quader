@@ -53,6 +53,12 @@ SELECT c.depth::int AS depth, (s.id IS NOT NULL)::bool AS found, coalesce(s.prin
   FROM chain c LEFT JOIN ui_session s ON s.id = c.id
  ORDER BY c.depth;
 
+-- name: SessionHoldRows :many
+-- Holds the rows of a job's session chain FOR SHARE until the transaction of a batch the job runs commits (file-transfer.md,
+-- R-STOR-018): a withdrawal that reaches one of them waits for the batch. The chain is read again after this, so a withdrawal that
+-- committed before is seen.
+SELECT id::text AS id FROM ui_session WHERE id = ANY(sqlc.arg(ids)::text[]::uuid[]) ORDER BY id FOR SHARE;
+
 -- name: TouchSession :many
 -- The conditional touch of R-AUTH-010: at most one change per session and minute
 -- whatever the number of replicas. It returns the row's last_seen_at age whether

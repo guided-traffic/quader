@@ -11,7 +11,11 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/guided-traffic/quader/internal/auth/session"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
 // TestR_STOR_018_TheDeleteJobReadsTheSessionThatAskedFromItsRow: the delete job of a large subtree asks again, for every batch,
@@ -51,17 +55,35 @@ func TestR_STOR_018_TheDeleteJobReadsTheSessionThatAskedFromItsRow(t *testing.T)
 			t.Fatal(err)
 		}
 	}
+	// held is session.Held in a transaction of its own, as a batch of the job asks it: the same answer as Standing, under the rows' lock.
+	held := func(id string) (owner string, err error) {
+		txErr := rep.db.InTx(ctx, func(tx meta.Tx) error {
+			db, _ := postgres.Unwrap(tx)
+			owner, err = session.Held(ctx, db, id)
+			return nil
+		})
+		if txErr != nil {
+			return "", txErr
+		}
+		return owner, err
+	}
 	stands := func(t *testing.T, id, owner string) {
 		t.Helper()
 		got, err := session.Standing(ctx, rep.db, id)
 		if err != nil || got != owner {
 			t.Fatalf("the session must stand for its principal %s: %q, %v", owner, got, err)
 		}
+		if got, err := held(id); err != nil || got != owner {
+			t.Fatalf("the batch's hold must stand for the principal %s: %q, %v", owner, got, err)
+		}
 	}
 	gone := func(t *testing.T, id string, want error) {
 		t.Helper()
 		if _, err := session.Standing(ctx, rep.db, id); !errors.Is(err, want) {
 			t.Fatalf("the session must be %v: %v", want, err)
+		}
+		if _, err := held(id); !errors.Is(err, want) {
+			t.Fatalf("the batch's hold must answer %v: %v", want, err)
 		}
 	}
 	logout := func(t *testing.T, c session.Created) {
@@ -77,6 +99,35 @@ func TestR_STOR_018_TheDeleteJobReadsTheSessionThatAskedFromItsRow(t *testing.T)
 	}
 
 	t.Run("R-STOR-018 a live session stands for its principal", func(t *testing.T) { stands(t, open(), uid) })
+
+	// file-transfer.md: a batch holds the session's row until it commits, so a withdrawal waits for the batch in flight.
+	t.Run("R-STOR-018 a withdrawal waits for the batch that holds the session", func(t *testing.T) {
+		id := open()
+		err := rep.db.InTx(ctx, func(tx meta.Tx) error {
+			db, _ := postgres.Unwrap(tx)
+			if _, err := session.Held(ctx, db, id); err != nil {
+				return err
+			}
+			w, err := e.admin.Begin(ctx)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = w.Rollback(ctx) }()
+			if _, err := w.Exec(ctx, `SET LOCAL lock_timeout = '200ms'`); err != nil {
+				return err
+			}
+			_, werr := w.Exec(ctx, `UPDATE ui_session SET withdrawn_at = now() WHERE id = $1::uuid`, id)
+			var pe *pgconn.PgError
+			if !errors.As(werr, &pe) || pe.Code != "55P03" {
+				t.Errorf("the withdrawal did not wait for the batch's hold: %v", werr)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stands(t, id, uid)
+	})
 
 	// R-AUTH-010: the idle and the absolute deadline.
 	t.Run("R-STOR-018 a session ended by time stands, whether or not a request recorded the end", func(t *testing.T) {

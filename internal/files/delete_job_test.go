@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -64,14 +65,21 @@ var indexed = map[qname.Repo]int64{
 }
 
 type standings struct {
-	now   authz.Standing
-	err   error
-	asked []authz.JobSubject
+	now     authz.Standing
+	err     error
+	holdErr error
+	asked   []authz.JobSubject
+	held    []authz.JobSubject
 }
 
 func (s *standings) Standing(_ context.Context, j authz.JobSubject) (authz.Standing, error) {
 	s.asked = append(s.asked, j)
 	return s.now, s.err
+}
+
+func (s *standings) Hold(_ context.Context, _ meta.Tx, j authz.JobSubject) error {
+	s.held = append(s.held, j)
+	return s.holdErr
 }
 
 // jobService is a generic layer over repositories the delete job meets: the repository of ID 5 now lives under another name (it was
@@ -127,6 +135,22 @@ func TestDeleteJobGuard(t *testing.T) {
 		}
 		if err := g.Removal(ctx, nil, []string{"tree/a"}); err != nil {
 			t.Fatalf("a layer without a format seam asks nothing: %v", err)
+		}
+	})
+
+	// file-transfer.md: the credential is read again in the batch's transaction, for the job's subject, and a withdrawal refuses.
+	t.Run("R-STOR-018 every batch holds the subject's credential in its transaction", func(t *testing.T) {
+		st := &standings{now: current}
+		g, err := jobService(t, nil).DeleteJobGuard(&jobDecider{}, st)(ctx, args(5, "generic-local"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := g.Credential(ctx, nil); err != nil || len(st.held) != 1 || st.held[0] != j {
+			t.Fatalf("the hold answered %v for %+v", err, st.held)
+		}
+		st.holdErr = errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "revoked")
+		if err := g.Credential(ctx, nil); errs.KindOf(err) != errs.Unauthenticated {
+			t.Fatalf("a withdrawn credential: %v", err)
 		}
 	})
 

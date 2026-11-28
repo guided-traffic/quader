@@ -3405,6 +3405,40 @@ func (q *Queries) IdentityTokenDescendsFrom(ctx context.Context, arg IdentityTok
 	return descends, err
 }
 
+const identityTokenHeld = `-- name: IdentityTokenHeld :many
+SELECT t.principal_id::text AS owner_id, (t.revoked_at IS NOT NULL)::bool AS revoked
+  FROM api_token t
+ WHERE t.id = $1::text::uuid AND t.type <> 'bst'
+   FOR SHARE
+`
+
+type IdentityTokenHeldRow struct {
+	OwnerID string
+	Revoked bool
+}
+
+// A job's token read again in the transaction of a batch the job runs, its row held FOR SHARE until the batch commits (file-transfer.md,
+// R-STOR-018): a revocation that committed before is seen, one that comes after waits for the batch.
+func (q *Queries) IdentityTokenHeld(ctx context.Context, id string) ([]IdentityTokenHeldRow, error) {
+	rows, err := q.db.Query(ctx, identityTokenHeld, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityTokenHeldRow{}
+	for rows.Next() {
+		var i IdentityTokenHeldRow
+		if err := rows.Scan(&i.OwnerID, &i.Revoked); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityTokenLineageFacts = `-- name: IdentityTokenLineageFacts :many
 SELECT a.id::text AS id, a.self_rotatable,
        (a.revoked_at IS NULL AND (a.expires_at IS NULL OR a.expires_at > now()))::boolean AS live,

@@ -51,6 +51,38 @@ func Standing(ctx context.Context, db Reader, id string) (principalID string, er
 	return standingOf(chain)
 }
 
+// Held is [Standing] in the transaction of db for a batch of a job: it holds the rows of the session's chain until the transaction ends
+// and reads the chain again under them (file-transfer.md, R-STOR-018), so a withdrawal that committed before is seen and one that comes
+// after waits for the batch.
+func Held(ctx context.Context, db q.DBTX, id string) (principalID string, err error) {
+	if !principal.IsID(id) {
+		return "", ErrWithdrawn
+	}
+	qs := q.New(db)
+	params := q.SessionStandingChainParams{ID: id, MaxLinks: MaxSuccessors}
+	chain, err := qs.SessionStandingChain(ctx, params)
+	if err != nil {
+		return "", principal.DBErr("session.held", err)
+	}
+	ids := make([]string, 0, len(chain))
+	for i, r := range chain {
+		link := id
+		if i > 0 {
+			link = chain[i-1].SuccessorID
+		}
+		if r.Found {
+			ids = append(ids, link)
+		}
+	}
+	if _, err := qs.SessionHoldRows(ctx, ids); err != nil {
+		return "", principal.DBErr("session.held", err)
+	}
+	if chain, err = qs.SessionStandingChain(ctx, params); err != nil {
+		return "", principal.DBErr("session.held", err)
+	}
+	return standingOf(chain)
+}
+
 // standingOf decides the chain of a session, first link first.
 func standingOf(chain []q.SessionStandingChainRow) (string, error) {
 	owner := ""

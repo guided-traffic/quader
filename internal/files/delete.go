@@ -125,6 +125,9 @@ type JobDecider interface {
 // the credential was withdrawn (Q-AUTHZ-261, Q-AUTHZ-262). The composition root binds the authentication layer's reader.
 type Standings interface {
 	Standing(ctx context.Context, j authz.JobSubject) (authz.Standing, error)
+	// Hold reads the subject's token or session again in a batch's transaction and holds its row until the batch commits (R-STOR-018):
+	// a withdrawal refuses with an error of kind Unauthenticated.
+	Hold(ctx context.Context, tx meta.Tx, j authz.JobSubject) error
 }
 
 // DeleteJobGuard returns the guard of the delete job (Q-STOR-190, Q-STOR-191): every batch reads the standing of the subject that
@@ -186,6 +189,7 @@ func (s *Service) DeleteJobGuard(d JobDecider, st Standings) items.JobGuard {
 				}
 				return nil
 			},
+			Credential: func(ctx context.Context, tx meta.Tx) error { return st.Hold(ctx, tx, j) },
 			Removal: func(ctx context.Context, tx meta.Tx, files []string) error {
 				return s.checkRemoval(ctx, tx, repo, files, idx, sub)
 			},

@@ -175,14 +175,16 @@ as done; a disabled repository stops it unless the caller holds `content:bypass`
 repository under that name waits for the next attempt rather than decide on it (Q-STOR-191). On that subject, and on the index
 installed at that moment, the batch decides `delete` on each of its items, the ownership of the packages of its files and every path a
 storage hook cascades to ([items/delete.go](../../internal/items/delete.go) `BatchGuard`, [files/delete.go](../../internal/files/delete.go)
-`DeleteJobGuard`). The job stops without a further attempt, keeping what is left, naming the reason in its error and recording
+`DeleteJobGuard`). In its own transaction, before it removes anything, the batch reads the token or session row again `FOR SHARE`
+(`JobStanding.Hold`): a revocation or a withdrawal that committed before refuses it, and one that comes after waits for its commit, so no
+batch removes anything after a withdrawal of the credential. The job stops without a further attempt, keeping what is left, naming the reason in its error and recording
 `artifact.delete_stopped` with the caller as the actor (Q-STOR-193), when:
 
 | Change | The job's error | Seen by the next batch |
 |---|---|---|
-| The token was revoked, for any reason | `invalid_token` | at once: the row is read by ID |
+| The token was revoked, for any reason | `invalid_token` | at once: the row is read by ID and held by the batch |
 | The token's row was purged after it ended (`auth.tokens.retention_after_end`) | `invalid_token`, "no longer exists" | at once (Q-STOR-194) |
-| The session was withdrawn: a sign-out (also the end of a user's other sessions), an administrator's end, a disable or a changed break-glass password, of the session itself or of a session that replaced it (a re-authentication, a sign-in of the same principal in the same browser), also after it had ended by time or by the session limit | `session_expired` | at once: the rows are read by ID |
+| The session was withdrawn: a sign-out (also the end of a user's other sessions), an administrator's end, a disable or a changed break-glass password, of the session itself or of a session that replaced it (a re-authentication, a sign-in of the same principal in the same browser), also after it had ended by time or by the session limit | `session_expired` | at once: the rows are read by ID and held by the batch |
 | The session's row was purged, 30 days after its end | `session_expired`, "no longer exists" | at once (Q-STOR-194) |
 | The principal was disabled, deleted or changed its kind (its sessions end with it; its tokens need not be revoked) | `principal_disabled` | within `auth.revocation_bound` |
 | The principal left the group whose grant covered an item | `forbidden`, naming the root path | within `auth.revocation_bound` |
@@ -210,19 +212,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): a deduplication hit across projects can be told apart by its timing; it is H-13's signal, accepted by the owner for the cross-project case.
 - [H-14](../spec/storage.md#h-14--no-per-principal-limit-on-concurrent-uploads-or-spool-use): no per-principal limit on concurrent uploads or spool use.
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
-
-### H-658 · The batch in flight when a withdrawal commits still removes its items
-
-Component: the job `items-delete` (R-STOR-018, Q-STOR-190). Subject: the items of one batch of a delete larger than
-`storage.delete.max_sync_items`. Live for every such job. A batch reads the standing of its subject and takes its index before its
-transaction opens, and removes its items in that transaction; a revocation, a disable, a group left or a grant removed that commits
-after the read does not stop that batch. So up to `storage.delete.batch_size` files (5,000 by default), or one batch of folders, go
-after the change, and for a disable or a group left, whose reach goes through the principal cache, the batches that begin within
-`auth.revocation_bound` after it as well. A batch whose transaction fails over is tried again by the transaction runner for up to
-`database.retry.max_elapsed` on the standing it read before the first try (R-ARCH-019), so its window is that long. Every later batch
-removes nothing. What makes it real: a stolen credential that queued a large delete, revoked while a batch is running. A request has
-the same window between its decision and its commit (H-104 in [permissions.md](permissions.md)); the trash can (R-STOR-022, P1) makes
-it recoverable. Reading the token or session row `FOR SHARE` inside the batch's transaction would close the window for those two.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it
 

@@ -1144,6 +1144,33 @@ func (q *Queries) SessionForLogout(ctx context.Context, secretSha256 []byte) ([]
 	return items, nil
 }
 
+const sessionHoldRows = `-- name: SessionHoldRows :many
+SELECT id::text AS id FROM ui_session WHERE id = ANY($1::text[]::uuid[]) ORDER BY id FOR SHARE
+`
+
+// Holds the rows of a job's session chain FOR SHARE until the transaction of a batch the job runs commits (file-transfer.md,
+// R-STOR-018): a withdrawal that reaches one of them waits for the batch. The chain is read again after this, so a withdrawal that
+// committed before is seen.
+func (q *Queries) SessionHoldRows(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, sessionHoldRows, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const sessionStandingChain = `-- name: SessionStandingChain :many
 WITH RECURSIVE chain(id, depth) AS (
     SELECT $1::text::uuid, 0

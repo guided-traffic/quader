@@ -62,3 +62,22 @@ func (s *Service) Standing(ctx context.Context, id string) (Info, error) {
 	}
 	return Info{}, principal.DBErr("token.standing", err)
 }
+
+// Held reads the token id again in the transaction of db and holds its row until the transaction ends (file-transfer.md, R-STOR-018): a
+// batch of a job asks it before it removes anything, so a revocation that committed before answers [ErrRevoked] and one that comes after
+// waits for the batch. A token that no longer exists answers [ErrUnknown]. It returns the token's owner.
+func Held(ctx context.Context, db q.DBTX, id string) (ownerID string, err error) {
+	if !principal.IsID(id) {
+		return "", ErrUnknown
+	}
+	rows, err := q.New(db).IdentityTokenHeld(ctx, id)
+	switch {
+	case err != nil:
+		return "", principal.DBErr("token.held", err)
+	case len(rows) == 0:
+		return "", ErrUnknown
+	case rows[0].Revoked:
+		return "", ErrRevoked
+	}
+	return rows[0].OwnerID, nil
+}

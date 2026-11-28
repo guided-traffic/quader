@@ -7023,8 +7023,9 @@ connections; each message names the keys.
   (R-STOR-018, Q-STOR-190): a revoked token, a withdrawn session, a disabled principal or a group the
   caller left stops it within `auth.revocation_bound`, and records `artifact.delete_stopped`. It
   holds its repository by ID, so a repository created under a moved one's old name is never touched
-  (Q-STOR-191). The batch in flight at that moment still finishes (H-658 in
-  [file-transfer.md](../security/file-transfer.md)).
+  (Q-STOR-191). Each batch holds the token or session row `FOR SHARE` in its transaction, so a revocation
+  or a withdrawal waits for the batch in flight and no batch removes anything after it
+  ([file-transfer.md](../security/file-transfer.md)).
 - **Integrity.** Uploads are verified against declared digests and, where the store supports it,
   by the store against the payload checksum (R-STOR-006); full downloads are verified before the
   last bytes leave (R-STOR-013); the scrub reads every copy whole once per period and catches
@@ -8708,7 +8709,7 @@ show up in the cost of a large delete.
 
 **Applied in the spec:** R-STOR-018 (the job's bullet, two acceptance criteria) and the security note on delete jobs; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023 (the bound for the job); Q-STOR-19 and Q-STOR-143 are superseded in
 part; [authorization.md](authorization.md) Q-AUTHZ-260, Q-AUTHZ-261, R-AUTHZ-018 (the batches ask the ownership again), Q-AUTHZ-161 superseded in part; [formats/npm.md](formats/npm.md) R-NPM-017 (the raw delete);
-[formats/oci.md](formats/oci.md) H-653; [file-transfer.md](../security/file-transfer.md) (the delete job, H-154 closed, H-658,
+[formats/oci.md](formats/oci.md) H-653; [file-transfer.md](../security/file-transfer.md) (the delete job, H-154 and H-658 closed,
 H-659). Code: `internal/items/delete.go` (`JobGuard`, `BatchGuard`, `batchGuard`, `refusal`), `internal/files/delete.go`
 (`DeleteJobGuard`, `Standings`), `internal/authz/jobsubject.go`, `internal/auth/standing.go`, `internal/auth/token/standing.go`,
 `internal/auth/session/standing.go`, `internal/meta/postgres/queries/login.sql` (`SessionStandingChain`),

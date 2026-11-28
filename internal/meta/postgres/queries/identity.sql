@@ -565,6 +565,14 @@ VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(type)::text, sqlc.arg(secret_sha256):
         NULLIF(sqlc.arg(technical_token_id)::text, '')::uuid)
 RETURNING expires_at, created_at;
 
+-- name: IdentityTokenHeld :many
+-- A job's token read again in the transaction of a batch the job runs, its row held FOR SHARE until the batch commits (file-transfer.md,
+-- R-STOR-018): a revocation that committed before is seen, one that comes after waits for the batch.
+SELECT t.principal_id::text AS owner_id, (t.revoked_at IS NOT NULL)::bool AS revoked
+  FROM api_token t
+ WHERE t.id = sqlc.arg(id)::text::uuid AND t.type <> 'bst'
+   FOR SHARE;
+
 -- name: IdentityTokenRow :many
 -- A Bastion token (type bst) is managed through its registration (queries/bastion_registration.sql, R-BAS-004)
 -- and is not a token of the token API: no row here, so GET, DELETE and rotate of /tokens/{id} answer 404 for it.

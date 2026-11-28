@@ -579,10 +579,14 @@ func (s *Store) deleteFolders(ctx context.Context, a DeleteArgs, st *deleteRun, 
 			return context.Cause(ctx)
 		}
 		part := folders[i:min(i+batch, len(folders))]
-		if err := s.checkFolders(ctx, a, st, part); err != nil {
+		guard, err := s.checkFolders(ctx, a, st, part)
+		if err != nil {
 			return err
 		}
 		err = s.run.InTx(ctx, func(tx meta.Tx) error {
+			if err := guard.hold(ctx, tx); err != nil {
+				return err
+			}
 			qs, err := queries(tx)
 			if err != nil {
 				return err
@@ -613,15 +617,15 @@ func (s *Store) deleteFolders(ctx context.Context, a DeleteArgs, st *deleteRun, 
 
 // checkFolders decides a batch of folders of the job before its transaction: a folder holds no file of its own, so only its path is
 // decided; the files below it were, in their batches.
-func (s *Store) checkFolders(ctx context.Context, a DeleteArgs, st *deleteRun, part []string) error {
+func (s *Store) checkFolders(ctx context.Context, a DeleteArgs, st *deleteRun, part []string) (*BatchGuard, error) {
 	guard, err := s.batchGuard(ctx, a)
 	if err != nil || guard == nil {
-		return err
+		return nil, err
 	}
 	if !guard.Name.IsZero() {
 		st.name = guard.Name
 	}
-	return refusal(guard.Check(ctx, part))
+	return guard, refusal(guard.Check(ctx, part))
 }
 
 // RemoveSpec is the removal of files inside a transaction of the caller.
@@ -752,10 +756,25 @@ type BatchGuard struct {
 	// Removal asks the format about the files the batch removes, in its transaction, as the request asked about the whole subtree
 	// (the package ownership of R-AUTHZ-018, Q-AUTHZ-161); nil asks nothing.
 	Removal func(ctx context.Context, tx meta.Tx, files []string) error
+	// Credential reads the subject's token or session again in the batch's transaction and holds its row until the batch commits: a
+	// withdrawal that committed before refuses the batch, one that comes after waits for it (R-STOR-018). Nil reads nothing.
+	Credential func(ctx context.Context, tx meta.Tx) error
 }
 
-// files decides the files of a batch of the job in its transaction: `delete` on each, then what the format asks about them.
+// hold asks Credential in the batch's transaction.
+func (g *BatchGuard) hold(ctx context.Context, tx meta.Tx) error {
+	if g == nil || g.Credential == nil {
+		return nil
+	}
+	return refusal(g.Credential(ctx, tx))
+}
+
+// files decides the files of a batch of the job in its transaction: the credential first, then `delete` on each, then what the format
+// asks about them.
 func (g *BatchGuard) files(ctx context.Context, tx meta.Tx, rows []subtreeRow) error {
+	if err := g.hold(ctx, tx); err != nil {
+		return err
+	}
 	paths := make([]string, len(rows))
 	for i, r := range rows {
 		paths[i] = r.Path

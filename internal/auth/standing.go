@@ -11,6 +11,8 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
 // TokenStanding reads a token by its ID as it is now ([token.Service.Standing]).
@@ -107,6 +109,44 @@ func (s *JobStanding) session(ctx context.Context, j authz.JobSubject) error {
 	case errors.Is(err, session.ErrPurged):
 		return withdrawn(errs.CodeSessionExpired,
 			"The session that asked for this delete no longer exists: its row was removed after it ended, so the job can no longer check it; the job stopped.")
+	case err != nil:
+		return unavailable(err)
+	case owner != j.ID:
+		return withdrawn(errs.CodeSessionExpired, "The session that asked for this delete belongs to another principal; the job stopped.")
+	}
+	return nil
+}
+
+// Hold reads the token or the session of j again in tx and holds its row until tx ends (file-transfer.md, R-STOR-018): a batch of the
+// delete job asks it in its transaction before it removes anything, so a revocation or a withdrawal that committed before refuses as
+// Standing does, and one that comes after waits for the batch's commit. The principal is not read again: its disable and a change of
+// its groups keep the bound of the principal cache (R-AUTH-023).
+func (s *JobStanding) Hold(ctx context.Context, tx meta.Tx, j authz.JobSubject) error {
+	if j.Anonymous || (j.TokenID == "" && j.SessionID == "") {
+		return nil // nothing to hold; Standing refused a subject that names no credential
+	}
+	db, ok := postgres.Unwrap(tx)
+	if !ok {
+		return errors.New("auth: the batch's transaction is not one of PostgreSQL")
+	}
+	if j.TokenID != "" {
+		owner, err := token.Held(ctx, db, j.TokenID)
+		switch {
+		case errors.Is(err, token.ErrRevoked):
+			return withdrawn(errs.CodeInvalidToken, "The token that asked for this delete was revoked; the job stopped.")
+		case errors.Is(err, token.ErrUnknown):
+			return withdrawn(errs.CodeInvalidToken, "The token that asked for this delete no longer exists; the job stopped.")
+		case err != nil:
+			return unavailable(err)
+		case owner != j.ID:
+			return withdrawn(errs.CodeInvalidToken, "The token that asked for this delete belongs to another principal; the job stopped.")
+		}
+		return nil
+	}
+	owner, err := session.Held(ctx, db, j.SessionID)
+	switch {
+	case errors.Is(err, session.ErrWithdrawn), errors.Is(err, session.ErrPurged):
+		return withdrawn(errs.CodeSessionExpired, "The session that asked for this delete was ended; the job stopped.")
 	case err != nil:
 		return unavailable(err)
 	case owner != j.ID:
