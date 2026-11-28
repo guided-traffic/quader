@@ -407,7 +407,6 @@ The mechanisms of this page add:
 - [H-558](../spec/backup-and-restore.md#h-558--a-server-side-copy-into-the-blob-store-is-checked-by-size-not-by-content): a server-side copy into the blob store is checked by size, not by content.
 - [H-569](#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): upstream, storage and format settings of a repository come back with a restore.
 - [H-1284](#h-1284--an-entry-only-a-connection-that-cannot-be-listed-holds-is-not-replayed): an entry only a connection that cannot be listed holds is not replayed.
-- [H-1285](#h-1285--a-drain-that-runs-beside-a-backup-of-an-older-configuration-can-leave-that-backup-without-a-blob): a drain that runs beside a backup of an older configuration can leave that backup without a blob.
 - [H-1440](#h-1440--an-encrypted-copy-enters-the-pool-unauthenticated-and-a-damaged-one-stops-the-restore): an encrypted copy enters the pool unauthenticated, and a damaged one stops the restore.
 - [H-566](../spec/backup-and-restore.md#h-566--the-drill-uses-one-s3-login-for-the-blob-store-the-backup-target-and-the-restore): the drill uses one S3 login for the blob store, the backup target and the restore.
 - [H-567](../spec/backup-and-restore.md#h-567--hand-written-journal-objects-are-tried-at-replay-level-not-through-the-restore-job-on-a-cluster): hand-written journal objects are tried at replay level, not through the restore Job on a cluster.
@@ -467,19 +466,6 @@ does. Live only in the window of such an outage followed by a restore that canno
 one connection, where a journal that cannot be listed fails the replay as before. Mitigation: read the unreadable lines of the replay, and
 replay again with a credential that lists the missing connection (`--journal-credentials-file`), or review the audit trail of the source
 for the removals of that window.
-
-### H-1285 · A drain that runs beside a backup of an older configuration can leave that backup without a blob
-
-Component: the copy of a backup run (R-BAK-030, [Q-BAK-70](../spec/backup-and-restore.md#q-bak-70--a-backup-reads-the-copies-of-a-page-of-pins-when-it-copies-the-page-not-from-the-snapshot))
-and the drain of the reconciliation (storage.md R-STOR-056), which takes no backup hold. Subject: the completeness of one backup. A
-backup reads the copies on the connections of its own configuration; the drain deletes a draining connection's copy once every connection
-without drain of the worker's configuration holds a present copy. When one upgrade adds a connection and drains another while a long
-backup run of the configuration before it still copies, that run knows only the draining connection, finds the copy gone, has no other
-copy it can read, and records the blob under `blobs.damaged` (`QuaderBackupSourceDamage` fires); the installation keeps the blob, and the
-next backup, of the new configuration, copies it. With one configuration on both sides the drain costs a backup nothing: it never deletes
-the last copy, and the run takes the next one. Live only for a backup run that began before such an upgrade and outlasts the filling of
-the new connection; dormant otherwise. Mitigation: add a connection and drain the old one in two upgrades, the second after the new one is
-`active`, or run a backup after the drain.
 
 ### H-1440 · An encrypted copy enters the pool unauthenticated, and a damaged one stops the restore
 

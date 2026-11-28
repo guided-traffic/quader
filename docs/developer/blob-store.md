@@ -652,10 +652,8 @@ worker. The copies of a run share the replica's object-store clients and their b
 the uploads of that replica as well.
 
 **Contracts with the other packages.** A copy row in state `deleting` whose blob is live is the drain's claim: collection (package B) claims
-copies only of a blob it claimed. The drain does not take the backup hold of R-STOR-024 step 2b: the backup reads one copy per blob and
-reads another when its first is gone (package E, Q-BAK-70); only a backup run of the configuration before an upgrade that adds a
-connection and drains another can find its one copy gone
-([H-1285](../security/backup-and-restore.md#h-1285--a-drain-that-runs-beside-a-backup-of-an-older-configuration-can-leave-that-backup-without-a-blob)).
+copies only of a blob it claimed. The drain checks the backup hold of R-STOR-024 step 2b under the blob's lock (`BackupBlobHeld` in
+`claim` of [drain.go](../../internal/blob/reconcile/drain.go)), so a running backup never finds the copy it reads gone.
 The scrub (package D) is what verifies a server-side copy: it reads never-verified copies first and stamps `verified_at`, the stamp
 `verifiedSurvivor` reads, so a drain beside such copies waits up to about two hours (the next hourly scrub run, then the drain's next
 walk, Q-STOR-259).

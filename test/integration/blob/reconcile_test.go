@@ -273,6 +273,29 @@ func TestR_STOR_056_TheReconciliation(t *testing.T) {
 			t.Fatalf("once no live replica configures it: %+v", res)
 		}
 	})
+	t.Run("R-STOR-056 R-BAK-007 a drain keeps a copy that a running backup's pin holds, and deletes it once the run ended", func(t *testing.T) {
+		p := newPG(t)
+		a, b := blobtest.New(), blobtest.New()
+		s, cfg := reconStore(t, p, nil, a, b)
+		d := commit(t, s, memData(64, 110))
+		reconcileRun(t, newReconciler(t, p, s, cfg, nil))
+		const run = "0192f0c4-7a1e-7c3b-9d2e-0000000000ab"
+		p.exec(t, "INSERT INTO backup_run (id, operation, state, hold, trigger, target, pod, quader_version, lease_expires_at) VALUES ($1, 'create', 'copying', 'pinned', 'manual', 's3://b/p', 'pod', '0.1.0', now() + interval '1 hour')", run)
+		p.exec(t, "INSERT INTO backup_blob_pin (run_id, sha256, size) VALUES ($1, $2, 64)", run, d.Bytes())
+		p.exec(t, liveReplica, `{"connections":[{"id":"primary","circuit":"closed","drain":true},{"id":"secondary","circuit":"closed","drain":false}]}`)
+		sd, cfgD := reconStore(t, p, func(c *config.Storage) { c.Connections[0].Drain = true }, a, b)
+		clock := &fakeClock{t: time.Now()}
+		r := newReconciler(t, p, sd, cfgD, func(o *reconcile.Options) { o.Now = clock.now })
+		if res := reconcileRun(t, r); res.CopiesDeleted != 0 || len(a.Keys("quader/sha256/")) != 1 {
+			t.Fatalf("while the backup holds the blob: %+v, %d objects on the drained connection", res, len(a.Keys("quader/sha256/")))
+		}
+		p.exec(t, "UPDATE backup_run SET state = 'completed', hold = 'none', finished_at = now() WHERE id = $1", run)
+		clock.add(reconcile.PassInterval + time.Minute)
+		reconcileRun(t, r)
+		if keys := a.Keys("quader/sha256/"); len(keys) != 0 {
+			t.Fatalf("the drained connection still holds %v after the run ended", keys)
+		}
+	})
 	t.Run("R-STOR-056 a run paused after its copy write for longer than the insert bound writes the object again before it records the row", func(t *testing.T) {
 		p := newPG(t)
 		a, b := blobtest.New(), blobtest.New()

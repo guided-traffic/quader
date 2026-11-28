@@ -4149,7 +4149,9 @@ empties a draining one, and replaces damaged copies.
   present copy on a connection with `drain: false` is queued there; a copy on D whose blob has a `present` copy on every connection with
   `drain: false` in the worker's configuration, one of them verified within its `scrub_period`, is deleted: the verified copy is confirmed
   with `HeadObject` (its `stored_size`) right before, then in one transaction the blob is locked as a mark locks it (it must be `live`), the
-  survivors are read again and D's row set `deleting`, then the object is deleted under the hand-over deadline of R-STOR-024, then the row.
+  survivors are read again, the backup hold of R-STOR-024 step 2b is checked (a running backup that holds the blob keeps the copy until
+  it ends, [backup-and-restore.md](backup-and-restore.md) R-BAK-007), and D's row set `deleting`, then the object is deleted under the
+  hand-over deadline of R-STOR-024, then the row.
   A claim that a run left unfinished is taken over after `handover_delay` and finished by the next run
   ([Q-STOR-259](#q-stor-259--the-drain-walks-every-copy-it-has-not-claimed-reads-the-survivors-again-under-the-blobs-lock-finishes-its-own-claims-and-a-draining-connection-is-no-longer-filled)).
   The deletion pause of [ha-and-helm.md](ha-and-helm.md) R-HA-025 stops it. The last copy of a blob is never deleted. When D holds no copy,

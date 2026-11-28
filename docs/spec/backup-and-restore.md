@@ -3137,8 +3137,8 @@ Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object
 
 Context: R-BAK-030 said the run takes "the copies of the snapshot's `blob_copies`". The snapshot ends with the export, while the copy of
 a first backup runs for hours after it; copies change meanwhile: the reconciliation adds them, a read or the scrub marks one `missing`, a
-drain deletes the copy of a draining connection (which takes no backup hold, R-STOR-056). A pin keeps the blob from collection
-(R-BAK-007), not a single copy.
+drain deletes the copy of a draining connection once no backup holds the blob (R-STOR-056). A pin keeps the blob from collection
+(R-BAK-007).
 
 | Option | What it means | For | Against |
 |---|---|---|---|

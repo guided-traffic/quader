@@ -269,6 +269,11 @@ func (rn *run) claim(ctx context.Context, d *blob.Connection, dg blob.Digest) (b
 		if _, _, verified := rn.verifiedSurvivor(copies); !verified {
 			return nil
 		}
+		// A running backup that holds the blob may still read this copy (R-BAK-007): the collector's hold check, under the blob's
+		// lock, keeps it until the run ends, so the backup never records the blob as damaged (R-STOR-056).
+		if held, err := qs.BackupBlobHeld(ctx, dg.Bytes()); err != nil || held {
+			return err
+		}
 		n, err := qs.ReconcileClaimDrainCopy(ctx, q.ReconcileClaimDrainCopyParams{Sha256: dg.Bytes(), ConnectionID: d.ID()})
 		ok = n > 0
 		return err
