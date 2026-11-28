@@ -2092,7 +2092,8 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
      Bastion's offer `accept; …`, and so does a bare handover value, recognised by its start
      `eyJsaW5rIjoi` (the base64url of `{"link":"`, R-BAS-073);
    - Quader token formats (`qdr_pat_`, `qdr_sat_`, `qdr_cit_` followed by the token body,
-     INV-8) become `qdr_<type>_[REDACTED]`;
+     INV-8) become `qdr_<type>_[REDACTED]`; a token's public hint (the prefix and four characters, R-AUTH-022) stays, so
+     `token.rejected` names the token it refused;
    - `Bearer <value>` becomes `Bearer [REDACTED]`;
    - user information in URLs becomes `user:[REDACTED]@`;
    - query parameters on the redaction list are redacted;

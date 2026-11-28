@@ -141,7 +141,8 @@ var productQueryParams = func() map[string]bool {
 // parameters in addition to the fixed patterns.
 func NewScrubber(queryParams []string) *Scrubber {
 	s := &Scrubber{
-		token:  regexp.MustCompile(`qdr_([a-z]{2,8})_[0-9A-Za-z_\-]+`),
+		// More than the four characters of a token's public hint (R-AUTH-022): a hint stays readable, anything longer is redacted.
+		token:  regexp.MustCompile(`qdr_([a-z]{2,8})_[0-9A-Za-z_\-]{5,}`),
 		bearer: regexp.MustCompile(`(?i)\bBearer\s+[^\s",;]+`),
 		basic:  regexp.MustCompile(`(?i)\bBasic\s+[A-Za-z0-9+/=_\-]{8,}`),
 		// The user information of a URL runs from "//" to the last "@" before

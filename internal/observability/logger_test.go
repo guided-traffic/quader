@@ -239,6 +239,15 @@ func TestRedaction(t *testing.T) {
 		}
 	})
 
+	t.Run("R-OPS-013 a token's public hint stays readable, one character more is redacted", func(t *testing.T) {
+		if out := scrub(t, "detail", "rejected qdr_bst_AbCd today"); !strings.Contains(out, "qdr_bst_AbCd today") {
+			t.Errorf("hint redacted: %s", out)
+		}
+		if out := scrub(t, "detail", "rejected qdr_bst_AbCdE today"); strings.Contains(out, "AbCdE") {
+			t.Errorf("five characters of a token kept: %s", out)
+		}
+	})
+
 	t.Run("R-OPS-013 the message text is scrubbed too", func(t *testing.T) {
 		var buf bytes.Buffer
 		NewLogger(testLogCfg(), &buf).Info("got qdr_pat_ABCDEFGHIJKLMNOP")
