@@ -5671,9 +5671,10 @@ itself and names nothing of the main installation in the refusal (R-BAS-099). It
   "publish to". A write on a path that no route serves answers `403` as well, not `404`.
 - **Read routes that take a body** are the format's declaration: the handshake's format table lists them per format as `readWithBody`
   (method and path pattern, below the wire). Today they are npm's `POST …/-/npm/v1/security/advisories/bulk` and the registry root's
-  `POST /v2/_token`. A request that matches an entry is forwarded as today, with its body (at most `bastion.main.max_forwarded_body`, a
-  larger body `413 payload_too_large`) and the caller's credential, and its answer is `pass`; an anonymous `POST /v2/_token` is answered by
-  the Bastion (R-BAS-094).
+  `POST /v2/_token`. A request that matches an entry is forwarded with its body (at most `bastion.main.max_forwarded_body`, a larger body
+  `413 payload_too_large`) and the caller's credential, and its answer is `pass`; an anonymous `POST /v2/_token` is answered by the Bastion
+  (R-BAS-094). The miss limit is asked before a byte of the body is read. A body with `Content-Length` is streamed; a chunked one is held in
+  memory, and a replica holds at most four times `max_forwarded_body` of such bodies together: above that, `503 busy` with `Retry-After`.
 - **The shape** ([Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares)). The format table
   gains `errorShape`, one of five the Bastion renders, and the Bastion uses it for every answer of its own on the format's family (this
   refusal, the limits of R-BAS-096, the table of R-BAS-029), so a client receives a body it parses:
@@ -10164,7 +10165,7 @@ request while anonymous access is off. NuGet pushes with `X-NuGet-ApiKey` and no
 | (c) Credentials first, but a missing credential is not an error for a write | Two rules | — | A malformed `Authorization` on a write is neither counted nor refused |
 
 **Choice:** (b). A body whose length is known is streamed to the real request, at most `max_forwarded_body` (a larger announced length
-answers `413` before the probe). A chunked body is held in memory up to the limit and answers `413` above it (H-448).
+answers `413` before the probe). A chunked body is held in memory up to the limit and answers `413` above it; R-BAS-095 bounds the sum per replica.
 
 **Rationale:** the probe carries no credential, so the credential steps protect nothing before it. The development agent would revisit it
 if a format's write route needed the caller's identity to be refused in its own shape.
@@ -17330,17 +17331,6 @@ that triggered it, and its goroutine holds the token string until the check ends
 `bastion.main.queue_timeout`. The string is in the process's memory only, never in a log, a metric, the cache or Valkey. What makes it
 real: a memory dump of a replica taken in that window, which is the same exposure as the request that is in flight. There is no setting
 that closes it other than the refresh itself; a caller whose answer expires without a refresh waits for the check instead.
-
-### H-448 · A chunked body of a read route that takes a body is held in memory
-
-Stage: R-BAS-014 (the real request after a `204` probe, Q-BAS-81). Subject: the memory of a replica.
-
-Live on every Bastion, for a request to a route the main installation answered `204 read-with-body` (npm's bulk advisory request) whose
-body has no `Content-Length`. The Bastion needs a known length to forward it, so it reads up to `bastion.main.max_forwarded_body` into
-memory before the request is sent, and answers `413` above it. A body whose length is announced is streamed and bounded by that length.
-With `server.max_in_flight` such requests at once a replica holds up to that many times the limit (1024 × 8 MiB by default). What makes it
-real: many clients sending chunked bodies to a read-with-body route, from addresses that pass the per-address limits; lowering
-`max_forwarded_body` or `server.max_in_flight` closes it.
 
 ### H-449 · A range request costs a read of the whole object
 

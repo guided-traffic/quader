@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/guard"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
@@ -119,6 +120,67 @@ func TestR_BAS_095_ARouteThatTakesABodyIsForwardedWithTheCallersCredential(t *te
 	s.e.ServeHTTP(rec, r)
 	if rec.Code != 413 || problemCode(rec) != "payload_too_large" {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+// TestR_BAS_095_ChunkedBodiesAreBoundedAcrossTheReplicasRequests: the chunked bodies a replica holds together are bounded by
+// chunkedBodyShare times max_forwarded_body; a body above that bound answers 503 busy, the bodies within it are forwarded, and
+// their bytes are given back. A miss the guard refuses reads no byte of the body. Data: five bodies of at most 10 bytes.
+func TestR_BAS_095_ChunkedBodiesAreBoundedAcrossTheReplicasRequests(t *testing.T) {
+	s := newSiteHarness(t, options{})
+	inner := s.main.doFn
+	s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		if f.Request.Method == http.MethodPost {
+			return resp(200, marking(iface.ClassPass, iface.ReadFull, "web/npm-all", tokenSubject("full", nil)), http.Header{"Content-Type": {"application/json"}}, `{}`), nil
+		}
+		return inner(f)
+	}
+	s.cfg.Bastion.Main.MaxForwardedBody = 10
+	const path = "https://packages.example.com/api/npm/web/npm-all/-/npm/v1/security/advisories/bulk"
+	post := func(body io.Reader) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, path, io.NopCloser(body))
+		r.ContentLength = -1
+		r.RemoteAddr = "203.0.113.7:1"
+		r.Header.Set("Authorization", bearer(s.full))
+		rec := httptest.NewRecorder()
+		s.e.ServeHTTP(rec, r)
+		return rec
+	}
+	writers := make([]*io.PipeWriter, chunkedBodyShare)
+	codes := make(chan int, chunkedBodyShare)
+	for i := range writers {
+		pr, pw := io.Pipe()
+		writers[i] = pw
+		go func() { codes <- post(pr).Code }()
+		go func() { _, _ = pw.Write([]byte(strings.Repeat("b", 10))) }()
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for s.e.bodyHeld.Load() != chunkedBodyShare*10 {
+		if time.Now().After(deadline) {
+			t.Fatalf("held %d bytes, want %d", s.e.bodyHeld.Load(), chunkedBodyShare*10)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if rec := post(strings.NewReader("x")); rec.Code != http.StatusServiceUnavailable || problemCode(rec) != string(errs.CodeBusy) || rec.Header().Get("Retry-After") == "" {
+		t.Fatalf("a body above the bound: %d %s %v", rec.Code, rec.Body, rec.Header())
+	}
+	for _, pw := range writers {
+		_ = pw.Close()
+	}
+	for range writers {
+		if c := <-codes; c != 200 {
+			t.Fatalf("a body within the bound: %d", c)
+		}
+	}
+	if n := s.e.bodyHeld.Load(); n != 0 {
+		t.Fatalf("%d bytes still held", n)
+	}
+	s.guard.mu.Lock()
+	s.guard.miss = guard.Verdict{Status: 429, Code: iface.CodeRateLimited, RetryAfter: 10 * time.Second, Reason: metrics.RefusedMissLimited}
+	s.guard.mu.Unlock()
+	body := &countingReader{r: strings.NewReader("abc")}
+	if rec := post(body); rec.Code != http.StatusTooManyRequests || body.n != 0 {
+		t.Fatalf("a refused miss: %d, %d bytes read", rec.Code, body.n)
 	}
 }
 

@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
@@ -167,6 +168,10 @@ type engine struct {
 	coolMu           sync.Mutex
 	coolUntil        time.Time
 	noOffer          *lruCache[time.Time]
+
+	// bodyHeld is the bytes of chunked request bodies this replica holds in memory now, at most chunkedBodyShare times
+	// bastion.main.max_forwarded_body (R-BAS-095).
+	bodyHeld atomic.Int64
 
 	mu       sync.Mutex
 	cancel   context.CancelFunc

@@ -780,8 +780,6 @@ marked [derived] are calculated from the defaults, not measured.
   connection to the main installation is not under the egress address policy;
 - [H-447](../spec/bastion.md#h-447--a-background-refresh-keeps-the-token-string-beyond-its-request): a background refresh keeps the
   token string beyond its request;
-- [H-448](../spec/bastion.md#h-448--a-chunked-body-of-a-read-route-that-takes-a-body-is-held-in-memory): a chunked body of a read
-  route that takes a body is held in memory;
 - [H-449](../spec/bastion.md#h-449--a-range-request-costs-a-read-of-the-whole-object): a range request costs a read of the whole
   object;
 - [H-450](../spec/bastion.md#h-450--a-fill-that-does-not-fit-the-spool-is-passed-through-unkept-and-a-request-answered-from-the-spool-fails):
