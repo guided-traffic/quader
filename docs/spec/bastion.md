@@ -17708,16 +17708,14 @@ yet the answer carries `Quader-Bastion-Counted`. A Bastion that keeps the answer
 installation recorded none for. It over-reports and hands no caller anything its own permission does not cover. What makes it real: an
 outage of the object store during a cold fill through a Bastion, and an answer whose `ETag` is a content address, which the Bastion keeps.
 
-### H-1296 · A freshclam run through a Bastion asks the main installation once per database for the .cld it never serves
+### H-1296 · A Bastion asks the main installation for each database's .cld once per negative period and replica
 
 Stage: R-BAS-056, R-BAS-024. Subject: the request load on the main installation, not a confidentiality property.
 
-Live wherever ClamAV installations update through a Bastion. `freshclam` 1.5.5 asks for `<db>.cld` before `<db>.cvd`; `.cld` matches
-none of the format's two routes ([format.go](../../internal/formats/clamav/format.go)), so the dispatcher answers `404` before any
-handler runs and notes no missing item: the marking says `pass`, not `absent`, and the Bastion forwards each of the three requests of every
-run (measured on 2026-11-22, [developer/bastion.md](../developer/bastion.md#the-real-clients-through-a-bastion)). What makes it real: many
-ClamAV installations behind one Bastion, each checking every hour or more often. What closes it: the dispatcher's `404` for a path no
-route matches noted as missing (`bastionmain.NoteMissing`), so a full reader's Bastion keeps the negative entry for `negative_period`.
+Live wherever ClamAV installations update through a Bastion. `freshclam` asks for `<db>.cld` before `<db>.cvd`. The format's route for
+`.cld` answers `404` and the core notes the file missing for every caller (R-CLAMAV-004), so the marking says `absent` and a Bastion
+keeps the answer for `negative_period`: one forward per database, negative period and replica, no longer one per run. What makes the rest
+real: many replicas with a short negative period. Raising `negative_period` lowers it.
 
 ### H-1325 · A change of the cache key loses the download events spooled under the old layout
 

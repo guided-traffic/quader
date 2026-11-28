@@ -79,6 +79,7 @@ func TestR_CLAMAV_004_TheRoutesFreshclamAsks(t *testing.T) {
 	for path, want := range map[string]string{
 		"main.cvd": RouteContainer, "daily.cvd": RouteContainer, "bytecode.cvd": RouteContainer,
 		"daily-28190.cvd.sign": RouteSignature, "main-63.cvd.sign": RouteSignature,
+		"daily.cld": RouteLocal, "main.cld": RouteLocal,
 	} {
 		r, p, err := f.Match(http.MethodGet, path)
 		if err != nil || r.Name != want || p.Get(paramDB) == "" {
@@ -88,7 +89,7 @@ func TestR_CLAMAV_004_TheRoutesFreshclamAsks(t *testing.T) {
 			t.Errorf("%s: kind %v action %v", path, r.Kind, r.Action)
 		}
 	}
-	for _, path := range []string{"daily.cld", "safebrowsing.cvd", "daily-28190.cdiff", "daily/28190/daily.cvd", "daily-028190.cvd.sign", "test.cvd"} {
+	for _, path := range []string{"safebrowsing.cld", "safebrowsing.cvd", "daily-28190.cdiff", "daily/28190/daily.cvd", "daily-028190.cvd.sign", "test.cvd"} {
 		if _, _, err := f.Match(http.MethodGet, path); errs.KindOf(err) != errs.NotFound {
 			t.Errorf("GET %s matched: %v", path, err)
 		}
@@ -242,5 +243,49 @@ func TestR_CLAMAV_002_ACommitWithoutItsMetadataIsRefused(t *testing.T) {
 		if _, err := h.Ingest().Commit(ctx, rq, sp, c); err == nil {
 			t.Errorf("%s was committed", name)
 		}
+	}
+}
+
+// statHost is the kit's host with an item store that records the paths it is asked to stat.
+type statHost struct {
+	*formattest.Host
+	stats *[]string
+}
+
+func (h statHost) Items() formats.ItemStore { return statItems{h.Host.Items(), h.stats} }
+
+type statItems struct {
+	formats.ItemStore
+	stats *[]string
+}
+
+func (s statItems) Stat(ctx context.Context, repo formats.RepoRef, p formats.Path) (formats.Item, bool, error) {
+	*s.stats = append(*s.stats, p.Path)
+	return s.ItemStore.Stat(ctx, repo, p)
+}
+
+// TestR_CLAMAV_004_TheCLDAFreshclamAsksForFirstIsMissingForEveryCaller: <db>.cld answers 404 also while the database has a version
+// in use, and the handler asks the item store for the never-stored path, whose miss the core notes for a Bastion as absent (R-BAS-024,
+// R-BAS-013). Milliseconds, one container of hundreds of bytes.
+func TestR_CLAMAV_004_TheCLDAFreshclamAsksForFirstIsMissingForEveryCaller(t *testing.T) {
+	ctx := context.Background()
+	mem := newMem()
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: mem})
+	if err := commitVersion(ctx, h, "daily", 28190, true); err != nil {
+		t.Fatal(err)
+	}
+	mem.markInUse("daily", 28190)
+	rq, err := h.NewRequest(ctx, http.MethodGet, "daily.cld", nil)
+	if err != nil || rq.Route.Name != RouteLocal {
+		t.Fatalf("%v %v", rq, err)
+	}
+	var stats []string
+	rq.Host = statHost{h, &stats}
+	err = rq.Route.Handler(ctx, rq, httptest.NewRecorder())
+	if errs.KindOf(err) != errs.NotFound {
+		t.Fatalf("daily.cld: %v", err)
+	}
+	if len(stats) != 1 || stats[0] != "daily.cld" {
+		t.Fatalf("stat %v", stats)
 	}
 }

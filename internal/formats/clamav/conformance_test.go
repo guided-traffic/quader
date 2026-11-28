@@ -18,7 +18,7 @@ func conformance() formattest.Fixture {
 	}
 	return formattest.Fixture{
 		Host:    func() formattest.HostOptions { return formattest.HostOptions{Data: newMem()} },
-		Rejects: []string{"daily.cld", "safebrowsing.cvd", "daily-0.cvd.sign", "daily/1/daily.cvd", "../daily.cvd", "daily.cvd%00"},
+		Rejects: []string{"safebrowsing.cld", "safebrowsing.cvd", "daily-0.cvd.sign", "daily/1/daily.cvd", "../daily.cvd", "daily.cvd%00"},
 		Paths: []formattest.PathCase{
 			{Path: "daily/28190/daily.cvd", Want: formats.PathInfo{Kind: formats.Content, Package: "daily", Version: "28190"}},
 			{Path: "main/63/main.cud", Want: formats.PathInfo{Kind: formats.Content, Package: "main", Version: "63"}},
@@ -28,6 +28,7 @@ func conformance() formattest.Fixture {
 			{Path: "daily/28190/", Want: formats.PathInfo{Kind: formats.PathComputed, Package: "daily", Version: "28190"}},
 			{Path: "", Want: formats.PathInfo{Kind: formats.PathComputed}},
 			{Path: "daily.cvd", Want: formats.PathInfo{Kind: formats.PathMetadata}},
+			{Path: "daily.cld", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: "elsewhere.txt", Want: formats.PathInfo{Kind: formats.Content}},
 		},
 		// The routes address the version in use, which no path names: they serve a stored item of the layout and are no stored path.
@@ -44,6 +45,7 @@ func conformance() formattest.Fixture {
 			{Name: "a container without a set in use", Path: "main.cvd", Status: http.StatusNotFound},
 			{Name: "the detached signature of a stored version", Path: "daily-28190.cvd.sign", Seed: seedInUse("daily", true, 28190)},
 			{Name: "the detached signature of a version not stored", Path: "daily-1.cvd.sign", Status: http.StatusNotFound},
+			{Name: "the uncompressed database freshclam asks for first", Path: "daily.cld", Seed: seedInUse("daily", true, 28190), Status: http.StatusNotFound},
 		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a container and its signature (OnCommit)", Package: "daily", Do: do(func(h *formattest.Host) error {
@@ -64,6 +66,7 @@ func conformance() formattest.Fixture {
 			},
 		},
 		NoRevision: map[string]string{},
+		NoContent:  map[string]string{RouteLocal: "the .cld route answers 404 for every caller: the repository stores signed containers only (R-CLAMAV-004)"},
 		View: &formattest.ViewFixture{
 			Versions: []string{"9", "28189", "28190"}, Package: "daily",
 			NoPrereleases: "a definitions database's version is the number of its build (api-and-ui.md Q-API-434)",

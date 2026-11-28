@@ -834,8 +834,8 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-1290](../spec/bastion.md#h-1290--a-miss-passed-through-during-an-outage-of-the-object-store-is-marked-as-counted): a miss passed
   through during an outage of the object store is marked as counted (live while the object store is unavailable: the Bastion reports
   counted entries);
-- [H-1296](../spec/bastion.md#h-1296--a-freshclam-run-through-a-bastion-asks-the-main-installation-once-per-database-for-the-cld-it-never-serves):
-  a freshclam run through a Bastion asks the main installation once per database for the `.cld` it never serves (live, a load and not a
+- [H-1296](../spec/bastion.md#h-1296--a-bastion-asks-the-main-installation-for-each-databases-cld-once-per-negative-period-and-replica):
+  a Bastion asks the main installation for each database's `.cld` once per negative period and replica (live, a load and not a
   confidentiality matter);
 - [H-1325](../spec/bastion.md#h-1325--a-change-of-the-cache-key-loses-the-download-events-spooled-under-the-old-layout): a change of the
   cache key loses the download events spooled under the old layout (live only for a key change during an outage of the main installation);

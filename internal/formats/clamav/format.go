@@ -36,6 +36,7 @@ const ClientFreshclam = "freshclam"
 const (
 	RouteContainer = "clamav.container.get"
 	RouteSignature = "clamav.signature.get"
+	RouteLocal     = "clamav.local.get"
 )
 
 // The route parameters.
@@ -85,11 +86,13 @@ func (dbNames) Normalize(name string) (string, bool) { return name, cvd.IsDB(nam
 
 var (
 	containerRoute = regexp.MustCompile(`^(main|daily|bytecode)\.cvd$`)
+	localRoute     = regexp.MustCompile(`^(main|daily|bytecode)\.cld$`)
 	signatureRoute = regexp.MustCompile(`^(main|daily|bytecode)-([1-9][0-9]{0,9})\.cvd\.sign$`)
 )
 
-// Routes are the two requests a stock freshclam with PrivateMirror makes (R-CLAMAV-004), both of the kind Metadata
-// (Q-CLAMAV-2): the bytes under <db>.cvd change with every new version in use. A HEAD reaches the GET route.
+// Routes are the requests a stock freshclam with PrivateMirror makes (R-CLAMAV-004), all of the kind Metadata (Q-CLAMAV-2): the bytes
+// under <db>.cvd change with every new version in use. A HEAD reaches the GET route. <db>.cld, which freshclam asks for first, is a
+// route that answers 404, so that a Bastion learns it is absent (bastion.md R-BAS-024).
 func (f Format) Routes() []formats.Route {
 	return []formats.Route{
 		{
@@ -114,10 +117,21 @@ func (f Format) Routes() []formats.Route {
 				return formats.Params{paramDB: m[1], paramVersion: m[2]}, true
 			},
 		},
+		{
+			Name: RouteLocal, Method: http.MethodGet, Template: "/{db}.cld", Examples: []string{"daily.cld", "main.cld", "bytecode.cld"},
+			Action: formats.ActionRead, Kind: formats.Metadata, PackageParam: paramDB, Handler: f.local,
+			Match: func(p string) (formats.Params, bool) {
+				m := localRoute.FindStringSubmatch(p)
+				if m == nil {
+					return nil, false
+				}
+				return formats.Params{paramDB: m[1]}, true
+			},
+		},
 	}
 }
 
-// Match resolves a request to one of the two routes; daily.cld, safebrowsing.cvd and every other path match none.
+// Match resolves a request to one of the routes; safebrowsing.cvd and every other path match none.
 func (f Format) Match(method, escapedPath string) (*formats.Route, formats.Params, error) {
 	return formats.MatchRoutes(f.Routes(), method, escapedPath)
 }
@@ -186,7 +200,7 @@ func (Format) Classify(p formats.Path) formats.PathInfo {
 		return formats.PathInfo{Kind: formats.PathComputed, Package: seg[0]}
 	case p.Folder && len(seg) == 2 && cvd.IsDB(seg[0]) && positive(seg[1]):
 		return formats.PathInfo{Kind: formats.PathComputed, Package: seg[0], Version: seg[1]}
-	case !p.Folder && len(seg) == 1 && (containerRoute.MatchString(seg[0]) || signatureRoute.MatchString(seg[0])):
+	case !p.Folder && len(seg) == 1 && (containerRoute.MatchString(seg[0]) || signatureRoute.MatchString(seg[0]) || localRoute.MatchString(seg[0])):
 		return formats.PathInfo{Kind: formats.PathMetadata}
 	}
 	return formats.PathInfo{Kind: formats.Content}

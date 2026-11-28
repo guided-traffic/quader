@@ -40,8 +40,8 @@ product declares and the malware scanning's database task writes in process. The
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/clamav/format.go) | The descriptor, the two routes (`clamav.container.get`, `clamav.signature.get`, both `Metadata`, Q-CLAMAV-2), `Match`, the layout (`ParsePath`, `ContainerPath`, `SignaturePath`), `Classify`, `VersionPath`, the paths-only exposure adapter |
-| [handlers.go](../../internal/formats/clamav/handlers.go) | The handlers of the two routes; `WriteError` and `Rendered`, the table of R-CLAMAV-005 |
+| [format.go](../../internal/formats/clamav/format.go) | The descriptor, the three routes (`clamav.container.get`, `clamav.signature.get`, `clamav.local.get`, all `Metadata`, Q-CLAMAV-2), `Match`, the layout (`ParsePath`, `ContainerPath`, `SignaturePath`), `Classify`, `VersionPath`, the paths-only exposure adapter |
+| [handlers.go](../../internal/formats/clamav/handlers.go) | The handlers of the three routes (`.cld` answers `404` after a stat the core notes as missing); `WriteError` and `Rendered`, the table of R-CLAMAV-005 |
 | [hooks.go](../../internal/formats/clamav/hooks.go) | `OnCommit`, `OnItemsRemoved` |
 | [port.go](../../internal/formats/clamav/port.go) | `Store`, the data port the format declares |
 | [signatures.go](../../internal/formats/clamav/signatures.go) | `Signatures`: none, with the reason that a container's signature is ClamAV's file format, checked by the import ([Q-SIG-96](../spec/signatures.md#q-sig-96--the-clamav-definitions-declare-no-signature-their-containers-signature-is-the-imports)) |

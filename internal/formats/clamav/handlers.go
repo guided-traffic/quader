@@ -29,6 +29,17 @@ func (Format) container(ctx context.Context, rq *formats.Request, w http.Respons
 	return serveStored(ctx, rq, w, db, served.Version, ContainerPath(db, served.Version, served.File))
 }
 
+// local answers <db>.cld, the uncompressed database a freshclam keeps locally and asks a mirror for first, with 404 (R-CLAMAV-004).
+// The layout stores no file at the root, so the stat of <db>.cld finds none, and the core notes it missing for every caller: a Bastion
+// keeps the answer as absent for its negative period instead of forwarding every run's request (bastion.md R-BAS-024).
+func (Format) local(ctx context.Context, rq *formats.Request, _ http.ResponseWriter) error {
+	db := rq.Params.Get(paramDB)
+	if _, _, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: db + ".cld"}); err != nil {
+		return err
+	}
+	return notFound("This repository serves " + db + ".cvd, never a .cld.")
+}
+
 // signature serves <db>-<version>.cvd.sign while it is stored; a version not stored answers 404, which freshclam takes as no error.
 func (Format) signature(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	db := rq.Params.Get(paramDB)

@@ -173,9 +173,9 @@ The routes, all `GET` and `HEAD`, the action `read`, the kind `Metadata` ([Q-CLA
 |---|---|---|
 | `container` | `{db}.cvd`, `{db}` one of `main`, `daily`, `bytecode` | the item `<db>/<v>/<db>.cvd` of the version `<v>` of `{db}` in use; `404` while the set in use holds no `.cvd` of it (none yet, or a `.cud` of an installation's repository) |
 | `signature` | `{db}-{version}.cvd.sign` | the item `<db>/<version>/<db>-<version>.cvd.sign` while it is stored; `404` otherwise |
+| `local` | `{db}.cld` | nothing: `404` for every caller, noted as missing, so a Bastion keeps it as `absent` ([bastion.md](../bastion.md) R-BAS-024); the client then asks for `.cvd`, as of the publisher's own network, which serves no `.cld` either |
 
-- `{db}.cld`, any other database name and any other path match no route and answer `404`; a client then asks for `.cvd`, as it does of the
-  publisher's own network, which serves no `.cld` either.
+- Any other database name and any other path match no route and answer `404`.
 - **The version in use, not the newest stored** ([Q-MAL-99](../malware-scanning.md#q-mal-99--the-endpoint-serves-the-set-in-use)): the
   endpoint serves what Quader's own scanners load. A version a scanner's `clamd` refused is put back (R-MAL-010) and is not served.
 - **Range and conditions** are every stored file's (`edge.ServeItem`, [storage.md](../storage.md) R-STOR-012): `Range: bytes=0-511` answers
@@ -200,8 +200,8 @@ The routes, all `GET` and `HEAD`, the action `read`, the kind `Metadata` ([Q-CLA
   are `503`, never `429` (the format's `catalog.Facts.Bastion`). The client certificates of R-CLAMAV-010 do not reach a Bastion
   ([Q-BAS-176](../bastion.md#q-bas-176--the-clamav-definitions-through-a-bastion-anonymous-and-tokens-no-client-certificate)).
 
-Acceptance criteria: unit (the kit's checks 1, 2, 3, 7, 12 and 13, milliseconds): the two routes and their examples, `daily.cld` and
-`safebrowsing.cvd` unmatched, every content case the same for three callers; integration (area `malware`, about 3 s, a set of test
+Acceptance criteria: unit (the kit's checks 1, 2, 3, 7, 12 and 13, milliseconds): the three routes and their examples, `safebrowsing.cvd` unmatched, `daily.cld` `404` after a
+stat of its path, every content case the same for three callers; integration (area `malware`, about 3 s, a set of test
 containers of a few hundred bytes): the requests of `freshclam` 1.5.5 replayed in its order by Go's client (R-CLAMAV-009).
 
 ### R-CLAMAV-005 · Answers a `freshclam` can live with: never `403` and never `429`
