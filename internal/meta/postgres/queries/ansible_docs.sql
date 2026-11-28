@@ -243,3 +243,15 @@ SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.sho
          LIMIT sqlc.arg(max_rows)::int) pg
   LEFT JOIN ansible_collection_deprecations d ON d.repo_id = pg.repo_id AND d.name = pg.name
  ORDER BY pg.tier, pg.content_name, pg.name, pg.repo_id, pg.content_type;
+
+-- name: AnsibleViewReadme :many
+-- The README a publish's generation stored for a generic version (R-ANS-033, the file README.md of format markdown), for the package
+-- screens (R-ANS-026): none when the documentation is an upstream's, when the generator did not take the README the manifest names
+-- (a warning on readme_path: too large, not UTF-8, not Markdown), or when there are no rows; the caller then streams the archive.
+SELECT f.body
+  FROM package_versions pv
+  JOIN packages pk ON pk.id = pv.package_id
+  JOIN ansible_version_docs vd ON vd.repo_id = pk.repo_id AND vd.name = pk.name AND vd.version = pv.version
+  JOIN ansible_doc_files f ON f.repo_id = vd.repo_id AND f.name = vd.name AND f.version = vd.version AND f.file_name = 'README.md'
+ WHERE pv.id = sqlc.arg(version_id)::bigint AND vd.source = 'generated' AND f.format = 'markdown'
+   AND NOT vd.warnings @> jsonb_build_array(jsonb_build_object('path', sqlc.arg(readme_path)::text));

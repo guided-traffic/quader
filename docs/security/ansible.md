@@ -126,5 +126,5 @@ audit event `package.metadata_changed`; the collection document carries the flag
 - [H-845](../spec/formats/ansible.md#h-845--galaxy-namespaces-are-not-entities-of-quader) - Galaxy namespaces are not entities of Quader.
 - [H-851](../spec/formats/ansible.md#h-851--a-collection-archive-beyond-the-cores-reader-bounds-is-refused) - an archive beyond the core's reader bounds is refused.
 - [H-852](../spec/formats/ansible.md#h-852--the-restore-of-a-version-from-the-trash-is-not-served) - the restore of a version from the trash is not served.
-- [H-853](../spec/formats/ansible.md#h-853--the-readme-of-a-version-is-read-by-streaming-the-archive-up-to-it) - the README of a version is read by streaming the archive up to it.
+- [H-853](../spec/formats/ansible.md#h-853--a-version-without-a-stored-readme-row-is-read-by-streaming-the-archive) - a version without a stored README row is read by streaming the archive.
 - [H-854](../spec/formats/ansible.md#h-854--a-caller-whose-grants-hide-versions-makes-the-list-read-all-versions-of-the-collection) - a caller whose grants hide versions makes the list read all versions of the collection.

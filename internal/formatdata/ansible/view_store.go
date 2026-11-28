@@ -84,16 +84,23 @@ func (s viewStore) ViewDetails(ctx context.Context, ids []int64, readme bool) ([
 	return out, nil
 }
 
-// readme reads the README of an archive by streaming it up to the member (a gzip stream has no offsets); an archive without one, a blob
-// that cannot be read and a README that is not text give none.
+// readme reads the README of a version: the row a publish's generation stored (README.md, the file the manifest names), else by streaming
+// the archive up to the member (a gzip stream has no offsets). Both give the same text: the first maxReadme bytes, invalid UTF-8
+// replaced. An archive without one, a blob that cannot be read and a README that is not text give none.
 func (s viewStore) readme(ctx context.Context, d rows.ViewDetail) (text, file string) {
-	if s.o.Blobs == nil {
-		return "", ""
-	}
 	var info struct {
 		Readme string `json:"readme"`
 	}
 	if json.Unmarshal(d.CollectionInfo, &info) != nil || info.Readme == "" || len(info.Readme) > 512 {
+		return "", ""
+	}
+	if body, ok := s.storedReadme(ctx, d.VersionID, strings.TrimPrefix(info.Readme, "./")); ok {
+		if len(body) > maxReadme {
+			body = body[:maxReadme]
+		}
+		return strings.ToValidUTF8(body, "�"), info.Readme
+	}
+	if s.o.Blobs == nil {
 		return "", ""
 	}
 	body, err := s.o.Blobs.Open(ctx, d.SHA256, d.Size)
@@ -108,6 +115,18 @@ func (s viewStore) readme(ctx context.Context, d rows.ViewDetail) (text, file st
 		return "", ""
 	}
 	return strings.ToValidUTF8(string(data), "�"), info.Readme
+}
+
+// storedReadme reads the README row of the version's generated documentation; ok is false when there is none to use.
+func (s viewStore) storedReadme(ctx context.Context, versionID int64, readmePath string) (body string, ok bool) {
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		bodies, err := qs.AnsibleViewReadme(ctx, q.AnsibleViewReadmeParams{VersionID: versionID, ReadmePath: readmePath})
+		if err == nil && len(bodies) > 0 {
+			body, ok = bodies[0], true
+		}
+		return err
+	})
+	return body, ok && err == nil
 }
 
 // ViewFind returns at most limit generic versions that match the full-text query or the keyword, with their rank: the versions of

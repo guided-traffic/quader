@@ -1685,7 +1685,7 @@ Priority: **P1** · Covers: quader-only
 - A version a remote cached stores the file name of its tarball's first top-level README that is not empty (R-NPM-050) and no text. Its
   README is read from the stored tarball when a screen asks for it: the file at that install path, found by streaming the tarball up to
   it with the bounded reader of every archive a screen reads (R-ARCH-028; 20 seconds), cut at 64 KiB without a broken character. It is
-  the rule of NuGet's README out of the `.nupkg` (Q-NUGET-48) and Ansible's out of the collection archive (formats/ansible.md H-853):
+  the rule of NuGet's README out of the `.nupkg` (Q-NUGET-48) and of an Ansible version without a stored README row (formats/ansible.md H-853):
   the text is not stored, and a version cached before this rule gets its README as soon as its row names the file.
 - `hasReadme` is true when a published version's text is stored or a cached version's file name is (R-API-029); a tarball that cannot be
   read at the time of the request answers the README's `404`, the answer of a version without one.
@@ -5539,5 +5539,5 @@ busy with index builds.
 ### H-2092 · The README of a cached version is read by inflating its tarball up to the file, per request
 
 Component: the package screens (R-NPM-051). Subject: a tarball whose README comes late in a large archive. Each README request of a
-cached version streams the stored tarball up to the file, within the bounds of R-ARCH-028 and 20 seconds, as Ansible Galaxy's README
+cached version streams the stored tarball up to the file, within the bounds of R-ARCH-028 and 20 seconds, as an Ansible Galaxy version without a stored README row
 does (formats/ansible.md H-853). Live for every remote npm package page; the cost is the size of what precedes the README in the archive.

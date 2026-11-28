@@ -1091,3 +1091,41 @@ func (q *Queries) AnsibleReindexRepository(ctx context.Context, repoID int64) ([
 	}
 	return items, nil
 }
+
+const ansibleViewReadme = `-- name: AnsibleViewReadme :many
+SELECT f.body
+  FROM package_versions pv
+  JOIN packages pk ON pk.id = pv.package_id
+  JOIN ansible_version_docs vd ON vd.repo_id = pk.repo_id AND vd.name = pk.name AND vd.version = pv.version
+  JOIN ansible_doc_files f ON f.repo_id = vd.repo_id AND f.name = vd.name AND f.version = vd.version AND f.file_name = 'README.md'
+ WHERE pv.id = $1::bigint AND vd.source = 'generated' AND f.format = 'markdown'
+   AND NOT vd.warnings @> jsonb_build_array(jsonb_build_object('path', $2::text))
+`
+
+type AnsibleViewReadmeParams struct {
+	VersionID  int64
+	ReadmePath string
+}
+
+// The README a publish's generation stored for a generic version (R-ANS-033, the file README.md of format markdown), for the package
+// screens (R-ANS-026): none when the documentation is an upstream's, when the generator did not take the README the manifest names
+// (a warning on readme_path: too large, not UTF-8, not Markdown), or when there are no rows; the caller then streams the archive.
+func (q *Queries) AnsibleViewReadme(ctx context.Context, arg AnsibleViewReadmeParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, ansibleViewReadme, arg.VersionID, arg.ReadmePath)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var body string
+		if err := rows.Scan(&body); err != nil {
+			return nil, err
+		}
+		items = append(items, body)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

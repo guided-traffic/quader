@@ -479,8 +479,10 @@ for gzip-compressed tar archives (`formattest.InspectTarGz`) is the crafted-inpu
   more than 1,000 nodes, that is not a mapping or whose `requires_ansible` is not a plain string is ignored for this field (the version
   then has `requires_ansible` empty) and the task carries a warning message.
 - **What is stored** in the version row (R-ANS-011): the manifest's `collection_info` without `readme` text beyond 64 KiB, the
-  dependencies, `requires_ansible`, the SHA-256, size and file count. The README text of the archive (`readme` names its path) is read
-  on demand by the package screens by streaming the archive up to that member, which a gzip stream needs (R-ANS-026, H-853).
+  dependencies, `requires_ansible`, the SHA-256, size and file count. The package screens read the README (`readme` names its path)
+  from the row `README.md` the generation stored (R-ANS-033); without a usable row (no generated rows, a README the generator did not
+  take) they stream the archive up to that member, which a gzip stream needs (R-ANS-026, [H-853](#h-853--a-version-without-a-stored-readme-row-is-read-by-streaming-the-archive)). Both give the first
+  64 KiB, an invalid character replaced.
 - `Inspection.Package` is `<ns>.<name>`, `Inspection.Version` the version, `Properties` below the prefix `ansible.` (R-ANS-011).
 
 Acceptance criteria:
@@ -4488,11 +4490,12 @@ The item store's trash can and its restore do not exist yet (R-STOR-022); the fo
 reason "trash" is tombstoned and its row is dropped like a deletion, and nothing brings it back until the restore and its hook are built.
 Dormant today; real when the trash can is built.
 
-### H-853 · The README of a version is read by streaming the archive up to it
+### H-853 · A version without a stored README row is read by streaming the archive
 
-An archive is a gzip stream, which has no offsets: the README of a version for a screen is found by inflating the archive up to that
-member, within the bounds of R-ANS-031 and 20 seconds. A collection whose README comes late in a large archive costs a screen that much
-inflation, per request, and the member is cut at 64 KiB. Live for every screen that shows a README; the cost is the size of what precedes it.
+A screen reads the README from the generated row `README.md`. A version without one (documentation not generated, a README that is
+reStructuredText, larger than 512 KiB or not UTF-8, an upstream's documentation of a remote) streams its gzip archive, which has no
+offsets, up to the member, within R-ANS-031's bounds and 20 seconds, per request. Live for those versions; the cost is the size of what
+precedes the README. Where the manifest names a README the archive lacks, a root `README.md` the generator took is shown.
 
 ### H-854 · A caller whose grants hide versions makes the list read all versions of the collection
 

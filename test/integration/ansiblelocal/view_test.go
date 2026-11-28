@@ -64,4 +64,15 @@ func TestR_ANS_026_ThePackageScreensShowACollection(t *testing.T) {
 	if readme.Status != 200 || !strings.Contains(string(readme.Body), "Tools for the tests") {
 		t.Errorf("README: %d %s", readme.Status, readme.Body)
 	}
+
+	// R-ANS-026: the README comes from the row the publish's generation stored, not from the archive: a changed row is what the screen
+	// shows; a version without the row streams its archive as before.
+	e.st.Exec(`UPDATE ansible_doc_files SET body = '# From the row' WHERE name = 'acme.tools' AND version = '1.10.0' AND file_name = 'README.md'`)
+	if r := e.st.Do(e.r, "GET", "/api/v1/packages/"+id+"/versions/1.10.0/readme", e.tokC, nil); r.Status != 200 || !strings.Contains(string(r.Body), "From the row") {
+		t.Errorf("README from the row: %d %s", r.Status, r.Body)
+	}
+	e.st.Exec(`DELETE FROM ansible_doc_files WHERE name = 'acme.tools' AND version = '1.2.0' AND file_name = 'README.md'`)
+	if r := e.st.Do(e.r, "GET", "/api/v1/packages/"+id+"/versions/1.2.0/readme", e.tokC, nil); r.Status != 200 || !strings.Contains(string(r.Body), "Tools for the tests") {
+		t.Errorf("README from the archive: %d %s", r.Status, r.Body)
+	}
 }
