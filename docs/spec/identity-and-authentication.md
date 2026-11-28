@@ -6772,7 +6772,8 @@ authorization declarations). Code: unchanged.
 
 ### H-15 · Consent phishing of command-line browser login
 
-npm's web login (R-AUTH-034) shows no code that ties the browser to the terminal. Someone who
+Dormant: neither npm's web login (R-AUTH-034) nor the device flow (R-AUTH-036) is built; npm's `/-/v1/login` is a deferred endpoint
+(R-NPM-043). Live once either is. npm's web login shows no code that ties the browser to the terminal. Someone who
 starts a login and sends the `loginUrl` to a victim receives the victim's PAT if the victim
 approves. The approval page shows the requesting address and user agent and warns when the
 address differs, and R-AUTH-036's device flow requires a typed user code. Both reduce the risk

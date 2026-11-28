@@ -217,8 +217,8 @@ afterwards take it until an administrator lowers it again. Nothing that existed 
 Component: the restricted levels of R-AUTHZ-037 (rule 2, Q-AUTHZ-285). Subject: projects and repositories that had a level when an
 administrator restricted it. Live on every restriction: a repository an Owner made `public` before `public` was restricted stays
 `public`, and its Owner may keep it so; only a new choice is refused. `GET /api/v1/settings/visibility` lists what is `public`
-(`publicObjects`, the first 100 of each kind), so an administrator finds what is open to the internet; for `internal` there is no such
-list. What closes it: the administrator lowers the projects or the repositories (a project's lowering cascades, R-AUTHZ-033 rule 3).
+(`publicObjects`, the first 100 of each kind), and `GET /api/v1/repositories?visibility=internal` the repositories at `internal`; the
+projects list has no filter by level, so an `internal` project is found only by reading each. What closes it: the administrator lowers the projects or the repositories (a project's lowering cascades, R-AUTHZ-033 rule 3).
 What makes it real: content opened by an Owner before the restriction that the administrator meant to close with it.
 
 ### H-1002 · The restricted levels are not journaled

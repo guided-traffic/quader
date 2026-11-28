@@ -7703,9 +7703,10 @@ before they take effect.
 
 ### H-23 · Allowed downloads are not attributable by default
 
-With the default `authz.audit.reads: denied`, a principal that reads within its rights leaves only
-metrics and possibly log lines, no audit event. Exfiltration by an authorized reader cannot be
-reconstructed from the audit store unless `reads: all` was set beforehand.
+With the default `authz.audit.reads: denied`, a principal that reads within its rights leaves no audit event. The usage store
+records, in every mode of the limits, each reader's requests and bytes per repository, per five minutes for 25 hours and per hour
+for 30 days ([usage-and-limits.md](usage-and-limits.md) R-LIM-027, R-LIM-028); which artifacts were read, and any reading older than
+30 days, cannot be reconstructed unless `reads: all` was set beforehand.
 
 ### H-392 · A project administrator can enumerate user and group names
 

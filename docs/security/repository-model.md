@@ -224,13 +224,16 @@ a caller who may not fill a remote member is offered. The engine decides the pop
 `TestR_AUTHZ_008_ACallerWhoMayNotFillSeesOnlyTheCachedVersionsOfARemoteMember`), and so does NuGet: a restricted part contributes only
 its cached versions ([nuget/merge/merge.go](../../internal/formats/nuget/merge/merge.go), `Do`;
 `TestR_AUTHZ_008_ARestrictedMemberListsOnlyWhatItHasCached`, `TestR_NUGET_017_AMemberTheCallerMayNotFillListsItsCachedVersionsOnly`,
-`TestR_AUTHZ_008_ARestrictedRemoteMemberContributesTheCachedVersionsOfTheStoredPages`). What stays open is the next format: check 5 of the
+`TestR_AUTHZ_008_ARestrictedRemoteMemberContributesTheCachedVersionsOfTheStoredPages`), and so does Ansible's
+([ansible/virtual_remote.go](../../internal/formats/ansible/virtual_remote.go)). OCI's and Debian's merges do not read the flag
+([oci/virtual.go](../../internal/formats/oci/virtual.go), [deb/class_virtual.go](../../internal/formats/deb/class_virtual.go)). Check 5 of the
 conformance kit ([formattest/checks.go](../../internal/formats/formattest/checks.go), `merge`) does not cover `Restricted`, so a merge
 that ignores the flag passes the kit, lists versions of an upstream that the caller
 cannot download (a read-only caller of a frozen mirror then sees 404 for a version the document announced) and, for a caller on an endpoint
 with `cache_fill: false`, reveals what the mirror's upstream publishes. Nothing is stolen and nothing is stored, but R-EP-018 ("every version
-a filtered document lists is downloadable") is broken. Dormant for npm and NuGet; live with the next format that gets a virtual class, unless
-its tests pin the two callers of Q-REPO-113 in both orders as npm's and NuGet's do.
+a filtered document lists is downloadable") is broken. Dormant for npm, NuGet and Ansible. Live for an OCI virtual repository with a remote
+member a caller may not fill, unless the member's tags list given to such a caller holds only cached tags (not verified); Debian's merged
+index is built by a job for every caller, so a filter per caller is a design question there.
 
 ### H-329 · A format that reads a member without `rq.Member` skips the per-member read check
 

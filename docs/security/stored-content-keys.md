@@ -175,8 +175,8 @@ destruction they are readable only to the holders of
 [H-1372](#h-1372--postgresql-keeps-the-sealed-value-after-the-destruction) and
 [H-1374](#h-1374--a-data-key-handed-to-a-bastion-outlives-its-storage-key). The objects, and what a lister learns of them (their count, sizes
 and times, [H-1312](stored-content-visibility.md#h-1312--the-stored-size-gives-away-the-exact-plaintext-size)), stay at the provider until
-the operator empties the bucket. Dormant until package 3 accepts `encrypted: true`; then live for every retired encrypted connection whose bucket
-still holds objects, until its keys are destroyed with `quader admin storage keys destroy`.
+the operator empties the bucket. Live for every retired encrypted connection whose bucket still holds objects, until its keys are destroyed
+with `quader admin storage keys destroy`.
 
 ### H-1309 · A replica's memory holds the storage keys for its life, and Go cannot erase a key
 
@@ -296,4 +296,4 @@ entry forged with the identifiers of a retired connection destroys its keys at t
 them the recovery of its leftovers through an export and the offline tool (R-STOR-089). What makes it real: a retired encrypted connection
 whose keys the operator keeps on purpose (to read the provider's leftovers once more), a holder of a runtime credential who writes such an
 entry, and a restore of a backup or a point-in-time restore after it. Nothing Quader serves is lost, since a retired connection holds no
-copy. Dormant while no connection is encrypted; live once a retired encrypted connection's keys are kept on purpose.
+copy. Live wherever a retired encrypted connection's keys are kept on purpose.

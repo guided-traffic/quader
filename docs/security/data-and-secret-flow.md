@@ -427,9 +427,8 @@ match. Subject: the log storage of the platform, which keeps what standard outpu
 Stage: the repository's upstream client, built at the first request after a start or after a change of the repository
 ([upstream/clients.go](../../internal/proxy/upstream/clients.go), `buildSaved`).
 
-Live: the specification says such a secret is reported at start-up ([R-REPO-033](../spec/repositories-and-proxy.md)). A replica does not
-read every repository at start-up; it logs the failure when the client is built and fails that repository's requests with
-`502 upstream_secret_unavailable`. Subject: a repository whose reference file is missing on one replica, or whose sealed value was
+Live, by design: a replica does not read every repository at start-up ([R-REPO-033](../spec/repositories-and-proxy.md)); it logs the
+failure when the client is built and fails that repository's requests with `502 upstream_secret_unavailable`. Subject: a repository whose reference file is missing on one replica, or whose sealed value was
 sealed under a key that replica's ring lacks, until a request or an upstream test reaches it. Other repositories are unaffected and
 readiness does not depend on it.
 
