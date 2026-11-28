@@ -29,6 +29,8 @@
 //    views are what a second application composes without a session (views-rule.mjs).
 //  - R-UI-250: no time is formatted beside the one formatter: no DatePipe, | date, formatDate, Intl.DateTimeFormat or
 //    toLocale(Date|Time)String outside src/app/shared/time-format.ts (time-format-rule.mjs).
+//  - R-UI-171: a marked value before a full stop, a comma, a colon, a semicolon or a closing parenthesis stands with its mark in
+//    <span class="with-stop">, in a template and in a German target (with-stop-rule.mjs).
 //  - a test's name carries a requirement ID, never a decision's number: no `describe`, `it` or `test` title of a spec, a journey or
 //    a script's test names a `Q-…` or an `ADR-…` (test-names-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -49,6 +51,7 @@ import { clearedBeforeAnswer, handMadeFailures } from './read-failure-rule.mjs';
 import { busyFindings } from './busy-rule.mjs';
 import { viewFindings } from './views-rule.mjs';
 import { directTimeFormatting } from './time-format-rule.mjs';
+import { unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
@@ -222,6 +225,20 @@ for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('
     failed = true;
     console.error(`R-UI-250: ${rel}:${line}: ${what} formats a time beside the formatter; use the pipe time (shared/time-pipe.ts) or formatTime (shared/time-format.ts): ${text}`);
   }
+}
+
+// A value's mark never begins a line (R-UI-171, Q-UI-1615). The fakes of src/app/api/testing/ hold a server's HTML, no template.
+for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('.spec.ts'))) {
+  const rel = relative(root, file).split(sep).join('/');
+  if (rel.startsWith('src/app/api/testing/')) continue;
+  for (const { line, text } of unwrappedStops(readFileSync(file, 'utf8'))) {
+    failed = true;
+    console.error(`R-UI-171: ${rel}:${line}: a marked value before a mark outside <span class="with-stop">: ${text}`);
+  }
+}
+for (const id of unwrappedStopsInTargets(readFileSync(join(root, 'src/locale/messages.de.xlf'), 'utf8'))) {
+  failed = true;
+  console.error(`R-UI-171: src/locale/messages.de.xlf: unit ${id} puts a mark after a marked value outside <span class="with-stop">`);
 }
 
 // The views read through the abstract reads and act nowhere: a second application composes them without a session (R-UI-223).

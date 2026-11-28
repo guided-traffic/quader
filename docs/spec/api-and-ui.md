@@ -8674,6 +8674,8 @@ Acceptance criteria:
   long name pass.
 - `make web-i18n-check` fails on a German text with a word of more than 20 letters without a soft hyphen (`longWords` of
   [i18n-check.mjs](../../web/scripts/i18n-check.mjs), tested by `lint-rules.test.mjs`).
+- The web lint refuses a `code` before a full stop, a comma, a colon, a semicolon or a closing parenthesis outside
+  `<span class="with-stop">`, in a template and in a German target (`with-stop-rule.mjs`, tested by `lint-rules.test.mjs`).
 
 ### R-UI-172 · A row reads along one line, and its actions are built like its neighbours'
 Priority: **MVP** · Covers: quader-only
@@ -29204,10 +29206,10 @@ Q-UI-1213 is its own box (`inline-block`), and a line may break after any such b
 | (c) A word joiner (U+2060) before the mark | Text only | — | A browser breaks around an inline box whatever the characters beside it |
 
 **Choice:** (a), on the set-up page's two sentences that end with `QUADER_TOKEN` (`setup.cred.line-env`, `setup.token.read-ci`); since
-batch I at every other place where a marked value stands before a mark, in English or only in German
-([H-2438](#h-2438--a-marked-value-before-a-punctuation-mark-can-leave-the-mark-at-the-start-of-a-line), closed). A unit whose German
-sentence alone puts a mark after the value wraps the value in the template without one, so that the German target can wrap it with its
-mark: a translation may use only the placeholders of its source.
+batch I at every other place where a marked value stands before a mark, in English or only in German; since 2026-11-28 the web lint
+holds it (`with-stop-rule.mjs`, R-UI-171), after later sentences had broken it again. A unit whose German sentence alone puts a mark
+after the value wraps the value in the template without one, so that the German target can wrap it with its mark: a translation may use
+only the placeholders of its source.
 **Applied in the spec:** R-UI-171's paragraph of values. Code: [main.scss](../../web/src/styles/main.scss),
 [client-setup.html](../../web/src/app/features/setup/client-setup.html).
 
@@ -34445,26 +34447,6 @@ looks for its worst one. Hardening: a server sort over a stored grade (Q-UI-373 
 Stage: the list of **Admin area › CI** ([issuer-list.ts](../../web/src/app/features/ci/issuer-list.ts)). Subject: an issuer whose last
 key fetch failed. Live: the row says the failure in words (Q-UI-1227); its status and host are on the issuer's **Keys** tab, one click
 away. A compact place, as R-UI-216's toast is; the row has no **Details** of its own.
-
-### H-2438 · A marked value before a punctuation mark can leave the mark at the start of a line
-
-*Closed on 2026-11-27 (batch I):* the 27 lines in 17 files of the templates where a `<code translate="no">` stood before a full stop, a
-comma, a colon, a semicolon or a closing parenthesis wrap the value and its mark in `<span class="with-stop">`
-([Q-UI-1615](#q-ui-1615--a-value-and-the-punctuation-after-it-stay-on-one-line)), and the German units with them: 19 units, of which
-the German sentence of eight (`wellknown.central`, `signing.import.key-hint`, the six `pkg.gate.banner.*`) puts no mark after the
-value and keeps it unwrapped. Three units whose German sentence alone puts a mark after a value (`vuln.sources.mirror-hint`,
-`scanners.none.updater`, `scanners.none.none`) wrap the value in the template without a mark, so that the German unit wraps it with
-its own. An opening parenthesis right before such a value goes into the wrapper too: the render at 390 px showed "Malware found in
-build-helpers-2.3.0.tgz (" above the signature, a line broken after the parenthesis. A sample of the screens was rendered at 390 px in
-both languages. What it was:
-
-Component: the templates' sentences with a `<code translate="no">` followed by a full stop, a comma, a colon or a closing parenthesis
-(Q-UI-1213, Q-UI-1615). Subject: a reader at 390 px, where the value reaches the end of a line. Live since Q-UI-1213. Read on 2026-11-27:
-26 such lines in 16 files besides the set-up page (among them `signing-dialogs.ts`, `ci-common.ts`, `auth-settings.html`,
-`upstream-registry.html`, `virtual-members.html`, `bastion-card.ts`, `gate-release-dialog.ts`, `signature-gate.ts`,
-`package-version-view.html`); none was rendered at the width where it breaks. What makes it real: a value whose box ends a line, which
-moves its mark to the next. The remedy is the one of Q-UI-1615 per place: `<span class="with-stop">` around the value and its mark, and
-the German unit's placeholders with it.
 
 ### H-1990 · Sentences built in code still hold a value as plain text
 

@@ -21680,7 +21680,7 @@
     </unit>
     <unit id="folder.parent">
       <notes>
-        <note category="location">src/app/features/repositories/content/folder-dialog.ts:34,35</note>
+        <note category="location">src/app/features/repositories/content/folder-dialog.ts:34</note>
       </notes>
       <segment>
         <source>Created in</source>
@@ -21688,7 +21688,7 @@
     </unit>
     <unit id="folder.hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/folder-dialog.ts:37,39</note>
+        <note category="location">src/app/features/repositories/content/folder-dialog.ts:34,36</note>
       </notes>
       <segment>
         <source>A name with slashes creates the folders in between.</source>
@@ -21696,7 +21696,7 @@
     </unit>
     <unit id="folder.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/content/folder-dialog.ts:45,46</note>
+        <note category="location">src/app/features/repositories/content/folder-dialog.ts:42,43</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -21704,7 +21704,7 @@
     </unit>
     <unit id="folder.create">
       <notes>
-        <note category="location">src/app/features/repositories/content/folder-dialog.ts:52,54</note>
+        <note category="location">src/app/features/repositories/content/folder-dialog.ts:49,51</note>
       </notes>
       <segment>
         <source> Create folder </source>
@@ -41015,7 +41015,7 @@
         <note category="location">src/app/features/settings/vulnerability-settings.html:51,54</note>
       </notes>
       <segment>
-        <source>Every ready replica of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">vuln-scanner-trivy</pc> is still loading the database in use, so the images wait. A pod loads a new database in under a minute; one that takes longer says why in the log of its container <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">database</pc>.</source>
+        <source>Every ready replica of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">vuln-scanner-trivy</pc> is still loading the database in use, so the images wait. A pod loads a new database in under a minute; one that takes longer says why in the log of its container <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="2" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">database</pc>.</pc></source>
       </segment>
     </unit>
     <unit id="vuln.settings.scanning">
@@ -41287,7 +41287,7 @@
         <note category="location">src/app/features/settings/vulnerability-settings.html:237,239</note>
       </notes>
       <segment>
-        <source> The last confirmation of the database is older than <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">vulnerabilities.stale_after</pc>. Scanning goes on with it; a newer one arrives with the next import that succeeds. </source>
+        <source> The last confirmation of the database is older than <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">vulnerabilities.stale_after</pc>.</pc> Scanning goes on with it; a newer one arrives with the next import that succeeds. </source>
       </segment>
     </unit>
     <unit id="vuln.settings.db.local">

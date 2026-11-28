@@ -31,10 +31,7 @@ export interface FolderDialogData {
           (keydown.enter)="create()"
         />
         <p class="hint">
-          <span i18n="@@folder.parent">Created in</span>
-          <code translate="no"> {{ parentLabel }}</code
-          >.
-          <span i18n="@@folder.hint">A name with slashes creates the folders in between.</span>
+          <span i18n="@@folder.parent">Created in</span>&ngsp;<span class="with-stop"><code translate="no">{{ parentLabel }}</code>.</span>&ngsp;<span i18n="@@folder.hint">A name with slashes creates the folders in between.</span>
         </p>
       </div>
       @if (failure(); as f) {

@@ -21,6 +21,7 @@ import { busyFindings } from './busy-rule.mjs';
 import { viewFindings } from './views-rule.mjs';
 import { bastionBundleFindings } from './bastion-bundle-rule.mjs';
 import { TIME_FORMATTER, directTimeFormatting } from './time-format-rule.mjs';
+import { unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const eslint = new ESLint({ cwd: root });
@@ -576,4 +577,38 @@ test('R-UI-250 a time formatted beside the one formatter fails the lint, in the 
   ];
   for (const line of good) assert.deepEqual(directTimeFormatting('src/app/features/probe/probe.ts', line), [], line);
   assert.deepEqual(directTimeFormatting(TIME_FORMATTER, "const f = new Intl.DateTimeFormat('en-US');"), []);
+});
+
+test('R-UI-171 a marked value before a mark outside the with-stop wrapper fails the lint, in a template and in a German target', () => {
+  const bad = [
+    'older than <code translate="no">vulnerabilities.stale_after</code>. Scanning goes on',
+    'its container\n  <code translate="no">database</code>.</span',
+    '<code translate="no"> {{ parentLabel }}</code\n  >.',
+    '<span class="with-stop"><code translate="no">a</code></span> and <code translate="no">b</code>)',
+  ];
+  for (const text of bad) assert.equal(unwrappedStops(text).length, 1, text);
+  assert.deepEqual(
+    unwrappedStops('held in <code translate="no">{{ key }}</code>,\n<code translate="no">{{ other }}</code>:').map((f) => f.line),
+    [1, 2],
+  );
+  const good = [
+    'from <span class="with-stop"><code translate="no">QUADER_TOKEN</code>.</span>',
+    '&ngsp;<span class="with-stop">(<code translate="no">{{ p.id }}</code>)</span>:',
+    '<span class="with-stop"> (<code translate="no">{{ f.malware.signature }}</code>)</span>.',
+    'the key <code translate="no">{{ key }}</code> stays',
+  ];
+  for (const text of good) assert.deepEqual(unwrappedStops(text), [], text);
+  const span = (id) =>
+    `<pc id="${id}" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;">`;
+  const code = (id) =>
+    `<pc id="${id}" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">`;
+  const unit = (id, target) => `<unit id="${id}"><segment><source>x</source><target>${target}</target></segment></unit>`;
+  const xlf = [
+    unit('bare', `im Log ${code(0)}database</pc>, warum.`),
+    unit('placeholder', `Schlüssel ${code(0)}<ph id="0" equiv="INTERPOLATION" disp="{{ key }}"/></pc>.`),
+    unit('wrapped', `aus ${span(0)}${code(1)}QUADER_TOKEN</pc>.</pc>`),
+    unit('paren', `${span(0)}(${code(1)}<ph id="0" equiv="INTERPOLATION" disp="{{ id }}"/></pc>)</pc>`),
+    unit('no-mark', `der Schlüssel ${code(0)}k</pc> bleibt`),
+  ].join('\n');
+  assert.deepEqual(unwrappedStopsInTargets(xlf), ['bare', 'placeholder']);
 });
