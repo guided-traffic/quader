@@ -245,8 +245,54 @@ stay runnable, simple by default with details on demand ([CLAUDE.md](../../CLAUD
   the model's name out of this file):
   the run goes on from section 1, "Run of 2026-11-25"; planners run at the effort xhigh and builders at the effort high,
   each on the model he named.
+- **Documentation: up to date, as short as possible, illustrated** (owner, 2026-11-28, about 17:45): "dass unsere Doku stets up to date
+  gehalten wird … Die Dokumentation soll stets so lang wie nötig, so kurz wie möglich ausgestaltet sein. Außerdem wünsche ich mir mehr
+  Illustrationen auf den einzelnen Doku-Seiten, weil es sonst so leblos aussieht und niemand Lust hat, sich so viel Text durchzulesen."
+  Every brief carries it (`.dev/briefs/common.md`); a page a change touches is shortened where it says more than a reader needs, and a
+  flow or a structure is shown as a table or a diagram. The documentation's own refactor (an area with its own navigation, in the manner
+  of GitLab's documentation, later on the internet) is planned in section 1, "Next todos".
 
 ## 1 · Find the next phase
+
+### Next todos (the owner, 2026-11-28, about 17:45) — read this first
+
+The owner, after looking at the page of low-hanging fruits (https://claude.ai/artifact/GeactCoeY53ddGRyePekz8, his choice read back at
+17:50: everything kept, no note): "Erstelle alle 10 Arbeitspakete und schreib sie als nächste Todos in die promt.md. Vermerke dir auch,
+dass wir nach Fertigstellung der 10 Pakete uns um die Designentscheidung-Tickets kümmern … Beginne noch nicht mit der Umsetzung. Arbeite
+erstmal nur aus." **Not started; each waits for the owner's go.** The page said "ten packages" and holds nine (eight of code and the gap
+texts); the tenth is the Bastion's own Valkey (P1 to P6), to which he had said yes at the same time.
+
+**Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
+"so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
+
+| # | Package | Brief | Size | Order |
+|---|---|---|---|---|
+| 1 | Bastion Valkey P1 to P6: a Bastion's own optional Valkey, never the main installation's (the mark `quader:installation:v1`), the quota of a registration's deployments divided by the main installation | `.dev/briefs/bastion-valkey-p1.md` to `p6.md`, the plan `.dev/bastion-valkey-plan.md` | S, M, S, M, M, M | first; P3 and P4 beside each other after P2 |
+| 2 | LHF-1 · the Bastion and the edge, small fixes (13) | `.dev/briefs/lhf-1-g1-s.md` | 13 × ½ day | after Valkey P2 (same engine and guard) |
+| 3 | LHF-2 · the Bastion and the edge, medium fixes (9) | `.dev/briefs/lhf-2-g1-m.md` | 9 × 2 days | after LHF-1 |
+| 4 | LHF-3 · the formats and the UI, small fixes (22) | `.dev/briefs/lhf-3-g2-s.md` | 22 × ½ day | any time |
+| 5 | LHF-4 · the formats and the UI, medium fixes (12) | `.dev/briefs/lhf-4-g2-m.md` | 12 × 2 days | after LHF-3 |
+| 6 | LHF-5 · scanning, signatures, curation, remotes, small fixes (16 rows, 16 gaps) | `.dev/briefs/lhf-5-g3-s.md` | 16 × ½ day | any time |
+| 7 | LHF-6 · scanning, signatures, curation, remotes, medium fixes (9 rows, 10 gaps) | `.dev/briefs/lhf-6-g3-m.md` | 9 × 2 days | after LHF-5 |
+| 8 | LHF-7 · storage, identity, access, platform, small fixes (32) | `.dev/briefs/lhf-7-g4-s.md` | 32 × ½ day | any time |
+| 9 | LHF-8 · storage, identity, access, platform, medium fixes (7; H-80 needs a read-only Docker Hub token from the owner) | `.dev/briefs/lhf-8-g4-m.md` | 7 × 2 days | after LHF-7 |
+| 10 | LHF-9 · 55 gap texts that no longer match the code, and H-2438's fault that came back with `afa4b9f4a` | `.dev/briefs/lhf-9-docs.md` | docs, one code fix | any time |
+
+The findings, verified against the code on 2026-11-28 by four researchers: `.dev/research/lhf/g1.md` to `g4.md` (section 1 class A, the
+groups that share a fix, what was not verified), as data `.dev/research/lhf/a.json`. Builders verify each again before they change it.
+
+**After the ten: the design-decision tickets.** "Vermerke dir auch, dass wir nach Fertigstellung der 10 Pakete uns um die
+Designentscheidung-Tickets kümmern und welche das sind bzw. Referenzen auf die Quellen, damit du sie bis dahin nicht vergisst." They are
+the 161 gaps of class B (real, mostly live, but the fix is a design choice of the owner's or larger than two days): 39 of the Bastion and
+the edge (16 of them taken up by the Valkey plan), 45 of the formats and the UI, 31 of scanning, signatures, curation and remotes, 46 of
+storage, identity, access and the platform. Sources: section 2 ("Class B") of `.dev/research/lhf/g1.md`, `g2.md`, `g3.md`, `g4.md`, as data
+`.dev/research/lhf/b.json` (H-id, page, the gap, why it is worth it, what keeps it out of class A), and the page above (section "Braucht
+eine Entscheidung"). To be presented one decision at a time, worked out against the code, with options and a recommendation.
+
+**Planned beside it, not ordered yet: the documentation's refactor.** The owner: the docs in an area of their own (a separate container
+role, or at least a separate tab) with their own navigation, shown like GitLab's documentation (https://docs.gitlab.com/user/group/manage/),
+later run apart from the instance on the internet; short pages with illustrations. A planner works it out since 17:55
+(`.dev/briefs/docs-refactor-plan.md`); its plan comes to the owner with a proposal where it goes in this order.
 
 ### Run of 2026-11-25
 
