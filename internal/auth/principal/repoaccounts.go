@@ -283,6 +283,31 @@ func (m *Manager) DeleteRepositoryServiceAccount(ctx context.Context, c Caller, 
 // account's tokens are revoked with their token.revoked, serviceaccount.deleted is recorded and the caches of every replica
 // learn it, before the row goes. The row's removal deletes the accounts and their principals (ON DELETE CASCADE and the
 // trigger of 00080). The caller is the deletion's actor.
+// RevokeRepositoryAccountsTx revokes every token of the repository's service accounts in the caller's transaction, each with
+// its token.revoked and journal entry, and tells the decision points: the half of EndRepositoryAccountsTx that runs when the
+// repository is marked deleting, so the accounts stop authenticating while the deletion job runs (R-AUTH-046). The
+// accounts stay until the row goes.
+func (m *Manager) RevokeRepositoryAccountsTx(ctx context.Context, tx meta.Tx, c Caller, repositoryID int64) error {
+	qs := Queries(tx)
+	rows, err := qs.IdentityRepositoryAccounts(ctx, repositoryID)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		sa, err := loadServiceAccount(ctx, qs, r.Name)
+		if err != nil {
+			return err
+		}
+		if _, err := RevokeAllTokensTx(ctx, tx, m.rec, c, sa.ID, "principal_disabled", false); err != nil {
+			return err
+		}
+		if err := notifyAuthz(ctx, m.authz, tx, sa.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (m *Manager) EndRepositoryAccountsTx(ctx context.Context, tx meta.Tx, c Caller, repositoryID int64) error {
 	qs := Queries(tx)
 	rows, err := qs.IdentityRepositoryAccounts(ctx, repositoryID)

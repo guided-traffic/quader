@@ -124,6 +124,11 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 		}
 		row = marked[0]
 		r, _ := toRepository(row, project, s.cat)
+		if mh, ok := s.hooks.(MarkHooks); ok {
+			if err := mh.OnMarkedDeleting(ctx, tx, c, r); err != nil {
+				return DeleteResult{}, err
+			}
+		}
 		if err := s.recordAndNotify(ctx, tx, c, EventDeleted, r, eventDetails{
 			Class: r.Class, Format: r.Format, Changes: []string{"lifecycle"}, Phase: "started", Project: project, Reason: c.product.reason,
 		}, ChangeOpDeleting); err != nil {

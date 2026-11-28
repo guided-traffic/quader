@@ -224,6 +224,23 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 		}
 	})
 
+	t.Run("R-AUTH-046 the accounts' tokens stop when the repository is marked deleting, before the row goes", func(t *testing.T) {
+		// The mark hook's call (internal/app accountsHook.OnMarkedDeleting) in the transaction that marks the repository deleting.
+		err := a.db.InTx(ctx, func(tx meta.Tx) error {
+			return a.manager.RevokeRepositoryAccountsTx(ctx, tx, admin, repoA)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "the marked repository's account token is refused", 15*time.Second, func() bool {
+			_, err := a.bearer(secret, "/api/v1/auth/whoami")
+			return err != nil
+		})
+		if n := e.scalar(`SELECT count(*) FROM principal WHERE name = 'web/npm-a/release'`); n != 1 {
+			t.Fatalf("the account went with the mark: %d", n)
+		}
+	})
+
 	t.Run("R-AUTH-046 the accounts end with their repository", func(t *testing.T) {
 		// The repository hook's call (internal/app repositoryAccountsHook), then the removal of the row.
 		err := a.db.InTx(ctx, func(tx meta.Tx) error {

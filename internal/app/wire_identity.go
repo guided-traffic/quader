@@ -116,9 +116,21 @@ func repositoryAccountsHook(in infra) repository.Hooks {
 
 type accountsHook struct{ m *principal.Manager }
 
+var _ repository.MarkHooks = accountsHook{}
+
 // OnUpdated implements [repository.Hooks]: an update changes no account.
 func (accountsHook) OnUpdated(context.Context, meta.Tx, repository.Caller, repository.Repository, repository.Repository) error {
 	return nil
+}
+
+// OnMarkedDeleting implements [repository.MarkHooks]: the tokens of the repository's accounts stop authenticating when the
+// repository is marked deleting, not when the deletion job removes the row (R-AUTH-046).
+func (h accountsHook) OnMarkedDeleting(ctx context.Context, tx meta.Tx, c repository.Caller, r repository.Repository) error {
+	id, err := strconv.ParseInt(r.ID, 10, 64)
+	if err != nil {
+		return fmt.Errorf("identity: the repository id %q is no number: %w", r.ID, err)
+	}
+	return h.m.RevokeRepositoryAccountsTx(ctx, tx, principal.Caller{Actor: c.Actor, Source: c.Source}, id)
 }
 
 // OnDelete implements [repository.Hooks].

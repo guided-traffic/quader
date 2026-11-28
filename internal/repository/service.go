@@ -61,6 +61,13 @@ type Hooks interface {
 	OnDelete(ctx context.Context, tx meta.Tx, caller Caller, r Repository) error
 }
 
+// MarkHooks is an optional part of a [Hooks]: OnMarkedDeleting runs in the transaction that marks a repository with content
+// deleting, before the deletion job removes its content and, last, its row. The identity area revokes the tokens of the
+// repository's service accounts there, so they stop authenticating while the job runs (R-AUTH-046).
+type MarkHooks interface {
+	OnMarkedDeleting(ctx context.Context, tx meta.Tx, caller Caller, r Repository) error
+}
+
 // MultiHooks runs several hooks in order and stops at the first error.
 func MultiHooks(hooks ...Hooks) Hooks { return multiHooks(hooks) }
 
@@ -79,6 +86,18 @@ func (m multiHooks) OnDelete(ctx context.Context, tx meta.Tx, c Caller, r Reposi
 	for _, h := range m {
 		if err := h.OnDelete(ctx, tx, c, r); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// OnMarkedDeleting runs the hooks that implement [MarkHooks].
+func (m multiHooks) OnMarkedDeleting(ctx context.Context, tx meta.Tx, c Caller, r Repository) error {
+	for _, h := range m {
+		if mh, ok := h.(MarkHooks); ok {
+			if err := mh.OnMarkedDeleting(ctx, tx, c, r); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

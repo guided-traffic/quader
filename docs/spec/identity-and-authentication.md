@@ -1862,7 +1862,8 @@ therefore has service accounts of its own.
 - **Disable and delete** as R-AUTH-020.
 - **When its repository is deleted**, its accounts are deleted with the repository's row (`ON DELETE CASCADE` of
   `service_account.repository_id`), and a trigger of the same migration deletes each account's principal row, which takes its tokens
-  with it; its grants end with the repository's lifecycle as every grant on it does.
+  with it; its grants end with the repository's lifecycle as every grant on it does. The tokens of its accounts are revoked already in
+  the transaction that marks a repository with content `deleting`, so they stop authenticating while the delete job runs.
 - **When its repository moves** to another project (R-REPO-060), its accounts move with it: in the move's transaction each stored
   name becomes `<new projectKey>/<repoKey>/<name>` and `service_account.project_id` the new project; the account's ID, its rights, its
   technical tokens, their budgets and their rules at the repository stay; `serviceaccount.updated` records `moved`. Rules of the old
