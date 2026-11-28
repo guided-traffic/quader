@@ -139,7 +139,7 @@ func TestR_API_054_NavCoversEveryFileOnce(t *testing.T) {
 	}
 }
 
-// TestR_API_054_DefectsAreRefused: a broken link, a page without a title or summary, raw HTML beyond <details>, an image and an
+// TestR_API_054_DefectsAreRefused: a broken link, a page without a title or summary, raw HTML beyond <details>, an image that is no screenshot and an
 // alert the site does not know each stop Load.
 func TestR_API_054_DefectsAreRefused(t *testing.T) {
 	cases := map[string]struct {
@@ -152,7 +152,7 @@ func TestR_API_054_DefectsAreRefused(t *testing.T) {
 		"link to a file":       {"[x](values.yaml)\n", "does not point at a page"},
 		"raw HTML block":       {"<div>\nx\n</div>\n", "raw HTML other than"},
 		"inline raw HTML":      {"The **<Format> settings** section.\n", "raw HTML \"<Format>\""},
-		"an image":             {"![logo](logo.png)\n", "an image"},
+		"an image":             {"![logo](logo.png)\n", "screenshots only"},
 		"an unknown alert":     {"> [!CAUTION]\n> Careful.\n", "[!CAUTION]"},
 		"a second title":       {"# Again\n", "second `# ` heading"},
 		"an availability line": {"## A\n\n**Who:** everyone\nand more\n", "does not start with"},

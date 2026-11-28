@@ -8,7 +8,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/docserver"
-	docsdist "github.com/guided-traffic/quader/internal/manual/dist"
 	"github.com/guided-traffic/quader/internal/webui"
 	"github.com/guided-traffic/quader/internal/webui/dist"
 	"github.com/guided-traffic/quader/internal/webui/shared"
@@ -30,8 +29,13 @@ func (a *App) wireUIAssets(ctx context.Context, in infra) (uiAssetsArea, error) 
 	if err := requireInputs(AreaUIAssets, given("database", in.db), given("blob store", in.blobs)); err != nil {
 		return uiAssetsArea{}, err
 	}
-	// The documentation site's hashed files go to the store beside the UI's, under docserver.StoreDir (R-API-054).
-	tree := uiAndDocs{ui: a.uiTree(), docs: docsdist.FS()}
+	// The documentation site's hashed files, its screenshots' pictures among them, go to the store beside the UI's, under
+	// docserver.StoreDir (R-API-054, R-UI-276).
+	docs, err := docsAssets()
+	if err != nil {
+		return uiAssetsArea{}, fmt.Errorf("%s: the documentation's files: %w", AreaUIAssets, err)
+	}
+	tree := uiAndDocs{ui: a.uiTree(), docs: docs}
 	files, err := webui.HashedFiles(tree.ui, uiLocales())
 	if err != nil {
 		return uiAssetsArea{}, fmt.Errorf("%s: %w", AreaUIAssets, err)

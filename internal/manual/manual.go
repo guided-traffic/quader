@@ -5,7 +5,9 @@
 // A page starts with a `# Title` line and one paragraph of plain text, its summary. Links to another page are relative links to
 // its file, optionally with the GitHub slug of a heading (`access-tokens.md#create-a-token`); Load refuses a tree with a link to a
 // page or heading that does not exist, a file the tree does not list or lists twice, raw HTML other than `<details>` and
-// `<summary>`, and an image (until the illustrations arrive), so a defect fails the test of this package and never reaches a build.
+// `<summary>`, an image that is no screenshot of docs/manual/shots, a Mermaid block without its drawing, and a drawing or a
+// screenshot no page shows (illustrations.go), so a defect fails the test of this package and never reaches a build. The page
+// rules of length and illustration are CheckRules (rules.go).
 package manual
 
 //go:generate go run ./pagesgen -out ../../web/src/app/core/docs-pages.generated.ts
@@ -27,7 +29,7 @@ const NavFile = "nav.yaml"
 // maxSourceBytes bounds a page; the manual is trusted text and far below it.
 const maxSourceBytes = 1 << 20
 
-// Kind is what a page is (Q-UI-1678 sets each kind's length and illustration once the page rules are checked).
+// Kind is what a page is; it sets the page's length and the illustration it must carry (Q-UI-1678, rules.go).
 type Kind string
 
 // The kinds of page.
@@ -85,6 +87,8 @@ type Page struct {
 	Anchors []string
 	// Previous and Next are the neighbours in reading order across the sections, nil at either end.
 	Previous, Next *Page
+	// stats is what the page rules measure (rules.go).
+	stats pageStats
 }
 
 // Key is the page's address below the site's base, `<section>/<page>`.

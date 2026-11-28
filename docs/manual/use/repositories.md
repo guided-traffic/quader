@@ -143,8 +143,9 @@ When you are signed in, a remote repository's page has three tabs under its titl
 **Upstream** and **Downloads**. **Upstream** shows what the registry the repository caches offers and what this repository delivers of
 it; there you search the upstream, ask for a package the repository does not deliver, and, as a Maintainer, Owner or administrator,
 allow or block it and download it into the cache before a client asks. **Downloads** shows the repository's download queue with the
-failures in their own words. [Curating a remote repository](../security/remote-curation.md) explains both tabs, the delivery rules and what each
-client prints when the rules refuse it.
+failures in their own words. [Curating a remote repository](../security/remote-curation.md) explains the tab **Upstream**, the delivery
+rules and what each client prints when the rules refuse it; [Downloads into a remote's cache](../administer/remote-downloads.md) the
+downloads ahead and the tab **Downloads**.
 
 ## Repository settings
 

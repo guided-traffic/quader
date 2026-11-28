@@ -12,17 +12,19 @@ import (
 )
 
 // The slots of a document that the server fills per request (R-API-054, Q-UI-1676): the version of the binary where the caller
-// may read it, and the theme stored in the caller's account. A document holds each exactly once.
+// may read it, the theme stored in the caller's account, and the nonce of the response's CSP. A document holds the version and
+// the theme exactly once, the nonce once in its meta element and once more in every diagram it inlines.
 const (
 	// VersionSlot is replaced by the version label of the header, or by nothing.
 	VersionSlot = "<!--QUADER_DOCS_VERSION-->"
 	// ThemeSlot is the value of the root element's data-account-theme: "light", "dark" or empty.
 	ThemeSlot = "QUADER_DOCS_THEME"
-	// NonceSlot is the value of the meta element csp-nonce: the nonce of the response's CSP, which a style the page adds carries.
+	// NonceSlot is the nonce of the response's CSP: the value of the meta element csp-nonce, which a style the page adds
+	// carries, and of the nonce attribute of a diagram's style element (R-UI-276).
 	NonceSlot = "QUADER_CSP_NONCE"
 )
 
-// AssetDir is the directory below the base that holds the site's styles, script and fonts.
+// AssetDir is the directory below the base that holds the site's styles, script and fonts, and the screenshots' pictures.
 const AssetDir = "_/"
 
 //go:embed layout.html
@@ -148,7 +150,7 @@ func NewSite(m *Manual, a Assets) (*Site, error) {
 			return nil, err
 		}
 		body := b.Bytes()
-		if bytes.Count(body, []byte(VersionSlot)) != 1 || bytes.Count(body, []byte(ThemeSlot)) != 1 || bytes.Count(body, []byte(NonceSlot)) != 1 {
+		if bytes.Count(body, []byte(VersionSlot)) != 1 || bytes.Count(body, []byte(ThemeSlot)) != 1 || bytes.Count(body, []byte(NonceSlot)) < 1 {
 			return nil, fmt.Errorf("manual: the document %q does not hold each slot once", v.Title)
 		}
 		fmt.Fprintf(sum, "%d\x00%s\x00", status, body)

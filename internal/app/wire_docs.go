@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"io/fs"
 	"net/http"
 	"sync"
 	"time"
@@ -26,7 +27,10 @@ const docsThemeTimeout = 2 * time.Second
 // largest single cost of a start-up otherwise (Q-OPS-157).
 func (a *App) docsHandler() (http.Handler, error) {
 	log := a.log.With("component", "docs")
-	assets := dist.FS()
+	assets, err := docsAssets()
+	if err != nil {
+		return nil, err
+	}
 	load := sync.OnceValues(func() (*manual.Site, error) {
 		m, err := manual.Load(docsmanual.Files, docserver.MountPath)
 		if err != nil {
@@ -55,6 +59,12 @@ func (a *App) docsHandler() (http.Handler, error) {
 			log.Error("the documentation could not be rendered; its pages answer 503", "error", err)
 		},
 	})
+}
+
+// docsAssets is what the site serves below /docs/_/: the build of its styles and script and its screenshots' pictures under
+// their hashed names (R-UI-276), which the replicas also publish to the UI's shared asset store.
+func docsAssets() (fs.FS, error) {
+	return manual.SiteAssets(dist.FS(), docsmanual.Files)
 }
 
 // docsTheme reads the theme stored in the preferences of the signed-in user (R-API-021); nil on a replica without a database.

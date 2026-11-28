@@ -5,7 +5,8 @@ package manual
 
 import "embed"
 
-// Files holds the site's tree, nav.yaml, and its pages, `<section>/<page>.md`.
+// Files holds the site's tree, nav.yaml, its pages, `<section>/<page>.md`, the drawings of their diagrams with their manifest
+// (_diagrams) and the pictures and fingerprints of their screenshots (shots), R-UI-276.
 //
-//go:embed nav.yaml */*.md
+//go:embed nav.yaml */*.md _diagrams/manifest.json _diagrams/*.svg shots/*
 var Files embed.FS

@@ -2,6 +2,7 @@ import { wireCopyButtons } from './copy';
 import { wireNav } from './nav';
 import { THEME_KEY, ThemeStore, applyStoredTheme, currentTheme, labelToggle, toggleTheme } from './theme';
 import { currentHeading, wireToc } from './toc';
+import { wireZoom } from './zoom';
 
 /** A page of the documentation site as the server writes it, reduced to what the script touches. */
 function page(): Document {
@@ -102,5 +103,47 @@ describe('the documentation site script', () => {
     expect(writeText).toHaveBeenCalledWith('npm ci\n');
     await Promise.resolve();
     expect(button.textContent).toContain('Copied');
+  });
+});
+
+describe('the lightbox of the illustrations', () => {
+  function illustrated(): Document {
+    const doc = document.implementation.createHTMLDocument('Docs');
+    doc.body.innerHTML = `
+      <figure class="diagram"><div class="diagram-frame"><svg id="d-1"><title>Which rule decides</title></svg></div>
+        <button class="zoom" type="button" aria-label="Enlarge: Which rule decides">zoom_in</button></figure>
+      <figure class="shot"><button class="zoom shot-open" type="button" aria-label="Enlarge: The tab">
+        <img class="shot-light" src="/docs/_/shots/a.light-ABCDEFGH.png" alt="The tab" loading="lazy">
+        <img class="shot-dark" src="/docs/_/shots/a.dark-ABCDEFGH.png" alt="The tab" loading="lazy"></button></figure>`;
+    return doc;
+  }
+
+  it('R-UI-276 a diagram moves into the lightbox and back, so its style and ids stay one', () => {
+    const doc = illustrated();
+    wireZoom(doc);
+    const zoom = doc.querySelector<HTMLButtonElement>('.diagram .zoom')!;
+    zoom.click();
+    const dialog = doc.querySelector<HTMLDialogElement>('dialog.lightbox')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.getAttribute('aria-label')).toBe('Which rule decides');
+    expect(dialog.querySelector('#d-1')).not.toBeNull();
+    expect(doc.querySelectorAll('#d-1').length).toBe(1);
+    dialog.querySelector<HTMLButtonElement>('.lightbox-close')!.click();
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(doc.querySelector('.diagram-frame #d-1')).not.toBeNull();
+  });
+
+  it('R-UI-276 a screenshot shows copies of both pictures, loaded at once, and a click beside them closes it', () => {
+    const doc = illustrated();
+    wireZoom(doc);
+    doc.querySelector<HTMLButtonElement>('.shot .zoom')!.click();
+    const dialog = doc.querySelector<HTMLDialogElement>('dialog.lightbox')!;
+    const copies = dialog.querySelectorAll('img');
+    expect(Array.from(copies).map((i) => i.className)).toEqual(['shot-light', 'shot-dark']);
+    expect(copies[0]?.hasAttribute('loading')).toBe(false);
+    expect(doc.querySelectorAll('figure.shot img').length).toBe(2);
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(dialog.querySelectorAll('img').length).toBe(0);
   });
 });

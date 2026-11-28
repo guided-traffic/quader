@@ -5,6 +5,7 @@ import { wireCopyButtons } from './copy';
 import { wireNav } from './nav';
 import { applyStoredTheme, currentTheme, labelToggle, toggleTheme, type ThemeStore } from './theme';
 import { wireToc } from './toc';
+import { wireZoom } from './zoom';
 
 function storage(): ThemeStore | undefined {
   try {
@@ -28,6 +29,7 @@ function ready(): void {
   wireNav(document);
   wireToc(document, window);
   wireCopyButtons(document, navigator.clipboard);
+  wireZoom(document);
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);

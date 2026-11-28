@@ -773,3 +773,156 @@ a {
     display: none;
   }
 }
+
+// The illustrations (R-UI-276). A diagram is an SVG drawn by `make docs-diagrams` whose colours are these tokens, so one drawing
+// follows both schemes; its fallbacks in the SVG are the light values of the same tokens.
+:root {
+  --docs-diagram-surface: var(--quader-surface);
+  --docs-diagram-text: var(--quader-on-surface);
+  --docs-diagram-line: var(--quader-border-strong);
+  --docs-diagram-node: var(--quader-accent-container);
+  --docs-diagram-node-border: var(--quader-accent);
+  --docs-diagram-node-text: var(--quader-on-accent-container);
+  --docs-diagram-group: var(--quader-table-head-bg);
+  --docs-diagram-group-border: var(--quader-border);
+  --docs-diagram-note: color-mix(in srgb, var(--quader-status-warn) 14%, var(--quader-surface));
+  --docs-diagram-note-border: var(--quader-status-warn);
+}
+
+// A diagram or a screenshot in a bordered frame of the column's width, with its zoom button.
+.diagram,
+.shot {
+  position: relative;
+  margin: 0 0 var(--quader-space-4);
+  border: 1px solid var(--quader-border);
+  border-radius: var(--quader-radius-m);
+  background: var(--quader-surface);
+}
+
+.diagram-frame {
+  display: flex;
+  justify-content: center;
+  padding: var(--quader-space-4);
+
+  svg {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+}
+
+.diagram .zoom {
+  position: absolute;
+  inset-block-start: var(--quader-space-1);
+  inset-inline-end: var(--quader-space-1);
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--quader-radius-m);
+  background: transparent;
+  color: var(--quader-text-muted);
+  cursor: zoom-in;
+
+  &:hover {
+    background: var(--quader-surface-variant);
+    color: var(--quader-on-surface);
+  }
+}
+
+// A screenshot is the button that enlarges it; the picture of the reader's scheme shows, and the other one is not loaded.
+.shot {
+  overflow: hidden;
+
+  .shot-open {
+    display: block;
+    inline-size: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+  }
+
+  img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+}
+
+.shot-dark {
+  display: none !important;
+}
+
+@mixin dark-shots {
+  .shot-light {
+    display: none !important;
+  }
+
+  .shot-dark {
+    display: block !important;
+  }
+}
+
+:root[data-theme='dark'],
+:root[data-account-theme='dark']:not([data-theme]) {
+  @include dark-shots;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]):not([data-account-theme='light']) {
+    @include dark-shots;
+  }
+}
+
+// The lightbox: the illustration as large as the window allows, over a dimmed page.
+.lightbox {
+  inline-size: min(96vw, 1600px);
+  max-inline-size: 96vw;
+  max-block-size: 96dvh;
+  padding: var(--quader-space-8) var(--quader-space-4) var(--quader-space-4);
+  border: 1px solid var(--quader-border);
+  border-radius: var(--quader-radius-l);
+  background: var(--quader-surface);
+  color: var(--quader-on-surface);
+  overflow: hidden;
+
+  &::backdrop {
+    background: rgb(5 5 6 / 60%);
+  }
+
+  img,
+  svg {
+    display: block;
+    margin-inline: auto;
+    max-inline-size: 100%;
+    max-block-size: calc(96dvh - 5rem);
+    inline-size: auto;
+    block-size: auto;
+  }
+
+  &.lightbox-diagram svg {
+    inline-size: 100%;
+  }
+}
+
+.lightbox-close {
+  position: absolute;
+  inset-block-start: var(--quader-space-1);
+  inset-inline-end: var(--quader-space-1);
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--quader-radius-m);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--quader-surface-variant);
+  }
+}

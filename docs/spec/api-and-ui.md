@@ -12348,6 +12348,56 @@ Acceptance criteria:
   column or of a cell of the row. The seed's image `tools/agent` carries a description of Docker Hub's `library/ubuntu`'s length. The
   render run's report names no `cramped` finding: a short value beside the description stands on one line where the list has the room.
 
+### R-UI-276 · The documentation's illustrations stay current
+Priority: **P1** · Covers: quader-only
+
+The owner on 2026-11-28: "Außerdem wünsche ich mir mehr Illustrationen auf den einzelnen Doku-Seiten, weil es sonst so leblos aussieht
+und niemand Lust hat, sich so viel Text durchzulesen." A page of the site of R-UI-050 shows diagrams and screenshots, and neither goes
+stale unnoticed.
+
+- **Diagrams** ([Q-UI-1673](#q-ui-1673--diagrams-are-mermaid-in-the-page-drawn-to-svg-when-written-inlined-in-quaders-colours)). A
+  ` ```mermaid ` block at the top level of a page, with `accTitle` and `accDescr` (as `%%` comments for a kind that has no such
+  statement), is drawn by `make docs-diagrams` in the pinned Chromium with the pinned `mermaid` and Inter into
+  `docs/manual/_diagrams/<first 12 hex of its SHA-256>.svg`, with `manifest.json` naming Mermaid's version. Its colours are the site's
+  diagram tokens (`var(--docs-diagram-…)`, with the light value as fallback), so one drawing follows both schemes; its style attributes
+  become rules of its one `<style>`, its ids carry its own prefix, its title and description are `accTitle` and `accDescr`
+  (`role="img"`). The site inlines it in a frame with a zoom button; its `<style>` carries the nonce of the response's CSP.
+- **Screenshots** ([Q-UI-1674](#q-ui-1674--screenshots-come-from-the-render-seed-are-committed-in-both-schemes-and-a-fingerprint-finds-a-stale-one)).
+  `![alt](../shots/<id>.light.png)` as a paragraph of its own. `make docs-shots` takes each shot of
+  [docs-shots.ts](../../web/e2e/renders/docs-shots.ts), a region of a screen of the renders in a state of its walk, as one kind of user, at
+  1,024 px, from the render seed, into `docs/manual/shots/<id>.light.png`, `<id>.dark.png` and `<id>.aria` (the region's accessibility
+  snapshot, times and digests masked). The site shows the picture of the reader's scheme under a hashed name below `/docs/_/`, which the
+  replicas publish to the UI's shared asset store (R-HA-020); a click shows it large.
+- **Fresh.** The renders of `make ui-renders` compare the snapshot of each shot's region whenever they show its screen, kind and state at
+  1,024 px: a difference fails the leg with "docs shot `<id>` is stale: run `make docs-shots GREP=<id>`". A change of colour alone is
+  not caught.
+- **Bounded.** A picture is at most 120 KiB, all of them together at most 6 MiB; both pictures and the fingerprint exist and are of one
+  size; no drawing or shot is kept that no page shows; the drawings were made with the `mermaid` of `web/package.json`.
+- **Page rules** ([Q-UI-1678](#q-ui-1678--length-and-illustration-rules-are-held-by-the-docs-test)). A page's summary is one sentence of
+  at most 25 words that does not start "This page"; no sentence of more than 40 words outside tables and code; at least one table,
+  diagram or screenshot; at most 800 words for a concept page, which carries a diagram, 1,200 for a task page, which carries a
+  screenshot, 1,500 for a format page, which carries code and a screenshot, 2,500 for a runbook, which carries a table. A page not yet
+  rewritten stands on the test's list `notRewritten`; a page on it that keeps every rule fails until it is taken off.
+
+*Built on 2026-11-28 (docs package D3):* [docs-diagrams.mjs](../../web/scripts/docs-diagrams.mjs),
+[illustrations.go](../../internal/manual/illustrations.go), [rules.go](../../internal/manual/rules.go),
+[zoom.ts](../../web/src/docs/zoom.ts), [docs-shots.ts](../../web/e2e/renders/docs-shots.ts) and
+[docs-shots.spec.ts](../../web/e2e/renders/docs-shots.spec.ts); the pilot page
+[Curating a remote repository](../manual/security/remote-curation.md).
+
+Acceptance criteria:
+
+- Unit ([illustrations_test.go](../../internal/manual/illustrations_test.go), `fstest.MapFS`, ms):
+  `TestR_UI_276_IllustrationsAreShown`, `TestR_UI_276_IllustrationDefectsAreRefused` (17 defects),
+  `TestR_UI_276_TheShotsTogetherStayWithinTheirBound`, `TestR_UI_276_TheManualsDrawingsAreCurrent`; the page rules
+  ([rules_test.go](../../internal/manual/rules_test.go)): `TestR_UI_276_PageRules` (a page per broken rule) and
+  `TestR_UI_276_TheManualKeepsThePageRules` (every page but `notRewritten`).
+- Handler ([illustrations_test.go](../../internal/docserver/illustrations_test.go)): `TestR_UI_276_TheDiagramsCarryTheResponsesNonce`.
+- Script ([docs.spec.ts](../../web/src/docs/docs.spec.ts), jsdom): the lightbox opens a diagram by moving it and a screenshot by a copy,
+  and gives both back on Escape.
+- Rendered: `docs-illustrated` (the pilot page) in both schemes at the three widths, and its lightbox open; every leg of `ui-layout`
+  checks the fingerprints of the shots of its screens.
+
 ## Deferred
 
 P2, Later and Out-of-scope entries of the three catalog pages this page draws on, plus P1 entries
@@ -34050,11 +34100,62 @@ R-API-054.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) Alerts `> [!NOTE]`, `> [!WARNING]`, `> [!TIP]`; the availability lines `**Who:**`, `**Where:**`, `**Formats:**` right under a heading; raw HTML only `<details>`; later ` ```mermaid ` blocks and screenshots** | Contributors read the same files on GitHub, which renders the alerts | Conventions to learn |
+| **(a) Alerts `> [!NOTE]`, `> [!WARNING]`, `> [!TIP]`; the availability lines `**Who:**`, `**Where:**`, `**Formats:**` right under a heading; raw HTML only `<details>`; ` ```mermaid ` blocks and screenshots `![alt](../shots/<id>.light.png)` (R-UI-276)** | Contributors read the same files on GitHub, which renders the alerts | Conventions to learn |
 | (b) Front matter and shortcodes | Expressive | GitHub shows them raw |
 
 **Choice:** (a). The text is the binary's own and trusted, so a heading keeps GitHub's plain slug as its id (no `user-content-` prefix);
 what a page may hold is held by refusing everything else.
+
+### Q-UI-1673 · Diagrams are Mermaid in the page, drawn to SVG when written, inlined in Quader's colours
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-UI-276.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) SVG drawn by `make docs-diagrams`, committed by the block's hash, inlined, its colours the site's tokens** | GitHub renders the same source; no script at reading time; follows the scheme; the CSP stays as it is (the nonce on the `<style>`) | A generation step; the check is by hash, not by drawing again |
+| (b) Mermaid in the browser | No generation | 2 to 3 MB of script; Trusted Types and inline styles loosen the CSP; the layout jumps |
+| (c) SVG drawn by hand | Any look | Nobody keeps them current |
+| (d) Another diagram tool (D2, Graphviz) | Nicer layouts | A new tool and a second diagram language beside the repository's Mermaid |
+
+**Choice:** (a). Proven before it was built, on a flowchart, a sequence and a block diagram of `mermaid` 12.3.0: every theme variable
+set to a sentinel colour of its own, every colour of the SVG is a sentinel, black, white, the grey of three icons or a shadow; drawn
+twice, the SVGs are byte for byte the same; inlined with the response's nonce under the site's CSP, the node's fill is the token's value
+in both schemes in Chromium, Firefox and WebKit, with no CSP report. Three things Mermaid does not do for the site are done by the
+script: its style attributes (75 in the flowchart) become classes of its `<style>`, since the CSP admits no style attribute; the ids of a
+sequence diagram (`actor0`, `i1`) get the diagram's prefix, since two diagrams share a page; `block-beta` takes no `accTitle`, so the
+title may also be a `%% accTitle:` comment. A colour the script does not know fails the drawing.
+
+### Q-UI-1674 · Screenshots come from the render seed, are committed in both schemes, and a fingerprint finds a stale one
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-UI-276. The owner was told on 2026-11-28 that the documentation's screenshots are committed under `docs/manual/shots/` as product
+content; the review renders of rule 11 stay uncommitted.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `make docs-shots` from the seed, PNG committed, the region's accessibility snapshot checked in the renders of `ui-layout`** | No new tool; a reviewable diff; independent of the operating system | A change of colour alone is not caught; PNG is larger than WebP |
+| (b) Taken at release in `build.yml` | Never committed | The release grows a stack and a fragile step |
+| (c) Taken in `ui-layout` and fetched by the release | Always fresh | Couples the release to a job that gates nothing (Q-ARCH-457) |
+| (d) A pixel comparison (`toHaveScreenshot`) | Catches colour too | Text is drawn differently on macOS and the Linux runners |
+| (e) WebP with a pinned `cwebp` | 2.8 times smaller (measured on a render) | A new tool; later, if the 6 MiB bound binds |
+
+**Choice:** (a). A shot is a region of a screen the renders already show, so its check costs the renders no picture: the snapshot of the
+region at 1,024 px, milliseconds. The picture shows the region from its top, at most 560 px high, with the window grown so the region
+stands whole in it.
+
+### Q-UI-1678 · Length and illustration rules are held by the docs test
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-UI-276.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Hard rules in the test of `internal/manual`, with a list of pages not yet rewritten that only shrinks** | Milliseconds; a page that grows past its bound fails at once | A rule of thumb becomes a gate |
+| (b) Guidance only | No gate | The manual grew to 190,000 words under the writing rules it had |
+| (c) A prose linter (Vale) | Many rules | A new tool for four rules a Go test checks |
+
+**Choice:** (a). Words count prose and tables, not code and diagrams; a sentence ends at a full stop, a question or an exclamation mark.
 
 ## What this does not cover
 

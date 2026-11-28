@@ -247,6 +247,19 @@ function filtersOpen(fill?: (drawer: Locator) => Promise<void>): Screen['walk'] 
  * A list with its first row's menu open (G5-20, R-UI-163): the menu of **Actions for <name>** over the list, which no other state shows,
  * so that the layout checks see its entries and the row it stands beside. One state per list that has a row menu; nothing is chosen.
  */
+/** The documentation's lightbox (R-UI-276): the page, then its diagram large, then its screenshot large. */
+async function* docsLightbox(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('figure.diagram svg')).toBeVisible();
+  yield '';
+  for (const [what, state] of [['figure.diagram .zoom', 'diagram-large'], ['figure.shot .zoom', 'shot-large']] as const) {
+    await page.locator(what).click();
+    await expect(page.locator('dialog.lightbox')).toBeVisible();
+    yield state;
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog.lightbox')).toBeHidden();
+  }
+}
+
 async function* rowMenuOpen(page: Page): AsyncGenerator<string> {
   const trigger = page.locator('main td.actions button[aria-haspopup="menu"]').first();
   await trigger.click();
@@ -3840,6 +3853,9 @@ export const screens: readonly Screen[] = [
   { id: 'docs-page', path: '/docs/administer/repositories', kinds: ['plain'] },
   { id: 'docs-section', path: '/docs/operate/', kinds: ['plain'] },
   { id: 'docs-not-found', path: '/docs/no/such/page', kinds: ['plain'] },
+  // A page with every illustration (R-UI-276): its diagram, its screenshot, its tables, alerts and availability boxes, then the
+  // diagram and the screenshot each large in the lightbox.
+  { id: 'docs-illustrated', path: '/docs/security/remote-curation', kinds: ['plain'], walk: docsLightbox },
   { id: 'profile', path: '/ui/profile', kinds: all, de: true },
   // Where a load stands (R-UI-252, loading.ts): the first screen while the session is read, the Profile page's first load, and its load
   // below the error of a 503, each measured by the check loading-place.

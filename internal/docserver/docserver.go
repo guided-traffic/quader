@@ -46,7 +46,8 @@ const MountPath = "/docs/"
 const StoreDir = "docs"
 
 // csp is the policy of a document, with a slot for the nonce. The documents hold no inline script and no style attribute; the
-// nonce, which the document names in its meta element csp-nonce, is for a style element a later diagram carries or a tool adds.
+// nonce, which the document names in its meta element csp-nonce, is for the style element of each diagram the page inlines
+// (R-UI-276) and for one a tool adds.
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-%s'; img-src 'self' data:; font-src 'self'; " +
 	"connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; " +
 	"require-trusted-types-for 'script'; trusted-types 'none'"
@@ -168,7 +169,7 @@ func (h *Handler) write(w http.ResponseWriter, r *http.Request, site *manual.Sit
 	}
 	body := bytes.Replace(doc.Body, []byte(manual.VersionSlot), []byte(version), 1)
 	body = bytes.Replace(body, []byte(manual.ThemeSlot), []byte(theme), 1)
-	body = bytes.Replace(body, []byte(manual.NonceSlot), []byte(nonce), 1)
+	body = bytes.ReplaceAll(body, []byte(manual.NonceSlot), []byte(nonce))
 	hd.Set("Content-Type", "text/html; charset=utf-8")
 	hd.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(doc.Status)

@@ -281,7 +281,7 @@ describe('Session helpers and messages of the project screens (R-UI-041, R-UI-04
     expect(helpFor('/projects/web/repositories/npm-local/setup?client=yarn')).toBe('/docs/formats/client-setup');
     expect(helpFor('/projects/web/repositories/setup')).toBe('/docs/use/repositories');
     expect(helpFor('/projects/web/repositories/npmjs/upstream?name=left-pad')).toBe('/docs/security/remote-curation');
-    expect(helpFor('/projects/web/repositories/npmjs/downloads?state=failed')).toBe('/docs/security/remote-curation');
+    expect(helpFor('/projects/web/repositories/npmjs/downloads?state=failed')).toBe('/docs/administer/remote-downloads');
     expect(helpFor('/projects/web/vulnerabilities')).toBe('/docs/security/vulnerabilities');
     expect(helpFor('/projects/web/policies/npm-read')).toBe('/docs/administer/permissions');
     expect(helpFor('/projects/web/service-accounts')).toBe('/docs/administer/sign-in-and-identity');

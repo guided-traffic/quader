@@ -14,7 +14,7 @@ root's [wire_docs.go](../../internal/app/wire_docs.go) and the session path rule
 |---|---|---|
 | `/docs/`, `/docs/<section>/`, `/docs/<section>/<page>` | a caller with a credential; an anonymous one while the endpoint shows public content (R-AUTH-037) | the binary's own pages, the same for every reader |
 | the same, any other caller | everyone | the sign-in page (`401`): the header, a title and a link to `/ui/`; no navigation, no page title |
-| `/docs/_/<file>` | everyone | the site's stylesheet, script, fonts and their notices: the build's own files, no secret |
+| `/docs/_/<file>` | everyone | the site's stylesheet, script, fonts and their notices, and the screenshots' pictures (`shots/<id>.<scheme>-<hash>.png`): the binary's own files, no secret |
 
 The text is the binary's own, rendered from `docs/manual` at the first request; no request, setting or database row changes it, and no
 page names an installation's address, user or setting. The gate is that of the management API's public reads (Q-UI-1676), so `/docs`
@@ -52,14 +52,19 @@ default-src 'self'; script-src 'self'; style-src 'self' 'nonce-…'; img-src 'se
 object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'
 ```
 
-- The document names its nonce in `<meta name="csp-nonce">`, for a style element a later diagram carries; a `304` carries no CSP, so
-  the browser keeps the stored policy with the stored document and its nonce.
+- The document names its nonce in `<meta name="csp-nonce">`, and every diagram's one `<style>` carries it (R-UI-276): the server
+  writes the response's nonce into each slot the layout and the diagrams hold, and a page's text that holds the slot's name stops the
+  render, so no text of a page gets the nonce. A `304` carries no CSP, so the browser keeps the stored policy with the stored document
+  and its nonce.
 - No inline script and no style attribute: the renderer writes a table's alignment as an attribute, and a test refuses a style attribute
   in a document.
 - `trusted-types 'none'`: the site's script creates no policy; it builds its elements with `createElement` and `textContent`, so no
   string reaches an HTML sink.
-- The pages are trusted text: raw HTML other than `<details>` and `<summary>`, and every image, stop the render, which the unit test
-  holds, so an untrusted string never reaches a page.
+- The pages are trusted text: raw HTML other than `<details>` and `<summary>`, and every image that is not a screenshot of
+  `docs/manual/shots`, stop the render, which the unit test holds, so an untrusted string never reaches a page.
+- A diagram is an SVG that `make docs-diagrams` draws from the page's own Mermaid block and that is inlined as it is committed. The
+  render refuses a drawing with a script, a foreign object or a style attribute, or one whose id is not its block's hash; its colours
+  are CSS custom properties, and its scripts never run (Mermaid draws at writing time, the site loads no Mermaid).
 - `frame-ancestors 'none'`: no other site frames a page.
 
 ## Its files in a rolling upgrade

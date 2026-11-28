@@ -262,7 +262,7 @@ system role `admin`. A system repository of the project `upstream` has no sectio
 | **Remove what was examined and not allowed after this many days** | `remote.delivery.examinedRetentionDays` | `30` | 1 to 365; a daily task removes what was fetched for examination and is still not delivered after these days |
 
 The closed section **Kept in sync** (`#syncs` in the address opens it) holds how the repository's downloads kept in sync run
-([Curating a remote repository](../security/remote-curation.md)). The syncs themselves are set up on the tab **Upstream** and listed on
+([Downloads into a remote's cache](remote-downloads.md)). The syncs themselves are set up on the tab **Upstream** and listed on
 the tab **Downloads** by Maintainers, Owners and administrators; these members need `repositories:write-config` or the project's Owner.
 
 | UI label | Document key | Default | Meaning |

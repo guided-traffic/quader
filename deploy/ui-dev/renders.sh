@@ -39,7 +39,10 @@ if [ -n "$shard" ] && ! [[ "$shard" =~ ^[1-9][0-9]*/[1-9][0-9]*$ && "${shard%/*}
   echo "UI_RENDERS_SHARD=$shard: i/n with 1 <= i <= n, such as 2/5" >&2
   exit 1
 fi
-if [ -z "$shard" ]; then
+# UI_DOCS_SHOTS=1 (make docs-shots) takes the documentation's screenshots instead of the renders (R-UI-276): no layout checks, no
+# picture of .out/ui-renders removed.
+docs_shots="${UI_DOCS_SHOTS:-}"
+if [ -z "$shard" ] && [ "$docs_shots" != 1 ]; then
   (cd web && npx playwright test -c e2e/playwright.layout.config.ts --project "$engine")
 fi
 
@@ -106,5 +109,5 @@ export UI_RENDERS_EDGE="https://localhost:$UI_WEB_PORT" UI_RENDERS_STATE="$UI_ST
 export UI_RENDERS_BASTION="https://localhost:$UI_BASTION_PORT"
 cd web
 # Without arguments every screen is rendered into an empty folder; with --grep, and in a part, the other pictures stay.
-if [ "$#" -eq 0 ] && [ -z "$shard" ]; then export UI_RENDERS_CLEAN=1; fi
+if [ "$#" -eq 0 ] && [ -z "$shard" ] && [ "$docs_shots" != 1 ]; then export UI_RENDERS_CLEAN=1; fi
 npx playwright test -c e2e/playwright.renders.config.ts "$@"

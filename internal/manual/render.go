@@ -62,6 +62,8 @@ var (
 	kindAlert            = ast.NewNodeKind("Alert")
 	kindAvailability     = ast.NewNodeKind("Availability")
 	kindAvailabilityItem = ast.NewNodeKind("AvailabilityItem")
+	kindDiagram          = ast.NewNodeKind("Diagram")
+	kindShot             = ast.NewNodeKind("Shot")
 )
 
 // alertNode is a block quote that is an alert.
@@ -77,6 +79,24 @@ func (n *availabilityNode) Dump(source []byte, l int) { ast.DumpHelper(n, source
 func (n *availabilityItem) Kind() ast.NodeKind        { return kindAvailabilityItem }
 func (n *availabilityItem) Dump(source []byte, l int) { ast.DumpHelper(n, source, l, nil, nil) }
 
+func (n *diagramNode) Kind() ast.NodeKind        { return kindDiagram }
+func (n *diagramNode) Dump(source []byte, l int) { ast.DumpHelper(n, source, l, nil, nil) }
+func (n *shotNode) Kind() ast.NodeKind           { return kindShot }
+func (n *shotNode) Dump(source []byte, l int)    { ast.DumpHelper(n, source, l, nil, nil) }
+
+// diagramNode is a Mermaid block, drawn.
+type diagramNode struct {
+	ast.BaseBlock
+	d *diagram
+}
+
+// shotNode is an image paragraph that shows a screenshot; light and dark are its pictures' names below AssetDir.
+type shotNode struct {
+	ast.BaseBlock
+	s           *shot
+	light, dark string
+}
+
 // availabilityNode is the availability box under a heading; its children are availabilityItems.
 type availabilityNode struct{ ast.BaseBlock }
 
@@ -90,10 +110,12 @@ type availabilityItem struct {
 type siteRenderer struct {
 	m  *Manual
 	md goldmark.Markdown
+	// diagrams and shots are the illustrations the pages show, by hash and by id.
+	diagrams, shots map[string]bool
 }
 
 func newRenderer(m *Manual) *siteRenderer {
-	return &siteRenderer{m: m, md: goldmark.New(
+	return &siteRenderer{m: m, diagrams: map[string]bool{}, shots: map[string]bool{}, md: goldmark.New(
 		goldmark.WithExtensions(
 			// An alignment is an attribute, never a style attribute, which the site's CSP refuses.
 			extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
@@ -108,6 +130,9 @@ type pageSource struct {
 	page *Page
 	src  []byte
 	doc  ast.Node
+	// images and mermaid are the page's images and Mermaid blocks, which illustrate turns into its screenshots and diagrams.
+	images  []*ast.Image
+	mermaid []*ast.FencedCodeBlock
 }
 
 // renderAll parses every page, gives its headings their slugs, checks what it may hold, resolves its links against the anchors of
@@ -125,6 +150,11 @@ func (r *siteRenderer) renderAll(fsys fs.FS) []error {
 			problems = append(problems, fmt.Errorf("%s: the page exceeds %d bytes", p.Key(), maxSourceBytes))
 			continue
 		}
+		// The slots the server fills per response stay the layout's: a page that wrote one would get the response's nonce.
+		if slot := containsSlot(raw); slot != "" {
+			problems = append(problems, fmt.Errorf("%s: the text holds %s, a slot of the server's", p.Key(), slot))
+			continue
+		}
 		title, summary, body, err := parse(p.Key(), string(raw))
 		if err != nil {
 			problems = append(problems, err)
@@ -134,8 +164,11 @@ func (r *siteRenderer) renderAll(fsys fs.FS) []error {
 		src := []byte(body)
 		ps := &pageSource{page: p, src: src, doc: r.md.Parser().Parse(text.NewReader(src))}
 		problems = append(problems, ps.prepare()...)
+		problems = append(problems, r.illustrate(fsys, ps)...)
+		p.stats = measure(ps.doc, ps.src)
 		sources = append(sources, ps)
 	}
+	problems = append(problems, checkIllustrationFiles(fsys, r.diagrams, r.shots)...)
 	if len(problems) > 0 {
 		return problems
 	}
@@ -194,7 +227,11 @@ func (ps *pageSource) prepare() []error {
 				boxes = append(boxes, n)
 			}
 		case *ast.Image:
-			problems = append(problems, fmt.Errorf("%s: an image (%s); the site shows no images yet", key, n.Destination))
+			ps.images = append(ps.images, n)
+		case *ast.FencedCodeBlock:
+			if string(n.Language(ps.src)) == "mermaid" {
+				ps.mermaid = append(ps.mermaid, n)
+			}
 		case *ast.HTMLBlock:
 			var raw strings.Builder
 			for i := 0; i < n.Lines().Len(); i++ {
@@ -414,6 +451,8 @@ func (nodeRenderers) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(kindAvailabilityItem, renderAvailabilityItem)
 	reg.Register(ast.KindFencedCodeBlock, renderCode)
 	reg.Register(ast.KindCodeBlock, renderCode)
+	reg.Register(kindDiagram, renderDiagram)
+	reg.Register(kindShot, renderShot)
 }
 
 func renderAlert(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {

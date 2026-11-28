@@ -25,15 +25,21 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [docs/manual/nav.yaml](../manual/nav.yaml) | The tree: sections in order, each with its Material icon, its one-line summary and its pages with their kind |
-| [docs/manual/embed.go](../manual/embed.go) | `manual.Files`: `nav.yaml` and `*/*.md`; a package of its own because `go:embed` cannot reach a parent directory |
+| [docs/manual/embed.go](../manual/embed.go) | `manual.Files`: `nav.yaml`, `*/*.md`, `_diagrams/` and `shots/`; a package of its own because `go:embed` cannot reach a parent directory |
+| `docs/manual/_diagrams/` | The drawn diagrams, `<hash>.svg`, and `manifest.json` (Mermaid's version); written by `make docs-diagrams` |
+| `docs/manual/shots/` | The screenshots, `<id>.light.png`, `<id>.dark.png`, `<id>.aria`; written by `make docs-shots` |
 | [internal/manual/manual.go](../../internal/manual/manual.go) | `Load`: the tree against the files, the pages' titles and summaries, the reading order |
 | [internal/manual/render.go](../../internal/manual/render.go) | goldmark with GFM; heading slugs (`readme.HeadingSlug`, GitHub's), links to `/docs/<section>/<page>#<slug>`, alerts, the availability box, code blocks, tables in their container; refuses every defect |
 | [internal/manual/site.go](../../internal/manual/site.go), [layout.html](../../internal/manual/layout.html) | `NewSite`: every document (home, section indexes, pages, 404, sign-in) laid out once, with the slots the server fills per request |
+| [internal/manual/illustrations.go](../../internal/manual/illustrations.go) | Diagrams and screenshots: the drawing of a block by its hash, the pictures' checks and bounds, `ShotName`, `SiteAssets` (the build plus the pictures under hashed names) |
+| [internal/manual/rules.go](../../internal/manual/rules.go) | The page rules (Q-UI-1678): `measure`, `CheckRules` |
 | [internal/manual/pagesgen/](../../internal/manual/pagesgen/main.go) | `go generate ./internal/manual` writes the typed page list for the UI |
 | [internal/manual/dist/](../../internal/manual/dist/embed.go) | The docs build (`docs-<hash>.css`, `main-<hash>.js`, fonts, notices), copied by `build:embed`; git ignores all but `embed.go` |
 | [internal/docserver/docserver.go](../../internal/docserver/docserver.go) | The handler: gate, slots (version, theme, the CSP nonce of `<meta name="csp-nonce">`), ETag, CSP (none on a `304`), the files below `/docs/_/`, the shared asset store; `HashedFiles` for the publish |
 | [internal/app/wire_docs.go](../../internal/app/wire_docs.go) | Builds the handler (`sync.OnceValues` render, `publicContent`, `system.public_version`, the stored theme) |
-| [web/src/docs/](../../web/src/docs/) | Project `docs` of `angular.json`: `docs.scss` (the tokens of the app), `main.ts` with `theme.ts`, `nav.ts`, `toc.ts`, `copy.ts`; `docs.spec.ts` |
+| [web/src/docs/](../../web/src/docs/) | Project `docs` of `angular.json`: `docs.scss` (the tokens of the app, the diagram tokens `--docs-diagram-*`), `main.ts` with `theme.ts`, `nav.ts`, `toc.ts`, `copy.ts`, `zoom.ts` (the lightbox); `docs.spec.ts` |
+| [web/scripts/docs-diagrams.mjs](../../web/scripts/docs-diagrams.mjs) | `make docs-diagrams`: every Mermaid block drawn in the pinned Chromium and `mermaid`, colours rewritten to the diagram tokens |
+| [web/e2e/renders/docs-shots.ts](../../web/e2e/renders/docs-shots.ts), [docs-shots.spec.ts](../../web/e2e/renders/docs-shots.spec.ts) | The list of screenshots, `make docs-shots`, and `staleDocsShots`, which the renders call |
 | [web/src/app/core/help-topics.ts](../../web/src/app/core/help-topics.ts) | `docHref(page, anchor)` (typed by the generated file), `HELP_TOPICS`, `helpFor` |
 
 ## The page
@@ -65,12 +71,49 @@ A page is GitHub-compatible Markdown (Q-UI-1682); contributors read the same fil
   root README are linked by absolute address.
 - **Alerts:** `> [!NOTE]`, `> [!WARNING]`, `> [!TIP]` on a line of their own, the text on the next lines.
 - **Availability box:** a paragraph right under a heading whose lines start with `**Who:**`, `**Where:**` or `**Formats:**`.
-- **Raw HTML** only `<details>` and `<summary>`; a literal angle bracket is written `\<` and `\>`. No images until the
-  illustrations arrive.
+- **Raw HTML** only `<details>` and `<summary>`; a literal angle bracket is written `\<` and `\>`.
+- **Illustrations:** a ` ```mermaid ` block at the top level, and a screenshot as a paragraph of its own (below).
 - **English**, present tense, second person; UI labels in bold as the English UI shows them (**Admin area › Endpoints**). Values in
   snippets are marked `# default` or `# example`. **Only what is built**: every statement checked against the code of this version.
 - **As short as possible** (the owner, 2026-11-28): the fact, the rule and the reason; a table or a short list where the text explains
   a sequence or a structure.
+
+## Illustrations
+
+R-UI-276. Where the text explains a flow, a decision or a sequence, draw it; where the reader works on a screen, show the region.
+
+| Page kind | Words at most | Must carry |
+|---|---|---|
+| concept | 800 | a diagram |
+| task | 1,200 | a screenshot |
+| format | 1,500 | the client's configuration as code, a screenshot |
+| runbook | 2,500 | a table |
+
+Every page: a summary of one sentence, at most 25 words, not "This page …"; no sentence over 40 words outside tables and code; a table,
+diagram or screenshot. A page not yet rewritten is on `notRewritten` of [rules_test.go](../../internal/manual/rules_test.go); take it off
+when you rewrite it.
+
+**A diagram.** Write the block with `accTitle:` and `accDescr:` (one line each; `%% accTitle:` for `block-beta`, which has no such
+statement), then `make docs-diagrams` (seconds, no stack) and commit the new `_diagrams/<hash>.svg` and `manifest.json`. A changed block
+is a new hash: the old drawing goes. Colours come from the tokens; a colour the script does not know fails it.
+
+```mermaid
+flowchart LR
+  accTitle: How an illustration reaches the page
+  accDescr: A Mermaid block is drawn by make docs-diagrams and a screenshot taken by make docs-shots; both are committed under docs/manual; the docs test holds them to their pages and the renders of ui-layout to their screens.
+  B["mermaid block"] -->|make docs-diagrams| S["_diagrams/hash.svg"]
+  R["screen of the renders"] -->|make docs-shots| P["shots/id.light.png, .dark.png, .aria"]
+  S --> T["go test ./internal/manual"]
+  P --> T
+  P -->|".aria"| L["ui-layout legs"]
+```
+
+**A screenshot.** Add an entry to `docsShots` of [docs-shots.ts](../../web/e2e/renders/docs-shots.ts): the screen of `screens.ts`, its
+kind of user and walk state, and the region (one element); `height` bounds the picture (560 px by default). Write
+`![what the picture shows](../shots/<id>.light.png)` as a paragraph of its own, run `make docs-shots GREP=<id>` (the profile, the
+seed, about 3 s a shot) and commit the three files. A picture is at most 120 KiB, all together at most 6 MiB. A change of a screen that
+moves its region's text or structure fails the leg of `ui-layout` that renders it ("docs shot `<id>` is stale"): take the shot again in
+the same change. A change of `_tokens.scss` takes them all again (`make docs-shots`).
 
 ## Add a page
 
@@ -89,18 +132,22 @@ A page is GitHub-compatible Markdown (Q-UI-1682); contributors read the same fil
 | `TestR_API_054_TheSiteLoads` | unit, the embedded docs, ~0.1 s | every page of `nav.yaml` loads and lays out; home, indexes, 404, sign-in |
 | `TestR_API_054_NavCoversEveryFileOnce`, `…_LinksAndAnchorsResolve`, `…_DefectsAreRefused` | unit, `fstest.MapFS`, ms | the tree against the files; links and slugs; every refused defect |
 | `TestR_UI_050_PageLayout` | unit, ms | one `h1`, breadcrumbs, `aria-current`, TOC twice, neighbours, availability box, alerts, code, tables, `<details>`, no style attribute |
+| `TestR_UI_276_IllustrationsAreShown`, `…_IllustrationDefectsAreRefused`, `…_TheShotsTogetherStayWithinTheirBound`, `…_TheManualsDrawingsAreCurrent` | unit, `fstest.MapFS` and the embedded docs, ms | drawings inlined with the nonce slot, pictures under hashed names, 17 defects, the bounds, Mermaid's pin |
+| `TestR_UI_276_PageRules`, `…_TheManualKeepsThePageRules` | unit, ms | each rule on a page of its own; every rewritten page |
+| `TestR_UI_276_TheDiagramsCarryTheResponsesNonce` | handler in process, ms | each diagram's `<style>` gets the response's nonce; a picture served as immutable and published to the store |
 | `TestR_API_054_DocsGate`, `…_ETagAndCSP`, `…_VersionFollowsItsGate`, `…_UnknownPageIsTheLayout404`, `…_TheSiteIsRenderedByTheFirstRequest`, `TestR_HA_020_TheDocsFilesOfTheOtherRelease` | handler in process behind the client chain, ms | gate, headers, version variant, 404 and 503, lazy render, the shared store |
 | `TestR_AUTH_001_SessionRules` (the `/docs` case) | unit, ms | the session cookie is a credential on `/docs` for GET and HEAD only |
 | [docs.spec.ts](../../web/src/docs/docs.spec.ts) | vitest, jsdom, ms | the drawer, the scroll-spy, the scheme, the copy button |
 | `app.spec.ts`, `help-topics` lookups in the feature specs | vitest | the Documentation link's address per screen, `target="_blank"` |
-| Renders `docs-home`, `docs-page`, `docs-section`, `docs-not-found` | `make ui-renders GREP=docs`, 24 pictures | the four documents, both schemes, three widths |
+| Renders `docs-home`, `docs-page`, `docs-section`, `docs-not-found`, `docs-illustrated` | `make ui-renders GREP=docs`, 42 pictures | the five documents, both schemes, three widths; the pilot page's lightbox |
+| `staleDocsShots` in every leg of `ui-layout` | the renders, ms per shot | a shot's region whose snapshot differs from its `.aria` |
 
 A page or heading a screen links to that is renamed fails `tsc` through the generated types; `make generate-check` fails on a stale
 `docs-pages.generated.ts`.
 
 ## What is not done yet
 
-- No search (D2), no diagrams or screenshots and no page rules (D3), no generated reference (D4), no internet export (D5); the
-  pages are today's, moved, not yet rewritten (C1 to C8).
+- No search (D2), no generated reference (D4), no internet export (D5); the pages but the pilot
+  [Curating a remote repository](../manual/security/remote-curation.md) are today's, moved, not yet rewritten (C1 to C8).
 - A Bastion serves no documentation; the one link of a view the Bastion shares (an Ansible role's "How to publish a role") opens
   `/docs/…` there, which the Bastion answers 404.

@@ -1,0 +1,114 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Locator, Page } from '@playwright/test';
+import { root } from './paths';
+import { Kind } from './seed';
+
+/**
+ * The screenshots of the documentation (R-UI-276, Q-UI-1674): each is the region of a screen of screens.ts, in a state of its walk,
+ * as one kind of user, at 1,024 px, taken from the render seed by `make docs-shots` (docs-shots.spec.ts) into docs/manual/shots as
+ * `<id>.light.png`, `<id>.dark.png` and `<id>.aria`, the region's accessibility snapshot with its times and digests masked. A page
+ * shows it as `![alt](../shots/<id>.light.png)`. The renders of `make ui-renders` compare the snapshot of the same region in the same
+ * state with the committed one (staleDocsShots), so a change of a screen's text or structure fails its leg of the job ui-layout until
+ * the shot is taken again. A change of colour alone is not caught.
+ */
+export interface DocsShot {
+  /** The file name below docs/manual/shots, lower-case words joined by hyphens. */
+  readonly id: string;
+  /** The screen of screens.ts. */
+  readonly screen: string;
+  /** The kind of user the screen is taken as; one of the screen's kinds. */
+  readonly kind: Kind;
+  /** The state of the screen's walk; '' is the screen as it opens. */
+  readonly state: string;
+  /** The region to crop, a selector of one element. */
+  readonly region: string;
+  /** The most of the region's height the picture shows, from its top, in CSS px; the default is MAX_SHOT_HEIGHT. */
+  readonly height?: number;
+}
+
+/** The default bound of a shot's height: a picture stays a part of a screen, and within the docs' 120 KiB. */
+export const MAX_SHOT_HEIGHT = 560;
+
+/** The width of every shot: the narrowest window with the pinned sidebar, as the reader of the documentation mostly has it. */
+export const SHOT_WIDTH = 1024;
+
+export const docsShots: readonly DocsShot[] = [
+  // Curating a remote repository (docs/manual/security/remote-curation.md): an npm remote's tab Upstream with a package opened.
+  {
+    id: 'remote-upstream-package',
+    screen: 'repository-npm-remote-upstream',
+    kind: 'power',
+    state: 'package',
+    region: 'main quader-remote-upstream quader-data-table >> nth=0',
+  },
+];
+
+/**
+ * The picture of a region: the window grows by what the app's panel hides (the panel scrolls inside the shell, R-UI-215), so the
+ * region stands whole in it, and the picture is the region's box from its top, at most `height` px high.
+ */
+export async function shootRegion(page: Page, region: Locator, path: string, height: number): Promise<void> {
+  const view = page.viewportSize() ?? { width: SHOT_WIDTH, height: 768 };
+  const hidden = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    return main ? Math.max(0, main.scrollHeight - main.clientHeight) : 0;
+  });
+  if (hidden > 0) await page.setViewportSize({ width: view.width, height: Math.min(view.height + hidden, 16_000) });
+  await page.evaluate(() => document.querySelector('main')?.scrollTo(0, 0));
+  const box = await region.boundingBox();
+  if (!box) throw new Error(`the region of ${path} has no box`);
+  await page.screenshot({
+    path,
+    animations: 'disabled',
+    caret: 'hide',
+    clip: { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.width), height: Math.ceil(Math.min(box.height, height)) },
+  });
+  await page.setViewportSize(view);
+}
+
+/** The directory of the shots. */
+export const shotDir = join(root, 'docs', 'manual', 'shots');
+
+/**
+ * The accessibility snapshot of a region with what changes from run to run masked: clock times, dates, relative times and digests.
+ */
+export async function ariaOf(region: Locator): Promise<string> {
+  const raw = await region.ariaSnapshot();
+  return (
+    raw
+      .replace(/\b(sha256|sha512|sha1):[0-9a-f]{8,}\b/gi, '<digest>')
+      .replace(/\b[0-9a-f]{12,}\b/gi, '<digest>')
+      .replace(/\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g, '<time>')
+      .replace(/\b\d{1,2}\.\d{1,2}\.\d{4}(?: \d{1,2}:\d{2}(?::\d{2})?)?(?: \([A-Z][a-z]{1,2}\.\))?/g, '<time>')
+      .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, '<time>')
+      .replace(/\b(?:in )?(?:an?|\d+) (?:second|minute|hour|day|week|month|year)s?(?: ago| from now)?\b/g, '<time>')
+      .replace(/\b(?:yesterday|today|tomorrow|just now)\b/gi, '<time>')
+      .trimEnd() + '\n'
+  );
+}
+
+/**
+ * The shots of the documentation whose screen, kind and state the renders show now and whose committed snapshot no longer matches
+ * the region: one failure line each, which names the command that takes it again. A shot of another width is not compared.
+ */
+export async function staleDocsShots(page: Page, screen: string, kind: Kind, state: string, width: number): Promise<string[]> {
+  if (width !== SHOT_WIDTH) return [];
+  const out: string[] = [];
+  for (const shot of docsShots.filter((s) => s.screen === screen && s.kind === kind && s.state === state)) {
+    const file = join(shotDir, `${shot.id}.aria`);
+    const region = page.locator(shot.region);
+    if (!existsSync(file)) {
+      out.push(`docs shot ${shot.id} has no ${shot.id}.aria: run make docs-shots GREP=${shot.id}`);
+      continue;
+    }
+    if ((await region.count()) !== 1) {
+      out.push(`docs shot ${shot.id}: its region ${shot.region} is not one element on the screen: fix docs-shots.ts`);
+      continue;
+    }
+    if ((await ariaOf(region)) !== readFileSync(file, 'utf8')) {
+      out.push(`docs shot ${shot.id} is stale: run make docs-shots GREP=${shot.id}`);
+    }
+  }
+  return out;
+}

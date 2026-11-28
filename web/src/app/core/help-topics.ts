@@ -31,7 +31,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   // The tabs Upstream and Downloads of a remote repository (`…/repositories/<repo>/upstream`, `…/downloads`, R-CUR-018) are looked up
   // as `/project/upstream` and `/project/downloads`.
   ['/project/upstream', 'security/remote-curation'],
-  ['/project/downloads', 'security/remote-curation'],
+  ['/project/downloads', 'administer/remote-downloads'],
   // >>> M4b vulnerabilities
   ['/project/vulnerabilities', 'security/vulnerabilities'],
   // <<< M4b vulnerabilities

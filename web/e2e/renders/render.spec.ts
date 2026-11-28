@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
 import { LayoutFinding, emptyScroll, findingLine, innerScroll, judge, layoutFindings, loadingPlace, stackedFits } from './layout';
 import { inShard, locale, manifestDir, outDir } from './paths';
-import { getsOf, openCalls, trackRequests } from './requests';
-import { awaitAnswersOnUnroute, isHeld } from './routes';
+import { getsOf, trackRequests } from './requests';
+import { awaitAnswersOnUnroute } from './routes';
+import { settle } from './settle';
+import { staleDocsShots } from './docs-shots';
 import { Kind } from './seed';
 import { KEEP_OPEN, Screen, screens } from './screens';
 
@@ -108,6 +110,7 @@ for (const screen of locale === 'de' ? screens.filter((s) => s.de) : screens) {
               const take = screen.states?.[state];
               if (take?.widths && !take.widths.includes(width)) continue;
               await settle(page);
+              failures.notices.push(...(await staleDocsShots(page, screen.id, kind, state, width)));
               for (const scheme of schemes) {
                 if (scheme === 'dark' && take?.dark && !take.dark.includes(width)) continue;
                 await page.emulateMedia({ colorScheme: scheme });
@@ -126,6 +129,8 @@ for (const screen of locale === 'de' ? screens.filter((s) => s.de) : screens) {
             if (tab !== null) {
               await page.locator('main [role=tab]').filter({ hasText: tab }).first().click();
               await settle(page);
+            } else {
+              failures.notices.push(...(await staleDocsShots(page, screen.id, kind, '', width)));
             }
             for (const scheme of schemes) {
               await page.emulateMedia({ colorScheme: scheme });
@@ -155,38 +160,6 @@ for (const screen of locale === 'de' ? screens.filter((s) => s.de) : screens) {
 async function tabNames(page: Page): Promise<string[]> {
   const names = await page.locator('main [role=tab]').allTextContents();
   return names.map((n) => n.replace(/\s+/g, ' ').trim()).filter((n, i, a) => n !== '' && a.indexOf(n) === i);
-}
-
-/**
- * Waits until the screen stands still: the document loaded, no call of the app's API open for 400 ms (at most 15 s: a
- * screen that polls never gets there and is taken as it is), the fonts loaded and every finite animation finished.
- */
-async function settle(page: Page): Promise<void> {
-  await page.waitForLoadState('load');
-  const pending = openCalls(page);
-  const deadline = Date.now() + 15_000;
-  let quietSince = Date.now();
-  while (Date.now() < deadline) {
-    await page.waitForTimeout(100);
-    // A call a walk holds open to picture a load (R-UI-217) is not waited for.
-    if ([...pending].some((r) => !isHeld(r))) quietSince = Date.now();
-    else if (Date.now() - quietSince >= 400) break;
-  }
-  if ([...pending].some((r) => !isHeld(r)) && Date.now() >= deadline) {
-    console.log(`settle: on ${new URL(page.url()).pathname}, still open after 15 s: ${[...pending].map((r) => r.url()).join(', ')}`);
-  }
-  const t0 = Date.now();
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined)),
-    );
-  });
-  if (process.env['UI_RENDERS_DEBUG']) console.log(`settle: network ${t0 - deadline + 15_000} ms, animations ${Date.now() - t0} ms`);
-  await page.mouse.move(0, 0);
 }
 
 /**

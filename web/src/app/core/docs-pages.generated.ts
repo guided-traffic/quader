@@ -244,11 +244,9 @@ export interface DocPages {
     | 'signing-identity'
     | 'trust-anchors';
   'security/remote-curation':
-    | 'allowing-blocking-and-downloading'
-    | 'asking-for-a-package'
-    | 'downloads-ahead-of-a-client'
+    | 'allow-and-block'
+    | 'ask-for-a-package'
     | 'npm-tags'
-    | 'the-tab-downloads'
     | 'the-tab-upstream'
     | 'what-a-remote-repository-delivers'
     | 'what-your-client-shows-when-the-rules-refuse';
@@ -385,6 +383,10 @@ export interface DocPages {
     | 'the-status-of-a-mirror'
     | 'the-upstream-of-a-remote-repository'
     | 'visibility';
+  'administer/remote-downloads':
+    | 'download-from-the-tab-upstream'
+    | 'downloads-ahead-of-a-client'
+    | 'the-tab-downloads';
   'administer/upstream-registries':
     | 'address-and-account'
     | 'an-account-from-the-helm-values'

@@ -13521,6 +13521,21 @@ since the guard admitted them. Which dependency failed in the first run was not 
 **Choice:** (a). Not a defect of the product: the guard admitted no more than its slots, and every refusal it made was counted.
 **Applied in the spec:** R-ARCH-005's test; code: [overload_test.go](../../test/integration/overload/overload_test.go).
 
+### Q-ARCH-1077 · The docs are built and checked in existing jobs; no new job or leg
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+[R-UI-276](api-and-ui.md#r-ui-276--the-documentations-illustrations-stay-current).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Existing jobs** | No runner start; the checks run where their inputs are | Nothing new to watch |
+| (b) A job of its own | Its own verdict | A runner start for seconds of work |
+
+**Choice:** (a). The drawings, the pictures' bounds and the page rules are checked by the test of `internal/manual` in `unit` (the whole
+documentation rendered once, under a second); a shot's freshness by the leg of `ui-layout` that renders its screen, as the snapshot of one
+region (milliseconds, no picture); drawing and taking run locally only (`make docs-diagrams`, seconds; `make docs-shots`, the seed and
+about 3 s per shot). A new format adds at most two shots, under a second of CI.
+
 ## What this does not cover
 
 

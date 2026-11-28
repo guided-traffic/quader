@@ -182,6 +182,16 @@ ui-renders: ## Render every screen as every kind of user, light and dark, at 144
 ui-renders-parts-check: ## The parts of ui-renders SHARD=i/n hold every screen of the whole pass exactly once, from Playwright's lists: seconds, nothing rendered, no stack (after web-ci; PARTS=n, default 5; deploy/ui-dev/renders-parts-check.sh)
 	deploy/ui-dev/renders-parts-check.sh $(PARTS)
 
+# The documentation's illustrations (R-UI-276, docs/developer/manual.md#illustrations): drawn and taken locally, committed under
+# docs/manual; the docs test holds them to their pages, and the renders of ui-layout find a stale screenshot.
+.PHONY: docs-diagrams
+docs-diagrams: ## Draw every Mermaid block of docs/manual into docs/manual/_diagrams in the pinned Chromium and mermaid, its colours the site's tokens: seconds, no stack (after web-ci; web/scripts/docs-diagrams.mjs)
+	cd web && node scripts/docs-diagrams.mjs
+
+.PHONY: docs-shots
+docs-shots: ## Take the documentation's screenshots from the render seed into docs/manual/shots, light, dark and the fingerprint, at 1024 px (after web-ci; GREP=<id> limits them; web/e2e/renders/docs-shots.ts, deploy/ui-dev/renders.sh)
+	UI_DOCS_SHOTS=1 deploy/ui-dev/renders.sh $(if $(GREP),--grep '$(GREP)')
+
 # The release image builds the Angular bundle itself (Containerfile, stage web); no Node.js is
 # needed on the host. The build arguments read the same pins as the rest of the repository.
 # Every image make image builds carries this label (the release pipeline, build.yml, builds without it). A build that takes the
