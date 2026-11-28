@@ -1,10 +1,10 @@
 # Integration stack, TLS on every connection (INV-20): PostgreSQL 18 (the newest
 # supported version; the floor 16 is not run here, see R-HA-013), hostssl only, PgBouncer in transaction mode (TLS in, verify-full out),
-# Valkey with a replica and three Sentinels over TLS only, and SeaweedFS as the
-# HTTPS-only S3 store. The certificates come from certs.sh, mounted at /certs. Started by test/integration/up.sh, which sets the variables
+# the main installation's Valkey with a replica and three Sentinels over TLS only, the Bastion's own standalone Valkey, and SeaweedFS
+# as the HTTPS-only S3 store. The certificates come from certs.sh, mounted at /certs. Started by test/integration/up.sh, which sets the variables
 # below from tools/versions.env.
 #
-# The five Valkey processes share one network namespace (the `net` container),
+# The main installation's five Valkey processes share one network namespace (the `net` container),
 # and every port is published on the host under the same number. An address
 # such as 127.0.0.1:16379 (instance 1) therefore reaches the same process from inside the
 # stack (replication, Sentinel monitoring) and from the host (the tests), so the
@@ -198,6 +198,45 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "valkey-cli --tls --cacert /certs/ca.crt -h 127.0.0.1 -p ${IT_SENTINEL_3_PORT} -a sentinel-valkey-it --no-auth-warning ping | grep -q PONG"]
       interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The Bastion's own Valkey (R-BAS-034), never the main installation's: one standalone TLS node with the users of
+  # conf/users-bastion.acl. Standalone, because the Bastion's areas test what its replicas share and the area valkey
+  # tests Sentinel discovery. Nothing announces its address, so it needs no place in the net namespace: a container
+  # and a port of its own, and up.sh on a running instance adds it without recreating another container.
+  bastion-valkey:
+    image: ${VALKEY_IMAGE:?set by test/integration/up.sh}
+    container_name: ${IT_PROJECT:?set by test/integration/up.sh}-bastion-valkey
+    restart: "no"
+    command:
+      - valkey-server
+      - --port
+      - "0"
+      - --tls-port
+      - "6379"
+      - --tls-cert-file
+      - /certs/server.crt
+      - --tls-key-file
+      - /certs/server.key
+      - --tls-ca-cert-file
+      - /certs/ca.crt
+      - --tls-auth-clients
+      - "no"
+      - --aclfile
+      - /conf/users-bastion.acl
+      - --appendonly
+      - "no"
+      - --save
+      - ""
+    volumes:
+      - ${CERT_DIR}:/certs:ro
+      - ./conf/users-bastion.acl:/conf/users-bastion.acl:ro
+    ports:
+      - "127.0.0.1:${IT_BASTION_VALKEY_PORT:?set by test/integration/up.sh}:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli --tls --cacert /certs/ca.crt -h 127.0.0.1 -p 6379 --user ops --pass ops-bastion-valkey-it --no-auth-warning ping | grep -q PONG"]
+      interval: 1s
       timeout: 3s
       retries: 30
 

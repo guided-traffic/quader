@@ -91,6 +91,31 @@ func ValkeyConfig(tb testing.TB) Valkey {
 	}
 }
 
+// BastionValkey describes the Bastion's own Valkey of the stack (R-BAS-034): one standalone TLS node, never the main
+// installation's, with the users of test/integration/conf/users-bastion.acl.
+type BastionValkey struct {
+	Address       string // host:port
+	Username      string // the Bastion's least-privilege ACL user
+	Password      string
+	AdminUsername string // an unrestricted user, for reading and rewriting the records the replicas share
+	AdminPassword string
+	CAFile        string // CA that signed the stack's certificate
+}
+
+// BastionValkeyConfig returns the settings of the Bastion's own Valkey.
+func BastionValkeyConfig(tb testing.TB) BastionValkey {
+	tb.Helper()
+	RequireTLS(tb)
+	return BastionValkey{
+		Address:       Get(tb, "QUADER_TEST_BASTION_VALKEY_ADDRESS"),
+		Username:      Get(tb, "QUADER_TEST_BASTION_VALKEY_USERNAME"),
+		Password:      Get(tb, "QUADER_TEST_BASTION_VALKEY_PASSWORD"),
+		AdminUsername: Get(tb, "QUADER_TEST_BASTION_VALKEY_ADMIN_USERNAME"),
+		AdminPassword: Get(tb, "QUADER_TEST_BASTION_VALKEY_ADMIN_PASSWORD"),
+		CAFile:        CAFile(tb),
+	}
+}
+
 // S3 describes the S3 gateway.
 type S3 struct {
 	Endpoint       string

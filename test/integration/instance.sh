@@ -12,8 +12,8 @@
 # 16432), so the number stops at 9. conf/sentinel.sh derives its primary's port from its own by the same step.
 #
 # It sets (and exports, for docker compose) IT_INSTANCE, IT_PROJECT, IT_STATE, IT_LOCK, IT_PG_PORT, IT_PGBOUNCER_PORT,
-# IT_VALKEY_PRIMARY_PORT, IT_VALKEY_REPLICA_PORT, IT_SENTINEL_1_PORT, IT_SENTINEL_2_PORT, IT_SENTINEL_3_PORT and IT_S3_PORT. The
-# names carry no QUADER_ prefix: a quader process refuses every QUADER_ variable that is not a setting.
+# IT_VALKEY_PRIMARY_PORT, IT_VALKEY_REPLICA_PORT, IT_SENTINEL_1_PORT, IT_SENTINEL_2_PORT, IT_SENTINEL_3_PORT, IT_BASTION_VALKEY_PORT and
+# IT_S3_PORT. The names carry no QUADER_ prefix: a quader process refuses every QUADER_ variable that is not a setting.
 
 it_instance() {
   local n="$1" checkout="$2"
@@ -38,7 +38,8 @@ it_instance() {
   IT_SENTINEL_1_PORT=$((26381 + off))
   IT_SENTINEL_2_PORT=$((26382 + off))
   IT_SENTINEL_3_PORT=$((26383 + off))
+  IT_BASTION_VALKEY_PORT=$((16381 + off))
   IT_S3_PORT=$((18333 + off))
   export IT_INSTANCE IT_PROJECT IT_STATE IT_LOCK IT_PG_PORT IT_PGBOUNCER_PORT IT_VALKEY_PRIMARY_PORT IT_VALKEY_REPLICA_PORT \
-    IT_SENTINEL_1_PORT IT_SENTINEL_2_PORT IT_SENTINEL_3_PORT IT_S3_PORT
+    IT_SENTINEL_1_PORT IT_SENTINEL_2_PORT IT_SENTINEL_3_PORT IT_BASTION_VALKEY_PORT IT_S3_PORT
 }

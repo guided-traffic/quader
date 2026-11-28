@@ -3200,8 +3200,8 @@ at least:
 (over the counting test upstream), `npm-all` and the NuGet counterparts in one project, the fixture principals, a registration `partners` with its token,
 `server.trusted_proxies` and `server.additional_base_urls`, behind a TLS front that records every request of the Bastion and can cut the link,
 delay, hold or alter the interface version of a request or an answer; and one or two Bastion replicas from a configuration file, with the volume
-backend or the stack's S3, with and without Valkey. The tests are named `TestR_BAS_0nn_…`; the table of
-[developer/bastion.md](../developer/bastion.md#the-integration-suite-r-bas-048) lists them.
+backend or the stack's S3, with and without the stack's Valkey of the Bastion's own (standalone, TLS, never the main installation's).
+The tests are named `TestR_BAS_0nn_…`; the table of [developer/bastion.md](../developer/bastion.md#the-integration-suite-r-bas-048) lists them.
 
 Acceptance criteria:
 
@@ -10148,8 +10148,8 @@ separation between installations is the `quader-bastion:<valkey.key_prefix>:` pr
 hashes only; an address is written with `:` as `_` and `.` and `/` as `-` (`203.0.113.7` is `203-0-113-7`, the /64 `2001:db8:1:2::/64` is
 `2001_db8_1_2__-64`), which is injective for the keys the guard forms and keeps the key readable at the console. The fetch lock is the
 `FlightLock` of R-ARCH-033 over the hex SHA-256 of the cache key (`FlightKeyFromHash`). The ACL rule of the Bastion's user is the rule of the
-chart `quader` with the key pattern `~quader-bastion:*` and the channel pattern `&quader-bastion:*`, and `test/integration/conf/users.acl` carries
-it. A key whose block lasts longer than 24 h is allowed up to the 720 h that `bastion.blocking.max_duration` admits. The development agent
+chart `quader` with the key pattern `~quader-bastion:*` and the channel pattern `&quader-bastion:*`, and `test/integration/conf/users-bastion.acl`
+carries it. A key whose block lasts longer than 24 h is allowed up to the 720 h that `bastion.blocking.max_duration` admits. The development agent
 would revisit this if the Bastion ever shares a Valkey database with another installation under a prefix that cannot be told apart.
 
 **Applied in the spec:** R-BAS-034 (the keys as formed); [valkey.md](../developer/valkey.md#the-bastions-keys).

@@ -6,8 +6,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -23,8 +21,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/valkey-io/valkey-go"
 
 	"github.com/guided-traffic/quader/internal/bastion/engine"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
@@ -441,81 +437,31 @@ func bucketSetup(t *testing.T, dir string) (prefix, yml string, raw *s3.Client) 
 	return prefix, y.String(), raw
 }
 
-// The Bastion's Valkey user of the stack (test/integration/conf/users.acl): the commands of the least-privilege
-// rule, on the keys and channels below quader-bastion: only.
-const (
-	bastionUser = "bastion"
-	bastionPass = "bastion-valkey-it"
-	aclRules    = "on >" + bastionPass + " resetkeys ~quader-bastion:* resetchannels &quader-bastion:* -@all +get +set +delifeq +incr +incrby +expire +zadd +zrem +zremrangebyscore +zcard +multi +exec +publish +subscribe +unsubscribe +sunsubscribe +punsubscribe +discard +ping +hello +role +client|setname +client|setinfo"
-)
-
-var aclOnce sync.Once
-
-// ensureBastionUser makes sure both data nodes know the user of users.acl, as the bastionshared suite does: a
-// stack started before that line existed does not; the same rules are idempotent.
-func ensureBastionUser(t *testing.T) {
-	t.Helper()
-	v := testenv.ValkeyConfig(t)
-	aclOnce.Do(func() {
-		pem, err := os.ReadFile(v.CAFile)
-		if err != nil {
-			t.Fatal(err)
-		}
-		pool := x509.NewCertPool()
-		pool.AppendCertsFromPEM(pem)
-		for _, node := range v.Nodes {
-			c, err := valkey.NewClient(valkey.ClientOption{
-				InitAddress: []string{node}, Username: v.AdminUsername, Password: v.AdminPassword,
-				TLSConfig:    &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12},
-				DisableCache: true, ForceSingleClient: true, DisableRetry: true,
-			})
-			if err != nil {
-				t.Fatalf("connect to %s: %v", node, err)
-			}
-			args := append([]string{"SETUSER", bastionUser}, strings.Fields(aclRules)...)
-			if err := c.Do(t.Context(), c.B().Arbitrary("ACL").Args(args...).Build()).Error(); err != nil {
-				c.Close()
-				t.Fatalf("ACL SETUSER on %s: %v", node, err)
-			}
-			c.Close()
-		}
-	})
-}
-
-// valkeyYAML is the valkey section of a Bastion that talks to the stack the way the chart configures it. With
-// down it points at a Sentinel nothing listens on: the state "Valkey unavailable" (R-BAS-034).
+// valkeyYAML is the valkey section of a Bastion that talks to the stack's Valkey of the Bastion's own (standalone,
+// TLS with verification, the least-privilege user, a key prefix of its own). With down it points at an address
+// nothing listens on: the state "Valkey unavailable" (R-BAS-034).
 func valkeyYAML(t *testing.T, dir, prefix string, down bool) string {
 	t.Helper()
-	ensureBastionUser(t)
-	v := testenv.ValkeyConfig(t)
-	sentinels := v.Sentinels
+	v := testenv.BastionValkeyConfig(t)
+	addr := v.Address
 	if down {
-		sentinels = []string{"127.0.0.1:1"}
+		addr = "127.0.0.1:1"
 	}
-	user := writeFile(t, dir, "vk-user", bastionUser+"\n")
-	pass := writeFile(t, dir, "vk-pass", bastionPass+"\n")
-	sp := writeFile(t, dir, "vk-sentinel-pass", v.SentinelPassword+"\n")
-	quoted := make([]string, len(sentinels))
-	for i, s := range sentinels {
-		quoted[i] = `"` + s + `"`
-	}
+	user := writeFile(t, dir, "vk-user", v.Username+"\n")
+	pass := writeFile(t, dir, "vk-pass", v.Password+"\n")
 	return fmt.Sprintf(`valkey:
-  mode: sentinel
+  mode: standalone
+  address: "%s"
   key_prefix: %s
   username_file: %s
   password_file: %s
-  sentinel:
-    addresses: [%s]
-    primary_name: %s
-    password_file: %s
-    refresh_interval: 2s
   tls:
     mode: verify-full
     ca_file: %s
   connect_timeout: 2s
   command_timeout: 500ms
   health_check_interval: 500ms
-`, prefix, user, pass, strings.Join(quoted, ","), v.PrimaryName, sp, v.CAFile)
+`, addr, prefix, user, pass, v.CAFile)
 }
 
 // ---------------------------------------------------------------------------------------------------------

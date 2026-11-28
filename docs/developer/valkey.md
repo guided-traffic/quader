@@ -86,7 +86,7 @@ Every key is `<key_prefix><keyspace>:<mechanism>:v<version>[:<part>...]`; channe
 
 1. The mechanism lives in `internal/cluster` (a `valkey_<mechanism>.go` file) and exports a typed API (`FlightLock.Acquire`, `NegativeStore.Lookup`, …), never a key or a raw command. Register its family at package level there: `var fam = registerKeyFamily("lock:fetch", 1, MaxFlightLockTTL)` (mechanism lower-case words separated by `:`; version is the encoding version; the duration is the maximum TTL). For a channel, `registerChannelFamily`.
 2. Form keys with `v.formKey(fam, parts...)`; pass a shorter TTL with `formKeyTTL` where the TTL is configured.
-3. Use only the methods of `valkey_ops.go`. If a new command is needed, it must be on the R-ARCH-031 list and in the ACL rule of `test/integration/conf/users.acl`; add the unexported method to `valkey_ops.go` and its wrapper to `valkey_integration.go`, its label to the command list of R-OPS-007.
+3. Use only the methods of `valkey_ops.go`. If a new command is needed, it must be on the R-ARCH-031 list and in the ACL rule of `test/integration/conf/users.acl` (a command of the Bastion's: `conf/users-bastion.acl`); add the unexported method to `valkey_ops.go` and its wrapper to `valkey_integration.go`, its label to the command list of R-OPS-007.
 4. Add the row to the usage table of R-ARCH-030 and a test with the R- ID in the subtest name.
 5. A changed encoding gets a new version number, never an edited one.
 
@@ -244,13 +244,13 @@ it, and what it calls are typed methods; nothing outside this package forms a ke
   counter in the same round trip. `INCRBY` with a negative amount is the user's `+incrby`; no `DECR` and no script.
 - **Degraded mode.** Every failed call counts `quader_valkey_degraded_total{mechanism="bastion_state"}`. A Valkey that cannot be reached never
   stops the replica or makes it unready: the state runs from memory.
-- **The ACL user.** The Bastion's user has the commands of the main installation's rule and the patterns `~quader-bastion:*` and
-  `&quader-bastion:*` ([users.acl](../../test/integration/conf/users.acl), the user `bastion`). A stack that was started before that line existed
-  gets the user from the tests (`ACL SETUSER` with the same rules on both nodes, idempotent).
+- **The ACL user.** The Bastion's user `bastion` has the main installation's commands without `EVAL` and `EVALSHA`, on `~quader-bastion:*` and
+  `&quader-bastion:*`. In the integration stack it exists only on the Bastion's own Valkey (`bastion-valkey`,
+  [users-bastion.acl](../../test/integration/conf/users-bastion.acl)), never on the main installation's, as in production.
 
 Tests: [valkey_bastion_test.go](../../internal/cluster/valkey_bastion_test.go) (the keys against `memServer`, the address mapping, the answer
 records, the lease, the flight key, `Estimate` against the in-memory counters) and
-[test/integration/bastionshared](../../test/integration/bastionshared) (two replicas against the stack, see [bastion.md](bastion.md#tests)).
+[test/integration/bastionshared](../../test/integration/bastionshared) (two replicas against the stack's `bastion-valkey`, see [bastion.md](bastion.md#tests)).
 
 ## Breaker and degraded mode
 

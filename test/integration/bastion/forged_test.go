@@ -4,10 +4,7 @@ package bastion
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 
@@ -16,21 +13,14 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// valkeyAdmin is a client of the primary as the administrative user, for what the Bastion's own user may not do:
-// to list and rewrite the records the replicas share.
+// valkeyAdmin is a client of the Bastion's own Valkey as the administrative user, for what the Bastion's user may not
+// do: to list and rewrite the records the replicas share.
 func valkeyAdmin(t *testing.T) valkey.Client {
 	t.Helper()
-	v := testenv.ValkeyConfig(t)
-	pem, err := os.ReadFile(v.CAFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool := x509.NewCertPool()
-	pool.AppendCertsFromPEM(pem)
-	tc := &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	v := testenv.BastionValkeyConfig(t)
 	c, err := valkey.NewClient(valkey.ClientOption{
-		InitAddress: v.Sentinels, Username: v.AdminUsername, Password: v.AdminPassword, TLSConfig: tc, DisableCache: true,
-		Sentinel: valkey.SentinelOption{MasterSet: v.PrimaryName, Password: v.SentinelPassword, TLSConfig: tc},
+		InitAddress: []string{v.Address}, Username: v.AdminUsername, Password: v.AdminPassword,
+		TLSConfig: testenv.TLSConfig(t), DisableCache: true, ForceSingleClient: true,
 	})
 	if err != nil {
 		t.Fatalf("admin client: %v", err)

@@ -1,0 +1,3 @@
+user default off
+user ops on >ops-bastion-valkey-it ~* &* +@all
+user bastion on >bastion-valkey-it resetkeys ~quader-bastion:* resetchannels &quader-bastion:* -@all +get +set +delifeq +incr +incrby +expire +zadd +zrem +zremrangebyscore +zcard +multi +exec +publish +subscribe +unsubscribe +sunsubscribe +punsubscribe +discard +ping +hello +role +client|setname +client|setinfo

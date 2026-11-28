@@ -380,9 +380,20 @@ the stack, because Sentinel rewrote the configuration of the data nodes.
 | PgBouncer | `quader-it-pgbouncer` | `127.0.0.1:16432` | `pool_mode = transaction`, a catch-all database entry, `max_prepared_statements = 100`; the admin console is the database `pgbouncer`; TLS in (`require`) and out (`verify-full`) |
 | Valkey primary, replica | `quader-it-valkey-primary`, `quader-it-valkey-replica` | `127.0.0.1:16379`, `:16380` | `port 0`, `tls-port`, `tls-replication yes`, ACL file with the users below |
 | Sentinels | `quader-it-valkey-sentinel-{1,2,3}` | `127.0.0.1:26381` to `:26383` | TLS only, password-protected, monitor name `quader`, quorum 2, `down-after-milliseconds 3000` |
+| The Bastion's Valkey | `quader-it-bastion-valkey` | `127.0.0.1:16381` | standalone, TLS only, no volume; the users of [conf/users-bastion.acl](../../test/integration/conf/users-bastion.acl); the Bastion's areas only, never the main installation's (R-BAS-034) |
 | SeaweedFS (S3 gateway) | `quader-it-seaweedfs` | `https://127.0.0.1:18333` | HTTPS only, path-style, static credentials; buckets `quader-blobs` (versioning on) and `quader-backups`; `-volume.max=100` (a bucket is a collection that grows several volumes, so a low count runs out after a few runs of the 500 MiB upload test; every suite removes what it wrote when its test ends, through `testenv.RemoveObjectsAtCleanup`, so a stack kept up through many runs keeps only what an aborted run left behind, and `-master.vacuumDeleteEmptyAfterSeconds=600` deletes a volume the vacuum left empty, which frees its slot; once all 100 volumes are full, every PUT answers 500 and every package after that point fails: `make integration-down integration-up` starts it empty), set in `compose.yaml` only: `make integration-up` is the one way the stack starts, locally and in CI. |
 
-**How a client on the host follows a failover.** The five Valkey processes run in separate containers
+Two Valkeys, as in production: the main installation's and the Bastion's own, with nothing between them.
+
+```mermaid
+flowchart LR
+  main["main installation<br/>(test process)"] -->|Sentinel discovery| sent["valkey-sentinel-1..3"]
+  sent --> prim["valkey-primary"] --> repl["valkey-replica"]
+  main --> prim
+  bast["Bastion replicas<br/>(areas bastion, bastionshared)"] -->|standalone| bv["bastion-valkey"]
+```
+
+**How a client on the host follows a failover.** The main installation's five Valkey processes run in separate containers
 that share one network namespace (the container `quader-it-net`), and every port is published on the host
 under the same number. `replica-announce-ip` and `sentinel announce-ip` are `127.0.0.1`, so the addresses
 that Sentinel returns are valid inside the stack (replication, monitoring) and on the host (the tests).
@@ -390,12 +401,14 @@ There is no name resolution to configure. A process can still be stopped on its 
 (`docker stop quader-it-valkey-primary`), which is how a failure is simulated. Stopping `quader-it-net`
 takes all five down.
 
-**Valkey users** (test constants, in [conf/users.acl](../../test/integration/conf/users.acl)):
-`quader` is the least-privilege user of R-ARCH-031's example rule; `bastion` is the same rule on the keys and channels below
-`quader-bastion:` (the Bastion's own Valkey, R-BAS-034; a stack started before that line existed gets the user from
-`test/integration/bastionshared`, which runs `ACL SETUSER` with the same rules on both nodes); `ops` may do everything and serves
-replication, Sentinel monitoring and the tests' inspection; the `default` user is off. The Sentinels
-carry the password from `.dev/integration/env`.
+**Valkey users** (test constants; the `default` user is off on both servers; the Sentinels carry the password from the env file):
+
+| Server, ACL file | User | Rule, use |
+|---|---|---|
+| main installation's, [conf/users.acl](../../test/integration/conf/users.acl) | `quader` | R-ARCH-031's least-privilege example rule on `quader:` |
+| | `ops` | everything: replication, Sentinel monitoring, the tests' inspection |
+| the Bastion's, [conf/users-bastion.acl](../../test/integration/conf/users-bastion.acl) | `bastion` | the same commands without `EVAL`, on `quader-bastion:` (R-BAS-034) |
+| | `ops` | everything (another password): the tests' inspection |
 
 The environment file holds these variables; [test/integration/testenv](../../test/integration/testenv)
 reads them and fails the test with a message that names the variable when one is missing. Integration
@@ -417,6 +430,8 @@ tests never skip.
 | `QUADER_TEST_VALKEY_CA_FILE` | absolute path of the CA certificate (the same file as `QUADER_TEST_CA_FILE`) |
 | `QUADER_TEST_VALKEY_KEY_PREFIX` | `quader:`, the prefix the ACL rule allows |
 | `QUADER_TEST_VALKEY_CONTAINERS` | container names, for `docker stop` and `docker start` |
+| `QUADER_TEST_BASTION_VALKEY_ADDRESS` | `host:port` of the Bastion's Valkey (`testenv.BastionValkeyConfig`; its CA is `QUADER_TEST_CA_FILE`) |
+| `QUADER_TEST_BASTION_VALKEY_USERNAME`, `_PASSWORD`, `_ADMIN_USERNAME`, `_ADMIN_PASSWORD` | its users `bastion` and `ops` |
 | `QUADER_TEST_S3_ENDPOINT` (`https://127.0.0.1:18333`), `_REGION`, `_ACCESS_KEY`, `_SECRET_KEY`, `_FORCE_PATH_STYLE` | the S3 gateway |
 | `QUADER_TEST_S3_BUCKET_BLOBS`, `QUADER_TEST_S3_BUCKET_BACKUPS` | bucket names |
 
@@ -430,7 +445,7 @@ nothing):
 | Files | Used by |
 |---|---|
 | `ca.crt`, `ca.key` | the CA; `ca.crt` is `QUADER_TEST_CA_FILE` |
-| `server.crt`, `server.key` | the five Valkey processes |
+| `server.crt`, `server.key` | the main installation's five Valkey processes and the Bastion's Valkey |
 | `postgres.crt`, `postgres.key` | PostgreSQL (copied by [conf/postgres.sh](../../test/integration/conf/postgres.sh) to a directory owned by `postgres` with mode 0600, which the server insists on) |
 | `pgbouncer.crt`, `pgbouncer.key` | PgBouncer, client side |
 | `s3.crt`, `s3.key` | the SeaweedFS S3 gateway |
@@ -447,7 +462,8 @@ Quader's `database.ssl_mode`/`ssl_root_cert_file` and the object-store client's 
 **Rotating a certificate in place.** [rotate-cert.sh](../../test/integration/rotate-cert.sh)
 `<postgres|pgbouncer|valkey|s3> [days]` re-issues that service's certificate with a new key and serial from
 the existing CA and makes the running service serve it: PostgreSQL by `pg_reload_conf()`, PgBouncer by
-SIGHUP, Valkey by `CONFIG SET tls-cert-file` on all five processes, and the S3 gateway by a container restart
+SIGHUP, Valkey by `CONFIG SET tls-cert-file` on the main installation's five processes (`bastion-valkey` reads the new pair at its next
+start; the same CA verifies both), and the S3 gateway by a container restart
 (SeaweedFS reads the pair at start only; the script waits for health). The CA does not change, so clients
 keep verifying. Pass a short `days` to test expiry. A test shells out to the script from the repository
 root, as the Valkey tests do with `docker`. The script acts on the instance `QUADER_TEST_INSTANCE` names (every env file
@@ -494,9 +510,10 @@ The ports of every local profile of the repository, and the instances' (all on `
 | Integration stack, instance 1 | PostgreSQL, PgBouncer | 15432, 16432 |
 | | Valkey primary, replica | 16379, 16380 |
 | | Sentinels | 26381, 26382, 26383 |
+| | the Bastion's Valkey | 16381 |
 | | SeaweedFS S3 | 18333 |
-| Integration stack, instance 2 | PostgreSQL, PgBouncer, Valkey, Sentinels, S3 | 15532, 16532, 16479, 16480, 26481 to 26483, 18433 |
-| Integration stack, instance n | the same | 15432, 16432, 16379, 16380, 26381 to 26383, 18333, each plus `(n - 1) * 100` (instance 9: 16232, 17232, 17179, 17180, 27181 to 27183, 19133) |
+| Integration stack, instance 2 | PostgreSQL, PgBouncer, Valkey, Sentinels, the Bastion's Valkey, S3 | 15532, 16532, 16479, 16480, 26481 to 26483, 16481, 18433 |
+| Integration stack, instance n | the same | 15432, 16432, 16379, 16380, 26381 to 26383, 16381, 18333, each plus `(n - 1) * 100` (instance 9: 16232, 17232, 17179, 17180, 27181 to 27183, 17181, 19133) |
 | UI development profile, instance 1 ([web-ui.md](web-ui.md#local-ui-development)) | Angular dev server, quader, ops listener, sign-in provider | 4200 (`localhost`), 19080, 19081, 19090 |
 | | quader's scan listener, `vuln-scanner-trivy`, its ops listener, its loader's ops listener | 19082, 19083, 19084, 19085 |
 | | `malware-scanner-clamav` (published by Docker from its container), its ops listener; `malware-updater-freshclam`, its ops listener ([malware.sh](../../deploy/ui-dev/malware.sh)) | 19086, 19087, 19088, 19089 |
@@ -509,13 +526,15 @@ The ports of every local profile of the repository, and the instances' (all on `
 
 The step of 100 keeps the instances apart from each other and from every port above. Instance 10 would take instance 1's
 PgBouncer port (15432 + 900 + 100 = 16432), so the number stops at 9. All ports stay below 32768, under the ephemeral range of
-Linux (32768 to 60999) and of macOS (49152 to 65535). The Valkey processes listen inside their shared network namespace on the
+Linux (32768 to 60999) and of macOS (49152 to 65535). The main installation's Valkey processes listen inside their shared network namespace on the
 same numbers as on the host, so the addresses Sentinel announces stay valid on the host; a Sentinel derives the port of its
 instance's primary from its own port by the same step ([conf/sentinel.sh](../../test/integration/conf/sentinel.sh)).
 
 **What one instance takes.** Read with `docker stats --no-stream` on 2026-11-23 from instance 1 after two days up: SeaweedFS
 1.36 GiB, PostgreSQL 403 MiB (its data directory is a tmpfs and counts here), the two Valkey data nodes 15 and 16 MiB, each
-Sentinel 7 MiB, PgBouncer 3 MiB, about 1.8 GiB in all, idle CPU near zero. Docker Desktop's VM on the development machine has
+Sentinel 7 MiB, PgBouncer 3 MiB, about 1.8 GiB in all, idle CPU near zero. The Bastion's Valkey, measured on 2026-11-28 on instance 9: 13
+MiB, ready 0.1 s after its container started, healthy for `docker compose up --wait` after 1.8 s (its first health check comes after the
+interval of 1 s); adding it to a running instance created that one container and recreated none. Docker Desktop's VM on the development machine has
 15.8 GiB, and the UI development profile and the kind clusters take their share of it.
 
 ### Why one stack takes one run at a time
@@ -526,7 +545,7 @@ What a test does to a stack as a whole, so that two runs on one stack act on eac
 |---|---|
 | `valkey` (`TestFailover`, `TestFlightLockFailover`, `helpers_test.go`), `smoke` (`TestValkeyClientFollowsASentinelFailover`) | forces Sentinel failovers of the stack's one Valkey: every other run's clients lose the primary for seconds |
 | `valkey` (`breaker_test.go`, `flight_test.go`) | `CLIENT PAUSE 3500 WRITE` on the primary: every write of every run waits |
-| `valkey` (`failover_test.go`), `bastionshared`, `bastion` | `ACL SETUSER` on the Sentinels and data nodes; `smoke` resets the `ACL LOG` and expects it empty afterwards |
+| `valkey` (`failover_test.go`) | `ACL SETUSER` on the Sentinels and data nodes; `smoke` resets the `ACL LOG` and expects it empty afterwards |
 | `postgres` (`bookkeeping_test.go`), `audit` (`env_test.go`) | create and alter the server-wide role `quader_app` with a fixed name and password |
 | every suite with replicas (pools of up to 8 connections each, plus lease sessions) | share the one server's `max_connections` (200, `compose.yaml`); two runs' pools together can use them up, and the next connection is refused |
 | every suite | writes to the two buckets of the one SeaweedFS (each under its own prefix, removed at the end); the 100 volumes of SeaweedFS are shared, and a run that fills them fails every run after it |

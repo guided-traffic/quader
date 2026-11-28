@@ -6,8 +6,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/hex"
 	"fmt"
 	"os"
@@ -30,85 +28,20 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// The Bastion's Valkey user of the stack (test/integration/conf/users.acl): the commands of the least-privilege
-// rule, on the keys and channels below quader-bastion: only.
-const (
-	bastionUser = "bastion"
-	bastionPass = "bastion-valkey-it"
-	aclRules    = "on >" + bastionPass + " resetkeys ~quader-bastion:* resetchannels &quader-bastion:* -@all +get +set +delifeq +incr +incrby +expire +zadd +zrem +zremrangebyscore +zcard +multi +exec +publish +subscribe +unsubscribe +sunsubscribe +punsubscribe +discard +ping +hello +role +client|setname +client|setinfo"
-)
-
 func randHex(n int) string {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
 }
 
-func tlsConfig(t *testing.T, v testenv.Valkey) *tls.Config {
-	t.Helper()
-	pem, err := os.ReadFile(v.CAFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool := x509.NewCertPool()
-	if !pool.AppendCertsFromPEM(pem) {
-		t.Fatalf("no certificate in %s", v.CAFile)
-	}
-	return &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
-}
-
-var aclOnce sync.Once
-
-// ensureBastionUser makes sure both data nodes know the user of users.acl. A stack started before that line
-// existed does not; ACL SETUSER with the same rules is idempotent and touches nothing else. ACL changes are
-// not replicated, so every node is asked.
-func ensureBastionUser(t *testing.T) {
-	t.Helper()
-	v := testenv.ValkeyConfig(t)
-	aclOnce.Do(func() {
-		for _, node := range v.Nodes {
-			c, err := valkey.NewClient(valkey.ClientOption{
-				InitAddress: []string{node}, Username: v.AdminUsername, Password: v.AdminPassword, TLSConfig: tlsConfig(t, v),
-				DisableCache: true, ForceSingleClient: true, DisableRetry: true,
-			})
-			if err != nil {
-				t.Fatalf("connect to %s as the administrative user: %v", node, err)
-			}
-			args := append([]string{"ACL", "SETUSER", bastionUser}, splitFields(aclRules)...)
-			if err := c.Do(t.Context(), c.B().Arbitrary(args[0], args[1]).Args(args[2:]...).Build()).Error(); err != nil {
-				c.Close()
-				t.Fatalf("ACL SETUSER on %s: %v", node, err)
-			}
-			c.Close()
-		}
-	})
-}
-
-func splitFields(s string) []string {
-	var out []string
-	start := -1
-	for i, r := range s + " " {
-		if r == ' ' {
-			if start >= 0 {
-				out = append(out, s[start:i])
-				start = -1
-			}
-		} else if start < 0 {
-			start = i
-		}
-	}
-	return out
-}
-
-// admin is a client of the primary as the administrative user, for what the Bastion's own user may not see:
-// the raw records and their expiry.
+// admin is a client of the Bastion's own Valkey as the administrative user, for what the Bastion's user may not
+// see: the raw records and their expiry.
 func admin(t *testing.T) valkey.Client {
 	t.Helper()
-	v := testenv.ValkeyConfig(t)
-	tc := tlsConfig(t, v)
+	v := testenv.BastionValkeyConfig(t)
 	c, err := valkey.NewClient(valkey.ClientOption{
-		InitAddress: v.Sentinels, Username: v.AdminUsername, Password: v.AdminPassword, TLSConfig: tc, DisableCache: true,
-		Sentinel: valkey.SentinelOption{MasterSet: v.PrimaryName, Password: v.SentinelPassword, TLSConfig: tc},
+		InitAddress: []string{v.Address}, Username: v.AdminUsername, Password: v.AdminPassword,
+		TLSConfig: testenv.TLSConfig(t), DisableCache: true, ForceSingleClient: true,
 	})
 	if err != nil {
 		t.Fatalf("admin client: %v", err)
@@ -126,25 +59,22 @@ func writeFile(t *testing.T, name, content string) string {
 	return p
 }
 
-// valkeySection is the valkey section of a Bastion that talks to the stack the way the chart configures it:
-// Sentinel discovery, TLS with verification, the least-privilege user, and a key prefix of its own. With
-// unreachable it points at a Sentinel nothing listens on: the state "Valkey unavailable" (R-BAS-034).
+// valkeySection is the valkey section of a Bastion that talks to the stack's Valkey of the Bastion's own:
+// standalone, TLS with verification, the least-privilege user, and a key prefix of its own. With unreachable it
+// points at an address nothing listens on: the state "Valkey unavailable" (R-BAS-034).
 func valkeySection(t *testing.T, prefix string, unreachable bool) config.BastionValkey {
 	t.Helper()
-	v := testenv.ValkeyConfig(t)
-	sentinels := v.Sentinels
+	v := testenv.BastionValkeyConfig(t)
+	addr := v.Address
 	if unreachable {
-		sentinels = []string{"127.0.0.1:1"}
+		addr = "127.0.0.1:1"
 	}
 	return config.BastionValkey{
-		Mode:         "sentinel",
-		KeyPrefix:    prefix,
-		UsernameFile: writeFile(t, "username", bastionUser+"\n"),
-		PasswordFile: writeFile(t, "password", bastionPass+"\n"),
-		Sentinel: config.BastionSentinel{
-			Addresses: sentinels, PrimaryName: v.PrimaryName, PasswordFile: writeFile(t, "sentinel-password", v.SentinelPassword+"\n"),
-			TLS: true, RefreshInterval: 2 * time.Second,
-		},
+		Mode:                 "standalone",
+		Address:              addr,
+		KeyPrefix:            prefix,
+		UsernameFile:         writeFile(t, "username", v.Username+"\n"),
+		PasswordFile:         writeFile(t, "password", v.Password+"\n"),
 		TLS:                  config.BastionValkeyTLS{Mode: "verify-full", CAFile: v.CAFile},
 		ConnectTimeout:       2 * time.Second,
 		CommandTimeout:       500 * time.Millisecond,
@@ -202,7 +132,6 @@ type setup struct {
 // newSetup is a Bastion of two replicas on its own key prefix.
 func newSetup(t *testing.T) *setup {
 	t.Helper()
-	ensureBastionUser(t)
 	key := make([]byte, 32)
 	_, _ = rand.Read(key)
 	s, err := cache.NewSigner(key)
