@@ -1807,6 +1807,25 @@ records the recorder that tells such a stall apart).
   at 17:13 on 0.171.0, 13 pods ready without a restart, the migration job succeeded, no error in the API's last 30 minutes and no
   warning in the Bastion's.
 
+- **2026-11-28, 17:35: the plan for a Bastion's own Valkey is there, and the low-hanging fruits are sorted.** (1) The owner's two additions
+  of 17:20 went to the planner: Valkey stays optional for a Bastion, and the manual recommends the guided-traffic valkey-operator (full
+  TLS, highly available, the hardened `valkey/valkey:9.2-alpine`, self-heal unsupervised and supervised). The plan
+  (`.dev/bastion-valkey-plan.md`, 569 lines; its worktree was cleaned before I copied it, recovered from the planner's transcript): most
+  shared state exists already; missing are a refusal of the main installation's Valkey (every main replica writes the fixed key
+  `quader:installation:v1` = `main`, a Bastion that finds it closes the client and runs per replica, with an ERROR, a card warning and an
+  alert; the network keeps the path closed: the main installation's Valkey admits only its pods), a required password, a status member
+  and a card word saying whether limits are shared, a correct manual, and the quota of a registration's deployments: the main
+  installation divides the anonymous ceiling, the slots and the throughput among the deployments heard within three minutes and sends the
+  count with every handshake (no Valkey round trip, no new path; one Valkey shared by deployments rejected: a path between DMZs and a
+  cross-site round trip per request). Six packages P1 to P6 (S, M, S, M, M, M; interface version 14), Q-BAS-533 to 541, R-BAS-136 to 138,
+  H-2451 to 2456, Q-UI-1667, 1668, ADR-317. Read in his cluster (no Secret read): his main installation's prefix `quader2:`, its Valkey
+  admits only the api, packages and worker pods; a cluster-wide policy admits any pod labelled `gnp/egress-any` everywhere (dormant: the
+  Bastion does not carry it). (2) The four researchers sorted all 972 gaps: 124 low-hanging fruits in 123 rows (22, 37, 26, 39 by group),
+  161 that need a decision or more work, 684 accepted bounds, 3 marked closed already; and 52 gap texts no longer true of the code (eight
+  closed gaps still standing as headings; H-1962's heading on H-1964's text after a merge; H-2438 marked closed while `afa4b9f4a` brought
+  its fault back). Reports under the session's scratchpad (`lhf/g1.md` to `g4.md`). Presented to the owner as a private page with the
+  ten proposed packages to pick from (his choice kept in the page's store, read back on his word): https://claude.ai/artifact/GeactCoeY53ddGRyePekz8.
+
 - **Open since 2026-11-27, 11:18, the owner on the Bastions page of his installation (the card before W39-P2): "Ich weiß nicht
   wie du es schaffst, dass jede Seite immer so gnadenlos überladen aussieht, wenn du mit ihr fertig bist."** His points: the page
   reads as if there could be one Bastion only (each card folds); the head names the Bastion, its ingress address in grey and
