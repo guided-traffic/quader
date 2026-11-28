@@ -42,6 +42,39 @@ func renderedConfig(t *testing.T, docs []doc) map[string]any {
 	return cfg
 }
 
+// unitAccount checks that a scanner unit's pod runs under an account of its own that holds nothing: no token, no annotation (not
+// even commonAnnotations, which the renders of the callers do not set and TestR_HA_065_AScannerUnitsAccountTakesNoCommonAnnotation
+// sets), so nothing a cluster binds to the namespace's default account reaches it (H-1070).
+func unitAccount(t *testing.T, docs []doc, pod any, unit string) {
+	t.Helper()
+	name := "quader-" + unit
+	if got := str(pod, "serviceAccountName"); got != name {
+		t.Fatalf("the %s pod runs under the account %q, want %q", unit, got, name)
+	}
+	sa := find(docs, "ServiceAccount", name)
+	if sa == nil || at(sa, "automountServiceAccountToken") != false || at(sa, "metadata", "annotations") != nil || at(sa, "secrets") != nil {
+		t.Fatalf("the account of %s: %v", unit, sa)
+	}
+}
+
+// TestR_HA_065_AScannerUnitsAccountTakesNoCommonAnnotation: commonAnnotations, which may carry a workload identity, never reach the
+// account of a scanner unit, while the chart's own account takes them.
+func TestR_HA_065_AScannerUnitsAccountTakesNoCommonAnnotation(t *testing.T) {
+	_, docs := render(t, required(), "commonAnnotations.iam\\.example/role=arn")
+	for _, unit := range []string{"vuln-scanner-trivy", "malware-scanner-clamav", "malware-updater-freshclam"} {
+		sa := find(docs, "ServiceAccount", "quader-"+unit)
+		if sa == nil {
+			t.Fatalf("no account of %s", unit)
+		}
+		if at(sa, "metadata", "annotations") != nil {
+			t.Errorf("the account of %s carries %v", unit, at(sa, "metadata", "annotations"))
+		}
+	}
+	if str(find(docs, "ServiceAccount", "quader"), "metadata", "annotations", "iam.example/role") != "arn" {
+		t.Fatal("the chart's own account lost the common annotation: the test does not render what it checks")
+	}
+}
+
 func TestR_HA_065_TheScannerHoldsNoSecretOfTheInstallation(t *testing.T) {
 	_, docs := render(t, required(), "extraEnv[0].name=SHARED", "extraEnv[0].value=x",
 		"extraEnvFrom[0].secretRef.name=quader-db-app", "extraVolumes[0].name=shared", "extraVolumes[0].secret.secretName=quader-valkey",
@@ -54,9 +87,10 @@ func TestR_HA_065_TheScannerHoldsNoSecretOfTheInstallation(t *testing.T) {
 	if got := volumeNames(pod); !slices.Equal(got, []string{"config", "database-tmp", "secret-tls", "spool", "tmp", "trivy-bin", "trivy-db"}) {
 		t.Fatalf("the scanner mounts %v, the volumes of R-HA-065 and R-HA-070 only", got)
 	}
-	if at(pod, "automountServiceAccountToken") != false || str(pod, "serviceAccountName") != "" || at(pod, "shareProcessNamespace") != nil {
-		t.Fatalf("service account %q, automount %v, shareProcessNamespace %v", str(pod, "serviceAccountName"), at(pod, "automountServiceAccountToken"), at(pod, "shareProcessNamespace"))
+	if at(pod, "automountServiceAccountToken") != false || at(pod, "shareProcessNamespace") != nil {
+		t.Fatalf("automount %v, shareProcessNamespace %v", at(pod, "automountServiceAccountToken"), at(pod, "shareProcessNamespace"))
 	}
+	unitAccount(t, docs, pod, "vuln-scanner-trivy")
 	if len(list(pod, "initContainers")) != 1 || len(list(pod, "containers")) != 2 || str(pod, "containers", "0", "name") != "quader" {
 		t.Fatal("the scanner is not the first process of its container quader, beside the loader database and after the copy of the analyser")
 	}

@@ -8,9 +8,10 @@ itself comes from its own image (trivy.image, the pin TRIVY_IMAGE): the init con
 which quader mounts read-only at /opt/trivy, where vulnerabilities.images.binary points (R-HA-070, Q-HA-378); the release image holds
 none. The pod holds no secret of PostgreSQL, the object store or Valkey and no key of the key ring: its volumes are the spool, a /tmp per
 container, the configuration file, its own Secret (R-HA-063: the pair it serves and presents, and the internal CA in the same volume),
-trivy-db and trivy-bin, and nothing else; none of the shared extras (extraEnv, extraEnvFrom, extraVolumes, extraVolumeMounts) reaches it (Q-HA-321). It uses no
-service account of the chart: that one may carry a cloud identity of the object store, and the scanner calls no API
-(automountServiceAccountToken false, no RBAC).
+trivy-db and trivy-bin, and nothing else; none of the shared extras (extraEnv, extraEnvFrom, extraVolumes, extraVolumeMounts) reaches it (Q-HA-321). It runs under
+an account of its own, <fullname>-vuln-scanner-trivy, that holds nothing (no token, no RBAC, no annotation; quader.unitServiceAccount):
+the chart's account may carry a cloud identity of the object store, the namespace's default whatever the cluster binds to it, and the
+scanner calls no API.
 
 Beside the Deployment: its PodDisruptionBudget and autoscaler, the two ClusterIP Services of the links (<fullname>-vuln-scanner-trivy on
 8080, <fullname>-packages-scan on 8082 of the main packages pods, Q-HA-319, rendered while either scanning is on), and its NetworkPolicy
@@ -25,6 +26,8 @@ quader.scanListenRule). Nothing is rendered while the image scanning is off.
 {{- $fullname := include "quader.fullname" . }}
 {{- $ctx := dict "root" $ "role" "vuln-scanner-trivy" "r" $r "pool" "" }}
 {{- $tlsSecret := include "quader.tlsSecret" (dict "root" . "kind" "vuln-scanner-trivy") }}
+---
+{{ include "quader.unitServiceAccount" (dict "root" $ "unit" "vuln-scanner-trivy") }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -66,6 +69,7 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      serviceAccountName: {{ $fullname }}-vuln-scanner-trivy
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: {{ $r.terminationGracePeriodSeconds }}

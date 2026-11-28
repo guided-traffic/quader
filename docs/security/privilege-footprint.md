@@ -144,7 +144,7 @@ images, the parser of the most hostile input Quader reads, has the smallest foot
 | Valkey | nothing: no credential, no connection; Valkey's ingress example of R-HA-042 does not list the component `scanner` |
 | Object store | nothing: no credential, no connection |
 | Key ring | nothing: no key file; it cannot sign or verify a token or open a sealed secret |
-| Kubernetes | nothing: no service-account token, no RBAC; the pod names no service account of the chart, which may carry a cloud identity of the object store, and runs under the namespace's `default` ([Q-HA-343](../spec/ha-and-helm.md#q-ha-343--the-scanner-pod-names-no-service-account-of-the-chart), [H-1070](#h-1070--the-scanner-runs-under-the-namespaces-default-service-account)) |
+| Kubernetes | nothing: no service-account token, no RBAC; the pod runs under an account of its own (`<fullname>-vuln-scanner-trivy`, and so `-malware-scanner-clamav` and `-malware-updater-freshclam`) with no token, no binding and no annotation, so neither the chart's account, which may carry a cloud identity of the object store, nor what a cluster binds to the namespace's `default` reaches it ([Q-HA-343](../spec/ha-and-helm.md#q-ha-343--a-scanner-units-pod-runs-under-an-account-of-its-own-that-holds-nothing)) |
 | The registry | pull, through the scan listener of `packages`, of the one manifest and the blobs of its name that the call's scan token names, for the token's minutes; never fill a remote, never write |
 | The pod | the security context of every pod; one writable spool and `/tmp`; the scanner's own TLS pair and the internal CA, one Secret ([R-HA-063](../spec/ha-and-helm.md#r-ha-063--chart-tls-wiring)) |
 
@@ -261,15 +261,3 @@ Subject: the node's identity, which may carry rights beyond the bucket.
 What makes it real: a node role with rights beyond the bucket, and no workload identity bound to the pod. Setting
 `credentials_source: static` or `webIdentity` in each element of `storage.connections` removes the chain from the path.
 
-### H-1070 · The scanner runs under the namespace's `default` service account
-
-Stage: the pod of [vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml), which names no service account
-([Q-HA-343](../spec/ha-and-helm.md#q-ha-343--the-scanner-pod-names-no-service-account-of-the-chart)).
-
-Dormant with the chart's defaults: `automountServiceAccountToken: false`, and the chart gives `default` no RBAC and no annotation. Subject:
-whatever a cluster attaches to the namespace's `default` account: an RBAC binding, an image pull secret, or a cloud identity that a
-web-identity webhook injects as a projected token by the account's annotation, which `automountServiceAccountToken: false` does not stop.
-An analyser that an image took over would then hold that identity.
-
-What makes it real: an operator or a platform default that binds a right or a cloud identity to `default` in the release's namespace. Leaving
-`default` bare, or running Quader in a namespace of its own, keeps it dormant; the chart does not check it.

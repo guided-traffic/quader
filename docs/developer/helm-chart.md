@@ -472,7 +472,7 @@ new key ([Q-HA-395](../spec/ha-and-helm.md#q-ha-395--the-values-of-the-one-store
 `scanner` of the kind `trivy`, beside the units of `_units.tpl`, from the helpers of [_vuln.tpl](../../deploy/helm/quader/templates/_vuln.tpl)
 (R-HA-065, R-HA-066). It shares the pod pieces (probes, topology
 spread, the security context) and none of the secrets, the shared extras (`extraEnv`, `extraEnvFrom`, `extraVolumes`, `extraVolumeMounts`,
-`initContainers`, `sidecars`, Q-HA-321) or the service account (Q-HA-343) of the other Deployments.
+`initContainers`, `sidecars`, Q-HA-321) or the service account of the other Deployments: it runs under an account of its own that holds nothing (`quader.unitServiceAccount`, Q-HA-343).
 
 | Piece | Where | What |
 |---|---|---|

@@ -439,8 +439,9 @@ database, the object store or Valkey. What it serves and holds is [architecture.
   `config.vulnerabilities.images.enabled` are `true` (the defaults), and nothing of it otherwise. Its container runs `quader serve --role scanner` and opens `:8080` (the scanner's
   listener) and `:8081` (the operations listener).
 - **Pod.** The security context of R-HA-033: user and group 65532, `readOnlyRootFilesystem`, no privilege escalation, every capability
-  dropped, seccomp `RuntimeDefault`; `automountServiceAccountToken: false`; no RBAC; and not the chart's service account, which may carry
-  a cloud identity of the object store ([Q-HA-343](#q-ha-343--the-scanner-pod-names-no-service-account-of-the-chart)). The scanner's process is the first process of its
+  dropped, seccomp `RuntimeDefault`; `automountServiceAccountToken: false`; no RBAC; an account of its own, `<fullname>-vuln-scanner-trivy`,
+  with no token and no annotation, neither the chart's, which may carry a cloud identity of the object store, nor the namespace's `default`
+  ([Q-HA-343](#q-ha-343--a-scanner-units-pod-runs-under-an-account-of-its-own-that-holds-nothing); the ClamAV units the same). The scanner's process is the first process of its
   container (no shell, no init), which Q-ARCH-530 relies on. `shareProcessNamespace` is never set.
 - **Volumes, and nothing else** (R-HA-061): the spool `emptyDir` at `/var/lib/quader/spool` with `vulnScannerTrivy.spool.sizeLimit` (the
   one writable volume besides `/tmp`; the analyses work below `scan_dir` in it), `/tmp`, the configuration file, and the scanner's own
@@ -12172,23 +12173,23 @@ The development agent would revisit this if the image gains a shell for another 
 (the scanner's Secret, `trivy-db` read-write, a `/tmp` of its own), and that `quader` mounts `trivy-bin` and `trivy-db` read-only. The
 analyser's image has a shell; the check does not use it.
 
-### Q-HA-343 · The scanner pod names no service account of the chart
+### Q-HA-343 · A scanner unit's pod runs under an account of its own that holds nothing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Changed on
+2026-11-28 from (a) to (c), without a value: (a) left the scanner to whatever a cluster binds to `default`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The scanner's pod sets no `serviceAccountName` and `automountServiceAccountToken: false` (chosen) | It runs under the namespace's `default` account and mounts no token | The chart's account may carry a cloud identity of the object store (IRSA, workload identity); a pod that holds no secret should not hold that either | An operator who restricts the namespace's `default` account sees the scanner use it |
 | (b) The chart's service account, with the token not mounted | As the other pods | One account | The cloud identity is bound to the account, not to the token mount: a web-identity webhook injects its own projected token by the account's annotation |
-| (c) An account of its own (`scanner.serviceAccount`) | A new object and value | Explicit | A value and an object for an account that needs no right |
+| (c) An account of its own, `<fullname>-<unit>`, with `automountServiceAccountToken: false`, no RBAC and no annotation, not even `commonAnnotations` (chosen, without a value) | One object per unit | Nothing a cluster binds to `default` or the chart's account carries reaches a pod that analyses untrusted content | One object per unit for an account that needs no right |
 
-**Choice:** (a) ([vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml), `TestR_HA_065_TheScannerHoldsNoSecretOfTheInstallation`).
-**Rationale:** the scanner calls no API, so the account it runs under matters only for what an injection could attach to it, and `default`
-carries nothing the chart added. The development agent would revisit this if a cluster's policy refuses pods of the `default` account; the
-value of option (c) then follows.
+**Choice:** (c), for `vuln-scanner-trivy`, `malware-scanner-clamav` and `malware-updater-freshclam` (`quader.unitServiceAccount` of
+[_helpers.tpl](../../deploy/helm/quader/templates/_helpers.tpl), `unitAccount` and `TestR_HA_065_AScannerUnitsAccountTakesNoCommonAnnotation`).
+**Rationale:** the scanner calls no API, so its account matters only for what a cluster attaches to it; an account of its own carries
+nothing, where `default` carries whatever the namespace's owner bound to it.
 
-**Applied in the spec:** R-HA-065; [security/privilege-footprint.md](../security/privilege-footprint.md) and its gap
-[H-1070](../security/privilege-footprint.md#h-1070--the-scanner-runs-under-the-namespaces-default-service-account).
+**Applied in the spec:** R-HA-065, R-HA-068, R-HA-069; [security/privilege-footprint.md](../security/privilege-footprint.md).
 
 ### Q-HA-344 · The scanner carries the serve label; the Valkey policy of the local profile names Valkey's clients
 
