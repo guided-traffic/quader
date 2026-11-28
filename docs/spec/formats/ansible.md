@@ -4338,10 +4338,10 @@ opened; a version's page fills it.
 
 ### H-2162 · A remote knows its upstream's deprecation only from a collection document it fetched
 
-Stage: R-ANS-060. A remote records the upstream's flag when it fills the collection document. `ansible-galaxy collection install` asks for
-that document only with its cache on (the default; `--no-cache` skips it), and a mirror pass does not read it; a collection installed
-otherwise shows no deprecation on the remote's screens until the document is fetched through the remote. Live for remotes used with
-`--no-cache` or filled by a mirror alone.
+Stage: R-ANS-060. A remote records the upstream's flag when it fills the collection document, which a mirror pass reads first
+(`MirrorPlan` of [mirror.go](../../../internal/formats/ansible/mirror.go)). `ansible-galaxy collection install` asks for that document
+only with its cache on (the default; `--no-cache` skips it), so a collection installed with `--no-cache` through a remote no mirror
+fills shows no deprecation on the remote's screens until the document is fetched. Live for such remotes; a client bound.
 
 ### H-2163 · Galaxy's PATCH of a collection document is not served
 
@@ -4351,9 +4351,9 @@ no such write: a tool that deprecates through Galaxy's API gets 404 or 405 and m
 
 ### H-2164 · A role read through a remote is not marked deprecated
 
-Stage: R-ANS-060. Roles read through a remote are another package of W-30 (A4), not on `main` when the deprecation was built; Galaxy's
-role document carries no deprecation the screens read, and none is shown. Open until the roles' package lands and says whether its
-upstream carries one.
+Stage: R-ANS-060. Galaxy's role documents carry no deprecation field (the recorded documents of
+[testdata/roles](../../../internal/formats/ansible/testdata/roles)), so a role read through a remote is never marked deprecated. Live, an
+upstream bound: real for a role its author retired, which Galaxy's role API does not say.
 
 ### H-2100 · A link to an option of another entry is checked against the tree, not against that entry's options
 

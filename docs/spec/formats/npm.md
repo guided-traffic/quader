@@ -5454,7 +5454,8 @@ When an upstream removes a malicious version, Quader stops serving it (R-NPM-026
 remote's metadata period and the document refresh, which the next document or tarball request
 after the period triggers (R-NPM-025). Until then, and for every client that installed it
 earlier, the version stays reachable; while the upstream is unreachable, the stored marks keep
-deciding. Quader does not scan package content; curation and scanning are separate capabilities.
+deciding. Malware scanning ([malware-scanning.md](../malware-scanning.md)) refuses a version whose files the scanner recognises,
+whatever the upstream does.
 
 ### H-34 · Audit forwarding discloses the dependency set
 

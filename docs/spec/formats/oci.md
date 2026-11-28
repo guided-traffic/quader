@@ -3419,7 +3419,7 @@ reproduced by `TestR_OCI_031_AVersionOfATagIsTheSizeOfTheImage`: 397 and 549 byt
 | (a) The format reports the size through an optional interface of the format contract, `ViewSizer`, from the manifest rows of R-OCI-007 (chosen) | `ViewSizes` returns the size by version id; the core asks only a format that has the interface, once for a page of the list and once for the details, and uses the answer in place of the sum of files | No new column on the version, no change to storage or ownership; the number is the one `metadata.size` holds; one statement for a page of the version list (OCI only), the details add one to the two of `Describe`, none on a download (R-ARCH-027); `ContractVersion` stays 3 (ADR-178) and npm and NuGet are not touched or called (ADR-177) | The contract gains an interface and a capability field |
 | (a') A new case of `ViewFields` and a `ViewData.SizeBytes` member (first build, rejected in review) | `Describe` answers the size when asked with a new field | No new interface | An existing method gains a case every adapter has to know and is called for it; against the rule that a new behaviour is added, never inserted (R-ARCH-025) |
 | (b) Link the config and layer blobs to the version | The sum of linked files becomes the image size | The core stays unchanged | A blob shared by two tags or two names would be an item of several versions: it changes what an item belongs to, what a version delete removes and what the sweep keeps (R-OCI-018, R-OCI-020); the file list of a tag would list layers it has no path for |
-| (c) A stored size column on the version | The push writes the size on the version row | Cheapest read | A second copy of a fact the manifest rows hold, and the version row is replaced when a tag moves. The size of an index cannot go stale for its required children, though: they are stored before it (R-OCI-013 step 4, held in the commit transaction), a listed child cannot be removed while the index exists (R-OCI-018), and only the push writes the rows. A foreign child (a descriptor with `urls`) is not required and can be pushed after the index; the gap is [H-672](#h-672--the-size-of-an-index-leaves-out-a-foreign-child-that-is-pushed-after-it). That is why the push stores the index's size in the manifest's own row (the choice below) |
+| (c) A stored size column on the version | The push writes the size on the version row | Cheapest read | A second copy of a fact the manifest rows hold, and the version row is replaced when a tag moves. The size of an index cannot go stale for its required children, though: they are stored before it (R-OCI-013 step 4, held in the commit transaction), a listed child cannot be removed while the index exists (R-OCI-018), and only the push writes the rows. A foreign child (a descriptor with `urls`) is not required and can be pushed after the index; the screens add the children up at every read (Q-OCI-221), so only an inner index's stored size can miss one ([H-672](#h-672--an-index-of-indexes-leaves-out-a-foreign-grandchild-pushed-after-the-inner-index)). That is why the push stores the index's size in the manifest's own row (the choice below) |
 | (d) Add the manifest documents to the sum | Manifest + config + layers | Closer to "bytes stored for the tag" | Differs from `metadata.size` and from the number clients show (`docker images` sums config and layers); the manifests are a few hundred bytes of it |
 
 **Choice:** (a). The version's `sizeBytes` is `metadata.size`: for an image manifest the summed declared size of its config and layers
@@ -4585,13 +4585,13 @@ client verifies the digest it asked for, and the response carries the real `Cont
 the screen, who can already name any tag and annotation. The `sizeBytes` of the version list and the details is the same declaration
 (Q-OCI-130) and saturates at the largest `int64`.
 
-### H-672 · The size of an index leaves out a foreign child that is pushed after it
+### H-672 · An index of indexes leaves out a foreign grandchild pushed after the inner index
 
-The size of an index is stored by its push as the sum of its children's content sizes (Q-OCI-130). A child whose descriptor carries `urls`
-is foreign and not required to be stored (R-OCI-013 step 4), so an index can be pushed before such a child exists; the sum then leaves it
-out, and it stays out when the child is pushed afterwards, because nothing rewrites the index's row. The `sizeBytes` of the tag is then
-smaller than the sum of the platform table, which reads the child's own size once the child exists. Live today; real for a pusher of an
-index with a foreign child and an unusual push order. A child pushed before the index is counted.
+The screens add up an index's children at every read (`imageSize` of [view.go](../../../internal/formats/oci/view.go), Q-OCI-221), so a
+foreign child (a descriptor with `urls`, not required to be stored, R-OCI-013 step 4) counts once it is pushed. A child that is itself an
+index counts with the size its push stored (Q-OCI-130), and nothing rewrites that row when one of its own foreign children is pushed
+afterwards: the outer index's size then leaves that grandchild out. Live; real only for an index of indexes with a foreign grandchild and
+that push order.
 
 ### H-602 · The first push of a name by digest can claim the name for a caller that never pushes a tag
 

@@ -71,7 +71,7 @@ The route walks the members by tier and position and serves the first that has d
 
 ### H-903 · The operations' metrics and the job's failures are not counted
 
-`quader_ansible_docs_read_total` counts the route and `quader_ansible_docs_fill_total` the fills of the request path; the three management operations and the failures of the job `ansible-docs-fill` are not counted (R-ANS-045 names them). Live today for every installation; it hides a failing fetch job from the dashboards until the fetch row is read.
+`quader_ansible_docs_read_total` counts the route and `quader_ansible_docs_fill_total` the fills of the request path; the three management operations and the fill outcomes of the job `ansible-docs-fill` are not counted there (R-ANS-045 names them). Live for every installation. A failing job is seen all the same: `quader_jobs_completed_total{kind="ansible-docs-fill",outcome}` counts its attempts.
 
 - [H-890](../spec/formats/ansible.md#h-890--the-size-of-the-documentation-of-a-full-mirror-and-of-many-local-versions-is-not-measured): the size of a full mirror's documentation is not measured.
 - [H-891](../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry): fragments of `ansible.builtin` and of other collections are not merged.

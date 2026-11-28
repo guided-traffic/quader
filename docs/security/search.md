@@ -119,10 +119,9 @@ unreleased product.
 
 Component: the store `quader.frequent.<principal ID>` of R-UI-096.
 
-Subject: a user on a shared operating-system account or browser profile. Sign-out does not clear the store, so whoever can read the
-profile's storage reads the qualified names of the repositories and the keys of the projects the user opened, and how often. Live
-once the UI keeps the store; today's `quader.recent-repositories` holds the same kind of names under one key for every user of a
-browser. What makes it real: a shared workstation.
+Subject: a user on a shared operating-system account or browser profile. Sign-out does not clear the store
+([frequent-places.ts](../../web/src/app/core/frequent-places.ts)), so whoever can read the profile's storage reads the qualified names of
+the repositories and the keys of the projects the user opened, and how often. Live. What makes it real: a shared workstation.
 
 ### H-2220 · In a repository read row by row, the rows the reader may not read are walked
 

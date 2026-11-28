@@ -29919,27 +29919,6 @@ spec:** R-UI-110, R-UI-111, R-UI-221, R-UI-222, R-API-029.
 
 ### Q-UI-1311 · Every format's dependencies are one block, a group per kind in the format's words
 
-### Q-UI-1330 · A generic file's Download is a split button: the browser download first, the clients' commands behind the chevron
-
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
-[formats/generic.md](formats/generic.md) R-GENERIC-017.
-
-Context: the owner's rule of 2026-11-25 puts a client's command behind the verb's button with a panel (R-UI-218, Q-UI-1240). A file's
-page had a **Download** link that saves the file through the browser, with the person's sign-in and the download limits' notice
-(R-UI-186); the panel's button opens a panel and downloads nothing.
-
-| Option | What it means | For | Against |
-|---|---|---|---|
-| (a) **Download** stays the main act and saves the file; a chevron joined to it, **Download with a client**, opens the panel (chosen) | GitLab's download button with its menu | The plain path, saving the file, stays one click; the commands are one click away, in the panel every format has | Two controls where a package has one |
-| (b) **Download** opens the panel, whose first entry saves the file | One button as every format | One shape | Saving a file takes two clicks, and the most common act hides behind a panel |
-| (c) **Download** saves, and a second button **Commands** beside it | Two buttons | Explicit | Two words for one thing; another button no other format has |
-
-**Choice:** (a). **Applied in the spec:** R-UI-010, R-GENERIC-017. Code: `split` and the projected `[mainAct]` of
-[client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts), the file's head in
-[repository-content.html](../../web/src/app/features/repositories/content/repository-content.html). Renders `repository-generic-file-commands-*`.
-
-### Q-UI-1331 · A file's download address stands in the panel, above its clients
-
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
 
 | Option | What it means | For | Against |
@@ -29955,15 +29934,6 @@ most 60 per version. **Applied in the spec:** R-UI-221. Code: `DependencyList` o
 [version-facts.ts](../../web/src/app/views/packages/version-facts.ts).
 
 ### Q-UI-1312 · Keywords and tags are one block of chips that open the package list
-
-| (a) The panel's first line: **Download address** with its copy button, then the clients (chosen) | GitLab's menu has its clone addresses first | The address for any other tool is where the commands are; the page has no address field of its own (the owner's rule: no address in a box of its own) | One more line in the panel |
-| (b) The address field stays on the page | As before | Visible without a click | An address to fetch in a field of its own, which the rule removes |
-| (c) The address only inside the commands | Fewer lines | — | A person who wants the address alone copies it out of a command |
-
-**Choice:** (a). **Applied in the spec:** R-UI-010, R-GENERIC-017. Code: `address` of
-[client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts).
-
-### Q-UI-1332 · The check of a download is the second line of each client's tab
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
 
@@ -29981,16 +29951,6 @@ by them. **Applied in the spec:** R-UI-221, R-API-029.
 
 ### Q-UI-1313 · A version's links are one row under its facts in every format
 
-| (a) Under the download, **Check the download**: `printf '%s  %s\n' <sha256> <name> \| sha256sum -c -` for curl and wget, `(Get-FileHash …).Hash -eq '<sha256>'` for PowerShell, as an image's tab has **By digest** (chosen) | Two lines per tab | The digest is used where it is needed, by the client's own shell; one field each fits a panel at 390 px, scrolling inside its field like every long command | A third request per client |
-| (b) The SHA-256 to copy, as before | The fact only | Short | The reader writes the check |
-| (c) Download and check in one command (`&&`) | One line | One copy | A line that differs per shell grows past the panel; a failed download and a failed check read alike |
-
-**Choice:** (a). **Applied in the spec:** R-GENERIC-017. Code: the checksum templates of
-[setup.go](../../internal/formats/generic/setup.go), `sha256` and `snippetId` of the panel and of
-[client-command.ts](../../web/src/app/views/packages/client-command.ts).
-
-### Q-UI-1333 · A file's media type reads as a word with the type beside it
-
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
 
 | Option | What it means | For | Against |
@@ -30002,15 +29962,6 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 R-UI-221. Code: `VersionLinks` of [version-facts.ts](../../web/src/app/views/packages/version-facts.ts).
 
 ### Q-UI-1314 · An image's date is Pushed or Fetched on every screen
-
-| (a) A word where the product has one ("Markdown", "ZIP archive"), the media type in code beside it; the type alone for any other, and for `application/octet-stream` (chosen) | As an image's kind is a word | A person reads what the file is; the exact type stays visible for who needs it | A list of words to keep |
-| (b) The media type alone | As before | Exact | `text/markdown` and `application/x-tar` are not words most people know |
-| (c) The word alone, the type as its title | As an image's kind | Short | The type is hidden from a touch screen |
-
-**Choice:** (a). The files list has no column of the type and gains none (simple by default). **Applied in the spec:** R-UI-010,
-R-GENERIC-017. Code: [media-type-words.ts](../../web/src/app/features/repositories/content/media-type-words.ts).
-
-### Q-UI-1334 · A folder's upload command is the chevron of Upload files
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
 
@@ -30024,15 +29975,6 @@ same word. Gap: [H-2172](#h-2172--an-images-date-word-follows-the-versions-holde
 R-UI-111, R-UI-222. Code: `arrivedLabel` of [content-shape.ts](../../web/src/app/views/repositories/content-shape.ts).
 
 ### Q-UI-1315 · An install script is said under the facts, where a person decides
-
-| (a) **Upload files** keeps its dialog as the main act; a chevron joined to it, **Upload with a client**, opens the panel of the upload into this folder in each client, `<file>` the reader's (chosen) | The shape of Q-UI-1330 | One place for the screen's upload and the client's | Two controls |
-| (b) Only Set up client's Publish tab | As before | Nothing new | The folder's address must be typed into the command by hand |
-
-**Choice:** (a). The panel is offered only where **Upload files** is, for a holder of `deploy`; it has no check line. **Applied in the
-spec:** R-UI-011, R-GENERIC-017. Code: the toolbar of
-[repository-files.ts](../../web/src/app/features/repositories/content/repository-files.ts) (`section="publish"`).
-
-### Q-UI-1335 · A generic file's row has Download with its panel where a package's row has its verb
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
 
@@ -30056,6 +29998,94 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-UI-221. Code: `debFacts`, `npmFacts` of
 [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts).
+
+### Q-UI-1330 · A generic file's Download is a split button: the browser download first, the clients' commands behind the chevron
+
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+
+Context: the owner's rule of 2026-11-25 puts a client's command behind the verb's button with a panel (R-UI-218, Q-UI-1240). A file's
+page had a **Download** link that saves the file through the browser, with the person's sign-in and the download limits' notice
+(R-UI-186); the panel's button opens a panel and downloads nothing.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) **Download** stays the main act and saves the file; a chevron joined to it, **Download with a client**, opens the panel (chosen) | GitLab's download button with its menu | The plain path, saving the file, stays one click; the commands are one click away, in the panel every format has | Two controls where a package has one |
+| (b) **Download** opens the panel, whose first entry saves the file | One button as every format | One shape | Saving a file takes two clicks, and the most common act hides behind a panel |
+| (c) **Download** saves, and a second button **Commands** beside it | Two buttons | Explicit | Two words for one thing; another button no other format has |
+
+**Choice:** (a). **Applied in the spec:** R-UI-010, R-GENERIC-017. Code: `split` and the projected `[mainAct]` of
+[client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts), the file's head in
+[repository-content.html](../../web/src/app/features/repositories/content/repository-content.html). Renders `repository-generic-file-commands-*`.
+
+### Q-UI-1331 · A file's download address stands in the panel, above its clients
+
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The panel's first line: **Download address** with its copy button, then the clients (chosen) | GitLab's menu has its clone addresses first | The address for any other tool is where the commands are; the page has no address field of its own (the owner's rule: no address in a box of its own) | One more line in the panel |
+| (b) The address field stays on the page | As before | Visible without a click | An address to fetch in a field of its own, which the rule removes |
+| (c) The address only inside the commands | Fewer lines | — | A person who wants the address alone copies it out of a command |
+
+**Choice:** (a). **Applied in the spec:** R-UI-010, R-GENERIC-017. Code: `address` of
+[client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts).
+
+### Q-UI-1332 · The check of a download is the second line of each client's tab
+
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Under the download, **Check the download**: `printf '%s  %s\n' <sha256> <name> \| sha256sum -c -` for curl and wget, `(Get-FileHash …).Hash -eq '<sha256>'` for PowerShell, as an image's tab has **By digest** (chosen) | Two lines per tab | The digest is used where it is needed, by the client's own shell; one field each fits a panel at 390 px, scrolling inside its field like every long command | A third request per client |
+| (b) The SHA-256 to copy, as before | The fact only | Short | The reader writes the check |
+| (c) Download and check in one command (`&&`) | One line | One copy | A line that differs per shell grows past the panel; a failed download and a failed check read alike |
+
+**Choice:** (a). **Applied in the spec:** R-GENERIC-017. Code: the checksum templates of
+[setup.go](../../internal/formats/generic/setup.go), `sha256` and `snippetId` of the panel and of
+[client-command.ts](../../web/src/app/views/packages/client-command.ts).
+
+### Q-UI-1333 · A file's media type reads as a word with the type beside it
+
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A word where the product has one ("Markdown", "ZIP archive"), the media type in code beside it; the type alone for any other, and for `application/octet-stream` (chosen) | As an image's kind is a word | A person reads what the file is; the exact type stays visible for who needs it | A list of words to keep |
+| (b) The media type alone | As before | Exact | `text/markdown` and `application/x-tar` are not words most people know |
+| (c) The word alone, the type as its title | As an image's kind | Short | The type is hidden from a touch screen |
+
+**Choice:** (a). The files list has no column of the type and gains none (simple by default). **Applied in the spec:** R-UI-010,
+R-GENERIC-017. Code: [media-type-words.ts](../../web/src/app/features/repositories/content/media-type-words.ts).
+
+### Q-UI-1334 · A folder's upload command is the chevron of Upload files
+
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) **Upload files** keeps its dialog as the main act; a chevron joined to it, **Upload with a client**, opens the panel of the upload into this folder in each client, `<file>` the reader's (chosen) | The shape of Q-UI-1330 | One place for the screen's upload and the client's | Two controls |
+| (b) Only Set up client's Publish tab | As before | Nothing new | The folder's address must be typed into the command by hand |
+
+**Choice:** (a). The panel is offered only where **Upload files** is, for a holder of `deploy`; it has no check line. **Applied in the
+spec:** R-UI-011, R-GENERIC-017. Code: the toolbar of
+[repository-files.ts](../../web/src/app/features/repositories/content/repository-files.ts) (`section="publish"`).
+
+### Q-UI-1335 · A generic file's row has Download with its panel where a package's row has its verb
+
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The row's act is the small button **Download** with the panel (address, clients, check), in place of the copy button of the address (chosen) | Every format's row has its verb | One look for every format's rows; the address is one click further | Copying the address takes two clicks |
+| (b) The copy button stays, the panel beside it | Two controls per row | Nothing lost | A row of a file has two acts where a package's has one |
+| (c) A split button per row | As the file's page | Saves the file from the list | A row of two joined buttons; the row has no content route to save from today |
+
+**Choice:** (a). A package format's raw files keep the copy button of the address: their clients fetch packages, not paths, and an
+address is no command. A row carries no
+verdict of the malware scan or the signature gate (`Child`), so a refused file's row offers its panel as it offered its address, and a
+client's command gets the refusal with its reason (Q-UI-882); the file's page offers no **Download** and no panel for it, and keeps its
+address as a fact. **Applied in the
+spec:** R-UI-010. Code: the row of [repository-files.ts](../../web/src/app/features/repositories/content/repository-files.ts).
 
 ### Q-UI-1317 · The breadcrumb names a package by its name where its address holds its key
 
@@ -34070,17 +34100,6 @@ different classes. The word is one per screen: Pushed where any holder is local,
 page) or from the package's newest version (its table). A row of an image only a remote holds, in a table whose newest version a local
 repository holds, reads Pushed. Dormant: no installation holds one image name in a local and a remote repository of one project today.
 
-| (a) The row's act is the small button **Download** with the panel (address, clients, check), in place of the copy button of the address (chosen) | Every format's row has its verb | One look for every format's rows; the address is one click further | Copying the address takes two clicks |
-| (b) The copy button stays, the panel beside it | Two controls per row | Nothing lost | A row of a file has two acts where a package's has one |
-| (c) A split button per row | As the file's page | Saves the file from the list | A row of two joined buttons; the row has no content route to save from today |
-
-**Choice:** (a). A package format's raw files keep the copy button of the address: their clients fetch packages, not paths, and an
-address is no command. A row carries no
-verdict of the malware scan or the signature gate (`Child`), so a refused file's row offers its panel as it offered its address, and a
-client's command gets the refusal with its reason (Q-UI-882); the file's page offers no **Download** and no panel for it, and keeps its
-address as a fact. **Applied in the
-spec:** R-UI-010. Code: the row of [repository-files.ts](../../web/src/app/features/repositories/content/repository-files.ts).
-
 ### H-2191 · The ClamAV endpoint's addresses stand in fields of their own
 
 Component: the page of the system repository `upstream/clamav` in the admin area (R-UI-194). Subject: **Address of the endpoint** and the
@@ -34141,8 +34160,6 @@ the colours of a running animation once). Live; real for a change of `_spinner.s
 during a long load.
 
 ### H-1964 · A read that fails alone while its page stands is read again only by the person or its next use
-
-### H-1962 · A read that fails without a notice of its own is not read again with its page
 
 Stage: the reads of a page beside its own (R-UI-216, Q-UI-1196). Subject: a page that stands while one of its other reads failed. A
 read whose absence leaves something out and says nothing wrong has no notice of its own: the help's contents, the format names of the

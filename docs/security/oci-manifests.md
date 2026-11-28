@@ -95,8 +95,8 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
   multi-platform image asks the shadowing check again until the first tag exists.
 - [H-609](../spec/formats/oci.md#h-609--the-cost-of-a-push-is-bounded-by-the-size-of-the-manifest-not-by-admission-control): the memory
   of a push is bounded by the manifest limits, and whether admission control bounds the pushes in flight is not verified.
-- [H-672](../spec/formats/oci.md#h-672--the-size-of-an-index-leaves-out-a-foreign-child-that-is-pushed-after-it): the stored size of an
-  index leaves out a foreign child pushed after it.
+- [H-672](../spec/formats/oci.md#h-672--an-index-of-indexes-leaves-out-a-foreign-grandchild-pushed-after-the-inner-index): the size of an index of indexes
+  leaves out a foreign grandchild pushed after the inner index.
 
 This page does not cover the uploads that put the blobs a manifest names ([oci-uploads.md](oci-uploads.md)), the removal and the sweep
 ([oci-content.md](oci-content.md)), or the fill of a remote and the resolution of a virtual repository, which serve manifests from other

@@ -79,8 +79,10 @@ a local member with a very long list.
 
 A member whose path grants or patterns refuse the caller for a tag or a digest answers the walk with the refusal of a direct request, which the walk reads as a miss and
 goes on. The caller is therefore told "not found" by the virtual repository for an item that exists in a member it may not read, which is the intended answer (R-AUTHZ-009 rule 8), and
-the denied decision of the member is written to the audit trail as for a direct request, once per member consulted. A busy virtual repository over a member that refuses a name
-writes that event on every pull of the name. Not verified: whether the audit trail deduplicates these events per credential and name in the same way as for a direct request.
+the denied decision of the member is written to the audit trail as for a direct request, once per member consulted. The writer deduplicates it as a direct request's
+(`rule` of [dedup.go](../../internal/audit/dedup.go)): one event per principal, action, member repository and path within `audit.denial_dedup_window` (1 minute by
+default), then one summary with the count; an anonymous caller's per client address. A busy virtual repository over a member that refuses a name therefore writes
+about one event a minute per caller and name, per replica.
 
 ### H-755 · The deletion path of a virtual repository is covered by its 405 test only, not by the conformance suite
 
