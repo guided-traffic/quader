@@ -1,6 +1,9 @@
 # The bucket backend with Valkey (Sentinel), a trust bundle, tracing and the monitoring objects: the
 # profile of the e2e run with a SeaweedFS bucket. Also the set the rule tests render
-# (test/chart/bastion_rules_test.go), so the Valkey alert is part of the rule file.
+# (test/chart/bastion_rules_test.go), so the Valkey alerts are part of the rule file. The Valkey is the
+# Bastion's own, named as the guided-traffic valkey-operator names a Valkey quader-bastion-valkey in the
+# namespace quader-bastion: Sentinels on the TLS port 36379, one password Secret for the data pods and
+# the Sentinels (the default user), the certificate Secret <name>-tls.
 config:
   server:
     base_url: https://packages.example.com
@@ -18,10 +21,10 @@ config:
     mode: sentinel
     sentinel:
       addresses:
-        - quader-bastion-valkey-sentinel-0:26379
-        - quader-bastion-valkey-sentinel-1:26379
-        - quader-bastion-valkey-sentinel-2:26379
-      primary_name: quader-bastion
+        - quader-bastion-valkey-sentinel-0.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379
+        - quader-bastion-valkey-sentinel-1.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379
+        - quader-bastion-valkey-sentinel-2.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379
+      primary_name: quader-bastion-valkey
   tracing:
     enabled: true
     endpoint: https://otel-collector.observability:4318
@@ -33,11 +36,13 @@ secrets:
   cacheBucket:
     existingSecret: quader-bastion-s3
   valkey:
-    existingSecret: quader-bastion-valkey
+    existingSecret: quader-bastion-valkey-password
+    usernameKey: ""
   valkeySentinel:
-    existingSecret: quader-bastion-valkey-sentinel
+    existingSecret: quader-bastion-valkey-password
+    usernameKey: ""
   valkeyCA:
-    existingSecret: quader-bastion-valkey-ca
+    existingSecret: quader-bastion-valkey-tls
 trustedCA:
   existingConfigMap: corp-ca-bundle
 tls:

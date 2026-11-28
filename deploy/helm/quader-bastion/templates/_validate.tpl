@@ -105,6 +105,10 @@ generated schema of the role bastion (docs/developer/helm-chart.md, Bastion char
 {{- if and (or (eq $backend "bucket") (ne $valkey "none")) (not $v.secrets.signingKey.existingSecret) -}}
 {{- fail "quader-bastion: secrets.signingKey.existingSecret is required with config.bastion.cache.backend: bucket or a Valkey (config.valkey.mode other than none); the records in them are signed (R-BAS-032). Example: quader-bastion-signing, 32 random bytes" -}}
 {{- end -}}
+{{- /* A Valkey needs its password (Q-BAS-538): the block list and the timeouts in it are not signed. */ -}}
+{{- if and (ne $valkey "none") (not $v.secrets.valkey.existingSecret) -}}
+{{- fail "quader-bastion: secrets.valkey.existingSecret is required with a Valkey (config.valkey.mode other than none): the block list and the timeouts in it are not signed, so whoever reaches a Valkey without a password blocks any address or lifts a block on every replica (R-BAS-034). Example: quader-bastion-valkey-password, the auth Secret of the guided-traffic valkey-operator, with secrets.valkey.usernameKey set empty" -}}
+{{- end -}}
 
 {{- /* The trust bundle (R-BAS-044): one file, because bastion.main.ca_file is one file. */ -}}
 {{- if and $v.trustedCA.existingSecret $v.trustedCA.existingConfigMap -}}

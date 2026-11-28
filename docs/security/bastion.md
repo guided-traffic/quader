@@ -725,7 +725,7 @@ H-2375 closed by E19), H-2370 (E19);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of a pair of deployments under one
 registration (R-BAS-135, W-41's E), H-2446; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
-and H-2452;
+and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453;
 those of a Bastion's budgets are on [usage-and-limits.md](usage-and-limits.md#what-this-does-not-cover) (H-2284, H-2286 to H-2288, H-2368, H-2369). Numbers
 marked [derived] are calculated from the defaults, not measured.
 
@@ -1738,3 +1738,12 @@ away for longer than the mark's 24 h. Live in that window: the Bastion writes it
 default), then refuses. What it wrote expires by its TTLs (a block at most 720 h) and is read by nobody: another prefix, and another ACL
 user where the server has users. What makes it real: a Bastion configured with the main installation's Valkey before that installation
 first starts.
+
+### H-2453 · The Bastion's Valkey grows with the addresses of a flood
+
+Stage: the Bastion's own Valkey (R-BAS-034, Q-BAS-533). Subject: its memory under a flood of distinct addresses. Each address costs a
+handful of keys under 200 bytes (the request and miss limiters, the refusal counters, a block and its level), so 100,000 addresses within a
+window take about 50 to 100 MB [derived]. The guided-traffic valkey-operator sets no `maxmemory` (its resource has no field for it), so the
+data pods grow to their container limit; an OOM kill fails over, and while both data pods are gone the replicas count per replica (H-2449).
+Live for every Bastion with Valkey from that operator. What makes it real: a flood from many addresses, an IPv6 range for example, against
+data pods with a small limit. The manual's example gives them 256 MiB.

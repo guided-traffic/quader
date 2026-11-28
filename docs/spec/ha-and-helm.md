@@ -6142,8 +6142,9 @@ selecting its pods by the selector labels of R-HA-028, with `policyTypes: [Ingre
   Whoever can write under Quader's key prefix can deny service, so the Valkey data nodes and the
   Sentinels MUST be reachable only from Quader's serving pods (`api`, `packages`, `worker`, `web`), from each other and from
   their own operator. The chart renders no Valkey (R-HA-028), so this ingress policy belongs to
-  whoever runs Valkey; with Valkey in the release namespace it selects Quader's pods by their
-  labels:
+  whoever runs Valkey. A Bastion's pods are never among those it admits: a Bastion has a Valkey of its own and refuses this one by
+  its mark (*amended on 2026-11-28*, [bastion.md](bastion.md) R-BAS-136, R-BAS-047). With Valkey in the release namespace the
+  policy selects Quader's pods by their labels:
 
   ```yaml
   apiVersion: networking.k8s.io/v1

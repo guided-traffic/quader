@@ -140,13 +140,21 @@ spec page used min() for "every replica", which fires on one replica.
     description: The catalogue is kept whole and nothing is evicted for it, so the cache may hold more than config.bastion.cache.max_bytes (R-BAS-110, H-2317). Raise config.bastion.gui.max_bytes, and config.bastion.cache.max_bytes with it.
 {{- if include "quader-bastion.valkeyOn" . }}
 - alert: QuaderBastionValkeyUnavailable
-  expr: max(quader_valkey_available{ {{ $s }} }) == 0
+  expr: max(quader_valkey_available{ {{ $s }} }) == 0 unless max(quader_bastion_shared_state{ {{ $s }},state="refused" }) == 1
   for: 5m
   labels:
     severity: warning
   annotations:
     summary: No Bastion replica reaches Valkey.
     description: Blocks, counters and answers work per replica at the divided limits until it is back (R-BAS-034).
+- alert: QuaderBastionValkeyRefused
+  expr: max(quader_bastion_shared_state{ {{ $s }},state="refused" }) == 1
+  for: 1m
+  labels:
+    severity: critical
+  annotations:
+    summary: The Bastion's Valkey carries the main installation's mark, and the Bastion does not use it.
+    description: The replicas count their limits per replica. The Bastion reaches the main installation's Valkey, which its network policy should prevent; give the Bastion a Valkey of its own and roll it out (R-BAS-136).
 {{- end }}
 - alert: QuaderBastionReplicasNotReady
   expr: {{ $replicas }}
@@ -160,5 +168,5 @@ spec page used min() for "every replica", which fires on one replica.
 
 {{/* The names of every alert the chart can render, for the check of disabledAlerts. */}}
 {{- define "quader-bastion.rules.names" -}}
-{{- toJson (list "QuaderBastionInterfaceMismatch" "QuaderBastionMainUnreachable" "QuaderBastionMainUnreachableSingleReplica" "QuaderBastionGraceExhausted" "QuaderBastionBaseURLMismatch" "QuaderBastionTokenExpiresSoon" "QuaderBastionTokenRefused" "QuaderBastionFeedStale" "QuaderBastionMainBudgetSaturated" "QuaderBastionAuditEventsDropped" "QuaderBastionCacheCorrupt" "QuaderBastionHandoverFailing" "QuaderBastionCatalogueStale" "QuaderBastionCatalogueMissing" "QuaderBastionCatalogueOverBound" "QuaderBastionValkeyUnavailable" "QuaderBastionReplicasNotReady") -}}
+{{- toJson (list "QuaderBastionInterfaceMismatch" "QuaderBastionMainUnreachable" "QuaderBastionMainUnreachableSingleReplica" "QuaderBastionGraceExhausted" "QuaderBastionBaseURLMismatch" "QuaderBastionTokenExpiresSoon" "QuaderBastionTokenRefused" "QuaderBastionFeedStale" "QuaderBastionMainBudgetSaturated" "QuaderBastionAuditEventsDropped" "QuaderBastionCacheCorrupt" "QuaderBastionHandoverFailing" "QuaderBastionCatalogueStale" "QuaderBastionCatalogueMissing" "QuaderBastionCatalogueOverBound" "QuaderBastionValkeyUnavailable" "QuaderBastionValkeyRefused" "QuaderBastionReplicasNotReady") -}}
 {{- end -}}

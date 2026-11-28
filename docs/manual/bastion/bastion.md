@@ -183,7 +183,7 @@ This gives two replicas (the default, and the minimum while `highAvailability.en
 
 `config.server.trusted_proxies` is required while `ingress.enabled` is on (it is by default), and the render fails without it. Behind the Ingress every request reaches the Bastion from a pod of the ingress controller; the Bastion takes the client's address from `X-Forwarded-For` only when the peer is in this list. Without it every caller has the controller's address, so one client's wrong tokens put every unverified credential of every partner into the timeout, a flood blocks the Bastion for everyone, and the anonymous limits apply to the whole internet together. List the address range of the controller's pods as narrowly as you can; the Bastion refuses a list entry that covers every address. With `ingress.enabled: false`, list the addresses of whatever sits in front instead. This setting is the Bastion's own and is not the main installation's `server.trusted_proxies` of the section above.
 
-The chart does not restrict where the Bastion pods connect: its network policy holds rules for incoming connections only, as the policies of the main installation's chart do. Because the Bastion faces the internet, restrict its outgoing connections with a policy of your own. A Bastion needs DNS; the main installation's address on its port (`config.bastion.main.url`, and `config.bastion.main.packages_url` where set); Valkey and its Sentinels if you configure them; the bucket with the bucket backend, and its credential endpoint if the credentials come from a workload identity or the default chain; and the span collector if tracing is on. It needs no upstream registry, no identity provider and no PostgreSQL. Earlier releases of the chart rendered such a policy from the values `networkPolicy.egress`; the chart now refuses those values, so remove the block from your values file before you upgrade and carry what it allowed into a policy of your own.
+The chart does not restrict where the Bastion pods connect: its network policy holds rules for incoming connections only, as the policies of the main installation's chart do. Because the Bastion faces the internet, restrict its outgoing connections with a policy of your own. A Bastion needs DNS; the main installation's address on its port (`config.bastion.main.url`, and `config.bastion.main.packages_url` where set); its own Valkey and Sentinels if you configure them (16379 and 36379 with the operator), never the main installation's; the bucket with the bucket backend, and its credential endpoint if the credentials come from a workload identity or the default chain; and the span collector if tracing is on. It needs no upstream registry, no identity provider and no PostgreSQL. Earlier releases of the chart rendered such a policy from the values `networkPolicy.egress`; the chart now refuses those values, so remove the block from your values file before you upgrade and carry what it allowed into a policy of your own.
 
 Both URLs must be `https`. The Bastion refuses to start with a plain `http` URL for the main installation. If the main installation's certificate comes from a private CA, give the Bastion the bundle with `trustedCA.existingConfigMap` or `trustedCA.existingSecret` (one key holding the whole bundle).
 
@@ -206,14 +206,14 @@ config:
         endpoint: https://object.storage.eu01.onstackit.cloud   # example
         region: eu01                                # example
         bucket: quader-bastion-partners              # example
-  valkey:
+  valkey:                                           # the Bastion's own (next section)
     mode: sentinel                                  # default: none
     sentinel:
       addresses:                                    # example: three or more entries while highAvailability.enforce is on
-        - quader-bastion-valkey-sentinel-0:26379
-        - quader-bastion-valkey-sentinel-1:26379
-        - quader-bastion-valkey-sentinel-2:26379
-      primary_name: quader-bastion                   # example
+        - quader-bastion-valkey-sentinel-0.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379
+        - quader-bastion-valkey-sentinel-1.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379
+        - quader-bastion-valkey-sentinel-2.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379
+      primary_name: quader-bastion-valkey            # example: the name of the Valkey resource
 secrets:
   mainToken:
     existingSecret: quader-bastion-token             # example
@@ -222,7 +222,13 @@ secrets:
   cacheBucket:
     existingSecret: quader-bastion-s3                # example: access-key-id and secret-access-key
   valkey:
-    existingSecret: quader-bastion-valkey            # example; required with Valkey
+    existingSecret: quader-bastion-valkey-password   # example; required with Valkey
+    usernameKey: ""                                 # the operator's default user; default: username
+  valkeySentinel:
+    existingSecret: quader-bastion-valkey-password   # example: the operator protects its Sentinels with the same password
+    usernameKey: ""
+  valkeyCA:
+    existingSecret: quader-bastion-valkey-tls        # example: the operator's certificate; or the CA in trustedCA
 tls:
   certManager:
     issuerRef:
@@ -240,13 +246,86 @@ metrics:
 | `tmp.sizeLimit` and `config.bastion.cache.spool_max_bytes` | A fill is written to temporary storage while it streams, and each replica holds at most `spool_max_bytes` (default `2GiB`, at least `bastion.cache.max_object_bytes`) of them at once; a fill that would pass it is passed through and not cached. With the bucket backend, or the volume backend with `secrets.cacheKey`, the chart sizes the pod's `/tmp` from it, `spool_max_bytes` plus 256 MiB (2304 MiB by default), and refuses a smaller `tmp.sizeLimit`, because a pod whose temporary volume passes its limit is evicted. With the volume backend `cacheVolume.size` must hold `bastion.cache.max_bytes` plus the spool. Container images bring the largest artifacts: a layer above `max_object_bytes` (default `2GiB`) is passed through on every request. Raise the spool, and `max_object_bytes` with it, if you want artifacts of several GiB cached, and give the nodes the storage. A client that asks for a range of an artifact that is not cached gets its bytes as the fill passes them, the last 64 KiB once the fill is verified, and a second client of the same artifact on the same replica follows the running fill instead of fetching it again |
 | `config.bastion.cache.max_bytes` | The bytes the cache of a replica keeps, or of the release with the bucket backend (default `20GiB`, of which `config.bastion.cache.documents_max_bytes`, default `2GiB`, are for metadata and `config.bastion.gui.max_bytes`, default `4GiB`, for the public catalogue of a web interface, reserved whether or not it is on). The artifacts get `max_bytes` less both shares, and that must hold at least one file of `config.bastion.cache.max_object_bytes` (default `2GiB`): the chart refuses a smaller one, and the Bastion does not start with it, naming the four keys, because it would keep no artifact. For a small cache lower the others with it, for example `max_bytes: 2GiB` with `documents_max_bytes: 256MiB`, `gui.max_bytes: 256MiB` and `max_object_bytes: 1GiB` (and `spool_max_bytes` as low as `1GiB` if you like). The cache never takes in more: a file that would pass it is sent to its client and not kept, and the cache evicts down to 85 % at once instead of waiting for its regular sweep (`config.bastion.cache.sweep_interval`, default `5m`), so a flood of distinct files does not fill the volume or get the pod evicted. It evicts what was read only once first, least recently read first; a file read a second time from the cache is kept until then, up to 80 % of the cache (`quader_bastion_cache_protected_bytes{area}` shows how much), so a flood of single requests for distinct files does not evict what your clients read again. `quader_bastion_cache_no_room_total{area}` counts the files sent without being kept and `quader_bastion_cache_sweeps_total{trigger="size"}` the sweeps the size started. Both rising for long means that the cache churns: more distinct files are read than it holds, and what other clients read only once is evicted and read again from the main installation. Raise `max_bytes` with `cacheVolume.size` if that is your normal load, or look at who reads so much. With the bucket backend and several replicas the bound is an estimate: each replica learns what the others wrote when it lists the bucket |
 | `config.bastion.cache.fill_wait_max` | With the bucket backend and Valkey, a replica whose request finds another replica filling the same artifact waits for that fill, sending nothing to its client, up to this time (default `10m`, 30 s to 1 h), and then fetches the artifact itself. A client that gives up before the first byte retries and waits again; with the volume backend and `cacheVolume.routeByPath`, every request for a path reaches one replica and follows its fill |
-| `config.valkey.mode: sentinel` | Valkey holds the shared limits, the block list, the fetch coordination and the main installation's answers. It is optional: losing it costs speed, never correctness (the replicas fall back to their own state). Standalone Valkey is for development and refused while `highAvailability.enforce` is on. Give the Bastion a Valkey of its own: one that carries the main installation's mark is refused, the Bastion logs `The Valkey of this Bastion carries the main installation's mark` and counts per replica until it is rolled out with another |
-| `secrets.valkey`, `secrets.valkeySentinel`, `secrets.valkeyCA` | The user and password of Valkey (required with Valkey: the Bastion does not start without a password, because whoever reaches a Valkey without one can block any address), the user and password of its Sentinels (`valkey.sentinel.username_file`, `valkey.sentinel.password_file`) and the CA that signed their certificates. A Valkey whose Sentinels require a password needs `secrets.valkeySentinel`; without it the Bastion logs `valkey sentinel authentication is not configured` and cannot reach the Sentinels, so it runs with its own state per replica. Set `usernameKey: ""` for the default user |
+| `config.valkey.mode: sentinel` | The Bastion's own Valkey holds the shared limits, the block list, the fetch coordination and the main installation's answers ([A Valkey of the Bastion's own](#a-valkey-of-the-bastions-own)). Losing it costs speed, never correctness: the replicas fall back to their own state. Standalone Valkey is for development and refused while `highAvailability.enforce` is on |
+| `secrets.valkey`, `secrets.valkeySentinel`, `secrets.valkeyCA` | The user and password of Valkey, of its Sentinels, and the CA of their certificates. `secrets.valkey` is required with Valkey: the chart refuses to render without it, because whoever reaches a Valkey without a password can block any address. Without `secrets.valkeySentinel` at Sentinels that require a password, the Bastion logs `valkey sentinel authentication is not configured` and runs per replica. `usernameKey: ""` is the default user |
 | `secrets.signingKey` | Required with the bucket backend or Valkey. Records in the bucket and in Valkey are signed with it, so whoever can write there without the key cannot make the Bastion serve other bytes. Replacing the Secret makes every record unverifiable and costs one refill |
 | `secrets.cacheKey` | Optional. With it the Bastion encrypts every object of its cache store, bucket or volume, under keys derived from this one Secret of 32 random bytes (raw or base64, for example `openssl rand -base64 32`); without it the cache is plain. Replacing the Secret rolls the pods and starts an empty cache that refills, and the new pods delete the old key's objects within their first hour; a lost key costs the cache and nothing else. With the volume backend the fills in progress then go to the pod's `/tmp`, which the chart sizes from `config.bastion.cache.spool_max_bytes` |
 | `cacheVolume.type: persistent` with `cacheVolume.routeByPath: true` | The alternative without a bucket: a persistent volume per pod (a StatefulSet), and HAProxy Ingress routes a path to the same replica so that the volumes together hold more than one. It needs HAProxy Ingress to accept the chart's backend snippet, and the chart refuses it together with the bucket backend |
 | `autoscaling.enabled: true` | The Bastion's request budget towards the main installation is divided by `autoscaling.maxReplicas` instead of `replicaCount` |
 | `config.bastion.answers.max_entries` | The main installation's answers a replica keeps in memory, least recently used first (default `200000`): per caller its credential, its read on each repository it reads and, for an image client's registry token or a token narrowed to some packages, its read on each package it reads, about three answers per image pull. Size it to the callers of one `bastion.answers.period` (default `5m`) times the repositories and packages each reads; an answer pushed out costs its caller one request to the main installation at its next read, never a wrong answer |
+
+#### A Valkey of the Bastion's own
+
+Valkey is optional. Without it each replica holds its share of every limit (half with two replicas) and its own blocks; with it the replicas count together. The chart deploys no Valkey; the recommended way to run one is the [guided-traffic valkey-operator](https://github.com/guided-traffic/valkey-operator): full TLS, Sentinel failover, the hardened `valkey/valkey:9.2-alpine` image, and self-healing both by Sentinel and by the operator. Three manifests of your own, next to the Bastion *(example: Valkey `quader-bastion-valkey` in the namespace `quader-bastion`)*:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: quader-bastion-valkey-password
+  namespace: quader-bastion
+  annotations:
+    iso.gtrfc.com/autogenerate: password             # filled by the guided-traffic internal-secrets-operator; or a password of your own under "password"
+type: Opaque
+---
+apiVersion: vko.gtrfc.com/v1
+kind: Valkey
+metadata:
+  name: quader-bastion-valkey
+  namespace: quader-bastion
+spec:
+  replicas: 2
+  image: valkey/valkey:9.2-alpine
+  sentinel:
+    enabled: true
+    replicas: 3
+  auth:
+    secretName: quader-bastion-valkey-password
+  tls:
+    enabled: true                                   # 16379 and Sentinel 36379; the plain ports stay closed
+    unifiedCertificate: true
+    certManager:
+      issuer: {kind: ClusterIssuer, name: internal-ca}   # example
+  podDisruptionBudget:
+    enabled: true
+  antiAffinity:
+    mode: hard
+  networkPolicy:
+    enabled: true                                   # the operator's own policies between its pods
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quader-bastion-valkey-clients
+  namespace: quader-bastion
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: quader-bastion-valkey
+      app.kubernetes.io/managed-by: vko.gtrfc.com
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: quader-bastion
+              app.kubernetes.io/instance: quader-bastion   # example: the Bastion's release
+      ports:
+        - {port: 16379, protocol: TCP}
+        - {port: 36379, protocol: TCP}
+```
+
+The Bastion's values for it are those of the example above. If cert-manager's CA is already in `trustedCA`, leave out `secrets.valkeyCA`.
+
+| Question | Answer |
+|---|---|
+| Why never the main installation's Valkey? | No further path between a Bastion, which faces the internet, and the main installation. The main installation's Valkey admits only its `api`, `packages` and `worker` pods ([Installation](../operate/installation.md#prerequisites)) |
+| What if it is configured anyway? | The main installation marks its Valkey. A Bastion that finds the mark writes nothing there, closes its connection for the life of the pod, counts per replica, and logs `The Valkey of this Bastion carries the main installation's mark`; `QuaderBastionValkeyRefused` fires. Correct the values and roll the Bastion out |
+| How large? | A flood costs a few keys of under 200 bytes per distinct address: 100,000 addresses take about 50 to 100 MB *(derived, not measured)*. The operator sets no memory bound inside Valkey, so a flood from very many addresses grows the data pods to their limit; when both are killed the replicas count per replica until they are back. 256 MiB is a starting point |
+| Two Bastions on one Valkey server? | Possible: each writes under its own key prefix (the host of `config.server.base_url`), so they share nothing |
 
 #### Two deployments with one token
 
@@ -572,7 +651,8 @@ When the main installation is unreachable for a replica, the replica serves what
 | `QuaderBastionCatalogueStale` | warning | While the web interface is on, a replica's copy of the public catalogue is older than `config.bastion.gui.stale_after` (default `1h`), for 5 minutes | The replica cannot complete a round with the main installation. Its pages serve on and say how old they are, and a repository made private stays on them until the next round ([How old the pages are](#how-old-the-pages-are)). Check the connection to the main installation, as for `QuaderBastionMainUnreachable` |
 | `QuaderBastionCatalogueMissing` | warning | While the web interface is on, a replica holds no copy of the catalogue, for 15 minutes | Its pages answer **Not available right now**. A replica on an `ephemeral` or `emptyDir` volume that started while the main installation was unreachable cannot get a copy until the connection returns ([Kept or lost across a restart](#kept-or-lost-across-a-restart)) |
 | `QuaderBastionCatalogueOverBound` | warning | The catalogue holds more than `config.bastion.gui.max_bytes`, for 15 minutes | The catalogue is kept whole and nothing is evicted for it, so the cache may hold more than `config.bastion.cache.max_bytes`. Raise `gui.max_bytes`, and `cache.max_bytes` with it |
-| `QuaderBastionValkeyUnavailable` | warning | Valkey is unreachable, for 5 minutes; rendered only with Valkey configured | The replicas use their own state: limits are divided by the number of replicas, blocks are per replica and answers are asked again. Nothing is served wrongly. Restore Valkey |
+| `QuaderBastionValkeyUnavailable` | warning | Valkey is unreachable, for 5 minutes; rendered only with Valkey configured; silent while `QuaderBastionValkeyRefused` fires | The replicas use their own state: limits are divided by the number of replicas, blocks are per replica and answers are asked again. Nothing is served wrongly. Restore Valkey |
+| `QuaderBastionValkeyRefused` | critical | The configured Valkey carries the main installation's mark, for 1 minute; rendered only with Valkey configured | The Bastion reaches the main installation's Valkey, which the network should prevent. It writes nothing there and counts per replica. Give it a Valkey of its own ([A Valkey of the Bastion's own](#a-valkey-of-the-bastions-own)), roll it out, and check why the main installation's Valkey admits the Bastion's pods |
 | `QuaderBastionReplicasNotReady` | warning | Fewer than 2 replicas are available, for 5 minutes | The Bastion has lost its redundancy; a drain or an upgrade can now cut clients off. Find out why pods are not ready |
 
 ## Disable or delete a Bastion

@@ -354,7 +354,7 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 		}
 	})
 	t.Run("every value under config is in the file, and the managed keys are rendered", func(t *testing.T) {
-		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")})
+		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")}, "secrets.valkey.usernameKey=username", "secrets.valkeySentinel.usernameKey=username")
 		cfg := bstConfig(t, docs)
 		raw, err := os.ReadFile(filepath.Join(bastionDir(), "values.yaml"))
 		if err != nil {
@@ -421,7 +421,7 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 				secrets[s] = true
 			}
 		}
-		for _, s := range []string{"quader-bastion-token", "quader-bastion-signing", "quader-bastion-s3", "quader-bastion-valkey", "quader-bastion-valkey-sentinel", "quader-bastion-valkey-ca", "quader-bastion-listener"} {
+		for _, s := range []string{"quader-bastion-token", "quader-bastion-signing", "quader-bastion-s3", "quader-bastion-valkey-password", "quader-bastion-valkey-tls", "quader-bastion-listener"} {
 			if !secrets[s] {
 				t.Errorf("Secret %s is not mounted", s)
 			}
@@ -1007,7 +1007,7 @@ func ruleNames(t *testing.T, files []string, sets ...string) []string {
 }
 
 // TestR_BAS_041_PrometheusRuleAlerts (R-BAS-041): every alert of the spec by its stable name, disabledAlerts,
-// the Valkey alert only with Valkey, the replica alert for the workload kind, extraRules appended. The
+// the Valkey alerts only with Valkey, the replica alert for the workload kind, extraRules appended. The
 // expressions are tested with promtool in TestR_BAS_041_PromtoolRules.
 func TestR_BAS_041_PrometheusRuleAlerts(t *testing.T) {
 	all := []string{
@@ -1015,7 +1015,7 @@ func TestR_BAS_041_PrometheusRuleAlerts(t *testing.T) {
 		"QuaderBastionGraceExhausted", "QuaderBastionBaseURLMismatch", "QuaderBastionTokenExpiresSoon", "QuaderBastionTokenRefused",
 		"QuaderBastionFeedStale", "QuaderBastionMainBudgetSaturated", "QuaderBastionAuditEventsDropped", "QuaderBastionCacheCorrupt",
 		"QuaderBastionHandoverFailing", "QuaderBastionCatalogueStale", "QuaderBastionCatalogueMissing", "QuaderBastionCatalogueOverBound",
-		"QuaderBastionValkeyUnavailable", "QuaderBastionReplicasNotReady",
+		"QuaderBastionValkeyUnavailable", "QuaderBastionValkeyRefused", "QuaderBastionReplicasNotReady",
 	}
 	t.Run("every alert is rendered with Valkey", func(t *testing.T) {
 		got := ruleNames(t, []string{bastionSet("bucket-valkey")})
@@ -1023,14 +1023,14 @@ func TestR_BAS_041_PrometheusRuleAlerts(t *testing.T) {
 			t.Errorf("alerts = %v, want %v", got, all)
 		}
 	})
-	t.Run("without Valkey the Valkey alert is not rendered", func(t *testing.T) {
+	t.Run("without Valkey the Valkey alerts are not rendered", func(t *testing.T) {
 		got := ruleNames(t, bstRequired(), "metrics.prometheusRule.enabled=true")
-		if len(got) != len(all)-1 {
+		if len(got) != len(all)-2 {
 			t.Errorf("alerts = %v", got)
 		}
 		for _, n := range got {
-			if n == "QuaderBastionValkeyUnavailable" {
-				t.Error("the Valkey alert is rendered without Valkey")
+			if n == "QuaderBastionValkeyUnavailable" || n == "QuaderBastionValkeyRefused" {
+				t.Errorf("%s is rendered without Valkey", n)
 			}
 		}
 	})

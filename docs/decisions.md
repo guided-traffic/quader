@@ -3468,10 +3468,13 @@ namespace, the main installation's Valkey Secret in reach of the Bastion's chart
   for the life of the process and counts per replica, as without Valkey. One ERROR, the reason code `foreign_installation`,
   `quader_bastion_shared_state{state="refused"}`; readiness unchanged.
 - No configuration names a Valkey database: every Quader process uses database 0, where the mark is.
-- A Bastion with Valkey needs a password file: its block list and timeouts are not signed.
+- A Bastion with Valkey needs a password file: its block list and timeouts are not signed. The chart refuses Valkey without
+  `secrets.valkey` ([Q-BAS-538](spec/bastion.md#q-bas-538--a-bastions-valkey-needs-a-password)).
+- The chart connects and deploys no Valkey; the manual recommends the guided-traffic valkey-operator, the owner's choice
+  ([Q-BAS-533](spec/bastion.md#q-bas-533--a-bastion-connects-to-a-valkey-of-its-own-the-guided-traffic-valkey-operator-is-the-recommended-way-to-run-it)).
 
 **Consequences.** A copied block of values that points a Bastion at the main installation's Valkey writes nothing there and shows in the
-log and the metric. The network policy of the main installation's Valkey stays the fence; the mark does not stop an operator who means it
+log, the metric and the alert `QuaderBastionValkeyRefused`. The network policy of the main installation's Valkey stays the fence; the mark does not stop an operator who means it
 (H-2451), and a Valkey not yet marked is used until its mark (H-2452). An operator who separated applications by database number gives
 Quader its prefix instead.
 
@@ -10796,10 +10799,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-447 questions on [spec/bastion.md](spec/bastion.md).
+449 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 447 questions</summary>
+<summary>Q-BAS: 449 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11246,10 +11249,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-530](spec/bastion.md#q-bas-530--a-malformed-credential-during-the-failed-authentication-timeout-stays-401) | A malformed credential during the failed-authentication timeout stays 401 | Decided by the development agent on 2026-11-28 (batch B-1128a, after H-2447) | (b) A malformed credential is `401 invalid_token` during the timeout as at any time; the anonymous request limit of Q-BAS-529 bounds it | — |
 | [Q-BAS-531](spec/bastion.md#q-bas-531--an-anonymous-caller-through-a-bastion-reads-what-a-remote-holds-and-never-fills-it) | An anonymous caller through a Bastion reads what a remote holds and never fills it | Decided by the development agent on 2026-11-28 (H-2450 of the security page, batch B-1128a after the authorized attack of 2026-11-27) | (a) The populate check refuses the anonymous caller through a Bastion (`Subject.Anonymous && Subject.Bastion != ""`), and the Bastion keeps the main installation's `304` of an anonymous document as the anonymous URL answer | — |
 | [Q-BAS-532](spec/bastion.md#q-bas-532--robotstxt-keeps-only-the-lines-a-crawler-needs) | robots.txt keeps only the lines a crawler needs | Decided by the development agent on 2026-11-28 (batch B-1128a, after the authorized attack of 2026-11-27) | (b) Keep each `Disallow` (the findings' documents, `/api/`, `/files/`, `/v2/`) and the sitemap; drop `Allow: /ui/` | — |
+| [Q-BAS-533](spec/bastion.md#q-bas-533--a-bastion-connects-to-a-valkey-of-its-own-the-guided-traffic-valkey-operator-is-the-recommended-way-to-run-it) | A Bastion connects to a Valkey of its own; the guided-traffic valkey-operator is the recommended way to run it | Decided by the owner on 2026-11-28 | (c) The chart connects; the operator's resource, Secret and NetworkPolicy are the operator's manifests, as for the main installation | [ADR-154](#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port), [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
 | [Q-BAS-534](spec/bastion.md#q-bas-534--the-main-installation-marks-its-valkey-and-a-bastion-reads-the-mark-before-it-writes-and-refuses-a-marked-valkey) | The main installation marks its Valkey, and a Bastion reads the mark before it writes and refuses a marked Valkey | Decided by the development agent on 2026-11-28 (the plan of a Bastion's own Valkey) | (b) behind (a). | [ADR-154](#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port), [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
 | [Q-BAS-535](spec/bastion.md#q-bas-535--a-bastion-that-finds-the-mark-closes-its-client-for-the-life-of-the-process-and-counts-per-replica) | A Bastion that finds the mark closes its client for the life of the process and counts per replica | Decided by the development agent on 2026-11-28 | (a) Close the client for good and run as a Bastion without Valkey; one ERROR, the metric, the reason code | — |
 | [Q-BAS-536](spec/bastion.md#q-bas-536--the-mark-is-one-fixed-key-quaderinstallationv1-whatever-the-main-installations-key-prefix) | The mark is one fixed key, quader:installation:v1, whatever the main installation's key prefix | Decided by the development agent on 2026-11-28 | (b), expiry 24 h: the mark outlasts a restart or an outage of the main installation of up to a day, and a Valkey restarted without persistence has it back within one probe of any main installation replica. | — |
 | [Q-BAS-537](spec/bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more) | No Quader configuration names a Valkey database any more | Decided by the development agent on 2026-11-28 | (a) Remove `valkey.database` from the Bastion's and the main installation's configuration | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
+| [Q-BAS-538](spec/bastion.md#q-bas-538--a-bastions-valkey-needs-a-password) | A Bastion's Valkey needs a password | Decided by the development agent on 2026-11-28 | (a) Required while `config.valkey.mode` is not `none`, in the chart and the binary | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
 
 </details>
 

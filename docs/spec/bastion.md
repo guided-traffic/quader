@@ -2113,6 +2113,11 @@ it, the replicas share:
   `valkey.database` (every Quader process uses database 0); with Valkey the binary requires `valkey.password_file`, because the block
   list and the timeouts are not signed and whoever reaches a Valkey without a password blocks any address or lifts a block.
   `quader_bastion_shared_state` (R-BAS-040) says how the replica counts its limits.
+  *Amended on 2026-11-28 (Bastion Valkey P3, [Q-BAS-533](#q-bas-533--a-bastion-connects-to-a-valkey-of-its-own-the-guided-traffic-valkey-operator-is-the-recommended-way-to-run-it),
+  [Q-BAS-538](#q-bas-538--a-bastions-valkey-needs-a-password)):* the chart connects to a Valkey it does not deploy; the recommended one
+  is the guided-traffic valkey-operator's, whose objects the values' comments and the manual name. The chart refuses Valkey without
+  `secrets.valkey.existingSecret`, and its notes say whether the replicas share their limits. That Valkey grows with the addresses of a
+  flood ([H-2453](../security/bastion.md#h-2453--the-bastions-valkey-grows-with-the-addresses-of-a-flood)).
 - **The keys as formed** ([Q-BAS-91](#q-bas-91--the-bastions-keys-are-formed-by-the-cluster-package-without-a-keyspace-and-reuse-the-fetch-lock)):
   `quader-bastion:<valkey.key_prefix>:<mechanism>:v1:<parts>`: `block:v1:<address>`, `block:level:v1:<address>`,
   `timeout:v1:<address>`, `ans:v1:<kind>:<sha256>`, `lock:fetch:v1:<sha256>`, `sweep:v1`, `catalogue:v1`, and the counters `rl:v1:…` of R-ARCH-034.
@@ -2685,7 +2690,8 @@ The chart's PrometheusRule (`metrics.prometheusRule.enabled`) holds these alerts
 | `QuaderBastionCatalogueStale` | per replica: `time() - quader_bastion_catalogue_confirmed_timestamp_seconds > quader_bastion_catalogue_stale_after_seconds`, while it holds a state and `quader_bastion_gui_enabled == 1` (R-BAS-111) | 5m | warning |
 | `QuaderBastionCatalogueMissing` | per replica: `quader_bastion_catalogue_confirmed_timestamp_seconds == 0` while `quader_bastion_gui_enabled == 1` (R-BAS-111) | 15m | warning |
 | `QuaderBastionCatalogueOverBound` | `max(quader_bastion_catalogue_bytes) > max(quader_bastion_catalogue_max_bytes)` (R-BAS-110) | 15m | warning |
-| `QuaderBastionValkeyUnavailable` | `max(quader_valkey_available) == 0` (rendered only with Valkey configured) | 5m | warning |
+| `QuaderBastionValkeyUnavailable` | `max(quader_valkey_available) == 0 unless max(quader_bastion_shared_state{state="refused"}) == 1` (rendered only with Valkey configured) | 5m | warning |
+| `QuaderBastionValkeyRefused` | `max(quader_bastion_shared_state{state="refused"}) == 1`: the Valkey carries the main installation's mark (R-BAS-136; rendered only with Valkey configured) | 1m | critical |
 | `QuaderBastionReplicasNotReady` | `min(kube_deployment_status_replicas_available{deployment=~"<fullname>"}) < 2` (or the StatefulSet's) | 5m | warning |
 
 Expressions are sketches. Two things differ from them in the chart ([Q-BAS-57](#q-bas-57--the-rule-tests-run-with-a-pinned-promtool-and-the-rules-are-scoped-to-the-release)):
@@ -2695,13 +2701,18 @@ next to the single-replica alert instead of only when every replica is; and ever
 scrapes several Bastions and an aggregate over all of them would blend their states. The two alerts of the catalogue's age are per
 replica, matched `on(namespace, service, pod)`, because a replica's confirmation is its own and each page says its own age (W-35's B.2b);
 the bound is the release's, since the replicas of a bucket report the one shared tree (built on 2026-11-26, W-35's P7).
+*Amended on 2026-11-28 (Bastion Valkey P3):* `QuaderBastionValkeyRefused` is critical: a Bastion that reaches a marked Valkey reaches the
+main installation's, which the network should have refused (R-BAS-136). `QuaderBastionValkeyUnavailable` stays silent meanwhile, because
+a refused Valkey is a mistake to correct, not an outage.
 
 Acceptance criteria:
 
 - `promtool check rules` and `promtool test rules` pass, with one test per alert that fires on its failure input and stays
   silent on a healthy one. *As built for the catalogue's three alerts* ([rules_test.yaml](../../deploy/helm/quader-bastion/tests/rules_test.yaml),
   part of `TestR_BAS_041_PromtoolRules`): the stale replica fires and the fresh one beside it does not, nothing fires with the web interface
-  off, a replica without a state fires after 15 minutes, a catalogue above its share fires.
+  off, a replica without a state fires after 15 minutes, a catalogue above its share fires. *As built for the Valkey alerts* (the
+  same file; [bastion_valkey_test.go](../../test/chart/bastion_valkey_test.go) `TestR_BAS_041_TheRefusedValkeyAlertIsRenderedWithValkey`):
+  a refused Valkey fires its alert after a minute and keeps the unavailable one silent; neither is rendered without Valkey.
 - The e2e suite sees `QuaderBastionInterfaceMismatch` and `QuaderBastionMainUnreachable` fire in the cluster's Prometheus
   (R-BAS-049).
 
@@ -2849,7 +2860,9 @@ Priority: **MVP** · Covers: DIST-024
 chart-managed `bastion.edge_limit`. *Built by E9a (2026-11-26):* the block below. *Revised on 2026-11-26 (W-35's P7, R-BAS-109 to
 R-BAS-111):* `config.bastion.gui` joins the block (`poll_interval` 10 s, `max_bytes` 4 GiB, `stale_after` 1 h), `cache.max_bytes` less
 `documents_max_bytes` less `gui.max_bytes` must hold one `max_object_bytes`, and the chart renders the chart-managed
-`bastion.cache.volume.persistent` from `cacheVolume.type`.
+`bastion.cache.volume.persistent` from `cacheVolume.type`. *Revised on 2026-11-28 (Bastion Valkey P3, Q-BAS-533, Q-BAS-538):* the
+comments of `config.valkey` and `secrets.valkey*` name the guided-traffic valkey-operator's objects (Sentinels on 36379, `<name>-tls`,
+one password Secret with `usernameKey: ""`), and `secrets.valkey.existingSecret` is required while `config.valkey.mode` is not `none`.
 
 Every value of `quader-bastion` with its default. The block below is the chart's `values.yaml`: every value is its default, and
 a value is commented only where its name does not say its meaning, unit, range or consequence, with an `example:` where the
@@ -3000,11 +3013,14 @@ config:
       poll_interval: 10s                # 1s to 10m; a feed entry reads at once
       max_bytes: 4GiB                   # a share of cache.max_bytes, reserved whether or not the web interface is on (compressed documents)
       stale_after: 1h                   # the pages say they are old after this, and QuaderBastionCatalogueStale fires; they are served on
-  valkey:                               # optional; the keys of the chart quader, plus mode none
+  # Optional. The Bastion's own Valkey, never the main installation's: a Valkey that carries the main installation's mark is refused
+  # (bastion.md R-BAS-136). Recommended: a Valkey of the guided-traffic valkey-operator (TLS on 16379 and Sentinel 36379); the examples
+  # name its objects for a Valkey quader-bastion-valkey in the namespace quader-bastion.
+  valkey:
     mode: none                          # none | sentinel | standalone (development only)
     sentinel:
-      addresses: []                     # required with mode sentinel; example: [quader-bastion-valkey-sentinel:26379]
-      primary_name: ""                  # required with mode sentinel; example: quader-bastion
+      addresses: []                     # required with mode sentinel; example: [quader-bastion-valkey-sentinel-0.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379, quader-bastion-valkey-sentinel-1.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379, quader-bastion-valkey-sentinel-2.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379]
+      primary_name: ""                  # required with mode sentinel; example: quader-bastion-valkey
       tls: true
       refresh_interval: 5s
     address: ""                         # standalone mode only
@@ -3053,15 +3069,15 @@ secrets:
     accessKeyIdKey: access-key-id
     secretAccessKeyKey: secret-access-key
   valkey:
-    existingSecret: ""                  # no authentication; example: quader-bastion-valkey
-    usernameKey: username
+    existingSecret: ""                  # required with Valkey; example: quader-bastion-valkey-password (the operator's auth Secret, with usernameKey "")
+    usernameKey: username               # empty = the default user
     passwordKey: password
   valkeySentinel:
-    existingSecret: ""                  # no authentication at the Sentinels; example: quader-bastion-valkey-sentinel
+    existingSecret: ""                  # no authentication at the Sentinels; example: quader-bastion-valkey-password (the operator's one password)
     usernameKey: username               # empty = the default user
     passwordKey: password
   valkeyCA:
-    existingSecret: ""                  # system roots plus trustedCA
+    existingSecret: ""                  # system roots plus trustedCA; example: quader-bastion-valkey-tls (the operator's certificate)
     key: ca.crt
 
 trustedCA:
@@ -3232,6 +3248,10 @@ Bastion pods, with `policyTypes: [Ingress]`:
   credential endpoint with `credentials.source` `webIdentity` or `default`; the span collector while tracing is enabled; and, while its
   registration's handover is on, the public address of every connection of the main installation a handover may name (R-BAS-078). The
   Bastion contacts no upstream registry, no OIDC issuer and no PostgreSQL (R-BAS-001).
+- **The Bastion's Valkey** (*added on 2026-11-28, Bastion Valkey P3,* [Q-BAS-533](#q-bas-533--a-bastion-connects-to-a-valkey-of-its-own-the-guided-traffic-valkey-operator-is-the-recommended-way-to-run-it)):
+  its policy is the operator's manifest, not the chart's: it admits the Bastion's pods on the TLS ports 16379 and 36379 (the manual's
+  example). The main installation's Valkey admits only the main installation's `api`, `packages` and `worker` pods, never a Bastion's
+  (R-BAS-136, [ha-and-helm.md](ha-and-helm.md) R-HA-042).
 
 Acceptance criteria:
 
@@ -16746,6 +16766,23 @@ document (`noindex` and `data-nosnippet` keep a fetched document out of the inde
 command. **Applied in the spec:** R-BAS-122; code: `robotsOn` in [crawl.go](../../internal/bastion/gui/crawl.go); test:
 `TestR_BAS_122_RobotsAndTheSitemapAtTheHostsRoot`.
 
+### Q-BAS-533 · A Bastion connects to a Valkey of its own; the guided-traffic valkey-operator is the recommended way to run it
+
+Status: **Decided by the owner on 2026-11-28** (his words of about 17:20: "Die Verwendung eines Valkey (Sentinel) zusammen mit dem Bastion
+bleibt natürlich optional." and "Empfehle für den Betrieb des Valkey unseren Valkey-Operator …, full TLS, hochverfügbar, gehärtetes
+valkey/valkey:9.2-alpine image, unsupervised und supervised (durch Operator) self-heal."); the options below written down by the
+development agent.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The chart deploys a Valkey (a subchart) | One release brings everything | A second Valkey image pin beside the operator's; StatefulSets, Sentinels, TLS and PDBs the chart then owns; the main chart deploys none either; a larger footprint |
+| (b) The chart renders the operator's `Valkey` resource and its NetworkPolicy | Addresses derived, so the main installation's cannot be typed by mistake | A hard dependency on one operator's CRD and field names; a policy for pods the chart does not deploy is outside ADR-154 |
+| (c) The chart connects; the operator's resource, Secret and NetworkPolicy are the operator's manifests, as for the main installation (chosen) | The main chart's pattern; no CRD coupling; Valkey stays optional | The wiring is typed by hand; the mark of Q-BAS-534 refuses a wrong one |
+
+**Choice:** (c). Without Valkey nothing changes. **Applied in the spec:** R-BAS-034, R-BAS-046, R-BAS-047; the manual's section "A Valkey
+of the Bastion's own" ([bastion.md](../manual/bastion/bastion.md#a-valkey-of-the-bastions-own)); the comments of
+[values.yaml](../../deploy/helm/quader-bastion/values.yaml) and the set [bucket-valkey.yaml](../../deploy/helm/quader-bastion/ci/bucket-valkey.yaml).
+
 ### Q-BAS-534 · The main installation marks its Valkey, and a Bastion reads the mark before it writes and refuses a marked Valkey
 
 Status: **Decided by the development agent** on 2026-11-28 (the plan of a Bastion's own Valkey) — selected from the options below; the
@@ -16808,6 +16845,20 @@ Status: **Decided by the development agent** on 2026-11-28 — selected from the
 **Choice:** (a). Nothing used another database than 0 (`SelectDB` was its only use). **Applied in the spec:** R-BAS-034, R-BAS-136,
 [architecture.md](architecture.md) R-ARCH-031, [ha-and-helm.md](ha-and-helm.md) R-HA-056; code: `config.Valkey`, `config.BastionValkey`,
 `clientOption` in [valkey.go](../../internal/cluster/valkey.go).
+
+### Q-BAS-538 · A Bastion's Valkey needs a password
+
+Status: **Decided by the development agent** on 2026-11-28 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Required while `config.valkey.mode` is not `none`, in the chart and the binary (chosen) | The block list and the timeouts are not signed (only answers and entries are, R-BAS-032): whoever reaches a Valkey without a password blocks any address on every replica or lifts a block; the main chart requires it always | An operator who runs a Valkey without a password for a test sets one |
+| (b) Optional with a warning | Nothing to set | The lever above stays open by default |
+
+**Choice:** (a). The Sentinels' password stays optional with the existing warning, as for the main installation (H-64); the guided-traffic
+operator protects both with one password. **Applied in the spec:** R-BAS-034, R-BAS-046; code: `ValidateFor` of
+[bastion_role.go](../../internal/config/bastion_role.go), [_validate.tpl](../../deploy/helm/quader-bastion/templates/_validate.tpl); tests:
+`TestR_BAS_034_ABastionsValkeyNeedsAPasswordFile`, `TestR_BAS_034_AValkeyNeedsItsPassword`.
 
 ## What this does not cover
 

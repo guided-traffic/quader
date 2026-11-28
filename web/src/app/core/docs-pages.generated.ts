@@ -429,6 +429,7 @@ export interface DocPages {
     | 'a-docker-engine-mirror-through-a-bastion'
     | 'a-highly-available-install'
     | 'a-minimal-install'
+    | 'a-valkey-of-the-bastions-own'
     | 'declare-the-bastion-in-the-values'
     | 'direct-reads-from-the-object-store'
     | 'disable-or-delete-a-bastion'

@@ -1011,8 +1011,9 @@ Tests: [bastion_schema_test.go](../../test/chart/bastion_schema_test.go) (`TestR
 `TestR_BAS_046_EveryRenderedKeyIsInTheRoleSchemaAndManaged`).
 
 **PrometheusRule and its tests (R-BAS-041).** `_rules.tpl` holds the alerts as a YAML list; `prometheusrule.yaml` drops the names
-of `disabledAlerts` and appends `extraRules`. The Valkey alert exists only while `config.valkey.mode` is not `none`, and the replica
-alert reads the StatefulSet's metric for a StatefulSet. Selectors carry the release's `namespace` and ops `service`, because one
+of `disabledAlerts` and appends `extraRules`. The two Valkey alerts exist only while `config.valkey.mode` is not `none`
+(`QuaderBastionValkeyRefused` silences `QuaderBastionValkeyUnavailable`, R-BAS-136), and the replica alert reads the StatefulSet's
+metric for a StatefulSet. Selectors carry the release's `namespace` and ops `service`, because one
 Prometheus can scrape several Bastions; thresholds come from gauges of the Bastion. [tests/rules_test.yaml](../../deploy/helm/quader-bastion/tests/rules_test.yaml)
 has one healthy test in which no alert fires and one test per alert in which it fires; `TestR_BAS_041_PromtoolRules` renders the
 rule file from `ci/bucket-valkey.yaml`, runs `promtool check rules` and `promtool test rules`, and fails when an alert lacks either
@@ -1040,6 +1041,7 @@ other chart tests:
 | `TestR_BAS_043_PodDisruptionBudgetAndSpreading` | PDB, spread, `highAvailability.enforce`, probes |
 | `TestR_BAS_044_TLS`, `TestR_BAS_040_ServiceMonitor` | Certificate or existing Secret, backend TLS annotations, trust bundles, the plaintext switch, the ServiceMonitor |
 | `TestR_BAS_041_PrometheusRuleAlerts`, `TestR_BAS_041_PromtoolRules` | the alert names, `disabledAlerts`, scoping; promtool |
+| `TestR_BAS_034_AValkeyNeedsItsPassword`, `TestR_BAS_041_TheRefusedValkeyAlertIsRenderedWithValkey`, `TestR_BAS_034_TheNotesSayWhetherTheLimitsAreShared` ([bastion_valkey_test.go](../../test/chart/bastion_valkey_test.go)) | Valkey refused without `secrets.valkey`, nothing required without Valkey; the refused alert and the silenced unavailable one only with Valkey; the notes' line on shared limits |
 
 **Extension checklists.**
 

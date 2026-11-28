@@ -7,11 +7,18 @@ Quader Bastion {{ $fullname }} is installed as release {{ .Release.Name }} in na
   main endpoint   {{ dig "bastion" "main" "url" "" .Values.config }}
   cache           {{ dig "bastion" "cache" "backend" "volume" .Values.config }}{{ if eq (include "quader-bastion.workloadKind" .) "StatefulSet" }} (persistent volume per pod){{ end }}
   replicas        {{ include "quader-bastion.replicas" . }}{{ if .Values.autoscaling.enabled }} at most (autoscaling){{ end }}
+{{- $n := include "quader-bastion.replicas" . | int }}
+  Valkey          {{ if include "quader-bastion.valkeyOn" . }}{{ dig "valkey" "mode" "none" .Values.config }}; the replicas share their limits and blocks{{ else if eq $n 1 }}none; the one replica holds every figure{{ else }}none; each of the {{ $n }} replicas holds {{ if eq $n 2 }}half{{ else }}1/{{ $n }}{{ end }} of every figure, and a block holds on the replica that set it{{ end }}
 
 The Bastion serves a read only after the main installation has said that the caller may read it. Register it at the main
 installation and issue its token there first (the registration's base URL must equal config.server.base_url); the token
 goes into the Secret {{ .Values.secrets.mainToken.existingSecret }}, key {{ .Values.secrets.mainToken.key }}, which this chart never creates. A
 replaced token is picked up within config.bastion.main.token_reload_interval without a restart.
+{{- if include "quader-bastion.valkeyOn" . }}
+
+The Valkey must be the Bastion's own. A Valkey that carries the main installation's mark is refused: the replicas count per
+replica and log an error, quader_bastion_shared_state{state="refused"} is 1 and QuaderBastionValkeyRefused fires (metrics.prometheusRule).
+{{- end }}
 {{- if .Values.ingress.enabled }}
 
 The Ingress carries annotations of HAProxy Ingress (haproxy-ingress.github.io/…) for the edge limit

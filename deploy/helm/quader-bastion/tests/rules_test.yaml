@@ -1,6 +1,6 @@
 # promtool test rules for the PrometheusRule of the chart (R-BAS-041): one test per alert that fires on its
 # failure input, and one test on healthy input in which no alert fires. The rule file is rendered from
-# ci/bucket-valkey.yaml (Valkey on, so QuaderBastionValkeyUnavailable exists) as release quader-bastion in the
+# ci/bucket-valkey.yaml (Valkey on, so QuaderBastionValkeyUnavailable and QuaderBastionValkeyRefused exist) as release quader-bastion in the
 # namespace default: test/chart/bastion_rules_test.go renders it into rules.yaml next to a copy of this file.
 # The series carry the labels the ServiceMonitor gives them (namespace, service of the ops Service, pod).
 rule_files:
@@ -28,6 +28,8 @@ tests:
       - {series: 'quader_bastion_audit_events_dropped_total{namespace="default",service="quader-bastion-ops",pod="p1"}', values: '0x200'}
       - {series: 'quader_bastion_cache_corrupt_total{namespace="default",service="quader-bastion-ops",pod="p1"}', values: '0x200'}
       - {series: 'quader_valkey_available{namespace="default",service="quader-bastion-ops",pod="p1"}', values: '1x200'}
+      - {series: 'quader_bastion_shared_state{namespace="default",service="quader-bastion-ops",pod="p1",state="shared"}', values: '1x200'}
+      - {series: 'quader_bastion_shared_state{namespace="default",service="quader-bastion-ops",pod="p1",state="refused"}', values: '0x200'}
       - {series: 'kube_deployment_status_replicas_available{namespace="default",deployment="quader-bastion"}', values: '2x200'}
       - {series: 'quader_bastion_handovers_total{namespace="default",service="quader-bastion-ops",pod="p1",outcome="read"}', values: '0+2x200'}
       - {series: 'quader_bastion_handovers_total{namespace="default",service="quader-bastion-ops",pod="p1",outcome="fallback"}', values: '0x200'}
@@ -53,6 +55,7 @@ tests:
       - {eval_time: 3h, alertname: QuaderBastionCatalogueMissing, exp_alerts: []}
       - {eval_time: 3h, alertname: QuaderBastionCatalogueOverBound, exp_alerts: []}
       - {eval_time: 3h, alertname: QuaderBastionValkeyUnavailable, exp_alerts: []}
+      - {eval_time: 3h, alertname: QuaderBastionValkeyRefused, exp_alerts: []}
       - {eval_time: 3h, alertname: QuaderBastionReplicasNotReady, exp_alerts: []}
 
   # --- QuaderBastionInterfaceMismatch ---------------------------------------------------------------------
@@ -280,6 +283,10 @@ tests:
     input_series:
       - {series: 'quader_valkey_available{namespace="default",service="quader-bastion-ops",pod="p1"}', values: '0x30'}
       - {series: 'quader_valkey_available{namespace="default",service="quader-bastion-ops",pod="p2"}', values: '0x30'}
+      - {series: 'quader_bastion_shared_state{namespace="default",service="quader-bastion-ops",pod="p1",state="unavailable"}', values: '1x30'}
+      - {series: 'quader_bastion_shared_state{namespace="default",service="quader-bastion-ops",pod="p1",state="refused"}', values: '0x30'}
+      - {series: 'quader_bastion_shared_state{namespace="default",service="quader-bastion-ops",pod="p2",state="unavailable"}', values: '1x30'}
+      - {series: 'quader_bastion_shared_state{namespace="default",service="quader-bastion-ops",pod="p2",state="refused"}', values: '0x30'}
     alert_rule_test:
       - eval_time: 3m
         alertname: QuaderBastionValkeyUnavailable
@@ -291,6 +298,32 @@ tests:
             exp_annotations:
               summary: No Bastion replica reaches Valkey.
               description: Blocks, counters and answers work per replica at the divided limits until it is back (R-BAS-034).
+      - eval_time: 10m
+        alertname: QuaderBastionValkeyRefused
+        exp_alerts: []
+
+  # --- QuaderBastionValkeyRefused: the Valkey carries the main installation's mark (R-BAS-136) -----------
+  - name: QuaderBastionValkeyRefused fires on the mark, and QuaderBastionValkeyUnavailable stays silent while refused
+    interval: 1m
+    input_series:
+      - {series: 'quader_valkey_available{namespace="default",service="quader-bastion-ops",pod="p1"}', values: '0x30'}
+      - {series: 'quader_valkey_available{namespace="default",service="quader-bastion-ops",pod="p2"}', values: '0x30'}
+      - {series: 'quader_bastion_shared_state{namespace="default",service="quader-bastion-ops",pod="p1",state="refused"}', values: '1x30'}
+      - {series: 'quader_bastion_shared_state{namespace="default",service="quader-bastion-ops",pod="p2",state="refused"}', values: '1x30'}
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: QuaderBastionValkeyRefused
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: QuaderBastionValkeyRefused
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: The Bastion's Valkey carries the main installation's mark, and the Bastion does not use it.
+              description: The replicas count their limits per replica. The Bastion reaches the main installation's Valkey, which its network policy should prevent; give the Bastion a Valkey of its own and roll it out (R-BAS-136).
+      - eval_time: 20m
+        alertname: QuaderBastionValkeyUnavailable
+        exp_alerts: []
 
   # --- QuaderBastionReplicasNotReady ---------------------------------------------------------------------
   - name: QuaderBastionReplicasNotReady fires below two available replicas

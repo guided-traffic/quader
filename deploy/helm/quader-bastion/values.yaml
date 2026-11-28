@@ -132,11 +132,14 @@ config:
       poll_interval: 10s                # 1s to 10m; a feed entry reads at once
       max_bytes: 4GiB                   # a share of cache.max_bytes, reserved whether or not the web interface is on (compressed documents)
       stale_after: 1h                   # the pages say they are old after this, and QuaderBastionCatalogueStale fires; they are served on
-  valkey:                               # optional; the keys of the chart quader, plus mode none
+  # Optional. The Bastion's own Valkey, never the main installation's: a Valkey that carries the main installation's mark is refused
+  # (bastion.md R-BAS-136). Recommended: a Valkey of the guided-traffic valkey-operator (TLS on 16379 and Sentinel 36379); the examples
+  # name its objects for a Valkey quader-bastion-valkey in the namespace quader-bastion.
+  valkey:
     mode: none                          # none | sentinel | standalone (development only)
     sentinel:
-      addresses: []                     # required with mode sentinel; example: [quader-bastion-valkey-sentinel:26379]
-      primary_name: ""                  # required with mode sentinel; example: quader-bastion
+      addresses: []                     # required with mode sentinel; example: [quader-bastion-valkey-sentinel-0.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379, quader-bastion-valkey-sentinel-1.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379, quader-bastion-valkey-sentinel-2.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379]
+      primary_name: ""                  # required with mode sentinel; example: quader-bastion-valkey
       tls: true
       refresh_interval: 5s
     address: ""                         # standalone mode only
@@ -185,15 +188,15 @@ secrets:
     accessKeyIdKey: access-key-id
     secretAccessKeyKey: secret-access-key
   valkey:
-    existingSecret: ""                  # no authentication; example: quader-bastion-valkey
-    usernameKey: username
+    existingSecret: ""                  # required with Valkey; example: quader-bastion-valkey-password (the operator's auth Secret, with usernameKey "")
+    usernameKey: username               # empty = the default user
     passwordKey: password
   valkeySentinel:
-    existingSecret: ""                  # no authentication at the Sentinels; example: quader-bastion-valkey-sentinel
+    existingSecret: ""                  # no authentication at the Sentinels; example: quader-bastion-valkey-password (the operator's one password)
     usernameKey: username               # empty = the default user
     passwordKey: password
   valkeyCA:
-    existingSecret: ""                  # system roots plus trustedCA
+    existingSecret: ""                  # system roots plus trustedCA; example: quader-bastion-valkey-tls (the operator's certificate)
     key: ca.crt
 
 trustedCA:
