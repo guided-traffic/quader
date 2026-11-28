@@ -17,6 +17,8 @@ package shared
 import (
 	"context"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/bastion/metrics"
 )
 
 // Rate is a token bucket: a sustained rate per second and a burst (R-BAS-035).
@@ -133,6 +135,37 @@ type State struct {
 	Budget Bytes
 	// Shared reports whether the state is shared across replicas (Valkey configured and available).
 	Shared func() bool
+
+	// sharing says why the state is or is not shared (Sharing); nil derives it from Shared.
+	sharing func() Sharing
+}
+
+// Sharing says how a replica counts its limits (R-BAS-136): the word of quader_bastion_shared_state.
+type Sharing string
+
+// The words of Sharing.
+const (
+	// SharingShared: through the Bastion's Valkey, with every replica.
+	SharingShared Sharing = metrics.StateShared
+	// SharingPerReplica: without Valkey, at the figures ÷ bastion.replicas (Q-BAS-34).
+	SharingPerReplica Sharing = metrics.StatePerReplica
+	// SharingUnavailable: Valkey is configured and cannot be used now; per replica until it can.
+	SharingUnavailable Sharing = metrics.StateUnavailable
+	// SharingRefused: the configured Valkey carries the main installation's mark; per replica for the life of the process.
+	SharingRefused Sharing = metrics.StateRefused
+)
+
+// Sharing returns how the replica counts its limits now.
+func (s *State) Sharing() Sharing {
+	switch {
+	case s == nil:
+		return SharingPerReplica
+	case s.sharing != nil:
+		return s.sharing()
+	case s.Shared != nil && s.Shared():
+		return SharingShared
+	}
+	return SharingPerReplica
 }
 
 // NewLocal returns the state without Valkey, for a Bastion of the given replica count (bastion.replicas).

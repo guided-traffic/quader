@@ -72,6 +72,8 @@ const (
 	CatalogueMaxBytes          = "quader_bastion_catalogue_max_bytes"
 	CatalogueDocuments         = "quader_bastion_catalogue_documents"
 	CatalogueSyncTotal         = "quader_bastion_catalogue_sync_total"
+	// SharedState says how the replica counts its limits (R-BAS-136, Q-BAS-535).
+	SharedState = "quader_bastion_shared_state"
 )
 
 // Label values. The sets are closed: a value outside them is a defect, never a new series.
@@ -221,6 +223,13 @@ const (
 	SyncFailed    = "failed"
 	SyncFollowed  = "followed"
 
+	// state of quader_bastion_shared_state (R-BAS-136): the limits shared through the Bastion's Valkey; per replica without
+	// Valkey; per replica while the Valkey is unavailable; per replica because the Valkey carries the main installation's mark.
+	StateShared      = "shared"
+	StatePerReplica  = "per_replica"
+	StateUnavailable = "unavailable"
+	StateRefused     = "refused"
+
 	// reason of quader_bastion_blocks_total and of a block in a replica's status (R-BAS-096's closed list): an address that
 	// collected too many of the Bastion's refusals (R-BAS-037), an address in the failed-authentication timeout (R-BAS-036), an
 	// anonymous caller's address over its refusedPerHour at the Bastion's place (R-LIM-025).
@@ -358,6 +367,9 @@ type Metrics struct {
 	CatalogueMaxBytes   prometheus.Gauge
 	CatalogueDocuments  prometheus.Gauge
 	CatalogueSync       *prometheus.CounterVec
+	// SharedState is 1 for how the replica counts its limits now (shared, per_replica, unavailable, refused) and 0 for the
+	// others (R-BAS-136).
+	SharedState *prometheus.GaugeVec
 }
 
 // New creates the collectors and registers them on reg; a nil reg creates them unregistered. The series with
@@ -429,6 +441,7 @@ func New(reg prometheus.Registerer) (*Metrics, error) {
 		CatalogueMaxBytes:    prometheus.NewGauge(prometheus.GaugeOpts{Name: CatalogueMaxBytes, Help: "bastion.gui.max_bytes: the public catalogue's share of the cache (R-BAS-110)."}),
 		CatalogueDocuments:   prometheus.NewGauge(prometheus.GaugeOpts{Name: CatalogueDocuments, Help: "Documents of the public catalogue this replica serves (R-BAS-109)."}),
 		CatalogueSync:        counter(CatalogueSyncTotal, "Rounds of the public catalogue's sync by outcome (confirmed, failed, followed) (R-BAS-109).", "outcome"),
+		SharedState:          gauge(SharedState, "1 for how this replica counts its limits now (shared, per_replica, unavailable, refused), 0 for the others (R-BAS-136).", "state"),
 	}
 	m.seed()
 	if reg == nil {
@@ -537,6 +550,25 @@ func (m *Metrics) seed() {
 	for _, o := range []string{SyncConfirmed, SyncFailed, SyncFollowed} {
 		m.CatalogueSync.WithLabelValues(o)
 	}
+	for _, st := range SharedStates() {
+		m.SharedState.WithLabelValues(st)
+	}
+}
+
+// SharedStates are the values of the label state of quader_bastion_shared_state.
+func SharedStates() []string {
+	return []string{StateShared, StatePerReplica, StateUnavailable, StateRefused}
+}
+
+// SetSharedState sets quader_bastion_shared_state to 1 for state and 0 for the others.
+func (m *Metrics) SetSharedState(state string) {
+	for _, st := range SharedStates() {
+		v := 0.0
+		if st == state {
+			v = 1
+		}
+		m.SharedState.WithLabelValues(st).Set(v)
+	}
 }
 
 func (m *Metrics) collectors() []prometheus.Collector {
@@ -550,6 +582,7 @@ func (m *Metrics) collectors() []prometheus.Collector {
 		m.Handovers, m.FillBytes, m.HandoverEnabled, m.HandoverCooldown, m.ConfigRevision, m.ConfigSource, m.Disabled,
 		m.ThroughputLimit, m.ThroughputWait, m.ThroughputRefused, m.LimitsMode, m.BudgetEvents,
 		m.GUIEnabled, m.CatalogueConfirmed, m.CatalogueStaleAfter, m.CatalogueBytes, m.CatalogueMaxBytes, m.CatalogueDocuments, m.CatalogueSync,
+		m.SharedState,
 	}
 }
 
@@ -566,5 +599,6 @@ func Names() []string {
 		HandoversTotal, FillBytesTotal, HandoverEnabled, HandoverCooldown, ConfigurationRevision, ConfigurationSource, Disabled,
 		ThroughputLimit, ThroughputWaitTotal, ThroughputRefusedTotal, LimitsMode, BudgetEventsTotal,
 		GUIEnabled, CatalogueConfirmed, CatalogueStaleAfterSeconds, CatalogueBytes, CatalogueMaxBytes, CatalogueDocuments, CatalogueSyncTotal,
+		SharedState,
 	}
 }

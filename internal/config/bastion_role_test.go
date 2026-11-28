@@ -287,7 +287,7 @@ func TestR_BAS_001_ValkeyIsOffByDefaultAndNeedsTheSigningKeyWhenOn(t *testing.T)
 	if !strings.Contains(msg, "bastion.signing_key_file") {
 		t.Fatalf("Valkey without a signing key: %s", msg)
 	}
-	c = mustLoadBastion(t, bastionMinimal+"bastion:\n  signing_key_file: /k\nvalkey:\n  mode: sentinel\n  sentinel:\n    addresses: [s:26379]\n    primary_name: p\n")
+	c = mustLoadBastion(t, bastionMinimal+"bastion:\n  signing_key_file: /k\nvalkey:\n  mode: sentinel\n  password_file: /p\n  sentinel:\n    addresses: [s:26379]\n    primary_name: p\n")
 	if got := c.Valkey.Valkey().KeyPrefix; got != "quader-bastion:packages.example.com:" {
 		t.Fatalf("derived key prefix = %q", got)
 	}
@@ -295,6 +295,30 @@ func TestR_BAS_001_ValkeyIsOffByDefaultAndNeedsTheSigningKeyWhenOn(t *testing.T)
 	if !strings.Contains(msg, "valkey.sentinel.addresses") {
 		t.Fatalf("a sentinel mode without addresses: %s", msg)
 	}
+}
+
+// TestR_BAS_034_ABastionsValkeyNeedsAPasswordFile: a Bastion with Valkey and no password file does not start (R-BAS-034);
+// without Valkey nothing is required.
+func TestR_BAS_034_ABastionsValkeyNeedsAPasswordFile(t *testing.T) {
+	valkey := "bastion:\n  signing_key_file: /k\nvalkey:\n  mode: standalone\n  address: v:6379\n"
+	if msg := bastionIssues(t, bastionMinimal+valkey); !strings.Contains(msg, "valkey.password_file") {
+		t.Fatalf("Valkey without a password file: %s", msg)
+	}
+	mustLoadBastion(t, bastionMinimal+valkey+"  password_file: /p\n")
+	mustLoadBastion(t, bastionMinimal+"valkey:\n  mode: none\n")
+}
+
+// TestR_BAS_136_NoConfigurationNamesAValkeyDatabase: neither tree has valkey.database; both refuse it by name, so every
+// Quader process is in database 0, where the main installation's mark is (Q-BAS-537).
+func TestR_BAS_136_NoConfigurationNamesAValkeyDatabase(t *testing.T) {
+	if msg := bastionIssues(t, bastionMinimal+"valkey:\n  database: 1\n"); !strings.Contains(msg, "valkey.database") {
+		t.Fatalf("the Bastion's tree: %s", msg)
+	}
+	_, err := Load(Options{File: "/c.yaml", ReadFile: fakeFS(map[string]string{"/c.yaml": "valkey:\n  database: 1\n"}), Environ: minimalEnv(), Command: CommandAdmin})
+	if err == nil {
+		t.Fatal("the main tree accepted valkey.database")
+	}
+	containsAll(t, issuesOf(t, err), "valkey.database")
 }
 
 // TestR_BAS_042_TracingNeverContinuesACallersContext: the role has no incoming_context key; the equivalent

@@ -2735,7 +2735,10 @@ credentials for Sentinels:
   The prefix lets one Valkey serve several installations under ACL key patterns. Names follow the
   shape `<key_prefix><ks>:<mechanism>:v1:…`, with the default prefix `quader:<ks>:<mechanism>:v1:…`,
   where `<ks>` is the installation's keyspace and `v1` the encoding version
-  ([architecture.md](architecture.md) R-ARCH-030).
+  ([architecture.md](architecture.md) R-ARCH-030). The one exception is the installation mark `quader:installation:v1`
+  ([bastion.md](bastion.md) R-BAS-136).
+- There is no `valkey.database`: every Quader process uses database 0, where a Bastion reads the mark
+  (*amended on 2026-11-28*, [bastion.md](bastion.md) [Q-BAS-537](bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more)).
 - Each connection carries the client name `quader:<pod name>:<purpose>` (`CLIENT SETNAME`), so
   `CLIENT LIST` attributes it, like `application_name` in PostgreSQL (R-HA-015). A replica holds at
   most six Valkey connections, whatever its request load (R-ARCH-031).
@@ -2771,7 +2774,6 @@ valkey:
     tls: true                        # default (proposed): use valkey.tls for Sentinel connections too
     refresh_interval: 5s             # default (proposed): periodic reconciliation with the Sentinels (R-ARCH-031)
   address: ""                        # standalone mode only; example: localhost:6379
-  database: 0                        # default (proposed)
   key_prefix: "quader:"               # default (proposed)
   username_file: ""                  # default (proposed): empty = the "default" user; set by the chart
   password_file: ""                  # set by the chart from secrets.valkey
@@ -4884,7 +4886,6 @@ config:
       tls: true
       refresh_interval: 5s
     address: ""                         # standalone mode only; example: quader-valkey.quader.svc:6379
-    database: 0
     key_prefix: "quader:"
     tls:
       mode: verify-full                 # verify-full | verify-ca | disable

@@ -271,7 +271,8 @@ Without Valkey every counter and block holds per replica at the configured value
 - With Valkey the block list, the timeouts and the counters are shared: a block set by one replica holds on every replica at its next
   request. What Valkey holds is chosen by whoever can write to it; the answers are signed (below), the blocks and counters are not.
   Write access to the Bastion's Valkey therefore lets its holder block an address or reset a counter, which is a denial or a missing limit
-  and no grant of access; the ACL rule of the Bastion's user confines it to `quader-bastion:*`.
+  and no grant of access; the ACL rule of the Bastion's user confines it to `quader-bastion:*` and a read of the main installation's
+  mark ([below](#the-bastions-valkey-is-never-the-main-installations)).
 ## What the main installation tells the Bastion about a response
 
 The main installation marks the response of a recognized Bastion request (R-BAS-013) and refuses a forwarded write as R-BAS-095's
@@ -687,6 +688,30 @@ R-BAS-123, R-UI-231). A crawler reads a page's head and text, `robots.txt` and t
 | What became private leaves the index | A page the catalogue no longer shows answers `404`, which a search engine reads at its next visit ([H-2334](#h-2334--a-search-engine-keeps-a-page-after-its-content-became-private-until-it-visits-again)) | R-BAS-121 |
 | A refusal is a page that loads nothing | A page's address over the class `gui` is a page with its styles under its own nonce and no script; it cannot cascade into refused files | R-BAS-123 |
 
+## The Bastion's Valkey is never the main installation's
+
+Built on 2026-11-28 ([spec/bastion.md](../spec/bastion.md#r-bas-136--a-bastion-never-uses-the-main-installations-valkey), R-BAS-136). The
+owner's reason: no further path between the two kinds of instance. In his cluster the Bastion runs in the namespace of the main installation,
+whose Valkey Secret is in reach of the Bastion's chart.
+
+```mermaid
+flowchart LR
+    M["Main installation"] -->|"SET quader:installation:v1 main<br/>24 h, every probe"| MV[("Main installation's Valkey")]
+    B["Bastion"] -.->|"1. ingress policy: main pods only"| MV
+    B -.->|"2. GET the mark before any write;<br/>found: closed for good, per replica"| MV
+    B -->|"its own keys"| BV[("The Bastion's own Valkey")]
+```
+
+| Layer | What it holds | What passes it |
+|---|---|---|
+| The network | The main installation's Valkey admits only the main installation's pods (its ingress policy, the operator's manifest); a Bastion's connection is dropped | A cluster-wide allow ([H-2451](#h-2451--the-mark-refuses-a-mistaken-valkey-not-an-operator-who-means-it)) |
+| The mark | A Bastion that reaches a marked Valkey writes nothing to it, closes its client for the life of the process and counts per replica; one ERROR, `foreign_installation`, `quader_bastion_shared_state{state="refused"}` | An operator who means it ([H-2451](#h-2451--the-mark-refuses-a-mistaken-valkey-not-an-operator-who-means-it)); a Valkey not marked yet ([H-2452](#h-2452--a-valkey-the-main-installation-has-not-marked-yet-is-used-until-its-first-mark)) |
+| Prefixes and ACL users | Where a path exists anyway, the keys stay apart (`quader-bastion:*`; the Bastion's user only reads the mark) | The guided-traffic operator has no ACL users |
+
+The refusal is one way. The main installation never reads a Bastion's keys and never refuses anything a Bastion writes: a mark a Bastion
+could plant would be a lever from the DMZ against the main installation. Nor does a refusal stop a Bastion: a mark planted in the Bastion's
+own Valkey costs it the sharing, never its service ([Q-BAS-535](../spec/bastion.md#q-bas-535--a-bastion-that-finds-the-mark-closes-its-client-for-the-life-of-the-process-and-counts-per-replica)).
+
 ## What this does not cover
 
 The gaps of the Bastion's mechanisms are recorded on the spec page, where the mechanisms are, and only linked here. The one gap
@@ -699,7 +724,8 @@ H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue
 H-2375 closed by E19), H-2370 (E19);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of a pair of deployments under one
-registration (R-BAS-135, W-41's E), H-2446;
+registration (R-BAS-135, W-41's E), H-2446; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
+and H-2452;
 those of a Bastion's budgets are on [usage-and-limits.md](usage-and-limits.md#what-this-does-not-cover) (H-2284, H-2286 to H-2288, H-2368, H-2369). Numbers
 marked [derived] are calculated from the defaults, not measured.
 
@@ -882,7 +908,8 @@ main installation in `quader`:
 - the profile's Keycloak (`quader-keycloak:8443`), to which the same test found a Bastion pod's connection refused while that
   policy was in force; no NetworkPolicy of the profile selects Keycloak either;
 - not the main installation's Valkey: its own ingress policy `quader-valkey-clients` admits only Quader's serving pods of `quader`
-  ([deploy/dev/valkey.yaml](../../deploy/dev/valkey.yaml)). A target that fences itself with an ingress policy stays fenced.
+  ([deploy/dev/valkey.yaml](../../deploy/dev/valkey.yaml)). A target that fences itself with an ingress policy stays fenced, and a
+  Bastion that reached it anyway refuses it by its mark ([above](#the-bastions-valkey-is-never-the-main-installations)).
 
 What does not change: the Bastion holds no credential for PostgreSQL, the main installation's object store or upstream registries
 (R-BAS-030), so a connection to them is a network path, not access; the Bastion token and the callers' credentials in transit are
@@ -1696,3 +1723,18 @@ timeout and the block list. Live in every installation without Valkey. Each repl
 caller whose requests the ingress spreads over n replicas gets n times every figure, and a block or timeout set by one replica does not hold
 at the others. What makes it real: an installation with several replicas and no Valkey; in the test of 2026-11-27 one replica set the
 failed-authentication timeout after 20 failures while the other had not. Configuring Valkey closes it; this page does not require it.
+
+### H-2451 · The mark refuses a mistaken Valkey, not an operator who means it
+
+Stage: the mark of R-BAS-136. Subject: the path between a Bastion and the main installation's Valkey. A filtering proxy that hides
+`quader:installation:v1`, or a patched binary, passes the mark; the fence is the main installation's ingress policy. Dormant in the owner's
+cluster: a Bastion pod labelled `gnp/egress-any` passes that fence through the cluster's own default policy, and the Bastion carries no such
+label (verified on 2026-11-28). What makes it real: that label in the Bastion's `podLabels`, or an operator who builds the path on purpose.
+
+### H-2452 · A Valkey the main installation has not marked yet is used until its first mark
+
+Stage: the mark of R-BAS-136. Subject: a fresh Valkey before the main installation's first connection, or one whose main installation was
+away for longer than the mark's 24 h. Live in that window: the Bastion writes its keys there until its first probe after the mark (5 s by
+default), then refuses. What it wrote expires by its TTLs (a block at most 720 h) and is read by nobody: another prefix, and another ACL
+user where the server has users. What makes it real: a Bastion configured with the main installation's Valkey before that installation
+first starts.

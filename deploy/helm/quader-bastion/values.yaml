@@ -140,7 +140,6 @@ config:
       tls: true
       refresh_interval: 5s
     address: ""                         # standalone mode only
-    database: 0
     key_prefix: ""                      # empty = the host of config.server.base_url
     tls:
       mode: verify-full                 # verify-full | verify-ca | disable

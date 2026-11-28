@@ -49488,6 +49488,15 @@
         <target>Client geschlossen</target>
       </segment>
     </unit>
+    <unit id="system.valkey.reason.foreign">
+      <notes>
+        <note category="location">src/app/features/system/system-status-model.ts:270</note>
+      </notes>
+      <segment>
+        <source>the main installation&apos;s Valkey; a Bastion does not use it</source>
+        <target>das Valkey der Hauptinstallation; eine Bastion verwendet es nicht</target>
+      </segment>
+    </unit>
     <unit id="system.summary.no-ready">
       <notes>
         <note category="location">src/app/features/system/system-status.html:15,16</note>

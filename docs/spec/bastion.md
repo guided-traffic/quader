@@ -2108,6 +2108,11 @@ it, the replicas share:
   `valkey.mode: none`, the default, means no Valkey. Valkey being unavailable never makes a replica unready;
   `quader_valkey_available` is 0 and `QuaderBastionValkeyUnavailable` fires (R-BAS-041). The shared metrics are
   `quader_valkey_available` and `quader_ratelimit_fallback{limiter}` (1 for a limiter that answers from its share).
+  *Amended on 2026-11-28 (R-BAS-136, [Q-BAS-537](#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more)):* the
+  Valkey is the Bastion's own and never the main installation's, which the Bastion refuses by its mark (R-BAS-136); there is no
+  `valkey.database` (every Quader process uses database 0); with Valkey the binary requires `valkey.password_file`, because the block
+  list and the timeouts are not signed and whoever reaches a Valkey without a password blocks any address or lifts a block.
+  `quader_bastion_shared_state` (R-BAS-040) says how the replica counts its limits.
 - **The keys as formed** ([Q-BAS-91](#q-bas-91--the-bastions-keys-are-formed-by-the-cluster-package-without-a-keyspace-and-reuse-the-fetch-lock)):
   `quader-bastion:<valkey.key_prefix>:<mechanism>:v1:<parts>`: `block:v1:<address>`, `block:level:v1:<address>`,
   `timeout:v1:<address>`, `ans:v1:<kind>:<sha256>`, `lock:fetch:v1:<sha256>`, `sweep:v1`, `catalogue:v1`, and the counters `rl:v1:…` of R-ARCH-034.
@@ -2125,6 +2130,64 @@ Acceptance criteria:
   itself, and no request fails.
 - With Valkey stopped, the anonymous limit of R-BAS-035 admits at most the configured rate in total across two replicas
   (± one burst per replica).
+
+### R-BAS-136 · A Bastion never uses the main installation's Valkey
+Priority: **MVP** · Covers: quader-only
+
+The owner's words of 2026-11-28: "Wichtig ist, dass der Bastion nicht an die Valkeys der Hauptinstanz verbunden wird. Damit wir keine
+weiteren Wege zwischen diesen beiden Instanztypen herstellen." The main installation marks its Valkey; a Bastion reads the mark before it
+writes and refuses a marked Valkey ([Q-BAS-534](#q-bas-534--the-main-installation-marks-its-valkey-and-a-bastion-reads-the-mark-before-it-writes-and-refuses-a-marked-valkey)).
+
+```mermaid
+sequenceDiagram
+    participant M as Main installation replica
+    participant V as Valkey
+    participant B as Bastion replica
+    M->>V: SET quader:installation:v1 main PX 24h (first connection, every probe)
+    B->>V: HELLO, then GET quader:installation:v1 (before any write)
+    alt the key exists
+        V-->>B: main
+        B->>B: close the client for good, count per replica, ERROR, refused
+    else no key
+        V-->>B: nil
+        B->>V: the probe key, then the shared state
+        Note over B,V: GET again after every primary change and with every probe
+    end
+```
+
+| What | Rule |
+|---|---|
+| The mark | One fixed key, `quader:installation:v1` = `main`, expiry 24 h, whatever `valkey.key_prefix` says ([Q-BAS-536](#q-bas-536--the-mark-is-one-fixed-key-quaderinstallationv1-whatever-the-main-installations-key-prefix)); the one exception to R-ARCH-030's prefix rule |
+| The main installation writes it | At its first connection, as a step of the access check, so a user who may not write it is the configuration error of a refused probe write ([ha-and-helm.md](ha-and-helm.md) Q-HA-331); and with every health probe (`valkey.health_check_interval`, 5 s by default). It never reads it and never refuses anything a Bastion writes |
+| The Bastion reads it | At every connection attempt after `HELLO` and before any write; after every primary change; with every probe. A read that does not answer is a failed attempt, never a pass to the writes; `NOPERM` is a configuration error (`auth_failed`), and the client keeps trying. Its ACL rule names the key: `%R~quader:installation:v1` |
+| On the mark | The client closes for the life of the process and never reconnects; the replica counts per replica, as without Valkey ([Q-BAS-535](#q-bas-535--a-bastion-that-finds-the-mark-closes-its-client-for-the-life-of-the-process-and-counts-per-replica)); one ERROR record; `ValkeyStatus.ReasonCode` `foreign_installation`; `quader_valkey_available` 0; `quader_bastion_shared_state{state="refused"}` 1; readiness unchanged. Found at start, `shared.Open` returns the local state |
+| The database | None configured: every Quader process uses database 0, where the mark is ([Q-BAS-537](#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more)) |
+
+The fence that keeps the path closed is the network: the main installation's Valkey admits only the main installation's pods (its ingress
+policy, the operator's manifest). The mark refuses a path opened by mistake and makes it visible; what it does not catch is
+[H-2451](../security/bastion.md#h-2451--the-mark-refuses-a-mistaken-valkey-not-an-operator-who-means-it) and
+[H-2452](../security/bastion.md#h-2452--a-valkey-the-main-installation-has-not-marked-yet-is-used-until-its-first-mark).
+
+*Built on 2026-11-28 (Bastion Valkey P2):* `WithInstallationMark`, `WithMarkRefusal`, `readMark` and `refuse` of
+[valkey_mark.go](../../internal/cluster/valkey_mark.go), the key in [valkey_keys.go](../../internal/cluster/valkey_keys.go), the reads in
+`attempt`, `checkPrimary` and `probe` of [valkey.go](../../internal/cluster/valkey.go), the main installation's option in
+[wire_valkey.go](../../internal/app/wire_valkey.go), `Open` and `State.Sharing` of
+[shared/valkey.go](../../internal/bastion/shared/valkey.go) and [shared.go](../../internal/bastion/shared/shared.go), the stack's rule in
+[users-bastion.acl](../../test/integration/conf/users-bastion.acl).
+
+Acceptance criteria:
+
+- Unit ([valkey_mark_test.go](../../internal/cluster/valkey_mark_test.go), the fake RESP server, bytes, about 2 s together):
+  `TestR_BAS_136_ABastionReadsTheMarkBeforeItWritesAndRefusesAMarkedValkey` (no write, one read, `foreign_installation`, no reconnect
+  within the backoff), `TestR_BAS_136_AMarkThatAppearsLaterClosesTheBastionsClient`,
+  `TestR_BAS_136_TheMainInstallationMarksItsValkeyAtEveryConnectionAndProbe` (also with the prefix `quader2:`),
+  `TestR_BAS_136_AMarkTheBastionMayNotReadIsAConfigurationError`.
+- Unit ([mark_test.go](../../internal/bastion/shared/mark_test.go), milliseconds): `TestR_BAS_136_ARefusedValkeyLeavesTheReplicaOnItsOwnState`;
+  ([bastion_role_test.go](../../internal/config/bastion_role_test.go)) `TestR_BAS_136_NoConfigurationNamesAValkeyDatabase`,
+  `TestR_BAS_034_ABastionsValkeyNeedsAPasswordFile`.
+- Integration (`valkey`, [mark_test.go](../../test/integration/valkey/mark_test.go), under 1 s):
+  `TestR_BAS_136_TheMainInstallationsClientMarksItsValkey`; (`bastionshared`, [mark_test.go](../../test/integration/bastionshared/mark_test.go),
+  under 1 s, a temporary ACL user removed at the end) `TestR_BAS_136_ABastionGivenTheMainInstallationsValkeyRefusesItAndWritesNothing`.
 
 ## Abuse protection
 
@@ -2484,6 +2547,7 @@ carries an address, a token, a path or a repository's name):
 | `quader_bastion_throughput_refused_total` | counter | `class`, `reason` (`busy`, `hour`) |
 | `quader_bastion_limits_mode` | gauge | — |
 | `quader_bastion_budget_events_total` | counter | `figure` (the eleven of R-LIM-004), `mode` (`limited`, `would_limit`) |
+| `quader_bastion_shared_state` | gauge | `state` (`shared`, `per_replica`, `unavailable`, `refused`) |
 | `quader_bastion_gui_enabled` | gauge | — |
 | `quader_bastion_catalogue_confirmed_timestamp_seconds`, `quader_bastion_catalogue_stale_after_seconds` | gauge | — |
 | `quader_bastion_catalogue_bytes`, `quader_bastion_catalogue_max_bytes`, `quader_bastion_catalogue_documents` | gauge | — |
@@ -2527,6 +2591,9 @@ carries an address, a token, a path or a repository's name):
   `quader_bastion_bytes_served_total{source="cache"}`; requests to the main installation are
   `quader_bastion_main_requests_total` (the observability item of phase 5b).
 - `quader_valkey_available` and `quader_ratelimit_fallback{limiter}` are the shared ones.
+- `quader_bastion_shared_state` is 1 for how the replica counts its limits now and 0 for the others: `shared` through its Valkey,
+  `per_replica` without Valkey, `unavailable` while its Valkey cannot be used, `refused` for the life of the process once its Valkey
+  carried the main installation's mark (R-BAS-136, since 2026-11-28).
 - `class` of `quader_bastion_fill_bytes_total` is R-BAS-090's (2026-11-26): the budget class of the caller whose request started the fill
   ([Q-BAS-307](#q-bas-307--the-class-of-a-fills-bytes-is-the-class-of-the-request-that-started-it)).
 - `quader_bastion_cache_sweeps_total` and `quader_bastion_cache_no_room_total` are R-BAS-089's (2026-11-26): the sweeps a replica ran, by
@@ -2941,7 +3008,6 @@ config:
       tls: true
       refresh_interval: 5s
     address: ""                         # standalone mode only
-    database: 0
     key_prefix: ""                      # empty = the host of config.server.base_url
     tls:
       mode: verify-full                 # verify-full | verify-ca | disable
@@ -16680,6 +16746,69 @@ document (`noindex` and `data-nosnippet` keep a fetched document out of the inde
 command. **Applied in the spec:** R-BAS-122; code: `robotsOn` in [crawl.go](../../internal/bastion/gui/crawl.go); test:
 `TestR_BAS_122_RobotsAndTheSitemapAtTheHostsRoot`.
 
+### Q-BAS-534 · The main installation marks its Valkey, and a Bastion reads the mark before it writes and refuses a marked Valkey
+
+Status: **Decided by the development agent** on 2026-11-28 (the plan of a Bastion's own Valkey) — selected from the options below; the
+owner reviews it at the walkthrough.
+
+Context: the owner's words of 2026-11-28 (R-BAS-136). In his cluster the Bastion runs in the namespace of the main installation, whose
+Valkey password Secret is in reach of the Bastion's chart: the mistake is one copied block of values away.
+
+| Option | A copied block of values | A network that lets the Bastion reach it | Against |
+|---|---|---|---|
+| (a) The main installation's Valkey admits only its own pods (an ingress policy, the operator's manifest) | Refused, but shown as "Valkey unavailable", an outage, not the mistake | Passed by a cluster-wide allow (in the owner's cluster a pod labelled `gnp/egress-any`) | A manifest the main chart cannot render (ADR-154) |
+| (b) The main installation writes a mark, a Bastion reads it before it writes and refuses (chosen, with (a) as the fence) | Refused, named in the log, the metric and the reason code | Refused | A proxy that hides the key or a patched binary passes it (H-2451); a Valkey not yet marked is used until its mark (H-2452) |
+| (c) Distinct key prefixes | Not refused: keys never collide (Q-BAS-91), the path stays | Not refused | Built; no refusal |
+| (d) Separate ACL users | Refused where the main installation's Valkey has no user with the Bastion's rule | Refused | The guided-traffic operator has no ACL users: it holds nowhere in the owner's cluster |
+| (e) The chart refuses an address of the main installation's Valkey | Only an address it knows, and it knows none; a name heuristic passes any other name | Not refused | False confidence |
+| (f) The main installation looks for a Bastion's mark and refuses | — | — | Whoever writes a mark into the main installation's Valkey makes it give up its Valkey: a lever from the DMZ |
+
+**Choice:** (b) behind (a). Cost: one `SET` per main installation replica and probe (5 s), one `GET` per Bastion replica and connection,
+primary change and probe; nothing per request. **Applied in the spec:** R-BAS-034, R-BAS-136, [architecture.md](architecture.md)
+R-ARCH-030 and R-ARCH-031; code: [valkey_mark.go](../../internal/cluster/valkey_mark.go).
+
+### Q-BAS-535 · A Bastion that finds the mark closes its client for the life of the process and counts per replica
+
+Status: **Decided by the development agent** on 2026-11-28 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Close the client for good and run as a Bastion without Valkey; one ERROR, the metric, the reason code (chosen) | The supported setup without Valkey (the owner, 2026-11-28: "bleibt natürlich optional"); one connection and one `GET`, then no path; a refusal never holds a Bastion back (Q-HA-333) | The pods of a wrong rollout serve, correctly, per replica; the mistake shows in the log and the metric, not in the rollout |
+| (b) Refuse to start | A wrong rollout takes no traffic | Whoever can write the Bastion's own Valkey plants the mark and crash-loops every replica at its next restart: an internet-facing Bastion taken down by one key |
+| (c) Hold readiness | As (b) for a rollout | The same lever, and serving replicas would turn unready at run time |
+| (d) Keep retrying and use the Valkey once the mark is gone | Heals after a correction | Reconnects to the main installation's Valkey every backoff, which is the path; a deleted mark hands it back |
+
+**Choice:** (a). A correction is a rollout. **Applied in the spec:** R-BAS-034, R-BAS-040, R-BAS-136; code: `refuse` in
+[valkey_mark.go](../../internal/cluster/valkey_mark.go), `Open` in [shared/valkey.go](../../internal/bastion/shared/valkey.go).
+
+### Q-BAS-536 · The mark is one fixed key, quader:installation:v1, whatever the main installation's key prefix
+
+Status: **Decided by the development agent** on 2026-11-28 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `<key_prefix>installation:v1` | Inside the prefix rule of R-ARCH-030 | Invisible to a Bastion for any other prefix: the owner's main installation uses `quader2:` |
+| (b) One fixed key, `quader:installation:v1` (chosen) | Every main installation's mark is where every Bastion reads it; it collides with no key of either (`<prefix><12+ hex digits>:…`, `quader-bastion:…`); two main installations on one Valkey write the same value | The one exception to R-ARCH-030's prefix rule; an ACL rule with another prefix names the key as well |
+| (c) A Pub/Sub channel the main installation subscribes to, asked with `PUBSUB NUMSUB` | Server-wide, independent of the database | Holds only while a main installation replica is connected; a command outside both ACL rules |
+
+**Choice:** (b), expiry 24 h: the mark outlasts a restart or an outage of the main installation of up to a day, and a Valkey restarted
+without persistence has it back within one probe of any main installation replica. **Applied in the spec:** R-BAS-136,
+[architecture.md](architecture.md) R-ARCH-030 and R-ARCH-031; code: `installationMark` in [valkey_keys.go](../../internal/cluster/valkey_keys.go).
+
+### Q-BAS-537 · No Quader configuration names a Valkey database any more
+
+Status: **Decided by the development agent** on 2026-11-28 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Remove `valkey.database` from the Bastion's and the main installation's configuration (chosen) | The mark is always in the database the Bastion reads; installations were always separated by the prefix and the keyspace (R-ARCH-030) | An operator who separates applications by database number on one Valkey gives Quader its prefix instead; under the recommended ACL rules (no `+select`) that was already so |
+| (b) Remove it from the Bastion's only | Smaller change | A main installation in database 3 and a Bastion in database 0 of one server never see each other's mark |
+| (c) Keep both and read the mark in the configured database | No configuration change | A Bastion in database 1 of the main installation's server passes |
+
+**Choice:** (a). Nothing used another database than 0 (`SelectDB` was its only use). **Applied in the spec:** R-BAS-034, R-BAS-136,
+[architecture.md](architecture.md) R-ARCH-031, [ha-and-helm.md](ha-and-helm.md) R-HA-056; code: `config.Valkey`, `config.BastionValkey`,
+`clientOption` in [valkey.go](../../internal/cluster/valkey.go).
+
 ## What this does not cover
 
 ### H-2304 · A Bastion serves its imprint and privacy notice only with its web interface
@@ -17075,8 +17204,9 @@ Live on every Bastion with Valkey. A request of an address that is not blocked a
 from many addresses, each below its limits, costs Valkey two round trips per request. The breaker of R-ARCH-031 opens after repeated
 failures and the guard runs from memory until it closes, so a Valkey that cannot keep up costs the shared counters, not the service; the
 coarse limit at the ingress (R-BAS-038) bounds the request rate before the pods. What makes it real: a flood of the size of the edge limit
-from thousands of addresses against a Valkey sized for the main installation's load; the first answer is the ingress limit and a Valkey of
-the Bastion's own.
+from thousands of addresses against the Bastion's Valkey; the first answer is the ingress limit.
+*Narrowed on 2026-11-28 (R-BAS-136):* the Bastion's Valkey is its own: the main installation's is refused by its mark, so a flood no longer
+loads the Valkey the main installation depends on. The round trips per request are unchanged.
 
 ### H-456 · A block or a timeout set without Valkey, or while it is unavailable, is forgotten when the replica restarts
 

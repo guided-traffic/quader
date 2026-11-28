@@ -5277,12 +5277,6 @@
           "x-quader-env": "QUADER_VALKEY_CONNECT_TIMEOUT",
           "x-quader-type": "duration"
         },
-        "database": {
-          "default": 0,
-          "minimum": 0,
-          "type": "integer",
-          "x-quader-env": "QUADER_VALKEY_DATABASE"
-        },
         "health_check_interval": {
           "default": "5s",
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",

@@ -190,7 +190,6 @@ type BastionValkey struct {
 	Mode                 string           `yaml:"mode" default:"none" validate:"oneof=none|sentinel|standalone" doc:"none: no Valkey (the default); sentinel; standalone is for development only."`
 	Sentinel             BastionSentinel  `yaml:"sentinel"`
 	Address              string           `yaml:"address" default:"" doc:"Standalone mode only."`
-	Database             int              `yaml:"database" default:"0" validate:"min=0"`
 	KeyPrefix            string           `yaml:"key_prefix" default:"" doc:"Part of every key, quader-bastion:<key_prefix>:…; empty means the host of server.base_url (R-BAS-034)."`
 	UsernameFile         string           `yaml:"username_file" default:"" chart:"managed" doc:"Empty means the default user; rendered by the chart from secrets.valkey."`
 	PasswordFile         string           `yaml:"password_file" default:"" secret:"file" chart:"managed"`
@@ -364,13 +363,16 @@ func (v *BastionValkey) ValidateFor(cmd Command, r *Report) {
 	}
 	asMain := v.Valkey()
 	asMain.ValidateFor(cmd, r)
+	if cmd.runsReplica() && v.PasswordFile == "" {
+		r.Add("password_file", "is required with Valkey (R-BAS-034): the block list and the timeouts it holds are not signed, so whoever reaches a Valkey without a password blocks any address or lifts a block on every replica; the chart renders it from secrets.valkey")
+	}
 }
 
 // Valkey returns the section in the form of the main tree, which the Valkey client reads. The key prefix is the
 // Bastion's keyspace quader-bastion:<key_prefix>: (R-BAS-034).
 func (v BastionValkey) Valkey() Valkey {
 	return Valkey{
-		Mode: v.Mode, Sentinel: ValkeySentinel(v.Sentinel), Address: v.Address, Database: v.Database,
+		Mode: v.Mode, Sentinel: ValkeySentinel(v.Sentinel), Address: v.Address,
 		KeyPrefix:    BastionKeyspace + strings.TrimSuffix(v.KeyPrefix, ":") + ":",
 		UsernameFile: v.UsernameFile, PasswordFile: v.PasswordFile, TLS: ValkeyTLS(v.TLS), AllowInsecure: v.AllowInsecure,
 		ConnectTimeout: v.ConnectTimeout, CommandTimeout: v.CommandTimeout, SentinelQueryTimeout: v.SentinelQueryTimeout,

@@ -26,7 +26,7 @@ import (
 func valkeyMethods() []string {
 	return []string{
 		"Answered", "Available", "Close", "CountCacheLookup", "CountDegraded", "OnPrimaryChange", "OnSubscribed",
-		"SetKeyspaceID", "StartupError", "Status",
+		"Refused", "SetKeyspaceID", "StartupError", "Status",
 	}
 }
 

@@ -7581,16 +7581,17 @@ func (e ValkeyFactsMode) Valid() bool {
 
 // Defines values for ValkeyViewReasonCode.
 const (
-	ValkeyViewReasonCodeAuthFailed  ValkeyViewReasonCode = "auth_failed"
-	ValkeyViewReasonCodeCircuitOpen ValkeyViewReasonCode = "circuit_open"
-	ValkeyViewReasonCodeClosed      ValkeyViewReasonCode = "closed"
-	ValkeyViewReasonCodeConfigError ValkeyViewReasonCode = "config_error"
-	ValkeyViewReasonCodeConnecting  ValkeyViewReasonCode = "connecting"
-	ValkeyViewReasonCodeLessThannil ValkeyViewReasonCode = "<nil>"
-	ValkeyViewReasonCodeNoSentinel  ValkeyViewReasonCode = "no_sentinel"
-	ValkeyViewReasonCodeProbeFailed ValkeyViewReasonCode = "probe_failed"
-	ValkeyViewReasonCodeTimeout     ValkeyViewReasonCode = "timeout"
-	ValkeyViewReasonCodeUnsupported ValkeyViewReasonCode = "unsupported"
+	ValkeyViewReasonCodeAuthFailed          ValkeyViewReasonCode = "auth_failed"
+	ValkeyViewReasonCodeCircuitOpen         ValkeyViewReasonCode = "circuit_open"
+	ValkeyViewReasonCodeClosed              ValkeyViewReasonCode = "closed"
+	ValkeyViewReasonCodeConfigError         ValkeyViewReasonCode = "config_error"
+	ValkeyViewReasonCodeConnecting          ValkeyViewReasonCode = "connecting"
+	ValkeyViewReasonCodeForeignInstallation ValkeyViewReasonCode = "foreign_installation"
+	ValkeyViewReasonCodeLessThannil         ValkeyViewReasonCode = "<nil>"
+	ValkeyViewReasonCodeNoSentinel          ValkeyViewReasonCode = "no_sentinel"
+	ValkeyViewReasonCodeProbeFailed         ValkeyViewReasonCode = "probe_failed"
+	ValkeyViewReasonCodeTimeout             ValkeyViewReasonCode = "timeout"
+	ValkeyViewReasonCodeUnsupported         ValkeyViewReasonCode = "unsupported"
 )
 
 // Valid indicates whether the value is a known member of the ValkeyViewReasonCode enum.
@@ -7605,6 +7606,8 @@ func (e ValkeyViewReasonCode) Valid() bool {
 	case ValkeyViewReasonCodeConfigError:
 		return true
 	case ValkeyViewReasonCodeConnecting:
+		return true
+	case ValkeyViewReasonCodeForeignInstallation:
 		return true
 	case ValkeyViewReasonCodeLessThannil:
 		return true
@@ -22210,7 +22213,7 @@ type ValkeyView struct {
 	// Reason The same in the client's own English words, which can name addresses and server replies of the Valkey topology; `null` while it is available. The screen shows it folded under **Technical details** (R-UI-214).
 	Reason *string `json:"reason"`
 
-	// ReasonCode Why the replica sees Valkey degraded, in the fixed vocabulary that `/readyz?verbose=1` shows (R-OPS-003), which the screen says in its own words (R-UI-214); `null` while it is available.
+	// ReasonCode Why the replica sees Valkey degraded, in the fixed vocabulary that `/readyz?verbose=1` shows (R-OPS-003), which the screen says in its own words (R-UI-214); `null` while it is available. `foreign_installation` is a Bastion's code (R-BAS-136) that a main installation's replica never reports.
 	ReasonCode          *ValkeyViewReasonCode `json:"reasonCode"`
 	SentinelsConfigured int                   `json:"sentinelsConfigured"`
 	SentinelsReachable  int                   `json:"sentinelsReachable"`
@@ -22218,7 +22221,7 @@ type ValkeyView struct {
 	State               ValkeyViewState       `json:"state"`
 }
 
-// ValkeyViewReasonCode Why the replica sees Valkey degraded, in the fixed vocabulary that `/readyz?verbose=1` shows (R-OPS-003), which the screen says in its own words (R-UI-214); `null` while it is available.
+// ValkeyViewReasonCode Why the replica sees Valkey degraded, in the fixed vocabulary that `/readyz?verbose=1` shows (R-OPS-003), which the screen says in its own words (R-UI-214); `null` while it is available. `foreign_installation` is a Bastion's code (R-BAS-136) that a main installation's replica never reports.
 type ValkeyViewReasonCode string
 
 // ValkeyViewState defines model for ValkeyView.State.

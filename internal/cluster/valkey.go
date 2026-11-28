@@ -49,6 +49,8 @@ type Valkey struct {
 	noKeyspace bool
 	// scriptCheck is set by WithScriptCheck: the first connection runs the take script (valkey_answer.go).
 	scriptCheck bool
+	// markInstallation and refuseMarked are set by WithInstallationMark and WithMarkRefusal (valkey_mark.go, R-BAS-136).
+	markInstallation, refuseMarked bool
 
 	// answered is closed at the first answer of Valkey, accepted or refused (Answered, valkey_answer.go).
 	answered   chan struct{}
@@ -75,6 +77,7 @@ type Valkey struct {
 	lastAvail   bool
 	evaluated   bool
 	closed      bool
+	refused     bool // the main installation's mark was found; the client is closed for good (valkey_mark.go)
 	hooks       []func(PrimaryChange)
 }
 
@@ -123,10 +126,12 @@ type ValkeyStatus struct {
 type ValkeyOption func(*valkeyOptions)
 
 type valkeyOptions struct {
-	keyspace    string
-	noKeyspace  bool
-	scriptCheck bool
-	tlsMetrics  *tlsfiles.Metrics
+	keyspace         string
+	noKeyspace       bool
+	scriptCheck      bool
+	markInstallation bool
+	refuseMarked     bool
+	tlsMetrics       *tlsfiles.Metrics
 }
 
 // WithKeyspaceID sets the keyspace from system_state.keyspace_id
@@ -192,6 +197,7 @@ func NewValkey(ctx context.Context, cfg config.Valkey, instance, role string, lo
 		cfg: cfg, instance: instance, role: role, log: log.With("component", "valkey"), m: m,
 		creds: creds, dataTLS: dataTLS, sentinelTLS: sentinelTLS, tls: vt,
 		sentinelResolver: &net.Resolver{}, scriptCheck: o.scriptCheck, answered: make(chan struct{}),
+		markInstallation: o.markInstallation, refuseMarked: o.refuseMarked,
 	}
 	v.warnWeakTrust()
 	v.br = newBreaker(cfg.CircuitBreaker.FailureThreshold, cfg.CircuitBreaker.OpenDuration, nil, func(open bool) {
@@ -377,6 +383,8 @@ func (v *Valkey) compute() (bool, ReasonCode, string) {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
 	switch {
+	case v.refused: // before closed: a refused client stays refused through the shutdown
+		return false, ReasonForeignInstallation, markRefusal
 	case v.closed:
 		return false, ReasonClosed, "client closed"
 	case v.client == nil:
@@ -430,10 +438,10 @@ func (v *Valkey) clientOption() valkey.ClientOption {
 		AuthCredentialsFn: v.creds.fn,
 		DialCtxFn:         dialFn(v.sentinelResolver, v.tls.prepare),
 		DisableCache:      true, // R-ARCH-031: quader's caches are its own
-		SelectDB:          cfg.Database,
-		Dialer:            outbound.NewDialer(cfg.ConnectTimeout, nil),
-		ConnWriteTimeout:  max(2*cfg.CommandTimeout, time.Second),
-		ConnLifetime:      lifetime,
+		// No SELECT: every Quader process uses database 0, where the installation mark is (Q-BAS-537).
+		Dialer:           outbound.NewDialer(cfg.ConnectTimeout, nil),
+		ConnWriteTimeout: max(2*cfg.CommandTimeout, time.Second),
+		ConnLifetime:     lifetime,
 	}
 	if cfg.Mode == "sentinel" {
 		opt.InitAddress = cfg.Sentinel.Addresses
@@ -497,6 +505,17 @@ func (v *Valkey) attempt() bool {
 		c.Close()
 		v.connectFailed(err)
 		return false
+	}
+	// A Bastion reads the main installation's mark before it writes anything (R-BAS-136): a read that does not answer
+	// is a failed attempt, never a pass to the writes.
+	if v.refuseMarked {
+		if refused, err := v.checkMark(c); err != nil || refused {
+			if err != nil {
+				c.Close()
+				v.connectFailed(err)
+			}
+			return false
+		}
 	}
 	// The server answered the login. A refusal of what Quader needs beyond it is a
 	// configuration error like a rejected password (Q-HA-13).
@@ -618,6 +637,17 @@ func (v *Valkey) checkPrimary(c valkey.Client) {
 
 	v.m.primaryChanges.Inc()
 	v.log.Info("valkey primary changed", "old", old, "new", addr)
+	// A Bastion reads the mark on the new primary before the hooks make it read or write (R-BAS-136); a read that does
+	// not answer is left to the next probe, which reads it again.
+	if v.refuseMarked {
+		refused, err := v.checkMark(c)
+		if refused {
+			return
+		}
+		if err != nil {
+			v.log.Warn("valkey mark check failed after a primary change", "error", err.Error())
+		}
+	}
 	// The new primary may run another version, or be a node that lost data.
 	if err := v.checkVersion(c); err != nil {
 		v.log.Warn("valkey version check failed after a primary change", "error", err.Error())
@@ -632,6 +662,18 @@ func (v *Valkey) checkPrimary(c valkey.Client) {
 // probe checks that the primary answers and accepts writes. It goes through
 // the breaker, so after open_duration it is the probe that closes it again.
 func (v *Valkey) probe() {
+	if v.refuseMarked {
+		if c := v.current(); c != nil {
+			refused, err := v.checkMark(c)
+			if refused {
+				return
+			}
+			if err != nil {
+				v.probeDone(err, 0)
+				return
+			}
+		}
+	}
 	if v.isUnsupported() {
 		if c := v.current(); c != nil {
 			_ = v.checkVersion(c) // a server upgraded in place becomes usable
@@ -647,6 +689,16 @@ func (v *Valkey) probe() {
 		err = v.ping(v.ctx)
 	}
 	took := time.Since(start)
+	if err == nil && v.markInstallation {
+		// The main installation renews its mark with every probe (R-BAS-136), so a deleted or expired one is back
+		// within health_check_interval.
+		err = v.set(v.ctx, installationMark, installationMarkValue)
+	}
+	v.probeDone(err, took)
+}
+
+// probeDone records the outcome of a probe.
+func (v *Valkey) probeDone(err error, took time.Duration) {
 	v.mu.Lock()
 	if err != nil {
 		v.probeFailed = err.Error()

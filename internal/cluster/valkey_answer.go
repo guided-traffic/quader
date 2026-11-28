@@ -41,8 +41,9 @@ func (v *Valkey) Answered() <-chan struct{} { return v.answered }
 func (v *Valkey) markAnswered() { v.answerOnce.Do(func() { close(v.answered) }) }
 
 // checkAccess runs, on the connection of the first successful attempt, what shows that the user may do what Quader
-// needs beyond the login: one write of the replica's probe key (SET with its expiry, inside the user's key pattern) and,
-// with WithScriptCheck, the take script with no key, as EVAL and as EVALSHA. It returns a refusal (an error of the
+// needs beyond the login: one write of the replica's probe key (SET with its expiry, inside the user's key pattern), with
+// WithInstallationMark the write of the installation mark (R-BAS-136), and, with WithScriptCheck, the take script with no
+// key, as EVAL and as EVALSHA. It returns a refusal (an error of the
 // kind auth: NOPERM) and nothing else; any other failure is logged and left to the health probe, which reports it as
 // it does today, because the server has answered the login and the attempt is not silence.
 func (v *Valkey) checkAccess(c valkey.Client) error {
@@ -75,6 +76,9 @@ func (v *Valkey) accessSteps(c valkey.Client) []accessStep {
 	var steps []accessStep
 	if key, err := v.formKey(probeFamily, v.instance); err == nil {
 		steps = append(steps, accessStep{"the write of the probe key", c.B().Set().Key(key.name).Value("1").Px(key.ttl).Build()})
+	}
+	if v.markInstallation {
+		steps = append(steps, v.markStep(c))
 	}
 	if v.scriptCheck {
 		// ARGV of the take with no window and no marker: the script reads and writes nothing and answers {1, nil}.

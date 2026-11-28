@@ -291,7 +291,8 @@ A check's `status` is `pass`, `fail` (gating) or `degraded` (reported). The `val
 `reason` is the client's reason code, a fixed vocabulary (`cluster.ReasonCodes`): `connecting`,
 `no_sentinel`, `timeout`, `auth_failed` (`WRONGPASS`, `NOAUTH`, `NOPERM`), `config_error` (a
 certificate the replica does not trust, a primary name no reachable Sentinel knows), `unsupported`,
-`circuit_open`, `probe_failed` and `closed`. A configuration error is `auth_failed` or
+`circuit_open`, `probe_failed`, `closed` and `foreign_installation` (a Bastion's client that found the main installation's
+mark, [bastion.md](bastion.md) R-BAS-136; never a main installation's). A configuration error is `auth_failed` or
 `config_error` before the replica was first ready, with `status: fail` and `"configError": true`;
 afterwards the same reasons are reported as `degraded`. While a starting replica waits for Valkey's
 first answer, the `startup` check fails with the reason `waiting_for_valkey` and the `valkey` check

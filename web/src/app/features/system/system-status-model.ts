@@ -266,6 +266,8 @@ export function valkeyReasonText(code: NonNullable<ValkeyReasonCode>): string {
       return $localize`:@@system.valkey.reason.probe:health check failed`;
     case 'closed':
       return $localize`:@@system.valkey.reason.closed:client closed`;
+    case 'foreign_installation':
+      return $localize`:@@system.valkey.reason.foreign:the main installation's Valkey; a Bastion does not use it`;
   }
 }
 

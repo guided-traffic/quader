@@ -12,7 +12,7 @@ Nothing outside `internal/cluster` reads or writes a Valkey key (Q-ARCH-16: noth
 |---|---|
 | [`doc.go`](../../internal/cluster/doc.go) | Package documentation |
 | [`valkey.go`](../../internal/cluster/valkey.go) | `NewValkey`, lifecycle, `Available`/`Status`/`StartupError`, connect loop, monitor (primary changes, health probe), version check, start-up trust warnings |
-| [`valkey_answer.go`](../../internal/cluster/valkey_answer.go) | `Answered` (closed at the first answer, accepted or refused), `WithScriptCheck`, the access check of the first connection (`checkAccess`: the probe write and the take script) |
+| [`valkey_answer.go`](../../internal/cluster/valkey_answer.go) | `Answered` (closed at the first answer, accepted or refused), `WithScriptCheck`, the access check of the first connection (`checkAccess`: the probe write, the mark's write and the take script) |
 | [`valkey_ops.go`](../../internal/cluster/valkey_ops.go) | The commands Quader needs (`get`, `set`, `setNX`, `setIfEq`, `delIfEq`, `incr`, `publish`, `ping`), unexported, behind breaker and command timeout |
 | [`valkey_keys.go`](../../internal/cluster/valkey_keys.go) | Key and channel family registry (`registerKeyFamily`, `registerChannelFamily`), `Key`/`Channel` types, `formKey`/`formKeyTTL`/`channel`, keyspace |
 | [`valkey_limits.go`](../../internal/cluster/valkey_limits.go) | The counters of the download limits ([usage-and-limits.md](usage-and-limits.md)): `LimitBatch` (window adds and reads, block markers, leases in a sorted set), `LimitCounters.Run` (one `MULTI`/`EXEC` per batch, `INCRBY`, `EXPIRE NX`, `GET`, `SET NX EX`, `SET XX KEEPTTL`, `DELIFEQ`, `ZADD`, `ZREM`, `ZREMRANGEBYSCORE`, `ZCARD`), `MemoryLimits` (the same semantics in the replica's memory: the fallback and the unit tests), the key family `lim` (48 h) |
@@ -21,6 +21,7 @@ Nothing outside `internal/cluster` reads or writes a Valkey key (Q-ARCH-16: noth
 | [`valkey_flight.go`](../../internal/cluster/valkey_flight.go) | `FlightKey`, `FlightLock` (`Acquire`, `Wait`), `FlightHold` (extension, `Release`, `Lost`), the shared flight subscriptions, see [FlightLock](#flightlock) |
 | [`valkey_negative.go`](../../internal/cluster/valkey_negative.go) | `NegativeStore` (`Lookup`, `Record`): the entries of the negative cache in Valkey, see [Negative store](#negative-store) |
 | [`valkey_bastion.go`](../../internal/cluster/valkey_bastion.go), [`limiter_estimate.go`](../../internal/cluster/limiter_estimate.go) | The Quader Bastion's state: `BastionStore` (marks, answer records, sweep and catalogue leases), `FlightKeyFromHash`, `Limiter.Estimate`, see [The Bastion's keys](#the-bastions-keys) |
+| [`valkey_mark.go`](../../internal/cluster/valkey_mark.go) | The installation mark (R-BAS-136): `WithInstallationMark` (the main installation writes it), `WithMarkRefusal` (a Bastion reads it and refuses), `Refused`, see [The installation mark](#the-installation-mark) |
 | [`valkey_pubsub.go`](../../internal/cluster/valkey_pubsub.go) | `subscribe`, the one Pub/Sub connection and its resubscription |
 | [`valkey_reason.go`](../../internal/cluster/valkey_reason.go) | `ReasonCode`, the fixed vocabulary of `ValkeyStatus.ReasonCode` |
 | [`valkey_integration.go`](../../internal/cluster/valkey_integration.go) | Compiled only with the `integration` build tag: `cluster.Raw(v)` and `RegisterTestKeyFamily`/`RegisterTestChannelFamily` for `test/integration/valkey`; no build of the binary has it |
@@ -50,11 +51,13 @@ The Sentinel probe is separate: every refresh interval, every configured Sentine
 | Connection attempt ran into a deadline | false | `timeout` | nil |
 | Unknown `primary_name` on every reachable Sentinel | false | `config_error` | non-nil |
 | `WRONGPASS`/`NOAUTH`/`NOPERM` (data node or Sentinel) | false | `auth_failed` | non-nil |
-| `NOPERM` for the probe write or the take script of the first connection (`checkAccess`) | false | `auth_failed` | non-nil |
+| `NOPERM` for the probe write, the mark's write or the take script of the first connection (`checkAccess`) | false | `auth_failed` | non-nil |
+| `NOPERM` for a Bastion's read of the installation mark | false | `auth_failed` | non-nil |
+| A Bastion's client found the installation mark (R-BAS-136) | false, for the life of the process | `foreign_installation` | nil |
 | Certificate rejected | false | `config_error` | non-nil |
 | Server below 9.0 (HELLO `version`) | false, reason `valkey 8.1.11 is not supported; quader requires 9.0 or later` | `unsupported` | nil |
 
-Later states: `circuit_open` (breaker open), `probe_failed` (last health probe failed), `closed` (after `Close`). `Status().DegradedReason` is the free text: it can name addresses and server replies, so it goes to the log (`valkey degraded` carries `reason_code` and `reason`) and the authenticated replica list; `/readyz?verbose=1` on the ops listener shows only the code (`cluster.ReasonCodes()` lists them).
+Later states: `circuit_open` (breaker open), `probe_failed` (last health probe failed), `closed` (after `Close`), `foreign_installation` (a Bastion's client found the mark at a probe or a primary change). `Status().DegradedReason` is the free text: it can name addresses and server replies, so it goes to the log (`valkey degraded` carries `reason_code` and `reason`) and the authenticated replica list; `/readyz?verbose=1` on the ops listener shows only the code (`cluster.ReasonCodes()` lists them).
 
 **TLS material reload** (R-HA-056, R-ARCH-035). `newValkeyTLS` holds a `tlsfiles.Reloader` for `valkey.tls.ca_file`
 (or the system roots) and one for `cert_file`/`key_file`. valkey-go carries only a base `tls.Config` as the "TLS on"
@@ -245,12 +248,26 @@ it, and what it calls are typed methods; nothing outside this package forms a ke
 - **Degraded mode.** Every failed call counts `quader_valkey_degraded_total{mechanism="bastion_state"}`. A Valkey that cannot be reached never
   stops the replica or makes it unready: the state runs from memory.
 - **The ACL user.** The Bastion's user `bastion` has the main installation's commands without `EVAL` and `EVALSHA`, on `~quader-bastion:*` and
-  `&quader-bastion:*`. In the integration stack it exists only on the Bastion's own Valkey (`bastion-valkey`,
+  `&quader-bastion:*`, and reads the installation mark: `%R~quader:installation:v1`. In the integration stack it exists only on the Bastion's own Valkey (`bastion-valkey`,
   [users-bastion.acl](../../test/integration/conf/users-bastion.acl)), never on the main installation's, as in production.
 
 Tests: [valkey_bastion_test.go](../../internal/cluster/valkey_bastion_test.go) (the keys against `memServer`, the address mapping, the answer
 records, the lease, the flight key, `Estimate` against the in-memory counters) and
 [test/integration/bastionshared](../../test/integration/bastionshared) (two replicas against the stack's `bastion-valkey`, see [bastion.md](bastion.md#tests)).
+
+### The installation mark
+
+A Bastion never uses the main installation's Valkey (R-BAS-136). The one key outside the prefix rule, `quader:installation:v1`
+(`installationMark` in [valkey_keys.go](../../internal/cluster/valkey_keys.go), listed by `registeredFamilies` as `Fixed`):
+
+| Side | Option | When | What |
+|---|---|---|---|
+| Main installation (`wireValkey`) | `WithInstallationMark` | first connection (`checkAccess`), every probe | `SET quader:installation:v1 main PX 86400000`; never reads it |
+| Bastion (`shared.Open`) | `WithMarkRefusal` | every attempt after `HELLO` and before any write, every primary change, every probe | `GET`; a key found calls `refuse`: the client closes, `v.cancel()` ends every loop, no reconnect, one ERROR, `Refused()` true, code `foreign_installation` |
+
+`compute` checks `refused` before `closed`, so a refused client keeps its code through the shutdown. A read that does not answer fails the
+attempt (`connectFailed`) and never lets the writes through. `shared.Open` returns `NewLocal` with the word `refused` when the first attempt
+found the mark; `State.Sharing()` and `quader_bastion_shared_state` (set every second by `watch`) carry the word.
 
 ## Breaker and degraded mode
 

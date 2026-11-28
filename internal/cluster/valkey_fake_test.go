@@ -17,9 +17,10 @@ import (
 // fakeServer is a minimal RESP server for tests that need no real Valkey. The
 // handler gets the command words and returns the raw RESP reply.
 type fakeServer struct {
-	ln   net.Listener
-	mu   sync.Mutex
-	cmds [][]string
+	ln    net.Listener
+	mu    sync.Mutex
+	cmds  [][]string
+	conns int // connections accepted
 }
 
 func newFakeServer(t *testing.T, handler func(args []string) string) *fakeServer {
@@ -36,10 +37,20 @@ func newFakeServer(t *testing.T, handler func(args []string) string) *fakeServer
 			if err != nil {
 				return
 			}
+			s.mu.Lock()
+			s.conns++
+			s.mu.Unlock()
 			go s.serve(conn, handler)
 		}
 	}()
 	return s
+}
+
+// accepted is the number of connections the server accepted.
+func (s *fakeServer) accepted() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.conns
 }
 
 func (s *fakeServer) addr() string { return s.ln.Addr().String() }

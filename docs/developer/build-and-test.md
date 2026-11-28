@@ -407,7 +407,7 @@ takes all five down.
 |---|---|---|
 | main installation's, [conf/users.acl](../../test/integration/conf/users.acl) | `quader` | R-ARCH-031's least-privilege example rule on `quader:` |
 | | `ops` | everything: replication, Sentinel monitoring, the tests' inspection |
-| the Bastion's, [conf/users-bastion.acl](../../test/integration/conf/users-bastion.acl) | `bastion` | the same commands without `EVAL`, on `quader-bastion:` (R-BAS-034) |
+| the Bastion's, [conf/users-bastion.acl](../../test/integration/conf/users-bastion.acl) | `bastion` | the same commands without `EVAL`, on `quader-bastion:` (R-BAS-034), and a read of the installation mark (R-BAS-136); `up.sh` restarts `bastion-valkey` when this file changed, because the container reads it only at start |
 | | `ops` | everything (another password): the tests' inspection |
 
 The environment file holds these variables; [test/integration/testenv](../../test/integration/testenv)

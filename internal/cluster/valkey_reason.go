@@ -32,13 +32,15 @@ const (
 	ReasonProbeFailed ReasonCode = "probe_failed"
 	// ReasonClosed: the client was closed (shutdown).
 	ReasonClosed ReasonCode = "closed"
+	// ReasonForeignInstallation: a Bastion's client found the main installation's mark and closed for good (R-BAS-136).
+	ReasonForeignInstallation ReasonCode = "foreign_installation"
 )
 
 // ReasonCodes lists every code a degraded client can report.
 func ReasonCodes() []ReasonCode {
 	return []ReasonCode{
 		ReasonConnecting, ReasonNoSentinel, ReasonTimeout, ReasonAuthFailed, ReasonConfigError,
-		ReasonUnsupported, ReasonCircuitOpen, ReasonProbeFailed, ReasonClosed,
+		ReasonUnsupported, ReasonCircuitOpen, ReasonProbeFailed, ReasonClosed, ReasonForeignInstallation,
 	}
 }
 

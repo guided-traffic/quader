@@ -56,6 +56,15 @@ echo "$line" > "$state/valkey-line"
 
 docker compose -p "$IT_PROJECT" -f test/integration/compose.yaml up -d --wait --wait-timeout 240
 
+# The Bastion's Valkey reads its ACL file at start only, and a bind mount of one file keeps the file it started with: a changed
+# conf/users-bastion.acl applies after a restart of that container, which holds nothing but what the Bastion's areas write.
+acl_sum="$(cksum < test/integration/conf/users-bastion.acl)"
+if [ "$(cat "$state/bastion-acl.sum" 2>/dev/null)" != "$acl_sum" ]; then
+  docker restart "$IT_PROJECT-bastion-valkey" >/dev/null
+  docker compose -p "$IT_PROJECT" -f test/integration/compose.yaml up -d --wait --wait-timeout 60 bastion-valkey
+  echo "$acl_sum" > "$state/bastion-acl.sum"
+fi
+
 env_file="$state/env"
 q() { printf "'%s'" "$1"; }
 {

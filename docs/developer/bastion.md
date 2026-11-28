@@ -401,11 +401,13 @@ entries per map; an entry evicted while it still counts starts again, which admi
 visits the blocks shard by shard.
 
 **Valkey and its absence.** `shared.Open(ctx, shared.Options{...})` returns the local state for `valkey.mode: none` and the Valkey state otherwise,
-with a closer. The Valkey form runs on `cluster.NewValkey(..., cluster.WithoutKeyspace())` and keeps a memory next to every mechanism: the block list
+with a closer. The Valkey form runs on `cluster.NewValkey(..., cluster.WithoutKeyspace(), cluster.WithMarkRefusal())` and keeps a memory next to every mechanism: the block list
 writes to both, reads memory first (a blocked address costs no round trip) and then Valkey; the limiters are the cluster limiters whose fallback is
 the replica's share; the answers are Valkey only (the engine has its own memory). A Valkey that is down, refuses the credential or is slow makes
 the state run from memory and never the replica unready; `quader_valkey_available` and `quader_ratelimit_fallback{limiter}` show it. Losing Valkey
-costs the sharing, not correctness. The keys are in [valkey.md](valkey.md#the-bastions-keys).
+costs the sharing, not correctness. A Valkey that carries the main installation's mark is refused for the life of the process (R-BAS-136,
+[valkey.md](valkey.md#the-installation-mark)); found at start, `Open` returns the local state. `State.Sharing()` is the word of
+`quader_bastion_shared_state`: `shared`, `per_replica`, `unavailable` or `refused`. The keys are in [valkey.md](valkey.md#the-bastions-keys).
 
 **The anonymous ceiling** ([ceiling.go](../../internal/bastion/guard/ceiling.go), R-BAS-094, Q-BAS-445). One key, `anonymous`, for all
 anonymous callers of the Bastion, in two limiters: `bastion.ceiling_requests` (the second's bucket) and `bastion.ceiling_hour` (a count of the

@@ -107,18 +107,33 @@ type familyInfo struct {
 	Version   int
 	// MaxTTL is zero for a channel family.
 	MaxTTL time.Duration
+	// Fixed is the whole name of a key outside the prefix rule (installationMark); empty for a family.
+	Fixed string
 }
 
-// registeredFamilies lists every registered family, sorted by name.
+// The installation mark (R-BAS-136, Q-BAS-536, valkey_mark.go): one fixed key, the one exception to the prefix rule of
+// R-ARCH-030. It begins with quader: whatever valkey.key_prefix says, so a Bastion finds the mark of every main installation
+// (a mark under a prefix such as quader2: would be invisible to it); it collides with no family's key, a main installation's
+// (<prefix><12+ hex digits>:…) or a Bastion's (quader-bastion:…). The expiry keeps it through a restart or an outage of the
+// main installation of up to a day.
+const (
+	installationMarkKey   = "quader:installation:v1"
+	installationMarkValue = "main"
+)
+
+var installationMark = Key{name: installationMarkKey, ttl: 24 * time.Hour}
+
+// registeredFamilies lists every registered family, sorted by name, and the fixed key of the installation mark.
 func registeredFamilies() []familyInfo {
 	families.mu.Lock()
 	defer families.mu.Unlock()
-	out := make([]familyInfo, 0, len(families.keys)+len(families.channels))
+	out := make([]familyInfo, 0, len(families.keys)+len(families.channels)+1)
+	out = append(out, familyInfo{Mechanism: "installation", Version: 1, MaxTTL: installationMark.ttl, Fixed: installationMark.name})
 	for _, f := range families.keys {
-		out = append(out, familyInfo{f.mechanism, f.version, f.maxTTL})
+		out = append(out, familyInfo{Mechanism: f.mechanism, Version: f.version, MaxTTL: f.maxTTL})
 	}
 	for _, f := range families.channels {
-		out = append(out, familyInfo{f.mechanism, f.version, 0})
+		out = append(out, familyInfo{Mechanism: f.mechanism, Version: f.version})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		return famID(out[i].Mechanism, out[i].Version) < famID(out[j].Mechanism, out[j].Version)

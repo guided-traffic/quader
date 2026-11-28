@@ -49,18 +49,29 @@ var ErrNoSigner = errors.New("shared: Valkey holds answers only signed: a signin
 //
 // A Valkey that cannot be reached, or that refuses the credential, is not an error here: the client keeps
 // trying, the state runs its local forms and the log and quader_valkey_available say so. A replica never
-// becomes unready because of it (R-BAS-034).
+// becomes unready because of it (R-BAS-034). The client reads the main installation's mark before it writes
+// (R-BAS-136); a Valkey that carries it at the first connection gives the local state, for the life of the process.
 func Open(ctx context.Context, o Options) (*State, io.Closer, error) {
 	o = o.withDefaults()
 	if o.Valkey.Mode == "none" || o.Valkey.Mode == "" {
-		return NewLocal(o.Replicas, o.Now), noClose{}, nil
+		st := NewLocal(o.Replicas, o.Now)
+		o.show(st.Sharing())
+		return st, noClose{}, nil
 	}
 	if o.Signer == nil {
 		return nil, nil, ErrNoSigner
 	}
-	v, err := cluster.NewValkey(ctx, o.Valkey.Valkey(), o.Instance, "bastion", o.Log, o.Registry, cluster.WithoutKeyspace())
+	v, err := cluster.NewValkey(ctx, o.Valkey.Valkey(), o.Instance, "bastion", o.Log, o.Registry,
+		cluster.WithoutKeyspace(), cluster.WithMarkRefusal())
 	if err != nil {
 		return nil, nil, fmt.Errorf("shared: valkey: %w", err)
+	}
+	if v.Refused() {
+		v.Close()
+		st := NewLocal(o.Replicas, o.Now)
+		st.sharing = func() Sharing { return SharingRefused }
+		o.show(st.Sharing())
+		return st, noClose{}, nil
 	}
 	if serr := v.StartupError(); serr != nil {
 		o.Log.Error("the Bastion's Valkey refuses the connection; the replica works with its local state and keeps trying", "error", serr)
@@ -70,7 +81,42 @@ func Open(ctx context.Context, o Options) (*State, io.Closer, error) {
 		v.Close()
 		return nil, nil, err
 	}
-	return st, closer(v.Close), nil
+	stop := o.watch(st)
+	return st, closer(func() { stop(); v.Close() }), nil
+}
+
+// sharingEvery is how often quader_bastion_shared_state follows the client's state.
+const sharingEvery = time.Second
+
+// show sets quader_bastion_shared_state.
+func (o Options) show(s Sharing) {
+	if o.Metrics != nil {
+		o.Metrics.SetSharedState(string(s))
+	}
+}
+
+// watch keeps quader_bastion_shared_state on the state's word until the returned function is called.
+func (o Options) watch(st *State) (stop func()) {
+	o.show(st.Sharing())
+	if o.Metrics == nil {
+		return func() {}
+	}
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		t := time.NewTicker(sharingEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-t.C:
+				o.show(st.Sharing())
+			}
+		}
+	})
+	var once sync.Once
+	return func() { once.Do(func() { close(done); wg.Wait() }) }
 }
 
 type noClose struct{}
@@ -120,6 +166,15 @@ func New(v *cluster.Valkey, o Options) (*State, error) {
 		Bytes:     &valkeyBytes{store: store, family: cluster.CountersThroughput, local: newLocalBytes(o.Replicas, o.Now)},
 		Budget:    &valkeyBytes{store: store, family: cluster.CountersBudget, local: newLocalBytes(o.Replicas, o.Now)},
 		Shared:    v.Available,
+		sharing: func() Sharing {
+			switch {
+			case v.Available():
+				return SharingShared
+			case v.Refused():
+				return SharingRefused
+			}
+			return SharingUnavailable
+		},
 	}, nil
 }
 

@@ -4461,6 +4461,7 @@ The keys are shown with the default prefix `quader:`.
 | Change messages, the fast path of change areas | Valkey Pub/Sub; correctness lies in the PostgreSQL change log | channel `quader:<ks>:inv:v1` | none (Pub/Sub) | Changes apply at the next change-log poll | Lost messages: as unavailable | R-ARCH-018 |
 | Signals: job wake-ups, remote metadata refreshes, outbox wake-up | Valkey Pub/Sub only | channel `quader:<ks>:sig:v1:<area>` | none | Dropped; consumers poll | Lost; consumers poll | R-ARCH-018 |
 | Valkey health probe | Valkey | `quader:<ks>:probe:v1:<instance uid>` | 30 s | `valkey` reported as degraded | Recreated by the next probe | R-ARCH-031 |
+| The installation mark: this Valkey is a main installation's | Valkey | `quader:installation:v1` = `main`, the one fixed key (below) | 24 h, renewed by every probe | `valkey` reported as degraded | Written again by the next probe of any replica | [bastion.md](bastion.md) R-BAS-136 |
 | Cache entries and stale copies of remote repositories, upstream circuit state | PostgreSQL and S3 | — | — | Unaffected | Unaffected | R-REPO-026 to R-REPO-029 |
 | Rendered package documents, merged metadata | In-process only | — | Self-validating keys (R-ARCH-012, R-ARCH-015) | Unaffected | Unaffected | R-ARCH-018 |
 | Token, session, permission, CI-mapping and issuer-key caches | In-process only; Valkey carries only their change messages | — | The owner's `SafetyTTL` | Unaffected: the change-log poll keeps the bound | Unaffected | R-AUTH-023, R-AUTHZ-028, R-CI-003 |
@@ -4480,7 +4481,9 @@ credential ([identity-and-authentication.md](identity-and-authentication.md) R-A
 Normative rules:
 - **Prefix.** Every key and every channel starts with `valkey.key_prefix` (default `quader:`, which
   must end in `:`), followed by the keyspace and `:`. Installations that share one Valkey use
-  different prefixes and different ACL users (R-ARCH-031).
+  different prefixes and different ACL users (R-ARCH-031). The one exception is the installation mark
+  `quader:installation:v1`, fixed whatever the prefix, so that a Bastion finds every main installation's mark
+  ([bastion.md](bastion.md) R-BAS-136, Q-BAS-536); it collides with no key of the rule (`<prefix><ks>:…`).
 - **Keyspace.** A restore gives the installation a new keyspace ID (R-BAK-022). The restored
   installation therefore never reads a key or message of the installation it was restored from,
   even on the same Valkey, and nothing needs to be flushed; the old keys expire by their TTLs. A
@@ -4596,7 +4599,8 @@ inside the process.
   leases of parallel transfers, [usage-and-limits.md](usage-and-limits.md) R-LIM-017, Q-LIM-10). `EVALSHA` and `EVAL` run one
   script, the take of a request (R-ARCH-034, [usage-and-limits.md](usage-and-limits.md) Q-LIM-57), which calls only `GET`,
   `INCRBY` and `EXPIRE` on the keys it is given; a script runs under the ACL of the user that sends it, so the two commands grant no
-  command and no key beyond the list. A replica's first connection writes its probe key and runs the take with no key (`EVAL`,
+  command and no key beyond the list. A replica's first connection writes its probe key and the installation mark
+  `quader:installation:v1` ([bastion.md](bastion.md) R-BAS-136) and runs the take with no key (`EVAL`,
   then `EVALSHA`), so a user without them, or whose key pattern misses the prefix, is refused before the first readiness
   ([ha-and-helm.md](ha-and-helm.md) Q-HA-331); a missing command elsewhere in the list shows at its first use ([H-1050](ha-and-helm.md#h-1050--only-the-probe-write-and-the-take-script-are-checked-at-start-another-missing-command-shows-at-its-first-use)). An example
   ACL rule, which the integration tier and the dev profile use:
@@ -4604,6 +4608,11 @@ inside the process.
   ```text
   user quader on >… resetkeys ~quader:* resetchannels &quader:* -@all +get +set +delifeq +incr +incrby +expire +evalsha +eval +zadd +zrem +zremrangebyscore +zcard +multi +exec +publish +subscribe +unsubscribe +sunsubscribe +punsubscribe +discard +ping +hello +role +client|setname +client|setinfo
   ```
+
+  `~quader:*` covers the mark; a rule for another `valkey.key_prefix` names `~quader:installation:v1` as well. A Bastion's user
+  reads the mark only: `%R~quader:installation:v1` beside `~quader-bastion:*`. *Amended on 2026-11-28 (R-BAS-136,
+  [Q-BAS-537](bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more)):* the client sends no `SELECT`; every
+  Quader process uses database 0, where the mark is.
 
 - **Metrics.** Those of R-HA-057 (`quader_valkey_available`, `quader_valkey_circuit_open`,
   `quader_valkey_primary_changes_total`, `quader_valkey_errors_total{kind}`), plus

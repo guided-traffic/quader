@@ -9925,10 +9925,10 @@ export interface components {
             /** @enum {string} */
             state: "available" | "degraded";
             /**
-             * @description Why the replica sees Valkey degraded, in the fixed vocabulary that `/readyz?verbose=1` shows (R-OPS-003), which the screen says in its own words (R-UI-214); `null` while it is available.
+             * @description Why the replica sees Valkey degraded, in the fixed vocabulary that `/readyz?verbose=1` shows (R-OPS-003), which the screen says in its own words (R-UI-214); `null` while it is available. `foreign_installation` is a Bastion's code (R-BAS-136) that a main installation's replica never reports.
              * @enum {string|null}
              */
-            reasonCode: "connecting" | "no_sentinel" | "timeout" | "auth_failed" | "config_error" | "unsupported" | "circuit_open" | "probe_failed" | "closed" | null;
+            reasonCode: "connecting" | "no_sentinel" | "timeout" | "auth_failed" | "config_error" | "unsupported" | "circuit_open" | "probe_failed" | "closed" | "foreign_installation" | null;
             /** @description The same in the client's own English words, which can name addresses and server replies of the Valkey topology; `null` while it is available. The screen shows it folded under **Technical details** (R-UI-214). */
             reason: string | null;
             /** @description Open enum, for example `closed` or `open`. */

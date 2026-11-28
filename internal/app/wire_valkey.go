@@ -40,8 +40,10 @@ func (c *valkeyComponent) Name() string { return "valkey" }
 func (c *valkeyComponent) Start(ctx context.Context) error {
 	a := c.a
 	since := time.Now()
+	// The main installation marks its Valkey, so a Bastion given it by mistake refuses it (R-BAS-136).
 	opts := []cluster.ValkeyOption{
 		cluster.WithTLSMetrics(a.tele.tls), cluster.WithKeyspaceID(keyspaceHex(c.facts.KeyspaceID)), cluster.WithScriptCheck(),
+		cluster.WithInstallationMark(),
 	}
 	vk, err := cluster.NewValkey(ctx, a.cfg.Valkey, a.id.Instance, a.id.Role, a.log, a.tele.metrics.Registry(), opts...)
 	if err != nil {

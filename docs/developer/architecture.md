@@ -322,7 +322,7 @@ accepted or refused, for at most `valkey.startup_answer_timeout` before the `sta
 reason is `waiting_for_valkey` (`startupCheck`, `awaitValkeyAnswer` in [wire_valkey.go](../../internal/app/wire_valkey.go),
 [Q-HA-330](../spec/ha-and-helm.md#q-ha-330--step-10-waits-for-valkeys-first-answer-and-the-startup-check-names-the-wait)).
 `/readyz?verbose=1` shows Valkey only through the fixed reason codes `connecting`,
-`no_sentinel`, `timeout`, `auth_failed`, `circuit_open`, `probe_failed`, `unsupported`, `config_error`
+`no_sentinel`, `timeout`, `auth_failed`, `circuit_open`, `probe_failed`, `unsupported`, `config_error`, `closed`
 ([wire_valkey.go](../../internal/app/wire_valkey.go), `valkeyCheck`); the free text with addresses
 stays in the log and in the authenticated replica list. Checks are cached and debounced (`health.failure_threshold`, `health.success_threshold`); probes never
 run a check. A cached result carries the duration of the check's last run (`health.CheckResult.Latency`), which the heartbeat of
