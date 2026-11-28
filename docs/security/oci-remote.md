@@ -80,7 +80,7 @@ background slots, the bounds); this is what the OCI lister adds.
 |---|---|---|
 | The names of a catalog | Each name is checked against the include and exclude patterns, the claims and the name grammar before anything is asked for it; a name below another namespace prefix is dropped | `Scope.Admits`; the engine checks the name again before it plans it |
 | The tags of an image | At most 100,000; only those `oci.mirror.tags` selects, minus `excludeTags`, and, of the wildcard matches, the newest `maxVersionsPerPackage` | The tag grammar (R-OCI-002), `selectTags`; a longer list fails the plan (`too_many_tags`) |
-| The manifests an index names | Read by digest, only for the platforms selected, at most 1,000 per index; each is verified against its digest and parsed within the limits of R-OCI-020 before it is stored | `BeforeArtifact` (the digest the path names), `readFetched`, `maxIndexChildren` |
+| The manifests an index names | Read by digest, only for the platforms selected, at most 1,000 per index, into an index nested in it one level deep; each is verified against its digest and parsed within the limits of R-OCI-020 before it is stored | `BeforeArtifact` (the digest the path names), `readFetched`, `maxIndexChildren`, `maxIndexDepth` |
 | The blobs a manifest names | Fetched from the upstream by digest and verified; a layer with `urls` is **never** fetched, so a manifest cannot send the mirror to another host | `Descriptor.Foreign`; the redirect rules of R-REPO-039 for the host a blob is served from |
 | The sizes a descriptor announces | Checked against `maxBytes` before a fetch, and the real bytes are counted after it | `byteBound`; an upstream that announces less than it sends overshoots the bound by at most the concurrency times the layer (the engine's rule, R-REPO-052) |
 
@@ -126,11 +126,6 @@ registry's own `429`. The control is `authMode: basic` with an account of the mi
 `maxBytes` is checked against the `size` of each descriptor before the blob is fetched. A manifest that announces small sizes for large layers passes the check, and the layers are stored in full;
 the bytes are counted after the fetch, so the next item is refused, but the pass can overshoot the bound by the layers it had in flight. Live for any upstream that lies or is hostile; the
 effect is storage above the bound by at most the concurrency (`remote.mirror.concurrency`) times the largest layer, never a wrong image, because the digest of every blob is verified.
-
-### H-712 · An index inside an index is not read
-
-A child of an index that is itself an index is stored as a manifest, but its own children are not planned, so a mirror of such an image holds the outer manifests and pulls the rest by
-pull-through on first use. Live only for an image built that way; it is rare for the registries in use. The effect is a pull that needs the upstream for the nested part.
 
 ### H-713 · A tag whose manifest the registry does not accept is skipped without a trace
 

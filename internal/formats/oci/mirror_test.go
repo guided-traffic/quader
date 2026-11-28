@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -407,6 +408,38 @@ func TestAPlatformFilterKeepsTheSelectedManifestsAndTheirAttestations(t *testing
 				t.Errorf("a single-platform image is kept whatever platforms say: %d items, want 2", single)
 			}
 		})
+	}
+}
+
+// R-OCI-026: an index nested in the tag's index is read one level deep: its children and their blobs are planned, and an index nested
+// deeper is planned as a manifest only.
+func TestR_OCI_026_AnIndexInsideAnIndexIsPlannedOneLevelDeep(t *testing.T) {
+	img, imgD := imageManifest("inner", "base", "inner")
+	deepest, deepestD := imageManifest("deepest", "deep")
+	deep := imageIndex(indexEntry{digest: deepestD, platform: "linux/amd64"})
+	deepD := digestOfString(string(deep))
+	inner := imageIndex(indexEntry{digest: imgD, platform: "linux/amd64"}, indexEntry{digest: deepD, platform: "linux/amd64"})
+	innerD := digestOfString(string(inner))
+	outer := imageIndex(indexEntry{digest: innerD, platform: "linux/amd64"})
+	f := newFake(t, "https://registry.example.com/", `{"mirror":{"tags":["1.0"]}}`)
+	f.get = func(*url.URL) *discover.Response { return tagsAnswer("1.0") }
+	f.docs[TagPath("acme/n", "1.0")] = outer
+	for d, b := range map[string][]byte{innerD: inner, imgD: img, deepD: deep, deepestD: deepest} {
+		f.artifacts[ManifestPath("acme/n", d)] = b
+	}
+	plan, err := adapter().MirrorPlan(context.Background(), f, "acme/n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := pathsOf(plan.Items)
+	for _, p := range []string{ManifestPath("acme/n", innerD), ManifestPath("acme/n", imgD), ManifestPath("acme/n", deepD),
+		BlobPath("acme/n", digestOfString("config-inner")), BlobPath("acme/n", digestOfString("layer-inner"))} {
+		if !slices.Contains(got, p) {
+			t.Errorf("the plan lacks %s: %v", p, got)
+		}
+	}
+	if slices.Contains(got, ManifestPath("acme/n", deepestD)) {
+		t.Errorf("an index two levels down was read: %v", got)
 	}
 }
 

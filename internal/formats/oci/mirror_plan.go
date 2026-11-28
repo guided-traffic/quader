@@ -91,15 +91,28 @@ func (a remoteAdapter) tagItems(ctx context.Context, u discover.Upstream, name s
 		b.image(m)
 		return b.items, nil
 	}
-	children, err := selectChildren(doc, m, ms.Platforms)
-	if err != nil {
+	if err := a.indexItems(ctx, u, b, name, doc, m, ms.Platforms, maxIndexDepth); err != nil {
 		return nil, err
+	}
+	return b.items, nil
+}
+
+// maxIndexDepth bounds the indexes a plan reads into: the tag's index and an index nested in it. Each level selects at most
+// maxIndexChildren children with the same platforms.
+const maxIndexDepth = 2
+
+// indexItems adds the selected children of an index: each child manifest, the config and layers of an image child, and the children
+// of an index child while depth allows.
+func (a remoteAdapter) indexItems(ctx context.Context, u discover.Upstream, b *itemBuilder, name string, doc []byte, m *manifest.Manifest, platforms []string, depth int) error {
+	children, err := selectChildren(doc, m, platforms)
+	if err != nil {
+		return err
 	}
 	for _, d := range children {
 		b.manifest(d)
 		body, found, err := u.Artifact(ctx, ManifestPath(name, d.Digest), MaxDocumentBytes)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if !found || body == nil {
 			continue // the child is gone, or too large to read: its blobs cannot be named
@@ -108,11 +121,16 @@ func (a remoteAdapter) tagItems(ctx context.Context, u discover.Upstream, name s
 		if err != nil {
 			continue
 		}
-		if child.m.Type == manifest.TypeImage {
+		switch {
+		case child.m.Type == manifest.TypeImage:
 			b.image(child.m)
+		case depth > 1:
+			if err := a.indexItems(ctx, u, b, name, body, child.m, platforms, depth-1); err != nil {
+				return err
+			}
 		}
 	}
-	return b.items, nil
+	return nil
 }
 
 // invalidManifest reports whether err is the refusal of a fetched manifest that the registry does not accept (readFetched).
