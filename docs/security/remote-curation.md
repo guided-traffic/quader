@@ -104,9 +104,8 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - A rate-limit answer longer than 10 s ends a run of the queue and holds the repository's queue until the upstream's time, or the queue's
   back-off of up to an hour (R-CUR-011, Q-CUR-170 to Q-CUR-172): no row starts and a bulk's expansion asks nothing, so the installation does
   not send a request per waiting row into a limit, and after the time one row asks first. The attempt is not counted, so a limit cannot
-  end a row `failed`. The hold is the queue's alone: a mirror pass and a client's fetch of the same upstream do not read it
-  ([H-1880](#h-1880--the-queue-and-a-mirror-pass-of-one-repository-meet-an-upstreams-limit-apart),
-  [H-1882](#h-1882--a-clients-fetch-asks-an-upstream-whose-limit-holds-the-queue)), and a limit without a time is probed with one request per
+  end a row `failed`. A mirror pass of the repository shares the hold: its waits write it, and no pass starts while it holds, so the two
+  learn one limit once; a client's fetch does not read it ([H-1882](#h-1882--a-clients-fetch-asks-an-upstream-whose-limit-holds-the-queue)), and a limit without a time is probed with one request per
   hold ([H-1881](#h-1881--a-limit-without-a-time-is-probed-about-twelve-times-in-six-hours)).
 
 ## What a rule keeps from a client, and what it does not
@@ -298,14 +297,6 @@ R-STOR-045 removes unused files (specified, not built). They are not served whil
 by its digest ([H-1724](#h-1724--a-blob-of-a-refused-tag-can-be-fetched-by-its-digest-when-the-image-is-partly-allowed)). An OCI tag that a
 client fetched before a rule refused it has no examination row and no version row, so a discard of it removes nothing. What makes it real:
 an image examined and declined whose layers no allowed image shares, on an installation that counts its storage.
-
-### H-1880 · The queue and a mirror pass of one repository meet an upstream's limit apart
-
-Component: the queue's limit (R-CUR-011, [Q-CUR-173](../spec/remote-curation.md#q-cur-173--the-limit-is-a-row-per-repository-of-a-table-of-its-own-transient-and-apart-from-the-mirrors))
-and the mirror's `rate_limited_until` (R-REPO-054). Subject: the upstream's quota of the installation's address. Live for a remote with a
-mirror and a download queue. Each holds its own requests: a pass that waits for a limit does not stop the queue's rows, and a queue that
-waits does not stop a pass, so each spends its own refused requests to learn of the same limit. What makes it real: a mirror and a bulk of
-one registry with a pull limit, at the same time.
 
 ### H-1881 · A limit without a time is probed about twelve times in six hours
 

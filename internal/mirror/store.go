@@ -212,7 +212,7 @@ type Store interface {
 	PackageKept(ctx context.Context, f Fence, r PackageResult) error
 
 	// RecordRateLimit counts one wait of the pass.
-	RecordRateLimit(ctx context.Context, f Fence, now time.Time, wait time.Duration, status int) error
+	RecordRateLimit(ctx context.Context, f Fence, now time.Time, wait time.Duration, status int, hinted bool) error
 	// Defer stores the end of a long wait: the pass stays, the next job is due at until.
 	Defer(ctx context.Context, f Fence, until time.Time) error
 	// EndPass writes the end of a pass; boundNew says that the bound it set was not set before.

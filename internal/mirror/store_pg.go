@@ -282,17 +282,24 @@ func (s *PGStore) PackageKept(ctx context.Context, f Fence, r PackageResult) err
 	})
 }
 
-// RecordRateLimit counts one wait.
-func (s *PGStore) RecordRateLimit(ctx context.Context, f Fence, now time.Time, wait time.Duration, status int) error {
+// RecordRateLimit counts one wait, and holds the repository's download queue until its end as well (R-CUR-011): a long wait's Defer
+// that follows names the same end.
+func (s *PGStore) RecordRateLimit(ctx context.Context, f Fence, now time.Time, wait time.Duration, status int, hinted bool) error {
 	return s.write(ctx, func(qs *q.Queries) error {
+		until := now.Add(wait).UnixMicro()
 		n, err := qs.MirrorRecordRateLimit(ctx, q.MirrorRecordRateLimitParams{
-			UntilUs: now.Add(wait).UnixMicro(), WaitSeconds: int64(wait.Seconds()), NowUs: now.UnixMicro(), Status: int32(status), //nolint:gosec // an HTTP status
+			UntilUs: until, WaitSeconds: int64(wait.Seconds()), NowUs: now.UnixMicro(), Status: int32(status), //nolint:gosec // an HTTP status
 			RepoID: f.RepoID, JobID: f.JobID, Holder: f.Holder,
 		})
 		if err != nil {
 			return err
 		}
-		return fenced(n)
+		if err := fenced(n); err != nil {
+			return err
+		}
+		return qs.MirrorShareRateLimit(ctx, q.MirrorShareRateLimitParams{
+			RepoID: f.RepoID, NowUs: now.UnixMicro(), UntilUs: until, Hinted: hinted, Status: int32(status), //nolint:gosec // an HTTP status
+		})
 	})
 }
 

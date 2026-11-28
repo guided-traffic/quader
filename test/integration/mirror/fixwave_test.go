@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/remotecuration/queue"
 )
 
 // claim starts a pass for a fresh fence on the row of the repository.
@@ -61,6 +62,39 @@ func TestR_REPO_053_ACursorIsMeasuredAsTheColumnHoldsIt(t *testing.T) {
 	}
 }
 
+// R-CUR-011, R-REPO-054: a mirror pass and the download queue of one repository share an upstream's limit. A wait of the pass holds
+// the queue until its end (the queue reads it as its own limit), a longer limit of the queue in force keeps its end, and a limit of the
+// queue keeps the next pass from starting. Data: rows of one repository; under a second.
+func TestR_CUR_011_AMirrorPassAndTheQueueOfOneRepositoryShareAnUpstreamsLimit(t *testing.T) {
+	e := newEnv(t, newWorld(1), "mirror", nil, nil)
+	ctx := context.Background()
+	limits := queue.NewPGStore(e.db, nil)
+	f := e.claim(ctx, discover.PassFull)
+	now := time.Now()
+	if err := e.store.RecordRateLimit(ctx, f, now, 90*time.Second, 429, true); err != nil {
+		t.Fatal(err)
+	}
+	l, found, err := limits.Limit(ctx, e.repoN)
+	if err != nil || !found || !l.Holds(now.Add(80*time.Second)) || l.Holds(now.Add(100*time.Second)) || !l.Hinted || l.Failure.Status != 429 {
+		t.Fatalf("the pass's wait does not hold the queue for its 90 s: %+v, found %v, %v", l, found, err)
+	}
+	e.st.Exec(`UPDATE remote_download_limits SET until = now() + interval '1 hour' WHERE repo_id = $1`, e.repoN)
+	if err := e.store.RecordRateLimit(ctx, f, time.Now(), 30*time.Second, 429, false); err != nil {
+		t.Fatal(err)
+	}
+	if l, _, _ := limits.Limit(ctx, e.repoN); !l.Holds(now.Add(50 * time.Minute)) {
+		t.Fatalf("a shorter wait of the pass shortened the queue's limit: %+v", l)
+	}
+	e.st.Exec(`UPDATE mirror_state SET rate_limited_until = NULL, next_pass_at = NULL WHERE repo_id = $1`, e.repoN)
+	if due, err := e.store.Due(ctx, []int64{e.repoN}, time.Now()); err != nil || len(due) != 0 {
+		t.Fatalf("a pass is due while the queue's limit holds: %v, %v", due, err)
+	}
+	e.st.Exec(`DELETE FROM remote_download_limits WHERE repo_id = $1`, e.repoN)
+	if due, err := e.store.Due(ctx, []int64{e.repoN}, time.Now()); err != nil || len(due) != 1 {
+		t.Fatalf("no pass is due once the limit is gone: %v, %v", due, err)
+	}
+}
+
 // R-REPO-056, R-REPO-054: a pass that is taken over leaves a request for a full pass and the upstream's wait alone, a new pass
 // consumes the request, and the end clears the wait.
 func TestR_REPO_056_ATakeoverKeepsTheRequestAndTheWaitAndANewPassConsumesTheRequest(t *testing.T) {
@@ -69,7 +103,7 @@ func TestR_REPO_056_ATakeoverKeepsTheRequestAndTheWaitAndANewPassConsumesTheRequ
 	f := e.claim(ctx, discover.PassIncremental)
 	// A request arrives while the pass is in progress, and the upstream's wait is stored.
 	e.st.Exec(`UPDATE mirror_state SET pass_requested_at = now(), pass_requested_full = true WHERE repo_id = $1`, e.repoN)
-	if err := e.store.RecordRateLimit(ctx, f, time.Now(), 90*time.Second, 429); err != nil {
+	if err := e.store.RecordRateLimit(ctx, f, time.Now(), 90*time.Second, 429, true); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.st.Number(`SELECT count(*) FROM mirror_state WHERE repo_id = $1 AND rate_limited_until > now() + interval '60 seconds' AND rate_limited_until < now() + interval '120 seconds'`, e.repoN); n != 1 {

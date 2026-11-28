@@ -82,7 +82,7 @@ func (p *pass) onRateLimit(ctx context.Context, rl discover.RateLimited, wait ti
 	}
 	p.m.waited(wait.Seconds())
 	now := p.e.o.Clock.Now()
-	if !p.wrote(p.e.o.Store.RecordRateLimit(ctx, p.fence, now, wait, rateLimitStatus(rl))) {
+	if !p.wrote(p.e.o.Store.RecordRateLimit(ctx, p.fence, now, wait, rateLimitStatus(rl), hinted)) {
 		return
 	}
 	p.eventRateLimited(ctx, rl, int64(wait.Seconds()), hinted)

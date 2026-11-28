@@ -368,7 +368,7 @@ func (s *memStore) PackageKept(_ context.Context, f Fence, r PackageResult) erro
 	return nil
 }
 
-func (s *memStore) RecordRateLimit(_ context.Context, f Fence, now time.Time, wait time.Duration, _ int) error {
+func (s *memStore) RecordRateLimit(_ context.Context, f Fence, now time.Time, wait time.Duration, _ int, _ bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, err := s.fence(f, "ratelimit")

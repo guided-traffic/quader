@@ -905,6 +905,10 @@ Priority: **P1** · Covers: RMT-027
     order; the first attempt begun after the limit's last answer that the upstream answers without a limit (done, or failed with another
     answer of the upstream) removes the limit, and the places it frees fill at once. A limit that ended in a repository whose queue is
     empty is removed by the dispatch.
+  - A mirror pass of the repository shares the limit: each wait of the pass (R-REPO-054) writes its end into the repository's limit
+    (a limit in force keeps its start, its count and the later end), and no pass starts while the limit holds (`MirrorShareRateLimit`
+    and `MirrorDue` in [mirror.sql](../../internal/meta/postgres/queries/mirror.sql)). A pass or a run in flight meets a limit the other
+    learned once, at its next answer.
   - A client's fetch is not held by the queue's limit: it keeps R-REPO-029's classification and the circuit.
 
   ```sql
@@ -3607,8 +3611,8 @@ from every neighbour of its address.
 a generic host and an OCI registry answer R-REPO-054's rate limits alike, and the queue's run is the same for each, so no format has a
 case of its own. A bulk's expansion asks nothing while the limit holds and holds it when it meets one. **Rationale:** the limit is shared by
 everything behind the installation's address (the CI job of 2026-11-25), a refused request can count against it at some registries, and a
-limit says nothing about the version, so neither the neighbours, the places nor the attempts should pay for it. The development agent would revisit the separate hold (H-1880) if a mirror pass and the queue of one repository are
-seen meeting the same limit by turns.
+limit says nothing about the version, so neither the neighbours, the places nor the attempts should pay for it. Since 2026-11-28 a mirror
+pass shares the hold (Q-CUR-173, revisited).
 
 **Applied in the spec:** R-CUR-011 ("An upstream's rate limit", "Retries"), R-CUR-012 (`limit`), R-CUR-018. Code:
 [limit.go](../../internal/remotecuration/queue/limit.go), `Finish`, `fill` and `limitAfter` in
@@ -3668,6 +3672,11 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). Transient: a limit is a live state of an upstream, and the first row that meets it after a restore writes it anew.
 **Rationale:** the smallest store that holds what the screens say; the development agent would revisit (c) with H-1880.
+
+**Revisited 2026-11-28** (H-1880 closed): the table stays the one store, and the mirror shares it instead of (c): each wait of a pass
+upserts the repository's row (`MirrorShareRateLimit`, a limit in force keeps its start, its count and the later end), and `MirrorDue`
+starts no pass while the row's `until` lies ahead. A repository without a mirror is unchanged, and the pass's own counters stay in
+`mirror_state`.
 
 **Applied in the spec:** R-CUR-011; [database.md](../developer/database.md). Code: [00120_remote_download_limits.sql](../../internal/meta/postgres/migrations/00120_remote_download_limits.sql),
 [tables_remote_curation.go](../../internal/meta/postgres/tables_remote_curation.go).
@@ -4900,7 +4909,7 @@ more expensively than its plan.
   [H-1730](../security/remote-curation.md#h-1730--a-catalogue-call-holds-a-whole-document-in-memory),
   [H-1841](../security/remote-curation.md#h-1841--the-usage-overview-does-not-name-who-started-a-bulk) and
   [H-1842](../security/remote-curation.md#h-1842--a-discard-leaves-what-a-version-shares-by-its-digest),
-  [H-1880](../security/remote-curation.md#h-1880--the-queue-and-a-mirror-pass-of-one-repository-meet-an-upstreams-limit-apart) to
+  [H-1881](../security/remote-curation.md#h-1881--a-limit-without-a-time-is-probed-about-twelve-times-in-six-hours) to
   [H-1883](../security/remote-curation.md#h-1883--a-reader-of-the-queue-sees-how-much-of-the-upstreams-quota-is-left),
   [H-2020](../security/remote-curation.md#h-2020--a-restore-to-a-point-before-allow-stored-refuses-the-packages-it-allowed) and
   [H-2021](../security/remote-curation.md#h-2021--a-large-allow-stored-writes-as-many-audit-events-and-webhook-deliveries): the gaps of

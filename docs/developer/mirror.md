@@ -165,7 +165,8 @@ PostgreSQL through `mirror.Store`.
 
 1. **The dispatch** (every minute, exclusive, on the queue `maintenance`, Q-ARCH-321; it fails with the cause when `Host.Ready` errs, Q-ARCH-320): lists the snapshot, ensures a `mirror_state` row for every remote in mode mirror,
    clears the pass and the pending names of every remote repository of the snapshot that left the mode (Q-REPO-162; an empty snapshot clears nothing), reads the rows that are due
-   (`next_pass_at` passed or null, or a request, and no `rate_limited_until` ahead) and enqueues `mirror-pass` under `PassKey` for
+   (`next_pass_at` passed or null, or a request, and no `rate_limited_until` ahead, nor an `until` of the repository's
+   `remote_download_limits` row) and enqueues `mirror-pass` under `PassKey` for
    each that is in service, not paused, bounded (`repository.UnboundedMirror`, the save's bound rule of R-REPO-052, Q-CUR-43) and has a
    lister (`Host.Lister`).
 2. **The claim** (`begin`): a job fails with the cause when `Host.Ready` errs; one that finds the repository gone, no longer a mirror,
@@ -211,6 +212,7 @@ PostgreSQL through `mirror.Store`.
   `pass_packages_failed`, `pass_items_stored` and `pass_bytes_stored` what the attempts did. Pending names are the rows of
   `mirror_pending` (`attempts < 3` are the ones a pass still takes, `mirror.MaxPackageAttempts`: the status and the gauge count those, Q-OPS-173). `pass_job_id` is the job to name in `pass.job`.
 - **`rate_limited_until`** is set by every wait of a pass (the end of the wait), also a short one, and cleared by an end; the claim leaves it;
+  the same write upserts the repository's `remote_download_limits` row (`MirrorShareRateLimit`), so the download queue holds too (R-CUR-011);
   a job that starts while it lies ahead is skipped, and the run operation answers 409 `mirror_rate_limited` with `until` while it lies
   ahead; the status shows it only then; `rate_limit_waits`,
   `rate_limit_wait_seconds`, `last_rate_limit_at` and `last_rate_limit_status` count the waits of all passes.

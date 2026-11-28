@@ -272,12 +272,14 @@ func (q *Queries) MirrorDropPending(ctx context.Context, arg MirrorDropPendingPa
 }
 
 const mirrorDue = `-- name: MirrorDue :many
-SELECT repo_id
-  FROM mirror_state
- WHERE repo_id = ANY($1::bigint[])
-   AND (next_pass_at IS NULL OR next_pass_at <= to_timestamp($2::bigint / 1000000.0) OR pass_requested_at IS NOT NULL)
-   AND (rate_limited_until IS NULL OR rate_limited_until <= to_timestamp($2::bigint / 1000000.0))
- ORDER BY repo_id
+SELECT m.repo_id
+  FROM mirror_state m
+ WHERE m.repo_id = ANY($1::bigint[])
+   AND (m.next_pass_at IS NULL OR m.next_pass_at <= to_timestamp($2::bigint / 1000000.0) OR m.pass_requested_at IS NOT NULL)
+   AND (m.rate_limited_until IS NULL OR m.rate_limited_until <= to_timestamp($2::bigint / 1000000.0))
+   AND NOT EXISTS (SELECT 1 FROM remote_download_limits l
+                    WHERE l.repo_id = m.repo_id AND l.until > to_timestamp($2::bigint / 1000000.0))
+ ORDER BY m.repo_id
 `
 
 type MirrorDueParams struct {
@@ -285,7 +287,8 @@ type MirrorDueParams struct {
 	NowUs   int64
 }
 
-// The rows that are due: next_pass_at passed or never set, or a pass requested; and no rate-limit wait pending (R-REPO-053).
+// The rows that are due: next_pass_at passed or never set, or a pass requested; and no rate-limit wait pending (R-REPO-053), the pass's
+// own or the one the repository's download queue learned (remote_download_limits, R-CUR-011).
 func (q *Queries) MirrorDue(ctx context.Context, arg MirrorDueParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, mirrorDue, arg.RepoIds, arg.NowUs)
 	if err != nil {
@@ -904,6 +907,44 @@ func (q *Queries) MirrorSetMethod(ctx context.Context, arg MirrorSetMethodParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const mirrorShareRateLimit = `-- name: MirrorShareRateLimit :exec
+INSERT INTO remote_download_limits AS l (repo_id, since, until, waits, hinted, failure, updated_at)
+VALUES ($1::bigint, to_timestamp($2::bigint / 1000000.0), to_timestamp($3::bigint / 1000000.0), 1,
+        $4::bool,
+        jsonb_build_object('class', 'upstream_rate_limited', 'step', 'status', 'code', 'upstream_rate_limited', 'status', $5::int,
+                           'detail', 'A mirror pass of the repository met the upstream''s rate limit.', 'attempt', 0,
+                           'at', to_timestamp($2::bigint / 1000000.0)),
+        now())
+ON CONFLICT (repo_id) DO UPDATE
+   SET since = CASE WHEN l.until > EXCLUDED.since THEN l.since ELSE EXCLUDED.since END,
+       until = GREATEST(l.until, EXCLUDED.until),
+       hinted = CASE WHEN EXCLUDED.until >= l.until THEN EXCLUDED.hinted ELSE l.hinted END,
+       failure = CASE WHEN EXCLUDED.until >= l.until THEN EXCLUDED.failure ELSE l.failure END,
+       updated_at = now()
+`
+
+type MirrorShareRateLimitParams struct {
+	RepoID  int64
+	NowUs   int64
+	UntilUs int64
+	Hinted  bool
+	Status  int32
+}
+
+// A wait of a pass holds the repository's download queue too (remote_download_limits, R-CUR-011, Q-CUR-173), so the queue does not
+// spend requests of its own to learn the same limit. A limit of the queue that is in force keeps its start, its count of waits and the
+// later end; the failure is the pass's answer in a row's form.
+func (q *Queries) MirrorShareRateLimit(ctx context.Context, arg MirrorShareRateLimitParams) error {
+	_, err := q.db.Exec(ctx, mirrorShareRateLimit,
+		arg.RepoID,
+		arg.NowUs,
+		arg.UntilUs,
+		arg.Hinted,
+		arg.Status,
+	)
+	return err
 }
 
 const mirrorStateGet = `-- name: MirrorStateGet :one
