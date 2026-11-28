@@ -2,6 +2,7 @@ package authz
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
@@ -142,3 +143,74 @@ func TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused(t *testin
 		})
 	}
 }
+
+// nugetishCanon is the canonical form of a NuGet-like version: lower case, three numeric parts, a zero fourth part dropped
+// (NuGet's URLForm, R-NUGET-005).
+type nugetishCanon struct{}
+
+func (nugetishCanon) Canonical(v string) (string, bool) {
+	core, pre, hasPre := strings.Cut(strings.ToLower(v), "-")
+	parts := strings.Split(core, ".")
+	if len(parts) < 1 || len(parts) > 4 {
+		return "", false
+	}
+	for _, p := range parts {
+		if _, err := strconv.Atoi(p); err != nil {
+			return "", false
+		}
+	}
+	for len(parts) < 3 {
+		parts = append(parts, "0")
+	}
+	if len(parts) == 4 && parts[3] == "0" {
+		parts = parts[:3]
+	}
+	out := strings.Join(parts, ".")
+	if hasPre {
+		out += "-" + pre
+	}
+	return out, true
+}
+
+// TestR_EP_012_AVersionEntryNotInTheCanonicalFormIsRefused: an exposure rule's version lists are compared letter by letter
+// with the format's canonical form, so a literal in another spelling would hide nothing. Such an
+// entry is refused with 422 invalid_pattern and the canonical form named; an upper-case pattern is refused for a format whose
+// canonical form is lower case; a canonical literal, a lower-case pattern and a pattern of a case-keeping format are taken.
+func TestR_EP_012_AVersionEntryNotInTheCanonicalFormIsRefused(t *testing.T) {
+	reg := catalog.NewRegistry()
+	reg.Register(catalog.Entry{
+		Facts:        catalog.Facts{ID: "nugetish", Classes: []catalog.Class{catalog.Local}, Layout: "nugetish", PatternSubject: catalog.SubjectName, PackageNames: true},
+		Names:        lowerNames{},
+		VersionCanon: nugetishCanon{},
+		Exposure:     catalog.Exposure{Exposable: true, Packages: true, Versions: true, Versioning: semverish{}},
+	})
+	es := NewExposureService(ExposureServiceOptions{Ceiling: NewExposureCeiling(map[string]string{"customers": ExposureModeRules}, reg)})
+	in := ExposureRuleInput{Name: "r", Versions: VersionLists{
+		Include: []string{"2.1.0", "3.*"},
+		Exclude: []string{"2.1", "2.1.0.0", "2.1.0-Beta.1", "2.1.0-beta.1", "4.*-RC*"},
+	}}
+	ps := es.validateForFormat(in, "nugetish", "")
+	want := map[string]string{"/versions/exclude/0": "2.1.0", "/versions/exclude/1": "2.1.0", "/versions/exclude/2": "2.1.0-beta.1", "/versions/exclude/4": "lower case"}
+	if len(ps) != len(want) {
+		t.Fatalf("%+v", ps)
+	}
+	for _, p := range ps {
+		if w, ok := want[p.Pointer]; !ok || p.Code != errs.CodeInvalidPattern || !strings.Contains(p.Detail, w) {
+			t.Errorf("%+v", p)
+		}
+	}
+	reg.Register(catalog.Entry{
+		Facts:        catalog.Facts{ID: "keeps", Classes: []catalog.Class{catalog.Local}, Layout: "keeps", PatternSubject: catalog.SubjectName, PackageNames: true},
+		Names:        exactNames{},
+		VersionCanon: exactCanon{},
+		Exposure:     catalog.Exposure{Exposable: true, Packages: true, Versions: true, Versioning: semverish{}},
+	})
+	if ps := es.validateForFormat(ExposureRuleInput{Name: "r", Versions: VersionLists{Exclude: []string{"1.0.0-RC.1", "2.*-RC*"}}}, "keeps", ""); len(ps) != 0 {
+		t.Fatalf("a case-keeping format: %+v", ps)
+	}
+}
+
+// exactCanon is the canonical form of a format whose versions compare as written.
+type exactCanon struct{}
+
+func (exactCanon) Canonical(v string) (string, bool) { return v, v != "" }

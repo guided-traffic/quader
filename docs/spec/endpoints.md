@@ -867,7 +867,7 @@ Priority: **MVP** · Covers: quader-only
 |---|---|---|
 | `packages` | include and exclude name globs of R-AUTHZ-005 (the one matcher of [storage.md](storage.md) Q-STOR-9), with the format's case rule | unrestricted |
 | `paths` | include and exclude path patterns of R-AUTHZ-005 | unrestricted |
-| `versions` | include and exclude name globs over the normalized version (Q-STOR-9), and `range`: one version range in the format's native syntax (npm: `>=2.0.0 <4`; NuGet: `[2.0,4.0)`), validated by the format (R-EP-018) | unrestricted, no range |
+| `versions` | include and exclude name globs over the normalized version (Q-STOR-9), and `range`: one version range in the format's native syntax (npm: `>=2.0.0 <4`; NuGet: `[2.0,4.0)`), validated by the format (R-EP-018). A literal entry not in the format's canonical form (NuGet `2.1` for `2.1.0`) and an upper-case pattern of a format whose canonical form is lower case answer `422 invalid_pattern` (Q-EP-69) | unrestricted, no range |
 | `prereleases` | `true` exposes pre-release versions (a SemVer pre-release identifier; NuGet's pre-release label) | `false` |
 | `distTags` | include and exclude globs over tag names, for formats with tags (npm) | every tag |
 | `enabled` | `false` makes the rule admit nothing | `true` |
@@ -2435,15 +2435,16 @@ Context: `compileRule` compiles the `versions` include and exclude lists as name
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Literal comparison with the form the format passes (chosen) | As built; the manual and the spec say which form that is | No new contract; npm and NuGet behave the same way | An exclude in another spelling exposes the version (H-380) |
+| (a) Literal comparison with the form the format passes alone | The manual and the spec say which form that is | No new contract; npm and NuGet behave the same way | An exclude in another spelling exposes the version |
 | (b) A format hook that folds a version pattern | `catalog.Versioning` gains an optional method; the engine folds patterns and versions with it | The administrator's spelling does not matter | A contract addition after the freeze of Q-ARCH-256 to 262; the folding of a glob is not the folding of a version (`2.*`) |
-| (c) A warning or refusal when a pattern is not in the canonical form | `ValidateRange` is joined by a version-name check | The author learns at once | Needs the same hook as (b), and a refusal makes valid globs unwritable |
+| (c) A refusal when an entry is not in the canonical form (chosen since 2026-11-29) | A literal entry whose canonical form (the format's `VersionCanon`, R-CUR-006) differs is refused `422 invalid_pattern` with that form named; a pattern with an upper-case letter is refused where the canonical form is lower case | The writer learns at once; no entry silently hides nothing | A glob in another spelling (`2.1.*` for `2.1.0.*`) stays the writer's |
 
-**Choice:** (a), with the range as the documented way to name versions in any spelling. The gap is open as H-380.
+**Choice:** (c), with (a)'s literal comparison kept. It was (a) until `VersionCanon` existed: (c) then needed a contract addition.
 
-**Rationale:** (b) and (c) change the contract that phase 4 froze, for a case the range already covers. The development agent revisits this before the release that freezes the contract (WP3.5): a hook that turns a version pattern into the canonical form, or a warning in the rule's response, are the candidates.
+**Rationale:** the comparison stays one letter-by-letter match in the hot path; the refusal at the rule's write uses the canonical form every
+format with the class remote already declares, so nothing is added to the contract. The range remains the way to name versions in any spelling.
 
-**Applied in the spec:** none (the rule dimensions are unchanged). Code: [exposure.go](../../internal/authz/exposure.go) `compileRule` (unchanged). Tests: `TestR_NUGET_034_VersionIncludesAndExcludesCompareTheCanonicalForm` (integration).
+**Applied in the spec:** R-EP-012 (validation). Code: [exposure_service.go](../../internal/authz/exposure_service.go) `versionSpellings`. Tests: `TestR_EP_012_AVersionEntryNotInTheCanonicalFormIsRefused`, `TestR_NUGET_034_VersionIncludesAndExcludesCompareTheCanonicalForm` (integration).
 
 ### Q-EP-70 · Which role an endpoint pool is
 

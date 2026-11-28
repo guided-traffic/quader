@@ -180,7 +180,7 @@ An endpoint in mode `all` has no ceiling; its rules have no effect. At most 1,00
 | **Description**, **Enabled** | free text; a disabled rule exposes nothing |
 | **Package names** | include and exclude patterns (formats with package names) |
 | **Version range** | in the format's syntax: for npm a node-semver range such as `>=2.0.0`, for NuGet the interval notation of its dependency ranges, such as `[2.0,4.0)`; a bare `2.0` means 2.0 or higher, and floating versions such as `1.*` are refused |
-| **Versions** | include and exclude patterns for exact versions. They are compared letter by letter with the version in its canonical form; for NuGet that is the normalized lower-case form without build metadata (`2.1.0-beta.1`, never `2.1`, `2.1.0.0` or `2.1.0-Beta.1`), so use the version range when you are not sure of the spelling |
+| **Versions** | include and exclude patterns for exact versions. They are compared letter by letter with the version in its canonical form; for NuGet that is the normalized lower-case form without build metadata (`2.1.0-beta.1`). A version in another spelling (`2.1`, `2.1.0.0`, `2.1.0-Beta.1`) is refused with the form to write; the version range takes any spelling |
 | **Expose pre-release versions** | off by default: pre-releases stay hidden even inside the range |
 | **Tags (formats with tags only)** | include and exclude patterns for dist-tags |
 | **Paths** | include and exclude patterns (generic repositories) |

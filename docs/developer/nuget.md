@@ -401,7 +401,7 @@ What each route does with it:
 
 Rules for a handler that serves a list or a version, in the order they matter:
 
-1. Ask the view with `lower_id` and the URL form of the version (Q-NUGET-62); never with the original spelling. The decision point compares version names letter by letter with what the format passes (Q-EP-69, H-380).
+1. Ask the view with `lower_id` and the URL form of the version (Q-NUGET-62); never with the original spelling. The decision point compares version names letter by letter with what the format passes; a rule's entry in another spelling is refused at its write (Q-EP-69).
 2. A package the view does not expose answers the 404 of a missing package before any lookup (`serveDocument` does this for every document).
 3. The rendition key and the validator include `rq.Endpoint.Name` and `rq.Endpoint.ExposureFingerprint`; `serveDocument` and `indexETag` do. A new document that bypasses `serveDocument` must add both, or a rule change leaves the old document valid. Its validator must not follow an input that moves with hidden versions (a revision, a merge fingerprint, an upstream digest): `serveFiltered`, `serveRemoteFiltered` and `serveVirtualFiltered` hash the filtered rendering instead (Q-NUGET-87).
 4. The embedded files call `hiddenVersion` for the version they serve; the symbol server and autocomplete, when built, do too; the symbol server answers 404 on `onRulesEndpoint(rq)` until its filter is specified (R-NUGET-034).

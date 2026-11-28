@@ -2699,8 +2699,8 @@ document:
   or higher"), compared after the normalization of R-NUGET-003; `ValidateRange` refuses what the
   NuGet client's range parser refuses, floating versions included. The version names of a rule's
   `versions` include and exclude lists are not ranges: they are compared literally with the
-  canonical form the format asks about, the normalized lower-case URL form (`2.1.0-beta.1`), so an
-  exclude written as `2.1` or `2.1.0-Beta.1` hides nothing (Q-NUGET-62, Q-EP-69, H-380).
+  canonical form the format asks about, the normalized lower-case URL form (`2.1.0-beta.1`); an entry
+  written as `2.1` or `2.1.0-Beta.1` is refused `422 invalid_pattern` with that form named (Q-NUGET-62, Q-EP-69).
 - **Validators.** The ETag of R-NUGET-002 includes the endpoint and its exposure fingerprint. For
   the documents of local, remote and virtual repositories it is derived from the filtered
   rendering, not from the package's revision, the stored upstream digests or the merge
@@ -4556,11 +4556,11 @@ Context: a rule's range is compared by the format's adapter (`InRange`), which p
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The normalized, lower-case URL form of R-NUGET-003 for every question (chosen) | Documents, files and search ask `lower_id` and `lower_version`; an administrator writes `2.1.0-beta.1` | One spelling for the route, the document and the decision, so a file is served exactly when a document lists it; no second normalizer in the hot path | A pattern in another spelling matches nothing, and an exclude of that kind exposes the version (H-380) |
+| (a) The normalized, lower-case URL form of R-NUGET-003 for every question (chosen) | Documents, files and search ask `lower_id` and `lower_version`; an administrator writes `2.1.0-beta.1` | One spelling for the route, the document and the decision, so a file is served exactly when a document lists it; no second normalizer in the hot path | A pattern in another spelling would match nothing; a literal one is refused at the rule's write (Q-EP-69) |
 | (b) The version as the client wrote it in the request | The path segment unchanged | Matches what a person types | Two requests for one version are decided differently; a document lists a version the file route refuses |
 | (c) Ask under every spelling | The format asks for the original, the full and the URL form | A pattern in any of the three matches | Three decisions per version and row, and a fourth spelling (`2.1.0.0`) still escapes |
 
-**Choice:** (a). The range is the supported way to name versions in any spelling; the manual says that the lists are compared letter by letter with the canonical form.
+**Choice:** (a). The range is the supported way to name versions in any spelling; a rule's literal entry in another spelling is refused (Q-EP-69).
 
 **Rationale:** the one spelling is what the registration page bounds, the flat container and the canonical paths use already (R-NUGET-003), so exposure cannot disagree with them. The development agent revisits this when the decision point can fold version patterns with a format rule (Q-EP-69 option (b)); (a) then keeps its meaning and the folding only widens what matches.
 

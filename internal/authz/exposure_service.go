@@ -396,9 +396,13 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 	if !f.Tags && len(in.Tags.Include)+len(in.Tags.Exclude) > 0 {
 		add("/distTags", errs.CodeDimensionNotSupported, fmt.Sprintf("%s repositories have no tags", format))
 	}
+	en, known := s.o.Ceiling.reg.Lookup(format)
+	if known && f.Versions && en.VersionCanon != nil {
+		ps = append(ps, versionSpellings(in, en.VersionCanon, format, prefix)...)
+	}
 	// A format that stores lower-case paths compares path patterns in lower case (Q-AUTHZ-254); an upper-case one is refused as
 	// feedback to its writer (Q-AUTHZ-253).
-	if en, ok := s.o.Ceiling.reg.Lookup(format); ok && en.LowerCasePaths {
+	if known && en.LowerCasePaths {
 		for _, l := range []struct {
 			ptr  string
 			list []string
@@ -418,6 +422,45 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 		}
 	}
 	return ps
+}
+
+// versionSpellings refuses a version entry that can match no version the format asks about (R-EP-012, Q-EP-69): the lists are
+// compared letter by letter with the format's canonical form, so a literal in another spelling (NuGet's 2.1 for 2.1.0) would
+// hide or expose nothing. A pattern is refused for an upper-case letter when the canonical form is lower case. The refusal is
+// feedback to the writer, as for path patterns (Q-AUTHZ-253).
+func versionSpellings(in ExposureRuleInput, canon catalog.VersionCanon, format, prefix string) []ProblemField {
+	var ps []ProblemField
+	lower := foldsVersionCase(canon)
+	for _, l := range []struct {
+		ptr  string
+		list []string
+	}{{"/versions/include", in.Versions.Include}, {"/versions/exclude", in.Versions.Exclude}} {
+		for i, v := range l.list {
+			pat, err := repository.CompilePattern(repository.SubjectName, v)
+			if err != nil {
+				continue // validateSyntax names it
+			}
+			ptr := fmt.Sprintf("%s%s/%d", prefix, l.ptr, i)
+			if lit, ok := pat.Literal(); ok {
+				if c, ok := canon.Canonical(lit); ok && c != lit {
+					ps = append(ps, ProblemField{Pointer: ptr, Code: errs.CodeInvalidPattern,
+						Detail: fmt.Sprintf("%s compares versions in their canonical form; write %q as %q", format, v, c)})
+				}
+				continue
+			}
+			if lower && HasUpperCase(v) {
+				ps = append(ps, ProblemField{Pointer: ptr, Code: errs.CodeInvalidPattern,
+					Detail: fmt.Sprintf("%s compares versions in lower case; write %q in lower case, as it is applied", format, v)})
+			}
+		}
+	}
+	return ps
+}
+
+// foldsVersionCase reports whether a format's canonical form of a version is lower case: it folds a pre-release label.
+func foldsVersionCase(canon catalog.VersionCanon) bool {
+	c, ok := canon.Canonical("1.0.0-A")
+	return ok && c == "1.0.0-a"
 }
 
 // resolvedRule is a validated input with its repository.

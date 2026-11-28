@@ -68,6 +68,21 @@ func newPattern(subject PatternSubject, segs []patSeg) *Pattern {
 	return p
 }
 
+// Literal returns the text a name pattern matches when it holds no wildcard: the one string it matches, escapes resolved.
+func (p *Pattern) Literal() (string, bool) {
+	if p.subject != SubjectName || len(p.segs) != 1 || p.segs[0].globstar {
+		return "", false
+	}
+	var b strings.Builder
+	for _, t := range p.segs[0].toks {
+		if t.kind != tokLit {
+			return "", false
+		}
+		b.WriteRune(t.r)
+	}
+	return b.String(), true
+}
+
 // leadRefuses reports whether s cannot match because it lacks the literal lead.
 func (p *Pattern) leadRefuses(s string) bool {
 	if !strings.HasPrefix(s, p.lead) {
