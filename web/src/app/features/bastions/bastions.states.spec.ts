@@ -77,4 +77,15 @@ describe("dialogs of a Bastion's limits in a browser (R-UI-240, R-UI-042, R-UI-2
       await until(() => panel.querySelector('quader-error-notice') !== null, 'the refusal');
     });
   });
+
+  it("a Bastion's switch to Enforce previews what its place would have limited", async () => {
+    await expectState('bastion-mode-enforce', async () => {
+      const send = (): Promise<never> => new Promise<never>(() => undefined);
+      const { panel } = await openDialog<LimitModeDialog, ModeDialogData>(LimitModeDialog, {
+        maxWidth: '40rem',
+        data: { to: 'enforce', bastion: { name: 'dmz-frankfurt-edge', send } },
+      });
+      await until(() => panel.querySelector('ul.facts') !== null, 'the preview');
+    });
+  });
 });
