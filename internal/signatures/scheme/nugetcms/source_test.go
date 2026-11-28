@@ -23,7 +23,9 @@ type breakingBlobs struct {
 
 func (b *breakingBlobs) Content(context.Context, [32]byte) (scheme.Content, error) { return b, nil }
 func (b *breakingBlobs) Size() int64                                               { return int64(len(b.data)) }
-func (b *breakingBlobs) Bytes(int64) ([]byte, error)                               { return b.data, nil }
+
+func (b *breakingBlobs) Bytes(int64) ([]byte, error) { return b.data, nil }
+
 func (b *breakingBlobs) Reader() (io.ReadCloser, error) {
 	return io.NopCloser(bytes.NewReader(b.data)), nil
 }

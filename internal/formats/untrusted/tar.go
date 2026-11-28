@@ -396,7 +396,7 @@ func (s *source) Read(p []byte) (int, error) {
 	case errors.Is(err, io.EOF):
 		s.err = fmt.Errorf("read archive: the source of %d bytes ended after %d", s.size, s.n)
 	case errors.Is(err, io.ErrUnexpectedEOF): // kept apart from the archive that ends inside an entry
-		s.err = fmt.Errorf("read archive: the source broke off after %d bytes: %v", s.n, err)
+		s.err = fmt.Errorf("read archive: %w after %d bytes (%s)", errSourceBroke, s.n, err.Error())
 	default:
 		s.err = fmt.Errorf("read archive: %w", err)
 	}

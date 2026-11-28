@@ -24,6 +24,7 @@ func (b cutBlobs) Content(context.Context, [32]byte) (scheme.Content, error) { r
 func (b cutBlobs) Size() int64                                               { return int64(len(b.data)) }
 func (b cutBlobs) Bytes(int64) ([]byte, error)                               { return b.data, nil }
 func (b cutBlobs) ReaderAt() (io.ReaderAt, error)                            { return bytes.NewReader(b.data), nil }
+
 func (b cutBlobs) Reader() (io.ReadCloser, error) {
 	return io.NopCloser(io.MultiReader(io.LimitReader(bytes.NewReader(b.data), b.cut), errReader{b.err})), nil
 }

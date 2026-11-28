@@ -10,8 +10,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/guided-traffic/quader/internal/audit"
 
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/meta"

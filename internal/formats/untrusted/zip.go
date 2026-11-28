@@ -59,6 +59,10 @@ type ZipReader struct {
 	read    int64
 }
 
+// errSourceBroke is a source that ended inside the size it was named, or broke off with an unexpected end: kept apart from io.EOF and
+// io.ErrUnexpectedEOF, which the readers fold into a refusal of the archive.
+var errSourceBroke = errors.New("the source broke off")
+
 // sourceAt keeps the first failure of the store under the archive: an error other than io.EOF, or a read that ends inside the
 // size the caller named. The checks fold whatever a read returns into a refusal; the reader answers this failure instead, so a
 // store that breaks off is told from an archive that is damaged.
@@ -78,7 +82,7 @@ func (s *sourceAt) ReadAt(p []byte, off int64) (int, error) {
 	}
 	if s.err == nil {
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-			s.err = fmt.Errorf("read archive: the source of %d bytes ended at %d: %v", s.size, off+int64(n), err)
+			s.err = fmt.Errorf("read archive: %w: %d bytes, it ended at %d (%s)", errSourceBroke, s.size, off+int64(n), err.Error())
 		} else {
 			s.err = fmt.Errorf("read archive: %w", err)
 		}

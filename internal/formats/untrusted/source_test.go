@@ -80,7 +80,7 @@ func TestR_ARCH_028_AZipReadThatBreaksOffIsTheStoresFailure(t *testing.T) {
 			if err == nil || IsRefused(err) || IsTooLarge(err) {
 				t.Fatalf("call %d of %d fails with %v: answered %v", n, counter.calls, cause, err)
 			}
-			if cause == errStore && !errors.Is(err, errStore) {
+			if errors.Is(cause, errStore) && !errors.Is(err, errStore) {
 				t.Fatalf("call %d: %v does not carry the store's error", n, err)
 			}
 		}
