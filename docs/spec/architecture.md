@@ -13668,8 +13668,10 @@ falls below the low-water mark: it answers every request `503 server_busy` while
 OOM-killed instead.
 
 What makes it real: cache sizes (`proxy.metadata_cache_bytes`, `proxy.merged_metadata_cache_bytes`,
-the rendition cache) that together approach the memory limit. The operator sees it in
-`quader_http_requests_shed_total{reason="heap"}` and the gate's log line.
+the rendition cache) that together approach the memory limit. The chart's defaults reach it on `api`: the budgets (679,477,248 bytes)
+and the replica's own 64 MiB lie above the low-water mark of its 1 GiB limit (0.7 × 0.85 × 1 GiB = 638,876,385 bytes); whether an `api`
+replica fills the proxy caches is not verified. A chart refusal at that threshold would refuse the defaults, so closing it needs a decision
+on the default limits or budgets. The operator sees it in `quader_http_requests_shed_total{reason="heap"}` and the gate's log line.
 
 ### H-324 · Connections that send no request are outside the memory guard
 
