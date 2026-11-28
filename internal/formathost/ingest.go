@@ -196,7 +196,8 @@ func (h *Host) linkSource(ctx context.Context, rq *formats.Request, from formats
 	}
 	// A source with more than one spelling (a Docker Hub remote's `nginx` and `library/nginx`) is decided on each: an exclusion written for
 	// either holds for a link (Q-OCI-129). PathsAllowed asks the decision point, the patterns and the claims and writes no audit event.
-	if sp := formats.CapabilitiesOf(f).SourceSpeller; sp != nil {
+	sp := formats.CapabilitiesOf(f).SourceSpeller
+	if sp != nil {
 		for _, alt := range sp.SourceSpellings(upstreamURLOf(repo), formats.Path{Path: from.Path}) {
 			ok, err := h.PathsAllowed(ctx, srq, formats.ActionRead, []string{alt.Path})
 			if err != nil {
@@ -218,7 +219,7 @@ func (h *Host) linkSource(ctx context.Context, rq *formats.Request, from formats
 		if err != nil {
 			return items.Item{}, err
 		}
-		it, found, err := h.o.Items.Live(ctx, ref, from.Path)
+		it, found, err := h.heldAt(ctx, srq, sp, m, ref, from.Path)
 		if err != nil {
 			return items.Item{}, err
 		}
@@ -231,6 +232,29 @@ func (h *Host) linkSource(ctx context.Context, rq *formats.Request, from formats
 		return it, nil
 	}
 	return items.Item{}, gone
+}
+
+// heldAt looks the source up in a holder under its path and, for a remote holder, under the holder's own other spellings of it, each
+// decided for the caller first: a Docker Hub member keeps the `nginx` a client typed as `library/nginx`, as a pull through the same
+// virtual repository maps it per member (Q-OCI-129).
+func (h *Host) heldAt(ctx context.Context, srq *formats.Request, sp formats.SourceSpeller, m repository.Repository, ref items.RepoRef, path string) (items.Item, bool, error) {
+	it, found, err := h.o.Items.Live(ctx, ref, path)
+	if err != nil || found || sp == nil || m.Class != repository.Remote {
+		return it, found, err
+	}
+	for _, alt := range sp.SourceSpellings(upstreamURLOf(m), formats.Path{Path: path}) {
+		ok, err := h.PathsAllowed(ctx, srq, formats.ActionRead, []string{alt.Path})
+		if err != nil {
+			return items.Item{}, false, err
+		}
+		if !ok[0] {
+			continue
+		}
+		if it, found, err = h.o.Items.Live(ctx, ref, alt.Path); err != nil || found {
+			return it, found, err
+		}
+	}
+	return items.Item{}, false, nil
 }
 
 // routedMembers are the members of a virtual source in the order a read consults them: those the routing admits for the name (claims,

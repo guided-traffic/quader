@@ -38,7 +38,8 @@ target on every call, and a virtual repository whose deployment target changed e
 
 A manifest push links the blobs and manifests it names that the target lacks from the members that hold them, before the reference check. The source of the link is the
 virtual repository by name, so the host resolves it as a read of the virtual repository is resolved (the routing, the per-member read check, the claims, the block of a
-finding); a caller can therefore link only what it could pull through the same address. The commit is the caller's `deploy` on the target's path, decided before the link.
+finding); a caller can therefore link only what it could pull through the same address. A remote member is looked up under its own other spelling too (a Docker Hub
+member keeps `nginx` as `library/nginx`), once the caller may read that spelling on the virtual repository. The commit is the caller's `deploy` on the target's path, decided before the link.
 An index's manifests are read from the members' stored copies only (the first two tiers; no upstream request is made for a push).
 
 A virtual repository without a deployment target takes no write: the decision point refuses it (403 `DENIED`), and a registry token carries no `push` for it.
@@ -59,14 +60,6 @@ A remote member contributes the tags list it stores. An upstream that cuts its l
 (`x-quader-truncated`), and the union through the virtual repository holds the stored part only: a tag beyond it is missing from the listing, never wrong, and a pull by
 its tag still resolves. A client that lists the remote repository itself gets the upstream's further pages (R-OCI-024). Live today for every remote member whose upstream
 cuts its list.
-
-### H-702 · A push links from the virtual repository by the name the client typed, so a Docker Hub member's `library/` spelling is not found for a one-component name
-
-The link step resolves `nginx/_blobs/<d>` through the virtual repository, and a Docker Hub remote member stores `library/nginx/_blobs/<d>`. A push of an image named `nginx`
-that is based on layers the member cached under `library/nginx` is not linked (the client uploads the layers, or the reference check answers `MANIFEST_BLOB_UNKNOWN` when
-the client skipped them because the virtual repository's `HEAD` answered 200 from the member's cache under the typed name). The pull path applies the mapping per member; the link
-step goes through the host's resolution of the source, which does not. Live today for a virtual repository with a Docker Hub member without a namespace prefix and a push under a
-one-component name.
 
 ### H-703 · The union of a tags list reads every tag of every local member, up to 100,000 each, on every request
 

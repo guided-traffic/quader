@@ -2,6 +2,7 @@ package formathost
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -208,6 +209,62 @@ type linkDecider struct {
 	asked    []qname.Repo
 	// begin, when set, is the error of the start of the source's decision.
 	begin error
+	// hidden are the paths the listing decision refuses.
+	hidden map[string]bool
+}
+
+func (d *linkDecider) PathsAllowedOn(_ context.Context, _ *authz.Index, _ authz.Subject, _ authz.Coordinate, _ authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
+	out := make([]bool, len(paths))
+	for i, p := range paths {
+		out[i] = !d.hidden[p]
+	}
+	return out, nil
+}
+
+// spellerFormat spells a one-component name of a remote on the Docker Hub address also as library/<name>, as OCI does (Q-OCI-129).
+type spellerFormat struct{ classFormat }
+
+func (spellerFormat) SourceSpellings(upstreamURL string, p formats.Path) []formats.Path {
+	name, rest, _ := strings.Cut(p.Path, "/")
+	if upstreamURL != "https://registry-1.docker.io" || strings.HasPrefix(p.Path, "library/") {
+		return nil
+	}
+	return []formats.Path{{Path: "library/" + name + "/" + rest}}
+}
+
+// R-STOR-008, Q-OCI-129: a push through a virtual repository links a layer a Docker Hub remote member keeps under library/<name> for
+// the one-component name the client typed, when the caller may read that spelling too.
+func TestR_STOR_008_ALinkFindsARemoteMembersOtherSpelling(t *testing.T) {
+	hub, err := repository.Build(4, 1, qr("hub"), repository.Remote, "probe", []byte(`{"remote":{"url":"https://registry-1.docker.io"}}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	virt := repository.Assemble(repository.Repository{ID: "5", Name: qr("both"), Class: repository.Virtual, Format: "probe"}, []repository.Repository{hub}, nil, 60)
+	repos := linkRepos{by: map[qname.Repo]repository.Repository{qr("hub"): hub, qr("both"): virt}}
+	const typed, cached = "nginx/_blobs/sha256:aa", "library/nginx/_blobs/sha256:aa"
+	src := items.Item{ID: 5, Path: cached, Kind: items.KindFile, Size: 42, ContentStatus: "ok"}
+	run := func(hidden map[string]bool) (*linkItems, error) {
+		li := &linkItems{live: map[string]items.Item{"it/hub/" + cached: src}}
+		d := &fakeDecider{decision: authz.Decision{Outcome: authz.Allow}}
+		h, err := New(Options{Runner: nopRunner{}, Decider: &linkDecider{fakeDecider: d, hidden: hidden}, Items: li, Packages: mustPackages(t), Repos: repos, Deps: Deps{
+			Formats: func(string) (formats.Format, bool) { return spellerFormat{classFormat{portFormat{id: "probe"}}}, true },
+			Refusal: linkRouter{members: virt.Members(), admitted: true},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rq := testRequest(formats.Upload)
+		defer h.Begin(rq)()
+		_, err = h.Ingest().Link(context.Background(), rq, formats.SourceRef{Repo: qr("both"), Path: typed},
+			formats.Commit{Path: formats.Path{Path: "nginx/_blobs/sha256:aa"}, CreateOnly: true})
+		return li, err
+	}
+	if li, err := run(nil); err != nil || li.commits != 1 || li.digests.Size != 42 {
+		t.Fatalf("the member's library/ spelling was not linked: %v, %d commits", err, li.commits)
+	}
+	if li, err := run(map[string]bool{cached: true}); errs.KindOf(err) != errs.NotFound || li.commits != 0 {
+		t.Fatalf("a spelling the caller may not read was linked: %v, %d commits", err, li.commits)
+	}
 }
 
 func (d *linkDecider) Begin(ctx context.Context, sub authz.Subject, names ...qname.Repo) (*authz.Index, error) {
