@@ -110,3 +110,33 @@ func TestR_NUGET_036_ALocalVersionIsDeprecatedThroughTheManagementAPIAndServed(t
 		}
 	})
 }
+
+// TestR_API_085_TheListReadsTheFirstStoredCopyOfALatestVersion: when two repositories hold the latest version and only one marks it
+// deprecated, the filter deprecated reads the copy stored first, as the list's row and the version's page do (R-API-085). Cost: two tiny
+// pushes and four requests against one replica, under a second.
+func TestR_API_085_TheListReadsTheFirstStoredCopyOfALatestVersion(t *testing.T) {
+	e := newWriteEnv(t)
+	a := e.replica("web-a")
+	m := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
+	e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Pair", version: "1.0.0"}))
+	e.mustPush(a, "nuget-hard", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Pair", version: "1.0.0"}))
+	deprecate := func(repo string) {
+		t.Helper()
+		op := "/api/v1/projects/it/repositories/" + repo + "/packages/Acme.Pair/deprecation"
+		if ans := e.st.Do(m, "PUT", op, e.tokDev, map[string]any{"version": "1.0.0", "reasons": []string{"Other"}}); ans.Status != 200 {
+			t.Fatalf("%s: %d %s", repo, ans.Status, ans.Body)
+		}
+	}
+	listed := func() bool {
+		l := e.st.Do(m, "GET", "/api/v1/packages?format=nuget&deprecated=true", e.tokDev, nil)
+		return strings.Contains(string(l.Body), "Acme.Pair")
+	}
+	deprecate("nuget-hard")
+	if listed() {
+		t.Error("the copy stored second decided the filter")
+	}
+	deprecate("nuget-local")
+	if !listed() {
+		t.Error("the copy stored first is deprecated, and the filter does not list the package")
+	}
+}

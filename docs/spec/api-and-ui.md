@@ -2656,6 +2656,7 @@ are shown, each with its own word.
 - A suggestion of the search field carries `deprecated: true` when the package's latest version in the repository it is placed in is
   deprecated, for a repository the caller reads whole ([Q-API-443](#q-api-443--a-suggestion-is-marked-for-a-repository-the-caller-reads-whole)).
 - `GET /api/v1/packages?deprecated=true` keeps the packages whose latest visible version is deprecated, in every format that has it.
+  When two repositories hold that version, the copy stored first decides, for the filter, the list's row and the version's page alike.
 - `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` sets a deprecation, or changes it, and
   answers the one the subject holds now; `DELETE` of the same path (`?version=` for a format that deprecates versions) clears it
   ([Q-API-442](#q-api-442--one-operation-on-a-repositorys-package-the-format-decides-the-subject)). The format decides as its own
@@ -34488,13 +34489,6 @@ Stage: R-API-085, the tab Upstream of an OCI remote. A chart's deprecation is in
 GitHub or GitLab does not carry: a tag the remote has not cached is listed there without the mark, though `helm install` of it will warn.
 A cached tag is marked in every other list. Live for every deprecated chart a remote has not pulled yet; what makes it real is a reader who
 chooses a chart version from the tab Upstream alone.
-
-### H-2166 · Which copy of a latest version the list reads is not defined
-
-Stage: R-API-085. When two repositories of the scope hold the latest version of a package and only one of them marks it deprecated (a
-copy from a deprecated local repository into another, a remote whose upstream deprecated a version that a local repository holds too), the
-list's row and its filter read one of the two rows, which one is not defined; the version's page reads the copy that was stored first.
-Live only for such a pair; it decides a mark, not a permission.
 
 ### H-2364 · A Bastion's state line shows the largest replica's cache, not the sum of caches per replica
 
