@@ -1696,9 +1696,10 @@ type SchemaState struct {
 }
 
 type SecretKeyCanary struct {
-	KeyID      string
-	Ciphertext string
-	CreatedAt  pgtype.Timestamptz
+	KeyID       string
+	Ciphertext  string
+	CreatedAt   pgtype.Timestamptz
+	ActivatedAt pgtype.Timestamptz
 }
 
 type ServiceAccount struct {

@@ -10907,6 +10907,11 @@ export interface components {
             sealedValues: number;
             /** @enum {string} */
             canary: "ok" | "failed" | "absent";
+            /**
+             * Format: date-time
+             * @description When the key became the active one: the first start of a replica that held it as its active key. Absent for a key that was never active on a replica of this installation; a restore carries the backup's time.
+             */
+            activatedAt?: string;
         };
         EncryptionReplica: {
             name: string;

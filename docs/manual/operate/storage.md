@@ -56,7 +56,7 @@ Per connection that holds content:
 
 **What Quader encrypts** lists every kind of stored content with a mark: the artifacts and the upload parts on each encrypted connection, and in the clear on a plain one (a plain connection beside an encrypted one keeps the content readable to its provider); the upload spool on the pod's disk, not encrypted; the secrets in the database (credentials, signing keys, storage keys), sealed under the root key; the rest of the database, not encrypted (encrypt its volume); a backup's artifacts as their connection stores them; a backup's database files, not encrypted by Quader; the revocation journal, the marker and the probes, plain on purpose, since they hold no content; a Bastion's cache, encrypted when its chart gives it a key. The help beside a line says why.
 
-**Root key** is the key ring of the secrets in the database: the active key's identifier, the number of keys, **Rings agree** while every replica holds every key in use, and when the values were last sealed again (`secrets-reencrypt`). The ring keeps no date of a key's activation, so the page names the last re-sealing.
+**Root key** is the key ring of the secrets in the database: the active key's identifier, the number of keys, **Rings agree** while every replica holds every key in use, since when the active key seals (**Active since**, the first start of a replica that held it as its active key; a restore keeps the backup's date) and when the values were last sealed again (`secrets-reencrypt`).
 
 ## Integrity
 

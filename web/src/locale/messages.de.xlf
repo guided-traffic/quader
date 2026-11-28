@@ -43872,9 +43872,18 @@
         <target>Schlüsselringe weichen ab</target>
       </segment>
     </unit>
-    <unit id="storage.root-key.resealed">
+    <unit id="storage.root-key.active-since">
       <notes>
         <note category="location">src/app/features/settings/storage/encryption-section.html:144,146</note>
+      </notes>
+      <segment>
+        <source>Active since <ph id="0" equiv="INTERPOLATION" disp="{{ since | time }}"/></source>
+        <target>Aktiv seit <ph id="0" equiv="INTERPOLATION" disp="{{ since | time }}"/></target>
+      </segment>
+    </unit>
+    <unit id="storage.root-key.resealed">
+      <notes>
+        <note category="location">src/app/features/settings/storage/encryption-section.html:147,149</note>
       </notes>
       <segment>
         <source>Last re-sealing <ph id="0" equiv="INTERPOLATION" disp="{{ at | time }}"/></source>
@@ -43937,7 +43946,7 @@
     </unit>
     <unit id="storage.keys.state.active">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:71</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:76</note>
       </notes>
       <segment>
         <source>active</source>
@@ -43946,7 +43955,7 @@
     </unit>
     <unit id="storage.keys.state.retired">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:73</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:78</note>
       </notes>
       <segment>
         <source>retired</source>
@@ -43955,7 +43964,7 @@
     </unit>
     <unit id="storage.keys.state.destroyed">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:75</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:80</note>
       </notes>
       <segment>
         <source>destroyed</source>
@@ -43964,7 +43973,7 @@
     </unit>
     <unit id="storage.keys.toggle">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:81</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:86</note>
       </notes>
       <segment>
         <source>Storage keys of <ph id="0" equiv="id" disp="c.id"/></source>
@@ -43973,7 +43982,7 @@
     </unit>
     <unit id="storage.format.meter">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:85</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:90</note>
       </notes>
       <segment>
         <source>Copies of <ph id="0" equiv="id" disp="c.id"/> in Quader&apos;s format</source>
@@ -43982,7 +43991,7 @@
     </unit>
     <unit id="storage.encrypts.artifacts">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:93</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:98</note>
       </notes>
       <segment>
         <source>Artifacts on <ph id="0" equiv="connections" disp="on"/></source>
@@ -43991,7 +44000,7 @@
     </unit>
     <unit id="storage.encrypts.upload-parts">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:95</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:100</note>
       </notes>
       <segment>
         <source>Upload parts on <ph id="0" equiv="connections" disp="on"/></source>
@@ -44000,7 +44009,7 @@
     </unit>
     <unit id="storage.encrypts.upload-spool">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:97</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:102</note>
       </notes>
       <segment>
         <source>Upload spool (pod disk)</source>
@@ -44009,7 +44018,7 @@
     </unit>
     <unit id="storage.encrypts.database-secrets">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:99</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:104</note>
       </notes>
       <segment>
         <source>Secrets in the database</source>
@@ -44018,7 +44027,7 @@
     </unit>
     <unit id="storage.encrypts.database-other">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:101</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:106</note>
       </notes>
       <segment>
         <source>Other database content</source>
@@ -44027,7 +44036,7 @@
     </unit>
     <unit id="storage.encrypts.backup-artifacts">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:103</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:108</note>
       </notes>
       <segment>
         <source>Backups: artifacts as stored</source>
@@ -44036,7 +44045,7 @@
     </unit>
     <unit id="storage.encrypts.backup-database">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:105</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:110</note>
       </notes>
       <segment>
         <source>Backups: database</source>
@@ -44045,7 +44054,7 @@
     </unit>
     <unit id="storage.encrypts.journal">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:107</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:112</note>
       </notes>
       <segment>
         <source>Journal, marker, probes: plain on purpose</source>
@@ -44054,7 +44063,7 @@
     </unit>
     <unit id="storage.encrypts.bastion-caches">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:109</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:114</note>
       </notes>
       <segment>
         <source>Bastion caches: per Bastion</source>
@@ -44063,7 +44072,7 @@
     </unit>
     <unit id="storage.encrypts.artifacts.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:117</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:122</note>
       </notes>
       <segment>
         <source>A plain connection beside an encrypted one keeps the content in the clear.</source>
@@ -44072,7 +44081,7 @@
     </unit>
     <unit id="storage.encrypts.upload-spool.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:119</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:124</note>
       </notes>
       <segment>
         <source>An upload waits on the pod&apos;s disk in the clear until it is stored.</source>
@@ -44081,7 +44090,7 @@
     </unit>
     <unit id="storage.encrypts.database-secrets.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:121</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:126</note>
       </notes>
       <segment>
         <source>Credentials, signing keys and storage keys are sealed under the root key.</source>
@@ -44090,7 +44099,7 @@
     </unit>
     <unit id="storage.encrypts.database-other.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:123</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:128</note>
       </notes>
       <segment>
         <source>Names, metadata and the audit log stand in the clear; encrypt the database&apos;s volume.</source>
@@ -44099,7 +44108,7 @@
     </unit>
     <unit id="storage.encrypts.backup-artifacts.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:125</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:130</note>
       </notes>
       <segment>
         <source>A backup&apos;s pool keeps each blob as its connection stores it.</source>
@@ -44108,7 +44117,7 @@
     </unit>
     <unit id="storage.encrypts.backup-database.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:127</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:132</note>
       </notes>
       <segment>
         <source>A backup&apos;s database files are not encrypted by Quader.</source>
@@ -44117,7 +44126,7 @@
     </unit>
     <unit id="storage.encrypts.journal.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:129</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:134</note>
       </notes>
       <segment>
         <source>The revocation journal, the marker and the probes hold no content.</source>
@@ -44126,7 +44135,7 @@
     </unit>
     <unit id="storage.encrypts.bastion-caches.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:131</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:136</note>
       </notes>
       <segment>
         <source>A Bastion encrypts its cache when its chart gives it a key.</source>
@@ -44135,7 +44144,7 @@
     </unit>
     <unit id="storage.encrypts.mark.yes">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:151</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:156</note>
       </notes>
       <segment>
         <source>Encrypted</source>
@@ -44144,7 +44153,7 @@
     </unit>
     <unit id="storage.encrypts.mark.partly">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:153</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:158</note>
       </notes>
       <segment>
         <source>Depends</source>
@@ -44153,7 +44162,7 @@
     </unit>
     <unit id="storage.encrypts.mark.plain">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:155</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:160</note>
       </notes>
       <segment>
         <source>Plain on purpose</source>
@@ -44162,7 +44171,7 @@
     </unit>
     <unit id="storage.encrypts.mark.no">
       <notes>
-        <note category="location">src/app/features/settings/storage/encryption-section.ts:157</note>
+        <note category="location">src/app/features/settings/storage/encryption-section.ts:162</note>
       </notes>
       <segment>
         <source>Not encrypted</source>

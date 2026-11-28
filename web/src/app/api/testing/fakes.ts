@@ -217,7 +217,7 @@ export class FakeEncryptionApi extends EncryptionApi {
     answeredBy: 'quader-api-0',
     activeKeyId: '2026-10',
     keys: [
-      { id: '2026-10', active: true, sealedValues: 14, canary: 'ok' },
+      { id: '2026-10', active: true, sealedValues: 14, canary: 'ok', activatedAt: '2026-10-02T08:14:00Z' },
       { id: '2026-04', active: false, sealedValues: 3, canary: 'ok' },
     ],
     replicas: [

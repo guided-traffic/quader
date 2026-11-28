@@ -209,7 +209,9 @@ A sealed value is stored as `v1:<key ID>:<base64(nonce ‖ ciphertext ‖ tag)>`
 
 Rotation: a value under a key other than the active one is re-sealed (`Reseal`, `NeedsReseal`), a value under the active key is
 left as it is, so the re-encryption job is idempotent. The procedure in [R-ARCH-021](../spec/architecture.md#r-arch-021--encryption-of-stored-secrets-and-the-stored-secret-key)
-adds the new key first (decrypt-only on every replica), makes it active, re-seals, and removes the old key last.
+adds the new key first (decrypt-only on every replica), makes it active, re-seals, and removes the old key last. The first start of a replica
+with the new key active records when it became active in the key's canary row (`activated_at`, `MarkSecretKeyActivated`), which the
+encryption status and the storage page show as **Active since**.
 
 ## Redaction
 
@@ -730,15 +732,6 @@ Component: the account of the owner's file (Q-ARCH-1066) and the account his ins
 user, so a bulk download through a profile's `upstream/docker-hub` (on 2026-11-25 one of 315 tags on a machine of the site used up the
 address's anonymous allowance) or the kind nodes' pulls spend what the installation needs, and its fetches then wait on `429`. What closes
 it: a second Docker Hub user for the development machine, the owner's operational choice.
-
-### H-2431 · The storage page names the root key's last re-sealing, not when a key became active
-
-Component: the line **Root key** of Settings › Storage ([api-and-ui.md](../spec/api-and-ui.md) R-UI-264), read from
-`GET /api/v1/system/encryption`. Subject: an auditor who asks since when the active key of the stored secrets seals new values. The key ring
-is read from files at start (H-55) and keeps no time of a key's activation; the page names the last re-sealing job's end
-(`lastReencryption.finishedAt`) instead, which is when every sealed value was last moved to the active key, not when that key became
-active. Live on every installation that rotated the key without a re-sealing since; the time of the rollout that changed the key files is in
-the deployment's history, not in Quader's.
 
 ### H-1941 · Quader's audit trail does not show a rotation of a declared account's Secret
 

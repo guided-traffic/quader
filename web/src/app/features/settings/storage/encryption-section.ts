@@ -57,6 +57,11 @@ export class EncryptionSection {
   /** The connections whose list of storage keys is open. */
   protected readonly keysOpen = signal<ReadonlySet<string>>(new Set());
 
+  /** When the root key that seals now became active (R-API-049): the first start of a replica that held it as active; null if unknown. */
+  protected activeSince(ring: EncryptionStatus): string | null {
+    return ring.keys.find((k) => k.active)?.activatedAt ?? null;
+  }
+
   protected toggleKeys(c: StorageConnection): void {
     const next = new Set(this.keysOpen());
     if (next.has(c.id)) next.delete(c.id);

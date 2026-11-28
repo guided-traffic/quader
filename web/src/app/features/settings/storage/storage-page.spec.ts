@@ -227,6 +227,8 @@ describe('Admin area › Settings › Storage (R-UI-262)', () => {
     expect(encrypts).toContain('Artifacts on default');
     expect(encrypts).toContain('Backups: database');
     expect(text(enc.querySelector('.root-key')!)).toContain('Root key 2026-10 2 keys · check_circleRings agree');
+    // Since when the active key seals (R-API-049, activatedAt of the fake's key 2026-10).
+    expect(text(enc.querySelector('.root-key')!)).toContain('Active since 02.10.2026');
     // Identifiers only: no key material, no credential and no signed address on the page.
     expect(text(root)).not.toMatch(/X-Amz-Signature|secret_access_key|BEGIN /);
     await expectAccessible(root);

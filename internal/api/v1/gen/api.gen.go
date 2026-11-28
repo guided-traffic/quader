@@ -13290,6 +13290,9 @@ type DownloadLinkTestRequest struct {
 
 // EncryptionKey defines model for EncryptionKey.
 type EncryptionKey struct {
+	// ActivatedAt When the key became the active one: the first start of a replica that held it as its active key. Absent for a key that was never active on a replica of this installation; a restore carries the backup's time.
+	ActivatedAt *time.Time `json:"activatedAt,omitempty"`
+
 	// Active The answering replica seals with this key.
 	Active bool                `json:"active"`
 	Canary EncryptionKeyCanary `json:"canary"`

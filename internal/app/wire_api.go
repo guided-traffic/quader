@@ -161,6 +161,10 @@ func (a *App) verifyKeyRingCanaries(ctx context.Context, db *postgres.DB, ring *
 				return err
 			}
 		}
+		// The time the active key became active is the first start of a replica that held it as active (R-API-049).
+		if active := ring.ActiveKeyID(); active != "" {
+			return qs.MarkSecretKeyActivated(ctx, active)
+		}
 		return nil
 	})
 }

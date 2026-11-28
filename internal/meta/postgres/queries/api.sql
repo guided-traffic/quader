@@ -111,6 +111,15 @@ INSERT INTO secret_key_canary (key_id, ciphertext)
 VALUES (sqlc.arg(key_id)::text, sqlc.arg(ciphertext)::text)
 ON CONFLICT (key_id) DO NOTHING;
 
+-- name: MarkSecretKeyActivated :exec
+-- The first start of a replica that holds the key as its active key records when it became active (R-API-049); a later start keeps
+-- the time.
+UPDATE secret_key_canary SET activated_at = now() WHERE key_id = sqlc.arg(key_id)::text AND activated_at IS NULL;
+
+-- name: ListSecretKeyActivations :many
+-- When each key of the ring became active, for the encryption status (R-API-049, R-UI-264).
+SELECT key_id, activated_at FROM secret_key_canary WHERE activated_at IS NOT NULL ORDER BY key_id;
+
 
 -- name: CurrentLockTimeout :one
 -- The lock_timeout of the session, to restore it after the short wait of an

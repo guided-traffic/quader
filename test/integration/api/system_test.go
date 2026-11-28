@@ -458,6 +458,24 @@ func TestKeyRingStatus(t *testing.T) {
 	if strings := string(st.Body); strings == "" || contains(strings, "AQEBAQEB") {
 		t.Fatalf("the answer carries key material: %s", strings)
 	}
+	// Each key that was a replica's active key at its start carries the time it became active (H-2431 closed): A started with
+	// 2026-04 active, B with 2026-10.
+	activatedAt := func() map[string]string {
+		out := map[string]string{}
+		for _, id := range []string{"2026-04", "2026-10"} {
+			out[id] = e.stack.Text("SELECT coalesce((SELECT activated_at::text FROM quader.secret_key_canary WHERE key_id = $1), '')", id)
+		}
+		return out
+	}
+	before := activatedAt()
+	if before["2026-04"] == "" || before["2026-10"] == "" {
+		t.Fatalf("activated_at = %v, want both keys set", before)
+	}
+	for _, k := range send(t, c, "GET", "/api/v1/system/encryption", nil, admin...).JSON(t)["keys"].([]any) {
+		if km := k.(map[string]any); km["active"] == true && km["activatedAt"] == nil {
+			t.Fatalf("the active key %v carries no activatedAt", km)
+		}
+	}
 	// answeredBy names the replica whose ring the top-level values describe.
 	seenActive := map[string]string{}
 	for range 4 {
@@ -491,6 +509,10 @@ func TestKeyRingStatus(t *testing.T) {
 	})
 	if ok := send(t, c, "POST", "/api/v1/system/tasks/secrets-reencrypt/run", nil, admin...); ok.Status != 202 {
 		t.Fatalf("%d %s", ok.Status, ok.Body)
+	}
+	// A later start with the same active key keeps the time the key became active.
+	if after := activatedAt(); after["2026-04"] != before["2026-04"] {
+		t.Fatalf("a restart moved activated_at of 2026-04 from %s to %s", before["2026-04"], after["2026-04"])
 	}
 	_ = val
 }

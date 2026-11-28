@@ -551,6 +551,36 @@ func (q *Queries) ListJobsOldestFirst(ctx context.Context, arg ListJobsOldestFir
 	return items, nil
 }
 
+const listSecretKeyActivations = `-- name: ListSecretKeyActivations :many
+SELECT key_id, activated_at FROM secret_key_canary WHERE activated_at IS NOT NULL ORDER BY key_id
+`
+
+type ListSecretKeyActivationsRow struct {
+	KeyID       string
+	ActivatedAt pgtype.Timestamptz
+}
+
+// When each key of the ring became active, for the encryption status (R-API-049, R-UI-264).
+func (q *Queries) ListSecretKeyActivations(ctx context.Context) ([]ListSecretKeyActivationsRow, error) {
+	rows, err := q.db.Query(ctx, listSecretKeyActivations)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSecretKeyActivationsRow{}
+	for rows.Next() {
+		var i ListSecretKeyActivationsRow
+		if err := rows.Scan(&i.KeyID, &i.ActivatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSecretKeyCanaries = `-- name: ListSecretKeyCanaries :many
 SELECT key_id, ciphertext FROM secret_key_canary ORDER BY key_id
 `
@@ -579,6 +609,17 @@ func (q *Queries) ListSecretKeyCanaries(ctx context.Context) ([]ListSecretKeyCan
 		return nil, err
 	}
 	return items, nil
+}
+
+const markSecretKeyActivated = `-- name: MarkSecretKeyActivated :exec
+UPDATE secret_key_canary SET activated_at = now() WHERE key_id = $1::text AND activated_at IS NULL
+`
+
+// The first start of a replica that holds the key as its active key records when it became active (R-API-049); a later start keeps
+// the time.
+func (q *Queries) MarkSecretKeyActivated(ctx context.Context, keyID string) error {
+	_, err := q.db.Exec(ctx, markSecretKeyActivated, keyID)
+	return err
 }
 
 const setLocalLockTimeout = `-- name: SetLocalLockTimeout :one

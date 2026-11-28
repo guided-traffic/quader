@@ -26430,6 +26430,12 @@ components:
         canary:
           type: string
           enum: [ok, failed, absent]
+        activatedAt:
+          type: string
+          format: date-time
+          description: >-
+            When the key became the active one: the first start of a replica that held it as its active key. Absent for a key that
+            was never active on a replica of this installation; a restore carries the backup's time.
     EncryptionReplica:
       type: object
       required: [name, role, activeKeyId, keyIds]

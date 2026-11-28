@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -65,7 +66,15 @@ func (s *Server) GetEncryptionStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var last *gen.LastReencryption
+	activated := map[string]time.Time{}
 	err = s.o.API.Store.Read(ctx, func(db q.DBTX) error {
+		acts, err := q.New(db).ListSecretKeyActivations(ctx)
+		if err != nil {
+			return err
+		}
+		for _, a := range acts {
+			activated[a.KeyID] = a.ActivatedAt.Time.UTC()
+		}
 		runs, err := q.New(db).LastJobPerKind(ctx, []string{KindSecretsReencrypt})
 		if err != nil || len(runs) == 0 {
 			return err
@@ -87,7 +96,11 @@ func (s *Server) GetEncryptionStatus(w http.ResponseWriter, r *http.Request) {
 		Replicas: make([]gen.EncryptionReplica, 0, len(rep.Replicas)), RingsCompatible: rep.RingsCompatible, LastReencryption: last,
 	}
 	for _, k := range rep.Keys {
-		out.Keys = append(out.Keys, gen.EncryptionKey{Id: k.ID, Active: k.Active, SealedValues: k.SealedValues, Canary: gen.EncryptionKeyCanary(k.Canary)})
+		key := gen.EncryptionKey{Id: k.ID, Active: k.Active, SealedValues: k.SealedValues, Canary: gen.EncryptionKeyCanary(k.Canary)}
+		if at, ok := activated[k.ID]; ok {
+			key.ActivatedAt = &at
+		}
+		out.Keys = append(out.Keys, key)
 	}
 	for _, rr := range rep.Replicas {
 		out.Replicas = append(out.Replicas, gen.EncryptionReplica{

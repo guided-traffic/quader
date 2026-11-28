@@ -3532,8 +3532,8 @@ share one implementation in `internal/secrets`; this page owns the payload.
   "answeredBy": "quader-api-6f9c7d8b5-x2v4q",
   "activeKeyId": "2026-10",
   "keys": [
-    {"id": "2026-10", "active": true, "sealedValues": 14, "canary": "ok"},
-    {"id": "2026-04", "active": false, "sealedValues": 3, "canary": "ok"}
+    {"id": "2026-10", "active": true, "sealedValues": 14, "canary": "ok", "activatedAt": "2026-10-02T08:14:00Z"},
+    {"id": "2026-04", "active": false, "sealedValues": 3, "canary": "ok", "activatedAt": "2026-04-01T09:00:00Z"}
   ],
   "replicas": [
     {"name": "quader-api-6f9c7d8b5-x2v4q", "role": "api", "activeKeyId": "2026-10", "keyIds": ["2026-04", "2026-10"]},
@@ -3548,7 +3548,8 @@ share one implementation in `internal/secrets`; this page owns the payload.
   replica, as in R-OPS-004. Requests reach replicas at random, so during a rotation two refreshes
   can show different values; the UI therefore shows each replica's active key from `replicas` and
   labels the top-level values with `answeredBy`. `canary` is `ok`, `failed` or `absent` (no canary
-  row for that key ID yet). `keys` lists the union of the answering
+  row for that key ID yet). `activatedAt` is when the key became active: the first start of a replica that held it as its active key
+  writes it into the key's canary row, and it stays; absent for a key never active here. `keys` lists the union of the answering
   replica's ring and every key ID that sealed values reference. `sealedValues` counts sealed values
   per key ID over every sealed column registered with `internal/secrets`, the same registry the
   re-encryption job walks.
@@ -11751,9 +11752,8 @@ The owner, 2026-11-26: whether and where Quader encrypts, and what. Configured a
   behind it: the artifacts and the upload parts on the encrypted and on the plain connections (H-1317), the upload spool on the pod's disk
   (H-2), the secrets in the database (sealed under the root key), the rest of the database, a backup's artifacts as stored, a backup's
   database files (H-48), the journal, the marker and the probes (plain on purpose, H-1316), the Bastions' caches (per Bastion).
-- **Root key**: the active key ring's identifier, the number of keys, **Rings agree** (or **Rings differ** in the error tone) and the last
-  re-sealing's time; the ring keeps no time of a key's activation
-  ([H-2431](../security/data-and-secret-flow.md#h-2431--the-storage-page-names-the-root-keys-last-re-sealing-not-when-a-key-became-active)).
+- **Root key**: the active key ring's identifier, the number of keys, **Rings agree** (or **Rings differ** in the error tone), **Active
+  since** (the key's `activatedAt`, the first start of a replica that held it as its active key) and the last re-sealing's time.
 
 *Built on 2026-11-26 (W-37 P3):* [encryption-section.ts](../../web/src/app/features/settings/storage/encryption-section.ts) and its
 template; the list's words are the product's knowledge

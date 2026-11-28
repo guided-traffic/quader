@@ -140,6 +140,9 @@
         ><span class="material-icons" aria-hidden="true">error</span><ng-container i18n="@@storage.root-key.differ">Rings differ</ng-container></span
       >
     }
+    @if (activeSince(k); as since) {
+      &ngsp;·&ngsp;<span i18n="@@storage.root-key.active-since">Active since {{ since | time }}</span>
+    }
     @if (k.lastReencryption?.finishedAt; as at) {
       &ngsp;·&ngsp;<span i18n="@@storage.root-key.resealed">Last re-sealing {{ at | time }}</span>
     }
