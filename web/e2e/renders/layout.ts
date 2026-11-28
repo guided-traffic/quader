@@ -1561,6 +1561,16 @@ export const allowed: readonly {
     why: "a README's code block keeps a command as it is copied (a chart's `helm install …`, R-OCI-042) and scrolls a long line in its own region, up to a few screens",
   },
   {
+    // A Bastion card's acts stay at the right of the head's first line, on the middle of the name (Q-UI-1641, amended 2026-11-28). The
+    // name is the text of the fold's button, which the check does not read as text (a control's words are the control's), so where the
+    // hosts or the marks wrap under the name the check pairs the acts with that second line, one line (20 to 39 px) below them.
+    check: 'off-line',
+    screen: /^admin-bastions/,
+    what: /^section\.card(\.folded)? > div\.head > div\.row-actions > button/,
+    detail: /\(32 px high\) is [23]\d(\.\d)? px above the middle of its text's first line/,
+    why: "a Bastion card's acts stand on the name's line; the name is the fold button's text, and the text the check pairs them with is the hosts' or the marks' line wrapped under it (Q-UI-1641)",
+  },
+  {
     check: 'sideways',
     what: /^div\.readme-table/,
     why: "a document's table (the manual, a README) keeps its columns and scrolls in its own region where the page is narrower",

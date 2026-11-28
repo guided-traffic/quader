@@ -368,19 +368,34 @@ export function stateBadge(state: Bastion['state']): StateBadge {
   styles: `
     /* The head: the fold, the name, the hosts, the state and the source on the left, the acts at its end; the acts take a line of their
        own where the card is narrow. The buttons stand on the middle of the name's line (R-UI-175). */
+    /* Above the narrow layout the acts stay at the right of the head's first line on every card (Q-UI-1641, amended by B-1128f): the
+       title takes the room the acts leave and wraps inside it, its name, hosts, state and marks onto further lines under the name, never
+       under the acts. The head's items stand at its top, and the title's first line, 24 px, is padded to the buttons' 32 px, so the name
+       and the buttons share one middle (R-UI-175) however many lines the title takes. */
     .head {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: var(--quader-space-2) var(--quader-space-4);
     }
     .title {
       display: flex;
+      flex: 1 1 0;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--quader-space-1) var(--quader-space-3);
       min-inline-size: 0;
+      padding-block: calc((var(--quader-control-height) - 1.5rem) / 2);
+      /* What wraps starts where the name starts, after the chevron; the fold's button reaches back over the room. */
+      padding-inline-start: calc(1.25rem + var(--quader-space-1));
+    }
+    .title .fold {
+      margin-inline-start: calc(-1.25rem - var(--quader-space-1));
+    }
+    .head .row-actions {
+      flex: none;
+      flex-wrap: nowrap;
     }
     /* The fold's button and the hosts on the middle of one line (R-UI-175): the heading's line, 24 px, holds both, so the badge and the
        acts beside it stand on the same middle. */
@@ -435,6 +450,18 @@ export function stateBadge(state: Bastion['state']): StateBadge {
     /* Narrow: the name on a line of its own, each host on a line of its own under it, where the name starts; the state and the mark on
        the next line, the acts on theirs (W-41's 390 px). */
     @container content (max-width: 40rem) {
+      /* The title takes the whole line and the acts take theirs under it, as before (W-41's 390 px). */
+      .title {
+        flex-basis: 100%;
+        padding-block: 0;
+        padding-inline-start: 0;
+      }
+      .title .fold {
+        margin-inline-start: 0;
+      }
+      .head .row-actions {
+        flex-wrap: wrap;
+      }
       .card .title h2 {
         flex-basis: 100%;
       }

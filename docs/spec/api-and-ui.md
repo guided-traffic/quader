@@ -10482,8 +10482,11 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   Bastion's own acts: **Disable…** (its dialog asks **Soft**, "No new requests. Downloads that have started finish.", or **Hard**, "No new
   requests, and running downloads are cut.", [bastion.md](bastion.md) R-BAS-133), or while disabled **Enable** (the primary act) and,
   while a soft disable drains, **Disable hard…** naming the downloads it cuts; then **Delete**, which a declared registration offers
-  unavailable with its reason as its tooltip (R-UI-270). The token's acts are not the head's. Under the head, only when there is one,
-  also while folded: an act's refusal, and the token shown once.
+  unavailable with its reason as its tooltip (R-UI-270). The token's acts are not the head's. *Amended on 2026-11-28 (B-1128f,
+  Q-UI-1641):* above the narrow layout the acts stand at the right of the head's first line on every card, and what does not fit wraps
+  in the left part (name, hosts, state, the warning's mark, **Helm configuration**) onto further lines under the name, never under the
+  acts; in the narrow layout (390 px) the acts take a line of their own under the title, as before. Under the head, only when there is
+  one, also while folded: an act's refusal, and the token shown once.
 - **Under the head**, folding with the card: the description, one muted line; **Created** is the last line of **Details**.
 - **Main settings**, rows of name and control ([Q-UI-1621](#q-ui-1621--a-bastions-main-settings-are-rows-of-name-and-control-a-reader-reads-the-word),
   `<quader-setting>` of R-UI-267), each with its help behind the info sign after its name: **Web interface** and **Documentation**
@@ -33145,6 +33148,19 @@ end, unavailable on a declared registration (R-UI-270). **Applied in the spec:**
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), `headHosts` of
 [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts),
 [bastion-disable-dialog.ts](../../web/src/app/features/bastions/bastion-disable-dialog.ts).
+
+*Amended on 2026-11-28 (B-1128f, decided by the coordinator on the renders of
+[Q-UI-1665](#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside)):* on the folded page at 1,024 px the
+heads of `artifacts`, `dmz-leipzig`, `partners` and `dmz-dresden` dropped their acts under the head while `dmz-bonn` and `dmz-cologne` kept
+them at the right; on a page of one line per Bastion that reads as disorder, what the owner complained about that morning. Above the
+narrow layout the acts now stay at the right of the head's first line on every card: the title takes the room the acts leave (a flexible
+width from nothing, `flex: 1 1 0`) and wraps inside it, its name, hosts, state badge, the warning's mark and **Helm configuration** onto
+further lines under the name, never under the acts; the acts never wrap among themselves. The head's items stand at its top and the
+title's first line, 24 px, is padded to the buttons' 32 px, so the name and the buttons keep one middle (R-UI-175) however many lines the
+title takes; a wrapped line starts where the name starts, after the chevron. In the narrow layout (below 40 rem of content, 390 px) the
+title takes the whole line and the acts take theirs under it, as before. The render check `off-line` reads the name as the fold button's
+words, not as text, so it pairs the acts with the line wrapped under the name; that finding is allowed for the head's acts of the Bastions
+screens, one line below and no more (`allowed` of [layout.ts](../../web/e2e/renders/layout.ts)).
 
 ### Q-UI-1642 · The token's acts say what they do, and stand among the tokens
 
