@@ -99,7 +99,14 @@
       Guides
     </button>
     <!-- <<< M2 ui-packages -->
-    <button type="button" class="menu-item" cdkMenuItem [cdkMenuTriggerFor]="languageMenu" quaderOpenSubmenuOnClick>
+    <button
+      type="button"
+      class="menu-item"
+      cdkMenuItem
+      [cdkMenuTriggerFor]="languageMenu"
+      [cdkMenuPosition]="submenuPositions"
+      quaderOpenSubmenuOnClick
+    >
       <span i18n="@@shell.menu.language">Language</span>
       <span class="material-icons menu-chevron" aria-hidden="true">chevron_right</span>
     </button>

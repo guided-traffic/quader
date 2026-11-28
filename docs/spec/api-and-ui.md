@@ -16405,7 +16405,8 @@ How the language submenu is opened:
 | (b) Languages as `menuitemradio` entries inside the user menu, no submenu | The theme menu's pattern; the current language is checked | No nested menu | R-UI-045 and the top bar's description are "Language with its submenu"; changes a decided structure for a bug in the hover/click interplay |
 
 **Choice (submenu):** (a). The journey's roles (`menuitem` "Sprache", then `menuitem` "English") are what the ARIA menu pattern
-gives a submenu; the test is right and stays unchanged.
+gives a submenu; the test is right and stays unchanged. The submenu opens beside its entry, else on the entry's other side, else below it
+(`submenuPositions` of `app.ts`), so on a phone it no longer covers the start of the entry.
 
 **Rationale:** both findings came from the review's restyle and control swap, and both are found only in a real browser (jsdom
 has no hover and no colours). Revisit (links) when axe changes what it counts as a text block, or when running text moves into
@@ -34281,13 +34282,6 @@ Component: **Revoke matching tokens** of the issued CI tokens (`issuance-list.ts
 seed's one issuance expires an hour after the seed, so the walk `adminLists` finds nothing to revoke and takes the list with the action
 offered; the question itself is the confirm dialog's plain shape, measured by `make ui-states`. What would close it: an issuance the
 seed keeps valid through the run.
-
-### H-2007 · A submenu at 390 px covers the start of its parent's entry
-
-Component: the user menu's **Language** (`app.html`, the CDK's submenu placement). Subject: a person on a phone. Live: at 390 px the
-submenu has no room beside its parent and opens over its left part, so the entry reads "anguage" under it (`shell-menus-language`,
-2026-11-25). Overlap is left to the eye (Q-UI-1170); it is how a submenu opens where the window is narrow, and the parent closes with it.
-What would change it: a placement below the entry on a narrow window.
 
 ### H-1910 · The dialog states are measured in English only
 

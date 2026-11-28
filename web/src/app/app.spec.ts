@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { getDebugNode, signal } from '@angular/core';
+import { CdkMenuTrigger } from '@angular/cdk/menu';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { App, currentRouteOf } from './app';
@@ -469,5 +470,20 @@ describe('App shell', () => {
     expect(language.getAttribute('aria-expanded')).toBe('true');
     const languages = [...document.querySelectorAll<HTMLElement>('[role="menuitem"][lang]')];
     expect(languages.map((e) => e.textContent?.trim())).toEqual(['English', 'Deutsch']);
+  });
+
+  it('R-UI-171 the Language submenu opens beside its entry where there is room and below it where there is none', async () => {
+    const { fixture, root } = await render();
+    root.querySelector<HTMLButtonElement>('header .user-button')!.click();
+    await fixture.whenStable();
+    const language = [...document.querySelectorAll<HTMLElement>('.menu [role="menuitem"]')].find((e) =>
+      e.textContent?.trim().startsWith('Language'),
+    )!;
+    const trigger = getDebugNode(language)?.injector.get(CdkMenuTrigger);
+    expect(trigger?.menuPosition?.map((p) => `${p.originX}-${p.originY} ${p.overlayX}-${p.overlayY}`)).toEqual([
+      'end-top start-top',
+      'start-top end-top',
+      'start-bottom start-top',
+    ]);
   });
 });

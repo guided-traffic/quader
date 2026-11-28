@@ -14,6 +14,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { OpenSubmenuOnClick } from './shared/ui/open-submenu-on-click';
 import { CdkMenu, CdkMenuItem, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
+import { ConnectedPosition } from '@angular/cdk/overlay';
 import {
   ActivatedRouteSnapshot,
   NavigationEnd,
@@ -171,6 +172,15 @@ export class App {
    * (`/security/findings/…`) keeps it current.
    */
   protected readonly currentRoute = computed(() => currentRouteOf(this.url(), this.sidebarArea()?.sections ?? []));
+  /**
+   * The places of a submenu, the first that fits: beside its entry, on the entry's other side, else below the entry, where a phone has
+   * the room. Without the last the submenu opened over the start of its entry at 390 px ("anguage").
+   */
+  protected readonly submenuPositions: ConnectedPosition[] = [
+    { originX: 'end', originY: 'top', overlayX: 'start', overlayY: 'top' },
+    { originX: 'start', originY: 'top', overlayX: 'end', overlayY: 'top' },
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top' },
+  ];
   protected readonly themes: readonly { value: UiTheme | null; label: string; icon: string }[] = [
     { value: null, label: $localize`:@@shell.theme.system:Follow the system`, icon: 'brightness_auto' },
     { value: 'light', label: $localize`:@@shell.theme.light:Light`, icon: 'light_mode' },
