@@ -220,8 +220,9 @@ the declarations are in `api/openapi.yaml` (Q-AUTH-43).
 - **Hidden existence.** A token the caller may neither see nor revoke answers `404`, so token IDs cannot be enumerated; a list shows the
   caller's own tokens (through a token whose scope does not inherit, only its line) unless it holds `tokens:read`.
 - **Revocation by value is open.** `POST /api/v1/tokens/revoke` takes no credential (Q-AUTH-6). It answers `202` for a live token, a dead one and
-  an unknown well-formed value alike; only an administrator learns the owner (`200`). Each call counts in the limiter `auth.flow_starts`
-  of the client address (an IPv6 address as its `/64`, Q-AUTH-90), cluster-wide.
+  an unknown well-formed value alike; only an administrator learns the owner (`200`). Each call counts in the limiter `auth.token_revocations`
+  of the client address (an IPv6 address as its `/64`, Q-AUTH-90), cluster-wide, at the rate of `starts_per_address` but apart from the
+  sign-in's `auth.flow_starts`, so a flood of revocations from a shared address never blocks its sign-ins.
 - **A token never escapes the token it came from.** A derived token carries `derived_from`, and a rotation keeps it in the successor
   (or derives the successor from the presenting token), capped at the expiry of every token on the chain, so revoking a parent ends every
   successor of its children ([rotate.go](../../internal/auth/token/rotate.go), Q-AUTH-89). A derived token may rotate itself only if its
@@ -395,15 +396,6 @@ carries an administrator role binding therefore gives that role to whoever the i
 group, as the trust in the group-sync rules on [permissions.md](permissions.md#role-bindings-from-the-configuration) and the
 security notes of the specification describe. What makes it real: a provider whose users can create or name groups themselves, with a rule
 that maps such names onto a bound group.
-
-### H-134 · Revocation by value and the login routes share one budget per address
-
-Component: the limiter `auth.flow_starts` (R-AUTH-038). Subject: the sign-in of everyone behind one client address. Live in the MVP
-whenever the address is shared (a NAT, a proxy that is not trusted). `POST /api/v1/tokens/revoke` is open to unauthenticated callers and
-counts in the same per-address budget (an IPv6 address as its `/64`, Q-AUTH-90) as `/auth/oidc/*/start` and the local login. Someone who sends well-formed values from the
-address of a company's egress fills the budget, and the sign-ins from that address get `429` until the minute ends. The attacker needs
-no token and gains nothing but the denial. A trusted-proxy list with the real client address, and `starts_per_address` sized for the
-largest office, are the mitigations; a separate budget for the revocation would remove the coupling.
 
 ### H-297 · A token on the setup page is readable by anything that runs in the page until the page is left
 

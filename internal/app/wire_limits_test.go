@@ -4,11 +4,14 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/limits"
 )
 
@@ -52,5 +55,34 @@ func TestR_LIM_030_TheFirstIndexSetsTheModeGauge(t *testing.T) {
 		if got := modeGauge(t, reg); got != 1 {
 			t.Fatalf("quader_limits_mode after a reload = %v, want 1", got)
 		}
+	}
+}
+
+// TestR_AUTH_038_TheRevocationByValueSpendsABudgetOfItsOwn: the management API's revocation by value takes auth.token_revocations,
+// so a budget it has used up leaves the sign-in's auth.flow_starts of the same address untouched.
+func TestR_AUTH_038_TheRevocationByValueSpendsABudgetOfItsOwn(t *testing.T) {
+	ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{Registry: prometheus.NewRegistry(), LiveReplicas: func() int { return 1 }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lim := limitsArea{
+		flowStarts:       ls.NewLimiter("auth.flow_starts", cluster.ScopeCluster, 1.0/60, 1),
+		tokenRevocations: ls.NewLimiter("auth.token_revocations", cluster.ScopeCluster, 1.0/60, 1),
+	}
+	a := &App{cfg: &config.Config{}, parts: &wiring{}}
+	a.parts.put(reflect.ValueOf(lim))
+	svc := a.authServices()
+	if svc.TokenRevocations == nil {
+		t.Fatal("the revocation by value has no limiter")
+	}
+	ctx, bucket := t.Context(), "addr:203.0.113.7"
+	if ok, _ := svc.TokenRevocations.Allow(ctx, bucket); !ok {
+		t.Fatal("the first revocation was refused")
+	}
+	if ok, _ := svc.TokenRevocations.Allow(ctx, bucket); ok {
+		t.Fatal("the revocation budget of one was not used up")
+	}
+	if ok, _ := (takeLimiter{lim.flowStarts}).Allow(ctx, bucket); !ok {
+		t.Fatal("a used-up revocation budget refused the sign-in of the same address")
 	}
 }

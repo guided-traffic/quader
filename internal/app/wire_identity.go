@@ -424,8 +424,8 @@ func (a *App) authServices() v1.AuthServices {
 	if lg.service != nil {
 		svc.Login = lg.service
 	}
-	if lim.flowStarts != nil {
-		svc.FlowStarts = takeLimiter{lim.flowStarts}
+	if lim.tokenRevocations != nil {
+		svc.TokenRevocations = takeLimiter{lim.tokenRevocations}
 	}
 	return svc
 }

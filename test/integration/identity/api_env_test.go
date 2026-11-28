@@ -56,12 +56,12 @@ type served struct {
 func (r *replica) serve(e *env, val *apitest.Validator) *served {
 	r.t.Helper()
 	var flow v1.FlowLimiter
-	if r.flowStarts != nil {
-		flow = takeLimiter{r.flowStarts}
+	if r.tokenRevocations != nil {
+		flow = takeLimiter{r.tokenRevocations}
 	}
 	h := idapi.Handler(r.t, idapi.Components{
-		FlowStarts: flow,
-		Name:       r.name, DB: r.db, Changes: r.changes, Stage: r.stage, Manager: r.manager, Tokens: r.tokens, Settings: r.settings,
+		TokenRevocations: flow,
+		Name:             r.name, DB: r.db, Changes: r.changes, Stage: r.stage, Manager: r.manager, Tokens: r.tokens, Settings: r.settings,
 		Recorder: r.recorder, Auth: idapi.AuthConfig(r.tokenCfg), BaseURL: baseURL, Validator: val, AcceptsSession: false,
 	})
 	s := &served{replica: r, srv: httptest.NewServer(h)}

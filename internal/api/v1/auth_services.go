@@ -41,10 +41,10 @@ type AuthServices struct {
 	Sessions SessionService
 	// Login renders the login options; nil on a replica without a login.
 	Login LoginService
-	// FlowStarts is the limiter auth.flow_starts of the unauthenticated endpoints
-	// that run on the client address (R-AUTH-038); the revocation by value takes
-	// it. Nil: no limit.
-	FlowStarts FlowLimiter
+	// TokenRevocations is the limiter auth.token_revocations of the revocation by
+	// value, per client address (R-AUTH-038): a budget of its own, so that a flood of
+	// revocations from a shared address never blocks its sign-ins. Nil: no limit.
+	TokenRevocations FlowLimiter
 	// EndpointConfigured reports whether the configuration holds an endpoint of
 	// that name. A token listing shows the bound names it does not hold under
 	// unknownEndpoints (R-EP-011). Nil: every name counts as configured.
@@ -57,8 +57,8 @@ type AuthServices struct {
 	Config config.Auth
 }
 
-// FlowLimiter counts a request of an address against auth.flow_starts and says
-// whether it may go on, and if not for how long to wait (*cluster.Limiter behind
+// FlowLimiter counts a request of an address against a limiter of R-AUTH-038 and
+// says whether it may go on, and if not for how long to wait (*cluster.Limiter behind
 // an adapter).
 type FlowLimiter interface {
 	Allow(ctx context.Context, bucket string) (ok bool, retryAfter time.Duration)

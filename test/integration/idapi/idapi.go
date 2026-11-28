@@ -48,10 +48,10 @@ type Components struct {
 	// Sessions and Login are nil on a replica without a login.
 	Sessions v1.SessionService
 	Login    v1.LoginService
-	// FlowStarts is the limiter of the revocation by value; nil: none.
-	FlowStarts v1.FlowLimiter
-	Recorder   audit.Recorder
-	Auth       config.Auth
+	// TokenRevocations is the limiter of the revocation by value; nil: none.
+	TokenRevocations v1.FlowLimiter
+	Recorder         audit.Recorder
+	Auth             config.Auth
 	// BaseURL is server.base_url; the answers' Location headers and the cookies'
 	// origin are built from it.
 	BaseURL string
@@ -165,7 +165,7 @@ func Handler(t testing.TB, c Components) http.Handler {
 		Access: v1.NewAccess(engine),
 		API:    v1.Services{Config: APIConfig(), Store: c.DB, Audit: c.Recorder},
 		Auth: v1.AuthServices{
-			Manager: c.Manager, Tokens: c.Tokens, Settings: c.Settings, Sessions: c.Sessions, Login: c.Login, FlowStarts: c.FlowStarts, Config: c.Auth,
+			Manager: c.Manager, Tokens: c.Tokens, Settings: c.Settings, Sessions: c.Sessions, Login: c.Login, TokenRevocations: c.TokenRevocations, Config: c.Auth,
 		},
 	}
 	if c.Options != nil {

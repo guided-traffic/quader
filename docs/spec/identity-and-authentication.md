@@ -3471,6 +3471,7 @@ the replica's own memory, as `server.max_in_flight` does.
 |---|---|---|---|
 | `auth.credential_failures` | client address | rejected credentials (count-only: checked before validation, counted after a rejection) | `failures_per_address` per minute |
 | `auth.flow_starts` | client address; an IPv6 address counts as its `/64` (Q-AUTH-90) | every request to the endpoints listed below | `starts_per_address` per minute |
+| `auth.token_revocations` | client address, as `auth.flow_starts` | every `POST /api/v1/tokens/revoke`, apart from the sign-in's budget so a flood of revocations from a shared address never blocks its sign-ins | `starts_per_address` per minute |
 | `auth.device_code_failures` | principal ID | wrong user codes (count-only, R-AUTH-036) | `device_code_failures` per `auth.cli_login.ttl` |
 
 Each limiter is registered with the configured value as burst and that value divided by its window
@@ -3536,7 +3537,7 @@ The per-node counting weakness of the catalog's suspension mechanism does not ap
 - `/auth/oidc/*/start`;
 - npm `-/v1/login`;
 - `/api/v1/auth/device/authorize`;
-- `POST /api/v1/tokens/revoke`;
+- `POST /api/v1/tokens/revoke`, in its own limiter `auth.token_revocations`;
 - `POST /auth/local/login`, whose Argon2id verification runs for every attempt (R-AUTH-014).
 
 In addition, more than `max_pending_flows` unexpired pending rows in `oidc_login_flow` and

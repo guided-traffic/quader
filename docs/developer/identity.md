@@ -255,7 +255,7 @@ authentication stage is the auth area's (`wireAuth`, `authArea.stage`). What it 
 |---|---|---|
 | Audit recorder | `wire_api.go` `auditRecorder` | `infra.rec`, the audit area's recorder of step 4 ([audit.md](audit.md#the-source-of-an-event)), `audit.Nop{}` on a process without PostgreSQL |
 | `sessionsArea.store` (`session.Validator`) | `wire_login.go` `wireSessions` | login: `wireSessions` runs after `wireIdentity` and before `wireAuth`; a role without the sessions area (`packages`, `worker`) has no store, and `wireAuth` keeps the nil store a nil interface |
-| `limitsArea.failures`, `limitsArea.flowStarts` | `wire_api.go` `wireLimits` | `cluster.LimiterSet.NewLimiter("auth.credential_failures", …)` and `"auth.flow_starts"` |
+| `limitsArea.failures`, `limitsArea.flowStarts`, `limitsArea.tokenRevocations` | `wire_api.go` `wireLimits` | `cluster.LimiterSet.NewLimiter("auth.credential_failures", …)`, `"auth.flow_starts"` and `"auth.token_revocations"` |
 | `BreakGlassName` | `wire_identity.go` | `auth.break_glass.username`, the reserved username of the provisioner and the manager |
 | `Provisioner` | `identityArea.provisioner` | login: `wireLogin` hands it to the OIDC service, whose callback calls `SignIn` |
 | `principal.Metrics` | `wire_identity.go` `identityArea.metrics` | one instance per replica; the session store and the login count into the same families |
@@ -344,7 +344,7 @@ the subject of the download budgets of package 2 ([usage-and-limits.md](usage-an
 | `getCurrentToken`, `revokeCurrentToken`, `rotateCurrentToken` | `GET`, `DELETE /api/v1/tokens/current`, `POST /api/v1/tokens/current/rotate` | authenticated (404 `not_a_token` for a session) |
 | `revokeToken` | `DELETE /api/v1/tokens/{id}` | authenticated (owner, through a narrowed token only its line, 404 otherwise; `tokens:revoke`; an Owner of the account's project) |
 | `rotateToken` | `POST /api/v1/tokens/{id}/rotate` | authenticated (owner of a PAT; administrator or the account itself for a SAT; a narrowed token only its line, 404 for a token it does not see and 403 for one it sees through `tokens:read`), idempotent |
-| `revokeTokenByValue` | `POST /api/v1/tokens/revoke` | public, counted in `auth.flow_starts` |
+| `revokeTokenByValue` | `POST /api/v1/tokens/revoke` | public, counted in `auth.token_revocations` |
 | `revokeOwnTokens` | `DELETE /api/v1/users/me/tokens` | authenticated (a user), `x-quader-owner-rights` (a session or an inheriting token) |
 | `revokeUserTokens`, `revokeServiceAccountTokens` | `DELETE /api/v1/users/{username}/tokens`, `/service-accounts/{name}/tokens` | `tokens:revoke` |
 | `createServiceAccountTechnicalToken`, `createServiceAccountTechnicalTokenSecret` | `POST /api/v1/service-accounts/{name}/technical-tokens`, `…/technical-tokens/{tokenName}/secrets` | authenticated (an administrator, or a token of the account), recent authentication for a session, idempotent |

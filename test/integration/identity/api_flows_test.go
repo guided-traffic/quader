@@ -272,15 +272,15 @@ func TestR_AUTH_038_E1_8_ThrottleAcrossThreeReplicas(t *testing.T) {
 	})
 }
 
-// TestR_AUTH_038_RevocationByValueCountsInTheFlowStartBudget: POST
-// /api/v1/tokens/revoke is one of the unauthenticated endpoints that share the
-// cluster-wide budget auth.flow_starts per address (R-AUTH-038).
+// TestR_AUTH_038_RevocationByValueCountsInItsOwnBudget: POST /api/v1/tokens/revoke
+// counts in the cluster-wide budget auth.token_revocations per address (R-AUTH-038),
+// apart from the sign-in's auth.flow_starts.
 // The limiter's clock stands still and Valkey has 10 s for a count, as in TestR_AUTH_038_E1_8_ThrottleAcrossThreeReplicas.
-func TestR_AUTH_038_RevocationByValueCountsInTheFlowStartBudget(t *testing.T) {
+func TestR_AUTH_038_RevocationByValueCountsInItsOwnBudget(t *testing.T) {
 	e := newEnv(t)
 	e.vcfg.CommandTimeout = 10 * time.Second
 	stopped := time.Now()
-	opts := replicaOpts{valkey: vkLive, flowStarts: 4, liveReplicas: 3, limiterNow: func() time.Time { return stopped }}
+	opts := replicaOpts{valkey: vkLive, tokenRevocations: 4, liveReplicas: 3, limiterNow: func() time.Time { return stopped }}
 	reps := []*replica{e.newReplica("a", opts), e.newReplica("b", opts), e.newReplica("c", opts)}
 	for _, r := range reps {
 		waitFor(t, "Valkey on "+r.name, 20e9, r.vk.Available)

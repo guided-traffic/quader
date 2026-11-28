@@ -265,13 +265,13 @@ type replicaOpts struct {
 	// rejected credentials per minute and address, among liveReplicas replicas.
 	failureBudget int
 	liveReplicas  int
-	// limiterNow is the clock of the cluster limiters (failureBudget, flowStarts); nil is the real one. A test that counts
+	// limiterNow is the clock of the cluster limiters (failureBudget, tokenRevocations); nil is the real one. A test that counts
 	// a budget across several requests stops it, so that no window turns and no token refills however long the requests
 	// take on a loaded host.
 	limiterNow func() time.Time
-	// flowStarts, when positive, gives the API the cluster limiter auth.flow_starts
+	// tokenRevocations, when positive, gives the API the cluster limiter auth.token_revocations
 	// with that many requests per minute and address.
-	flowStarts int
+	tokenRevocations int
 	// auditDB also writes the events to the audit_event table (the real writer),
 	// next to the in-memory capture.
 	auditDB bool
@@ -296,9 +296,9 @@ type replica struct {
 	rec     *capture
 	// recorder is what the components record into: the capture, and with
 	// replicaOpts.auditDB the audit writer as well.
-	recorder   audit.Recorder
-	writer     *audit.Writer
-	flowStarts *cluster.Limiter
+	recorder         audit.Recorder
+	writer           *audit.Writer
+	tokenRevocations *cluster.Limiter
 
 	principals  *principal.PGStore
 	manager     *principal.Manager
@@ -410,12 +410,12 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	r.provisioner = principal.NewProvisioner(principal.ProvisionerOptions{
 		DB: r.db, Notifier: r.changes, Recorder: r.recorder, BreakGlassName: "breakglass", Metrics: metrics,
 	})
-	if o.flowStarts > 0 {
+	if o.tokenRevocations > 0 {
 		ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{Valkey: r.vk, Registry: prometheus.NewRegistry(), LiveReplicas: func() int { return max(1, o.liveReplicas) }, Now: o.limiterNow})
 		if err != nil {
 			t.Fatal(err)
 		}
-		r.flowStarts = ls.NewLimiter("auth.flow_starts", cluster.ScopeCluster, float64(o.flowStarts)/60, o.flowStarts)
+		r.tokenRevocations = ls.NewLimiter("auth.token_revocations", cluster.ScopeCluster, float64(o.tokenRevocations)/60, o.tokenRevocations)
 	}
 	limiter := o.limiter
 	if o.failureBudget > 0 {

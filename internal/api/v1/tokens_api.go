@@ -694,7 +694,7 @@ func (s *Server) RevokeTokenByValue(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, unavailable("The token service"))
 		return
 	}
-	if l := s.o.Auth.FlowStarts; l != nil {
+	if l := s.o.Auth.TokenRevocations; l != nil {
 		if ok, retry := l.Allow(r.Context(), auth.AddressBucket(httpserver.InfoFrom(r.Context()).Client.String())); !ok {
 			httpserver.Problem(w, r, errs.E(errs.RateLimited, errs.CodeRateLimited,
 				"Too many requests from this address; retry later.", errs.WithRetryAfter(retry)))
