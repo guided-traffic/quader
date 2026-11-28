@@ -20,11 +20,15 @@ ARG ANSIBLE_CORE_VERSION
 ARG ANSIBLE_SERIES
 ENV PYTHONDONTWRITEBYTECODE=1 ANSIBLE_NOCOLOR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY constraints-${ANSIBLE_SERIES}.txt /tmp/constraints.txt
-# pip's --timeout ends a silent connection at 30 s, fetch.sh's bound an attempt that trickles.
+# pip's --timeout ends a silent connection at 30 s, fetch.sh's bound an attempt that trickles. The two checks after it hold what the
+# Ansible guide says of the client (internal/formats/ansible/guide/install.md): where it caches the server's answers and the flag that
+# clears them; a release that changes either fails this build.
 RUN --mount=type=bind,from=ci,target=/ci set -eu; \
     bash /ci/fetch.sh "pip install of ansible-core ${ANSIBLE_CORE_VERSION} (pypi.org)" 180 3 \
       pip install --no-cache-dir --timeout 30 --constraint /tmp/constraints.txt "ansible-core==${ANSIBLE_CORE_VERSION}"; \
     rm /tmp/constraints.txt; \
+    ansible-config dump | grep -qx "GALAXY_CACHE_DIR(default) = ${HOME}/.ansible/galaxy_cache"; \
+    ansible-galaxy collection install --help | grep -q -- --clear-response-cache; \
     QUADER_APT_OPTIONS="-o APT::Install-Recommends=false" bash /ci/apt-install.sh curl; \
     rm -rf /var/lib/apt/lists/*
 COPY --from=fwd fwd-linux-${TARGETARCH} /usr/local/bin/fwd

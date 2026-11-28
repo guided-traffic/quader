@@ -4544,12 +4544,12 @@ first time in a user's pipeline. The differences in the source (`api.py`, `token
 `constraints-2.17.txt` and `constraints-2.21.txt` pin every package by exact version. A file that PyPI replaced under the same version would
 not be noticed by the build. Dormant: PyPI refuses a replacement of a file; real when a project is yanked and re-uploaded by another party.
 
-### H-866 · The guide's statements about the client are not run
+### H-866 · The guide's statements about roles are not run
 
-The guide says what `ansible-galaxy` caches (`~/.ansible/galaxy_cache`, `--clear-response-cache`), which server a role install takes and that a
-role with a Git source bypasses Quader. They are read from the documentation and the source (the verification table above); the tests prove the
-install, publish and credential paths, not these sentences. Live for the cache statement: a client release that renames the flag makes the
-guide wrong without a test failing.
+The guide's cache statements (`~/.ansible/galaxy_cache`, `--clear-response-cache`) are checked at every build of the two client images
+([Dockerfile](../../../test/e2e/ansibleclients/Dockerfile)): a release that changes either fails the build. Which server a role install
+takes and that a role with a Git source bypasses Quader are read from the documentation and the source, not run. Live while a client
+release can change them unnoticed.
 
 ### H-867 · A ~/.netrc line for the host wins over the token for every request
 
