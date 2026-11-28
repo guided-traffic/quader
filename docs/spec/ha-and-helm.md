@@ -13654,7 +13654,7 @@ exit, and its effect is lost; the next use records most of them again, a half-fi
 
 Component: `QuaderValkeySentinelsDegraded` ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), R-OPS-046). Subject: whether the alert fires in an installation when the Sentinel quorum is lost. `promtool test rules` feeds the gauge's series to the expression; the set `ha-faults` checks the gauge `quader_valkey_sentinels_reachable` on the pods. The profile `alerts` runs a Prometheus through the ServiceMonitor and proves `QuaderValkeyUnavailable` and the other alerts its tests wait for firing; for this one it only reads that it resolves after the outage (`TestAlerts_R_OPS_046_ValkeyOutage`).
 
-Live today, for this alert. What makes it real: a metric the pods do not export under the name the rule reads would leave it silent while both tiers stay green.
+A metric name the code does not register fails the rule test's subtest "every metric an expression reads is a metric of the catalogue the binary exports" ([prometheusrule_test.go](../../test/chart/prometheusrule_test.go); `quader_valkey_sentinels_reachable` is registered in [valkey_metrics.go](../../internal/cluster/valkey_metrics.go)). Live today, for this alert: a label or selector of the rule that the scraped series do not carry would leave it silent while both tiers stay green.
 
 ### H-792 · A backup or restore pod cut off from the network is not injected
 
@@ -13662,11 +13662,11 @@ Component: the Jobs `quader-backup` and the restore Job (R-HA-007 rows "Backup p
 
 Live today for the backup and the restore Job. Not verified, and this is the gap: what a run does when its connection stalls without an error (a black-holed route), as opposed to one that is refused or reset; the client timeouts of R-STOR-033 and the run's lease bound it on paper.
 
-### H-793 · The dev store was not shown to reject a wrong secret key
+### H-793 · A changed object-store Secret was not shown to reach the pods
 
-Component: the e2e run of R-HA-007's row "S3 credentials fail" (the first version of `TestHAFaults_ObjectStoreCredentialRejected`, removed). Subject: whether the SeaweedFS of the dev profile answers a request signed with a wrong secret key with a rejection. The test replaced `secret-access-key` in the Secret `quader-s3` (the one Quader mounts, `secrets.s3.existingSecret`) under the load, with the operator's annotations taken off; in the nightly dispatches 42587147342 and 42595613488 no request failed for five minutes and no replica logged an object-store error. Whether the Secret did not reach the pods, or the store does not check the signature, is not established.
+Component: the e2e run of R-HA-007's row "S3 credentials fail" (the first version of `TestHAFaults_ObjectStoreCredentialRejected`, removed). The pinned SeaweedFS of the dev profile rejects a wrong secret key: `TestS3RejectsWrongCredentials` ([s3_test.go](../../test/integration/smoke/s3_test.go)) runs against the same image (`SEAWEEDFS_IMAGE` = `DEV_SEAWEEDFS_IMAGE` in [versions.env](../../tools/versions.env)). The removed test replaced `secret-access-key` in the Secret `quader-s3` under load; in the nightly dispatches 42587147342 and 42595613488 no request failed for five minutes, so the changed Secret did not reach the pods within that time.
 
-Live today for that row: the circuit, the log line and the credential codes are proven by unit tests ([guard_test.go](../../internal/blob/guard_test.go), [client_test.go](../../internal/blob/s3/client_test.go)) against a fake store; no run shows a real store's answer to a revoked key or a wrong secret.
+Live today for that row: whether and when a changed Secret reaches the pods is not shown; the circuit, the log line and the credential codes are proven by unit tests ([guard_test.go](../../internal/blob/guard_test.go), [client_test.go](../../internal/blob/s3/client_test.go)) against a fake store.
 
 ### H-795 · The e2e legs of E5.10 are not yet shown green on a runner
 

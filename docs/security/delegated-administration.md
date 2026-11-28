@@ -239,10 +239,6 @@ The gaps of these mechanisms recorded on the spec pages are linked here; the one
   delete that fails after the policy deletions leaves the project with fewer policies.
 - [H-406](../spec/authorization.md#h-406--the-audit-event-of-a-refused-project-administrator-does-not-name-the-project): the audit
   event of a refused declaration does not name the project.
-- [H-399](../spec/authorization.md#h-399--a-global-service-account-and-a-project-key-created-at-the-same-instant-can-overlap): a global
-  service account and a project key created at the same instant can overlap.
-- [H-405](../spec/authorization.md#h-405--a-global-policy-that-predates-a-project-keeps-the-projects-prefix): a global policy that
-  predates a project keeps the project's prefix.
 
 ### H-403 · What a project administrator still reaches of an upstream an administrator configured
 

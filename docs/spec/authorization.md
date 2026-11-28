@@ -5624,11 +5624,11 @@ accounts; two creates of `web` and `web-app` would each pass it against the stat
 | (b) A database constraint | An exclusion constraint on the key prefix | Declarative | It cannot express the rule against service account names; a schema change |
 | (c) Check without a lock | The state of the read | Simplest | The race |
 
-**Choice:** (a). The lock covers project creation only; a global service account created in the same instant is H-399.
+**Choice:** (a), retired with the overlap rule by Q-AUTHZ-209; the lock number 3 is never reused.
 
 **Rationale:** project creation is rare and administrator-only, so the queue costs nothing.
 
-**Applied in the spec:** R-AUTHZ-026 (the key rule). Gap: [H-399](#h-399--a-global-service-account-and-a-project-key-created-at-the-same-instant-can-overlap).
+**Applied in the spec:** R-AUTHZ-026 (the key rule). Its gap H-399 closed with the rule.
 
 ### Q-AUTHZ-195 · What a project administrator gets for a request that names no project it may use
 
@@ -5744,7 +5744,7 @@ Context: [Q-AUTHZ-176](#q-authz-176--names-of-a-project-are-prefixed-with-its-ke
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Reserve the prefix for new global policies; refuse auto-join groups in project policies, whatever the action (chosen) | A new global policy named `<key>-…` of an existing project is 422 `name_reserved_by_project` (create and validate; an update of a policy that already has such a name is left alone); an auto-join group in a project policy is 422 `principal_outside_project`, and the build skips such an entry should a group turn auto-join afterwards | One rule for the names of all three objects; `authenticated` and the auto-join group are treated alike | A global policy `web-…` that exists before the project `web` stays (H-405) |
+| (a) Reserve the prefix for new global policies; refuse auto-join groups in project policies, whatever the action (chosen) | A new global policy named `<key>-…` of an existing project is 422 `name_reserved_by_project` (create and validate; an update of a policy that already has such a name is left alone); an auto-join group in a project policy is 422 `principal_outside_project`, and the build skips such an entry should a group turn auto-join afterwards | One rule for the names of all three objects; `authenticated` and the auto-join group are treated alike | A global policy `web-…` that exists before the project `web` stays (superseded: Q-AUTHZ-209 names project policies `<projectKey>/<name>`, so no global name collides; H-405 closed) |
 | (b) Correct the text of Q-AUTHZ-176 | Say that global policies are exempt | No code | The 409 oracle stays |
 | (c) Refuse auto-join groups for write actions only | `read` stays open | Smaller change | `authenticated` is refused for read, so the group would be a way around it |
 
@@ -5752,7 +5752,7 @@ Context: [Q-AUTHZ-176](#q-authz-176--names-of-a-project-are-prefixed-with-its-ke
 
 **Rationale:** the refusal of `authenticated` in a project policy is for a reason that holds for read as well: what a project grants it grants to people it named. The development agent records no revisit condition.
 
-**Applied in the spec:** R-AUTHZ-026 (project policies, entries), [Q-AUTHZ-176](#q-authz-176--names-of-a-project-are-prefixed-with-its-key-and-a-global-name-never-takes-a-project-prefix) (option (a) reads "a global service account or policy name"). Gap: [H-405](#h-405--a-global-policy-that-predates-a-project-keeps-the-projects-prefix). Code: `internal/authz/validate.go` (`resolveProject`, `projectRule`), `index.go`, `queries/authz.sql` (`AuthzProjectKeyPrefixing`, `AuthzBuildEntries`).
+**Applied in the spec:** R-AUTHZ-026 (project policies, entries), [Q-AUTHZ-176](#q-authz-176--names-of-a-project-are-prefixed-with-its-key-and-a-global-name-never-takes-a-project-prefix) (option (a) reads "a global service account or policy name"). Code: `internal/authz/validate.go` (`resolveProject`, `projectRule`), `index.go`, `queries/authz.sql` (`AuthzProjectKeyPrefixing`, `AuthzBuildEntries`).
 
 ### Q-AUTHZ-201 · A project administrator's refusals are audited as the denial of the capability
 
@@ -7742,24 +7742,6 @@ stale `If-Match`, a repository or service account that remains). A crash of the 
 milliseconds between the policy deletions and the closing transaction, leaves the project with fewer policies than it had; every
 deletion is audited and journaled as any policy deletion, and nothing grants. The delete answers 409 or 5xx and can be
 repeated; the policies are not restored.
-
-### H-399 · A global service account and a project key created at the same instant can overlap
-
-The creation of projects is serialised (Q-AUTHZ-194), and the creation of a global service account checks the project keys it
-reads. The two checks do not share a lock: a project `web` and a global service account `web-bot` created in the same instant
-can both succeed. The name is then a global account that starts with a project's prefix, which the administrator of `web` could
-mistake for its own; the account has no project grant, and nothing is granted by the name. The overlap is found by
-`ProjectGlobalAccountsWithPrefix` the next time a project key is created and by the listing of global service accounts.
-
-### H-405 · A global policy that predates a project keeps the project's prefix
-
-A new global policy takes no name that starts with a project key and a hyphen (Q-AUTHZ-200), and a project key is not checked against
-the names of global policies when the project is created. A global policy `web-readers` that exists before the project `web`
-therefore stays, and a delegate of `web` that creates `web-readers` meets 409 `already_exists`, which tells it a global policy of that
-name exists. The same holds for a global policy and a project created in the same instant (no lock covers both). Live only for an
-installation that has global policies named like a project it creates later; what makes it real is a delegate that guesses names.
-Nothing is granted by the name, and the policy stays writable by the holders of `policies:write`. Renaming is not possible (the name
-is immutable); the remedy is to create the policy again under another name.
 
 ### H-406 · The audit event of a refused project administrator does not name the project
 

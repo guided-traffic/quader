@@ -387,7 +387,7 @@ one implementation of the key rules (Q-CI-42). Decided on the way:
 request that cannot succeed by its own parameters: `ttl_below_minimum`, an empty `subject_token`),
 [Q-CI-42](../spec/gitlab-ci-oidc.md#q-ci-42--one-implementation-of-the-key-rules-the-shared-leaf) and
 [Q-CI-43](../spec/gitlab-ci-oidc.md#q-ci-43--the-reasons-the-integration-tier-cannot-reach) (the reasons the integration tier cannot
-reach). The gaps are H-418 to H-420 of [ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
+reach). The gaps are H-419 and H-420 of [ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
 
 ### Files
 
@@ -550,7 +550,7 @@ identity), [Q-CI-49](../spec/gitlab-ci-oidc.md#q-ci-49--what-bounds-the-cost-of-
 [Q-CI-50](../spec/gitlab-ci-oidc.md#q-ci-50--an-issuer-change-that-moves-trust-resets-the-keys-or-is-refused) (key location and pin
 changes), [Q-CI-51](../spec/gitlab-ci-oidc.md#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer) (the scope
 answer, the prefix order, the replay margin, the issuer re-read). The gaps are H-424 to H-427 of
-[ci-federation.md](../security/ci-federation.md#what-this-does-not-cover); H-413 and H-418 are corrected there.
+[ci-federation.md](../security/ci-federation.md#what-this-does-not-cover); H-413 is corrected there, H-418 closed.
 
 ### What the other packages rely on
 

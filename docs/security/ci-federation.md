@@ -220,8 +220,8 @@ exchanges with 429 and cannot make Quader accept one.
 or group grant, a class or a format filter) the replica's grant index answers ([ci_scope.go](../../internal/authz/ci_scope.go)); the
 index can lag a policy change by the bound of [R-AUTHZ-028](../spec/authorization.md), which can refuse a requested item or leave one
 out of the answer's `scope` but never grants, because the policy grants of a CI token are decided live at use time. A key that names no
-repository is `scope_not_granted`, with the description of every item the grants do not hold, so the answer tells nobody which
-repositories exist ([H-418](#h-418--a-matched-job-learns-which-repository-keys-exist-through-its-scope)).
+repository is `scope_not_granted`, with the description of every item the grants do not hold, so the answer tells a job only what its
+own grants hold, never which repositories exist ([Q-CI-51](../spec/gitlab-ci-oidc.md#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer)).
 
 ## What a CI token can do
 
@@ -377,22 +377,6 @@ the re-creation; [R-AUTHZ-002](../spec/authorization.md) promises that a princip
 which holds for policies, role bindings and owners but not for a mapping's group list. Live: the mapping store (W3) is built and saves
 mappings with groups, so every system-tier mapping that lists one is exposed. What makes it real: an administrator who re-creates a
 deleted group for another team.
-
-### H-418 · A matched job learns which repository keys exist through its scope
-
-Component: the `scope` parameter of the exchange (R-CI-007). Subject: a job whose token matches a mapping and that sends
-`scope=read:<key>` for keys it is not granted.
-
-The earlier gap is closed ([Q-CI-51](../spec/gitlab-ci-oidc.md#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer),
-[exchange_scope.go](../../internal/ci/exchange_scope.go)): a key that named no repository answered `scope_malformed` and one that exists
-and is not granted `scope_not_granted`, so the job learnt whether a repository of that key exists, which `authz.hide_existence` hides
-from every other caller. It was wider than written: every project Owner who controls a pipeline can save a mapping of its tier
-that matches it, so the oracle reached every repository key of the installation from any project, not only from the jobs of a system
-mapping. Now an item whose key names no repository is held by no grant and answers `scope_not_granted` with the same description as
-every item the grants do not hold.
-
-What stays open: an item answers whether the token's own grants hold it, which its mapping's author knows already; nothing is told of a
-repository the grants do not cover.
 
 ### H-419 · A flood from many addresses writes one denial row per address
 

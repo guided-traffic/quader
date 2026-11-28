@@ -8145,12 +8145,10 @@ perspective is in [security/privilege-footprint.md](../security/privilege-footpr
 
 ### H-42 · Secret masking in the delivery log matches known encodings only
 
-The delivery log masks secret values in plain, base64 and URL-encoded form, and replaces the values
-of authorization-type headers entirely (R-OPS-044). A template that transforms a secret further,
-for example by hashing it or embedding it in a JWT, puts a derived value into the stored request
-that masking does not recognise. That derived value is readable by holders of `webhooks.read`. The
-gap is live for templated handlers with such templates. Review templates, and grant `webhooks.read`
-narrowly.
+The delivery log masks secret values in plain, base64 and URL-encoded form and replaces authorization-type headers entirely
+(R-OPS-044). A template that derives a value from a secret (a hash, a JWT) stores it unmasked, readable by holders of
+`webhooks.read`. Dormant: webhooks (R-OPS-035 to R-OPS-044) are not built. What makes it real once they are: a templated handler
+that transforms a secret.
 
 ### H-2250 · A mirror pass's image stands among the finished with its manifests until its layers begin
 

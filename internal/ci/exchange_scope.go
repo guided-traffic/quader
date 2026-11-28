@@ -12,8 +12,8 @@ import (
 // them as its scope, and the answer's `scope` lists the effective grants in the request grammar. What the text of
 // the inline grants cannot tell (a policy or group grant, a class or a format filter against a key) the grant index
 // of the replica answers ([GrantIndex]), in memory. Whether a key names a repository is asked of nobody: a key that
-// names none is not held, and answers scope_not_granted like a repository that exists and is not granted (H-418,
-// Q-CI-51), so a matched job learns nothing of which repositories exist.
+// names none is not held, and answers scope_not_granted like a repository that exists and is not granted
+// (Q-CI-51), so a matched job learns nothing of which repositories exist.
 
 // GrantIndex is the grant index of the replica seen from one bundle: internal/authz.CIScope.
 type GrantIndex interface {
@@ -44,7 +44,7 @@ type scoped struct {
 
 // narrow applies the request's items to the bundle. Without items the token inherits the bundle unnarrowed
 // ({"inherit": true}) and the answer lists the policy and group items, then the inline items. With items, an item no
-// grant holds is scope_not_granted (no partial token), whether or not its key names a repository (H-418), and the
+// grant holds is scope_not_granted (no partial token), whether or not its key names a repository (Q-CI-51), and the
 // answer lists the items the index held, then the narrowed inline items.
 func narrow(f claims.Frozen, items []claims.ScopeItem, idx GrantIndex) (scoped, *ExchangeError) {
 	if len(items) == 0 {

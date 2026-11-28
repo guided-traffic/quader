@@ -807,8 +807,7 @@ selector  = repository selector of an instance context, authorization.md R-AUTHZ
   context ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)). An item that admits no action the matched grants hold at exchange time answers 400 `invalid_scope`
   [`scope_not_granted`] at step 8; no partial token is issued. A key selector naming no existing repository is
   such an item and answers the same, with the same description, so neither an anonymous caller nor a matched job
-  learns which repositories exist ([Q-CI-51](#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer),
-  [ci-federation.md](../security/ci-federation.md) H-418). At use time the scope is a ceiling like every token scope
+  learns which repositories exist ([Q-CI-51](#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer)). At use time the scope is a ceiling like every token scope
   (R-AUTHZ-013).
 - Package and path narrowing is not expressible in the request. The mapping's grants already
   carry it.

@@ -13602,18 +13602,19 @@ What makes it real: a Valkey reachable from other workloads, without a NetworkPo
 to Quader's pods and the Sentinels; an ACL user shared with other applications, or the `default`
 user; TLS switched off on a network an attacker can observe, which exposes the ACL password.
 
-### H-55 · Key files of the stored-secret key ring are read once at start-up
+### H-55 · A key file changed under the same name stays in memory until a restart
 
 Stage: the key files of `secrets.encryption_key_files`, read by the key-ring loader at start-up
 (R-ARCH-021, [ha-and-helm.md](ha-and-helm.md) R-HA-027), for every sealed column.
 
-Live from the first rotation: a key file that is replaced, or removed from the list, keeps its key in
-memory on every replica until that replica restarts. A key that is suspected compromised therefore
-stays in use on a replica that was not restarted.
+| Change | What the replicas hold |
+|---|---|
+| A key added to or removed from `secrets.encryption.keys` of the chart | Every replica rolls: the annotation `checksum/encryption-keys` of [_deployment.tpl](../../deploy/helm/quader/templates/_deployment.tpl) hashes the list (chart test "a change of the key list rolls the pods") |
+| The content of a key file replaced under the same name in the Secret | The old key until the replica restarts |
+| Any change in an installation outside the chart | The old ring until the replica restarts |
 
-Subject: the confidentiality of the sealed values under that key. What makes it real: an operator
-rotates a key file and expects the old key to stop decrypting, or a key file is copied into a Secret
-that other workloads can read. Mitigation today is the restart of every replica after a rotation.
+Subject: the confidentiality of the sealed values under a key the operator believes replaced. Live for the last two rows; what
+makes it real is a key suspected compromised and overwritten in place. Rotate by a new file name, or restart every replica.
 
 ### H-56 · The object-store endpoint skips the egress address policy
 

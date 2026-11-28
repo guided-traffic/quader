@@ -38,9 +38,8 @@ const (
 	ConfigVirtualMembership int32 = 1
 	// ConfigDocuments serialises the apply of configuration documents.
 	ConfigDocuments int32 = 2
-	// ConfigProjects serialises the creation of projects: the overlap rule of their
-	// keys reads every other key (R-AUTHZ-026, Q-AUTHZ-194).
-	ConfigProjects int32 = 3
+	// 3 was the creation of projects, retired with the overlap rule of their keys
+	// (Q-AUTHZ-209); never reused.
 	// ConfigBastionRegistrations serialises the creation of Bastion registrations, so that two creates on
 	// different replicas cannot both pass bastions.max_registrations (R-BAS-004).
 	ConfigBastionRegistrations int32 = 4
@@ -54,7 +53,7 @@ const (
 // object type as the first statement of a configuration transaction. It ends
 // with the transaction and works through a transaction-mode pooler.
 func LockConfigObject(ctx context.Context, tx meta.Tx, object int32) error {
-	if object != ConfigVirtualMembership && object != ConfigDocuments && object != ConfigProjects && object != ConfigBastionRegistrations && object != ConfigAutoClaims {
+	if object != ConfigVirtualMembership && object != ConfigDocuments && object != ConfigBastionRegistrations && object != ConfigAutoClaims {
 		return fmt.Errorf("cluster: %d is not a registered configuration lock object", object)
 	}
 	ptx, ok := postgres.Unwrap(tx)
