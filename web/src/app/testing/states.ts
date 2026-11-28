@@ -68,8 +68,9 @@ function hideBehind(): void {
 /**
  * Opens a state in every window of `WINDOWS`, measures it with the render set's own `layoutFindings` and `innerScroll` (layout.ts:
  * an overlay has one scroll of its own at most, R-UI-215) and fails with every finding, named as failures.txt names it. With
- * `UI_STATES_PICTURES=1` a picture of each window is written
- * to `.out/ui-states/<name>-<width>.png`.
+ * `UI_STATES_PICTURES=1` a picture of each window is written to `.out/ui-states/<name>-<width>.png`, and one of the same state in the
+ * dark scheme to `<name>-dark-<width>.png`: no check measures a colour, so a colour wrong only in dark is seen there. The layout is the
+ * light one's, measured above.
  */
 export async function expectState(name: string, open: Open): Promise<void> {
   const lines: string[] = [];
@@ -83,7 +84,13 @@ export async function expectState(name: string, open: Open): Promise<void> {
     hideBehind();
     // The window is the state's first and only height, so a scroll inside a dialog's one scroll is measured as the renders do.
     for (const f of [...layoutFindings(), ...innerScroll()]) lines.push(findingLine(f, `${name} at ${width}`));
-    if (dir) await page.screenshot({ path: `${dir}/${name}-${width}.png` });
+    if (dir) {
+      await page.screenshot({ path: `${dir}/${name}-${width}.png` });
+      document.documentElement.setAttribute('data-theme', 'dark');
+      await quiet();
+      await page.screenshot({ path: `${dir}/${name}-dark-${width}.png` });
+      document.documentElement.removeAttribute('data-theme');
+    }
   }
   TestBed.resetTestingModule();
   clearPage();

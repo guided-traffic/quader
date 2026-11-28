@@ -1,4 +1,4 @@
-import { describe, it, inject as provided } from 'vitest';
+import { describe, it } from 'vitest';
 import { NuGetApi, NuGetPublished, NuGetPublishOptions } from '../../../api/nuget-api';
 import { ApiError } from '../../../api/problem';
 import { FakeNuGetApi } from '../../../api/testing/fakes-nuget';
@@ -98,8 +98,6 @@ describe('Upload package in a browser (R-NUGET-006, R-UI-216)', () => {
   for (const [name, [answer, options]] of Object.entries(states)) {
     it(name, async () => {
       await expectState(name, () => open(answer, options));
-      if (provided('picturesDir')) await expectState(`${name}-dark`, () => open(answer, { ...options, dark: true }));
-      document.documentElement.removeAttribute('data-theme');
     });
   }
 });

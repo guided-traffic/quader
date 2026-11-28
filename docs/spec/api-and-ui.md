@@ -27944,7 +27944,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Each state opened afresh at 390x844 and at 1440x900, light, the page behind an open dialog hidden, `layoutFindings` and `innerScroll` (R-UI-215) once per window, which is the state's first height; any finding fails, nothing is allowed by a list; a picture only with `UI_STATES_PICTURES=1` (chosen) | A dialog is at most 52 rem wide: the widths between show nothing these two do not | The narrow and the wide shape of every state; the checks measure the light scheme only; a defect is never allowed away | A component without the shell behind a dialog is not measured as a page |
+| (a) Each state opened afresh at 390x844 and at 1440x900, light, the page behind an open dialog hidden, `layoutFindings` and `innerScroll` (R-UI-215) once per window, which is the state's first height; any finding fails, nothing is allowed by a list; a picture in each scheme only with `UI_STATES_PICTURES=1` (chosen) | A dialog is at most 52 rem wide: the widths between show nothing these two do not | The narrow and the wide shape of every state; the checks measure the light scheme only; a defect is never allowed away | A component without the shell behind a dialog is not measured as a page |
 | (b) The render set's three widths and both schemes | | Like the screens | 1,024 px adds nothing to a dialog; dark is colour, which no check measures |
 | (c) `judge` with the render set's `allowed` list | | One rule for both | An entry for the screens would allow a dialog's defect unseen |
 
@@ -34293,12 +34293,11 @@ dialog can pass here and break in German. What keeps it seen: the render set's G
 dialog no walk opens is not seen in German. What would close it: a second build of the target in the locale `de`, about the time of
 the first.
 
-### H-1911 · The dialog states measure the light scheme only
+### H-1911 · No check measures a dialog state's colours
 
-Component: `make ui-states` (Q-UI-1142). Subject: a reader in the dark scheme. Live since the target. No check measures a colour, and
-a layout that differs by scheme has not been seen; a colour that is wrong only in dark (the pale tooltip of 2026-11-13) is seen in the
-render set's dark pictures of the states it opens, not in these. What would close it: a picture of each state in dark beside the light
-one with `UI_STATES_PICTURES=1`, looked at, at about a tenth of a second per state.
+Component: `make ui-states` (Q-UI-1142). Subject: a reader in the dark scheme. With `UI_STATES_PICTURES=1` each state is pictured in the
+light and the dark scheme (`<state>-dark-<width>.png`), but the checks measure the layout only: a colour wrong only in dark (the pale
+tooltip of 2026-11-13) is found by a person looking at the pictures, not by a failure. Live since the target.
 
 ### H-1860 · A heading narrower than 20 letters, and a heading of a screen outside the German pass, are held by no check
 

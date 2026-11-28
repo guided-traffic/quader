@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { describe, it, inject as provided } from 'vitest';
+import { describe, it } from 'vitest';
 import { ApiError, FailedAnswer } from '../api/problem';
 import { REQUEST_ID, expectState, openInPage, stable } from '../testing/states';
 import { ErrorNotice } from './error-notice';
@@ -107,9 +107,7 @@ const states: Readonly<Record<string, () => readonly ApiError[]>> = {
 const TRYING = new Set(['notice-trying']);
 
 /** Opens a state in the page, with its Technical details open where it has any. */
-async function open(name: string, errors: readonly ApiError[], dark: boolean): Promise<void> {
-  if (dark) document.documentElement.setAttribute('data-theme', 'dark');
-  else document.documentElement.removeAttribute('data-theme');
+async function open(name: string, errors: readonly ApiError[]): Promise<void> {
   await openInPage(NoticeHost, { errors });
   for (const toggle of Array.from(document.querySelectorAll<HTMLButtonElement>('quader-technical-details button.inline-toggle'))) toggle.click();
   if (TRYING.has(name)) document.querySelector<HTMLButtonElement>('[data-testid="error-notice"] .actions button')?.click();
@@ -119,10 +117,8 @@ async function open(name: string, errors: readonly ApiError[], dark: boolean): P
 describe('the error notice in a browser (R-UI-216, R-UI-173, R-UI-175, R-UI-215)', () => {
   for (const [name, errors] of Object.entries(states)) {
     it(name, async () => {
-      await expectState(name, () => open(name, errors(), false));
-      // A picture in the dark scheme too, when pictures are asked for: the layout is the light one's, measured above.
-      if (provided('picturesDir')) await expectState(`${name}-dark`, () => open(name, errors(), true));
-      document.documentElement.removeAttribute('data-theme');
+      // expectState writes the picture of the dark scheme beside the light one when pictures are asked for.
+      await expectState(name, () => open(name, errors()));
     });
   }
 });

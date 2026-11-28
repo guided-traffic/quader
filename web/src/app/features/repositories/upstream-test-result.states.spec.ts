@@ -1,4 +1,4 @@
-import { describe, it, inject as provided } from 'vitest';
+import { describe, it } from 'vitest';
 import { UpstreamTestResult } from '../../api/repositories-api';
 import { sampleUpstreamTestResult } from '../../api/testing/fakes-catalog';
 import { expectState, openInPage, stable } from '../../testing/states';
@@ -7,7 +7,7 @@ import { UpstreamTestResultView } from './upstream-test-result';
 /**
  * The result of Test connection in a browser (Q-UI-1226, R-UI-173, R-UI-175, R-UI-215): the six answers a person meets at a registry,
  * with long values (a deep address, a long certificate subject, a server's sentence, a gateway's error page), measured by the render
- * set's checks at 390 and 1440 px. `UI_STATES_PICTURES=1` adds a picture of each in the dark scheme; the German words are the
+ * set's checks at 390 and 1440 px. `UI_STATES_PICTURES=1` adds a picture of each in the dark scheme (expectState); the German words are the
  * render set's (the walk of an upstream registry's page, web/e2e/renders/server-texts.ts).
  */
 const AT = new Date('2026-11-25T10:42:07Z');
@@ -87,8 +87,6 @@ describe('the result of Test connection in a browser (R-UI-082, R-UI-216, R-UI-1
   for (const [name, over] of Object.entries(states)) {
     it(name, async () => {
       await expectState(name, () => open(over, false));
-      if (provided('picturesDir')) await expectState(`${name}-dark`, () => open(over, true));
-      document.documentElement.removeAttribute('data-theme');
     });
   }
 });

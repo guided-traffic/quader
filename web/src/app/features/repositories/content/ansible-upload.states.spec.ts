@@ -1,4 +1,4 @@
-import { describe, it, inject as provided } from 'vitest';
+import { describe, it } from 'vitest';
 import { AnsibleApi, AnsibleImportTask } from '../../../api/ansible-api';
 import { ApiError } from '../../../api/problem';
 import { FakeAnsibleApi, importTask } from '../../../api/testing/fakes-ansible';
@@ -121,8 +121,6 @@ describe('Upload collection in a browser (R-ANS-061, R-ANS-062, R-UI-216)', () =
   for (const [name, [answer, options]] of Object.entries(states)) {
     it(name, async () => {
       await expectState(name, () => open(answer, options));
-      if (provided('picturesDir')) await expectState(`${name}-dark`, () => open(answer, { ...options, dark: true }));
-      document.documentElement.removeAttribute('data-theme');
     });
   }
 });
