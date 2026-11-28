@@ -217,16 +217,6 @@
   }
 }
 
-.vuln-range {
-  display: inline-flex;
-  gap: var(--quader-space-1);
-
-  button[aria-pressed='true'] {
-    background: var(--quader-accent-container);
-    color: var(--quader-on-accent-container);
-  }
-}
-
 // The chart and its axis (Q-UI-1062): the axis's numbers are text of the page in a column of their own, at the app's small text size
 // whatever the drawing's scale; inside the SVG they scaled with the viewBox, to about 6 px at 390 px. The drawing keeps its aspect
 // (the plot of report-trend.ts, 596 by 200 viewBox units), so a number's place, a share of the drawing's height, is its grid line's,

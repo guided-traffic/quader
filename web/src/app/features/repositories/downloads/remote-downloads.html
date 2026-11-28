@@ -107,7 +107,7 @@
 <!-- The head of the list (R-CUR-018): the counts by state are the filter, Failure filters by class; the list's own actions at the
      row's end. Each filter is in the address, so a link opens the same view. -->
 <div class="downloads-head">
-  <div class="state-filter" role="group" [attr.aria-label]="stateGroupLabel">
+  <div class="state-filter segmented" role="group" [attr.aria-label]="stateGroupLabel">
     <button class="btn btn-default" type="button" [attr.aria-pressed]="state() === null" (click)="setState(null)" i18n="@@downloads.filter.all">All</button>
     @for (s of states; track s) {
       <button class="btn btn-default" type="button" [attr.aria-pressed]="state() === s" (click)="setState(s)">

@@ -65,7 +65,7 @@ export function effectText(effect: DeliveryEffect): string {
           />
           <!-- The effect as two pressed buttons, as the tab Downloads' states, and the rule's Add at the row's end. -->
           <div class="add-row">
-            <div class="effect" role="group" [attr.aria-label]="effectLabel">
+            <div class="effect segmented" role="group" [attr.aria-label]="effectLabel">
               <button class="btn btn-default" type="button" [attr.aria-pressed]="effectChoice() === 'allow'" (click)="effectChoice.set('allow')" i18n="@@rules.effect.allow">Allow</button>
               <button class="btn btn-default" type="button" [attr.aria-pressed]="effectChoice() === 'block'" (click)="effectChoice.set('block')" i18n="@@rules.effect.block">Block</button>
             </div>
@@ -149,15 +149,6 @@ export function effectText(effect: DeliveryEffect): string {
       display: flex;
       flex-wrap: wrap;
       gap: var(--quader-space-2) var(--quader-space-4);
-    }
-    .effect {
-      display: inline-flex;
-      gap: var(--quader-space-1);
-
-      button[aria-pressed='true'] {
-        background: var(--quader-accent-container);
-        color: var(--quader-on-accent-container);
-      }
     }
     .filter {
       max-inline-size: var(--quader-field-width-name);

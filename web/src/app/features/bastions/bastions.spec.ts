@@ -24,6 +24,7 @@ import { ADDRESS_MARKS, breakParts } from '../../shared/break-parts';
 import { BASTION_TOKEN_WARN_DAYS, bastionState, contactHealth, deployments, headHosts, hostOf, tokenExpiry, tokenHealth } from './bastion-state';
 import { handoverLines } from './bastion-handover';
 import { inNetworks, unlistedContacts } from './egress';
+import { cardWarns } from './bastion-fold';
 import { BastionList } from './bastion-list';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
@@ -1044,6 +1045,9 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
   /** The section **Web interface** of a card, in its plain view (Q-UI-1616). */
   const switchesOf = (root: HTMLElement, name: string): HTMLElement => card(root, name).querySelector<HTMLElement>('quader-bastion-switches')!;
   const presetButtons = (el: HTMLElement): HTMLButtonElement[] => [...el.querySelectorAll<HTMLButtonElement>('.presets button')];
+  /** The mode's segmented control (Q-UI-1664): its two states and which is pressed. */
+  const modeButtons = (el: HTMLElement): HTMLButtonElement[] => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="bastion-mode"] button')];
+  const pressedMode = (el: HTMLElement): string => text(modeButtons(el).find((b) => b.getAttribute('aria-pressed') === 'true')!);
   const fieldNamed = (el: ParentNode, name: string): HTMLInputElement => el.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
   /** What a replica reported a minute ago (R-LIM-045): half of the state line's figures, a block, two callers limited. */
   const report = (replica: string, over: Partial<Bastion['status'][number]> = {}): Bastion['status'][number] => ({
@@ -1074,7 +1078,16 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     const group = limits.querySelector('.presets[role="group"]')!;
     expect(text(document.getElementById(group.getAttribute('aria-labelledby')!)!)).toBe('Preset');
     expect(limits.querySelector('[data-testid="bastion-preset-custom"]')).toBeNull();
-    expect(text(limits.querySelector('[data-testid="bastion-mode"]')!)).toBe('Enforce');
+    // Both controls are the design system's segmented control (Q-UI-1663); the mode's states are its two segments, named by its row
+    // (Q-UI-1664), so it never reads as a fourth preset.
+    expect(group.classList).toContain('segmented');
+    const modes = limits.querySelector('[data-testid="bastion-mode"]')!;
+    expect(modes.classList).toContain('segmented');
+    expect(text(document.getElementById(modes.getAttribute('aria-labelledby')!)!)).toBe('Mode');
+    expect(modeButtons(limits).map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([
+      ['Enforce', 'true'],
+      ['Audit', 'false'],
+    ]);
     // A default is a value in the field (Q-BAS-455), as wide as five digits; the row's name is its label, its accessible name says
     // whose and the unit, which stands after it unheard.
     const throughput = fieldNamed(limits, 'throughput');
@@ -1083,6 +1096,9 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(text(limits.querySelector(`label[for="${throughput.id}"]`)!)).toBe('Maximum throughput');
     expect(throughput.getAttribute('aria-label')).toBe('Maximum throughput of partners in MB/s');
     expect(text(throughput.parentElement!.querySelector('.unit[aria-hidden="true"]')!)).toBe('MB/s');
+    // The field, its unit and its save are one line (Q-UI-1662): one form, the save a word short enough for 1,024 px in German.
+    expect([...throughput.parentElement!.children].map((c) => c.localName)).toEqual(['input', 'span', 'button']);
+    expect(text(throughput.parentElement!.querySelector('button[type="submit"]')!)).toBe('Save');
     expect(details(root, 'partners').querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('false');
     expect(text(details(root, 'partners').querySelector('button[aria-expanded]')!)).toContain('Web interface, flood protection, addresses, rules');
     // The main settings first, the web interface's rows before the direct reads', then the limits; never in Details (Q-UI-1616, Q-UI-1620).
@@ -1307,7 +1323,12 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
       },
     });
     const limits = limitsOf(root, 'partners');
-    expect(text(limits.querySelector('[data-testid="bastion-preset-custom"]')!)).toBe('Custom');
+    const custom = limits.querySelector('[data-testid="bastion-preset-custom"]')!;
+    expect(text(custom)).toBe('Custom');
+    // Custom is shown and not offered (Q-UI-1663): a neutral badge after the group, no segment of it.
+    expect(custom.localName).toBe('span');
+    expect(custom.classList).toContain('badge');
+    expect(custom.closest('.segmented')).toBeNull();
     expect(presetButtons(limits).map((b) => text(b))).toEqual(['Internet', 'Partner network', 'Internal']);
     expect(presetButtons(limits).every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true);
     // The place's rules are Internet's and the flood figures too: applying Internet changes nothing, and the dialog says so alone.
@@ -1321,7 +1342,11 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
   it('R-UI-240 R-LIM-044 the mode switches through the dialog for this Bastion; a session whose sign-in is not recent is asked again and nothing changes', async () => {
     const { fixture, root, get } = await renderScreen(BastionList, { capabilities: ADMIN });
     const api = get(BastionsApi) as FakeBastionsApi;
-    buttonByText(limitsOf(root, 'partners'), 'Switch to Audit…').click();
+    // The segment in force changes nothing; the other opens the dialog (Q-UI-1664).
+    buttonByText(limitsOf(root, 'partners'), 'Enforce').click();
+    await settle(fixture);
+    expect(overlay()?.querySelector('quader-limit-mode-dialog') ?? null).toBeNull();
+    buttonByText(limitsOf(root, 'partners'), 'Audit').click();
     await settle(fixture);
     const dialog = overlay().querySelector('quader-limit-mode-dialog') as HTMLElement;
     expect(text(dialog)).toContain('partners');
@@ -1334,8 +1359,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     buttonByText(dialog.querySelector('.dialog-actions')!, 'Switch to Audit').click();
     await sleep(fixture, 100);
     expect(api.patches).toEqual([{ limits: { mode: 'audit' } }]);
-    expect(text(limitsOf(root, 'partners').querySelector('[data-testid="bastion-mode"]')!)).toBe('Audit');
-    expect(buttonByText(limitsOf(root, 'partners'), 'Switch to Enforce…')).toBeTruthy();
+    expect(pressedMode(limitsOf(root, 'partners'))).toBe('Audit');
   });
 
   it('R-UI-240 the throughput is saved in MB/s, empty is unlimited, a word is refused before the request, a refusal keeps the server value', async () => {
@@ -1399,8 +1423,8 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     const limits = limitsOf(root, 'partners');
     expect(presetButtons(limits)).toEqual([]);
     expect(text(limits.querySelector('[data-testid="bastion-preset-text"]')!)).toBe('Internet');
-    expect(text(limits.querySelector('[data-testid="bastion-mode"]')!)).toBe('Enforce');
-    expect(limits.querySelector('[data-testid="bastion-mode"] + button')).toBeNull();
+    expect(text(limits.querySelector('[data-testid="bastion-mode-text"]')!)).toBe('Enforce');
+    expect(modeButtons(limits)).toEqual([]);
     expect(text(limits.querySelector('[data-testid="bastion-throughput-text"]')!)).toBe('200 MB/s');
     // The reader's row names no field: the name is no label for a control that is not there.
     expect(limits.querySelector('[data-testid="bastion-throughput-row"] label')).toBeNull();
@@ -1423,7 +1447,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     const { root } = await renderScreen(BastionList, { capabilities: ['endpoints:read', 'limits:read', 'limits:write'] });
     const limits = limitsOf(root, 'partners');
     expect(presetButtons(limits)).toHaveLength(3);
-    expect(buttonByText(limits, 'Switch to Audit…')).toBeTruthy();
+    expect(modeButtons(limits)).toHaveLength(2);
     expect(fieldNamed(limits, 'throughput')).not.toBeNull();
     expect(limits.querySelector('quader-bastion-limit-details input')).not.toBeNull();
     const web = switchesOf(root, 'partners');
@@ -1436,22 +1460,24 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(limits.querySelector<HTMLAnchorElement>('a[href="/admin/bastions/partners/limits"]')!.textContent).toContain('Rules of this Bastion');
   });
 
-  it('R-BAS-102 documentation on while the web interface is off is the two words alone; a web interface whose catalogue a restart loses warns under its row', async () => {
+  it('R-BAS-102 documentation on while the web interface is off is the two words alone; a catalogue a restart loses is no line of the card and opens nothing', async () => {
+    const lost = sampleBastion({ id: 'b-2', name: 'standby', switches: { handover: false, gui: true, docs: false, hideRepositories: false }, contacts: [sampleBastionContact({ catalogueKept: false })] });
     const { root } = await renderScreen(BastionList, {
       capabilities: ADMIN,
-      setup: (g) =>
-        void ((g(BastionsApi) as FakeBastionsApi).bastions = [
-          sampleBastion({ switches: { handover: false, gui: false, docs: true, hideRepositories: false } }),
-          sampleBastion({ id: 'b-2', name: 'standby', switches: { handover: false, gui: true, docs: false, hideRepositories: false }, contacts: [sampleBastionContact({ catalogueKept: false })] }),
-        ]),
+      setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [sampleBastion({ switches: { handover: false, gui: false, docs: true, hideRepositories: false } }), lost]),
     });
     // The rows say Off and On; a line that says so again is gone (Q-UI-1624).
     expect(switchesOf(root, 'partners').querySelectorAll('p.warn')).toHaveLength(0);
-    expect(switchesOf(root, 'partners').querySelector('[data-testid="bastion-catalogue-lost"]')).toBeNull();
-    const lost = switchesOf(root, 'standby').querySelector('[data-testid="bastion-catalogue-lost"]')!;
-    expect(text(lost)).toContain('A restart during an outage of the main installation empties the web interface; a bucket or persistent volumes keep it.');
-    // A warning of a row is the row's sibling, so it spans the measure from the label's column.
-    expect(lost.previousElementSibling?.localName).toBe('quader-setting');
+    // R-UI-267 Q-UI-1661: whether a replica's copy of the catalogue survives a restart is a fact of its deployment, the manual's; the
+    // card shows no line for it, and the two switches of the web interface stand together.
+    const standby = switchesOf(root, 'standby');
+    expect(standby.querySelectorAll('p.warn')).toHaveLength(0);
+    expect(text(card(root, 'standby'))).not.toContain('restart');
+    const rows = [...standby.children].filter((c) => c.localName === 'quader-setting').map((c) => c.getAttribute('data-testid'));
+    expect(rows).toEqual(['bastion-gui-row', 'bastion-docs-row']);
+    expect(standby.querySelector('[data-testid="bastion-gui-row"]')!.nextElementSibling!.getAttribute('data-testid')).toBe('bastion-docs-row');
+    // It is no warning either, so it never opens a folded card (Q-UI-1640).
+    expect(cardWarns(lost, Date.now(), null)).toBe(false);
   });
 
   it("R-BAS-104 the card says what the main installation last built for the web interface, and why it builds nothing with what to do", async () => {
@@ -1488,6 +1514,8 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(words(stopped('partners')!)).toBe(
       'The web interface shows nothing: the Helm configuration admits no request without a credential (endpoints.default.auth.anonymous).',
     );
+    // Under the pair of rows of the web interface, so the two switches stand together (Q-UI-1662).
+    expect(stopped('partners')!.previousElementSibling!.getAttribute('data-testid')).toBe('bastion-docs-row');
     // The newest contact's base URL is the one the installation does not list.
     expect(words(stopped('standby')!)).toBe(
       'Not built: https://packages.example.com is not in config.server.additional_base_urls of the Helm configuration.',

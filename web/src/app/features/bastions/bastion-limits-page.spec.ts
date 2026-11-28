@@ -24,9 +24,8 @@ function onPage(get: Get, bastion: Bastion | null = null): void {
 describe("A Bastion's limits page (R-UI-241)", () => {
   it('R-UI-241 the five kind rules of the preset come first, marked From the preset, and cannot be deleted; passes axe', async () => {
     const { root } = await renderScreen(BastionRulesTab, { capabilities: WRITER, providers: [BastionPageState], setup: (g) => onPage(g) });
-    expect(text(root)).toContain(
-      "These rules count what this Bastion serves. The installation's own rules count what it serves, including what this Bastion fetches.",
-    );
+    // Which budget counts what is the manual's, not a paragraph over the table (R-UI-267, Q-UI-1661).
+    expect(text(root)).not.toContain('These rules count what this Bastion serves.');
     const rows = [...root.querySelectorAll('tbody tr')];
     // The preset's order, then the others as resolution tries them (an address before a technical token, by name).
     const expected = ['Every anonymous caller', 'Every signed-in user', 'Every technical token', 'Every CI job', 'Every administrator', '203.0.113.0/24', 'deploy-prod'];

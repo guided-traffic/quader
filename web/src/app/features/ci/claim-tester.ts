@@ -99,7 +99,7 @@ export function ciFailureText(failure: string): string {
 
     <section class="card" aria-labelledby="ci-t-input">
       <h2 id="ci-t-input" i18n="@@ci.test.input">Claims</h2>
-      <div class="view-switch" role="group" aria-label="View" i18n-aria-label="@@ci.test.view">
+      <div class="view-switch segmented" role="group" aria-label="View" i18n-aria-label="@@ci.test.view">
         <button type="button" class="btn btn-default switch" [attr.aria-pressed]="view() === 'json'" (click)="showJson()" i18n="@@ci.test.view-json">JSON</button>
         <button type="button" class="btn btn-default switch" [attr.aria-pressed]="view() === 'form'" (click)="showForm()" i18n="@@ci.test.view-form">Form</button>
       </div>
@@ -286,14 +286,7 @@ export function ciFailureText(failure: string): string {
       font-size: 0.8125rem;
     }
     .view-switch {
-      display: inline-flex;
-      gap: var(--quader-space-1);
       margin-block-end: var(--quader-space-2);
-    }
-    .view-switch .switch[aria-pressed='true'] {
-      background: var(--quader-accent-container);
-      color: var(--quader-on-accent-container);
-      font-weight: 600;
     }
     .claim-rows {
       display: flex;

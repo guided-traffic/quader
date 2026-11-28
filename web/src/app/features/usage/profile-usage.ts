@@ -34,7 +34,7 @@ export function nothingInDay(d: UsageDetail): boolean {
   imports: [Loading, ErrorNotice, LimitExplain, PageHeader, ProfileNav, UsageBudgets, UsageByCredentialTable, UsageByRepositoryTable, UsageHistory, UsagePlaces],
   template: `
     <quader-page-header heading="Usage" i18n-heading="@@profile.usage.heading" description="What you downloaded, and the limits that apply to you." i18n-description="@@profile.usage.description">
-      <div actions class="period" role="group" i18n-aria-label="@@usage.period" aria-label="Period">
+      <div actions class="period segmented" role="group" i18n-aria-label="@@usage.period" aria-label="Period">
         @for (p of periods; track p) {
           <button class="btn btn-default" type="button" [attr.aria-pressed]="activePeriod() === p" (click)="setPeriod(p)">{{ periodText(p) }}</button>
         }

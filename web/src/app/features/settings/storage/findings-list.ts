@@ -33,7 +33,7 @@ export type FindingsShown = 'open' | 'all';
   template: `
     <div class="findings-head">
       <h3 class="sub-heading" id="storage-findings-heading" i18n="@@storage.findings.heading">Findings</h3>
-      <div class="filter" role="group" i18n-aria-label="@@storage.findings.filter" aria-label="Findings shown">
+      <div class="filter segmented" role="group" i18n-aria-label="@@storage.findings.filter" aria-label="Findings shown">
         <button class="btn btn-default btn-sm" type="button" [attr.aria-pressed]="shown() === 'open'" (click)="show('open')" i18n="@@storage.findings.open">Open</button>
         <button class="btn btn-default btn-sm" type="button" [attr.aria-pressed]="shown() === 'all'" (click)="show('all')" i18n="@@storage.findings.all">All</button>
       </div>
@@ -140,15 +140,6 @@ export type FindingsShown = 'open' | 'all';
 
       .sub-heading {
         margin: 0;
-      }
-    }
-    .filter {
-      display: inline-flex;
-      gap: var(--quader-space-1);
-
-      button[aria-pressed='true'] {
-        background: var(--quader-accent-container);
-        color: var(--quader-on-accent-container);
       }
     }
     .note-text {

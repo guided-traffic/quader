@@ -223,6 +223,64 @@ quader-copy-button.on-line {
   padding: 0 var(--quader-space-2);
 }
 
+// ---- Segmented control -----------------------------------------------------------------------------------
+//
+//   <div class="segmented" role="group" aria-labelledby="…">
+//     <button class="btn btn-default" type="button" aria-pressed="true">Internet</button>
+//     <button class="btn btn-default" type="button" aria-pressed="false">Partner network</button>
+//   </div>
+//
+// The reference's segmented control (GitLab's GlSegmentedControl, Q-UI-1663): default buttons joined into one group, the chosen one in
+// the selected state of a default button, a grey fill inside a stronger border drawn inside it (light) or a light fill with dark text
+// (dark); never the accent's fill, which the dark scheme made a shade darker than the others and nothing more. A state shown and not
+// offered (a Bastion's **Custom**) is no segment: no segment is chosen, and a neutral badge after the group names the state. A group
+// that does not fit its line wraps between two segments.
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+
+  > .btn {
+    border-radius: 0;
+  }
+
+  > :first-child {
+    border-start-start-radius: var(--quader-control-radius);
+    border-end-start-radius: var(--quader-control-radius);
+  }
+
+  > :last-child {
+    border-start-end-radius: var(--quader-control-radius);
+    border-end-end-radius: var(--quader-control-radius);
+  }
+
+  // The borders of two neighbours are one line.
+  > * + * {
+    margin-inline-start: -1px;
+  }
+
+  > .btn:focus-visible {
+    position: relative;
+    z-index: 2;
+  }
+
+  > .btn[aria-pressed='true']:not(:disabled, [aria-disabled='true']) {
+    position: relative;
+    z-index: 1;
+    border-color: var(--quader-btn-selected-border);
+    background: var(--quader-btn-selected-bg);
+    box-shadow: inset 0 0 0 1px var(--quader-btn-selected-border);
+    color: var(--quader-btn-selected-fg);
+  }
+
+  > .btn[aria-pressed='true']:not(:disabled, [aria-disabled='true']):hover {
+    border-color: var(--quader-btn-selected-border-hover);
+    background: var(--quader-btn-selected-bg-hover);
+    box-shadow: inset 0 0 0 1px var(--quader-btn-selected-border-hover);
+  }
+}
+
 // ---- Tabs as links ---------------------------------------------------------------------------------------
 //
 //   <nav class="tab-nav" aria-label="…"><a class="tab-link" [attr.aria-current]="… ? 'page' : null">…</a></nav>

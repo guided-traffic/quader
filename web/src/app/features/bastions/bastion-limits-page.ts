@@ -27,8 +27,8 @@ export class BastionPageState {
 }
 
 /**
- * **Download limits of <name>** (R-UI-241), `/admin/bastions/{name}/limits` for the holders of `limits:read`: the header, one sentence
- * on the two budgets (Q-LIM-306), and the tabs **Rules** and **Blocks**, whose pages are the outlet. Reached from the card's **Rules of
+ * **Download limits of <name>** (R-UI-241), `/admin/bastions/{name}/limits` for the holders of `limits:read`: the header and the tabs
+ * **Rules** and **Blocks**, whose pages are the outlet. Reached from the card's **Rules of
  * this Bastion** and from its line of callers limited and addresses blocked (R-UI-240).
  */
 @Component({
@@ -92,8 +92,9 @@ export class BastionLimitsPage {
 }
 
 /**
- * The tab **Rules** of a Bastion's limits page (R-UI-241): the sentence on the two budgets over the rule table of R-UI-179 for the
- * Bastion's place, with **Add rule** for a holder of `limits:write`. The five kind rules of the preset come first, marked **From the
+ * The tab **Rules** of a Bastion's limits page (R-UI-241): the rule table of R-UI-179 for the Bastion's place, with **Add rule** for a
+ * holder of `limits:write`. Which budget counts what (this Bastion's, the installation's) is the manual's, not a paragraph over the
+ * table (Q-UI-1661). The five kind rules of the preset come first, marked **From the
  * preset** (`limit-rules.ts`); the dialog is the instance's, with **Every administrator** among the kinds (R-LIM-043).
  */
 @Component({
@@ -101,9 +102,6 @@ export class BastionLimitsPage {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LimitRules],
   template: `
-    <p class="hint budgets" i18n="@@bastion.limits-page.budgets">
-      These rules count what this Bastion serves. The installation's own rules count what it serves, including what this Bastion fetches.
-    </p>
     @if (canWrite()) {
       <div class="tab-head">
         <button class="btn btn-confirm" type="button" (click)="rules()?.add()" i18n="@@limits.rules.add">Add rule</button>
@@ -112,11 +110,7 @@ export class BastionLimitsPage {
     <quader-limit-rules [place]="place()" [canWrite]="canWrite()" />
   `,
   styles: `
-    /* The sentence on the two budgets over the table, Add rule at the table's end as on the instance's tab Rules. */
-    .budgets {
-      margin: 0 0 var(--quader-space-3);
-      max-inline-size: var(--quader-settings-measure);
-    }
+    /* Add rule at the table's end as on the instance's tab Rules. */
     .tab-head {
       display: flex;
       justify-content: flex-end;

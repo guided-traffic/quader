@@ -30,10 +30,11 @@ const MB = 1e6;
  *
  * - **In plain view**: first the warnings an administrator has to see, one line each (Q-UI-1624: the edge figure below a request
  *   figure, Q-UI-1486; the addresses the Bastion connects from, Q-UI-1483), then four setting rows (Q-UI-1621), each with its help
- *   behind the info sign (R-UI-267): **Preset**, a segmented control, **Custom** shown and not offered, a change through the dialog that
- *   names what it replaces (Q-UI-1481); **Mode**, its word and the dialog of R-UI-182 for this Bastion, after recent authentication
- *   (R-LIM-044); **Maximum throughput** in MB/s, 200 for a new registration, empty for unlimited (Q-BAS-455), the meter of the
- *   throughput against it under the field; **Now**, the replicas' state, live with the list (R-UI-213), the read rate only where no
+ *   behind the info sign (R-UI-267): **Preset**, the design system's segmented control (Q-UI-1663), **Custom** a state of it shown and
+ *   not offered, a change through the dialog that names what it replaces (Q-UI-1481); **Mode**, a segmented control of its two states
+ *   whose other state opens the dialog of R-UI-182 for this Bastion, after recent authentication (R-LIM-044, Q-UI-1664); **Maximum
+ *   throughput** in MB/s, 200 for a new registration, empty for unlimited (Q-BAS-455), the field, its unit and **Save** on one
+ *   line and the meter's bar under the field (Q-UI-1662); **Now**, the replicas' state, live with the list (R-UI-213), the read rate only where no
  *   maximum is set, and the callers limited and the addresses blocked with a link to the Bastion's **Blocks**, all on one line of
  *   parts (W-41 D27), or "No report in the last 5 minutes".
  * - What the card puts after the rows (`[before-details]`: its section **Projects**, R-BAS-134).
@@ -64,12 +65,17 @@ const MB = 1e6;
     <!-- The preset (R-LIM-046): a holder of limits:write chooses one, a reader reads it. -->
     <quader-setting #presetRow label="Preset" i18n-label="@@bastion.preset.label" [help]="presetHelp" data-testid="bastion-preset-row">
       @if (canLimits()) {
-        <div class="presets" role="group" [attr.aria-labelledby]="presetRow.labelId">
-          @for (p of presets; track p) {
-            <button class="btn btn-default" type="button" [attr.aria-pressed]="preset() === p" (click)="choose(p)">{{ label(p) }}</button>
-          }
+        <!-- The design system's segmented control (Q-UI-1663), the chosen preset in the selected state. Custom is shown and not
+             offered: no segment is chosen, and the neutral badge after the group says it, on the next line where the card has no room
+             beside (a fourth segment wrapped the group at 1,024 px). -->
+        <div class="preset-line">
+          <div class="presets segmented" role="group" [attr.aria-labelledby]="presetRow.labelId">
+            @for (p of presets; track p) {
+              <button class="btn btn-default" type="button" [attr.aria-pressed]="preset() === p" (click)="choose(p)">{{ label(p) }}</button>
+            }
+          </div>
           @if (preset() === 'custom') {
-            <span class="custom" data-testid="bastion-preset-custom" i18n="@@bastion.preset.custom">Custom</span>
+            <span class="badge" data-testid="bastion-preset-custom" i18n="@@bastion.preset.custom">Custom</span>
           }
         </div>
       } @else {
@@ -80,21 +86,18 @@ const MB = 1e6;
       }
     </quader-setting>
 
-    <!-- The mode of this Bastion (R-LIM-044), beside the instance's: the word, and the dialog that switches it. -->
-    <quader-setting label="Mode" i18n-label="@@bastion.row.mode" [help]="modeHelp" data-testid="bastion-mode-row">
-      <span class="mode-line">
-        <span class="mode-word" data-testid="bastion-mode" translate="no">{{ modeWord() }}</span>
-        @if (canLimits()) {
-          <button class="btn btn-default on-line" type="button" (click)="switchMode()">
-            @if (mode() === 'audit') {
-              <ng-container i18n="@@limits.mode.to-enforce">Switch to Enforce…</ng-container>
-            } @else {
-              <ng-container i18n="@@limits.mode.to-audit">Switch to Audit…</ng-container>
-            }
-            <span class="visually-hidden" translate="no"> {{ bastion().name }}</span>
-          </button>
-        }
-      </span>
+    <!-- The mode of this Bastion (R-LIM-044), beside the instance's: a segmented control of its two states (Q-UI-1664), the one in
+         force selected; the other opens the dialog of R-UI-182 that switches it. A reader reads the word. -->
+    <quader-setting #modeRow label="Mode" i18n-label="@@bastion.row.mode" [help]="modeHelp" data-testid="bastion-mode-row">
+      @if (canLimits()) {
+        <div class="modes segmented" role="group" [attr.aria-labelledby]="modeRow.labelId" data-testid="bastion-mode">
+          @for (m of modes; track m) {
+            <button class="btn btn-default" type="button" translate="no" [attr.aria-pressed]="mode() === m" (click)="chooseMode(m)">{{ modeName(m) }}</button>
+          }
+        </div>
+      } @else {
+        <span data-testid="bastion-mode-text" translate="no">{{ modeWord() }}</span>
+      }
     </quader-setting>
 
     <!-- The maximum throughput (Q-BAS-455): a default is a value in the field, empty is unlimited; the meter under its field. -->
@@ -120,8 +123,10 @@ const MB = 1e6;
             (input)="throughput.set($any($event.target).value)"
           />
           <span class="unit" aria-hidden="true" i18n="@@bastion.throughput.unit">MB/s</span>
-          <button class="btn btn-confirm" type="submit" [disabled]="busy() || !throughputDirty()" [quaderBusy]="busy()" i18n="@@bastion.throughput.save">
-            Save changes
+          <!-- "Save", the one word of a field's own save: with "Save changes" the line was wider than the control's column at 1,024 px in
+               German, and the button stood under the field (Q-UI-1662). -->
+          <button class="btn btn-confirm" type="submit" [disabled]="busy() || !throughputDirty()" [quaderBusy]="busy()" i18n="@@bastion.throughput.save-field">
+            Save
           </button>
         </form>
         @if (throughputError(); as message) {
@@ -201,8 +206,11 @@ const MB = 1e6;
     .state-line > span {
       white-space: nowrap;
     }
+    /* The meter under the field (Q-UI-1662): its bar as wide as the field, its figure where the unit stands after the field. */
     .meter {
-      max-inline-size: 20rem;
+      --quader-meter-bar: 0 0 var(--quader-field-width-number);
+      --quader-meter-bar-max: none;
+      --quader-meter-gap: var(--quader-space-3);
     }
     .muted {
       color: var(--quader-text-muted);
@@ -212,12 +220,12 @@ const MB = 1e6;
       max-inline-size: var(--quader-settings-measure);
       margin-block: var(--quader-space-1);
     }
-    .presets {
+    .preset-line {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--quader-space-1);
+      align-items: center;
+      gap: var(--quader-space-2);
     }
-    .mode-line,
     .throughput-form {
       display: inline-flex;
       flex-wrap: wrap;
@@ -229,19 +237,6 @@ const MB = 1e6;
     }
     .field-error {
       margin: var(--quader-space-1) 0 0;
-    }
-    .presets button[aria-pressed='true'],
-    .custom {
-      background: var(--quader-accent-container);
-      color: var(--quader-on-accent-container);
-    }
-    /* Custom is a state, not a choice: it reads as the pressed segment without being a button. */
-    .custom {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: var(--quader-control-height);
-      padding-inline: var(--quader-space-3);
-      border-radius: var(--quader-control-radius);
     }
     form {
       margin: 0;
@@ -271,6 +266,9 @@ export class BastionLimits {
 
   protected readonly presets = PRESET_NAMES;
   protected readonly label = presetLabel;
+  /** The two states of the mode, in the order of its segmented control (Q-UI-1664). */
+  protected readonly modes: readonly LimitMode[] = ['enforce', 'audit'];
+  protected readonly modeName = modeName;
 
   protected readonly presetHelp = $localize`:@@bastion.help.preset:Internet: strict limits, administrators too. Partner network: the installation's own profiles. Internal: no limits, everything counted. A choice first shows what it replaces.`;
   protected readonly modeHelp = $localize`:@@bastion.help.mode:Enforce applies the download limits at this Bastion; Audit only counts them. Flood protection, ceiling, slots and throughput hold in both.`;
@@ -366,10 +364,11 @@ export class BastionLimits {
     this.changed.emit();
   }
 
-  /** The mode's dialog of R-UI-182 for this Bastion; the server asks for recent authentication (R-LIM-044). */
-  protected async switchMode(): Promise<void> {
+  /** The mode's dialog of R-UI-182 for this Bastion, for the state not in force; the one in force changes nothing (Q-UI-1664). The
+   * server asks for recent authentication (R-LIM-044). */
+  protected async chooseMode(to: LimitMode): Promise<void> {
+    if (to === this.mode()) return;
     const name = this.bastion().name;
-    const to: LimitMode = this.mode() === 'audit' ? 'enforce' : 'audit';
     const send = async (mode: LimitMode): Promise<Versioned<Bastion>> => {
       const { etag } = await this.api.get(name);
       return this.api.configure(name, { limits: { mode } }, etag);

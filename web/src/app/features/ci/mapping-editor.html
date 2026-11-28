@@ -92,7 +92,7 @@
         <p class="muted" i18n="@@ci.editor.condition-hint">
           The mapping applies to a job when this is true of the claims of its ID token. Pin a project or namespace by its ID, which a rename cannot change.
         </p>
-        <div class="view-switch" role="group" aria-label="View" i18n-aria-label="@@ci.editor.view">
+        <div class="view-switch segmented" role="group" aria-label="View" i18n-aria-label="@@ci.editor.view">
           <button type="button" class="btn btn-default switch" [attr.aria-pressed]="view() === 'builder'" (click)="showBuilder()" i18n="@@ci.editor.view-builder">Builder</button>
           <button type="button" class="btn btn-default switch" [attr.aria-pressed]="view() === 'json'" (click)="showJson()" i18n="@@ci.editor.view-json">JSON</button>
         </div>

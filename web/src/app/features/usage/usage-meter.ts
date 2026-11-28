@@ -49,13 +49,14 @@ import { stateTone, stateWord } from './usage-words';
     .meter-line {
       display: flex;
       align-items: flex-start;
-      gap: var(--quader-space-2);
+      gap: var(--quader-meter-gap, var(--quader-space-2));
     }
-    /* A bar of 6 px on the middle of the figure's line (R-UI-175). */
+    /* A bar of 6 px on the middle of the figure's line (R-UI-175). A place that lines the bar up under a field sets its width
+       (--quader-meter-bar, a Bastion's throughput, Q-UI-1662); elsewhere it takes the room up to 8 rem. */
     .bar {
-      flex: 1 1 4rem;
+      flex: var(--quader-meter-bar, 1 1 4rem);
       min-inline-size: 3rem;
-      max-inline-size: 8rem;
+      max-inline-size: var(--quader-meter-bar-max, 8rem);
       block-size: 6px;
       margin-block: calc((var(--quader-line) - 6px) / 2);
       overflow: hidden;

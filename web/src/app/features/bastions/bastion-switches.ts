@@ -19,9 +19,10 @@ type SwitchName = 'gui' | 'docs' | 'hideRepositories';
  * that sends a remote's cache out through a Bastion is its repository's choice. With `part="details"` it is the first group of the
  * limits' **Details** instead, **Web interface** with the row **Hide repositories** (R-BAS-131, Q-BAS-505 as W-41 placed it): what
  * the web interface leaves out, an expert's setting. While the web interface is on, the time of the last build stands after the switch's word, or
- * "Not built yet" (R-BAS-104); where the builder stopped, a warning of one line under the row says why, the key named by its path in the
- * Helm configuration (Q-BAS-497, Q-UI-1624); and a warning stands where a replica said its copy of the catalogue does not survive a
- * restart. Who may change a registration (`endpoints:write`, Q-BAS-325) switches it with a merge patch of `switches` and the `ETag` it
+ * "Not built yet" (R-BAS-104); where the builder stopped, a warning of one line under the pair of rows says why, the key named by its
+ * path in the Helm configuration (Q-BAS-497, Q-UI-1624). Whether a replica's copy of the catalogue survives a restart is a fact of its
+ * deployment, not a call to act: the manual says it, the card does not (Q-UI-1661). Who may change a registration (`endpoints:write`,
+ * Q-BAS-325) switches it with a merge patch of `switches` and the `ETag` it
  * read; a refusal stands under the rows and each keeps the state the server has. Who may only read sees the word **On** or **Off** in the
  * switch's place (Q-UI-960 for a row).
  */
@@ -50,7 +51,7 @@ type SwitchName = 'gui' | 'docs' | 'hideRepositories';
       }
     } @else {
     <quader-setting label="Web interface" i18n-label="@@bastion.switches.heading" [help]="guiHelp" data-testid="bastion-gui-row">
-      <span class="control-line">
+      <div class="control-line">
         @if (canWrite()) {
           <quader-switch [checked]="gui()" [label]="guiLabel()" [busy]="busy() === 'gui'" (checkedChange)="set('gui', $event)" />
         } @else {
@@ -69,9 +70,17 @@ type SwitchName = 'gui' | 'docs' | 'hideRepositories';
             <span class="muted" data-testid="bastion-catalogue-line" i18n="@@bastion.switches.catalogue-waits">Built once the Bastion has made contact</span>
           }
         }
-      </span>
+      </div>
     </quader-setting>
-    <!-- Why the builder builds nothing (Q-BAS-497): one line under the row, in place of the time of the last build. -->
+    <quader-setting label="Documentation" i18n-label="@@bastion.switches.docs-name" [help]="docsHelp" data-testid="bastion-docs-row">
+      @if (canWrite()) {
+        <quader-switch [checked]="docs()" [label]="docsLabel()" [busy]="busy() === 'docs'" (checkedChange)="set('docs', $event)" />
+      } @else {
+        <span data-testid="bastion-docs-state">{{ word(docs()) }}</span>
+      }
+    </quader-setting>
+    <!-- Why the builder builds nothing (Q-BAS-497): one line in place of the time of the last build, under the pair of rows of the web
+         interface, so the two switches stand together (Q-UI-1662). -->
     @switch (note()?.kind) {
       @case ('refused') {
         <p class="hint warn line" data-testid="bastion-catalogue-stopped">
@@ -98,22 +107,6 @@ type SwitchName = 'gui' | 'docs' | 'hideRepositories';
         </p>
       }
     }
-    <!-- A web interface whose catalogue a restart loses (W-35 B.2b): the replica's volume does not keep it. -->
-    @if (catalogueLost()) {
-      <p class="hint warn line" data-testid="bastion-catalogue-lost">
-        <span class="material-icons inline" aria-hidden="true">warning</span
-        ><span i18n="@@bastion.switches.catalogue-lost"
-          >A restart during an outage of the main installation empties the web interface; a bucket or persistent volumes keep it.</span
-        >
-      </p>
-    }
-    <quader-setting label="Documentation" i18n-label="@@bastion.switches.docs-name" [help]="docsHelp" data-testid="bastion-docs-row">
-      @if (canWrite()) {
-        <quader-switch [checked]="docs()" [label]="docsLabel()" [busy]="busy() === 'docs'" (checkedChange)="set('docs', $event)" />
-      } @else {
-        <span data-testid="bastion-docs-state">{{ word(docs()) }}</span>
-      }
-    </quader-setting>
     @if (error(); as e) {
       <quader-error-notice [error]="e" />
     }
@@ -131,12 +124,15 @@ type SwitchName = 'gui' | 'docs' | 'hideRepositories';
     :host(.details) {
       margin-block-end: var(--quader-space-4);
     }
-    /* The switch with its word, and after it the time of the last build; under it where a narrow card has no room beside. */
+    /* The switch with its word, and after it the time of the last build; under it where a narrow card has no room beside. A line of
+       text, not a flex box: the switch stands at the line's top as in every other row, so the row's name keeps the line's baseline (a
+       flex box took its baseline from the switch's track, and the name stood 6 px under the word, Q-UI-1662). */
     .control-line {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      column-gap: var(--quader-space-4);
+      display: block;
+    }
+    .control-line > .muted {
+      display: inline-block;
+      margin-inline-start: var(--quader-space-4);
     }
     .below {
       margin: 0;
@@ -187,8 +183,6 @@ export class BastionSwitches {
     const n = this.note();
     return n?.kind === 'unlisted' ? n.url : '';
   });
-  /** The web interface is on and a replica said its copy of the catalogue does not survive a restart (W-35 B.2b). */
-  protected readonly catalogueLost = computed(() => this.gui() && this.bastion().contacts.some((c) => c.catalogueKept === false));
   protected readonly guiLabel = computed(() => $localize`:@@bastion.switches.gui-label:Web interface of ${this.bastion().name}:name:`);
   protected readonly docsLabel = computed(() => $localize`:@@bastion.switches.docs-label:Documentation in the web interface of ${this.bastion().name}:name:`);
   protected readonly hideLabel = computed(() => $localize`:@@bastion.switches.hide-label:Hide repositories in the web interface of ${this.bastion().name}:name:`);

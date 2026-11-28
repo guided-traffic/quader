@@ -258,6 +258,10 @@ existing ones are moved over ([What does not follow this page yet](#what-does-no
   ID), so that it can be selected and copied.
 - **Each section has its own save button**, `btn btn-confirm` with **Save changes**, at the end of the section and disabled until
   something changed.
+- **A coloured line is for an act or a fault now** (the warning's colour and its icon): a replica not heard, a token about to expire, a
+  switch whose effect does not happen. A standing fact (what the deployment does on a restart, which budget counts what) is the help
+  behind the sign or the manual's
+  ([Q-UI-1661](../spec/api-and-ui.md#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual)).
 - **Destructive actions come last**, in a section **Advanced**, with a `btn btn-danger` and a sentence that says what it destroys.
   A destructive action that cannot act stays, unavailable, and says why in its tooltip (`[quaderUnavailable]="reason"`,
   [R-UI-270](../spec/api-and-ui.md#r-ui-270--a-control-fixed-by-the-helm-configuration-is-offered-unavailable-its-reason-its-tooltip)),
@@ -356,6 +360,15 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
 
 Labels are a verb and its object in sentence case (**Add member**, **Save changes**). All controls are 32 px high; `btn-sm` is not
 for general use. In a dialog, the buttons are at the end, **Cancel** first and the action last.
+
+**A segmented control** picks one value of a few: `<div class="segmented" role="group">` of `btn btn-default` buttons with
+`aria-pressed`, joined into one group, the chosen one in the reference's selected state (a grey fill inside a stronger border in the light
+scheme, a light fill with dark text in the dark one, `--quader-btn-selected-*`); a state shown and not offered is no segment: none is
+chosen, and a neutral `badge` after the group names it (a Bastion's **Custom**). Never the accent's fill for a chosen segment, and no
+button beside the group that reads as one more of its values: an act that switches a state between two values is the group itself (a
+Bastion's **Mode**,
+[Q-UI-1663](../spec/api-and-ui.md#q-ui-1663--one-segmented-control-joined-default-buttons-the-chosen-one-in-the-references-selected-state),
+[Q-UI-1664](../spec/api-and-ui.md#q-ui-1664--a-bastions-mode-is-a-segmented-control-of-its-two-states-the-other-one-opens-the-dialog)).
 
 A bar that sticks to the foot of a long form (the policy editor's) closes the page down to the panel's edge: it takes the
 content's bottom padding into itself, so nothing shows below it

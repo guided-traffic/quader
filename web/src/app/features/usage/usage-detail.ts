@@ -67,7 +67,7 @@ function sameSubject(a: UsageSubject, b: UsageSubject): boolean {
           }
         }
       </span>
-      <div actions class="period" role="group" i18n-aria-label="@@usage.period" aria-label="Period">
+      <div actions class="period segmented" role="group" i18n-aria-label="@@usage.period" aria-label="Period">
         @for (p of periods; track p) {
           <button class="btn btn-default" type="button" [attr.aria-pressed]="activePeriod() === p" (click)="setPeriod(p)">{{ periodText(p) }}</button>
         }

@@ -116,9 +116,10 @@
   // read a property, so the two `@container content (max-width: 56rem)` of the audit log and the rule editor repeat the value.
   --quader-settings-measure: 56rem;
   // The label column of a setting row (`<quader-setting>`, R-UI-267): a setting's name with its help sign beside its control, the
-  // longest German label of the Bastion card ("Direkte Lesezugriffe auf den Objektspeicher") in two lines. Below 40 rem of content
-  // the label stands above its control.
-  --quader-setting-label: 16rem;
+  // longest label of the Bastion card on one line in English and German ("Direkte Lesezugriffe auf den Objektspeicher", 298 px of
+  // Inter at 600 in Chromium, and the sign's 28 px; Q-UI-1662), so every control of the card starts on one line. Below 40 rem of
+  // content the label stands above its control.
+  --quader-setting-label: 21rem;
   // A client address alone on its line fills the line up to this measure: 70 characters of the monospace face at
   // 0.875rem with the field's padding and the copy button (Q-UI-301). In a list the column sets the width (Q-UI-300).
   --quader-address-measure: 40rem;
@@ -181,6 +182,13 @@
   --quader-btn-default-bg-hover: light-dark(#ececef, rgb(137 136 141 / 64%));
   --quader-btn-default-border: light-dark(#bfbfc3, transparent);
   --quader-btn-default-border-hover: light-dark(#89888d, transparent);
+  // The selected state of a default button, the chosen segment of a segmented control (GitLab's button-selected tokens, Q-UI-1663):
+  // light, a grey fill inside a stronger grey border; dark, a light grey fill with dark text, so the choice reads in both schemes.
+  --quader-btn-selected-bg: light-dark(#ececef, #a4a3a8);
+  --quader-btn-selected-bg-hover: light-dark(#ececef, #bfbfc3);
+  --quader-btn-selected-fg: light-dark(#3a383f, #28272d);
+  --quader-btn-selected-border: light-dark(#a4a3a8, transparent);
+  --quader-btn-selected-border-hover: light-dark(#89888d, transparent);
   --quader-btn-tertiary-bg-hover: light-dark(rgb(164 163 168 / 16%), rgb(137 136 141 / 40%));
   --quader-danger-fill: light-dark(#dd2b0e, #f6806d);
   --quader-on-danger: light-dark(#ffffff, #18171d);

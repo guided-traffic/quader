@@ -5,8 +5,9 @@ let nextSettingId = 1;
 
 /**
  * One row of a settings card (R-UI-267): the setting's name at weight 600 with its help sign in a column of
- * `--quader-setting-label` (16 rem), the control beside it; below 40 rem of content the name stands above its control. A label
- * longer than its column wraps between words and keeps the sign after its last word. The control column holds the control with
+ * `--quader-setting-label` (21 rem, the Bastion card's longest label on one line, Q-UI-1662), the control beside it; below 40 rem of
+ * content the name stands above its control. A label longer than its column wraps between words and keeps the sign after its last
+ * word. The control column holds the control with
  * its inline value or note (the default slot) and the lines under it (`[below]`: what becomes public, the meter of a field). A
  * warning that belongs to the row is the row's next sibling, not inside it, so it spans the measure.
  *

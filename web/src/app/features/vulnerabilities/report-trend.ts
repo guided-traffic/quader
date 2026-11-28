@@ -105,7 +105,7 @@ export function trendGeometry(trend: VulnerabilityTrend): TrendGeometry {
     <section class="vuln-trend" aria-labelledby="vuln-trend-title">
       <div class="vuln-trend-head">
         <h2 id="vuln-trend-title" i18n="@@vuln.trend.title">Open findings over time</h2>
-        <div class="vuln-range" role="group" aria-label="Period" i18n-aria-label="@@vuln.trend.period">
+        <div class="vuln-range segmented" role="group" aria-label="Period" i18n-aria-label="@@vuln.trend.period">
           @for (r of ranges; track r) {
             <button class="btn btn-default" type="button" [attr.aria-pressed]="range() === r" (click)="rangeChange.emit(r)">
               {{ rangeLabel(r) }}

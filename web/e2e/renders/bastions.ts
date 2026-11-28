@@ -412,8 +412,8 @@ async function answerLimits(page: Page): Promise<void> {
 
 /**
  * The section **Limits** of a card (R-UI-240), in both languages, so every locator is the markup's, never a word: `dmz-frankfurt-edge`
- * Custom in Audit at 150 MB/s with the state of two replicas, the edge warning, the catalogue's sentence and the egress offer, and
- * `partners` as a new registration; then the details of `dmz-frankfurt-edge` opened, the preset's dialog of `partners` naming what
+ * Custom in Audit at 150 MB/s with the state of two replicas, the edge warning and the egress offer (that a restart loses its
+ * replicas' catalogue is no line of the card, Q-UI-1661), and `partners` as a new registration; then the details of `dmz-frankfurt-edge` opened, the preset's dialog of `partners` naming what
  * Partner network replaces, and the mode's dialog of `dmz-frankfurt-edge`, each cancelled; then the section Replicas of
  * `dmz-frankfurt-edge`, which its warning opened, and the help sign of its direct reads tapped. Nothing is saved.
  */
@@ -438,7 +438,8 @@ export async function* bastionLimits(page: Page): AsyncGenerator<string> {
     yield 'preset';
     await dialog.locator('.dialog-actions button').first().click();
     await expect(dialog).toHaveCount(0);
-    await frankfurt.locator('.mode-line button').click();
+    // The mode's segmented control: the state not in force opens its dialog (Q-UI-1664).
+    await frankfurt.locator('.modes button[aria-pressed="false"]').click();
     const mode = page.locator('quader-limit-mode-dialog');
     await expect(mode).toBeVisible();
     yield 'mode';

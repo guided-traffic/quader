@@ -9,15 +9,15 @@ import { unlistedContacts } from './egress';
 
 /**
  * Whether a Bastion's card shows a warning anywhere (R-UI-240, Q-UI-1640): the state **Contact lost** or **Disable not confirmed**, a
- * warning line of a main setting (the web interface builds nothing, its catalogue does not survive a restart, a connection's files still
- * come through the main installation), of **Limits** (the edge, the networks the Bastion connects from), of **Replicas** or of
- * **Tokens**. The same rules as the lines themselves, so a card that warns is never folded away.
+ * warning line of a main setting (the web interface builds nothing, a connection's files still come through the main installation), of
+ * **Limits** (the edge, the networks the Bastion connects from), of **Replicas** or of **Tokens**. The same rules as the lines
+ * themselves, so a card that warns is never folded away; a standing fact of the deployment (a catalogue a restart loses) is no warning
+ * and opens nothing (Q-UI-1661).
  */
 export function cardWarns(b: Bastion, now: number, connections: readonly DownloadLinkConnection[] | null): boolean {
   if (b.state === 'contactLost' || b.state === 'disableUnconfirmed') return true;
   const note = catalogueNote(b)?.kind;
   if (note === 'refused' || note === 'unlisted' || note === 'no-url') return true;
-  if (b.switches.gui && b.contacts.some((c) => c.catalogueKept === false)) return true;
   if (b.switches.handover && connections && handoverLines(connections).length > 0) return true;
   if (edgeBelowFigures(b) !== null) return true;
   const unlisted = unlistedContacts(b).length;

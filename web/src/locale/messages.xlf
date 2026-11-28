@@ -6604,7 +6604,7 @@
     <unit id="switch.on">
       <notes>
         <note category="location">src/app/features/bastions/bastion-handover.ts:136</note>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:198</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:192</note>
         <note category="location">src/app/features/repositories/conflict-fields.ts:101</note>
         <note category="location">src/app/features/upstream/upstream-words.ts:60</note>
         <note category="location">src/app/features/upstream/upstream-words.ts:151</note>
@@ -6619,7 +6619,7 @@
     <unit id="switch.off">
       <notes>
         <note category="location">src/app/features/bastions/bastion-handover.ts:137</note>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:198</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:192</note>
         <note category="location">src/app/features/repositories/conflict-fields.ts:101</note>
         <note category="location">src/app/features/upstream/upstream-words.ts:60</note>
         <note category="location">src/app/features/upstream/upstream-words.ts:151</note>
@@ -6959,7 +6959,7 @@
     <unit id="limits.unlimited">
       <notes>
         <note category="location">src/app/features/bastions/bastion-limit-details.ts:338</note>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:341</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:339</note>
         <note category="location">src/app/features/limits/figure-fields.ts:78,79</note>
         <note category="location">src/app/features/limits/figures.ts:85</note>
         <note category="location">src/app/features/limits/figures.ts:267</note>
@@ -7039,17 +7039,9 @@
         <source>What each caller may download through this Bastion, and how fast.</source>
       </segment>
     </unit>
-    <unit id="bastion.limits-page.budgets">
-      <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:105,108</note>
-      </notes>
-      <segment>
-        <source> These rules count what this Bastion serves. The installation&apos;s own rules count what it serves, including what this Bastion fetches. </source>
-      </segment>
-    </unit>
     <unit id="limits.rules.add">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:109,112</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:107,110</note>
         <note category="location">src/app/features/limits/limits-rules-tab.ts:32,35</note>
         <note category="location">src/app/features/limits/project-limits-section.ts:52,54</note>
         <note category="location">src/app/features/limits/repository-limits-section.ts:47,49</note>
@@ -7060,7 +7052,7 @@
     </unit>
     <unit id="limits.blocks.loading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:150,151</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:144,145</note>
         <note category="location">src/app/features/limits/limits-blocks-tab.ts:49,50</note>
       </notes>
       <segment>
@@ -7069,7 +7061,7 @@
     </unit>
     <unit id="bastion.blocks.caption">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:176</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:170</note>
       </notes>
       <segment>
         <source>Blocks at Bastion <ph id="0" equiv="name" disp="this.state.name()"/></source>
@@ -7077,7 +7069,7 @@
     </unit>
     <unit id="bastion.blocks.empty">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:177</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:171</note>
       </notes>
       <segment>
         <source>No replica reported a block in the last hour.</source>
@@ -7085,7 +7077,7 @@
     </unit>
     <unit id="bastion.blocks.col-address">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:179</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:173</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -7093,7 +7085,7 @@
     </unit>
     <unit id="bastion.blocks.col-until">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:180</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:174</note>
       </notes>
       <segment>
         <source>Until</source>
@@ -7101,7 +7093,7 @@
     </unit>
     <unit id="bastion.blocks.col-reason">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:181</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:175</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -7109,7 +7101,7 @@
     </unit>
     <unit id="bastion.blocks.col-replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:182</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:176</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -7117,7 +7109,7 @@
     </unit>
     <unit id="bastion.limits.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:53,55</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:54,56</note>
       </notes>
       <segment>
         <source>Limits</source>
@@ -7125,7 +7117,7 @@
     </unit>
     <unit id="bastion.limits.edge">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:59,60</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:60,61</note>
       </notes>
       <segment>
         <source>The ingress refuses more than <ph id="0" equiv="INTERPOLATION" disp="{{ edgeText(e) }}"/> requests a second per address, below this Bastion&apos;s flood figures.</source>
@@ -7133,7 +7125,7 @@
     </unit>
     <unit id="bastion.preset.label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:65</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:66</note>
       </notes>
       <segment>
         <source>Preset</source>
@@ -7141,7 +7133,7 @@
     </unit>
     <unit id="bastion.preset.custom">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:72,75</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:78,81</note>
         <note category="location">src/app/features/bastions/presets.ts:27</note>
       </notes>
       <segment>
@@ -7150,33 +7142,15 @@
     </unit>
     <unit id="bastion.row.mode">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:84</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:91</note>
       </notes>
       <segment>
         <source>Mode</source>
       </segment>
     </unit>
-    <unit id="limits.mode.to-enforce">
-      <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:90,91</note>
-        <note category="location">src/app/features/limits/limit-mode.ts:255,256</note>
-      </notes>
-      <segment>
-        <source>Switch to Enforce…</source>
-      </segment>
-    </unit>
-    <unit id="limits.mode.to-audit">
-      <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:92,94</note>
-        <note category="location">src/app/features/limits/limit-mode.ts:257,259</note>
-      </notes>
-      <segment>
-        <source>Switch to Audit…</source>
-      </segment>
-    </unit>
     <unit id="bastion.row.throughput">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:102,103</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:105,106</note>
       </notes>
       <segment>
         <source>Maximum throughput</source>
@@ -7184,23 +7158,23 @@
     </unit>
     <unit id="bastion.throughput.unit">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:122,123</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:125,126</note>
       </notes>
       <segment>
         <source>MB/s</source>
       </segment>
     </unit>
-    <unit id="bastion.throughput.save">
+    <unit id="bastion.throughput.save-field">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:124,126</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:129,131</note>
       </notes>
       <segment>
-        <source> Save changes </source>
+        <source> Save </source>
       </segment>
     </unit>
     <unit id="bastion.row.now">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:142</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:147</note>
       </notes>
       <segment>
         <source>Now</source>
@@ -7208,7 +7182,7 @@
     </unit>
     <unit id="bastion.state.none">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:156,158</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:161,163</note>
       </notes>
       <segment>
         <source>No report in the last 5 minutes</source>
@@ -7216,7 +7190,7 @@
     </unit>
     <unit id="bastion.details.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:168</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:173</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -7224,7 +7198,7 @@
     </unit>
     <unit id="bastion.details.note">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:169,171</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:174,176</note>
       </notes>
       <segment>
         <source>Web interface, flood protection, addresses, rules</source>
@@ -7232,7 +7206,7 @@
     </unit>
     <unit id="bastion.limits.rules-link">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:179,182</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:184,187</note>
       </notes>
       <segment>
         <source>Rules of this Bastion</source>
@@ -7240,7 +7214,7 @@
     </unit>
     <unit id="bastion.help.preset">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:275</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:273</note>
       </notes>
       <segment>
         <source>Internet: strict limits, administrators too. Partner network: the installation&apos;s own profiles. Internal: no limits, everything counted. A choice first shows what it replaces.</source>
@@ -7248,7 +7222,7 @@
     </unit>
     <unit id="bastion.help.mode">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:276</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:274</note>
       </notes>
       <segment>
         <source>Enforce applies the download limits at this Bastion; Audit only counts them. Flood protection, ceiling, slots and throughput hold in both.</source>
@@ -7256,7 +7230,7 @@
     </unit>
     <unit id="bastion.help.throughput">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:277</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:275</note>
       </notes>
       <segment>
         <source>The Bastion&apos;s share of the link between the two networks: only what it does not hold crosses it. Empty is unlimited.</source>
@@ -7264,7 +7238,7 @@
     </unit>
     <unit id="bastion.help.now">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:278</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:276</note>
       </notes>
       <segment>
         <source>What the Bastion&apos;s replicas reported in the last 5 minutes, added up.</source>
@@ -7272,7 +7246,7 @@
     </unit>
     <unit id="bastion.throughput.label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:285</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:283</note>
       </notes>
       <segment>
         <source>Maximum throughput of <ph id="0" equiv="name" disp="this.bastion().name"/> in MB/s</source>
@@ -7280,7 +7254,7 @@
     </unit>
     <unit id="bastion.state.meter">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:319</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:317</note>
       </notes>
       <segment>
         <source>Throughput of <ph id="0" equiv="name" disp="this.bastion().name"/> against its maximum</source>
@@ -7288,7 +7262,7 @@
     </unit>
     <unit id="bastion.state.meter-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:324</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:322</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="rate" disp="megabytesPerSecond(s.bytesPerSecond, this.locale)"/> of <ph id="1" equiv="cap" disp="megabytesPerSecond(cap, this.locale)"/></source>
@@ -7296,7 +7270,7 @@
     </unit>
     <unit id="bastion.throughput.invalid">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:348</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:346</note>
       </notes>
       <segment>
         <source>A whole number of MB/s from 1, or empty for unlimited.</source>
@@ -7304,7 +7278,7 @@
     </unit>
     <unit id="bastion.preset.applied">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:365</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:363</note>
       </notes>
       <segment>
         <source>The preset <ph id="0" equiv="preset" disp="presetLabel(preset)"/> applies to <ph id="1" equiv="name" disp="this.bastion().name"/>.</source>
@@ -7312,7 +7286,7 @@
     </unit>
     <unit id="bastion.mode.switched">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:383</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:382</note>
       </notes>
       <segment>
         <source>Mode of <ph id="0" equiv="name" disp="name"/>: <ph id="1" equiv="mode" disp="modeName(result.value.limits.mode)"/>.</source>
@@ -7320,7 +7294,7 @@
     </unit>
     <unit id="bastion.throughput.saved">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:400</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:399</note>
       </notes>
       <segment>
         <source>The maximum throughput of <ph id="0" equiv="name" disp="name"/> is saved.</source>
@@ -7764,8 +7738,8 @@
     </unit>
     <unit id="bastion.switches.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:35,36</note>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:52</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:36,37</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:53</note>
       </notes>
       <segment>
         <source>Web interface</source>
@@ -7773,7 +7747,7 @@
     </unit>
     <unit id="bastion.switches.hide-repositories">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:36</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:37</note>
       </notes>
       <segment>
         <source>Hide repositories</source>
@@ -7781,7 +7755,7 @@
     </unit>
     <unit id="bastion.switches.catalogue-built">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:63,65</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:64,66</note>
       </notes>
       <segment>
         <source>Last built <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;builtAt()&quot; absolute=&quot;title&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;builtAt()&quot; absolute=&quot;title&quot; /&gt;"></pc></source>
@@ -7789,7 +7763,7 @@
     </unit>
     <unit id="bastion.switches.catalogue-pending">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:66,69</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:67,70</note>
       </notes>
       <segment>
         <source>Not built yet</source>
@@ -7797,15 +7771,23 @@
     </unit>
     <unit id="bastion.switches.catalogue-waits">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:69,73</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:70,74</note>
       </notes>
       <segment>
         <source>Built once the Bastion has made contact</source>
       </segment>
     </unit>
+    <unit id="bastion.switches.docs-name">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:75</note>
+      </notes>
+      <segment>
+        <source>Documentation</source>
+      </segment>
+    </unit>
     <unit id="bastion.switches.catalogue-refused">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:80,82</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:89,91</note>
       </notes>
       <segment>
         <source>The web interface shows nothing: the Helm configuration admits no request without a credential <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;">(<pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">endpoints.default.auth.anonymous</pc>).</pc></source>
@@ -7813,7 +7795,7 @@
     </unit>
     <unit id="bastion.switches.catalogue-unlisted">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:89,91</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:98,100</note>
       </notes>
       <segment>
         <source>Not built: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ reportedUrl() }}"/></pc> is not in <pc id="2" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">config.server.additional_base_urls</pc> of the Helm configuration.</source>
@@ -7821,31 +7803,15 @@
     </unit>
     <unit id="bastion.switches.catalogue-no-url">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:97,101</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:106,110</note>
       </notes>
       <segment>
         <source>Not built: the Bastion reported no base URL.</source>
       </segment>
     </unit>
-    <unit id="bastion.switches.catalogue-lost">
-      <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:106,110</note>
-      </notes>
-      <segment>
-        <source>A restart during an outage of the main installation empties the web interface; a bucket or persistent volumes keep it.</source>
-      </segment>
-    </unit>
-    <unit id="bastion.switches.docs-name">
-      <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:110</note>
-      </notes>
-      <segment>
-        <source>Documentation</source>
-      </segment>
-    </unit>
     <unit id="bastion.help.gui">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:167</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:163</note>
       </notes>
       <segment>
         <source>A read-only web interface of this Bastion that shows anyone the packages of the public repositories distributed through it, without signing in; a remote&apos;s page lists what your builds fetched through it. Off, its pages answer “not found” within seconds.</source>
@@ -7853,7 +7819,7 @@
     </unit>
     <unit id="bastion.help.hide-repositories">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:168</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:164</note>
       </notes>
       <segment>
         <source>Visitors see the projects and their packages, not the repositories that hold them. Commands and download addresses still name a repository&apos;s key: clients need it.</source>
@@ -7861,7 +7827,7 @@
     </unit>
     <unit id="bastion.help.docs">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:169</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:165</note>
       </notes>
       <segment>
         <source>The web interface also shows each package&apos;s README and documentation, where its repository&apos;s level allows. Only while the web interface is on.</source>
@@ -7869,7 +7835,7 @@
     </unit>
     <unit id="bastion.switches.gui-label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:192</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:186</note>
       </notes>
       <segment>
         <source>Web interface of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -7877,7 +7843,7 @@
     </unit>
     <unit id="bastion.switches.docs-label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:193</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:187</note>
       </notes>
       <segment>
         <source>Documentation in the web interface of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -7885,7 +7851,7 @@
     </unit>
     <unit id="bastion.switches.hide-label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:194</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:188</note>
       </notes>
       <segment>
         <source>Hide repositories in the web interface of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -7893,7 +7859,7 @@
     </unit>
     <unit id="bastion.switches.gui-on-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:224</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:218</note>
       </notes>
       <segment>
         <source>Web interface switched on.</source>
@@ -7901,7 +7867,7 @@
     </unit>
     <unit id="bastion.switches.gui-off-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:225</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:219</note>
       </notes>
       <segment>
         <source>Web interface switched off.</source>
@@ -7909,7 +7875,7 @@
     </unit>
     <unit id="bastion.switches.hide-on-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:229</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:223</note>
       </notes>
       <segment>
         <source>Repositories hidden in the web interface.</source>
@@ -7917,7 +7883,7 @@
     </unit>
     <unit id="bastion.switches.hide-off-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:230</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:224</note>
       </notes>
       <segment>
         <source>Repositories shown in the web interface.</source>
@@ -7925,7 +7891,7 @@
     </unit>
     <unit id="bastion.switches.docs-on-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:233</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:227</note>
       </notes>
       <segment>
         <source>Documentation switched on.</source>
@@ -7933,7 +7899,7 @@
     </unit>
     <unit id="bastion.switches.docs-off-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:234</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:228</note>
       </notes>
       <segment>
         <source>Documentation switched off.</source>
@@ -8918,7 +8884,7 @@
     </unit>
     <unit id="ci.test.issuers-loading">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:393</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:386</note>
       </notes>
       <segment>
         <source>Loading issuers…</source>
@@ -8926,7 +8892,7 @@
     </unit>
     <unit id="ci.test.issuer-choose">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:455</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:448</note>
       </notes>
       <segment>
         <source>Choose an issuer</source>
@@ -8934,7 +8900,7 @@
     </unit>
     <unit id="ci.test.err.fix-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:517</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:510</note>
       </notes>
       <segment>
         <source>Fix the JSON first: the form view shows an object of claims.</source>
@@ -8942,7 +8908,7 @@
     </unit>
     <unit id="ci.test.claim-name">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:546</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:539</note>
       </notes>
       <segment>
         <source>Claim name <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -8950,7 +8916,7 @@
     </unit>
     <unit id="ci.test.claim-value">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:547</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:540</note>
       </notes>
       <segment>
         <source>Claim value <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -8958,7 +8924,7 @@
     </unit>
     <unit id="ci.test.claim-remove">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:548</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:541</note>
       </notes>
       <segment>
         <source>Remove claim <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -8966,7 +8932,7 @@
     </unit>
     <unit id="ci.test.err.empty">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:553</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:546</note>
       </notes>
       <segment>
         <source>Enter the claims as JSON, or paste an ID token.</source>
@@ -8974,7 +8940,7 @@
     </unit>
     <unit id="ci.test.err.not-object">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:555</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:548</note>
       </notes>
       <segment>
         <source>The claims must be a JSON object.</source>
@@ -8982,7 +8948,7 @@
     </unit>
     <unit id="ci.test.err.bad-token">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:557</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:550</note>
       </notes>
       <segment>
         <source>This looks like a token, but its header or payload is not valid.</source>
@@ -8990,7 +8956,7 @@
     </unit>
     <unit id="ci.test.err.not-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:559</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:552</note>
       </notes>
       <segment>
         <source>This is neither a JSON object nor an ID token.</source>
@@ -8998,7 +8964,7 @@
     </unit>
     <unit id="ci.test.err.issuer">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:570</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:563</note>
       </notes>
       <segment>
         <source>Choose an issuer first.</source>
@@ -9006,7 +8972,7 @@
     </unit>
     <unit id="ci.test.absent">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:588</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:581</note>
       </notes>
       <segment>
         <source>(absent)</source>
@@ -9014,7 +8980,7 @@
     </unit>
     <unit id="ci.test.leaves-caption">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:589</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:582</note>
       </notes>
       <segment>
         <source>Conditions of <ph id="0" equiv="name" disp="name"/></source>
@@ -11924,7 +11890,7 @@
         <note category="location">src/app/features/guides/guide-format.ts:161</note>
         <note category="location">src/app/features/repositories/repository-list.ts:417</note>
         <note category="location">src/app/features/settings/storage/damaged-blobs.ts:119</note>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:195</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:186</note>
         <note category="location">src/app/features/system/backups/backups-page.html:156,158</note>
         <note category="location">src/app/features/system/job-table.ts:151</note>
         <note category="location">src/app/features/system/tasks-card.ts:123</note>
@@ -12967,7 +12933,7 @@
     </unit>
     <unit id="group.scim-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:15,17</note>
+        <note category="location">src/app/features/groups/group-detail.html:17,19</note>
       </notes>
       <segment>
         <source>This group is managed by SCIM and cannot be changed here.</source>
@@ -12975,7 +12941,7 @@
     </unit>
     <unit id="group.detached-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:21,23</note>
+        <note category="location">src/app/features/groups/group-detail.html:23,25</note>
       </notes>
       <segment>
         <source>The identity provider no longer fills this group: a restore found it renamed after the restore point and detached it from group synchronization, and removed its members from the identity provider.</source>
@@ -12983,7 +12949,7 @@
     </unit>
     <unit id="group.attach">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:25,27</note>
+        <note category="location">src/app/features/groups/group-detail.html:27,29</note>
       </notes>
       <segment>
         <source>Attach to group synchronization again</source>
@@ -12991,7 +12957,7 @@
     </unit>
     <unit id="group.name">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:34</note>
+        <note category="location">src/app/features/groups/group-detail.html:36</note>
         <note category="location">src/app/features/groups/group-detail.ts:214</note>
       </notes>
       <segment>
@@ -13000,7 +12966,7 @@
     </unit>
     <unit id="group.origin">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:35</note>
+        <note category="location">src/app/features/groups/group-detail.html:37</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -13008,7 +12974,7 @@
     </unit>
     <unit id="group.created">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:37</note>
+        <note category="location">src/app/features/groups/group-detail.html:39</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -13016,7 +12982,7 @@
     </unit>
     <unit id="group.description">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:38</note>
+        <note category="location">src/app/features/groups/group-detail.html:40</note>
         <note category="location">src/app/features/groups/group-detail.ts:215</note>
       </notes>
       <segment>
@@ -13025,7 +12991,7 @@
     </unit>
     <unit id="group.auto-join">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:40,41</note>
+        <note category="location">src/app/features/groups/group-detail.html:42,43</note>
         <note category="location">src/app/features/groups/group-detail.ts:216</note>
       </notes>
       <segment>
@@ -13034,7 +13000,7 @@
     </unit>
     <unit id="group.save-changes">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:43,47</note>
+        <note category="location">src/app/features/groups/group-detail.html:45,49</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -13042,7 +13008,7 @@
     </unit>
     <unit id="group.members">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:49,50</note>
+        <note category="location">src/app/features/groups/group-detail.html:51,52</note>
       </notes>
       <segment>
         <source>Members (<ph id="0" equiv="INTERPOLATION" disp="{{ g.memberCount }}"/>)</source>
@@ -13050,7 +13016,7 @@
     </unit>
     <unit id="group.members-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:51,54</note>
+        <note category="location">src/app/features/groups/group-detail.html:53,56</note>
       </notes>
       <segment>
         <source>Who is in the group and where each membership comes from.</source>
@@ -13058,7 +13024,7 @@
     </unit>
     <unit id="group.source-filter">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:58</note>
+        <note category="location">src/app/features/groups/group-detail.html:60</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -13066,7 +13032,7 @@
     </unit>
     <unit id="group.no-members">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:65,67</note>
+        <note category="location">src/app/features/groups/group-detail.html:67,69</note>
       </notes>
       <segment>
         <source>No member matches.</source>
@@ -13074,7 +13040,7 @@
     </unit>
     <unit id="group.members-region">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:67,69</note>
+        <note category="location">src/app/features/groups/group-detail.html:69,71</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -13082,7 +13048,7 @@
     </unit>
     <unit id="group.members-caption">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:69,71</note>
+        <note category="location">src/app/features/groups/group-detail.html:71,73</note>
       </notes>
       <segment>
         <source>Members and where each membership comes from</source>
@@ -13090,7 +13056,7 @@
     </unit>
     <unit id="group.member">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:72,73</note>
+        <note category="location">src/app/features/groups/group-detail.html:74,75</note>
       </notes>
       <segment>
         <source>Member</source>
@@ -13098,7 +13064,7 @@
     </unit>
     <unit id="group.sources">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:73,74</note>
+        <note category="location">src/app/features/groups/group-detail.html:75,76</note>
       </notes>
       <segment>
         <source>Sources</source>
@@ -13106,7 +13072,7 @@
     </unit>
     <unit id="group.member-actions">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:74,76</note>
+        <note category="location">src/app/features/groups/group-detail.html:76,78</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -13114,7 +13080,7 @@
     </unit>
     <unit id="group.kind-account">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:93,94</note>
+        <note category="location">src/app/features/groups/group-detail.html:95,96</note>
       </notes>
       <segment>
         <source>Service account</source>
@@ -13122,7 +13088,7 @@
     </unit>
     <unit id="group.remove">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:106,107</note>
+        <note category="location">src/app/features/groups/group-detail.html:108,109</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -13130,7 +13096,7 @@
     </unit>
     <unit id="group.more">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:117,119</note>
+        <note category="location">src/app/features/groups/group-detail.html:119,121</note>
       </notes>
       <segment>
         <source>Load more</source>
@@ -13138,7 +13104,7 @@
     </unit>
     <unit id="group.add-member">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:125,127</note>
+        <note category="location">src/app/features/groups/group-detail.html:127,129</note>
       </notes>
       <segment>
         <source>Add a member</source>
@@ -13146,7 +13112,7 @@
     </unit>
     <unit id="group.add-member-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:131,133</note>
+        <note category="location">src/app/features/groups/group-detail.html:133,135</note>
       </notes>
       <segment>
         <source>A user or a service account: type its name.</source>
@@ -13154,7 +13120,7 @@
     </unit>
     <unit id="group.add-member-submit">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:133,136</note>
+        <note category="location">src/app/features/groups/group-detail.html:135,138</note>
       </notes>
       <segment>
         <source>Add</source>
@@ -13162,7 +13128,7 @@
     </unit>
     <unit id="group.roles">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:140,141</note>
+        <note category="location">src/app/features/groups/group-detail.html:142,143</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -13170,7 +13136,7 @@
     </unit>
     <unit id="group.roles-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:142,144</note>
+        <note category="location">src/app/features/groups/group-detail.html:144,146</note>
       </notes>
       <segment>
         <source>The roles bound to this group.</source>
@@ -13178,7 +13144,7 @@
     </unit>
     <unit id="group.no-roles">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:145,147</note>
+        <note category="location">src/app/features/groups/group-detail.html:147,149</note>
       </notes>
       <segment>
         <source>No system role is bound to this group.</source>
@@ -13186,7 +13152,7 @@
     </unit>
     <unit id="group.roles-link">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:154,156</note>
+        <note category="location">src/app/features/groups/group-detail.html:156,158</note>
       </notes>
       <segment>
         <source>Manage role bindings</source>
@@ -13194,7 +13160,7 @@
     </unit>
     <unit id="group.policies">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:161,162</note>
+        <note category="location">src/app/features/groups/group-detail.html:163,164</note>
       </notes>
       <segment>
         <source>Permission policies naming this group</source>
@@ -13202,7 +13168,7 @@
     </unit>
     <unit id="group.policies-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:163,165</note>
+        <note category="location">src/app/features/groups/group-detail.html:165,167</note>
       </notes>
       <segment>
         <source>Read only: the policies that grant to this group.</source>
@@ -13210,7 +13176,7 @@
     </unit>
     <unit id="group.no-policies">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:166,168</note>
+        <note category="location">src/app/features/groups/group-detail.html:168,170</note>
       </notes>
       <segment>
         <source>No policy names this group.</source>
@@ -13218,7 +13184,7 @@
     </unit>
     <unit id="group.advanced">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:182,183</note>
+        <note category="location">src/app/features/groups/group-detail.html:184,185</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -13226,7 +13192,7 @@
     </unit>
     <unit id="group.advanced-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:184,186</note>
+        <note category="location">src/app/features/groups/group-detail.html:186,188</note>
       </notes>
       <segment>
         <source>Delete this group.</source>
@@ -13234,7 +13200,7 @@
     </unit>
     <unit id="group.delete-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:186,187</note>
+        <note category="location">src/app/features/groups/group-detail.html:188,189</note>
       </notes>
       <segment>
         <source>Deleting the group removes its memberships and the role bindings of the group. Policies that name it stop granting to its members.</source>
@@ -13242,7 +13208,7 @@
     </unit>
     <unit id="group.delete">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:187,188</note>
+        <note category="location">src/app/features/groups/group-detail.html:189,190</note>
       </notes>
       <segment>
         <source>Delete group</source>
@@ -13250,7 +13216,7 @@
     </unit>
     <unit id="group.loading">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:192,194</note>
+        <note category="location">src/app/features/groups/group-detail.html:194,196</note>
       </notes>
       <segment>
         <source>Loading the group.</source>
@@ -15447,6 +15413,22 @@
       </notes>
       <segment>
         <source>Mode:</source>
+      </segment>
+    </unit>
+    <unit id="limits.mode.to-enforce">
+      <notes>
+        <note category="location">src/app/features/limits/limit-mode.ts:255,256</note>
+      </notes>
+      <segment>
+        <source>Switch to Enforce…</source>
+      </segment>
+    </unit>
+    <unit id="limits.mode.to-audit">
+      <notes>
+        <note category="location">src/app/features/limits/limit-mode.ts:257,259</note>
+      </notes>
+      <segment>
+        <source>Switch to Audit…</source>
       </segment>
     </unit>
     <unit id="limits.mode.switched">
@@ -29951,7 +29933,7 @@
     </unit>
     <unit id="rules.caption">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:204</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:195</note>
       </notes>
       <segment>
         <source>Delivery rules of this repository, newest first</source>
@@ -29959,7 +29941,7 @@
     </unit>
     <unit id="rules.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:205</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:196</note>
       </notes>
       <segment>
         <source>There is no rule yet.</source>
@@ -29967,7 +29949,7 @@
     </unit>
     <unit id="rules.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:206</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:197</note>
       </notes>
       <segment>
         <source>No rule matches.</source>
@@ -29975,7 +29957,7 @@
     </unit>
     <unit id="rules.add.effect">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:207</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:198</note>
       </notes>
       <segment>
         <source>Effect</source>
@@ -29983,7 +29965,7 @@
     </unit>
     <unit id="rules.add.pattern-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:208</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:199</note>
       </notes>
       <segment>
         <source>A name pattern, such as <ph id="0" equiv="example" disp="this.data.example"/>.</source>
@@ -29991,7 +29973,7 @@
     </unit>
     <unit id="rules.col.subject">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:210</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:201</note>
       </notes>
       <segment>
         <source>Subject</source>
@@ -29999,7 +29981,7 @@
     </unit>
     <unit id="rules.col.kind">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:211</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:202</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -30007,7 +29989,7 @@
     </unit>
     <unit id="rules.col.effect">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:212</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:203</note>
       </notes>
       <segment>
         <source>Effect</source>
@@ -30015,7 +29997,7 @@
     </unit>
     <unit id="rules.col.by">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:213</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:204</note>
       </notes>
       <segment>
         <source>Set by</source>
@@ -30023,7 +30005,7 @@
     </unit>
     <unit id="rules.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:214</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:205</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -30031,7 +30013,7 @@
     </unit>
     <unit id="rules.added-allow">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:275</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:266</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="pattern" disp="pattern"/> is allowed.</source>
@@ -30039,7 +30021,7 @@
     </unit>
     <unit id="rules.added-block">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:276</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:267</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="pattern" disp="pattern"/> is blocked.</source>
@@ -30047,7 +30029,7 @@
     </unit>
     <unit id="upstream.rule.removed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:295</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:286</note>
       </notes>
       <segment>
         <source>The rule for <ph id="0" equiv="subject" disp="r.subject"/> is removed.</source>
@@ -37625,7 +37607,7 @@
         <note category="location">src/app/features/settings/storage/availability-section.ts:55</note>
         <note category="location">src/app/features/settings/storage/connections-section.ts:53</note>
         <note category="location">src/app/features/settings/storage/encryption-section.ts:38</note>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:190</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:181</note>
         <note category="location">src/app/features/settings/storage/integrity-section.ts:69</note>
         <note category="location">src/app/features/settings/storage/problems-section.ts:44</note>
       </notes>
@@ -39321,7 +39303,7 @@
     </unit>
     <unit id="storage.findings.caption">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:183</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:174</note>
       </notes>
       <segment>
         <source>Damaged copies of the period</source>
@@ -39329,7 +39311,7 @@
     </unit>
     <unit id="storage.findings.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:184</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:175</note>
       </notes>
       <segment>
         <source>Loading the findings.</source>
@@ -39337,7 +39319,7 @@
     </unit>
     <unit id="storage.col.when">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:189</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:180</note>
         <note category="location">src/app/features/settings/storage/problems-section.ts:43</note>
       </notes>
       <segment>
@@ -39346,7 +39328,7 @@
     </unit>
     <unit id="storage.col.blob">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:191</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:182</note>
       </notes>
       <segment>
         <source>Blob</source>
@@ -39354,7 +39336,7 @@
     </unit>
     <unit id="storage.col.bytes">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:192</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:183</note>
       </notes>
       <segment>
         <source>Bytes</source>
@@ -39362,7 +39344,7 @@
     </unit>
     <unit id="storage.col.found-by">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:193</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:184</note>
       </notes>
       <segment>
         <source>Found by</source>
@@ -39370,7 +39352,7 @@
     </unit>
     <unit id="storage.col.finding-state">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:194</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:185</note>
       </notes>
       <segment>
         <source>State</source>
@@ -39378,7 +39360,7 @@
     </unit>
     <unit id="storage.findings.empty-open">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:199</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:190</note>
       </notes>
       <segment>
         <source>No open damaged copy in this period.</source>
@@ -39386,7 +39368,7 @@
     </unit>
     <unit id="storage.findings.empty">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:200</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:191</note>
       </notes>
       <segment>
         <source>No damaged copy in this period.</source>
@@ -39394,7 +39376,7 @@
     </unit>
     <unit id="storage.findings.actions-label">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:233</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:224</note>
       </notes>
       <segment>
         <source>Actions for the damaged copy of <ph id="0" equiv="digest" disp="f.sha256.slice(0, 12)"/> on <ph id="1" equiv="connection" disp="f.connection"/></source>
@@ -39402,7 +39384,7 @@
     </unit>
     <unit id="storage.findings.checked-ok">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:243</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:234</note>
       </notes>
       <segment>
         <source>A connection holds <ph id="0" equiv="digest" disp="f.sha256.slice(0, 12)"/> whole.</source>
@@ -39410,7 +39392,7 @@
     </unit>
     <unit id="storage.findings.checked-still">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:244</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:235</note>
       </notes>
       <segment>
         <source>No connection holds <ph id="0" equiv="digest" disp="f.sha256.slice(0, 12)"/> whole yet.</source>
@@ -39418,7 +39400,7 @@
     </unit>
     <unit id="storage.findings.acknowledged">
       <notes>
-        <note category="location">src/app/features/settings/storage/findings-list.ts:261</note>
+        <note category="location">src/app/features/settings/storage/findings-list.ts:252</note>
       </notes>
       <segment>
         <source>The damaged copy is acknowledged. It stays open until its copy is repaired.</source>
@@ -47633,7 +47615,7 @@
     </unit>
     <unit id="usage.col.now">
       <notes>
-        <note category="location">src/app/features/usage/usage-meter.ts:102</note>
+        <note category="location">src/app/features/usage/usage-meter.ts:103</note>
         <note category="location">src/app/features/usage/usage-overview.ts:204</note>
       </notes>
       <segment>

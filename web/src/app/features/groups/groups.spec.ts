@@ -71,6 +71,10 @@ describe('Groups (R-UI-025)', () => {
   it('R-UI-025 a SCIM group is read-only and says why', async () => {
     const { root } = await renderScreen(GroupDetail, { inputs: { name: 'scim-sales' } });
     expect(text(root)).toContain('managed by SCIM');
+    // R-UI-267 Q-UI-1661: where the group comes from is a standing fact, muted, never a line in the warning colour.
+    const note = root.querySelector('[data-testid="group-scim-note"]')!;
+    expect(note.classList).toContain('muted');
+    expect(note.classList).not.toContain('warn');
     expect(root.textContent).not.toContain('Save changes');
     expect(root.textContent).not.toContain('Add a member');
     expect(await seriousViolations(root)).toEqual([]);

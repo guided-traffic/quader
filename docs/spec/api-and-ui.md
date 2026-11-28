@@ -10488,9 +10488,10 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
 - **Limits** (`h3`): first the section's warnings, then the rows **Preset** (a segmented control **Internet**, **Partner network**,
   **Internal**, **Custom** shown and not offered once a kind rule or a flood figure differs; a change opens the dialog of
   [Q-UI-1481](#q-ui-1481--a-preset-is-applied-after-a-dialog-that-names-what-it-replaces)), **Mode** (the word **Enforce** or **Audit**
-  with **Switch to Audit…** or **Switch to Enforce…**, the dialogs of R-UI-182 for this Bastion, after recent authentication), **Maximum
+  as a segmented control of its two states, the one in force selected, whose other state opens the dialog of R-UI-182 for this
+  Bastion, after recent authentication, [Q-UI-1664](#q-ui-1664--a-bastions-mode-is-a-segmented-control-of-its-two-states-the-other-one-opens-the-dialog)), **Maximum
   throughput** (a number field as wide as five digits, its row's name its `<label>`, "MB/s" after it, holding the registration's figure,
-  200 by default, [bastion.md](bastion.md) Q-BAS-455, emptied "Unlimited", with **Save changes**; under it the meter of the throughput
+  200 by default, [bastion.md](bastion.md) Q-BAS-455, emptied "Unlimited", with **Save** on its line (since 2026-11-28; **Save changes** did not fit beside it at 1,024 px in German); under it the meter of the throughput
   against it, warning and danger colours, never green) and **Now** (from the replicas' reported status of the last 5 minutes, R-LIM-045,
   live with R-UI-213's `live()`: "Cache 14.0 of 20.0 GB · 97 % hits · 9.0 GB protected", the read rate "41 MB/s from the main
   installation" only where no maximum is set, and "4 callers limited · 1 address blocked" linking to R-UI-241's **Blocks**, one line of
@@ -10550,8 +10551,8 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   ([Q-UI-1624](#q-ui-1624--every-warning-of-a-bastions-card-is-one-line-under-what-it-concerns)): under the row **Web interface** why
   nothing is built ("The web interface shows nothing: the Helm configuration admits no request without a credential
   (endpoints.default.auth.anonymous).", "Not built: https://packages.example.com is not in config.server.additional_base_urls of the Helm
-  configuration." with the base URL of the newest contact, "Not built: the Bastion reported no base URL.") and a catalogue a restart
-  loses; under the row of the direct reads one line per connection whose files still come through the main installation, with the link
+  configuration." with the base URL of the newest contact, "Not built: the Bastion reported no base URL."), under the pair of rows of
+  the web interface, so the two switches stand together; under the row of the direct reads one line per connection whose files still come through the main installation, with the link
   to the storage settings; at the head of **Limits** the edge ("The ingress refuses more than 60 requests a second per address, below this
   Bastion's flood figures.") and R-UI-243's.
 - **Who sees what** (R-UI-067): a holder of `limits:write` changes the limits, the mode and the throughput; a holder of `endpoints:write`
@@ -10559,6 +10560,23 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   the preset's name, the mode, "150 MB/s" or **Unlimited** (Q-UI-960 for a row), the same signs, warnings and **Details** as text.
 - Every change sends `PATCH /api/v1/bastions/{name}` with the card's `ETag`; a `412` or a refusal stands under its row with every fact
   of its answer (R-UI-216), and the control keeps the server's value.
+
+*Amended on 2026-11-28 (B-1128e, the owner on the card `artifacts`: "Das hier müsstest du auch nochmal neu anordnen. Sieht nicht schön
+aus so durcheinander", and on the orange line of a catalogue a restart loses: "keine Handlungsempfehlung, sondern … ein Hinweis, der in die
+Doku gehört"):* the card reads as one form
+([Q-UI-1662](#q-ui-1662--a-bastions-card-reads-as-one-form-one-label-column-the-web-interfaces-two-rows-together-every-control-on-one-line)):
+one column of names, 21 rem, in which no label of the card wraps at 1,024 and 1,440 px in English and German, every control starting on one
+line; **Web interface** and **Documentation** next to each other, the web interface's warnings under the pair; **Preset** and **Mode** the
+design system's segmented control ([Q-UI-1663](#q-ui-1663--one-segmented-control-joined-default-buttons-the-chosen-one-in-the-references-selected-state),
+Q-UI-1664); **Maximum throughput**'s field, unit and **Save** on one line and the meter's bar as wide as the field under it. That a
+replica's catalogue does not survive a restart during an outage is the manual's, not a line of the card
+([Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual)).
+
+*Built on 2026-11-28 (B-1128e):* `--quader-setting-label` of [_tokens.scss](../../web/src/styles/_tokens.scss); the order and the
+baseline of [bastion-switches.ts](../../web/src/app/features/bastions/bastion-switches.ts), which no longer reads `catalogueKept`, nor does
+`cardWarns` of [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts); the two segmented controls and the meter's
+`--quader-meter-bar` in [bastion-limits.ts](../../web/src/app/features/bastions/bastion-limits.ts); `.segmented` of
+[_controls.scss](../../web/src/styles/_controls.scss).
 
 *Built (package E12, 2026-11-26; W-39 P2, 2026-11-27)*: the rows **Web interface** and **Documentation** are
 `<quader-bastion-switches>` ([bastion-switches.ts](../../web/src/app/features/bastions/bastion-switches.ts), what the builder says
@@ -10627,7 +10645,8 @@ Acceptance criteria:
   on both backends with the meter under the field and the callers without reasons; the edge warning first in the section; the preset's
   dialog with what it replaces and with nothing to replace, **Custom**; the mode's dialog refused for recent authentication and then
   sent; the throughput's field and its error; the details' merge patch; both halves of the permission split with the reader's words;
-  "R-BAS-102 …" (no line repeats Off, the lost catalogue's warning as the row's sibling); "R-BAS-104 …" (each reason's line with the
+  "R-BAS-102 …" (no line repeats Off; a catalogue a restart loses is no line of the card and opens nothing, Q-UI-1661); "R-BAS-104 …"
+  (the stop's line under the pair of rows; each reason's line with the
   key as its Helm path, the base URL of the newest contact, no base URL, waiting for a contact, built, not built yet, nothing with the
   web interface off). The direct reads' row: "Direct reads from the object store on a Bastion card (R-BAS-071)", with the key line only
   while an encrypted connection exists. The head, the sections and the page: "R-UI-240 W-39 the head holds the name, the state and the
@@ -10670,8 +10689,9 @@ of `limits:read`; reached from the card's **Rules of this Bastion**.
   as every person field does (R-UI-150).
 - **Blocks**: the active blocks the replicas reported (at most 100 each, R-LIM-045), address, until, reason, replica; read-only, since a
   Bastion's blocks are its own.
-- A sentence over the table: "These rules count what this Bastion serves. The installation's own rules count what it serves, including
-  what this Bastion fetches."
+- Which budget counts what (this Bastion's rules count what it serves; the installation's own rules count what the installation serves,
+  including what this Bastion fetches) is the manual's, not a sentence over the table (*amended on 2026-11-28*,
+  [Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual)).
 
 *Built (package E12, 2026-11-26)* in [bastion-limits-page.ts](../../web/src/app/features/bastions/bastion-limits-page.ts): the frame reads
 the registration (and again every minute while seen, R-UI-213) for the tab **Blocks**, whose rows come from each replica's `status`
@@ -10687,7 +10707,7 @@ Acceptance criteria:
   `…/bastions/partners/limits/assignments`; the blocks of two replicas are listed.
 - Rendered: both tabs, both schemes, wide and narrow.
 - *As built:* [bastion-limits-page.spec.ts](../../web/src/app/features/bastions/bastion-limits-page.spec.ts), five cases, about 0.5 s:
-  also **Every administrator** among the kinds, a reader without **Add rule**, and the empty and the refused tab **Blocks**.
+  no sentence over the table (since 2026-11-28), also **Every administrator** among the kinds, a reader without **Add rule**, and the empty and the refused tab **Blocks**.
 
 ### R-UI-242 · Usage through a Bastion
 Priority: **P1** · Covers: quader-only
@@ -11362,8 +11382,15 @@ behind one sign after its label, the same for the pointer, the keyboard, the tou
   Visible, one line each: the input's format while typing (a field's `hint`: a list separated by commas, a name's characters), what
   becomes public or leaves for the DMZ, a refusal, a warning or a state that needs action, the next step of a new object, and a line that
   says why a control is off or does not act now ([Q-UI-1628](#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status)).
+- **A coloured line only for an act or a fault now** (*amended on 2026-11-28*, the owner: "keine Handlungsempfehlung, sondern … ein
+  Hinweis, der in die Doku gehört",
+  [Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual)):
+  a line in the warning's colour stands only where the reader should act now or something is wrong now (a replica not heard, a token about
+  to expire, a figure fixed below the edge's, a switch whose effect does not happen). A standing fact (what the deployment does on a
+  restart, which budget counts what) is the help behind the sign or the manual's, never a coloured line; a line that says why a control
+  does not act stays visible, muted where it is a standing fact (a group managed by SCIM).
 - **The parts.** `<quader-setting [label] [help] [for]>` ([setting.ts](../../web/src/app/shared/ui/setting.ts)) is one row of a settings
-  card: the name at weight 600 with its sign in a column of `--quader-setting-label` (16 rem), the control beside it, the name above
+  card: the name at weight 600 with its sign in a column of `--quader-setting-label` (21 rem since 2026-11-28, Q-UI-1662), the control beside it, the name above
   its control below 40 rem of content; `for` makes the name the control's `<label>`, otherwise `labelId` names a control by
   `aria-labelledby`; the slot `[below]` holds the lines under the control; a warning of the row is its next sibling. `<quader-text-field>`
   takes `help` beside its `hint` ([fields.ts](../../web/src/app/shared/access/fields.ts)). `<quader-checkbox>` takes `help` and `about`
@@ -11538,8 +11565,8 @@ connections belong on the page. ([ADR-316](../decisions.md#adr-316--one-page-for
 - **Where.** `/admin/settings/storage`, the fifth page of the group **Settings**, title **Storage**, for holders of `settings:read`; the
   tab Storage of System status and its route are gone (R-UI-196 moved here). It takes the content panel's width
   ([Q-UI-1580](#q-ui-1580--the-storage-page-takes-the-content-panels-width)); the section Download links keeps its measure.
-- **The header.** The title with the period beside it: five buttons "24 h · 7 d · 30 d · 90 d · 1 year", the pressed one in the selection's
-  fill, 30 d by default, kept in the address as `?period=` (none for 30 d) so that a link carries it and no reload is needed
+- **The header.** The title with the period beside it: five buttons "24 h · 7 d · 30 d · 90 d · 1 year", the shared segmented control with the
+  chosen one selected (Q-UI-1663 since 2026-11-28), 30 d by default, kept in the address as `?period=` (none for 30 d) so that a link carries it and no reload is needed
   ([Q-UI-1582](#q-ui-1582--the-period-is-a-segmented-group-kept-in-the-address), Q-UI-1602); another period asks every read of the period
   anew, each section with its spinner. The note of R-UI-005 for a reader without `settings:write`, and one muted line: "Figures counted
   26.11.2026 21:17:00 (Thu.)" (the overview's `figuresAt`, through the one formatter of R-UI-250), "Figures not counted yet" before the first
@@ -30804,6 +30831,9 @@ config.server.additional_base_urls of the Helm configuration."); a contact witho
 only where no maximum is set (W-39's D13). **Applied in the spec:** R-UI-240, R-UI-243, [bastion.md](bastion.md) Q-BAS-497; code:
 [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts) `catalogueNote`,
 [bastion-egress.ts](../../web/src/app/features/bastions/bastion-egress.ts).
+*Amended on 2026-11-28 by [Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual):*
+the warning of a catalogue a restart loses is gone from the card (a standing fact, the manual's), and the web interface's warnings stand
+under the pair of its rows.
 
 ### Q-UI-1622 · A Bastion's replicas are one line; it warns when the Bastion is silent or its replicas disagree
 
@@ -33426,6 +33456,107 @@ Bastion takes no upload. A generic file's download address follows by its origin
 deployment's; an address on another origin is not shown rather than shown wrong. **Applied in the spec:** R-UI-271; code:
 [client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts), [client-command.ts](../../web/src/app/views/packages/client-command.ts),
 [destinations.ts](../../web/src/app/views/packages/destinations.ts), [repository-destinations.ts](../../web/src/app/core/repository-destinations.ts).
+
+### Q-UI-1661 · A coloured line only for what to act on now or what is wrong now; a standing fact goes behind the sign or into the manual
+
+Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; the owner reviews it at the
+walkthrough. R-UI-267, R-UI-240, R-UI-241.
+
+Context: the owner on 2026-11-28, on Admin area › Bastions, the card `artifacts`: "Auch weiß ich nicht wieso da mitten drin so ein oranger
+Text hängt: 'Ein Neustart während eines Ausfalls der Hauptinstallation leert die Weboberfläche; ein Bucket oder persistente Volumes
+erhalten sie.' Der Text stört das Auge, er ist außerdem keine Handlungsempfehlung, sondern ist klar ein Hinweis, der in die Doku gehört,
+als hier auf die Maske." The line stood whenever a replica of the Bastion ran on the chart's default ephemeral volume: a fact of the
+deployment, true for as long as it runs, about what would happen on a restart during an outage.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A line in the warning's colour only where the reader should act now or something is wrong now (a replica not heard, a token about to expire, a figure fixed below the edge's, a switch whose effect does not happen); a standing fact or an explanation is the help behind the sign or the manual's; a line that says why a control does not act stays visible (Q-UI-1628), in the muted colour where it is a standing fact (chosen) | One test for every line: what does the reader do with it now | The owner's words made a rule; the warning colour keeps its meaning, so the lines that keep it are seen | A reader who wants the restart's consequence reads the manual |
+| (b) Only the restart's line goes | The owner's example | The smallest change | The next standing fact in orange is the next walkthrough's finding |
+| (c) Standing facts become muted lines on the card | They stay in view | Nothing is moved away | The card grows a line the reader cannot act on; the owner placed it in the documentation |
+
+**Choice:** (a). The inventory of the Bastion card and the Bastions pages (2026-11-28):
+
+| Line | Kept or moved | Why |
+|---|---|---|
+| "A restart during an outage of the main installation empties the web interface; a bucket or persistent volumes keep it." under **Web interface** | Moved to the manual ([bastion.md, Kept or lost across a restart](../manual/admin/bastion.md#kept-or-lost-across-a-restart)); no line, and no longer a reason to open a folded card (`cardWarns`) | A fact of the deployment, nothing to do now |
+| "These rules count what this Bastion serves. The installation's own rules count what it serves, including what this Bastion fetches." over the tab **Rules** of a Bastion's limits page (muted) | Moved to the manual ([Limits on the card](../manual/admin/bastion.md#limits-on-the-card)) | An explanation: R-UI-267's "never a paragraph of the page" |
+| "The web interface shows nothing: the Helm configuration admits no request without a credential …", "Not built: … is not in config.server.additional_base_urls …", "Not built: the Bastion reported no base URL." | Kept, under the pair of rows of the web interface | Wrong now: the switch is on and visitors see nothing |
+| "Files of … still come through the main installation: …" under the direct reads, and its link | Kept | Wrong now: the switch does not act for that connection, and its address is to be fixed |
+| "Hands this Bastion the key of each file it reads from an encrypted connection." under the direct reads (muted) | Kept, muted | What leaves for the DMZ, read before switching (Q-UI-1619) |
+| "The ingress refuses more than 60 requests a second per address, below this Bastion's flood figures." at the head of **Limits** | Kept | A figure fixed below the edge's: wrong now |
+| "Its last contact came from …, which is not listed: …" with **Add …**, and "No address this Bastion connects from is listed: …" after a contact | Kept | Act now: one click adds the address |
+| The lines of **Replicas** (no contact for 20 minutes, different versions, a deployment silent) and of **Tokens** (expires in 3 weeks, has expired), the marks **Expires soon** and **Expired**, the badges **Contact lost** and **Disable not confirmed**, the meter's warning and danger colours | Kept | Wrong now, or to act on before a date |
+| "Last built 3 minutes ago", "Not built yet", "Built once the Bastion has made contact", "3 downloads still running", "No replica has made contact yet.", "No token yet.", "· from the Helm configuration" (muted) | Kept, muted | A state in a word, no colour |
+
+Elsewhere in the admin area (the owner's rule of 2026-11-19), the clear case is moved: a group's "This group is managed by SCIM and cannot be
+changed here." stood in the warning's colour with its lock; it stays visible (it says why nothing on the page acts, Q-UI-1628), muted. The
+other coloured lines of Settings and the admin pages were read: each is an act now or a state that is wrong now (a scanner not ready, the
+read-only mode on, a backup overdue, a key ignored), or says why a control does not act now. **Applied in the spec:** R-UI-267, R-UI-240,
+R-UI-241, H-2318 of [security/bastion.md](../security/bastion.md); code:
+[bastion-switches.ts](../../web/src/app/features/bastions/bastion-switches.ts), [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts),
+[bastion-limits-page.ts](../../web/src/app/features/bastions/bastion-limits-page.ts),
+[group-detail.html](../../web/src/app/features/groups/group-detail.html).
+
+### Q-UI-1662 · A Bastion's card reads as one form: one label column, the web interface's two rows together, every control on one line
+
+Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; the owner reviews it at the
+walkthrough. R-UI-240, R-UI-267.
+
+Context: the owner on 2026-11-28 about the same card: "Das hier müsstest du auch nochmal neu anordnen. Sieht nicht schön aus so
+durcheinander." The label column of 16 rem wrapped "Direkte Lesezugriffe auf den Objektspeicher" over two lines, its sign on the second; a
+warning ran between **Web interface** and **Documentation**; the name of **Web interface** stood lower than the switch's word; the meter's
+bar, 8 rem, ran from the field's start into its unit.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The label column 21 rem, the longest label of the card in English and German on one line with its sign (298 px of Inter at 600 and 28 px for the sign, measured in Chromium); **Web interface** and **Documentation** next to each other, the web interface's warnings under the pair; the switch's word and the time of the last build on the first baseline, so the row's name stands on their line; **Maximum throughput**'s field, unit and **Save** on one line and the meter's bar as wide as the field under it, its figure where the unit stands (chosen) | One column of names, one column of controls | The card reads down two lines; no label wraps at 1,024 and 1,440 px; the pair of switches that decide what visitors see stands together | The control column is 5 rem narrower |
+| (b) A shorter German label at 16 rem | No wider column | The card keeps its width | A name chosen for a column, not for the reader; the next long label wraps again |
+| (c) A grid of the whole card whose column is as wide as its longest label (a subgrid across the card's parts) | Exactly as wide as needed | No fixed figure | The rows live in three components with sections between them; the column would change its width between cards and languages |
+
+**Choice:** (a). `--quader-setting-label` holds the width; only the Bastion card uses `<quader-setting>`. Below 40 rem of content the name
+stands above its control as before. The meter's bar takes the field's width through `--quader-meter-bar` of `<quader-usage-meter>`, which
+keeps its 8 rem elsewhere. **Applied in the spec:** R-UI-240, R-UI-267; code: [_tokens.scss](../../web/src/styles/_tokens.scss),
+[bastion-switches.ts](../../web/src/app/features/bastions/bastion-switches.ts), [bastion-limits.ts](../../web/src/app/features/bastions/bastion-limits.ts),
+[usage-meter.ts](../../web/src/app/features/usage/usage-meter.ts).
+
+### Q-UI-1663 · One segmented control: joined default buttons, the chosen one in the reference's selected state
+
+Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; the owner reviews it at the
+walkthrough. R-UI-240, R-UI-183.
+
+Context: in the owner's screenshot (dark) the chosen preset **Internet** differed from **Partner network** and **Internal** only by a darker
+fill: the pressed buttons of the app took `--quader-accent-container`, `#1d283e` in the dark scheme, against the default button's grey.
+The reference's segmented control (its `GlSegmentedControl`) is a group of default buttons with the chosen one `selected`: light
+`#ececef` with a border of `#a4a3a8` drawn inside, dark `#a4a3a8` with text `#28272d` (its tokens `--gl-button-selected-*`).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The shared `.segmented` of [_controls.scss](../../web/src/styles/_controls.scss): the buttons joined, two neighbours' borders one line, the chosen one in the reference's selected state (`--quader-btn-selected-*`); a state shown and not offered (a Bastion's **Custom**) no segment: none is chosen, and a neutral badge after the group names the state (a fourth segment wrapped the group at 1,024 px); every group of buttons that picks one value takes it: the Bastion's preset and mode, the period of the usage screens, of the storage page and of the vulnerability trend, the storage findings' **Open** and **All**, a remote's download states, a delivery rule's **Allow** and **Block**, the views of the CI mapping editor and of the claim tester (chosen) | The reference's control | The choice is unmistakable in both schemes; one look wherever one value is picked (the owner's rule of 2026-11-19) | Nine places change their look |
+| (b) The accent's fill in a stronger tone | The app's look | Fewer places | A colour of our own beside the reference (the owner's rule: no styling of our own beyond it) |
+| (c) A check icon in the chosen segment | Clear without colour | — | Not the reference's; a wider segment |
+
+**Choice:** (a). A remote repository's upstream presets keep their own look: one-click choices that fill a field, not a value of a group.
+**Applied in the spec:** R-UI-240; the style guide's segmented control
+([ui-style-guide.md](../developer/ui-style-guide.md)); code: [_controls.scss](../../web/src/styles/_controls.scss),
+[_tokens.scss](../../web/src/styles/_tokens.scss) and the nine places.
+
+### Q-UI-1664 · A Bastion's mode is a segmented control of its two states; the other one opens the dialog
+
+Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; the owner reviews it at the
+walkthrough. R-UI-240, R-LIM-044.
+
+Context: the row **Mode** showed the word **Enforce** and a default button **Switch to Audit…**, drawn like the preset buttons in the row
+above it, so it read as a fourth preset.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A segmented control **Enforce** and **Audit**, the mode in force selected; the other segment opens the dialog of R-UI-182 for this Bastion, after recent authentication, as the button did; the one in force does nothing; a reader reads the word (chosen) | The row reads like **Preset** above it: a value of a group, changed through a dialog | Both states and the one in force at a glance; the state and its act are one control, so nothing looks like a fourth preset | A segment carries no ellipsis for its dialog, as the preset's segments carry none |
+| (b) The state as a badge, the act a tertiary button "Switch to Audit…" | State and act apart | The ellipsis stays | A badge is a status; Enforce is a setting, and the row would look unlike the card's other rows |
+| (c) A switch "Enforce limits" | One control | Familiar | A switch acts at once; this one asks a dialog and a recent sign-in, and Audit is not "off" |
+
+**Choice:** (a). The instance's mode line of **Download limits** (R-UI-177) keeps its sentence and **Switch to Audit…**: it stands alone
+under the header, beside no group of values. **Applied in the spec:** R-UI-240; code:
+[bastion-limits.ts](../../web/src/app/features/bastions/bastion-limits.ts).
 
 ## What this does not cover
 

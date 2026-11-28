@@ -1346,8 +1346,10 @@ checked against `max_bytes` plus the spool by the chart, so a catalogue far abov
 
 Stage: the start (R-BAS-111, W-35's D14). Subject: the visitors of a Bastion on the chart's default ephemeral volume. A replica restarted
 while the main installation is unreachable finds no state and answers every page not ready until the link returns; other replicas serve
-on. Live with the ephemeral volume; the registration's card says so from the replica's `Quader-Bastion-Catalogue-Kept`, and
-`QuaderBastionCatalogueMissing` fires after 15 minutes. What holds: the bucket backend and a persistent volume keep the state.
+on. Live with the ephemeral volume. The manual says it where the cache is chosen; the registration's card shows no line for it since
+2026-11-28 (a standing fact of the deployment, api-and-ui.md Q-UI-1661), and `GET /api/v1/bastions/{name}` shows each replica's
+`Quader-Bastion-Catalogue-Kept` as `catalogueKept`. `QuaderBastionCatalogueMissing` fires after 15 minutes. What holds: the bucket backend
+and a persistent volume keep the state.
 
 ### H-2319 · A narrowing made during an outage stays on the pages until the link returns
 

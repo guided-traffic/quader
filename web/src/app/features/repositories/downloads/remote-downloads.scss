@@ -17,17 +17,8 @@
   margin-block-end: var(--quader-space-4);
 }
 
-// The states: buttons, the pressed one in the selection's fill, as the usage screens' period (R-UI-183).
+// The states: the shared segmented control (Q-UI-1663), each state's count a badge in its segment.
 .state-filter {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--quader-space-1);
-
-  button[aria-pressed='true'] {
-    background: var(--quader-accent-container);
-    color: var(--quader-on-accent-container);
-  }
-
   .badge {
     margin-inline-start: var(--quader-space-1);
   }
