@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -27,6 +29,19 @@ func firstSync(docs []string, err error) (Sync, bool, error) {
 	}
 	s, err := decodeSync(docs[0])
 	return s, err == nil, err
+}
+
+// LowerSyncInterval moves the next run of every sync of a repository to at most interval after its last run (now for one that never
+// ran), in the transaction of the settings write that lowered remote.syncs.intervalSeconds (R-CUR-027): the lowered interval applies at
+// once, not from each sync's next look.
+func LowerSyncInterval(ctx context.Context, tx meta.Tx, repoID int64, interval time.Duration) error {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return errNotPostgres
+	}
+	return q.New(ptx).RemoteDownloadSyncIntervalLowered(ctx, q.RemoteDownloadSyncIntervalLoweredParams{
+		RepoID: repoID, IntervalSeconds: interval.Seconds(),
+	})
 }
 
 // validID reports whether id is a UUID: an id of another form names no sync.

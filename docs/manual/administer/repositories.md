@@ -267,7 +267,7 @@ the tab **Downloads** by Maintainers, Owners and administrators; these members n
 
 | UI label | Document key | Default | Meaning |
 |---|---|---|---|
-| **Run every this many minutes** | `remote.syncs.intervalSeconds` (in seconds) | `3600` (60 minutes) | 5 minutes to 30 days; the time from one run of a sync to its next, the same for every sync of the repository; a changed interval applies from each sync's next run |
+| **Run every this many minutes** | `remote.syncs.intervalSeconds` (in seconds) | `3600` (60 minutes) | 5 minutes to 30 days; the time from one run of a sync to its next, the same for every sync of the repository; a lowered interval applies at once, a raised one from each sync's next run |
 | **Pause every sync of this repository** | `remote.syncs.paused` | off | No sync starts a run; a run in progress goes on |
 | **Stop at this many GiB stored** | `remote.syncs.maxBytes` (in bytes) | empty (`null`) | At least 1 MiB; once the repository stores this much, its syncs start no run |
 

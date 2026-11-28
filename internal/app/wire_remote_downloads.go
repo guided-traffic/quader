@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/catalogue"
 	"github.com/guided-traffic/quader/internal/remotecuration/queue"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The download queue of the remote repositories (remote-curation.md R-CUR-010 to R-CUR-013, docs/developer/remote-curation.md R4): the
@@ -40,6 +41,25 @@ type downloadsState struct {
 	downloadsSvc  *queue.Service
 	downloadsErr  error
 }
+
+// syncIntervalHook lowers the next runs of a repository's syncs in the transaction of a settings write that lowers
+// remote.syncs.intervalSeconds (R-CUR-027), so the new interval applies at once.
+type syncIntervalHook struct{}
+
+var _ repository.Hooks = syncIntervalHook{}
+
+// OnUpdated implements [repository.Hooks].
+func (syncIntervalHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, before, after repository.Repository) error {
+	b, okB := before.Remote()
+	a, okA := after.Remote()
+	if !okB || !okA || a.Syncs.IntervalSeconds <= 0 || a.Syncs.IntervalSeconds >= b.Syncs.IntervalSeconds {
+		return nil
+	}
+	return queue.LowerSyncInterval(ctx, tx, after.NumericID(), time.Duration(a.Syncs.IntervalSeconds)*time.Second)
+}
+
+// OnDelete implements [repository.Hooks]: the syncs go with the repository's row.
+func (syncIntervalHook) OnDelete(context.Context, meta.Tx, repository.Caller, repository.Repository) error { return nil }
 
 // downloads returns the queue's service of the process.
 func (a *App) downloads() (*queue.Service, error) {

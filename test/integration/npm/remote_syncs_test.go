@@ -125,6 +125,28 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 			after.Tarballs(p.Name)-tarballs, after.Total()-before.Total())
 	})
 
+	// A lowered interval applies at once: the settings write moves the next run of a sync whose next run lies further ahead than the new
+	// interval after its last run, in its own transaction; a raised one moves nothing (R-CUR-027).
+	t.Run("a lowered interval moves the next run forward at once", func(t *testing.T) {
+		r.st.Exec(`UPDATE remote_download_syncs SET last_run_at = now(), next_run_at = now() + interval '1 day' WHERE id = $1`, syncID)
+		patch := func(seconds int) {
+			t.Helper()
+			a := r.st.Do(rep, http.MethodPatch, downloadsPath, r.opsPAT, map[string]any{"remote": map[string]any{"syncs": map[string]any{"intervalSeconds": seconds}}},
+				"If-Match", "*", "Content-Type", "application/merge-patch+json")
+			if a.Status != http.StatusOK {
+				t.Fatalf("PATCH intervalSeconds %d: %d %s", seconds, a.Status, a.Body)
+			}
+		}
+		patch(600)
+		if n := r.st.Number(`SELECT count(*) FROM remote_download_syncs WHERE id = $1 AND next_run_at <= last_run_at + interval '600 seconds'`, syncID); n != 1 {
+			t.Fatal("the next run stays a day ahead after the interval was lowered to ten minutes")
+		}
+		patch(7200)
+		if n := r.st.Number(`SELECT count(*) FROM remote_download_syncs WHERE id = $1 AND next_run_at <= last_run_at + interval '600 seconds'`, syncID); n != 1 {
+			t.Fatal("a raised interval moved the next run")
+		}
+	})
+
 	// Who and how many (R-CUR-005, Q-CUR-241, Q-CUR-248): a reader is refused, one sync per subject, at most
 	// proxy.downloads.max_syncs_per_repository (2 in this environment).
 	t.Run("who sets up a sync and how many", func(t *testing.T) {

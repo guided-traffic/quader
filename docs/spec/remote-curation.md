@@ -1899,7 +1899,8 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
   whichever is later); the upstream's limit holds the queue (R-CUR-011, `limited`: it looks again at the limit's time); the repository's
   folded bytes reach `remote.syncs.maxBytes` (`bounded`, [Q-CUR-246](#q-cur-246--a-repositorys-syncs-stop-at-a-byte-bound-of-their-own)).
   Every other outcome, `started` among them, looks again an interval later. The sync keeps `last_run_at`, `next_run_at` and the outcome
-  of the last look. A changed interval applies from the next look on.
+  of the last look. A raised interval applies from the next look on; a lowered one moves, in the transaction of the settings write, every
+  sync's next run to at most the new interval after its last run (now for one that never ran), so it applies at once.
 - **What a run stores** ([Q-CUR-243](#q-cur-243--a-sync-stores-only-what-the-rules-deliver)): only what the rules deliver. Its expansion
   leaves out the versions they refuse (counted as the run's `versionsRefused`), and its rows' fills ask them, so a rule changed between
   the two holds; a one-time download keeps storing for examination (R-CUR-014). A run leaves out the versions the repository stores as
@@ -1987,7 +1988,8 @@ Acceptance criteria:
   stub publishes two versions and a rule blocks one; the next run, started by the system, queues only the other and counts the blocked
   one as refused, and the event names the actor `system:download-sync`; a run without news reads the package's document once and
   fetches no tarball (measured 2026-11-25: one document request, nothing else); a Reader `403`, the same subject `409 already_synced`, one
-  version `422`, the third of `max_syncs_per_repository: 2` `422 too_many_syncs`, a pause, a removal whose runs stay as bulks. The
+  version `422`, the third of `max_syncs_per_repository: 2` `422 too_many_syncs`, a pause, a removal whose runs stay as bulks; a next run a
+  day ahead moves to ten minutes after the last run when the interval is lowered to 600 s, and stays when it is raised again. The
   permissions live in this case rather than in the area `repository`, since the case's stack is up already.
 - Integration (area `ociremote`, `TestR_CUR_027_ASyncFetchesATagThatMovedAgain`, about 4 s, manifests of a few hundred bytes): a sync of
   the range `1.0` to `1.0`; a run of an unchanged tag costs one `HEAD` of its manifest and no `GET` or blob (measured: two requests in
@@ -4905,8 +4907,8 @@ more expensively than its plan.
   this page's mechanisms, on its security page.
 - [H-1975](#h-1975--the-rows-latest-and-the-opened-packages-latest-tag-come-from-two-answers): the column **Latest** and the badge
   `latest` of an opened npm package read two answers of the registry.
-- [H-2030](#h-2030--a-syncs-reads-of-the-upstream-have-no-budget-over-time) to
-  [H-2034](#h-2034--a-dispatch-without-the-remote-engine-does-not-see-that-a-repository-is-offline): the gaps of the downloads kept in
+- [H-2030](#h-2030--a-syncs-reads-of-the-upstream-have-no-budget-over-time), [H-2031](#h-2031--a-moved-tags-earlier-images-stay),
+  [H-2033](#h-2033--the-byte-bound-of-the-syncs-is-read-at-a-look) and [H-2034](#h-2034--a-dispatch-without-the-remote-engine-does-not-see-that-a-repository-is-offline): the gaps of the downloads kept in
   sync (R-CUR-027).
 
 - [H-2200](#h-2200--a-debian-package-of-the-upstream-shows-no-long-description-homepage-or-relations) to
@@ -4961,12 +4963,6 @@ Component: a sync of an OCI image (Q-CUR-245). Subject: the storage of a reposit
 finds a tag moved stores the new image beside the old one; a sync removes nothing, and the retention of what no tag names (R-STOR-045) is
 not built. A tag that moves every interval adds an image every interval. What makes it real: a sync of `latest`-like version tags that a
 publisher rebuilds, for weeks.
-
-### H-2032 · A lowered interval applies from each sync's next look
-
-Component: `remote.syncs.intervalSeconds` (Q-CUR-242). Subject: a configuration writer who shortens the interval. Live. Every look stores
-the next time from the interval in force; a sync whose next run lies a day ahead keeps that time after the interval was lowered to an
-hour, until its next look. **Run now** starts a run at once. What makes it real: an interval lowered from days to hours.
 
 ### H-2033 · The byte bound of the syncs is read at a look
 

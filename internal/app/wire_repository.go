@@ -41,8 +41,9 @@ func (a *App) wireRepository(_ context.Context, in infra, ex exposureArea) (repo
 		// the ownership hook removes the ownership rows of the deleted repository (wire_ownership.go).
 		// The scanning's hook enqueues a vuln-rescan in the transaction of a change of a repository's scanning inputs (R-VULN-002).
 		// The identity hook ends the repository's service accounts before the row goes (R-AUTH-046, wire_identity.go).
+		// The sync hook moves the syncs' next runs forward when the interval is lowered (R-CUR-027, wire_remote_downloads.go).
 		Hooks: repository.MultiHooks(authz.NewSettingsHook(in.rec), authz.NewExposureHook(ex.rules), authz.NewPolicyHook(in.changes), ownershipHook(), debRepositoryHook{},
-			evaluate.NewRepositoryHook(in.queue), repositoryAccountsHook(in)),
+			evaluate.NewRepositoryHook(in.queue), repositoryAccountsHook(in), syncIntervalHook{}),
 	})
 	if err != nil {
 		return repositoryArea{}, err

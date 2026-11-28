@@ -1421,6 +1421,24 @@ func (q *Queries) RemoteDownloadSyncInsert(ctx context.Context, arg RemoteDownlo
 	return items, nil
 }
 
+const remoteDownloadSyncIntervalLowered = `-- name: RemoteDownloadSyncIntervalLowered :exec
+UPDATE remote_download_syncs
+   SET next_run_at = LEAST(next_run_at, COALESCE(last_run_at, now()) + make_interval(secs => $1::double precision))
+ WHERE repo_id = $2::bigint
+`
+
+type RemoteDownloadSyncIntervalLoweredParams struct {
+	IntervalSeconds float64
+	RepoID          int64
+}
+
+// The repository's interval was lowered (R-CUR-027): a sync whose next run lies further than the new interval after its last run (or
+// now, for one that never ran) runs at that time instead, so the new interval applies at once and not from its next look.
+func (q *Queries) RemoteDownloadSyncIntervalLowered(ctx context.Context, arg RemoteDownloadSyncIntervalLoweredParams) error {
+	_, err := q.db.Exec(ctx, remoteDownloadSyncIntervalLowered, arg.IntervalSeconds, arg.RepoID)
+	return err
+}
+
 const remoteDownloadSyncLastBulks = `-- name: RemoteDownloadSyncLastBulks :many
 SELECT DISTINCT ON (b.sync_id) to_jsonb(b.*)::text AS doc
   FROM remote_download_bulks b

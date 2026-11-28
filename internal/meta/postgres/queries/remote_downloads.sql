@@ -386,6 +386,13 @@ UPDATE remote_download_syncs
        next_run_at = to_timestamp(sqlc.arg(next_run_us)::bigint / 1000000.0), last_outcome = sqlc.arg(outcome)::text
  WHERE id = sqlc.arg(id)::text::uuid;
 
+-- name: RemoteDownloadSyncIntervalLowered :exec
+-- The repository's interval was lowered (R-CUR-027): a sync whose next run lies further than the new interval after its last run (or
+-- now, for one that never ran) runs at that time instead, so the new interval applies at once and not from its next look.
+UPDATE remote_download_syncs
+   SET next_run_at = LEAST(next_run_at, COALESCE(last_run_at, now()) + make_interval(secs => sqlc.arg(interval_seconds)::double precision))
+ WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: RemoteDownloadSyncSetPaused :many
 -- A sync is paused or resumed (Q-CUR-248).
 UPDATE remote_download_syncs
