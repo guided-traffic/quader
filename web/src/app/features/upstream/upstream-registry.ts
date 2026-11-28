@@ -63,6 +63,7 @@ import {
 } from './upstream-words';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { docHref } from '../../core/help-topics';
 
 /** The answer carries the problem of a stored account whose hosts the write would move (R-REPO-069). */
 function needsAccount(e: ApiError): boolean {
@@ -105,6 +106,8 @@ function needsAccount(e: ApiError): boolean {
   styleUrls: ['./upstream.scss', './upstream-registry.scss'],
 })
 export class UpstreamRegistry {
+  /** The documentation's address of a page and a heading, typed (R-UI-050); a link opens it in a tab of its own. */
+  protected readonly docHref = docHref;
   private readonly api = inject(UpstreamApi);
   private readonly repositories = inject(RepositoriesApi);
   private readonly actions = inject(UpstreamActions);

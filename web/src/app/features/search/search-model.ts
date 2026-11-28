@@ -1,4 +1,5 @@
 import { NavArea, NavItem, areaEntries, areaItems } from '../../core/navigation';
+import { DOCS_BASE } from '../../core/help-topics';
 import { SearchSuggestions, SuggestionKind } from '../../api/search-api';
 import { packageCommands } from '../packages/package-links';
 import { letterOf } from '../../shared/ui/project-mark';
@@ -44,6 +45,8 @@ export interface SearchEntry {
   readonly literal: boolean;
   readonly commands: readonly string[];
   readonly queryParams?: Readonly<Record<string, string>>;
+  /** An address outside the application (the documentation site, R-API-054), opened in a browser tab of its own (Q-UI-1672). */
+  readonly href?: string;
 }
 
 export interface SearchGroup {
@@ -94,6 +97,8 @@ export interface Place {
   readonly label: string;
   /** Shown to an anonymous caller too. */
   readonly anonymous: boolean;
+  /** The place is outside the application: its address, opened in a tab of its own; route is then that address too. */
+  readonly href?: string;
 }
 
 /** Group 1 of the empty list: the side bar's places of the main area (R-UI-096). */
@@ -113,7 +118,7 @@ export function pages(): Place[] {
   return [
     ...places(),
     { route: '/profile/sessions', icon: 'devices', label: $localize`:@@search.place.sessions:Sessions`, anonymous: false },
-    { route: '/help', icon: 'help_outline', label: $localize`:@@shell.documentation:Documentation`, anonymous: true },
+    { route: DOCS_BASE, href: DOCS_BASE, icon: 'help_outline', label: $localize`:@@shell.documentation:Documentation`, anonymous: true },
   ];
 }
 
@@ -176,7 +181,16 @@ export function matchPlaces<T extends { readonly label: string }>(items: readonl
 }
 
 export function placeEntry(p: Place, area: Area, prefix: string): SearchEntry {
-  return { id: `${prefix}-${p.route}`, area, kind: area === 'admin' ? 'page' : 'place', label: p.label, icon: p.icon, literal: false, commands: [p.route] };
+  return {
+    id: `${prefix}-${p.route}`,
+    area,
+    kind: area === 'admin' ? 'page' : 'place',
+    label: p.label,
+    icon: p.icon,
+    literal: false,
+    commands: p.href ? [] : [p.route],
+    ...(p.href ? { href: p.href } : {}),
+  };
 }
 
 export function repositoryEntry(project: string, key: string, format: string | undefined, prefix: string): SearchEntry {

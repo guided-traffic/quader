@@ -1,0 +1,3 @@
+# The documentation site's build, copied by `npm run build:embed` in web/ (dist/embed.go is committed).
+/dist/*
+!/dist/embed.go

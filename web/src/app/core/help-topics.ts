@@ -1,95 +1,104 @@
-/** A page of the manual (R-API-054): `/help/<section>/<page>`. */
-export interface HelpTopic {
-  readonly section: 'user' | 'admin';
-  readonly page: string;
+import type { DocPages } from './docs-pages.generated';
+
+/** A page of the documentation site, `<section>/<page>` below /docs/ (R-UI-050). */
+export type DocPage = keyof DocPages;
+
+/** The base of the documentation site (R-API-054). */
+export const DOCS_BASE = '/docs/';
+
+/**
+ * The address of a page of the documentation site, and of a heading on it: the page and the anchor are types generated from
+ * docs/manual (docs-pages.generated.ts, go generate ./internal/manual), so a link to a page or a heading that does not exist
+ * fails the build. A link opens it in a browser tab of its own (Q-UI-1672).
+ */
+export function docHref<P extends DocPage>(page: P, anchor?: DocPages[P]): string {
+  return DOCS_BASE + page + (anchor ? `#${anchor}` : '');
 }
 
 /**
- * The manual page that explains a screen (R-UI-050, Q-UI-90): the "?" of the top bar opens it, and
- * the overview of the help area where no entry matches. The longest matching route prefix wins.
- * `web/scripts/check-rules.mjs` fails the lint when a page named here is not a file of
- * `docs/manual/<section>/`.
+ * The documentation page that explains a screen (R-UI-050, Q-UI-90): the top bar's Documentation opens it, and the documentation's
+ * start where no entry matches. The longest matching route prefix wins.
  */
-export const HELP_TOPICS: readonly (readonly [route: string, topic: HelpTopic])[] = [
+export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] = [
   // The screens of a project (`/projects/<key>/…`, Q-UI-129) are looked up as `/project/…`, whatever the key.
-  ['/project', { section: 'admin', page: 'projects' }],
-  ['/project/packages', { section: 'user', page: 'packages' }],
+  ['/project', 'administer/projects'],
+  ['/project/packages', 'use/packages'],
   // The folders and files of a repository (`/projects/<key>/repositories/<repo>/files/…`) are looked up as `/project/files`.
-  ['/project/files', { section: 'user', page: 'files' }],
-  ['/project/repositories', { section: 'user', page: 'repositories' }],
+  ['/project/files', 'formats/files'],
+  ['/project/repositories', 'use/repositories'],
   // Set up client of a repository (`/projects/<key>/repositories/<repo>/setup`, R-UI-120) is looked up as `/project/setup`.
-  ['/project/setup', { section: 'user', page: 'client-setup' }],
+  ['/project/setup', 'formats/client-setup'],
   // The tabs Upstream and Downloads of a remote repository (`…/repositories/<repo>/upstream`, `…/downloads`, R-CUR-018) are looked up
   // as `/project/upstream` and `/project/downloads`.
-  ['/project/upstream', { section: 'user', page: 'remote-curation' }],
-  ['/project/downloads', { section: 'user', page: 'remote-curation' }],
+  ['/project/upstream', 'security/remote-curation'],
+  ['/project/downloads', 'security/remote-curation'],
   // >>> M4b vulnerabilities
-  ['/project/vulnerabilities', { section: 'user', page: 'vulnerabilities' }],
+  ['/project/vulnerabilities', 'security/vulnerabilities'],
   // <<< M4b vulnerabilities
-  ['/project/policies', { section: 'admin', page: 'permissions' }],
-  ['/project/service-accounts', { section: 'admin', page: 'sign-in-and-identity' }],
+  ['/project/policies', 'administer/permissions'],
+  ['/project/service-accounts', 'administer/sign-in-and-identity'],
   // >>> M4 ci
-  ['/project/ci', { section: 'admin', page: 'gitlab-ci' }],
+  ['/project/ci', 'administer/gitlab-ci'],
   // <<< M4 ci
-  ['/projects', { section: 'admin', page: 'projects' }],
+  ['/projects', 'administer/projects'],
   // The repositories of every project under Your work (R-UI-020, Q-UI-1040).
-  ['/repositories', { section: 'user', page: 'repositories' }],
-  ['/search', { section: 'user', page: 'search' }],
-  ['/security', { section: 'user', page: 'security-dashboard' }],
-  ['/guides', { section: 'user', page: 'client-setup' }],
-  ['/profile/tokens', { section: 'user', page: 'access-tokens' }],
+  ['/repositories', 'use/repositories'],
+  ['/search', 'get-started/search'],
+  ['/security', 'security/security-dashboard'],
+  ['/guides', 'formats/client-setup'],
+  ['/profile/tokens', 'use/access-tokens'],
   // >>> W-26 limits
-  ['/profile/usage', { section: 'user', page: 'usage-and-limits' }],
-  ['/admin/usage', { section: 'admin', page: 'download-limits' }],
-  ['/admin/limits', { section: 'admin', page: 'download-limits' }],
-  ['/project/usage', { section: 'admin', page: 'download-limits' }],
+  ['/profile/usage', 'use/usage-and-limits'],
+  ['/admin/usage', 'administer/download-limits'],
+  ['/admin/limits', 'administer/download-limits'],
+  ['/project/usage', 'administer/download-limits'],
   // <<< W-26 limits
-  ['/admin/upstream', { section: 'admin', page: 'upstream-registries' }],
-  ['/admin/endpoints', { section: 'admin', page: 'endpoints' }],
+  ['/admin/upstream', 'administer/upstream-registries'],
+  ['/admin/endpoints', 'operate/endpoints'],
   // >>> M5b bastion
-  ['/admin/bastions', { section: 'admin', page: 'bastion' }],
+  ['/admin/bastions', 'bastion/bastion'],
   // <<< M5b bastion
-  ['/admin/users', { section: 'admin', page: 'sign-in-and-identity' }],
-  ['/admin/groups', { section: 'admin', page: 'sign-in-and-identity' }],
-  ['/admin/service-accounts', { section: 'admin', page: 'sign-in-and-identity' }],
-  ['/admin/settings', { section: 'admin', page: 'sign-in-and-identity' }],
-  ['/admin/settings/general', { section: 'admin', page: 'operations' }],
+  ['/admin/users', 'administer/sign-in-and-identity'],
+  ['/admin/groups', 'administer/sign-in-and-identity'],
+  ['/admin/service-accounts', 'administer/sign-in-and-identity'],
+  ['/admin/settings', 'administer/sign-in-and-identity'],
+  ['/admin/settings/general', 'operate/operations'],
   // >>> malware
-  ['/admin/settings/malware', { section: 'admin', page: 'operations' }],
+  ['/admin/settings/malware', 'operate/operations'],
   // <<< malware
-  ['/admin/settings/vulnerabilities', { section: 'admin', page: 'operations' }],
-  ['/admin/settings/signatures', { section: 'admin', page: 'signatures' }],
+  ['/admin/settings/vulnerabilities', 'operate/operations'],
+  ['/admin/settings/signatures', 'security/signature-settings'],
   // >>> download-links
-  ['/admin/settings/storage', { section: 'admin', page: 'download-links' }],
+  ['/admin/settings/storage', 'administer/download-links'],
   // <<< download-links
-  ['/security/signatures', { section: 'user', page: 'signatures' }],
-  ['/admin/tokens', { section: 'admin', page: 'tokens' }],
+  ['/security/signatures', 'security/signatures'],
+  ['/admin/tokens', 'administer/tokens'],
   // >>> M4 ci
-  ['/admin/ci', { section: 'admin', page: 'gitlab-ci' }],
+  ['/admin/ci', 'administer/gitlab-ci'],
   // <<< M4 ci
-  ['/admin/permissions', { section: 'admin', page: 'permissions' }],
-  ['/admin/roles', { section: 'admin', page: 'permissions' }],
-  ['/admin/dashboard', { section: 'admin', page: 'dashboard' }],
-  ['/admin/system', { section: 'admin', page: 'operations' }],
-  ['/admin/system/backups', { section: 'admin', page: 'backup-and-restore' }],
-  ['/admin/audit', { section: 'admin', page: 'operations' }],
+  ['/admin/permissions', 'administer/permissions'],
+  ['/admin/roles', 'administer/permissions'],
+  ['/admin/dashboard', 'administer/dashboard'],
+  ['/admin/system', 'operate/operations'],
+  ['/admin/system/backups', 'operate/backup-and-restore'],
+  ['/admin/audit', 'operate/operations'],
   // >>> M4b vulnerabilities
-  ['/admin/advisory-sources', { section: 'admin', page: 'vulnerability-sources' }],
+  ['/admin/advisory-sources', 'security/vulnerability-sources'],
   // <<< M4b vulnerabilities
 ];
 
-/** The router commands of the help for a URL: the matching page, or the overview. */
-export function helpFor(url: string): readonly string[] {
+/** The documentation's address for a URL of the application: the matching page, or the documentation's start. */
+export function helpFor(url: string): string {
   const raw = url.split(/[?#]/, 1)[0] ?? '';
   const inProject = /^\/projects\/[^/]+(\/.*)?$/.exec(raw);
   // The files, Set up client and a remote's tabs Upstream and Downloads of a repository are looked up without the repository:
   // `/project/files`, `/project/setup`, `/project/upstream`, `/project/downloads`.
   const inner = inProject?.[1]?.replace(/^\/repositories\/[^/]+\/(files|setup|upstream|downloads)(?=\/|$)/, '/$1') ?? '';
   const path = inProject ? `/project${inner}` : raw;
-  let best: readonly [string, HelpTopic] | undefined;
+  let best: readonly [string, DocPage] | undefined;
   for (const entry of HELP_TOPICS) {
     const [route] = entry;
     if ((path === route || path.startsWith(route + '/')) && route.length > (best?.[0].length ?? 0)) best = entry;
   }
-  return best ? ['/help', best[1].section, best[1].page] : ['/help'];
+  return best ? docHref(best[1]) : DOCS_BASE;
 }

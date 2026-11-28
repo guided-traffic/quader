@@ -160,7 +160,7 @@ export class App {
     ),
     { initialValue: this.router.url },
   );
-  /** The manual page of the current screen, or the help overview (R-UI-050, Q-UI-90). */
+  /** The documentation page of the current screen, or the documentation's start (R-UI-050, Q-UI-90). */
   protected readonly help = computed(() => helpFor(this.url()));
   /** The area of the current route: its sidebar shows, and the Admin button is pressed in the admin area. */
   protected readonly area = computed(() => Navigation.areaOf(this.url()));

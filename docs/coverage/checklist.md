@@ -2989,7 +2989,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-API-081 | A remote repository lists what was fetched through it | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-053 | Guides of the formats | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-070 | A guide carries its snippets beside its sections | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
-| R-API-054 | The manual | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-API-054 | The documentation is served under /docs | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-055 | User avatars | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-056 | The installation's visibility settings | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-057 | The visibility of projects and repositories in the API | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
@@ -3009,7 +3009,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-API-048 | Package ownership surface | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-052 | Repository content page | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-049 | Guides for every registry variant | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
-| R-UI-050 | Help area and the manual | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-050 | The documentation site | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-026 | Service accounts | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-036 | Claim tester | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-053 | The installation's visibility in the general settings | MVP | [api-and-ui.md](../spec/api-and-ui.md) |

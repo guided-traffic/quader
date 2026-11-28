@@ -23,3 +23,5 @@ internal/webui/dist/*
 !internal/webui/dist/index.html
 internal/bastion/gui/dist/*
 !internal/bastion/gui/dist/index.html
+internal/manual/dist/*
+!internal/manual/dist/embed.go

@@ -114,7 +114,8 @@ The stage MUST select the credential in this order and MUST evaluate only the fi
    method, with the CSRF rules of R-AUTH-012. On `/files/…` it is accepted for `GET` and `HEAD`, and for `PUT` and
    `DELETE` under the same CSRF rules, because the UI's deploy dialog and item actions use them
    ([api-and-ui.md](api-and-ui.md) R-API-006, R-UI-012). On `/api/<format>/…` it is accepted for
-   `GET` and `HEAD` only, and never on an API-key endpoint, whatever its method (Q-AUTH-187).
+   `GET` and `HEAD` only, and never on an API-key endpoint, whatever its method (Q-AUTH-187). On the documentation site
+   `/docs/…` it is accepted for `GET` and `HEAD`, so a signed-in reader passes its gate ([api-and-ui.md](api-and-ui.md) R-API-054).
    Everywhere else it is ignored, below `/v2/` for every method included (registry clients hold no
    session, [formats/oci.md](formats/oci.md) R-OCI-004), and so is it on
    `GET /api/v1/auth/login-options`, which the sign-in screen reads (Q-AUTH-177).

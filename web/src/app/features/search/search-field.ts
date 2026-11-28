@@ -132,6 +132,8 @@ export class SearchField {
 
   protected readonly heading = headings();
   protected readonly adminText = $localize`:@@search.admin-mark:Admin area`;
+  /** Spoken after a place that opens in a tab of its own (the documentation, Q-UI-1672). */
+  protected readonly newTabText = $localize`:@@pkg.meta.new-tab:(opens in a new tab)`;
   protected readonly disabledText = $localize`:@@search.user-disabled:Disabled`;
   /** The mark of a system repository of upstream (R-UI-193, Q-UI-902). */
   protected readonly systemText = systemBadge();
@@ -340,6 +342,7 @@ export class SearchField {
     if (entry.system) name += `, ${this.systemText}`;
     if (entry.deprecated) name += `, ${this.deprecatedText}`;
     if (entry.area === 'admin') name += `, ${this.adminText}`;
+    if (entry.href) name += ` ${this.newTabText}`;
     return name;
   }
 
@@ -567,6 +570,15 @@ export class SearchField {
 
   /** A click on an entry, or Enter while it is active: an explicit choice. */
   protected pick(entry: SearchEntry): void {
+    if (entry.href) {
+      // The documentation opens in a tab of its own (Q-UI-1672); the screen behind the field stays as it was.
+      this.open.set(false);
+      this.active.clear();
+      this.closeSheet(false);
+      this.text.set('');
+      window.open(entry.href, '_blank', 'noopener');
+      return;
+    }
     const opened = this.go(entry.commands, entry.queryParams, entry.area, true);
     if (opened && entry.kind !== 'more') this.text.set('');
   }

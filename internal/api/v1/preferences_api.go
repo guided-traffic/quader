@@ -58,6 +58,13 @@ func PreferredLocale(ctx context.Context, db q.DBTX, userID string) (string, err
 	return p.locale, err
 }
 
+// PreferredTheme is the theme stored in the preferences of a user, "light", "dark" or "" for none. The documentation site
+// opens in it (R-API-054, Q-UI-1676).
+func PreferredTheme(ctx context.Context, db q.DBTX, userID string) (string, error) {
+	p, err := loadPreferences(ctx, db, userID)
+	return p.theme, err
+}
+
 // preferencesUser answers 403 for a caller that is not a user: a service
 // account or a CI token has no preferences (R-API-021).
 func preferencesUser(r *http.Request) (string, error) {

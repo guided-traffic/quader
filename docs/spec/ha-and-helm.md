@@ -3237,7 +3237,8 @@ the object store is away.
     replicas of both, and so do the lazy chunks of a tab that stays open after the upgrade, for 7 days after the last replica of
     its release stopped. This holds between two releases that both have the store, which every release named Quader has; an
     upgrade from a release before it could meet a `404` for a hashed file once
-    ([Q-HA-125](#q-ha-125--the-rolling-upgrade-from-a-release-without-the-store-stays-strict)).
+    ([Q-HA-125](#q-ha-125--the-rolling-upgrade-from-a-release-without-the-store-stays-strict)). The documentation site's hashed styles, script and fonts go to
+    the same store under the directory `docs` and are answered alike below `/docs/_/` ([api-and-ui.md](api-and-ui.md) R-API-054).
   - Job payloads and change-log payloads are versioned. Older workers skip unknown job kinds
     (R-HA-005), and older replicas flush the area on an unknown change-log payload (R-HA-004).
   - Valkey keys and channels are versioned the same way: an incompatible change of an encoding

@@ -801,11 +801,12 @@ quader/
 │   ├── errs/
 │   ├── observability/
 │   ├── webui/                   # the handler of an embedded build; webui/dist (package dist) embeds the main build
-│   ├── manual/                  # the manual of the help area: contents, rendering, link check (R-API-054)
+│   ├── manual/                  # the documentation site: tree, rendering, layout, link check; manual/dist embeds its styles (R-API-054)
+│   ├── docserver/               # the handler of the documentation site under /docs/ (R-API-054)
 │   ├── legaltext/               # the imprint and the privacy notice: the choice of a locale's text, standard library only (R-UI-225)
 │   ├── tools/coverage/          # requirement coverage generator (docs/coverage, Q-ROAD-4)
 │   └── archtest/
-├── docs/manual/                 # the manual's Markdown and embed.go, which embeds it (R-API-054, Q-UI-89)
+├── docs/manual/                 # the documentation's Markdown, nav.yaml and embed.go, which embeds them (R-API-054, Q-UI-1669)
 ├── web/                         # Angular workspace (R-ARCH-004)
 ├── deploy/helm/quader/         # Helm chart (INV-13)
 ├── test/
@@ -822,7 +823,8 @@ quader/
   `go generate ./... && git diff --exit-code`.
 - `internal/webui/dist/` holds a committed placeholder `index.html`, so `go build` works without a
   UI build. Release builds run the web build first. Built locale directories `dist/<locale>/` are
-  not committed; `internal/webui/.gitignore` ignores them (Q-ARCH-20).
+  not committed; `internal/webui/.gitignore` ignores them (Q-ARCH-20). `internal/manual/dist/` holds only `embed.go`; without the
+  documentation's build its pages load no stylesheet (`internal/manual/.gitignore`).
 - The release image's build context keeps every committed file a stage of the `Containerfile` reads: every Go source, `go.mod`
   and `go.sum`, every file at or below a directory that holds a Go source (what `//go:embed` reaches), and every file below a
   source the `Containerfile` copies by name (`web/`, the placeholders of the embedded bundles). `.dockerignore` may leave out
@@ -880,6 +882,8 @@ web/
   `bastion-gui`, `web/src/bastion`, [api-and-ui.md](api-and-ui.md) R-UI-227), built from the same views and copied to
   `internal/bastion/gui/dist/<locale>/` ([bastion.md](bastion.md) R-BAS-119); the main installation's build is the package
   `internal/webui/dist`, which only `internal/app` imports.
+- *Since the documentation site (2026-11-28):* a third project, `docs` (`web/src/docs`), a TypeScript entry without Angular and its
+  stylesheet, whose hashed files `build:embed` copies to `internal/manual/dist/` ([api-and-ui.md](api-and-ui.md) R-API-054, Q-UI-1670).
 - `internal/webui` serves them under `/ui/{locale}/`. It injects the per-response CSP nonce into
   `index.html` and applies the cache and fallback rules of R-UI-001.
 

@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/buildinfo"
+	"github.com/guided-traffic/quader/internal/docserver"
+	docsdist "github.com/guided-traffic/quader/internal/manual/dist"
 	"github.com/guided-traffic/quader/internal/webui"
 	"github.com/guided-traffic/quader/internal/webui/dist"
 	"github.com/guided-traffic/quader/internal/webui/shared"
@@ -27,11 +30,17 @@ func (a *App) wireUIAssets(ctx context.Context, in infra) (uiAssetsArea, error) 
 	if err := requireInputs(AreaUIAssets, given("database", in.db), given("blob store", in.blobs)); err != nil {
 		return uiAssetsArea{}, err
 	}
-	tree := a.uiTree()
-	files, err := webui.HashedFiles(tree, uiLocales())
+	// The documentation site's hashed files go to the store beside the UI's, under docserver.StoreDir (R-API-054).
+	tree := uiAndDocs{ui: a.uiTree(), docs: docsdist.FS()}
+	files, err := webui.HashedFiles(tree.ui, uiLocales())
 	if err != nil {
 		return uiAssetsArea{}, fmt.Errorf("%s: %w", AreaUIAssets, err)
 	}
+	docsFiles, err := docserver.HashedFiles(tree.docs)
+	if err != nil {
+		return uiAssetsArea{}, fmt.Errorf("%s: the documentation's files: %w", AreaUIAssets, err)
+	}
+	files = append(files, docsFiles...)
 	log := a.log.With("component", "ui-assets")
 	bi := buildinfo.Get()
 	store := shared.New(in.db, in.blobs, bi.Version+" "+bi.Commit, log)
@@ -47,6 +56,16 @@ func (a *App) wireUIAssets(ctx context.Context, in infra) (uiAssetsArea, error) 
 		return uiAssetsArea{}, err
 	}
 	return uiAssetsArea{store: store}, nil
+}
+
+// uiAndDocs is the tree the store publishes from: the UI's build, and the documentation's under docserver.StoreDir.
+type uiAndDocs struct{ ui, docs fs.FS }
+
+func (t uiAndDocs) Open(name string) (fs.File, error) {
+	if rest, ok := strings.CutPrefix(name, docserver.StoreDir+"/"); ok {
+		return t.docs.Open(rest)
+	}
+	return t.ui.Open(name)
 }
 
 // uiTree is the build the replica serves and publishes: the one the binary embeds (internal/webui/dist), or the test's.

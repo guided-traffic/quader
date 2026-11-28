@@ -118,7 +118,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [web-ui.md](web-ui.md) | The Angular workspace, the local UI development profile with hot reload, the renders of every screen (`make ui-renders`), the embedded build, the budget and the UI tests |
 | [design-language.md](design-language.md) | The look of the UI: the measured colours of both schemes, what was adjusted for WCAG AA, where the values live and how to change one |
 | [ui-style-guide.md](ui-style-guide.md) | How to build and style a screen: page anatomy, lists, settings pages, forms, buttons, text, and the checklist before a commit |
-| [manual.md](manual.md) | The user and administrator manual: embedding, rendering and link checks, the manual operations, the help area of the UI, how to add a page |
+| [manual.md](manual.md) | The documentation site under `/docs/`: the pipeline, the page, how to write and add a page, the tests |
 
 ## Core flows
 

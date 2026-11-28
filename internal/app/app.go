@@ -17,7 +17,6 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/platform"
 	"github.com/guided-traffic/quader/internal/journal"
 
-	docsmanual "github.com/guided-traffic/quader/docs/manual"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
@@ -31,6 +30,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/docserver"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
@@ -39,7 +39,6 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/legaltext"
-	"github.com/guided-traffic/quader/internal/manual"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/observability/health"
@@ -597,17 +596,10 @@ func (a *App) startClient() error {
 	if err != nil {
 		return fmt.Errorf("ui: %w", err)
 	}
-	// The manual is the binary's own text; the test of internal/manual loads the same
-	// files, so a manual that fails here never passed CI. It is rendered when the first
-	// request needs it, not before the replica is ready: rendering its pages is the
-	// largest cost of the start-up (Q-OPS-157). All endpoints share the one result.
-	help := sync.OnceValues(func() (*manual.Manual, error) {
-		m, err := manual.Load(docsmanual.Files)
-		if err != nil {
-			a.log.Error("the manual could not be loaded; its operations answer 503", "error", err)
-		}
-		return m, err
-	})
+	docs, err := a.docsHandler()
+	if err != nil {
+		return fmt.Errorf("docs: %w", err)
+	}
 	avatars := a.avatarService()
 	legal, err := legalPages(cfg.UI.Legal, a.ownOrigins())
 	if err != nil {
@@ -615,7 +607,7 @@ func (a *App) startClient() error {
 	}
 	for _, rt := range a.eps {
 		router := httpserver.NewEndpointRouter(rt.ep)
-		api := v1.New(a.apiOptions(doc, a.bastionServices(rt), legal, help, avatars))
+		api := v1.New(a.apiOptions(doc, a.bastionServices(rt), legal, avatars))
 		// The router drops the routes of a family the endpoint's surface does not hold.
 		api.Register(router)
 		// Routes outside /api/v1/ that areas own: /auth/ (login) and /files/ (files).
@@ -644,6 +636,8 @@ func (a *App) startClient() error {
 			a.registerScannerReportRoutes(router)
 		}
 		router.Handle(webui.MountPath, ui)
+		// The documentation site, in the family ui like the UI (R-API-054).
+		router.Handle(docserver.MountPath, docs)
 		if a.o.Extra != nil {
 			a.o.Extra(router)
 		}
@@ -678,9 +672,7 @@ func (a *App) startClient() error {
 // apiOptions are the handlers' options of the management API: every endpoint's, with the services of the Bastion interface its own
 // (the default endpoint's), and the renderer of the public catalogue's, which reads as the anonymous caller and serves no interface
 // route (wire_bastion_catalogue.go).
-func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *legaltext.Pages, help func() (*manual.Manual, error),
-	avatars v1.AvatarService,
-) v1.Options {
+func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *legaltext.Pages, avatars v1.AvatarService) v1.Options {
 	cfg := a.cfg
 	return v1.Options{
 		Document: doc, Identity: v1.Identity{Replica: a.id.Instance, Role: a.id.Role},
@@ -701,7 +693,6 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		DeliveryRules: a.deliveryRulesAPI(),
 		Deb:           a.debAPI(),
 		Resolution:    a.resolutionExplainer(),
-		LoadManual:    help,
 		// The imprint and the privacy notice of ui.legal, rendered once above (R-UI-225).
 		Legal: legal,
 		// The operations of the Bastion work answer 501 until their packages are built (wire_bastion.go).

@@ -1,0 +1,78 @@
+# The documentation site
+
+Status: implemented on 2026-11-28 (R-API-054, R-UI-050 of [api-and-ui.md](../spec/api-and-ui.md#r-api-054--the-documentation-is-served-under-docs),
+[ADR-318](../decisions.md#adr-318--the-documentation-leaves-the-application)). Every installation serves its documentation under `/docs/`.
+This page says what that exposes, to whom, and what a page may run in the browser.
+
+It describes [internal/docserver](../../internal/docserver/docserver.go), [internal/manual](../../internal/manual/manual.go), the composition
+root's [wire_docs.go](../../internal/app/wire_docs.go) and the session path rule of the authentication stage
+([stage.go](../../internal/auth/stage.go), `sessionAllowed`).
+
+## What `/docs` exposes
+
+| Path | Who reads it | What it holds |
+|---|---|---|
+| `/docs/`, `/docs/<section>/`, `/docs/<section>/<page>` | a caller with a credential; an anonymous one while the endpoint shows public content (R-AUTH-037) | the binary's own pages, the same for every reader |
+| the same, any other caller | everyone | the sign-in page (`401`): the header, a title and a link to `/ui/`; no navigation, no page title |
+| `/docs/_/<file>` | everyone | the site's stylesheet, script, fonts and their notices: the build's own files, no secret |
+
+The text is the binary's own, rendered from `docs/manual` at the first request; no request, setting or database row changes it, and no
+page names an installation's address, user or setting. The gate is that of the management API's public reads (Q-UI-1676), so `/docs`
+tells an anonymous caller nothing that `publicContent: false` hides elsewhere. `/docs` belongs to the family `ui`: an endpoint whose surface
+leaves `ui` out answers it like any unknown path (R-EP-005).
+
+```text
+browser ──GET /docs/…──► stage ── session cookie (GET, HEAD), token, or anonymous ──► docserver
+                                                                                        │ anonymous and no public content → 401 sign-in page
+                                                                                        │ otherwise → the page, version and theme filled in
+```
+
+## The session cookie on `/docs`
+
+The session cookie is a credential on `/docs` for `GET` and `HEAD` (R-AUTH-001 item 3), as on `/api/<format>`. A page is read-only and
+changes nothing, so no CSRF check is needed; the cookie extends the session's idle deadline as any read of the UI does. A cookie of an ended
+session is refused with the stage's `401 session_expired`, as on every route but `whoami`. On another method the cookie is ignored and the
+handler answers `405`.
+
+## The version and the theme
+
+- **Version.** The header names the binary's version where `GET /api/v1/system/version` would answer the caller: a caller with a
+  credential, or anyone with `system.public_version`. An anonymous reader of a public installation without that switch sees no version.
+- **Theme.** The root element carries the theme stored in the signed-in user's preferences (`light`, `dark` or nothing), read with a 2 s
+  bound; a failed read gives the browser's scheme. It is the caller's own preference and is written into the caller's own answer only.
+
+Both are part of the entity tag, so a cached answer of one variant is never revalidated as another; the answers are `private, no-cache`.
+
+## What a page may run
+
+Each document carries its own Content-Security-Policy with a fresh nonce:
+
+```text
+default-src 'self'; script-src 'self'; style-src 'self' 'nonce-…'; img-src 'self' data:; font-src 'self'; connect-src 'self';
+object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'
+```
+
+- The document names its nonce in `<meta name="csp-nonce">`, for a style element a later diagram carries; a `304` carries no CSP, so
+  the browser keeps the stored policy with the stored document and its nonce.
+- No inline script and no style attribute: the renderer writes a table's alignment as an attribute, and a test refuses a style attribute
+  in a document.
+- `trusted-types 'none'`: the site's script creates no policy; it builds its elements with `createElement` and `textContent`, so no
+  string reaches an HTML sink.
+- The pages are trusted text: raw HTML other than `<details>` and `<summary>`, and every image, stop the render, which the unit test
+  holds, so an untrusted string never reaches a page.
+- `frame-ancestors 'none'`: no other site frames a page.
+
+## Its files in a rolling upgrade
+
+The replicas publish the site's hashed files to the UI's shared asset store under the directory `docs`, beside the UI's locales, and a
+replica serves a hashed name its build lacks from there (R-HA-020): the store, its digest check and its retention are those of
+[ui-asset-store.md](ui-asset-store.md).
+
+## What this does not cover
+
+- [H-543](ui-asset-store.md#h-543--a-writer-of-the-database-can-make-every-ui-replica-serve-a-script-of-its-choosing): a writer of the
+  database can make the replicas serve a script of its choosing under a hashed name below `/docs/_/` too.
+- [H-544](ui-asset-store.md#h-544--a-request-for-an-unknown-hashed-name-costs-a-database-read-and-ui-has-no-request-limit): an unknown hashed
+  name below `/docs/_/` costs a database read, and `/docs` has no request limit of Quader's either.
+- [H-545](ui-asset-store.md#h-545--the-files-of-a-release-stay-servable-for-a-week-after-its-last-replica-stopped): the docs' files of a
+  release stay servable for a week after its last replica stopped.

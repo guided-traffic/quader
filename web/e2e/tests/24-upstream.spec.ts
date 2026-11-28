@@ -126,8 +126,8 @@ test('R-CUR-018 R-CUR-015 a reader looks a package up and asks for a version, a 
   });
 
   await test.step('Documentation on the tab opens the manual page of curating a remote', async () => {
-    const help = alice.page.getByRole('link', { name: 'Documentation', exact: true });
-    await expect(help).toHaveAttribute('href', /\/help\/user\/remote-curation$/);
+    const help = alice.page.getByRole('link', { name: 'Documentation (opens in a new tab)', exact: true });
+    await expect(help).toHaveAttribute('href', /\/docs\/security\/remote-curation$/);
   });
 
   for (const who of [alice, bob]) {

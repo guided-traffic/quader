@@ -45,8 +45,8 @@ The tab **Signatures** of a version, and the section **Signatures** of a file's 
 - **Download original**, the signature as it arrived; **Technical details** fold out the verifier's note on how it reached its state
   (in English, as the verifier wrote it), its key identifiers, chain, log entries, timestamps and where it is attached.
 
-Above the signatures stands where the artifact came from: **Uploaded by** a user, a service account, or "CI job <project> · <ref> ·
-pipeline <id>" with whether the ref is protected, or **Fetched from** the remote's upstream with the time. Every text a signature carries
+Above the signatures stands where the artifact came from: **Uploaded by** a user, a service account, or "CI job \<project\> · \<ref\> ·
+pipeline \<id\>" with whether the ref is protected, or **Fetched from** the remote's upstream with the time. Every text a signature carries
 is shown as text.
 
 When an artifact has no badge but the list holds such a registry signature or your installation's receipt, the details say **No signature

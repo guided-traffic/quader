@@ -76,7 +76,7 @@
              line, before acting (Q-UI-1628). -->
         <p id="links-bytes" class="muted" i18n="@@links.bytes">Quader no longer sees the bytes: the client checks them, and must reach the object store.</p>
         <p>
-          <a routerLink="/help/admin/download-links" fragment="what-a-link-costs" i18n="@@links.costs">What a link costs</a>
+          <a [href]="docHref('administer/download-links', 'what-a-link-costs')" target="_blank" rel="noopener" i18n="@@links.costs">What a link costs</a>
         </p>
 
         <quader-disclosure

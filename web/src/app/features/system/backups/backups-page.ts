@@ -2,7 +2,7 @@ import { DocumentBlock } from '../../../shared/document-block';
 import { TimePipe } from '../../../shared/time-pipe';
 import { Component, DestroyRef, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { live } from '../../../core/live-refresh';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import {
   BACKUP_OPERATIONS,
   BACKUP_STATES,
@@ -34,6 +34,7 @@ import { ManualRunPanel } from './manual-run-panel';
 import { SystemRefresh } from '../system-refresh';
 import { Loading } from '../../../shared/ui/loading';
 import { Busy } from '../../../shared/ui/busy';
+import { docHref } from '../../../core/help-topics';
 
 /** Runs per page of the list; the automatic refresh keeps the first page current and leaves a longer list alone. */
 export const RUNS_PAGE_SIZE = 25;
@@ -47,11 +48,13 @@ export const RUNS_PAGE_SIZE = 25;
  */
 @Component({
   selector: 'quader-backups-page',
-  imports: [Busy, Loading, DocumentBlock, TimePipe, RouterLink, EmptyState, ErrorNotice, FilterPanel, ListHead, NoValue, SelectField, BackupState, ManualRunPanel],
+  imports: [Busy, Loading, DocumentBlock, TimePipe, EmptyState, ErrorNotice, FilterPanel, ListHead, NoValue, SelectField, BackupState, ManualRunPanel],
   templateUrl: './backups-page.html',
   styleUrl: './backups-page.scss',
 })
 export class BackupsPage {
+  /** The documentation's address of a page and a heading, typed (R-UI-050); a link opens it in a tab of its own. */
+  protected readonly docHref = docHref;
   private readonly api = inject(BackupsApi);
   private readonly router = inject(Router);
   private readonly pageRefresh = inject(SystemRefresh);

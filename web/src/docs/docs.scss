@@ -1,0 +1,775 @@
+// The documentation site's styles (R-UI-050, Q-UI-1671): three columns in Quader's frame. The header and the navigation take the
+// frame's fill, the text the panel's; the text column is at most 52 rem with body text of 16 px on 1.6; the table of contents
+// stands beside it from 1,200 px and is a disclosure under the title below; below 1,024 px the navigation is a drawer. Colours,
+// type and measures are the app's tokens, so both schemes follow the UI's.
+@use '../styles/tokens';
+
+@font-face {
+  font-family: 'Material Icons';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../../node_modules/material-icons/iconfont/material-icons-outlined.woff2') format('woff2');
+}
+
+// The account's theme stands until the reader chooses one in the site's own toggle, which sets data-theme (main.ts).
+:root[data-account-theme='light']:not([data-theme]) {
+  color-scheme: light;
+}
+
+:root[data-account-theme='dark']:not([data-theme]) {
+  color-scheme: dark;
+}
+
+:root {
+  --docs-header: 48px;
+  --docs-nav: 16rem;
+  --docs-text: 52rem;
+  --docs-toc: 15rem;
+  scroll-padding-top: calc(var(--docs-header) + var(--quader-space-4));
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--quader-surface);
+  color: var(--quader-on-surface);
+  font-family: var(--quader-font-sans);
+  font-feature-settings: var(--quader-font-features);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+a {
+  color: var(--quader-link);
+}
+
+:focus-visible {
+  outline: 2px solid var(--quader-accent);
+  outline-offset: 2px;
+}
+
+.icon {
+  font-family: 'Material Icons';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'liga';
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: var(--quader-space-2);
+  inset-block-start: -100px;
+  z-index: 30;
+  padding: var(--quader-space-2) var(--quader-space-3);
+  background: var(--quader-surface-container);
+  border-radius: var(--quader-radius-m);
+
+  &:focus {
+    inset-block-start: var(--quader-space-2);
+  }
+}
+
+// The header: the mark and the site's name, the version, the theme toggle and the way back to the application.
+.docs-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--quader-space-2);
+  block-size: var(--docs-header);
+  padding-inline: var(--quader-space-4);
+  background: var(--quader-nav-bg);
+  color: var(--quader-nav-fg);
+  border-block-end: 1px solid var(--quader-nav-border);
+  font-size: var(--quader-text-size);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--quader-space-2);
+  color: inherit;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 1rem;
+
+  .mark {
+    inline-size: 24px;
+    block-size: 24px;
+  }
+
+  .stone {
+    fill: var(--quader-mark-stone);
+  }
+
+  .accent {
+    fill: var(--quader-mark-accent);
+  }
+}
+
+.brand-docs {
+  font-weight: 400;
+  color: var(--quader-nav-fg-muted);
+}
+
+.header-space {
+  flex: 1;
+}
+
+.docs-version {
+  padding: 2px var(--quader-space-2);
+  border: 1px solid var(--quader-nav-border);
+  border-radius: var(--quader-radius-full);
+  color: var(--quader-nav-fg-muted);
+  font-size: var(--quader-text-muted-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-toggle,
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--quader-radius-m);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--quader-nav-hover);
+  }
+}
+
+.open-app {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--quader-space-1);
+  padding: var(--quader-space-1) var(--quader-space-2);
+  border-radius: var(--quader-radius-m);
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+
+  .icon {
+    font-size: 16px;
+  }
+
+  &:hover {
+    background: var(--quader-nav-hover);
+  }
+}
+
+.docs-frame {
+  display: flex;
+  align-items: flex-start;
+}
+
+// The navigation: the sections as disclosures, the current one open and its page marked. A navigation column with a scroll of its
+// own while it is longer than the window (Q-UI-1112).
+.docs-nav {
+  position: sticky;
+  inset-block-start: var(--docs-header);
+  flex: none;
+  inline-size: var(--docs-nav);
+  block-size: calc(100dvh - var(--docs-header));
+  overflow-y: auto;
+  padding: var(--quader-space-3) var(--quader-space-2);
+  background: var(--quader-nav-bg);
+  color: var(--quader-nav-fg);
+  border-inline-end: 1px solid var(--quader-nav-border);
+  font-size: var(--quader-text-size);
+  line-height: var(--quader-text-line);
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: var(--quader-space-2);
+    padding: 6px var(--quader-space-2);
+    border-radius: var(--quader-radius-m);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:hover {
+      background: var(--quader-nav-hover);
+    }
+
+    .icon {
+      color: var(--quader-nav-fg-muted);
+    }
+  }
+
+  .nav-pages a {
+    display: block;
+    padding: 4px var(--quader-space-2) 4px calc(var(--quader-space-2) + 28px);
+    border-radius: var(--quader-radius-m);
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      background: var(--quader-nav-hover);
+    }
+
+    &[aria-current='page'] {
+      background: var(--quader-nav-active);
+      color: var(--quader-nav-active-fg);
+      font-weight: 600;
+    }
+  }
+}
+
+.nav-section + .nav-section {
+  margin-block-start: 2px;
+}
+
+.docs-main {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+  justify-content: center;
+  gap: var(--quader-space-8);
+  padding: var(--quader-space-6) var(--quader-space-8) var(--quader-space-8);
+  outline: none;
+}
+
+.docs-column {
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: var(--docs-text);
+}
+
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--quader-space-1);
+  margin: 0 0 var(--quader-space-4);
+  padding: 0;
+  list-style: none;
+  font-size: var(--quader-text-muted-size);
+  color: var(--quader-text-muted);
+
+  li:not(:last-child)::after {
+    content: '/';
+    margin-inline-start: var(--quader-space-1);
+  }
+
+  a {
+    color: inherit;
+  }
+}
+
+// The text. A long word or address breaks rather than push the page sideways; inline code in running text too, code in a table cell
+// stays whole (its table scrolls in its container).
+.docs-article {
+  overflow-wrap: break-word;
+
+  :is(p, li, dd, blockquote, summary) > code {
+    overflow-wrap: anywhere;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--quader-heading);
+    font-weight: var(--quader-heading-weight);
+    letter-spacing: var(--quader-heading-tracking);
+    line-height: 1.25;
+  }
+
+  h1 {
+    margin: 0 0 var(--quader-space-2);
+    font-size: 2rem;
+  }
+
+  h2 {
+    margin: var(--quader-space-8) 0 var(--quader-space-3);
+    padding-block-end: var(--quader-space-2);
+    border-block-end: 1px solid var(--quader-border);
+    font-size: 1.5rem;
+  }
+
+  h3 {
+    margin: var(--quader-space-6) 0 var(--quader-space-2);
+    font-size: 1.2rem;
+  }
+
+  h4 {
+    margin: var(--quader-space-4) 0 var(--quader-space-2);
+    font-size: 1rem;
+  }
+
+  p,
+  ul,
+  ol,
+  dl {
+    margin: 0 0 var(--quader-space-4);
+  }
+
+  li + li {
+    margin-block-start: var(--quader-space-1);
+  }
+
+  code {
+    padding: 1px 4px;
+    border-radius: var(--quader-radius-s);
+    background: var(--quader-surface-variant);
+    font-family: var(--quader-font-mono);
+    font-size: 0.875em;
+  }
+
+  details:not(.toc-inline) {
+    margin: 0 0 var(--quader-space-4);
+    padding: var(--quader-space-2) var(--quader-space-3);
+    border: 1px solid var(--quader-border);
+    border-radius: var(--quader-radius-m);
+
+    > summary {
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    &[open] > summary {
+      margin-block-end: var(--quader-space-3);
+    }
+  }
+
+  blockquote {
+    margin: 0 0 var(--quader-space-4);
+    padding-inline-start: var(--quader-space-4);
+    border-inline-start: 3px solid var(--quader-border);
+    color: var(--quader-text-muted);
+  }
+}
+
+.lead {
+  font-size: 1.125rem;
+  color: var(--quader-text-muted);
+}
+
+.table-wrap {
+  margin: 0 0 var(--quader-space-4);
+  overflow-x: auto;
+
+  table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  th,
+  td {
+    padding: var(--quader-space-2) var(--quader-space-3);
+    border-block-end: 1px solid var(--quader-border);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th {
+    border-block-end-width: 2px;
+    font-weight: 600;
+    color: var(--quader-heading);
+  }
+
+  [align='right'] {
+    text-align: end;
+  }
+
+  [align='center'] {
+    text-align: center;
+  }
+}
+
+.code-block {
+  margin: 0 0 var(--quader-space-4);
+  border: 1px solid var(--quader-border);
+  border-radius: var(--quader-radius-m);
+  background: var(--quader-surface-variant);
+  overflow: hidden;
+
+  pre {
+    margin: 0;
+    padding: var(--quader-space-3) var(--quader-space-4);
+    overflow-x: auto;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  pre code {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--quader-space-2);
+  min-block-size: 32px;
+  padding-inline: var(--quader-space-3) var(--quader-space-1);
+  border-block-end: 1px solid var(--quader-border);
+  font-size: var(--quader-text-muted-size);
+  color: var(--quader-text-muted);
+}
+
+.code-lang {
+  margin-inline-end: auto;
+  font-family: var(--quader-font-mono);
+}
+
+.copy-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--quader-space-1);
+  padding: 2px var(--quader-space-2);
+  border: 0;
+  border-radius: var(--quader-radius-s);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  .icon {
+    font-size: 16px;
+  }
+
+  &:hover {
+    background: var(--quader-surface-container);
+  }
+}
+
+// An alert: GitHub's note, warning and tip, in a tinted box with its icon.
+.alert {
+  margin: 0 0 var(--quader-space-4);
+  padding: var(--quader-space-3) var(--quader-space-4);
+  border-inline-start: 4px solid var(--alert-line);
+  border-radius: var(--quader-radius-m);
+  background: var(--alert-fill);
+
+  > :last-child {
+    margin-block-end: 0;
+  }
+}
+
+.alert-title {
+  display: flex;
+  align-items: center;
+  gap: var(--quader-space-2);
+  margin-block-end: var(--quader-space-1) !important;
+  font-weight: 600;
+  color: var(--alert-line);
+
+  &::before {
+    font-family: 'Material Icons';
+    font-weight: normal;
+    font-size: 20px;
+    line-height: 1;
+    font-feature-settings: 'liga';
+  }
+}
+
+.alert-note {
+  --alert-line: var(--quader-accent);
+  --alert-fill: var(--quader-accent-container);
+
+  .alert-title::before {
+    content: 'info';
+  }
+}
+
+// A tip is neutral: green is only for a positive status (Q-UI-88).
+.alert-tip {
+  --alert-line: var(--quader-heading);
+  --alert-fill: var(--quader-surface-variant);
+
+  .alert-title::before {
+    content: 'lightbulb';
+  }
+}
+
+.alert-warning {
+  --alert-line: var(--quader-status-warn);
+  --alert-fill: color-mix(in srgb, var(--quader-status-warn) 12%, transparent);
+
+  .alert-title::before {
+    content: 'warning';
+  }
+}
+
+// The availability box: who may do what a section describes, where it applies, for which formats.
+.availability {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--quader-space-1) var(--quader-space-6);
+  padding: var(--quader-space-2) var(--quader-space-3);
+  border: 1px solid var(--quader-border);
+  border-radius: var(--quader-radius-m);
+  background: var(--quader-surface-container);
+  font-size: var(--quader-text-size);
+
+  div {
+    display: flex;
+    gap: var(--quader-space-2);
+  }
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+// The table of contents: beside the text from 1,200 px, a closed disclosure under the title below.
+.docs-toc {
+  position: sticky;
+  inset-block-start: calc(var(--docs-header) + var(--quader-space-6));
+  flex: none;
+  display: none;
+  inline-size: var(--docs-toc);
+  font-size: var(--quader-text-size);
+  line-height: var(--quader-text-line);
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-inline-start: 1px solid var(--quader-border);
+  }
+
+  a {
+    display: block;
+    margin-inline-start: -1px;
+    padding: 3px var(--quader-space-3);
+    border-inline-start: 2px solid transparent;
+    color: var(--quader-text-muted);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--quader-on-surface);
+    }
+
+    &.active {
+      border-inline-start-color: var(--quader-accent);
+      color: var(--quader-accent);
+      font-weight: 600;
+    }
+  }
+
+  .toc-level-3 a {
+    padding-inline-start: var(--quader-space-6);
+  }
+}
+
+.toc-title {
+  margin: 0 0 var(--quader-space-2);
+  font-weight: 600;
+  color: var(--quader-heading);
+}
+
+.toc-inline {
+  margin: 0 0 var(--quader-space-6);
+  padding: var(--quader-space-2) var(--quader-space-3);
+  border: 1px solid var(--quader-border);
+  border-radius: var(--quader-radius-m);
+  font-size: var(--quader-text-size);
+
+  > summary {
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  ul {
+    margin: var(--quader-space-2) 0 0;
+    padding-inline-start: var(--quader-space-4);
+  }
+
+  .toc-level-3 {
+    margin-inline-start: var(--quader-space-4);
+  }
+}
+
+@media (min-width: 1200px) {
+  .docs-toc {
+    display: block;
+  }
+
+  .toc-inline {
+    display: none;
+  }
+}
+
+// Previous and next.
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--quader-space-4);
+  margin-block-start: var(--quader-space-8);
+  padding-block-start: var(--quader-space-4);
+  border-block-start: 1px solid var(--quader-border);
+
+  a {
+    display: flex;
+    flex-direction: column;
+    max-inline-size: 48%;
+    padding: var(--quader-space-2) var(--quader-space-3);
+    border: 1px solid var(--quader-border);
+    border-radius: var(--quader-radius-m);
+    text-decoration: none;
+  }
+
+  .pager-next {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+
+  .pager-label {
+    font-size: var(--quader-text-muted-size);
+    color: var(--quader-text-muted);
+  }
+}
+
+// The home page's cards and a section's list of pages.
+.section-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--quader-space-4);
+  margin: var(--quader-space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.section-card {
+  margin: 0 !important;
+  padding: var(--quader-space-4);
+  border: 1px solid var(--quader-border);
+  border-radius: var(--quader-radius-l);
+  background: var(--quader-surface-container);
+
+  p {
+    margin-block-end: var(--quader-space-2);
+    color: var(--quader-text-muted);
+    font-size: var(--quader-text-size);
+  }
+
+  ul {
+    margin: 0;
+    padding-inline-start: var(--quader-space-4);
+    font-size: var(--quader-text-size);
+  }
+}
+
+.section-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--quader-space-2);
+  margin-block-end: var(--quader-space-2);
+  color: var(--quader-heading);
+  font-weight: 600;
+  font-size: 1.125rem;
+  text-decoration: none;
+
+  .icon {
+    color: var(--quader-accent);
+  }
+}
+
+.page-list {
+  padding: 0;
+  list-style: none;
+
+  li {
+    margin: 0;
+    padding: var(--quader-space-3) 0;
+    border-block-end: 1px solid var(--quader-border);
+  }
+
+  a {
+    font-weight: 600;
+  }
+
+  p {
+    margin: var(--quader-space-1) 0 0;
+    color: var(--quader-text-muted);
+  }
+}
+
+// Below 1,024 px the navigation is a drawer that the header's button opens over the text.
+@media (max-width: 1023.98px) {
+  .docs-nav {
+    position: fixed;
+    inset-block: var(--docs-header) 0;
+    inset-inline-start: 0;
+    z-index: 15;
+    block-size: auto;
+    max-inline-size: 85vw;
+    box-shadow: var(--quader-elevation-2);
+    transform: translateX(-105%);
+    visibility: hidden;
+  }
+
+  .nav-open .docs-nav {
+    transform: none;
+    visibility: visible;
+  }
+
+  .docs-main {
+    padding: var(--quader-space-4) var(--quader-space-4) var(--quader-space-8);
+  }
+}
+
+@media (min-width: 1024px) {
+  .nav-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .open-app {
+    font-size: 0;
+
+    .icon {
+      font-size: 20px;
+    }
+  }
+
+  .docs-article h1 {
+    font-size: 1.625rem;
+  }
+
+  .brand-docs {
+    display: none;
+  }
+}

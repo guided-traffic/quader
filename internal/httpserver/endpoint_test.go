@@ -425,7 +425,7 @@ func TestEndpointSurface(t *testing.T) {
 
 	t.Run("R-EP-005 the family of a pattern", func(t *testing.T) {
 		for p, want := range map[string]string{
-			"GET /{$}": "ui", "/ui/": "ui", "/auth/": "ui", "GET /auth/oidc/{name}/start": "ui",
+			"GET /{$}": "ui", "/ui/": "ui", "/docs/": "ui", "/auth/": "ui", "GET /auth/oidc/{name}/start": "ui",
 			"/api/v1/": "api", "GET /api/v1/system/ping": "api", "POST /api/v1/auth/oidc/token": "ci_exchange",
 			"POST /-/npm/v1/oidc/token/exchange/package/{name...}": "ci_exchange",
 			"/api/npm/{projectKey}/{repoKey}/{rest...}":            "packages", "/v2/": "packages", "/.well-known/terraform.json": "packages",

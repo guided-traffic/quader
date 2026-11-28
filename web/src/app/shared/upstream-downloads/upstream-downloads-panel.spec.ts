@@ -272,6 +272,6 @@ describe('The Downloads panel: what finished, and Hide all', () => {
     expect(text(section('running'))).toContain('No download from an upstream is running.');
     expect(text(section('finished'))).toContain('No download has finished yet.');
     const about = [...drawer()!.querySelectorAll('a')].find((a) => text(a) === 'About this list')!;
-    expect(about.getAttribute('href')).toBe('/help/admin/operations#downloads-from-upstreams');
+    expect(about.getAttribute('href')).toBe('/docs/operate/operations#downloads-from-upstreams');
   });
 });

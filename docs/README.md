@@ -1,8 +1,8 @@
 # Quader documentation
 
-Status: phases 1 to 3 are built: the platform (M0), the access core (M1) and the npm registry with its remote and virtual
-repositories (M2). NuGet, GitLab CI federation, the Quader Bastion, vulnerability scanning and backup and restore are
-specified and not built yet.
+Status: pre-alpha. Built: the platform, the access core, the formats npm, NuGet, OCI, Debian, Ansible Galaxy and generic files with
+their local, remote and virtual repositories, GitLab CI federation, the Quader Bastion, vulnerability and malware scanning, signatures,
+backup and restore, and the documentation site under `/docs/`. What a page specifies and is not built says so where it stands.
 
 This page maps the documentation. The project is a Go binary with an embedded Angular UI; these documents describe it and
 the target design. Four parts
@@ -31,7 +31,7 @@ flowchart LR
 | Decisions | Why the design is what it is, with the options that were weighed | one record per decision; every invariant becomes one | [decisions.md](decisions.md) |
 | Developer documentation | How to work on the repository: the layout, the build and test tiers, the subsystem pages, ID rules, adding entries and requirements, the HA-shaped local development profile | — | [developer/README.md](developer/README.md) |
 | Security architecture | The security design, one page per perspective (including the Valkey trust boundary and the backup data flow), and where open gaps are recorded | `H-n` | [security/README.md](security/README.md) |
-| Manual | How to use and how to run Quader, for users and administrators; embedded into the binary and shown in the UI's help area | — | [manual/README.md](manual/README.md) |
+| Manual | How to use and how to run Quader, for users and administrators; embedded into the binary and served by every installation under `/docs/` | — | [manual/README.md](manual/README.md) |
 
 Vulnerability reports go through [SECURITY.md](../SECURITY.md). The user-facing overview is the
 root [README.md](../README.md).

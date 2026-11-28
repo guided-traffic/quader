@@ -273,6 +273,16 @@ func TestR_AUTH_001_SessionRules(t *testing.T) {
 		_, err := do(fakeSessions{info: sess}, "PUT", "/api/npm/r/x", closedRules())
 		wantErr(t, err, 401, errs.CodeCredentialsRequired)
 	})
+	t.Run("R-AUTH-001 on the documentation site /docs only GET and HEAD", func(t *testing.T) {
+		for _, m := range []string{"GET", "HEAD"} {
+			if res, err := do(fakeSessions{info: sess}, m, "/docs/use/packages", defaultRules()); err != nil || res.Credential.Method != MethodSession {
+				t.Fatalf("%s: %+v %v", m, res, err)
+			}
+		}
+		if res, err := do(fakeSessions{info: sess}, "POST", "/docs/", defaultRules()); err != nil || !res.Anonymous {
+			t.Fatalf("POST: %+v %v, want the cookie ignored and the request anonymous", res, err)
+		}
+	})
 	t.Run("R-EP-010 ignored on an endpoint whose surface holds no ui", func(t *testing.T) {
 		ep := closedRules()
 		ep.AcceptsSession = false

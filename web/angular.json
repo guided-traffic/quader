@@ -239,6 +239,54 @@
           "defaultConfiguration": "development"
         }
       }
+    },
+    "docs": {
+      "projectType": "application",
+      "root": "src/docs",
+      "sourceRoot": "src/docs",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/docs/main.ts",
+            "index": false,
+            "tsConfig": "tsconfig.docs.json",
+            "styles": [
+              {
+                "input": "node_modules/@fontsource-variable/inter/wght.css",
+                "bundleName": "docs"
+              },
+              {
+                "input": "src/docs/docs.scss",
+                "bundleName": "docs"
+              }
+            ]
+          },
+          "configurations": {
+            "production": {
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": {
+                  "inline": false
+                }
+              },
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "60kB",
+                  "maximumError": "100kB"
+                }
+              ]
+            }
+          },
+          "defaultConfiguration": "production"
+        }
+      }
     }
   }
 }

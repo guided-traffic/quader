@@ -43,10 +43,12 @@
         </a>
       }
       @if (showNav()) {
-        <!-- The manual page of the current screen, or the overview of the help area (R-UI-050). -->
-        <a class="btn btn-tertiary docs-link" [routerLink]="help()">
+        <!-- The documentation page of the current screen, or the documentation's start, in a browser tab of its own (R-UI-050, Q-UI-1672). -->
+        <a class="btn btn-tertiary docs-link" [href]="help()" target="_blank" rel="noopener">
           <span class="material-icons" aria-hidden="true">help_outline</span>
           <span class="topbar-label" i18n="@@shell.documentation">Documentation</span>
+          <span class="material-icons docs-link-new-tab" aria-hidden="true">open_in_new</span>
+          <span class="visually-hidden" i18n="@@pkg.meta.new-tab">(opens in a new tab)</span>
         </a>
       }
       <!-- The downloads from upstreams, for a holder of content:metadata-read (R-UI-210); the button renders nothing for anyone else. -->

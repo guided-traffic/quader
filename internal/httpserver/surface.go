@@ -19,7 +19,7 @@ const ScanPrefix = "/scan"
 
 // FamilyOf classifies a ServeMux pattern into the route families of R-EP-005:
 //
-//	ui           /ui/…, GET /{$}, /auth/…
+//	ui           /ui/…, /docs/…, GET /{$}, /auth/…
 //	ci_exchange  POST /api/v1/auth/oidc/token and the npm trusted-publishing
 //	             exchange (R-NPM-022) at the host root or below a registry URL
 //	api          /api/v1/…
@@ -46,6 +46,7 @@ func FamilyOfPath(path string) string { return familyOfPath(path) }
 func familyOfPath(path string) string {
 	switch {
 	case path == "/ui" || strings.HasPrefix(path, "/ui/"),
+		path == "/docs" || strings.HasPrefix(path, "/docs/"),
 		path == "/auth" || strings.HasPrefix(path, "/auth/"):
 		return config.SurfaceUI
 	case path == "/api/v1/auth/oidc/token", strings.Contains(path, "/-/npm/v1/oidc/"):

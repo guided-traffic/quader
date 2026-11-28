@@ -1254,7 +1254,7 @@ An expand step of F-58 ([web-ui.md](web-ui.md#the-shared-asset-store), R-HA-020,
 [00043_ui_assets](../../internal/meta/postgres/migrations/00043_ui_assets.sql) creates `ui_assets`, one row per hashed file of a UI
 build that a replica published: the primary key `(locale, path)`, `blob_sha256` with the reference rule of R-STOR-003 (indexed, guard
 trigger, delete and update release triggers, the surrogate `id` for the update trigger), `size`, `published_by` (the publisher's
-version and commit), `published_at` and `seen_at`. CHECKs keep the locale to the locale-code form and the path to `[A-Za-z0-9_./-]`
+version and commit), `published_at` and `seen_at`. CHECKs keep the locale to the locale-code form or `docs`, the documentation site's directory ([00163_ui_assets_docs](../../internal/meta/postgres/migrations/00163_ui_assets_docs.sql), an expand step), and the path to `[A-Za-z0-9_./-]`
 without a dot segment; the hashed pattern itself is the code's (`webui.IsHashed`). The statements compare a row's `blob_sha256` with the
 replica's own digest: `seen_at` is renewed only by a replica whose build has the row's bytes (`TouchUIAssets`, rows renewed in the last
 half hour are left alone), and `InsertUIAsset` replaces a row with other bytes only when its blob is not live and `ok` or it was not

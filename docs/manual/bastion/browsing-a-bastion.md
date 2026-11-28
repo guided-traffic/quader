@@ -40,7 +40,7 @@ Every panel of commands links **Set up client**: the page of the repository with
 
 ## How current the pages are
 
-Each page ends with **As of** and how long ago this Bastion last brought its copy up to date (point at it for the date and time), and with the links **Imprint** and **Privacy notice** where its operator wrote them. When the copy is more than an hour old *(default)*, a band above the page says "This information is from <date and time>. Newer information is not available right now." The page reads newer information by itself; there is nothing to reload. "Not available right now" means the Bastion has no copy to show yet; the page tries again by itself.
+Each page ends with **As of** and how long ago this Bastion last brought its copy up to date (point at it for the date and time), and with the links **Imprint** and **Privacy notice** where its operator wrote them. When the copy is more than an hour old *(default)*, a band above the page says "This information is from \<date and time\>. Newer information is not available right now." The page reads newer information by itself; there is nothing to reload. "Not available right now" means the Bastion has no copy to show yet; the page tries again by itself.
 
 ## What a Bastion's pages do not show
 

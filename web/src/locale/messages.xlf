@@ -100,17 +100,27 @@
     </unit>
     <unit id="shell.documentation">
       <notes>
-        <note category="location">src/app/app.html:49,52</note>
-        <note category="location">src/app/features/search/search-model.ts:116</note>
+        <note category="location">src/app/app.html:49,50</note>
+        <note category="location">src/app/features/search/search-model.ts:121</note>
       </notes>
       <segment>
         <source>Documentation</source>
       </segment>
     </unit>
+    <unit id="pkg.meta.new-tab">
+      <notes>
+        <note category="location">src/app/app.html:51,54</note>
+        <note category="location">src/app/features/search/search-field.ts:136</note>
+        <note category="location">src/app/views/packages/package-version-view.html:142,144</note>
+      </notes>
+      <segment>
+        <source>(opens in a new tab)</source>
+      </segment>
+    </unit>
     <unit id="shell.theme">
       <notes>
-        <note category="location">src/app/app.html:60</note>
-        <note category="location">src/app/app.html:62,63</note>
+        <note category="location">src/app/app.html:62</note>
+        <note category="location">src/app/app.html:64,65</note>
       </notes>
       <segment>
         <source>Theme</source>
@@ -118,7 +128,7 @@
     </unit>
     <unit id="shell.signing-out">
       <notes>
-        <note category="location">src/app/app.html:69,71</note>
+        <note category="location">src/app/app.html:71,73</note>
       </notes>
       <segment>
         <source>Signing out.</source>
@@ -126,7 +136,7 @@
     </unit>
     <unit id="shell.user-menu">
       <notes>
-        <note category="location">src/app/app.html:76,77</note>
+        <note category="location">src/app/app.html:78,79</note>
       </notes>
       <segment>
         <source>User menu</source>
@@ -134,7 +144,7 @@
     </unit>
     <unit id="shell.sign-in">
       <notes>
-        <note category="location">src/app/app.html:81,84</note>
+        <note category="location">src/app/app.html:83,86</note>
       </notes>
       <segment>
         <source>Sign in</source>
@@ -142,7 +152,7 @@
     </unit>
     <unit id="shell.menu.profile">
       <notes>
-        <note category="location">src/app/app.html:93,95</note>
+        <note category="location">src/app/app.html:95,97</note>
       </notes>
       <segment>
         <source> Profile and tokens </source>
@@ -150,7 +160,7 @@
     </unit>
     <unit id="shell.menu.guides">
       <notes>
-        <note category="location">src/app/app.html:97,99</note>
+        <note category="location">src/app/app.html:99,101</note>
       </notes>
       <segment>
         <source> Guides </source>
@@ -158,7 +168,7 @@
     </unit>
     <unit id="shell.menu.language">
       <notes>
-        <note category="location">src/app/app.html:101,102</note>
+        <note category="location">src/app/app.html:103,104</note>
       </notes>
       <segment>
         <source>Language</source>
@@ -166,7 +176,7 @@
     </unit>
     <unit id="shell.menu.sign-out">
       <notes>
-        <note category="location">src/app/app.html:106,109</note>
+        <note category="location">src/app/app.html:108,111</note>
       </notes>
       <segment>
         <source> Sign out </source>
@@ -174,7 +184,7 @@
     </unit>
     <unit id="shell.close-nav">
       <notes>
-        <note category="location">src/app/app.html:146,149</note>
+        <note category="location">src/app/app.html:148,151</note>
       </notes>
       <segment>
         <source>Close navigation</source>
@@ -182,7 +192,7 @@
     </unit>
     <unit id="shell.nav">
       <notes>
-        <note category="location">src/app/app.html:162,163</note>
+        <note category="location">src/app/app.html:164,165</note>
       </notes>
       <segment>
         <source>Main navigation</source>
@@ -190,7 +200,7 @@
     </unit>
     <unit id="nav.recent">
       <notes>
-        <note category="location">src/app/app.html:237,238</note>
+        <note category="location">src/app/app.html:239,240</note>
       </notes>
       <segment>
         <source>Recently opened</source>
@@ -198,7 +208,7 @@
     </unit>
     <unit id="shell.collapse">
       <notes>
-        <note category="location">src/app/app.html:268,270</note>
+        <note category="location">src/app/app.html:270,272</note>
       </notes>
       <segment>
         <source>Collapse sidebar</source>
@@ -206,7 +216,7 @@
     </unit>
     <unit id="shell.breadcrumbs">
       <notes>
-        <note category="location">src/app/app.html:279,281</note>
+        <note category="location">src/app/app.html:281,283</note>
       </notes>
       <segment>
         <source>Breadcrumb</source>
@@ -214,7 +224,7 @@
     </unit>
     <unit id="shell.loading">
       <notes>
-        <note category="location">src/app/app.html:301,303</note>
+        <note category="location">src/app/app.html:303,305</note>
       </notes>
       <segment>
         <source>Loading Quader.</source>
@@ -308,24 +318,15 @@
       <notes>
         <note category="location">src/app/app.routes.ts:93</note>
         <note category="location">src/app/core/navigation.ts:88</note>
-        <note category="location">src/app/features/search/search-model.ts:105</note>
+        <note category="location">src/app/features/search/search-model.ts:110</note>
       </notes>
       <segment>
         <source>Guides</source>
       </segment>
     </unit>
-    <unit id="route.help.title">
-      <notes>
-        <note category="location">src/app/app.routes.ts:100</note>
-        <note category="location">src/app/features/help/help.routes.ts:5</note>
-      </notes>
-      <segment>
-        <source>Documentation</source>
-      </segment>
-    </unit>
     <unit id="route.profile.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:115</note>
+        <note category="location">src/app/app.routes.ts:108</note>
         <note category="location">src/app/features/profile/profile.routes.ts:7</note>
       </notes>
       <segment>
@@ -334,7 +335,7 @@
     </unit>
     <unit id="route.dashboard.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:126</note>
+        <note category="location">src/app/app.routes.ts:119</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -342,7 +343,7 @@
     </unit>
     <unit id="wellknown.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:132</note>
+        <note category="location">src/app/app.routes.ts:125</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:241</note>
         <note category="location">src/app/features/upstream/upstream.routes.ts:7</note>
       </notes>
@@ -352,7 +353,7 @@
     </unit>
     <unit id="route.users.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:137</note>
+        <note category="location">src/app/app.routes.ts:130</note>
         <note category="location">src/app/features/users/users.routes.ts:7</note>
       </notes>
       <segment>
@@ -361,7 +362,7 @@
     </unit>
     <unit id="route.groups.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:142</note>
+        <note category="location">src/app/app.routes.ts:135</note>
         <note category="location">src/app/features/groups/groups.routes.ts:7</note>
       </notes>
       <segment>
@@ -370,7 +371,7 @@
     </unit>
     <unit id="route.service-accounts.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:147</note>
+        <note category="location">src/app/app.routes.ts:140</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:59</note>
         <note category="location">src/app/features/projects/project-list-pages.ts:41</note>
         <note category="location">src/app/features/service-accounts/service-accounts.routes.ts:7</note>
@@ -382,7 +383,7 @@
     </unit>
     <unit id="route.permissions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:155</note>
+        <note category="location">src/app/app.routes.ts:148</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:7</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:29</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:54</note>
@@ -394,7 +395,7 @@
     </unit>
     <unit id="route.roles.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:161</note>
+        <note category="location">src/app/app.routes.ts:154</note>
         <note category="location">src/app/features/roles/roles.routes.ts:7</note>
       </notes>
       <segment>
@@ -403,7 +404,7 @@
     </unit>
     <unit id="route.tokens.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:166</note>
+        <note category="location">src/app/app.routes.ts:159</note>
         <note category="location">src/app/features/tokens/tokens.routes.ts:7</note>
       </notes>
       <segment>
@@ -412,7 +413,7 @@
     </unit>
     <unit id="usage.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:174</note>
+        <note category="location">src/app/app.routes.ts:167</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:66</note>
         <note category="location">src/app/features/usage/usage-overview.ts:160</note>
         <note category="location">src/app/features/usage/usage.routes.ts:43</note>
@@ -424,7 +425,7 @@
     </unit>
     <unit id="limits.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:180</note>
+        <note category="location">src/app/app.routes.ts:173</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:27</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:34</note>
         <note category="location">src/app/features/limits/limits-frame.ts:23,24</note>
@@ -436,7 +437,7 @@
     </unit>
     <unit id="route.ci.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:187</note>
+        <note category="location">src/app/app.routes.ts:180</note>
         <note category="location">src/app/features/ci/ci.routes.ts:13</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:73</note>
       </notes>
@@ -446,7 +447,7 @@
     </unit>
     <unit id="route.bastions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:194</note>
+        <note category="location">src/app/app.routes.ts:187</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:9</note>
       </notes>
       <segment>
@@ -455,7 +456,7 @@
     </unit>
     <unit id="route.endpoints.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:200</note>
+        <note category="location">src/app/app.routes.ts:193</note>
         <note category="location">src/app/features/endpoints/endpoints.routes.ts:8</note>
       </notes>
       <segment>
@@ -464,7 +465,7 @@
     </unit>
     <unit id="route.audit.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:206</note>
+        <note category="location">src/app/app.routes.ts:199</note>
         <note category="location">src/app/features/audit/audit.routes.ts:7</note>
       </notes>
       <segment>
@@ -473,7 +474,7 @@
     </unit>
     <unit id="route.vulnerabilities.sources.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:212</note>
+        <note category="location">src/app/app.routes.ts:205</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -481,7 +482,7 @@
     </unit>
     <unit id="route.system.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:218</note>
+        <note category="location">src/app/app.routes.ts:211</note>
         <note category="location">src/app/features/system/system.routes.ts:15</note>
       </notes>
       <segment>
@@ -490,7 +491,7 @@
     </unit>
     <unit id="nav.settings">
       <notes>
-        <note category="location">src/app/app.routes.ts:223</note>
+        <note category="location">src/app/app.routes.ts:216</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -498,7 +499,7 @@
     </unit>
     <unit id="route.notfound.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:233</note>
+        <note category="location">src/app/app.routes.ts:226</note>
       </notes>
       <segment>
         <source>Page not found</source>
@@ -2545,7 +2546,7 @@
     <unit id="nav.projects">
       <notes>
         <note category="location">src/app/core/navigation.ts:85</note>
-        <note category="location">src/app/features/search/search-model.ts:102</note>
+        <note category="location">src/app/features/search/search-model.ts:107</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -2555,7 +2556,7 @@
       <notes>
         <note category="location">src/app/core/navigation.ts:87</note>
         <note category="location">src/app/core/navigation.ts:253</note>
-        <note category="location">src/app/features/search/search-model.ts:104</note>
+        <note category="location">src/app/features/search/search-model.ts:109</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -14381,103 +14382,6 @@
       </notes>
       <segment>
         <source>Set up client</source>
-      </segment>
-    </unit>
-    <unit id="help.title">
-      <notes>
-        <note category="location">src/app/features/help/help-overview.ts:21,22</note>
-      </notes>
-      <segment>
-        <source>Documentation</source>
-      </segment>
-    </unit>
-    <unit id="help.lead">
-      <notes>
-        <note category="location">src/app/features/help/help-overview.ts:23,25</note>
-      </notes>
-      <segment>
-        <source> The manual of the Quader version this installation runs, for the people who use it and the people who run it. </source>
-      </segment>
-    </unit>
-    <unit id="help.guides">
-      <notes>
-        <note category="location">src/app/features/help/help-overview.ts:55,58</note>
-      </notes>
-      <segment>
-        <source> The commands of a package client with the addresses of this installation are in the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/guides&quot;&gt;" dispEnd="&lt;/a&gt;">guides</pc>. </source>
-      </segment>
-    </unit>
-    <unit id="help.loading">
-      <notes>
-        <note category="location">src/app/features/help/help-overview.ts:59,61</note>
-        <note category="location">src/app/features/help/help-page.html:59,61</note>
-      </notes>
-      <segment>
-        <source>Loading the manual…</source>
-      </segment>
-    </unit>
-    <unit id="help.admin-hint">
-      <notes>
-        <note category="location">src/app/features/help/help-overview.ts:72</note>
-      </notes>
-      <segment>
-        <source>For the people who run Quader and manage its projects.</source>
-      </segment>
-    </unit>
-    <unit id="help.contents">
-      <notes>
-        <note category="location">src/app/features/help/help-page.html:3,4</note>
-      </notes>
-      <segment>
-        <source>Contents</source>
-      </segment>
-    </unit>
-    <unit id="help.overview">
-      <notes>
-        <note category="location">src/app/features/help/help-page.html:4,5</note>
-      </notes>
-      <segment>
-        <source>Overview</source>
-      </segment>
-    </unit>
-    <unit id="help.all-pages">
-      <notes>
-        <note category="location">src/app/features/help/help-page.html:22,23</note>
-      </notes>
-      <segment>
-        <source>All documentation pages</source>
-      </segment>
-    </unit>
-    <unit id="help.toc">
-      <notes>
-        <note category="location">src/app/features/help/help-page.html:30,31</note>
-      </notes>
-      <segment>
-        <source>On this page</source>
-      </segment>
-    </unit>
-    <unit id="help.pager">
-      <notes>
-        <note category="location">src/app/features/help/help-page.html:42,43</note>
-      </notes>
-      <segment>
-        <source>Previous and next page</source>
-      </segment>
-    </unit>
-    <unit id="help.previous">
-      <notes>
-        <note category="location">src/app/features/help/help-page.ts:50</note>
-      </notes>
-      <segment>
-        <source>Previous page</source>
-      </segment>
-    </unit>
-    <unit id="help.next">
-      <notes>
-        <note category="location">src/app/features/help/help-page.ts:51</note>
-      </notes>
-      <segment>
-        <source>Next page</source>
       </segment>
     </unit>
     <unit id="legal.home">
@@ -27304,7 +27208,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:106,107</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:59,60</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:210</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:213</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -29030,7 +28934,7 @@
     <unit id="upstream.password.stored">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:253,255</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:681</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:684</note>
       </notes>
       <segment>
         <source>A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.</source>
@@ -29183,7 +29087,7 @@
     <unit id="upstream.credential-hosts">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:639</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:326</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:329</note>
       </notes>
       <segment>
         <source>The credential is sent to <ph id="0" equiv="hosts" disp="list"/>.</source>
@@ -32845,10 +32749,10 @@
     <unit id="search.label">
       <notes>
         <note category="location">src/app/features/search/search-field.html:13,15</note>
-        <note category="location">src/app/features/search/search-field.html:188</note>
-        <note category="location">src/app/features/search/search-field.html:190</note>
-        <note category="location">src/app/features/search/search-field.html:202,203</note>
-        <note category="location">src/app/features/search/search-field.html:213</note>
+        <note category="location">src/app/features/search/search-field.html:192</note>
+        <note category="location">src/app/features/search/search-field.html:194</note>
+        <note category="location">src/app/features/search/search-field.html:206,207</note>
+        <note category="location">src/app/features/search/search-field.html:217</note>
       </notes>
       <segment>
         <source>Search</source>
@@ -32864,7 +32768,7 @@
     </unit>
     <unit id="search.close">
       <notes>
-        <note category="location">src/app/features/search/search-field.html:207,209</note>
+        <note category="location">src/app/features/search/search-field.html:211,213</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -32880,7 +32784,7 @@
     </unit>
     <unit id="search.user-disabled">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:135</note>
+        <note category="location">src/app/features/search/search-field.ts:137</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -32888,7 +32792,7 @@
     </unit>
     <unit id="mark.deprecated">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:138</note>
+        <note category="location">src/app/features/search/search-field.ts:140</note>
         <note category="location">src/app/shared/ui/deprecation-mark.ts:22,24</note>
       </notes>
       <segment>
@@ -32897,7 +32801,7 @@
     </unit>
     <unit id="search.placeholder-slash">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:145</note>
+        <note category="location">src/app/features/search/search-field.ts:147</note>
       </notes>
       <segment>
         <source>Search or go to… (/)</source>
@@ -32905,7 +32809,7 @@
     </unit>
     <unit id="search.placeholder">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:146</note>
+        <note category="location">src/app/features/search/search-field.ts:148</note>
       </notes>
       <segment>
         <source>Search or go to…</source>
@@ -32913,7 +32817,7 @@
     </unit>
     <unit id="search.filter.all">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:158</note>
+        <note category="location">src/app/features/search/search-field.ts:160</note>
       </notes>
       <segment>
         <source>All</source>
@@ -32921,7 +32825,7 @@
     </unit>
     <unit id="search.filter.button">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:176</note>
+        <note category="location">src/app/features/search/search-field.ts:178</note>
       </notes>
       <segment>
         <source>Filter: <ph id="0" equiv="kind" disp="this.filterLabel()"/></source>
@@ -32929,7 +32833,7 @@
     </unit>
     <unit id="search.filter.remove">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:177</note>
+        <note category="location">src/app/features/search/search-field.ts:179</note>
       </notes>
       <segment>
         <source>Remove the filter <ph id="0" equiv="kind" disp="this.filterLabel()"/></source>
@@ -32937,7 +32841,7 @@
     </unit>
     <unit id="search.all-projects">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:219</note>
+        <note category="location">src/app/features/search/search-field.ts:221</note>
       </notes>
       <segment>
         <source>View all my projects</source>
@@ -32945,8 +32849,8 @@
     </unit>
     <unit id="search.limited">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:282</note>
-        <note category="location">src/app/features/search/search-field.ts:521</note>
+        <note category="location">src/app/features/search/search-field.ts:284</note>
+        <note category="location">src/app/features/search/search-field.ts:524</note>
       </notes>
       <segment>
         <source>Too many searches. Suggestions return in <ph id="0" equiv="seconds" disp="f.seconds"/> s.</source>
@@ -32954,8 +32858,8 @@
     </unit>
     <unit id="search.error">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:283</note>
-        <note category="location">src/app/features/search/search-field.ts:525</note>
+        <note category="location">src/app/features/search/search-field.ts:285</note>
+        <note category="location">src/app/features/search/search-field.ts:528</note>
       </notes>
       <segment>
         <source>Suggestions are not available.</source>
@@ -32963,7 +32867,7 @@
     </unit>
     <unit id="search.searching">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:284</note>
+        <note category="location">src/app/features/search/search-field.ts:286</note>
       </notes>
       <segment>
         <source>Searching…</source>
@@ -32971,7 +32875,7 @@
     </unit>
     <unit id="search.no-match">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:287</note>
+        <note category="location">src/app/features/search/search-field.ts:289</note>
       </notes>
       <segment>
         <source>Nothing you may read matches “<ph id="0" equiv="text" disp="this.term()"/>”. Press Enter to search everything.</source>
@@ -32979,7 +32883,7 @@
     </unit>
     <unit id="search.announce-none">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:541</note>
+        <note category="location">src/app/features/search/search-field.ts:544</note>
       </notes>
       <segment>
         <source>No suggestions.</source>
@@ -32987,7 +32891,7 @@
     </unit>
     <unit id="search.announce-one">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:543</note>
+        <note category="location">src/app/features/search/search-field.ts:546</note>
       </notes>
       <segment>
         <source>1 suggestion.</source>
@@ -32995,7 +32899,7 @@
     </unit>
     <unit id="search.announce-many">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:544</note>
+        <note category="location">src/app/features/search/search-field.ts:547</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> suggestions.</source>
@@ -33003,7 +32907,7 @@
     </unit>
     <unit id="search.choose-user">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:580</note>
+        <note category="location">src/app/features/search/search-field.ts:592</note>
       </notes>
       <segment>
         <source>Choose a user from the list.</source>
@@ -33011,7 +32915,7 @@
     </unit>
     <unit id="search.choose-group">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:581</note>
+        <note category="location">src/app/features/search/search-field.ts:593</note>
       </notes>
       <segment>
         <source>Choose a group from the list.</source>
@@ -33019,7 +32923,7 @@
     </unit>
     <unit id="search.place.profile">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:106</note>
+        <note category="location">src/app/features/search/search-model.ts:111</note>
       </notes>
       <segment>
         <source>Profile</source>
@@ -33027,7 +32931,7 @@
     </unit>
     <unit id="search.place.tokens">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:107</note>
+        <note category="location">src/app/features/search/search-model.ts:112</note>
       </notes>
       <segment>
         <source>Personal tokens</source>
@@ -33035,7 +32939,7 @@
     </unit>
     <unit id="search.place.sessions">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:115</note>
+        <note category="location">src/app/features/search/search-model.ts:120</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -33043,7 +32947,7 @@
     </unit>
     <unit id="search.group.places">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:213</note>
+        <note category="location">src/app/features/search/search-model.ts:227</note>
       </notes>
       <segment>
         <source>Places</source>
@@ -33051,7 +32955,7 @@
     </unit>
     <unit id="search.group.frequent-repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:214</note>
+        <note category="location">src/app/features/search/search-model.ts:228</note>
       </notes>
       <segment>
         <source>Frequently visited repositories</source>
@@ -33059,7 +32963,7 @@
     </unit>
     <unit id="search.group.frequent-projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:215</note>
+        <note category="location">src/app/features/search/search-model.ts:229</note>
       </notes>
       <segment>
         <source>Frequently visited projects</source>
@@ -33067,7 +32971,7 @@
     </unit>
     <unit id="search.group.admin-area">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:216</note>
+        <note category="location">src/app/features/search/search-model.ts:230</note>
       </notes>
       <segment>
         <source>Admin area</source>
@@ -33075,7 +32979,7 @@
     </unit>
     <unit id="search.group.repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:217</note>
+        <note category="location">src/app/features/search/search-model.ts:231</note>
         <note category="location">src/app/features/search/search-results.ts:338</note>
       </notes>
       <segment>
@@ -33084,7 +32988,7 @@
     </unit>
     <unit id="search.group.packages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:218</note>
+        <note category="location">src/app/features/search/search-model.ts:232</note>
         <note category="location">src/app/features/search/search-results.ts:339</note>
       </notes>
       <segment>
@@ -33093,7 +32997,7 @@
     </unit>
     <unit id="search.group.projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:219</note>
+        <note category="location">src/app/features/search/search-model.ts:233</note>
         <note category="location">src/app/features/search/search-results.ts:340</note>
       </notes>
       <segment>
@@ -33102,7 +33006,7 @@
     </unit>
     <unit id="search.group.documentation">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:220</note>
+        <note category="location">src/app/features/search/search-model.ts:234</note>
         <note category="location">src/app/features/search/search-results.ts:341</note>
       </notes>
       <segment>
@@ -33111,7 +33015,7 @@
     </unit>
     <unit id="search.group.pages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:221</note>
+        <note category="location">src/app/features/search/search-model.ts:235</note>
       </notes>
       <segment>
         <source>Pages</source>
@@ -33119,7 +33023,7 @@
     </unit>
     <unit id="search.group.admin-pages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:222</note>
+        <note category="location">src/app/features/search/search-model.ts:236</note>
       </notes>
       <segment>
         <source>Admin pages</source>
@@ -33127,7 +33031,7 @@
     </unit>
     <unit id="search.group.users">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:223</note>
+        <note category="location">src/app/features/search/search-model.ts:237</note>
       </notes>
       <segment>
         <source>Users</source>
@@ -33135,7 +33039,7 @@
     </unit>
     <unit id="search.group.groups">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:224</note>
+        <note category="location">src/app/features/search/search-model.ts:238</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -33143,7 +33047,7 @@
     </unit>
     <unit id="search.more.repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:232</note>
+        <note category="location">src/app/features/search/search-model.ts:246</note>
       </notes>
       <segment>
         <source>All repositories for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -33151,7 +33055,7 @@
     </unit>
     <unit id="search.more.packages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:234</note>
+        <note category="location">src/app/features/search/search-model.ts:248</note>
       </notes>
       <segment>
         <source>All packages for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -33159,7 +33063,7 @@
     </unit>
     <unit id="search.more.documentation">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:236</note>
+        <note category="location">src/app/features/search/search-model.ts:250</note>
       </notes>
       <segment>
         <source>All documentation for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -33167,7 +33071,7 @@
     </unit>
     <unit id="search.more.projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:237</note>
+        <note category="location">src/app/features/search/search-model.ts:251</note>
       </notes>
       <segment>
         <source>All projects for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -38578,8 +38482,8 @@
     <unit id="links.switch">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:62,63</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:254</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:414</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:257</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:417</note>
       </notes>
       <segment>
         <source>Deliver large downloads by signed links of the object store</source>
@@ -38644,7 +38548,7 @@
     <unit id="links.min-size">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:93,94</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:416</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:419</note>
       </notes>
       <segment>
         <source>Minimum size in MiB</source>
@@ -38661,7 +38565,7 @@
     <unit id="links.life">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:114,115</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:418</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:421</note>
       </notes>
       <segment>
         <source>Link valid for, in seconds</source>
@@ -38797,7 +38701,7 @@
     </unit>
     <unit id="links.reason.encrypted">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:43</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:44</note>
       </notes>
       <segment>
         <source>The connection <ph id="0" equiv="name" disp="name"/> is encrypted. Quader delivers its content to clients itself.</source>
@@ -38805,7 +38709,7 @@
     </unit>
     <unit id="links.reason.not-https">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:45</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:46</note>
       </notes>
       <segment>
         <source>The address of <ph id="0" equiv="name" disp="name"/> does not use https. Links need https.</source>
@@ -38813,7 +38717,7 @@
     </unit>
     <unit id="links.reason.quader-host">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:47</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:48</note>
       </notes>
       <segment>
         <source>The address of <ph id="0" equiv="name" disp="name"/> lies under <ph id="1" equiv="host" disp="detail"/>, an address of Quader. Image clients would send their credentials to it, and the object store refuses such a link.</source>
@@ -38821,7 +38725,7 @@
     </unit>
     <unit id="links.reason.link-check">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:49</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:50</note>
       </notes>
       <segment>
         <source>The object store of <ph id="0" equiv="name" disp="name"/> did not answer a test link as expected: <ph id="1" equiv="detail" disp="detail"/>. Quader delivers its content itself.</source>
@@ -38829,7 +38733,7 @@
     </unit>
     <unit id="links.reason.quader-host-bastion">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:61</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:62</note>
       </notes>
       <segment>
         <source>The address of <ph id="0" equiv="name" disp="name"/> lies under <ph id="1" equiv="host" disp="detail"/>, an address of Quader. A Bastion refuses a link there.</source>
@@ -38837,7 +38741,7 @@
     </unit>
     <unit id="links.min-size.invalid">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:216</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:219</note>
       </notes>
       <segment>
         <source>Enter a size from 0 to 1,048,576 MiB.</source>
@@ -38845,7 +38749,7 @@
     </unit>
     <unit id="links.life.invalid">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:223</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:226</note>
       </notes>
       <segment>
         <source>Enter a number of seconds from 10 to 3,600.</source>
@@ -38853,7 +38757,7 @@
     </unit>
     <unit id="links.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:256</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:259</note>
       </notes>
       <segment>
         <source>A client fetches the file from the object store by a short-lived link; Quader still decides who may download. No speed limit slows the download; its size counts against the caller&apos;s budgets.</source>
@@ -38861,7 +38765,7 @@
     </unit>
     <unit id="links.address.invalid">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:257</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:260</note>
       </notes>
       <segment>
         <source>Enter an https address without a path, such as https://objects.example.com.</source>
@@ -38869,7 +38773,7 @@
     </unit>
     <unit id="links.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:368</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:371</note>
       </notes>
       <segment>
         <source>Download link settings saved.</source>
@@ -38877,7 +38781,7 @@
     </unit>
     <unit id="conflict.links.address">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:421</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:424</note>
       </notes>
       <segment>
         <source>Public address of <ph id="0" equiv="connection" disp="c.name"/></source>
@@ -40657,7 +40561,7 @@
     </unit>
     <unit id="storage.period">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:135</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:137</note>
       </notes>
       <segment>
         <source>Period</source>
@@ -40665,7 +40569,7 @@
     </unit>
     <unit id="storage.connections.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:136</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:138</note>
       </notes>
       <segment>
         <source>Set in config.storage.connections and only shown here. The manual says how to add or remove one.</source>
@@ -40673,7 +40577,7 @@
     </unit>
     <unit id="storage.availability.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:137</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:139</note>
       </notes>
       <segment>
         <source>Every connection without drain holds every blob. A blob whose only copy is lost is unavailable until a copy returns.</source>
@@ -40681,7 +40585,7 @@
     </unit>
     <unit id="storage.encryption.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:138</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:140</note>
       </notes>
       <segment>
         <source>Quader&apos;s own encryption is set per connection (encrypted). The object store&apos;s server-side encryption is the store&apos;s.</source>
@@ -40689,7 +40593,7 @@
     </unit>
     <unit id="storage.integrity.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:139</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:141</note>
       </notes>
       <segment>
         <source>Repaired by itself from another copy. A blob without a whole copy is not served.</source>
@@ -40697,7 +40601,7 @@
     </unit>
     <unit id="storage.problems.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:140</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:142</note>
       </notes>
       <segment>
         <source>A cell is red when clients were refused, amber when Quader absorbed it. Reads and writes that went to another copy are counted in Availability.</source>
@@ -40705,7 +40609,7 @@
     </unit>
     <unit id="storage.counted">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:257</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:259</note>
       </notes>
       <segment>
         <source>The figures are counted again.</source>
@@ -40713,7 +40617,7 @@
     </unit>
     <unit id="storage.scrubbed">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:263</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:265</note>
       </notes>
       <segment>
         <source>The scrub of <ph id="0" equiv="id" disp="r.connection"/> ended.</source>
@@ -42679,7 +42583,7 @@
     <unit id="backups.filter.operation">
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:124,126</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:135</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:138</note>
       </notes>
       <segment>
         <source>Operation</source>
@@ -42688,7 +42592,7 @@
     <unit id="backups.filter.state">
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:129</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:137</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:140</note>
       </notes>
       <segment>
         <source>State</source>
@@ -42980,7 +42884,7 @@
     </unit>
     <unit id="backups.runs.caption">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:73</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:76</note>
       </notes>
       <segment>
         <source>Backup runs, newest first</source>
@@ -42988,7 +42892,7 @@
     </unit>
     <unit id="backups.active.blobs-label">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:74</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:77</note>
       </notes>
       <segment>
         <source>Blobs copied</source>
@@ -42996,7 +42900,7 @@
     </unit>
     <unit id="backups.stored.caption">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:75</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:78</note>
       </notes>
       <segment>
         <source>Complete backups found in the target</source>
@@ -43004,7 +42908,7 @@
     </unit>
     <unit id="backups.runs.empty-none">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:82</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:85</note>
       </notes>
       <segment>
         <source>There is no backup run yet.</source>
@@ -43012,7 +42916,7 @@
     </unit>
     <unit id="backups.runs.empty">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:83</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:86</note>
       </notes>
       <segment>
         <source>No backup run matches.</source>
@@ -43020,8 +42924,8 @@
     </unit>
     <unit id="backups.filter.any">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:85</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:89</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:88</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:92</note>
       </notes>
       <segment>
         <source>Any</source>
@@ -43029,7 +42933,7 @@
     </unit>
     <unit id="backups.copy-result">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:224</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:227</note>
       </notes>
       <segment>
         <source>Copy the result</source>
@@ -43037,7 +42941,7 @@
     </unit>
     <unit id="backups.details.label">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:231</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:234</note>
       </notes>
       <segment>
         <source>Details of the run of pod <ph id="0" equiv="pod" disp="run.pod"/></source>
@@ -46352,7 +46256,7 @@
         <note category="location">src/app/features/upstream/upstream-registry.html:270,272</note>
       </notes>
       <segment>
-        <source> The registry must serve the image aquasec/trivy-db. For a registry that names it otherwise, see <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/help/admin/vulnerability-sources&quot; fragment=&quot;container-images&quot;&gt;" dispEnd="&lt;/a&gt;">the image scanning&apos;s database setting</pc>. </source>
+        <source> The registry must serve the image aquasec/trivy-db. For a registry that names it otherwise, see <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;docHref(&apos;security/vulnerability-sources&apos;, &apos;container-images&apos;)&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;" dispEnd="&lt;/a&gt;">the image scanning&apos;s database setting</pc>. </source>
       </segment>
     </unit>
     <unit id="wellknown.hosts.hint">
@@ -46566,7 +46470,7 @@
     </unit>
     <unit id="clamav.setup.without">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:201</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:204</note>
       </notes>
       <segment>
         <source>Without freshclam</source>
@@ -46574,7 +46478,7 @@
     </unit>
     <unit id="clamav.cert.address">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:202</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:205</note>
       </notes>
       <segment>
         <source>Address of the endpoint for client certificates</source>
@@ -46582,7 +46486,7 @@
     </unit>
     <unit id="clamav.cert.address.copy">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:203</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:206</note>
       </notes>
       <segment>
         <source>Copy the address of the endpoint for client certificates</source>
@@ -46590,7 +46494,7 @@
     </unit>
     <unit id="clamav.setup.copy-script">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:204</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:207</note>
       </notes>
       <segment>
         <source>Copy the script</source>
@@ -46598,7 +46502,7 @@
     </unit>
     <unit id="clamav.setup.copy-certificate">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:205</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:208</note>
       </notes>
       <segment>
         <source>Copy the setup</source>
@@ -46606,7 +46510,7 @@
     </unit>
     <unit id="clamav.address">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:206</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:209</note>
       </notes>
       <segment>
         <source>Address of the endpoint</source>
@@ -46614,7 +46518,7 @@
     </unit>
     <unit id="clamav.address.copy">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:207</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:210</note>
       </notes>
       <segment>
         <source>Copy the address of the endpoint</source>
@@ -46622,7 +46526,7 @@
     </unit>
     <unit id="clamav.setup.copy">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:208</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:211</note>
       </notes>
       <segment>
         <source>Copy the line</source>
@@ -46630,7 +46534,7 @@
     </unit>
     <unit id="clamav.setup.authenticate">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:209</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:212</note>
       </notes>
       <segment>
         <source>Authenticate</source>
@@ -46638,7 +46542,7 @@
     </unit>
     <unit id="clamav.updater.repository">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:253</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:256</note>
       </notes>
       <segment>
         <source>No updater runs: this installation takes its definitions from <ph id="0" equiv="repository" disp="repo"/>.</source>
@@ -46646,7 +46550,7 @@
     </unit>
     <unit id="clamav.updater.off">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:255</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:258</note>
       </notes>
       <segment>
         <source>The malware scan is off, so the definitions are not updated.</source>
@@ -46654,7 +46558,7 @@
     </unit>
     <unit id="clamav.updater.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:256</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:259</note>
       </notes>
       <segment>
         <source>No updater reports: the definitions are not updated.</source>
@@ -46662,7 +46566,7 @@
     </unit>
     <unit id="wellknown.account.remove.helm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:295</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:298</note>
       </notes>
       <segment>
         <source>Set in secrets.upstreamAccounts of the Helm configuration: change or remove it there.</source>
@@ -46670,7 +46574,7 @@
     </unit>
     <unit id="wellknown.address.held">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:524</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:527</note>
       </notes>
       <segment>
         <source>The account of this registry comes from the Helm configuration, so an address that sends it to other hosts is changed there too.</source>
@@ -46678,7 +46582,7 @@
     </unit>
     <unit id="wellknown.address.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:537</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:540</note>
       </notes>
       <segment>
         <source>Address saved.</source>
@@ -46686,8 +46590,8 @@
     </unit>
     <unit id="wellknown.address.reset-done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:553</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:571</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:556</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:574</note>
       </notes>
       <segment>
         <source>The address is Quader&apos;s again.</source>
@@ -46695,7 +46599,7 @@
     </unit>
     <unit id="wellknown.reset.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:564</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:567</note>
       </notes>
       <segment>
         <source>Reset the address and remove the account?</source>
@@ -46703,7 +46607,7 @@
     </unit>
     <unit id="wellknown.reset.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:565</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:568</note>
       </notes>
       <segment>
         <source>The account goes to <ph id="0" equiv="hosts" disp="hosts"/> only, and Quader&apos;s address uses other hosts. The reset removes it; enter it again afterwards if Quader&apos;s address needs one.</source>
@@ -46711,7 +46615,7 @@
     </unit>
     <unit id="wellknown.reset.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:566</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:569</note>
       </notes>
       <segment>
         <source>Reset and remove the account</source>
@@ -46719,7 +46623,7 @@
     </unit>
     <unit id="wellknown.account.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:622</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:625</note>
       </notes>
       <segment>
         <source>Account saved.</source>
@@ -46727,7 +46631,7 @@
     </unit>
     <unit id="wellknown.account.removed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:637</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:640</note>
       </notes>
       <segment>
         <source>Account removed.</source>
@@ -46735,7 +46639,7 @@
     </unit>
     <unit id="wellknown.listed.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:685</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:688</note>
       </notes>
       <segment>
         <source>No virtual repository lists it.</source>
@@ -46743,7 +46647,7 @@
     </unit>
     <unit id="wellknown.listed.one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:686</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:689</note>
       </notes>
       <segment>
         <source>1 virtual repository lists it.</source>
@@ -46751,7 +46655,7 @@
     </unit>
     <unit id="wellknown.listed.many-one-project">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:688</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:691</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in 1 project list it.</source>
@@ -46759,7 +46663,7 @@
     </unit>
     <unit id="wellknown.listed.many">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:689</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:692</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in <ph id="1" equiv="projects" disp="projects"/> projects list it.</source>
@@ -46767,7 +46671,7 @@
     </unit>
     <unit id="wellknown.listed.other">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:695</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:698</note>
       </notes>
       <segment>
         <source>And 1 more virtual repository.</source>
@@ -46775,7 +46679,7 @@
     </unit>
     <unit id="wellknown.listed.others">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:696</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:699</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="n"/> more virtual repositories.</source>
@@ -49644,7 +49548,7 @@
     <unit id="malware.tripped-in">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:152</note>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:46</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:47</note>
         <note category="location">src/app/shared/malware/malware-mark.ts:366</note>
         <note category="location">src/app/shared/malware/malware-status.ts:79</note>
       </notes>
@@ -49809,7 +49713,7 @@
     </unit>
     <unit id="malware.release.false-alarm-link">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:55,59</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:56,60</note>
       </notes>
       <segment>
         <source>What content that could not be checked means</source>
@@ -49817,7 +49721,7 @@
     </unit>
     <unit id="malware.release.unchecked-warning">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:62,65</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:63,66</note>
       </notes>
       <segment>
         <source>Nothing has checked these bytes. A release serves them whatever they hold.</source>
@@ -49825,7 +49729,7 @@
     </unit>
     <unit id="malware.release.serves">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:65,66</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:66,67</note>
       </notes>
       <segment>
         <source>Releasing serves these bytes from every repository that holds them.</source>
@@ -49833,7 +49737,7 @@
     </unit>
     <unit id="malware.release.more-repositories">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:72,74</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:73,75</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {and 1 more repository} other {and <ph id="0" equiv="INTERPOLATION"/> more repositories}}</source>
@@ -49841,7 +49745,7 @@
     </unit>
     <unit id="malware.release.reason">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:78,79</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:79,80</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -49849,7 +49753,7 @@
     </unit>
     <unit id="malware.release.cancel">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:86,87</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:87,88</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -49857,7 +49761,7 @@
     </unit>
     <unit id="malware.release.submit">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:87,90</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:88,91</note>
       </notes>
       <segment>
         <source>Release</source>
@@ -49865,7 +49769,7 @@
     </unit>
     <unit id="malware.release.reason-hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:117</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:120</note>
       </notes>
       <segment>
         <source>Why these bytes may be downloaded, for example a signature that ClamAV withdrew. At most 1,000 characters; kept with the release.</source>
@@ -49873,7 +49777,7 @@
     </unit>
     <unit id="malware.release.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:118</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:121</note>
       </notes>
       <segment>
         <source>Release <ph id="0" equiv="file" disp="findName(this.find)"/>?</source>
@@ -49881,7 +49785,7 @@
     </unit>
     <unit id="malware.release.reason-required">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:130</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:133</note>
       </notes>
       <segment>
         <source>A release needs a reason.</source>
@@ -49889,7 +49793,7 @@
     </unit>
     <unit id="malware.release.reason-long">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:131</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:134</note>
       </notes>
       <segment>
         <source>The reason is longer than 1,000 characters.</source>
@@ -56505,7 +56409,7 @@
     </unit>
     <unit id="upstream-downloads.title">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:58</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:61</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -56513,7 +56417,7 @@
     </unit>
     <unit id="upstream-downloads.close">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:59</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:62</note>
       </notes>
       <segment>
         <source>Close downloads</source>
@@ -56521,7 +56425,7 @@
     </unit>
     <unit id="upstream-downloads.waiting">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:81</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:84</note>
       </notes>
       <segment>
         <source>Waiting for an upstream</source>
@@ -56529,7 +56433,7 @@
     </unit>
     <unit id="upstream-downloads.running">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:104</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:107</note>
       </notes>
       <segment>
         <source>Running</source>
@@ -56537,7 +56441,7 @@
     </unit>
     <unit id="upstream-downloads.finished">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:107</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:110</note>
       </notes>
       <segment>
         <source>Finished</source>
@@ -56545,7 +56449,7 @@
     </unit>
     <unit id="upstream-downloads.section-filtered">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:152</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:155</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="section" disp="word"/> (<ph id="1" equiv="shown" disp="shown"/> of <ph id="2" equiv="total" disp="total"/>)</source>
@@ -56553,7 +56457,7 @@
     </unit>
     <unit id="upstream-downloads.progress">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:202</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:205</note>
       </notes>
       <segment>
         <source>Progress of <ph id="0" equiv="subject" disp="subject"/></source>
@@ -56561,7 +56465,7 @@
     </unit>
     <unit id="upstream-downloads.more">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:206</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:209</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="n"/> more running</source>
@@ -56569,7 +56473,7 @@
     </unit>
     <unit id="upstream-downloads.hidden">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:210</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:213</note>
       </notes>
       <segment>
         <source>Hidden on this device: <ph id="0" equiv="count" disp="n"/>.</source>
@@ -58357,7 +58261,7 @@
     </unit>
     <unit id="pkg.role.readme.bare">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:73</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:74</note>
       </notes>
       <segment>
         <source>Quader has not read what the upstream says of this role yet. Its owner and name, its description and its README come with the role&apos;s next lookup, the first request of ansible-galaxy role install or role info.</source>
@@ -58365,7 +58269,7 @@
     </unit>
     <unit id="pkg.role.readme.queued">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:77</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:78</note>
       </notes>
       <segment>
         <source>Quader is fetching the README of this role from the upstream. It appears here when it arrives.</source>
@@ -58373,7 +58277,7 @@
     </unit>
     <unit id="pkg.role.readme.absent">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:79</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:80</note>
       </notes>
       <segment>
         <source>The upstream has no README for this role.</source>
@@ -58381,7 +58285,7 @@
     </unit>
     <unit id="pkg.role.readme.too-large">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:83</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:84</note>
       </notes>
       <segment>
         <source>The upstream&apos;s README of this role is larger than Quader keeps (512 KiB).</source>
@@ -58389,7 +58293,7 @@
     </unit>
     <unit id="pkg.role.readme.invalid">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:85</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:86</note>
       </notes>
       <segment>
         <source>The upstream answered something Quader cannot read as the README of this role.</source>
@@ -58397,7 +58301,7 @@
     </unit>
     <unit id="pkg.role.readme.failed">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:87</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:88</note>
       </notes>
       <segment>
         <source>Quader could not fetch the README of this role from the upstream. It asks again when a client installs the role.</source>
@@ -58405,7 +58309,7 @@
     </unit>
     <unit id="pkg.role.readme.none">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:90</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:91</note>
       </notes>
       <segment>
         <source>Quader has no README of this role yet: it fetches it from the upstream when a client installs the role, unless the repository fetches no documentation.</source>
@@ -58413,7 +58317,7 @@
     </unit>
     <unit id="pkg.role.publish">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:108,110</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:109,111</note>
       </notes>
       <segment>
         <source>Roles come to Quader from a Galaxy. To publish a role of your own, put it into the roles directory of a collection and publish the collection.</source>
@@ -58421,7 +58325,7 @@
     </unit>
     <unit id="pkg.role.publish-how">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:111,114</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:112,115</note>
       </notes>
       <segment>
         <source>How to publish a role</source>
@@ -58429,7 +58333,7 @@
     </unit>
     <unit id="pkg.role.heading">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:150,151</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:153,154</note>
       </notes>
       <segment>
         <source>Role</source>
@@ -58437,7 +58341,7 @@
     </unit>
     <unit id="pkg.role.owner">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:153,154</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:156,157</note>
       </notes>
       <segment>
         <source>Owner</source>
@@ -58445,7 +58349,7 @@
     </unit>
     <unit id="pkg.role.name">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:155,156</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:158,159</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -58453,7 +58357,7 @@
     </unit>
     <unit id="pkg.role.upstream-downloads">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:157,159</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:160,162</note>
       </notes>
       <segment>
         <source>Downloads at the upstream</source>
@@ -58461,7 +58365,7 @@
     </unit>
     <unit id="pkg.role.not-named">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:162,164</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:165,167</note>
       </notes>
       <segment>
         <source>Not named by the upstream</source>
@@ -58469,7 +58373,7 @@
     </unit>
     <unit id="pkg.role.branch">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:167,168</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:170,171</note>
       </notes>
       <segment>
         <source>Branch</source>
@@ -58477,7 +58381,7 @@
     </unit>
     <unit id="pkg.role.dependencies">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:171,172</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:174,175</note>
       </notes>
       <segment>
         <source>Dependencies</source>
@@ -58485,7 +58389,7 @@
     </unit>
     <unit id="pkg.role.rules-name">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:174,176</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:177,179</note>
       </notes>
       <segment>
         <source>Name in rules and permissions</source>
@@ -58493,7 +58397,7 @@
     </unit>
     <unit id="pkg.role.upstream-link">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:178,180</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:181,183</note>
       </notes>
       <segment>
         <source>Delivery in the tab Upstream</source>
@@ -58501,7 +58405,7 @@
     </unit>
     <unit id="pkg.role.rules-note">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:181,184</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:184,187</note>
       </notes>
       <segment>
         <source>Delivery rules, include and exclude patterns and permissions name a role by the Galaxy&apos;s number, not by its owner and name.</source>
@@ -60224,7 +60128,7 @@
     </unit>
     <unit id="pkg.readme.truncated">
       <notes>
-        <note category="location">src/app/views/packages/package-readme.ts:71,74</note>
+        <note category="location">src/app/views/packages/package-readme.ts:68,71</note>
       </notes>
       <segment>
         <source> This README is shortened because it is larger than the display limit. </source>
@@ -60232,7 +60136,7 @@
     </unit>
     <unit id="pkg.readme.image-blocked">
       <notes>
-        <note category="location">src/app/views/packages/package-readme.ts:76,78</note>
+        <note category="location">src/app/views/packages/package-readme.ts:73,75</note>
       </notes>
       <segment>
         <source> One external image is shown as a link. </source>
@@ -60240,7 +60144,7 @@
     </unit>
     <unit id="pkg.readme.images-blocked">
       <notes>
-        <note category="location">src/app/views/packages/package-readme.ts:80,82</note>
+        <note category="location">src/app/views/packages/package-readme.ts:77,79</note>
       </notes>
       <segment>
         <source> <ph id="0" equiv="INTERPOLATION" disp="{{ r.externalImagesBlocked }}"/> external images are shown as links. </source>
@@ -60248,7 +60152,7 @@
     </unit>
     <unit id="pkg.readme.external-image-alt">
       <notes>
-        <note category="location">src/app/views/packages/package-readme.ts:139</note>
+        <note category="location">src/app/views/packages/package-readme.ts:130</note>
       </notes>
       <segment>
         <source>External image: <ph id="0" equiv="alt" disp="alt"/></source>
@@ -60256,7 +60160,7 @@
     </unit>
     <unit id="pkg.readme.external-image">
       <notes>
-        <note category="location">src/app/views/packages/package-readme.ts:140</note>
+        <note category="location">src/app/views/packages/package-readme.ts:131</note>
       </notes>
       <segment>
         <source>External image</source>
@@ -60332,14 +60236,6 @@
       </notes>
       <segment>
         <source>License file</source>
-      </segment>
-    </unit>
-    <unit id="pkg.meta.new-tab">
-      <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:142,144</note>
-      </notes>
-      <segment>
-        <source>(opens in a new tab)</source>
       </segment>
     </unit>
     <unit id="pkg.unlisted">

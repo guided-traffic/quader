@@ -136,6 +136,10 @@
     @if (e.deprecated) {
       <quader-deprecation-mark aria-hidden="true" [deprecation]="true" />
     }
+    @if (e.href) {
+      <!-- A place outside the application opens in a tab of its own (Q-UI-1672). -->
+      <span class="material-icons search-option-new-tab" aria-hidden="true">open_in_new</span>
+    }
     @if (e.area === 'admin') {
       <ng-container *ngTemplateOutlet="adminMark" />
     }

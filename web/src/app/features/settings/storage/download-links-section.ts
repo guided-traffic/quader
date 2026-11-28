@@ -1,6 +1,6 @@
 import { personName } from '../../../shared/person-name';
 import { Component, LOCALE_ID, computed, inject, output, resource, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import {
   DownloadLinkConnection,
   DownloadLinkReason,
@@ -27,6 +27,7 @@ import { Help } from '../../../shared/ui/help';
 import { TimeAgo } from '../../../shared/ui/time-ago';
 import { Busy } from '../../../shared/ui/busy';
 import { Loading } from '../../../shared/ui/loading';
+import { docHref } from '../../../core/help-topics';
 
 /** One MiB, the unit of the minimum size on the screen (Q-UI-951). */
 const MIB = 1048576;
@@ -112,7 +113,7 @@ interface TestOutcome {
  */
 @Component({
   selector: 'quader-storage-download-links',
-  imports: [Loading, Busy, AddressField, Checkbox, Disclosure, ErrorNotice, Help, RouterLink, TimeAgo],
+  imports: [Loading, Busy, AddressField, Checkbox, Disclosure, ErrorNotice, Help, TimeAgo],
   templateUrl: './download-links-section.html',
   styleUrl: '../../../shared/access/access.scss',
   styles: `
@@ -158,6 +159,8 @@ interface TestOutcome {
   `,
 })
 export class DownloadLinksSection {
+  /** The documentation's address of a page and a heading, typed (R-UI-050); a link opens it in a tab of its own. */
+  protected readonly docHref = docHref;
   private readonly api = inject(DownloadLinksApi);
   private readonly repositories = inject(RepositoriesApi);
   private readonly notifier = inject(Notifier);

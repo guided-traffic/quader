@@ -373,23 +373,25 @@ describe('App shell', () => {
     other.remove();
   });
 
-  it('R-UI-050 the Documentation link opens the manual page of the current screen, or the overview', async () => {
+  it('R-UI-050 the Documentation link opens the documentation page of the current screen, or its start, in a tab of its own', async () => {
     const { fixture, root } = await render('/admin/endpoints');
-    const help = () => [...root.querySelectorAll<HTMLAnchorElement>('header a')].find((a) => a.textContent?.trim().endsWith('Documentation'));
-    expect(help()?.getAttribute('href')).toBe('/help/admin/endpoints');
+    const help = () => root.querySelector<HTMLAnchorElement>('header a.docs-link');
+    expect(help()?.getAttribute('href')).toBe('/docs/operate/endpoints');
+    expect(help()?.getAttribute('target')).toBe('_blank');
+    expect(help()?.getAttribute('rel')).toBe('noopener');
     await TestBed.inject(Router).navigateByUrl('/projects/web/repositories/generic-local/files/releases');
     await fixture.whenStable();
-    expect(help()?.getAttribute('href')).toBe('/help/user/files');
+    expect(help()?.getAttribute('href')).toBe('/docs/formats/files');
     await TestBed.inject(Router).navigateByUrl('/admin/system/jobs');
     await fixture.whenStable();
-    expect(help()?.getAttribute('href')).toBe('/help/admin/operations');
+    expect(help()?.getAttribute('href')).toBe('/docs/operate/operations');
     await TestBed.inject(Router).navigateByUrl('/admin/system/backups');
     await fixture.whenStable();
-    expect(help()?.getAttribute('href')).toBe('/help/admin/backup-and-restore');
-    // A screen without a manual page of its own (here the not-found screen) opens the overview.
+    expect(help()?.getAttribute('href')).toBe('/docs/operate/backup-and-restore');
+    // A screen without a documentation page of its own (here the not-found screen) opens the documentation's start.
     await TestBed.inject(Router).navigateByUrl('/no/such/page');
     await fixture.whenStable();
-    expect(help()?.getAttribute('href')).toBe('/help');
+    expect(help()?.getAttribute('href')).toBe('/docs/');
   });
 
   it('R-API-021 the theme button offers the three choices, marks the current one and applies a choice', async () => {

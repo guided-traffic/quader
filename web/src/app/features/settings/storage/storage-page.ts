@@ -1,5 +1,5 @@
 import { Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { newIdempotencyKey } from '../../../api/client';
 import { DownloadLinkSettings } from '../../../api/download-links-api';
 import { JobsApi, jobActive } from '../../../api/jobs-api';
@@ -27,6 +27,7 @@ import { ProblemsSection } from './problems-section';
 import { periodLong, periodWord } from './storage-history';
 import { shownConnections } from './storage-model';
 import { StorageSummary } from './storage-summary';
+import { docHref } from '../../../core/help-topics';
 
 /** The tasks a holder of `settings:write` runs from the page (B.11): the count of the figures, the reconciliation and the scrub. */
 export type StorageTask = 'storage-summary' | 'storage-reconcile' | 'scrub';
@@ -69,7 +70,6 @@ export function periodOf(value: string | undefined): StoragePeriod {
     Needs,
     PageHeader,
     ProblemsSection,
-    RouterLink,
     StorageSummary,
     TimePipe,
     Tooltip,
@@ -78,6 +78,8 @@ export function periodOf(value: string | undefined): StoragePeriod {
   styleUrl: './storage-page.scss',
 })
 export class StoragePage {
+  /** The documentation's address of a page and a heading, typed (R-UI-050); a link opens it in a tab of its own. */
+  protected readonly docHref = docHref;
   private readonly api = inject(StorageApi);
   private readonly encryptionApi = inject(EncryptionApi);
   private readonly jobs = inject(JobsApi);

@@ -271,6 +271,7 @@ Built names are the ones the code produces. *Planned* marks a name the spec fixe
 | `/api/v1/system/backups`, `/api/v1/system/backups/summary`, `/api/v1/system/backups/{runId}` | GET | yes (M5; [backups_api.go](internal/api/v1/backups_api.go)): the runs of the backup job from `backup_run`, the status of the job, one run; no path starts, deletes, verifies or restores a backup |
 | `/api/v1/avatars/{digest}` | GET | yes (R-API-055): the avatar image of a user, `{digest}` the 64 lower-case hex characters of the SHA-256 of the stored PNG; the `avatarUrl` of a user record is this path |
 | `/ui/{locale}/…` | GET, HEAD | yes, locales `en` and `de` ([webui](internal/webui/webui.go)) |
+| `/docs/`, `/docs/<section>/`, `/docs/<section>/<page>`, `/docs/_/<file>` | GET, HEAD | yes: the documentation site of the running version, English; a page for a signed-in caller, or an anonymous one while some repository is `public`, else the sign-in page `401`; the files below `/docs/_/` for everyone ([docserver](internal/docserver/docserver.go), [manual.md](docs/developer/manual.md)) |
 | `/ui/{locale}/vulnerabilities`, `…/vulnerabilities/findings/{id}`, `…/vulnerabilities/advisories/{ecosystem}/{id}`, `…/vulnerabilities/sources` | GET, HEAD | yes (M4b): the report, a finding, an advisory and the advisory sources ([vulnerabilities.routes.ts](web/src/app/features/vulnerabilities/vulnerabilities.routes.ts)) |
 | `/ui/{locale}/admin/system/backups` | GET, HEAD | yes (M5): the Backups screen, `settings:read` ([system.routes.ts](web/src/app/features/system/system.routes.ts)) |
 
@@ -3164,13 +3165,6 @@ The operations of GitLab CI federation ([docs/developer/ci-oidc.md](docs/develop
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners` | `addPackageOwner` | authenticated; an owner (through a token that does not inherit, only where its scope lists `manage` on the name), `manage` or `content:bypass` in the handler · recent sign-in |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners/{owner}` | `removePackageOwner` | authenticated; as adding, `release=true` needs `manage` · recent sign-in |
 | `GET /api/v1/package-owners` | `listOwnedPackages` | authenticated; `policies:read`, or the caller's own identity or group |
-
-**manual**
-
-| Method and path | Operation | Permission |
-|---|---|---|
-| `GET /api/v1/manual` | `getManualContents` | public; anonymous only while some repository's artifacts are `public` (`publicContent`). The manual the binary embeds ([docs/manual](docs/manual/README.md)) |
-| `GET /api/v1/manual/{section}/{page}` | `getManualPage` | public; as above |
 
 **bastions**
 

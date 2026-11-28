@@ -74,11 +74,11 @@ describe('The CI issuer list (R-UI-035)', () => {
       .map((i) => i.route);
     expect(identity).toContain('/admin/ci');
     TestBed.inject(SessionStore);
-    expect(helpFor('/admin/ci')).toEqual(['/help', 'admin', 'gitlab-ci']);
-    expect(helpFor('/admin/ci/gitlab-com/mappings/x')).toEqual(['/help', 'admin', 'gitlab-ci']);
-    expect(helpFor('/projects/web/ci')).toEqual(['/help', 'admin', 'gitlab-ci']);
-    expect(helpFor('/projects/web/ci/mappings/new?issuer=a')).toEqual(['/help', 'admin', 'gitlab-ci']);
-    expect(helpFor('/projects/web/settings')).toEqual(['/help', 'admin', 'projects']);
+    expect(helpFor('/admin/ci')).toBe('/docs/administer/gitlab-ci');
+    expect(helpFor('/admin/ci/gitlab-com/mappings/x')).toBe('/docs/administer/gitlab-ci');
+    expect(helpFor('/projects/web/ci')).toBe('/docs/administer/gitlab-ci');
+    expect(helpFor('/projects/web/ci/mappings/new?issuer=a')).toBe('/docs/administer/gitlab-ci');
+    expect(helpFor('/projects/web/settings')).toBe('/docs/administer/projects');
   });
 });
 

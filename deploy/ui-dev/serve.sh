@@ -31,6 +31,13 @@ deploy/ui-dev/config.sh "$state"
 bin="$state/bin/quader"
 idp="$state/bin/devidp"
 mkdir -p "$state/bin"
+# The documentation site's styles and script (R-API-054) into internal/manual/dist, which the binary embeds and git ignores: the
+# dev server proxies /docs/ to this backend, and without them its pages are unstyled. Under a second; skipped without web/node_modules.
+if [ -d web/node_modules ]; then
+  (cd web && node scripts/build-embed.mjs docs >/dev/null)
+else
+  echo "serve: web/node_modules is missing (make web-ci); the documentation site is served without its styles" >&2
+fi
 CGO_ENABLED=0 go build -trimpath -o "$bin" ./cmd/quader
 CGO_ENABLED=0 go build -trimpath -o "$idp" ./test/devidp/cmd/devidp
 

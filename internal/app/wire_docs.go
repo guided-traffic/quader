@@ -1,0 +1,84 @@
+package app
+
+import (
+	"context"
+	"net/http"
+	"sync"
+	"time"
+
+	docsmanual "github.com/guided-traffic/quader/docs/manual"
+	v1 "github.com/guided-traffic/quader/internal/api/v1"
+	"github.com/guided-traffic/quader/internal/buildinfo"
+	"github.com/guided-traffic/quader/internal/docserver"
+	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/manual"
+	"github.com/guided-traffic/quader/internal/manual/dist"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// docsThemeTimeout bounds what reading the caller's stored theme may cost a page of the documentation: a slow database turns
+// into the browser's colour scheme, never into a slow page.
+const docsThemeTimeout = 2 * time.Second
+
+// docsHandler is the documentation site under /docs/ (R-API-054, Q-UI-1669, ADR-318), shared by every endpoint that serves the
+// family ui. The site is the binary's own text; the test of internal/manual loads the same files, so a site that fails here
+// never passed CI. It is rendered when the first request needs it, not before the replica is ready: rendering the pages is the
+// largest single cost of a start-up otherwise (Q-OPS-157).
+func (a *App) docsHandler() (http.Handler, error) {
+	log := a.log.With("component", "docs")
+	assets := dist.FS()
+	load := sync.OnceValues(func() (*manual.Site, error) {
+		m, err := manual.Load(docsmanual.Files, docserver.MountPath)
+		if err != nil {
+			return nil, err
+		}
+		found, err := manual.FindAssets(assets)
+		if err != nil {
+			return nil, err
+		}
+		return manual.NewSite(m, found)
+	})
+	return docserver.New(docserver.Options{
+		Load:   load,
+		Assets: assets,
+		// The gate of the management API's public reads (Q-UI-1676, R-AUTH-037) and of GET /api/v1/system/version.
+		PublicContent: a.publicContent,
+		Version:       buildinfo.Get().Version,
+		PublicVersion: a.cfg.System.PublicVersion,
+		Theme:         a.docsTheme(),
+		Shared:        a.uiShared(),
+		OnSharedError: func(path string, err error) {
+			log.Warn("a hashed file of the documentation of another release could not be read from the shared asset store; "+
+				"the request is answered 503", "file", path, "error", err)
+		},
+		OnLoadError: func(err error) {
+			log.Error("the documentation could not be rendered; its pages answer 503", "error", err)
+		},
+	})
+}
+
+// docsTheme reads the theme stored in the preferences of the signed-in user (R-API-021); nil on a replica without a database.
+func (a *App) docsTheme() func(*http.Request) string {
+	db := a.database()
+	if db == nil {
+		return nil
+	}
+	return func(r *http.Request) string {
+		p := httpserver.PrincipalFrom(r.Context())
+		if p.Anonymous || (p.Kind != httpserver.KindUser && p.Kind != httpserver.KindBreakGlass) {
+			return ""
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), docsThemeTimeout)
+		defer cancel()
+		var theme string
+		err := db.Read(ctx, func(tx q.DBTX) error {
+			var err error
+			theme, err = v1.PreferredTheme(ctx, tx, p.ID)
+			return err
+		})
+		if err != nil {
+			return ""
+		}
+		return theme
+	}
+}

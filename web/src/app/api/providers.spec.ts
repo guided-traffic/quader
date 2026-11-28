@@ -21,7 +21,6 @@ import { HttpJobsApi, JobsApi } from './jobs-api';
 import { HttpLimitsApi, LimitsApi } from './limits-api';
 import { HttpLoginApi, LoginApi } from './login-api';
 import { HttpMalwareApi, MalwareApi } from './malware-api';
-import { HttpManualApi, ManualApi } from './manual-api';
 import { HttpNuGetApi, NuGetApi } from './nuget-api';
 import { HttpPackagesApi, PackagesApi } from './packages-api';
 import { DraftPolicyExplainer, PolicyExplainer } from './policy-explainer';
@@ -67,7 +66,6 @@ const BOUND: readonly (readonly [Service, Service])[] = [
   [LimitsApi, HttpLimitsApi],
   [LoginApi, HttpLoginApi],
   [MalwareApi, HttpMalwareApi],
-  [ManualApi, HttpManualApi],
   [NuGetApi, HttpNuGetApi],
   [PackagesApi, HttpPackagesApi],
   [PolicyApi, HttpPolicyApi],

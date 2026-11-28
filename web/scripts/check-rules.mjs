@@ -3,7 +3,6 @@
 //  - R-UI-001: no bypassSecurityTrust or addSvgIcon in src.
 //  - R-ARCH-007: no string literal that starts with /files/ or /api/<format>/ in src, except the
 //    files client in src/app/api/ and generated code.
-//  - R-UI-050: every manual page that src/app/core/help-topics.ts names is a file of docs/manual/.
 //  - Q-UI-335: every number field of a template names its width (field-width-rule.mjs).
 //  - R-UI-126, R-UI-158: no link to the removed routes /setup, /browse and /admin/security (removed-routes-rule.mjs).
 //  - Q-UI-552: no bare <details> in a template: every fold is <quader-disclosure>, with the app's one chevron.
@@ -105,15 +104,6 @@ for (const rule of rules) {
       });
   }
 }
-// The "?" of a screen opens its manual page; a page that does not exist would open a 404.
-const topics = readFileSync(join(root, 'src/app/core/help-topics.ts'), 'utf8');
-for (const [, section, page] of topics.matchAll(/section: '([a-z]+)', page: '([a-z0-9-]+)'/g)) {
-  if (!existsSync(join(root, '..', 'docs', 'manual', section, `${page}.md`))) {
-    failed = true;
-    console.error(`R-UI-050: src/app/core/help-topics.ts names docs/manual/${section}/${page}.md, which does not exist`);
-  }
-}
-
 // A number field is as wide as its number, never the column (Q-UI-335).
 for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('.spec.ts'))) {
   for (const { line, tag } of numberFieldsWithoutWidth(readFileSync(file, 'utf8'))) {

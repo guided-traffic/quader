@@ -150,7 +150,7 @@
     }
 
     <p class="dl-foot">
-      <a routerLink="/help/admin/operations" fragment="downloads-from-upstreams" (click)="close()" i18n="@@upstream-downloads.about"
+      <a [href]="docHref('operate/operations', 'downloads-from-upstreams')" target="_blank" rel="noopener" (click)="close()" i18n="@@upstream-downloads.about"
         >About this list</a
       >
     </p>

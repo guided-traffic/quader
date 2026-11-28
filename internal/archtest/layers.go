@@ -277,6 +277,8 @@ func layerTable() []layerRule {
 		{"internal/httpserver", layerEdge},
 		{"internal/api", layerEdge},
 		{"internal/webui", layerEdge},
+		// The documentation site under /docs/ (R-API-054): the handler around the renderer of internal/manual.
+		{"internal/docserver", layerEdge},
 		{"internal/formats", layerEdge},
 		{"internal/formathost", layerEdge},
 		// The HTTP side of the download limits: the caller of a request, the counting and pacing writer, the request log.

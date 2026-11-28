@@ -90,7 +90,7 @@
                 </div>
               } @else {
                 <p class="hint links" data-testid="cert-none">
-                  <a routerLink="/help/admin/endpoints" fragment="client-certificates-for-clamav-installations" i18n="@@clamav.cert.manual">How an endpoint admits client certificates</a>
+                  <a [href]="docHref('operate/endpoints', 'client-certificates-for-clamav-installations')" target="_blank" rel="noopener" i18n="@@clamav.cert.manual">How an endpoint admits client certificates</a>
                 </p>
               }
               @if (canWrite()) {
@@ -268,7 +268,7 @@
             @if (imageScanning()) {
               <p class="hint scanner-link" i18n="@@wellknown.scanner.hint">
                 The registry must serve the image aquasec/trivy-db. For a registry that names it otherwise, see
-                <a routerLink="/help/admin/vulnerability-sources" fragment="container-images">the image scanning's database setting</a>.
+                <a [href]="docHref('security/vulnerability-sources', 'container-images')" target="_blank" rel="noopener">the image scanning's database setting</a>.
               </p>
             }
 

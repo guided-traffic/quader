@@ -20,6 +20,7 @@ import { TimeAgo } from '../ui/time-ago';
 import { finishedFigures, originText, outcomeBadge, runningFigures, subjectOf, subjectTitle } from './download-words';
 import { limitQueueText } from './limit-words';
 import { Loading } from '../ui/loading';
+import { docHref } from '../../core/help-topics';
 
 /** Where this device keeps the newest end of the finished downloads **Hide all** hid (R-UI-212). */
 export const HIDDEN_BEFORE_KEY = 'quader.upstream-downloads.hidden-before';
@@ -42,6 +43,8 @@ const DEFAULT_POLL_SECONDS = 2;
   styleUrl: './upstream-downloads-panel.scss',
 })
 export class UpstreamDownloadsPanel {
+  /** The documentation's address of a page and a heading, typed (R-UI-050); a link opens it in a tab of its own. */
+  protected readonly docHref = docHref;
   private readonly api = inject(UpstreamDownloadsApi);
   private readonly storage = inject(BrowserStorage);
   private readonly page = inject(PageVisibility);

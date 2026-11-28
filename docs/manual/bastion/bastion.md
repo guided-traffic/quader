@@ -426,7 +426,7 @@ The catalogue is kept compressed in a share of `config.bastion.cache.max_bytes`:
 
 ### How old the pages are
 
-Each page ends with **As of** and how long ago the replica last completed a round with the main installation (hold the pointer on it for the date and time). The pages are served whatever the age: when a replica cannot reach the main installation, it serves its last copy, and once the copy is older than `config.bastion.gui.stale_after` (default `1h`) a band above every page says "This information is from <date and time>. Newer information is not available right now." Nothing on a page names the main installation. Each replica has its own age, so two pages of one visit can differ.
+Each page ends with **As of** and how long ago the replica last completed a round with the main installation (hold the pointer on it for the date and time). The pages are served whatever the age: when a replica cannot reach the main installation, it serves its last copy, and once the copy is older than `config.bastion.gui.stale_after` (default `1h`) a band above every page says "This information is from \<date and time\>. Newer information is not available right now." Nothing on a page names the main installation. Each replica has its own age, so two pages of one visit can differ.
 
 A change you make while the Bastion cannot reach the main installation, a repository made private included, stays on the pages until the connection returns; the first round after that takes it off. Downloads are still decided by the main installation and end with the grace period of the package API. `QuaderBastionCatalogueStale` fires when a replica's copy is older than `stale_after`.
 

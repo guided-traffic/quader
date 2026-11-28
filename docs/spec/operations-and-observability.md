@@ -6512,7 +6512,7 @@ with a CPU limit pays the same on every start and every rollout before it can an
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Render the manual on the first request that needs it; parse the document once (chosen) | `v1.Options.LoadManual`, a `sync.OnceValues` shared by the endpoints; `App.apiDocument` | A replica is ready after the work it needs to serve; a manual that cannot be loaded answers the manual operations with 503 and an error log (the test of `internal/manual` loads the same files, so a broken manual never reaches a build) | The first manual request pays the render once (the UI loads the contents on opening the help) |
+| (a) Render the manual on the first request that needs it; parse the document once (chosen) | A `sync.OnceValues` shared by the endpoints (since R-API-054's site: the docs handler's `Load`); `App.apiDocument` | A replica is ready after the work it needs to serve; a site that cannot be rendered answers its pages with 503 and an error log (the test of `internal/manual` loads the same files, so a broken site never reaches a build) | The first page of the documentation pays the render once |
 | (b) Render in the background after the start | A goroutine | Start-up is short, the first request is warm | CPU competes with the first requests on a limited pod; a failure is found late as well |
 | (c) Raise the timeout of the test | 10 s to 30 s | None | Hides the cost, which a CPU-limited pod pays too |
 
@@ -6524,7 +6524,7 @@ revisit this if the first manual request showed up in latency reports, then with
 
 **Applied in the spec:** this decision (step 9 of R-ARCH-024 binds the listener without rendering the manual; the text of that step needs no change). Code: `startClient` and `apiDocument` in `internal/app/app.go` (once per process since
 [Q-ARCH-583](architecture.md#q-arch-583--a-process-parses-the-management-api-document-once-whatever-number-of-apps-it-runs), not once per `App`),
-`Server.manual` in `internal/api/v1/manual_api.go`. Test: `TestR_API_054_TheManualIsLoadedByTheFirstRequestThatNeedsIt`.
+`docsHandler` in [wire_docs.go](../../internal/app/wire_docs.go). Test: `TestR_API_054_TheSiteIsRenderedByTheFirstRequest` ([docserver_test.go](../../internal/docserver/docserver_test.go)).
 
 ### Q-OPS-158 · The mirror's metric families carry the repository and no package
 

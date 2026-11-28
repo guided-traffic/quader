@@ -4,7 +4,8 @@ Status: implemented on 2026-11-06 (R-HA-020, [Q-HA-120](../spec/ha-and-helm.md#q
 to [Q-HA-125](../spec/ha-and-helm.md#q-ha-125--the-rolling-upgrade-from-a-release-without-the-store-stays-strict)). Every replica
 that serves the UI (`api`, `web`, `all`) writes the hashed files of its embedded build to the blob store and names them
 in the table `ui_assets`; a replica asked for a hashed file its own build lacks reads it from there and serves it to the browser
-under `/ui/<locale>/`, to anyone, as it serves its own build.
+under `/ui/<locale>/`, to anyone, as it serves its own build. The documentation site's hashed files go to the same store under the
+directory `docs` and are served under `/docs/_/` ([documentation.md](documentation.md)).
 
 This page says what goes into the store, who can write it, what a request can read from it and what it costs, and how long a file
 stays. It describes [internal/webui/shared.go](../../internal/webui/shared.go) and [hashed.go](../../internal/webui/hashed.go),
@@ -14,7 +15,7 @@ stays. It describes [internal/webui/shared.go](../../internal/webui/shared.go) a
 
 - **Only the replica's own build.** The writer is the replica's start-up step `ui-assets` and its keeper's hourly renewal
   (`Keeper` in [keeper.go](../../internal/webui/shared/keeper.go)). They read the build embedded in the binary
-  (`webui.HashedFiles` over the embedded tree), nothing else. No route, no operation of the management API and no job writes the
+  (`webui.HashedFiles` over the embedded tree, `docserver.HashedFiles` over the embedded documentation build), nothing else. No route, no operation of the management API and no job writes the
   table; a request can only read it.
 - **Only hashed names.** A file is published only when its path below the locale matches the hashed pattern of R-UI-001
   (`webui.IsHashed`, [Q-UI-140](../spec/api-and-ui.md#q-ui-140--which-file-names-of-the-ui-build-are-hashed)): at most two plain
@@ -83,9 +84,10 @@ build's files that a replica checks before it serves them is not built.
 
 ### H-544 · A request for an unknown hashed name costs a database read, and `/ui/` has no request limit
 
-Stage: the shared lookup of [shared.go](../../internal/webui/shared.go) on every replica that serves the UI.
+Stage: the shared lookup of [shared.go](../../internal/webui/shared.go) on every replica that serves the UI, and its twin for the
+documentation's files below `/docs/_/` ([docserver.go](../../internal/docserver/docserver.go), which keeps no memory of misses).
 
-Live: the general rate limits of [api-edge.md](api-edge.md) cover `/api/` and `/files/`, not `/ui/`. Every request for a hashed
+Live: the general rate limits of [api-edge.md](api-edge.md) cover `/api/` and `/files/`, not `/ui/` or `/docs/`. Every request for a hashed
 name that the replica's build lacks and that it has not looked up in the last 10 s is one primary-key read of `ui_assets`
 (`GetUIAsset`); a name that exists is one object read the first time a replica is asked for it. Subject: the request pool of
 PostgreSQL and the object store, reached by an unauthenticated client that sends many distinct names. The remembered misses bound

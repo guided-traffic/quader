@@ -543,6 +543,9 @@ OCI conformance (external suite, `make oci-conformance` in shard c): 35 s in run
 | 23-search | 4 | 12.0 | platform | once |
 | **sum** | 45 | 326.5 | | Playwright wall 331.3 s of TestE1_11Journeys 333.0 s |
 
+*Since the documentation site (2026-11-28):* `10-help` is gone with the help area. It ran 24.2 s and 24.0 s of 374.7 s and 367.3 s of
+journeys in runs 46105020416 and 46163949176 (`results.json` of `e2e-playwright-access-long`) [V], which the access-long leg saves.
+
 The access-long leg's Playwright part is per journey [V]; the four format specs are 60.5 s of 326.5 s. The vuln leg's six journeys are 50.2 s [V, `e2e-vuln-playwright-vuln`]. Journeys of the ansible leg (`web/e2e/ansible-docs`, `TestAnsibleDocsJourney` 27.3 s in run 1) have no Playwright report in the artifacts [V: not uploaded in the list], so only the Go test time is known.
 
 ### 3.5 UI layout checks (378 screens, 4,590 shots; run 2 job 136144955185; `ui-layout-report` 14611337061)

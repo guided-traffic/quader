@@ -1,0 +1,212 @@
+package manual
+
+import (
+	"bytes"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/hex"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"net/http"
+)
+
+// The slots of a document that the server fills per request (R-API-054, Q-UI-1676): the version of the binary where the caller
+// may read it, and the theme stored in the caller's account. A document holds each exactly once.
+const (
+	// VersionSlot is replaced by the version label of the header, or by nothing.
+	VersionSlot = "<!--QUADER_DOCS_VERSION-->"
+	// ThemeSlot is the value of the root element's data-account-theme: "light", "dark" or empty.
+	ThemeSlot = "QUADER_DOCS_THEME"
+	// NonceSlot is the value of the meta element csp-nonce: the nonce of the response's CSP, which a style the page adds carries.
+	NonceSlot = "QUADER_CSP_NONCE"
+)
+
+// AssetDir is the directory below the base that holds the site's styles, script and fonts.
+const AssetDir = "_/"
+
+//go:embed layout.html
+var layoutSource string
+
+// Assets are the files of the site's styles and script (web/src/docs, copied by `npm run build:embed` into internal/manual/dist):
+// the paths of the stylesheet and the script below AssetDir, empty in a binary built without the web build, whose pages then
+// load neither.
+type Assets struct {
+	Stylesheet string
+	Script     string
+}
+
+// FindAssets finds the stylesheet `docs-<hash>.css` and the script `main-<hash>.js` at the top of the build.
+func FindAssets(build fs.FS) (Assets, error) {
+	var a Assets
+	css, _ := fs.Glob(build, "docs-*.css")
+	js, _ := fs.Glob(build, "main-*.js")
+	if len(css) > 1 || len(js) > 1 {
+		return Assets{}, fmt.Errorf("manual: the docs build holds %d stylesheets and %d scripts, not one each", len(css), len(js))
+	}
+	if len(css) == 1 {
+		a.Stylesheet = css[0]
+	}
+	if len(js) == 1 {
+		a.Script = js[0]
+	}
+	return a, nil
+}
+
+// Document is a page of the site as the server writes it: its status and its bytes, which hold the slots.
+type Document struct {
+	Status int
+	Body   []byte
+}
+
+// Site is the documentation laid out as HTML documents. It does not change after NewSite and is safe for concurrent use.
+type Site struct {
+	m        *Manual
+	docs     map[string]*Document
+	notFound *Document
+	signIn   *Document
+	etag     string
+}
+
+// Document returns the document at a path below the base: "" the home page, "<section>/" a section's index, "<section>/<page>" a
+// page.
+func (s *Site) Document(p string) (*Document, bool) {
+	d, ok := s.docs[p]
+	return d, ok
+}
+
+// NotFound is the page of an address the site does not have (404).
+func (s *Site) NotFound() *Document { return s.notFound }
+
+// SignIn is the page of a caller the installation does not show the documentation to (401).
+func (s *Site) SignIn() *Document { return s.signIn }
+
+// ETag is a strong entity tag of the site: it changes with any document.
+func (s *Site) ETag() string { return s.etag }
+
+// Manual is the documentation the site lays out.
+func (s *Site) Manual() *Manual { return s.m }
+
+// navEntry is a section in the navigation of one document.
+type navEntry struct {
+	*Section
+	Open    bool
+	Current bool
+	Pages   []navPage
+}
+
+type navPage struct {
+	*Page
+	Current bool
+}
+
+type crumb struct {
+	Title, Href string
+}
+
+// view is what the layout renders.
+type view struct {
+	Base, Stylesheet, Script string
+	VersionSlot, ThemeSlot   template.HTML
+	NonceSlot                string
+	Title, Summary           string
+	// Kind is home, section, page, not-found or sign-in.
+	Kind     string
+	Nav      []navEntry
+	Crumbs   []crumb
+	Headings []Heading
+	Body     template.HTML
+	Page     *Page
+	Section  *Section
+	Sections []*Section
+}
+
+// NewSite lays out every page of m, the home page, the index of every section and the two error pages.
+func NewSite(m *Manual, a Assets) (*Site, error) {
+	tmpl, err := template.New("layout").Funcs(template.FuncMap{
+		"first3": func(ps []*Page) []*Page { return ps[:min(3, len(ps))] },
+	}).Parse(layoutSource)
+	if err != nil {
+		return nil, fmt.Errorf("manual: the layout: %w", err)
+	}
+	asset := func(name string) string {
+		if name == "" {
+			return ""
+		}
+		return m.base + AssetDir + name
+	}
+	base := view{
+		Base: m.base, Stylesheet: asset(a.Stylesheet), Script: asset(a.Script),
+		// #nosec G203 -- the two slots are constants of this package
+		VersionSlot: template.HTML(VersionSlot), ThemeSlot: template.HTML(ThemeSlot), NonceSlot: NonceSlot, Sections: m.sections,
+	}
+	s := &Site{m: m, docs: map[string]*Document{}}
+	sum := sha256.New()
+	render := func(v view, status int) (*Document, error) {
+		var b bytes.Buffer
+		if err := tmpl.Execute(&b, v); err != nil {
+			return nil, err
+		}
+		body := b.Bytes()
+		if bytes.Count(body, []byte(VersionSlot)) != 1 || bytes.Count(body, []byte(ThemeSlot)) != 1 || bytes.Count(body, []byte(NonceSlot)) != 1 {
+			return nil, fmt.Errorf("manual: the document %q does not hold each slot once", v.Title)
+		}
+		fmt.Fprintf(sum, "%d\x00%s\x00", status, body)
+		return &Document{Status: status, Body: body}, nil
+	}
+
+	home := base
+	home.Kind, home.Title = "home", "Quader documentation"
+	home.Summary = "Keep and fetch your packages with Quader, and run it."
+	home.Nav = navFor(m, nil, nil)
+	if s.docs[""], err = render(home, http.StatusOK); err != nil {
+		return nil, err
+	}
+	for _, sec := range m.sections {
+		v := base
+		v.Kind, v.Title, v.Summary, v.Section = "section", sec.Title, sec.Summary, sec
+		v.Nav = navFor(m, sec, nil)
+		v.Crumbs = []crumb{{"Docs", m.base}, {sec.Title, ""}}
+		if s.docs[sec.ID+"/"], err = render(v, http.StatusOK); err != nil {
+			return nil, err
+		}
+	}
+	for _, p := range m.order {
+		v := base
+		v.Kind, v.Title, v.Summary, v.Page, v.Section = "page", p.Title, p.Summary, p, p.Section
+		v.Nav = navFor(m, p.Section, p)
+		v.Crumbs = []crumb{{"Docs", m.base}, {p.Section.Title, m.base + p.Section.ID + "/"}, {p.Title, ""}}
+		v.Headings = p.Headings
+		v.Body = template.HTML(p.HTML) // #nosec G203 -- the binary's own text, rendered by renderAll, which admits no raw HTML but <details>
+		if s.docs[p.Key()], err = render(v, http.StatusOK); err != nil {
+			return nil, err
+		}
+	}
+	nf := base
+	nf.Kind, nf.Title, nf.Summary = "not-found", "Page not found", "The documentation has no page at this address."
+	nf.Nav = navFor(m, nil, nil)
+	if s.notFound, err = render(nf, http.StatusNotFound); err != nil {
+		return nil, err
+	}
+	si := base
+	si.Kind, si.Title = "sign-in", "Sign in to read the documentation"
+	si.Summary = "This installation shows its documentation to signed-in users."
+	if s.signIn, err = render(si, http.StatusUnauthorized); err != nil {
+		return nil, err
+	}
+	s.etag = `"` + hex.EncodeToString(sum.Sum(nil)[:12]) + `"`
+	return s, nil
+}
+
+// navFor is the navigation of a document: every section, the current one open and its current page marked.
+func navFor(m *Manual, current *Section, page *Page) []navEntry {
+	out := make([]navEntry, 0, len(m.sections))
+	for _, sec := range m.sections {
+		e := navEntry{Section: sec, Open: sec == current, Current: sec == current && page == nil}
+		for _, p := range sec.Pages {
+			e.Pages = append(e.Pages, navPage{Page: p, Current: p == page})
+		}
+		out = append(out, e)
+	}
+	return out
+}

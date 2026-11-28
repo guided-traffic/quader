@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" data-account-theme="{{.ThemeSlot}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="csp-nonce" content="{{.NonceSlot}}">
+<title>{{.Title}} · Quader Docs</title>
+<meta name="description" content="{{.Summary}}">
+<link rel="icon" href="/ui/favicon.svg" type="image/svg+xml">
+{{- if .Stylesheet}}
+<link rel="stylesheet" href="{{.Stylesheet}}">
+{{- end}}
+{{- if .Script}}
+<script src="{{.Script}}"></script>
+{{- end}}
+</head>
+<body class="docs-{{.Kind}}">
+<a class="skip-link" href="#content">Skip to the content</a>
+<header class="docs-header">
+  {{- if .Nav}}
+  <button class="nav-toggle" type="button" aria-controls="docs-nav" aria-expanded="false" aria-label="Navigation"><span class="icon" aria-hidden="true">menu</span></button>
+  {{- end}}
+  <a class="brand" href="{{.Base}}">
+    <svg class="mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect class="stone" x="4" y="4" width="36" height="16" rx="1.5"/><rect class="stone" x="44" y="4" width="16" height="16" rx="1.5"/><rect class="stone" x="4" y="24" width="16" height="16" rx="1.5"/><rect class="stone" x="4" y="44" width="36" height="16" rx="1.5"/><rect class="stone" x="44" y="44" width="16" height="16" rx="1.5"/><rect class="accent" x="24" y="24" width="36" height="16" rx="1.5"/></svg>
+    <span class="brand-name">Quader <span class="brand-docs">Docs</span></span>
+  </a>
+  <span class="header-space"></span>
+  {{.VersionSlot}}
+  <button class="theme-toggle" type="button" aria-label="Dark colour scheme" aria-pressed="false" title="Colour scheme"><span class="icon" aria-hidden="true">dark_mode</span></button>
+  <a class="open-app" href="/ui/">Open Quader<span class="icon" aria-hidden="true">open_in_new</span></a>
+</header>
+<div class="docs-frame">
+  {{- if .Nav}}
+  <nav id="docs-nav" class="docs-nav" aria-label="Documentation">
+    <ul class="nav-sections">
+      {{- range .Nav}}
+      <li class="nav-section">
+        <details{{if .Open}} open{{end}}>
+          <summary><span class="icon" aria-hidden="true">{{.Icon}}</span><span class="nav-section-title">{{.Title}}</span></summary>
+          <ul class="nav-pages">
+            <li><a href="{{$.Base}}{{.ID}}/"{{if .Current}} aria-current="page"{{end}}>Overview</a></li>
+            {{- range .Pages}}
+            <li><a href="{{$.Base}}{{.Key}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a></li>
+            {{- end}}
+          </ul>
+        </details>
+      </li>
+      {{- end}}
+    </ul>
+  </nav>
+  {{- end}}
+  <main id="content" class="docs-main" tabindex="-1">
+    <div class="docs-column">
+      {{- if .Crumbs}}
+      <nav class="breadcrumbs" aria-label="Breadcrumbs">
+        <ol>
+          {{- range .Crumbs}}
+          {{- if .Href}}
+          <li><a href="{{.Href}}">{{.Title}}</a></li>
+          {{- else}}
+          <li aria-current="page">{{.Title}}</li>
+          {{- end}}
+          {{- end}}
+        </ol>
+      </nav>
+      {{- end}}
+      <article class="docs-article">
+        <h1>{{.Title}}</h1>
+        <p class="lead">{{.Summary}}</p>
+        {{- if eq .Kind "home"}}
+        <ul class="section-cards">
+          {{- range .Sections}}
+          <li class="section-card">
+            <a class="section-card-title" href="{{$.Base}}{{.ID}}/"><span class="icon" aria-hidden="true">{{.Icon}}</span>{{.Title}}</a>
+            <p>{{.Summary}}</p>
+            <ul>
+              {{- range first3 .Pages}}
+              <li><a href="{{$.Base}}{{.Key}}">{{.Title}}</a></li>
+              {{- end}}
+            </ul>
+          </li>
+          {{- end}}
+        </ul>
+        {{- else if eq .Kind "section"}}
+        <ul class="page-list">
+          {{- range .Section.Pages}}
+          <li>
+            <a href="{{$.Base}}{{.Key}}">{{.Title}}</a>
+            <p>{{.Summary}}</p>
+          </li>
+          {{- end}}
+        </ul>
+        {{- else if eq .Kind "page"}}
+        {{- if .Headings}}
+        <details class="toc-inline">
+          <summary>On this page</summary>
+          <ul>
+            {{- range .Headings}}
+            <li class="toc-level-{{.Level}}"><a href="#{{.ID}}">{{.Text}}</a></li>
+            {{- end}}
+          </ul>
+        </details>
+        {{- end}}
+        <div class="docs-content">
+{{.Body}}
+        </div>
+        <nav class="pager" aria-label="Previous and next page">
+          {{- with .Page.Previous}}
+          <a class="pager-previous" rel="prev" href="{{$.Base}}{{.Key}}"><span class="pager-label">Previous</span><span class="pager-title">{{.Title}}</span></a>
+          {{- end}}
+          {{- with .Page.Next}}
+          <a class="pager-next" rel="next" href="{{$.Base}}{{.Key}}"><span class="pager-label">Next</span><span class="pager-title">{{.Title}}</span></a>
+          {{- end}}
+        </nav>
+        {{- else if eq .Kind "not-found"}}
+        <p><a href="{{.Base}}">Go to the start of the documentation</a></p>
+        {{- else if eq .Kind "sign-in"}}
+        <p><a class="sign-in" href="/ui/">Sign in to Quader</a>, then open the documentation again.</p>
+        {{- end}}
+      </article>
+    </div>
+    {{- if .Headings}}
+    <aside class="docs-toc" aria-labelledby="toc-title">
+      <p id="toc-title" class="toc-title">On this page</p>
+      <ul>
+        {{- range .Headings}}
+        <li class="toc-level-{{.Level}}"><a href="#{{.ID}}">{{.Text}}</a></li>
+        {{- end}}
+      </ul>
+    </aside>
+    {{- end}}
+  </main>
+</div>
+</body>
+</html>

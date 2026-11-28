@@ -175,7 +175,7 @@ describe("A well-known repository's page (R-UI-188)", () => {
     const fold = none.root.querySelector('.level-fold')!;
     expect(text(fold)).toContain('or with a client certificate. Client certificates need an endpoint your operator sets up.');
     expect(text(fold)).toContain('Only tokens of members. Client certificates are not admitted.');
-    expect(none.root.querySelector('[data-testid="cert-none"] a')!.getAttribute('href')).toBe('/help/admin/endpoints#client-certificates-for-clamav-installations');
+    expect(none.root.querySelector('[data-testid="cert-none"] a')!.getAttribute('href')).toBe('/docs/operate/endpoints#client-certificates-for-clamav-installations');
     expect(none.root.querySelector('[data-testid="cert-addresses"]')).toBeNull();
     expect(text(none.root.querySelector('.clamav-setup')!)).not.toContain('FRESHCLAM_CLIENT_CERT');
     expect(text(none.root.querySelector('[data-testid="clamav-without"]')!)).toContain('curl -fsS --config -');

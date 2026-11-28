@@ -94,13 +94,6 @@ export const routes: Routes = [
         },
         loadChildren: () => import('./features/guides/guides.routes').then((m) => m.GUIDES_ROUTES),
       },
-      // >>> M2 manual
-      {
-        path: 'help',
-        data: wrapper($localize`:@@route.help.title:Documentation`),
-        loadChildren: () => import('./features/help/help.routes').then((m) => m.HELP_ROUTES),
-      },
-      // <<< M2 manual
       // >>> T-9 security dashboard
       // The auditor's page in the main area, under the side bar's Security audit (R-UI-158, Q-UI-620); the admin area has none.
       {

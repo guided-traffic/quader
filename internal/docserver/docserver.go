@@ -1,0 +1,273 @@
+// Package docserver serves Quader's documentation site under /docs/ (R-API-054, Q-UI-1669): the documents internal/manual lays out
+// from the embedded sources, and the site's hashed styles, script and fonts below /docs/_/. It belongs to the family ui, so every
+// role that serves the UI serves it.
+//
+// Behaviour:
+//   - /docs/ is the home page, /docs/<section>/ a section's index, /docs/<section>/<page> a page; /docs/<section> redirects to
+//     /docs/<section>/, and any other address is the site's 404 page in the layout.
+//   - A page is read under the gate of the management API's public reads (Q-UI-1676): a signed-in caller, or an anonymous one
+//     while the installation has public content (R-AUTH-037); any other caller gets the sign-in page (401). The header shows the
+//     binary's version only where GET /api/v1/system/version would answer the caller, and the root element carries the theme
+//     stored in the caller's account, which a choice made in the site's own toggle overrides in the browser.
+//   - Every document is rendered once, on the first request that needs it (Q-OPS-157), carries an entity tag of the site and the
+//     caller's variant, is revalidated (Cache-Control: private, no-cache), and has a Content-Security-Policy of its own with a fresh
+//     nonce, no inline script and Trusted Types required.
+//   - A file below /docs/_/ is served from the binary's build and cached as immutable when its name is hashed; a hashed file the
+//     build lacks, asked for by a page of the other release of a rolling upgrade, is read from the UI's shared asset store, where
+//     the replicas publish the docs' files beside the UI's (R-HA-020).
+package docserver
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"io/fs"
+	"mime"
+	"net/http"
+	"path"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/manual"
+	"github.com/guided-traffic/quader/internal/webui"
+)
+
+// MountPath is the path prefix the handler serves. Register it as "/docs/".
+const MountPath = "/docs/"
+
+// StoreDir is the directory under which the replicas publish the site's hashed files to the UI's shared asset store, in place
+// of a UI locale.
+const StoreDir = "docs"
+
+// csp is the policy of a document, with a slot for the nonce. The documents hold no inline script and no style attribute; the
+// nonce, which the document names in its meta element csp-nonce, is for a style element a later diagram carries or a tool adds.
+const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-%s'; img-src 'self' data:; font-src 'self'; " +
+	"connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; " +
+	"require-trusted-types-for 'script'; trusted-types 'none'"
+
+// sharedTimeout bounds what a file from the shared store may cost a request.
+const sharedTimeout = 10 * time.Second
+
+// Options configures New.
+type Options struct {
+	// Load produces the site; it is called on every request for a document and should render once (sync.OnceValues).
+	// Required.
+	Load func() (*manual.Site, error)
+	// Assets is the site's build (internal/manual/dist), rooted as the files below /docs/_/. Required.
+	Assets fs.FS
+	// PublicContent reports whether the endpoint of the request shows public content to anonymous callers (R-AUTH-037): an
+	// anonymous caller reads the documentation only then. Optional; nil admits signed-in callers alone.
+	PublicContent func(ctx context.Context) bool
+	// Version is the label of the header, shown to a signed-in caller and, with PublicVersion (system.public_version), to an
+	// anonymous one: where GET /api/v1/system/version answers the caller. Optional; empty shows none.
+	Version       string
+	PublicVersion bool
+	// Theme returns the theme stored in the caller's account, "light", "dark" or "". Optional.
+	Theme func(r *http.Request) string
+	// Shared is the UI's shared asset store. Optional; nil answers a hashed file the build lacks 404.
+	Shared webui.Shared
+	// OnSharedError is told about a store that could not be asked, which the request answers 503. Optional.
+	OnSharedError func(path string, err error)
+	// OnLoadError is told about a site that could not be rendered, which the request answers 503. Optional.
+	OnLoadError func(err error)
+}
+
+// Handler serves the site. It is safe for concurrent use.
+type Handler struct{ o Options }
+
+// New validates the options and returns the handler.
+func New(o Options) (*Handler, error) {
+	if o.Load == nil || o.Assets == nil {
+		return nil, errors.New("docserver: Load and Assets are required")
+	}
+	return &Handler{o: o}, nil
+}
+
+// ServeHTTP implements http.Handler.
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		plain(w, http.StatusMethodNotAllowed)
+		return
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, MountPath)
+	if !ok {
+		plain(w, http.StatusNotFound)
+		return
+	}
+	if name, isAsset := strings.CutPrefix(rest, manual.AssetDir); isAsset {
+		h.serveAsset(w, r, name)
+		return
+	}
+	site, err := h.o.Load()
+	if err != nil || site == nil {
+		if h.o.OnLoadError != nil && err != nil {
+			h.o.OnLoadError(err)
+		}
+		plain(w, http.StatusServiceUnavailable)
+		return
+	}
+	// The gate of the management API's public reads (Q-UI-1676): the stage has authenticated the caller, a session cookie
+	// included (R-AUTH-001 item 3).
+	anonymous := httpserver.PrincipalFrom(r.Context()).Anonymous
+	if anonymous && (h.o.PublicContent == nil || !h.o.PublicContent(r.Context())) {
+		w.Header().Set("WWW-Authenticate", `Bearer realm="quader"`)
+		h.write(w, r, site, site.SignIn(), false, "")
+		return
+	}
+	doc, found := site.Document(rest)
+	if !found {
+		// A section's address without its slash: the redirect names the section of the site, never the request's text.
+		for _, sec := range site.Manual().Sections() {
+			if sec.ID == rest {
+				http.Redirect(w, r, MountPath+sec.ID+"/", http.StatusMovedPermanently)
+				return
+			}
+		}
+		doc = site.NotFound()
+	}
+	show := h.o.Version != "" && (!anonymous || h.o.PublicVersion)
+	theme := ""
+	if h.o.Theme != nil {
+		if t := h.o.Theme(r); t == "light" || t == "dark" {
+			theme = t
+		}
+	}
+	h.write(w, r, site, doc, show, theme)
+}
+
+// write writes a document with its slots filled and the headers of a document.
+func (h *Handler) write(w http.ResponseWriter, r *http.Request, site *manual.Site, doc *manual.Document, showVersion bool, theme string) {
+	hd := w.Header()
+	variant := "a"
+	if showVersion {
+		variant = "v"
+	}
+	etag := strings.TrimSuffix(site.ETag(), `"`) + "-" + variant + theme + `"`
+	hd.Set("ETag", etag)
+	hd.Set("Cache-Control", "private, no-cache")
+	hd.Set("X-Content-Type-Options", "nosniff")
+	hd.Set("Referrer-Policy", "same-origin")
+	hd.Set("Cross-Origin-Opener-Policy", "same-origin")
+	// A 304 carries no CSP: the browser keeps the stored one, whose nonce is the stored document's.
+	if doc.Status == http.StatusOK && etagMatches(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	nonce := rand.Text()
+	hd.Set("Content-Security-Policy", fmt.Sprintf(csp, nonce))
+	version := ""
+	if showVersion {
+		version = `<span class="docs-version" title="The version of this installation">` + html.EscapeString(h.o.Version) + "</span>"
+	}
+	body := bytes.Replace(doc.Body, []byte(manual.VersionSlot), []byte(version), 1)
+	body = bytes.Replace(body, []byte(manual.ThemeSlot), []byte(theme), 1)
+	body = bytes.Replace(body, []byte(manual.NonceSlot), []byte(nonce), 1)
+	hd.Set("Content-Type", "text/html; charset=utf-8")
+	hd.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(doc.Status)
+	if r.Method != http.MethodHead {
+		// #nosec G705 -- the binary's own document; what it takes from the request is a theme of two values and the escaped version
+		_, _ = w.Write(body)
+	}
+}
+
+// etagMatches reports whether an If-None-Match header names etag (or is *).
+func etagMatches(header, etag string) bool {
+	for t := range strings.SplitSeq(header, ",") {
+		t = strings.TrimSpace(t)
+		if t == "*" || strings.TrimPrefix(t, "W/") == etag {
+			return true
+		}
+	}
+	return false
+}
+
+// serveAsset serves a file of the site's build, or a hashed file of the other release from the shared store.
+func (h *Handler) serveAsset(w http.ResponseWriter, r *http.Request, name string) {
+	if !fs.ValidPath(name) || name == "." || strings.HasSuffix(name, ".go") || strings.HasPrefix(path.Base(name), ".") {
+		plain(w, http.StatusNotFound)
+		return
+	}
+	if data, err := fs.ReadFile(h.o.Assets, name); err == nil {
+		serveFile(w, r, name, data)
+		return
+	}
+	if h.o.Shared == nil || !webui.IsHashed(name) {
+		plain(w, http.StatusNotFound)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), sharedTimeout)
+	defer cancel()
+	data, err := h.o.Shared.Asset(ctx, StoreDir, name)
+	switch {
+	case errors.Is(err, webui.ErrNotShared):
+		plain(w, http.StatusNotFound)
+	case err != nil:
+		if h.o.OnSharedError != nil {
+			h.o.OnSharedError(name, err)
+		}
+		plain(w, http.StatusServiceUnavailable)
+	default:
+		serveFile(w, r, name, data)
+	}
+}
+
+// serveFile writes a file with its type, nosniff, and immutable caching for a hashed name, revalidation for any other.
+func serveFile(w http.ResponseWriter, r *http.Request, name string, data []byte) {
+	hd := w.Header()
+	ct := mime.TypeByExtension(path.Ext(name))
+	switch path.Ext(name) {
+	case ".js":
+		ct = "text/javascript; charset=utf-8"
+	case ".css":
+		ct = "text/css; charset=utf-8"
+	case ".txt":
+		ct = "text/plain; charset=utf-8"
+	case ".woff2":
+		ct = "font/woff2"
+	}
+	if ct == "" {
+		ct = "application/octet-stream"
+	}
+	hd.Set("Content-Type", ct)
+	hd.Set("X-Content-Type-Options", "nosniff")
+	if webui.IsHashed(name) {
+		hd.Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		hd.Set("Cache-Control", "no-cache")
+	}
+	http.ServeContent(w, r, path.Base(name), time.Time{}, bytes.NewReader(data))
+}
+
+// plain writes a short text answer for a status that has no page: a method, a file, the store or the site that failed.
+func plain(w http.ResponseWriter, status int) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_, _ = io.WriteString(w, http.StatusText(status)+"\n")
+}
+
+// HashedFiles lists the hashed files of the site's build as files of the shared asset store's directory StoreDir, for the
+// replicas to publish beside the UI's (R-HA-020).
+func HashedFiles(assets fs.FS) ([]webui.File, error) {
+	var out []webui.File
+	err := fs.WalkDir(assets, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !webui.IsHashed(p) {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		out = append(out, webui.File{Locale: StoreDir, Path: p, Size: info.Size()})
+		return nil
+	})
+	return out, err
+}

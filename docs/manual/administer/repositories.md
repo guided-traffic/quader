@@ -91,7 +91,7 @@ Saving a **Public** remote repository shows the warning that anyone can fill its
 
 ## Format settings
 
-The settings of a format are drawn from the schema the format publishes, so the form shows exactly the settings that apply to the repository's class. Each setting is labelled with its title and a sentence or two on what it does and when to change it, each choice by a label of its own, and each shows its default as its value; a setting left at its default is not written into the repository. A choice whose default depends on other settings offers **Automatic** first. A group of settings, such as npm's **Security audit**, stands under its own heading. The settings are in **Advanced settings** of the creation form and in the closed section **<Format> settings** of the settings page; the `mirror` settings of OCI and Debian are in the **Mirror** group or section. The table names each setting as the form does, with its key in the repository document for the API.
+The settings of a format are drawn from the schema the format publishes, so the form shows exactly the settings that apply to the repository's class. Each setting is labelled with its title and a sentence or two on what it does and when to change it, each choice by a label of its own, and each shows its default as its value; a setting left at its default is not written into the repository. A choice whose default depends on other settings offers **Automatic** first. A group of settings, such as npm's **Security audit**, stands under its own heading. The settings are in **Advanced settings** of the creation form and in the closed section **\<Format\> settings** of the settings page; the `mirror` settings of OCI and Debian are in the **Mirror** group or section. The table names each setting as the form does, with its key in the repository document for the API.
 
 | Format and class | Setting | Default | Meaning |
 |---|---|---|---|
@@ -440,7 +440,7 @@ own remote stays possible.
 
 The settings page of a repository (**Settings** in the row's menu, or `/projects/<projectKey>/repositories/<key>/settings`) is
 one column. At the top are the **Key** (read-only) and **Description (optional)**; then, open, **Visibility**, the **Upstream** of
-a remote repository and the **Members** of a virtual one. Every other setting is a closed section: **Mirror**, **<Format> settings**,
+a remote repository and the **Members** of a virtual one. Every other setting is a closed section: **Mirror**, **\<Format\> settings**,
 **Access details** (patterns and hiding existence), **Administrator notes**, the format's own sections (**Signing keys** and
 **Indexes** for Debian, **Import tasks** and **Tombstones** for Ansible Galaxy), **Details** (class, format, layout,
 project and dates; the client address is on the repository's **Set up client**), **API** and **Advanced**.

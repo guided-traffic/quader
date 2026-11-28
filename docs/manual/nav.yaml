@@ -1,0 +1,92 @@
+# The documentation site's tree (R-UI-050, Q-UI-1677): its sections in reading order, each with the Material icon of its card
+# and its entry in the navigation, the one line its card shows, and its pages. A page is docs/manual/<section>/<page>.md, its
+# title is its "# Title" line; its kind is concept, task, format, runbook or reference. Every page file is listed here exactly
+# once; internal/manual refuses a tree that misses one, names one twice or names a file that does not exist.
+sections:
+  - id: get-started
+    title: Get started
+    icon: rocket_launch
+    summary: Sign in, find your way around and search.
+    pages:
+      - { id: getting-started, kind: task }
+      - { id: search, kind: task }
+
+  - id: use
+    title: Use
+    icon: inventory_2
+    summary: Repositories, packages, your tokens and your downloads.
+    pages:
+      - { id: repositories, kind: task }
+      - { id: packages, kind: task }
+      - { id: access-tokens, kind: task }
+      - { id: usage-and-limits, kind: task }
+      - { id: gitlab-ci-pipelines, kind: task }
+
+  - id: formats
+    title: Formats
+    icon: extension
+    summary: Connect a client and work with each kind of package.
+    pages:
+      - { id: client-setup, kind: concept }
+      - { id: container-images, kind: format }
+      - { id: container-repositories, kind: format }
+      - { id: apt-packages, kind: format }
+      - { id: apt-repositories, kind: format }
+      - { id: ansible-collections, kind: format }
+      - { id: ansible-repositories, kind: format }
+      - { id: files, kind: format }
+
+  - id: security
+    title: Security and compliance
+    icon: shield
+    summary: Vulnerabilities, signatures and what a remote repository lets through.
+    pages:
+      - { id: vulnerabilities, kind: task }
+      - { id: security-dashboard, kind: task }
+      - { id: signatures, kind: task }
+      - { id: signature-settings, kind: task }
+      - { id: remote-curation, kind: task }
+      - { id: vulnerability-sources, kind: task }
+
+  - id: administer
+    title: Administer
+    icon: admin_panel_settings
+    summary: Projects, permissions, identities, repositories and limits.
+    pages:
+      - { id: projects, kind: task }
+      - { id: permissions, kind: task }
+      - { id: sign-in-and-identity, kind: task }
+      - { id: tokens, kind: task }
+      - { id: gitlab-ci, kind: task }
+      - { id: repositories, kind: task }
+      - { id: upstream-registries, kind: task }
+      - { id: import, kind: task }
+      - { id: download-limits, kind: task }
+      - { id: download-links, kind: task }
+      - { id: dashboard, kind: task }
+
+  - id: bastion
+    title: Bastion
+    icon: fort
+    summary: Serve packages to the internet from a read-only Bastion.
+    pages:
+      - { id: bastion, kind: task }
+      - { id: browsing-a-bastion, kind: task }
+
+  - id: operate
+    title: Install and operate
+    icon: dns
+    summary: Install, configure, monitor, back up and upgrade Quader.
+    pages:
+      - { id: overview, kind: concept }
+      - { id: installation, kind: task }
+      - { id: configuration, kind: task }
+      - { id: tls-and-certificates, kind: task }
+      - { id: endpoints, kind: task }
+      - { id: storage, kind: task }
+      - { id: upgrades, kind: task }
+      - { id: operations, kind: task }
+      - { id: backup-and-restore, kind: task }
+      - { id: runbook, kind: runbook }
+      - { id: troubleshooting, kind: runbook }
+      - { id: limitations, kind: concept }

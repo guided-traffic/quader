@@ -3827,8 +3827,12 @@ export const screens: readonly Screen[] = [
   { id: 'guides-format-oci', path: '/ui/guides/oci', kinds: ['plain'] },
   { id: 'guides-format-anonymous', path: '/ui/guides/ansible', kinds: ['anonymous'], expected: noSession },
   { id: 'guides-class', path: '/ui/guides/npm/local', kinds: ['plain', 'power'], walk: explained },
-  { id: 'help', path: '/ui/help', kinds: all },
-  { id: 'help-user-page', path: '/ui/help/user/getting-started', kinds: all },
+  // The documentation site (R-UI-050, Q-UI-1671), which the backend serves under /docs/ in a tab of its own and which is the same for
+  // every reader: its home page, a long page with tables, a section's index and the page of an address it does not have.
+  { id: 'docs-home', path: '/docs/', kinds: ['plain'] },
+  { id: 'docs-page', path: '/docs/administer/repositories', kinds: ['plain'] },
+  { id: 'docs-section', path: '/docs/operate/', kinds: ['plain'] },
+  { id: 'docs-not-found', path: '/docs/no/such/page', kinds: ['plain'] },
   { id: 'profile', path: '/ui/profile', kinds: all, de: true },
   // Where a load stands (R-UI-252, loading.ts): the first screen while the session is read, the Profile page's first load, and its load
   // below the error of a 503, each measured by the check loading-place.
@@ -3938,7 +3942,6 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-ansible', path: `${O}/repositories/collections/settings`, kinds: all, walk: allSections },
   { id: 'repository-settings-ansible-remote', path: `${O}/repositories/galaxy/settings`, kinds: admins, walk: remoteSections },
   { id: 'repository-settings-ansible-virtual', path: `${O}/repositories/ansible/settings`, kinds: admins, walk: allSections },
-  { id: 'help-admin-page', path: '/ui/help/admin/repositories', kinds: admins },
   { id: 'admin-dashboard', path: '/ui/admin/dashboard', kinds: admins, walk: dashboardStorage, de: true },
   // The top bar's Downloads (R-UI-210 to R-UI-212), answered in the browser (upstream-downloads.ts): the button with nothing running,
   // with 3 and with 140 in the main and in the admin area; the panel with five running and 100 finished, the filter set, everything
@@ -4141,7 +4144,6 @@ export const screens: readonly Screen[] = [
   { id: 'admin-endpoint-sections', path: '/ui/admin/endpoints/default', kinds: ['admin'], walk: everySection, states: sections },
   { id: 'admin-ci-new-sections', path: '/ui/admin/ci/new', kinds: ['admin'], walk: everySection, states: sections },
   { id: 'repository-settings-ansible-sections', path: `${O}/repositories/collections/settings`, kinds: ['admin'], walk: everySection, states: sections },
-  { id: 'help-sections', path: '/ui/help', kinds: ['plain'], walk: everySection, states: sections },
   // A Debian repository's signing keys in the states with actions: the next key's certificate, its menu, a promotion that fails.
   {
     id: 'repository-settings-deb-keys',

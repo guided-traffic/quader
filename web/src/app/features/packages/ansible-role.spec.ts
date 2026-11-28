@@ -45,7 +45,7 @@ describe('The page of a role a remote read (R-ANS-056)', () => {
     // Q-ANS-110: a role is published inside a collection, and the page says where to read how.
     const note = r.root.querySelector('[data-testid="role-publish-note"]')!;
     expect(text(note)).toContain('put it into the roles directory of a collection');
-    expect(note.querySelector('a')?.getAttribute('href')).toContain('/help/user/ansible-collections#publish-a-role-put-it-into-a-collection');
+    expect(note.querySelector('a')?.getAttribute('href')).toContain('/docs/formats/ansible-collections#publish-a-role-put-it-into-a-collection');
     // The project holds no Ansible Galaxy repository the reader may publish into: no upload is offered (R-ANS-061).
     expect(r.root.querySelector('[data-testid="role-upload"]')).toBeNull();
     await expectAccessible(r.root);

@@ -269,23 +269,23 @@ describe('Session helpers and messages of the project screens (R-UI-041, R-UI-04
   });
 
   it('R-UI-050 the project screens open the manual page about projects', () => {
-    expect(helpFor('/projects')).toEqual(['/help', 'admin', 'projects']);
-    expect(helpFor('/repositories?format=npm')).toEqual(['/help', 'user', 'repositories']);
-    expect(helpFor('/projects/web/settings')).toEqual(['/help', 'admin', 'projects']);
-    expect(helpFor('/projects/web/members')).toEqual(['/help', 'admin', 'projects']);
-    expect(helpFor('/projects/web/packages/npm/left-pad')).toEqual(['/help', 'user', 'packages']);
-    expect(helpFor('/projects/web/repositories/npm-local/files/a')).toEqual(['/help', 'user', 'files']);
-    expect(helpFor('/projects/web/repositories/npm-local/files')).toEqual(['/help', 'user', 'files']);
-    expect(helpFor('/projects/web/repositories/files')).toEqual(['/help', 'user', 'repositories']);
-    expect(helpFor('/projects/web/repositories/npm-local')).toEqual(['/help', 'user', 'repositories']);
-    expect(helpFor('/projects/web/repositories/npm-local/setup?client=yarn')).toEqual(['/help', 'user', 'client-setup']);
-    expect(helpFor('/projects/web/repositories/setup')).toEqual(['/help', 'user', 'repositories']);
-    expect(helpFor('/projects/web/repositories/npmjs/upstream?name=left-pad')).toEqual(['/help', 'user', 'remote-curation']);
-    expect(helpFor('/projects/web/repositories/npmjs/downloads?state=failed')).toEqual(['/help', 'user', 'remote-curation']);
-    expect(helpFor('/projects/web/vulnerabilities')).toEqual(['/help', 'user', 'vulnerabilities']);
-    expect(helpFor('/projects/web/policies/npm-read')).toEqual(['/help', 'admin', 'permissions']);
-    expect(helpFor('/projects/web/service-accounts')).toEqual(['/help', 'admin', 'sign-in-and-identity']);
-    expect(helpFor('/projects/web/ci/mappings/new?issuer=a')).toEqual(['/help', 'admin', 'gitlab-ci']);
+    expect(helpFor('/projects')).toBe('/docs/administer/projects');
+    expect(helpFor('/repositories?format=npm')).toBe('/docs/use/repositories');
+    expect(helpFor('/projects/web/settings')).toBe('/docs/administer/projects');
+    expect(helpFor('/projects/web/members')).toBe('/docs/administer/projects');
+    expect(helpFor('/projects/web/packages/npm/left-pad')).toBe('/docs/use/packages');
+    expect(helpFor('/projects/web/repositories/npm-local/files/a')).toBe('/docs/formats/files');
+    expect(helpFor('/projects/web/repositories/npm-local/files')).toBe('/docs/formats/files');
+    expect(helpFor('/projects/web/repositories/files')).toBe('/docs/use/repositories');
+    expect(helpFor('/projects/web/repositories/npm-local')).toBe('/docs/use/repositories');
+    expect(helpFor('/projects/web/repositories/npm-local/setup?client=yarn')).toBe('/docs/formats/client-setup');
+    expect(helpFor('/projects/web/repositories/setup')).toBe('/docs/use/repositories');
+    expect(helpFor('/projects/web/repositories/npmjs/upstream?name=left-pad')).toBe('/docs/security/remote-curation');
+    expect(helpFor('/projects/web/repositories/npmjs/downloads?state=failed')).toBe('/docs/security/remote-curation');
+    expect(helpFor('/projects/web/vulnerabilities')).toBe('/docs/security/vulnerabilities');
+    expect(helpFor('/projects/web/policies/npm-read')).toBe('/docs/administer/permissions');
+    expect(helpFor('/projects/web/service-accounts')).toBe('/docs/administer/sign-in-and-identity');
+    expect(helpFor('/projects/web/ci/mappings/new?issuer=a')).toBe('/docs/administer/gitlab-ci');
   });
 
   it('the fake models a project: the key pattern, an existing key and the last Owner', async () => {

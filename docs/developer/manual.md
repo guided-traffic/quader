@@ -1,85 +1,106 @@
-# The manual and the help area
+# The documentation site
 
-The user and administrator manual lives in [docs/manual/](../manual/README.md), is embedded into the binary and is shown
-in the UI behind the Documentation link of the top bar. Requirements [R-API-054](../spec/api-and-ui.md) (the operations) and
-[R-UI-050](../spec/api-and-ui.md) (the help area); decisions
-[Q-UI-89](../spec/api-and-ui.md#q-ui-89--how-the-manual-reaches-the-ui) (delivery) and
-[Q-UI-90](../spec/api-and-ui.md#q-ui-90--what-the-help-button-opens) (the help button).
+Quader's user and administrator documentation is a static site the binary renders from [docs/manual/](../manual/) and serves
+under `/docs/` in the family `ui`; the UI's **Documentation** link opens it in a browser tab of its own. Requirements
+[R-API-054](../spec/api-and-ui.md#r-api-054--the-documentation-is-served-under-docs) (serving) and
+[R-UI-050](../spec/api-and-ui.md#r-ui-050--the-documentation-site) (the site); decision
+[ADR-318](../decisions.md#adr-318--the-documentation-leaves-the-application) and
+[Q-UI-1669](../spec/api-and-ui.md#q-ui-1669--the-documentation-is-a-static-site-of-its-own-served-by-every-installation-under-docs-and-published-for-the-internet)
+to Q-UI-1682. What `/docs` exposes on an installation: [documentation.md](../security/documentation.md).
 
-```text
-docs/manual/{user,admin}/*.md ──go:embed (docs/manual/embed.go)──> manual.Load ──> v1.Options.Manual
-                                                                     │  readme.RenderLinked per page, twice:
-                                                                     │  anchors first, then the links against them
-GET /api/v1/manual, /api/v1/manual/{section}/{page} <────────────────┘
-        │
-        ▼
-/ui/<locale>/help (overview), /ui/<locale>/help/<section>/<page>   ← "Documentation" (core/help-topics.ts)
+```mermaid
+flowchart LR
+  accTitle: How a page reaches the reader
+  accDescr: The Markdown pages and nav.yaml are embedded into the binary; the docs build adds styles and script; internal/manual renders the site on the first request and internal/docserver serves it under /docs, which the UI's Documentation link opens in a new tab.
+  MD["docs/manual/<br/>nav.yaml, &lt;section&gt;/&lt;page&gt;.md"] -->|go:embed| M["internal/manual<br/>Load, NewSite"]
+  WEB["web/src/docs/<br/>docs.scss, main.ts"] -->|"npm run build:embed"| DIST["internal/manual/dist"]
+  DIST --> M
+  M -->|"first request (Q-OPS-157)"| H["internal/docserver<br/>/docs/…"]
+  UI["UI · Documentation ↗"] -->|new tab| H
+  M -->|go generate| TS["web/src/app/core/<br/>docs-pages.generated.ts"]
 ```
 
 ## Files
 
 | File | Responsibility |
 |---|---|
-| [docs/manual/README.md](../manual/README.md) | The contents for GitHub readers and the writing rules of a page |
-| [docs/manual/embed.go](../manual/embed.go) | `manual.Files`: `user/*.md` and `admin/*.md`; a package of its own because `go:embed` cannot reach a parent directory |
-| [internal/manual/manual.go](../../internal/manual/manual.go) | `contents` (the order), `Load` (parse, render, check links, ETag), `Page`, `Section`, `Heading` |
-| [internal/packages/readme/render.go](../../internal/packages/readme/render.go) | `RenderLinked`: the README pipeline with a `Links` resolver for every target that is not an absolute address |
-| [internal/api/v1/manual_api.go](../../internal/api/v1/manual_api.go) | `GetManualContents`, `GetManualPage`: the anonymous gate, `304` for the ETag, `404` |
-| [internal/app/app.go](../../internal/app/app.go) | `startClient` loads the manual once; a failing load stops start-up |
-| [web/src/app/api/manual-api.ts](../../web/src/app/api/manual-api.ts) | `ManualApi`, `HttpManualApi` (keeps every read for the tab: the route title and the screen share one request) |
-| [web/src/app/features/help/](../../web/src/app/features/help/) | `help.routes.ts` (the page title from the page), `help-overview.ts` with `help-overview.scss`, `help-page.ts` and `.html` with `help-page.scss`, `help.spec.ts` |
-| [web/src/app/core/help-topics.ts](../../web/src/app/core/help-topics.ts) | `HELP_TOPICS` (route prefix to page) and `helpFor`, which the top bar's Documentation link uses |
-| [web/src/app/views/packages/package-readme.ts](../../web/src/app/views/packages/package-readme.ts) | The binding component; `pageLinks="help/"` keeps the manual's page links and routes them in the application |
-| [web/scripts/check-rules.mjs](../../web/scripts/check-rules.mjs) | Fails the lint when `HELP_TOPICS` names a page that is not a file of `docs/manual/` |
+| [docs/manual/nav.yaml](../manual/nav.yaml) | The tree: sections in order, each with its Material icon, its one-line summary and its pages with their kind |
+| [docs/manual/embed.go](../manual/embed.go) | `manual.Files`: `nav.yaml` and `*/*.md`; a package of its own because `go:embed` cannot reach a parent directory |
+| [internal/manual/manual.go](../../internal/manual/manual.go) | `Load`: the tree against the files, the pages' titles and summaries, the reading order |
+| [internal/manual/render.go](../../internal/manual/render.go) | goldmark with GFM; heading slugs (`readme.HeadingSlug`, GitHub's), links to `/docs/<section>/<page>#<slug>`, alerts, the availability box, code blocks, tables in their container; refuses every defect |
+| [internal/manual/site.go](../../internal/manual/site.go), [layout.html](../../internal/manual/layout.html) | `NewSite`: every document (home, section indexes, pages, 404, sign-in) laid out once, with the slots the server fills per request |
+| [internal/manual/pagesgen/](../../internal/manual/pagesgen/main.go) | `go generate ./internal/manual` writes the typed page list for the UI |
+| [internal/manual/dist/](../../internal/manual/dist/embed.go) | The docs build (`docs-<hash>.css`, `main-<hash>.js`, fonts, notices), copied by `build:embed`; git ignores all but `embed.go` |
+| [internal/docserver/docserver.go](../../internal/docserver/docserver.go) | The handler: gate, slots (version, theme, the CSP nonce of `<meta name="csp-nonce">`), ETag, CSP (none on a `304`), the files below `/docs/_/`, the shared asset store; `HashedFiles` for the publish |
+| [internal/app/wire_docs.go](../../internal/app/wire_docs.go) | Builds the handler (`sync.OnceValues` render, `publicContent`, `system.public_version`, the stored theme) |
+| [web/src/docs/](../../web/src/docs/) | Project `docs` of `angular.json`: `docs.scss` (the tokens of the app), `main.ts` with `theme.ts`, `nav.ts`, `toc.ts`, `copy.ts`; `docs.spec.ts` |
+| [web/src/app/core/help-topics.ts](../../web/src/app/core/help-topics.ts) | `docHref(page, anchor)` (typed by the generated file), `HELP_TOPICS`, `helpFor` |
 
-## How a page becomes HTML
+## The page
 
-1. `parse` takes the first line as the title (`# Title`) and the following paragraph as the summary; the body handed to
-   the renderer is everything below the title line, the summary included.
-2. The first pass renders every page with a resolver that keeps nothing and collects each page's heading anchors.
-3. The second pass resolves the links: a relative `.md` link becomes `help/<section>/<page>`, a fragment becomes
-   `#user-content-<slug>`; a link to a page or heading that does not exist, or to any other file, is a load error.
-4. The headings of levels 2 and 3 become the page's table of contents; neighbours in reading order are linked.
+```text
+┌ header (48 px, frame fill): mark · Quader Docs ······ version · theme · Open Quader ↗ ┐
+├ nav 16 rem ┬ breadcrumbs ─────────────────────────────┬ On this page 15 rem ──────────┤
+│ sections   │ h1 · lead (the summary)                  │ h2/h3, scroll-spy             │
+│ (current   │ text ≤ 52 rem, 16 px on 1.6              │ (from 1,200 px; below: a      │
+│ one open)  │ tables, code, alerts, availability box   │  closed disclosure under h1)  │
+│            │ ← previous · next →                      │                               │
+└────────────┴──────────────────────────────────────────┴───────────────────────────────┘
+below 1,024 px the nav is a drawer behind the header's menu button
+```
 
-The links are relative to the base href of the UI (`/ui/<locale>/`), so a link opened in a new tab lands on the help
-route of the same language. In the application, `PackageReadmeView` keeps such a link (no `rel`, no removal) and turns a
-plain click into `Router.navigateByUrl`; the help page scrolls to the fragment once the text is rendered.
+The script (`main.ts`, a classic script in the head, no framework) sets the scheme before the page is drawn: the reader's own choice
+in the browser's storage, else the account's theme the server wrote into `data-account-theme`, else the browser's setting. It wires
+the drawer, the scroll-spy and the copy buttons, building every element with `createElement` and `textContent`: the CSP requires
+Trusted Types and allows no policy.
 
-## Layout of a page
+## Write a page
 
-[Q-UI-97](../spec/api-and-ui.md#q-ui-97--the-manuals-article-takes-the-width-of-its-column-only-the-prose-keeps-a-measure).
-The article has no fixed width; the contents column keeps 15 rem and the article takes the rest. The help page binds its
-README with the class `help-readme`, which caps the direct paragraphs, lists, quotes and headings at `110ch`
-([package-readme.scss](../../web/src/app/views/packages/package-readme.scss)); tables and code use the full width.
-`PackageReadmeView` wraps every table in `.readme-table` (full width, `overflow-x: auto`, `tabindex="0"`), so a table
-wider than the column scrolls inside its container. Cells break at spaces only, code in a cell stays whole, the first
-column is at least 9 rem wide. Below 52 rem of content the contents give way to the link back to the overview. The
-rules are shared with package READMEs except the measure.
+A page is GitHub-compatible Markdown (Q-UI-1682); contributors read the same files on GitHub.
 
-## Add or change a page
+- **Title and summary.** One `# Title` line, then one paragraph of plain text (no link, code, emphasis or angle bracket): the lead
+  and the section index's line. Below it `##` and lower only.
+- **Links** between pages are relative `.md` links with an optional GitHub slug: `[tokens](../use/access-tokens.md#create-a-token)`.
+  A link to a missing page or heading, or to a file outside the manual, fails the test. Upstream documentation and the repository's
+  root README are linked by absolute address.
+- **Alerts:** `> [!NOTE]`, `> [!WARNING]`, `> [!TIP]` on a line of their own, the text on the next lines.
+- **Availability box:** a paragraph right under a heading whose lines start with `**Who:**`, `**Where:**` or `**Formats:**`.
+- **Raw HTML** only `<details>` and `<summary>`; a literal angle bracket is written `\<` and `\>`. No images until the
+  illustrations arrive.
+- **English**, present tense, second person; UI labels in bold as the English UI shows them (**Admin area › Endpoints**). Values in
+  snippets are marked `# default` or `# example`. **Only what is built**: every statement checked against the code of this version.
+- **As short as possible** (the owner, 2026-11-28): the fact, the rule and the reason; a table or a short list where the text explains
+  a sequence or a structure.
 
-1. Write `docs/manual/<section>/<page>.md` by the rules of [docs/manual/README.md](../manual/README.md): title line,
-   plain summary, `##`/`###` headings, relative `.md` links, only what the code of this version does.
-2. Add the page id to `contents` in [internal/manual/manual.go](../../internal/manual/manual.go) and the same line to
-   both lists of `docs/manual/README.md`, in the same position and with the page's title.
-3. If a screen should open the page from the Documentation link, add the route prefix to `HELP_TOPICS`.
-4. Run `go test ./internal/manual/ ./internal/api/v1/ -run R_API_054` and `npm run lint` in `web/`.
-5. Run the white-label scan before the commit (the manual is the most likely place for a product comparison to slip in).
+## Add a page
+
+1. Write `docs/manual/<section>/<page>.md` by the rules above.
+2. Add `{ id: <page>, kind: <concept|task|format|runbook|reference> }` to its section in `nav.yaml`, at its place in the reading order.
+3. Run `go generate ./internal/manual` (the typed page list); if a screen should open the page, add its route prefix to
+   `HELP_TOPICS`, and link a heading from a screen with `docHref('<section>/<page>', '<slug>')`.
+4. Run `go test ./internal/manual/ ./internal/docserver/`, `make web-lint`, and the white-label scan of the page.
+5. Look at the page: `make ui-dev` serves it at `https://localhost:<web port>/docs/` (the backend builds the styles with
+   `build-embed.mjs docs`).
 
 ## Tests
 
-| Test | What it pins |
-|---|---|
-| `TestR_API_054_EmbeddedManualLoads` | The embedded manual loads: every page exists, has a title, a summary and headings; every link resolves |
-| `TestR_API_054_ReadmeListsTheContents` | `docs/manual/README.md` lists the sections and pages in the order and with the titles of `contents` |
-| `TestR_API_054_LinksBecomeHelpRoutes`, `TestR_API_054_DefectsAreRefused` | Link rewriting, reading order, and every defect that stops a load |
-| `TestR_API_054_LinkedRenderingResolvesRelativeLinks` | `RenderLinked` in the README renderer; `Render` still drops relative links |
-| `TestR_API_054_TheManualOperations`, `TestR_API_054_AnonymousReadersFollowTheAnonymousAccessSetting` | The operations: order, page fields, ETag and `304`, `404`, the anonymous gate, `503` without a manual |
-| [help.spec.ts](../../web/src/app/features/help/help.spec.ts), `app.spec.ts`, `app.routes.spec.ts` | The overview, a page, link navigation and scrolling, errors; the Documentation link's target per screen; both routes with title and axe |
+| Test | Tier, time | What it pins |
+|---|---|---|
+| `TestR_API_054_TheSiteLoads` | unit, the embedded docs, ~0.1 s | every page of `nav.yaml` loads and lays out; home, indexes, 404, sign-in |
+| `TestR_API_054_NavCoversEveryFileOnce`, `…_LinksAndAnchorsResolve`, `…_DefectsAreRefused` | unit, `fstest.MapFS`, ms | the tree against the files; links and slugs; every refused defect |
+| `TestR_UI_050_PageLayout` | unit, ms | one `h1`, breadcrumbs, `aria-current`, TOC twice, neighbours, availability box, alerts, code, tables, `<details>`, no style attribute |
+| `TestR_API_054_DocsGate`, `…_ETagAndCSP`, `…_VersionFollowsItsGate`, `…_UnknownPageIsTheLayout404`, `…_TheSiteIsRenderedByTheFirstRequest`, `TestR_HA_020_TheDocsFilesOfTheOtherRelease` | handler in process behind the client chain, ms | gate, headers, version variant, 404 and 503, lazy render, the shared store |
+| `TestR_AUTH_001_SessionRules` (the `/docs` case) | unit, ms | the session cookie is a credential on `/docs` for GET and HEAD only |
+| [docs.spec.ts](../../web/src/docs/docs.spec.ts) | vitest, jsdom, ms | the drawer, the scroll-spy, the scheme, the copy button |
+| `app.spec.ts`, `help-topics` lookups in the feature specs | vitest | the Documentation link's address per screen, `target="_blank"` |
+| Renders `docs-home`, `docs-page`, `docs-section`, `docs-not-found` | `make ui-renders GREP=docs`, 24 pictures | the four documents, both schemes, three widths |
+
+A page or heading a screen links to that is renamed fails `tsc` through the generated types; `make generate-check` fails on a stale
+`docs-pages.generated.ts`.
 
 ## What is not done yet
 
-- No browser journey visits the help area; the component tier and `app.routes.spec.ts` (axe on jsdom, without the colour
-  check) cover it.
-- The manual is English only (Q-UI-86 applies); a German manual would need a second set of files and a locale parameter.
-- There is no search over the manual.
+- No search (D2), no diagrams or screenshots and no page rules (D3), no generated reference (D4), no internet export (D5); the
+  pages are today's, moved, not yet rewritten (C1 to C8).
+- A Bastion serves no documentation; the one link of a view the Bastion shares (an Ansible role's "How to publish a role") opens
+  `/docs/…` there, which the Bastion answers 404.

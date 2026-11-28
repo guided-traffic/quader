@@ -1849,7 +1849,7 @@ describe('Bastions in the navigation and the help (R-BAS-007, R-UI-050)', () => 
         .flatMap((a) => areaItems(a))
         .map((i) => i.route);
     expect(routes()).toContain('/admin/bastions');
-    expect(helpFor('/admin/bastions')).toEqual(['/help', 'admin', 'bastion']);
+    expect(helpFor('/admin/bastions')).toBe('/docs/bastion/bastion');
     TestBed.inject(SessionStore);
     const none = await renderScreen(BastionList, { capabilities: ['repositories:read-config'] });
     expect(

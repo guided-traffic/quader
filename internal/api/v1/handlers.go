@@ -18,7 +18,6 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/legaltext"
-	"github.com/guided-traffic/quader/internal/manual"
 	"github.com/guided-traffic/quader/internal/sysstate"
 )
 
@@ -239,18 +238,6 @@ type Options struct {
 	// (resolution_api.go); nil disables the operation with 503.
 	Resolution ResolutionExplainer
 	// <<< M2 virtual
-
-	// >>> M2 manual
-	// Manual is the embedded manual behind the manual operations (manual_api.go);
-	// nil answers them with 503.
-	Manual *manual.Manual
-	// LoadManual produces the manual on the first request that needs it, when Manual
-	// is nil. It must be safe for concurrent use and return the same result every
-	// time (the composition root passes a sync.OnceValues, shared by the endpoints),
-	// so a replica does not render the manual before it is ready (Q-OPS-157). An
-	// error answers the operations with 503.
-	LoadManual func() (*manual.Manual, error)
-	// <<< M2 manual
 
 	// Legal are the imprint and the privacy notice of ui.legal, rendered at start (legal_api.go, R-UI-225); nil answers both pages
 	// null, as an installation without texts does.

@@ -71,15 +71,15 @@ for (const screen of locale === 'de' ? screens.filter((s) => s.de) : screens) {
         sessionStorage.removeItem(keep);
       }, KEEP_OPEN);
       // A phone's scrollbars lie over the content and take no room: so they do in the phone's pictures, on every load of the page, a
-      // walk's own loads too (a style added after the screen's load went with the walk's next one, 2026-11-25). A page that is not the
-      // app (the dev server's own answer) keeps its scrollbars.
+      // walk's own loads too (a style added after the screen's load went with the walk's next one, 2026-11-25), and so do the documentation
+      // site's pages, which name their nonce in a meta element. A page that is neither (the dev server's own answer) keeps its scrollbars.
       await page.addInitScript(() => {
         if (window.innerWidth >= 600) return;
         document.addEventListener('DOMContentLoaded', () => {
-          if (!document.querySelector('quader-root')) return;
+          if (!document.querySelector('quader-root, meta[name="csp-nonce"]')) return;
           const style = document.createElement('style');
           // The page's nonce, which a page served with its content security policy (the Bastion's) requires of a style (Q-UI-1447).
-          const nonce = document.querySelector('quader-root')?.getAttribute('ngcspnonce');
+          const nonce = document.querySelector('quader-root')?.getAttribute('ngcspnonce') ?? document.querySelector('meta[name="csp-nonce"]')?.getAttribute('content');
           if (nonce) style.nonce = nonce;
           style.textContent = '* { scrollbar-width: none; }';
           document.head.append(style);

@@ -97,11 +97,6 @@ quader-package-readme {
       white-space: nowrap;
     }
   }
-
-  // The help page's prose keeps a comfortable measure; tables, code and diagrams use the full width.
-  &.help-readme .readme > :is(p, ul, ol, dl, blockquote, h1, h2, h3, h4, h5, h6) {
-    max-inline-size: 110ch;
-  }
 }
 
 // The prose of a documentation entry (R-UI-061) is a run of paragraphs: the first and the last sit flush, so that a table cell and a

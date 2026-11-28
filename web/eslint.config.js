@@ -58,6 +58,12 @@ module.exports = defineConfig([
     rules: { 'no-restricted-syntax': 'off' },
   },
   {
+    // The documentation site's script (src/docs, R-UI-050) is no part of the application: it keeps the reader's colour scheme in
+    // the browser's storage itself, where the application has its storage wrapper.
+    files: ['src/docs/main.ts'],
+    rules: { 'no-restricted-syntax': 'off' },
+  },
+  {
     files: ['src/**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {},

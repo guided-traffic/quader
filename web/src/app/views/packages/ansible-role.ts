@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { PackageVersion } from '../../api/packages-api';
 import { repositoryCommands } from '../../core/project-links';
 import { ROLE_UPLOAD_ACT } from '../acts';
+import { docHref } from '../../core/help-topics';
 
 /*
  * A role an Ansible Galaxy remote read (formats/ansible.md R-ANS-056): the package `role/<id>`, shown by its display name `<owner>.<name>`,
@@ -98,7 +99,7 @@ function readmeSentence(f: RoleFacts): string {
  */
 @Component({
   selector: 'quader-ansible-role-readme-note',
-  imports: [NgComponentOutlet, RouterLink],
+  imports: [NgComponentOutlet],
   template: `
     @if (!hasReadme()) {
       <p class="empty" data-testid="role-readme-state">{{ sentence() }}</p>
@@ -107,7 +108,7 @@ function readmeSentence(f: RoleFacts): string {
       <span i18n="@@pkg.role.publish"
         >Roles come to Quader from a Galaxy. To publish a role of your own, put it into the roles directory of a collection and publish
         the collection.</span
-      >&ngsp;<a routerLink="/help/user/ansible-collections" fragment="publish-a-role-put-it-into-a-collection" i18n="@@pkg.role.publish-how"
+      >&ngsp;<a [href]="docHref('formats/ansible-collections', 'publish-a-role-put-it-into-a-collection')" target="_blank" rel="noopener" i18n="@@pkg.role.publish-how"
         >How to publish a role</a
       >
     </p>
@@ -128,6 +129,8 @@ function readmeSentence(f: RoleFacts): string {
   `,
 })
 export class AnsibleRoleReadmeNote {
+  /** The documentation's address of a page and a heading, typed (R-UI-050); a link opens it in a tab of its own. */
+  protected readonly docHref = docHref;
   readonly facts = input.required<RoleFacts>();
   readonly hasReadme = input.required<boolean>();
   /** The project of the page: where a collection with the role would be published. */

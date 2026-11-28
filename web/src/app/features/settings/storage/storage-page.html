@@ -48,7 +48,7 @@
           &ngsp;<span class="count">{{ shownCount() }}</span>
         }
       </h2>
-      <a class="help-link" routerLink="/help/admin/storage" fragment="connections" [quaderTooltip]="connectionsHelp" i18n-aria-label="@@storage.connections.about" aria-label="About the connections">
+      <a class="help-link" [href]="docHref('operate/storage', 'connections')" target="_blank" rel="noopener" [quaderTooltip]="connectionsHelp" i18n-aria-label="@@storage.connections.about" aria-label="About the connections">
         <span class="material-icons" aria-hidden="true">help_outline</span>
       </a>
     </div>
@@ -64,7 +64,7 @@
   <section id="availability" class="page-section" aria-labelledby="storage-availability-heading">
     <div class="section-head">
       <h2 id="storage-availability-heading" tabindex="-1" i18n="@@storage.availability.heading">Availability</h2>
-      <a class="help-link" routerLink="/help/admin/storage" fragment="availability" [quaderTooltip]="availabilityHelp" i18n-aria-label="@@storage.availability.about" aria-label="About the availability">
+      <a class="help-link" [href]="docHref('operate/storage', 'availability')" target="_blank" rel="noopener" [quaderTooltip]="availabilityHelp" i18n-aria-label="@@storage.availability.about" aria-label="About the availability">
         <span class="material-icons" aria-hidden="true">help_outline</span>
       </a>
     </div>
@@ -94,7 +94,7 @@
   <section id="encryption" class="page-section" aria-labelledby="storage-encryption-heading">
     <div class="section-head">
       <h2 id="storage-encryption-heading" tabindex="-1" i18n="@@storage.encryption.heading">Encryption</h2>
-      <a class="help-link" routerLink="/help/admin/storage" fragment="encryption" [quaderTooltip]="encryptionHelp" i18n-aria-label="@@storage.encryption.about" aria-label="About the encryption">
+      <a class="help-link" [href]="docHref('operate/storage', 'encryption')" target="_blank" rel="noopener" [quaderTooltip]="encryptionHelp" i18n-aria-label="@@storage.encryption.about" aria-label="About the encryption">
         <span class="material-icons" aria-hidden="true">help_outline</span>
       </a>
     </div>
@@ -108,7 +108,7 @@
   <section id="integrity" class="page-section" aria-labelledby="storage-integrity-heading">
     <div class="section-head">
       <h2 id="storage-integrity-heading" tabindex="-1" i18n="@@storage.integrity.heading">Integrity</h2>
-      <a class="help-link" routerLink="/help/admin/storage" fragment="integrity" [quaderTooltip]="integrityHelp" i18n-aria-label="@@storage.integrity.about" aria-label="About the integrity">
+      <a class="help-link" [href]="docHref('operate/storage', 'integrity')" target="_blank" rel="noopener" [quaderTooltip]="integrityHelp" i18n-aria-label="@@storage.integrity.about" aria-label="About the integrity">
         <span class="material-icons" aria-hidden="true">help_outline</span>
       </a>
     </div>
@@ -134,7 +134,7 @@
   <section id="problems" class="page-section" aria-labelledby="storage-problems-heading">
     <div class="section-head">
       <h2 id="storage-problems-heading" tabindex="-1" i18n="@@storage.problems.heading">Problems</h2>
-      <a class="help-link" routerLink="/help/admin/storage" fragment="problems" [quaderTooltip]="problemsHelp" i18n-aria-label="@@storage.problems.about" aria-label="About the problems">
+      <a class="help-link" [href]="docHref('operate/storage', 'problems')" target="_blank" rel="noopener" [quaderTooltip]="problemsHelp" i18n-aria-label="@@storage.problems.about" aria-label="About the problems">
         <span class="material-icons" aria-hidden="true">help_outline</span>
       </a>
     </div>

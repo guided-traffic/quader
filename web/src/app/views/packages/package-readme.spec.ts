@@ -243,30 +243,12 @@ describe('README rendering', () => {
       const said = (): string[] => [...body.querySelectorAll('a, p > span')].map((e) => text(e));
       expect(said()).toEqual(['Externes Bild: build status', 'Externes Bild', 'External image: plain text of the author']);
       // A second pass over the same document (an input changed) writes the same.
-      fixture.componentRef.setInput('pageLinks', 'help/');
+      fixture.componentRef.setInput('docLinks', true);
       await settle(fixture);
       expect(said()).toEqual(['Externes Bild: build status', 'Externes Bild', 'External image: plain text of the author']);
     } finally {
       clearTranslations();
     }
-  });
-
-  it('R-UI-050 a README keeps no help/ link; the manual keeps only a plain relative path under its prefix', async () => {
-    const html =
-      '<a href="help/user/tokens#user-content-x">a</a><a href="help/../api/v1/x">b</a>' +
-      '<a href="help/user/x?y=1">c</a><a href="helpers/x">d</a>';
-    const readme = await show(html);
-    expect([...readme.body.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))).toEqual([]);
-
-    const r = await renderScreen(PackageReadmeView, {
-      inputs: {
-        readme: { contentType: 'text/markdown', html, truncated: false, externalImagesBlocked: 0 },
-        pageLinks: 'help/',
-      },
-    });
-    const kept = [...r.root.querySelectorAll('.readme a[href]')];
-    expect(kept.map((a) => a.getAttribute('href'))).toEqual(['help/user/tokens#user-content-x']);
-    expect(kept[0]?.hasAttribute('rel')).toBe(false);
   });
 
   it('R-ANS-048 the prose of the documentation keeps the links the server built to an entry and an anchor, as addresses of the page', async () => {

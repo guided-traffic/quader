@@ -34,7 +34,7 @@ export function layoutFindings(): LayoutFinding[] {
   // refuses a style without it, and the measurement would see the page unchanged (Q-UI-1447).
   const measureStyle = (): HTMLStyleElement => {
     const style = document.createElement('style');
-    const nonce = document.querySelector('quader-root')?.getAttribute('ngcspnonce');
+    const nonce = document.querySelector('quader-root')?.getAttribute('ngcspnonce') ?? document.querySelector('meta[name="csp-nonce"]')?.getAttribute('content');
     if (nonce) style.nonce = nonce;
     return style;
   };
@@ -1576,7 +1576,21 @@ export const allowed: readonly {
   {
     check: 'sideways',
     what: /^div\.readme-table/,
-    why: "a document's table (the manual, a README) keeps its columns and scrolls in its own region where the page is narrower",
+    why: "a document's table (a README, a guide) keeps its columns and scrolls in its own region where the page is narrower",
+  },
+  {
+    // The documentation site (R-UI-050): its tables and its code blocks, as a README's.
+    check: 'sideways',
+    screen: /^docs-/,
+    what: /^div\.table-wrap$/,
+    why: "a table of the documentation keeps its columns and scrolls in its own region where the text column is narrower",
+  },
+  {
+    check: 'sideways',
+    screen: /^docs-/,
+    what: /^pre\.$/,
+    atMost: CODE_BLOCK_SCROLL,
+    why: "a code block of the documentation keeps a command as it is copied and scrolls a long line in its own region, up to a few screens",
   },
 ];
 

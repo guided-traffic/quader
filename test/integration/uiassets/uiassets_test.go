@@ -191,7 +191,9 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 			t.Errorf("B's index names %v", names)
 		}
 		var paths []string
-		st.Query(`SELECT locale || '/' || path FROM ui_assets ORDER BY 1`, func(rows pgx.Rows) error {
+		// The documentation site's hashed files (directory docs) are the binary's own and present only in a binary built with the web
+		// build (R-API-054); the rows counted here are the UI trees of the test.
+		st.Query(`SELECT locale || '/' || path FROM ui_assets WHERE locale <> 'docs' ORDER BY 1`, func(rows pgx.Rows) error {
 			var p string
 			if err := rows.Scan(&p); err != nil {
 				return err

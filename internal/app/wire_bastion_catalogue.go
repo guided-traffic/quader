@@ -248,7 +248,7 @@ func (a *App) catalogueRenderer() (catalogue.Renderer, error) {
 	}
 	router := httpserver.NewEndpointRouter(ep)
 	// No interface route answers here: the Bastion's services are none, and the routes the builder reads need none.
-	v1.New(a.apiOptions(doc, v1.BastionServices{}, nil, nil, nil)).Register(router)
+	v1.New(a.apiOptions(doc, v1.BastionServices{}, nil, nil)).Register(router)
 	statement := a.cfg.Database.RequestStatementTimeout
 	chain := httpserver.Chain{
 		Router: router, Log: a.log, Endpoint: ep, Resolver: resolver,

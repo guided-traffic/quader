@@ -774,7 +774,8 @@ func isManagementAPI(p string) bool { return p == "/api/v1" || strings.HasPrefix
 
 // sessionAllowed is the path rule of R-AUTH-001 item 3: the session cookie is
 // accepted on /api/v1 for every method, on /files for GET, HEAD, PUT and DELETE,
-// on /api/<format> for GET and HEAD, and ignored everywhere else. The login
+// on /api/<format> and on the documentation site /docs (R-API-054) for GET and
+// HEAD, and ignored everywhere else. The login
 // options ignore it too: an ended session's cookie would make the sign-in screen
 // unreachable, and the browser cannot drop an HttpOnly cookie (Q-AUTH-177); the
 // legal pages ignore it for the same reason, as the sign-in screen links to them
@@ -794,7 +795,7 @@ func sessionAllowed(method, p string) bool {
 		return true
 	case strings.HasPrefix(p, "/files/"):
 		return slices.Contains([]string{http.MethodGet, http.MethodHead, http.MethodPut, http.MethodDelete}, method)
-	case strings.HasPrefix(p, "/api/"):
+	case strings.HasPrefix(p, "/api/"), p == "/docs" || strings.HasPrefix(p, "/docs/"):
 		return method == http.MethodGet || method == http.MethodHead
 	}
 	return false

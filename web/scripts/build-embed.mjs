@@ -14,6 +14,11 @@
 // `node scripts/build-embed.mjs bastion-gui` builds and copies the Bastion's application alone, with the same checks: the UI development
 // profile's Bastion (deploy/ui-dev/bastion.sh) embeds it without the main installation's build, which its dev server serves.
 //
+// The documentation site's styles, script and fonts (project docs, web/src/docs, R-API-054) are built beside them and copied to
+// ../internal/manual/dist/: every file but the notices carries a hashed name (the shared asset store publishes them, R-HA-020), the
+// stylesheet and the script are one file each, and the build stays within its budget in angular.json. `node scripts/build-embed.mjs
+// docs` builds and copies the site alone: the UI development profile embeds it into its backend (deploy/ui-dev/serve.sh).
+//
 // QUADER_UI_BUNDLE_MARK=1 builds the second bundle of the upgrade test across two bundles (R-HA-020, Q-HA-124): the licence
 // comments of the libraries stay in the scripts instead of going to 3rdpartylicenses.txt, which changes the bytes and so
 // the hashed name of nearly every script and leaves what the scripts do as it is. That bundle gets its notices from a
@@ -29,11 +34,11 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bastionBundleFindings } from './bastion-bundle-rule.mjs';
 import { checkBudget } from './check-budget.mjs';
-import { checkHashed } from './hashed.mjs';
+import { checkHashed, isHashed } from './hashed.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const marker = 'QUADER_CSP_NONCE';
@@ -47,11 +52,13 @@ const allApps = [
   { project: 'bastion-gui', out: join(root, 'dist', 'bastion-gui'), target: join(root, '..', 'internal', 'bastion', 'gui', 'dist') },
 ];
 const only = process.argv[2];
-if (only !== undefined && only !== 'bastion-gui') {
-  console.error(`build-embed: the one argument builds the application bastion-gui alone, not "${only}"`);
+if (only !== undefined && only !== 'bastion-gui' && only !== 'docs') {
+  console.error(`build-embed: the one argument builds the application bastion-gui or the documentation's docs alone, not "${only}"`);
   process.exit(1);
 }
 const apps = only === undefined ? allApps : allApps.filter((a) => a.project === only);
+/** The documentation site's build and the tree of the binary it is copied to. */
+const docs = { project: 'docs', out: join(root, 'dist', 'docs'), target: join(root, '..', 'internal', 'manual', 'dist') };
 
 const mark = process.env['QUADER_UI_BUNDLE_MARK'] ?? '';
 if (mark !== '' && mark !== '1') {
@@ -79,6 +86,13 @@ function fail(message, lines = []) {
 const isDir = (p) => statSync(p).isDirectory();
 
 for (const app of apps) rmSync(app.out, { recursive: true, force: true });
+rmSync(docs.out, { recursive: true, force: true });
+if (only === undefined || only === 'docs') ng(release('docs'));
+if (only === 'docs') {
+  embedDocs();
+  console.log(`build-embed: copied docs to ${docs.target}`);
+  process.exit(0);
+}
 if (only === undefined) ng(mark === '1' ? [...release('web'), '--extract-licenses=false'] : release('web'));
 ng([...release('bastion-gui'), '--stats-json']);
 
@@ -189,4 +203,39 @@ for (const app of apps) {
   }
   done.push(`${app.project}: ${locales.join(', ')} to ${app.target}`);
 }
+if (only === undefined) {
+  embedDocs();
+  done.push(`docs to ${docs.target}`);
+}
 console.log(`build-embed: copied ${done.join('; ')}, each with ${notices}`);
+
+/** Every file below dir, relative to it with forward slashes. */
+function filesBelow(dir) {
+  return readdirSync(dir, { recursive: true })
+    .map(String)
+    .filter((p) => !isDir(join(dir, p)))
+    .map((p) => p.split(sep).join('/'));
+}
+
+// The documentation site (R-API-054): checked, then copied with its notices (Inter and the icon font, as the applications').
+function embedDocs() {
+  const built = join(docs.out, 'browser');
+  const files = filesBelow(built);
+  const unhashed = files.filter((p) => !isHashed(p));
+  if (unhashed.length > 0) fail('the files of docs do not match the hashed pattern of internal/webui/hashed.go:', unhashed);
+  const sheets = files.filter((p) => /^docs-[^/]*\.css$/.test(p));
+  const scripts = files.filter((p) => /^main-[^/]*\.js$/.test(p));
+  if (sheets.length !== 1 || scripts.length !== 1) {
+    fail(`the docs build holds ${sheets.length} stylesheets and ${scripts.length} scripts, not one each (internal/manual FindAssets)`);
+  }
+  const angular = readFileSync(join(docs.out, notices), 'utf8').trimEnd();
+  const text = `${angular.endsWith(rule) ? angular : `${angular}\n${rule}`}\n${iconFontNotice()}`;
+  const wanted = ['\nPackage: @fontsource-variable/inter\n', 'License: "OFL-1.1"', '\nPackage: material-icons\n'];
+  const missing = wanted.filter((s) => !text.includes(s));
+  if (missing.length > 0) fail(`docs ${notices} lacks ${missing.map((s) => JSON.stringify(s.trim())).join(', ')}`);
+  for (const name of readdirSync(docs.target)) {
+    if (name !== 'embed.go') rmSync(join(docs.target, name), { recursive: true, force: true });
+  }
+  cpSync(built, docs.target, { recursive: true });
+  writeFileSync(join(docs.target, notices), text);
+}

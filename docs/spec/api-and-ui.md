@@ -2131,40 +2131,60 @@ Acceptance criteria:
 - `TestR_API_053_TheGuideShowsTheSnippetsOfTheClientSetup` and `TestR_GENERIC_016_TheGuideShowsTheSnippetsOfTheClientSetup`: the
   guide's snippets equal the client setup's with `credentials=env`.
 
-### R-API-054 · The manual
+### R-API-054 · The documentation is served under /docs
 Priority: **MVP** · Covers: quader-only
 
-The owner's requirement of 2026-11-01: the documentation for the people who use Quader and the people who run it is
-delivered by Quader itself, behind the Documentation link of the UI (R-UI-050). The manual is Markdown in
-[docs/manual/](../manual/README.md), embedded into the binary (`docs/manual/embed.go`), so an installation always shows the
-manual of the version it runs; [internal/manual](../../internal/manual/) loads and renders it once at start-up (Q-UI-89).
+The owner's requirement of 2026-11-01, sharpened on 2026-11-28 ("… dass unsere Docs … zumindest in einem separaten Tab dargestellt
+werden und damit auch das Menü bekommen …"): Quader serves the documentation for the people who use and run it itself, as a site of
+its own ([Q-UI-1669](#q-ui-1669--the-documentation-is-a-static-site-of-its-own-served-by-every-installation-under-docs-and-published-for-the-internet),
+[ADR-318](../decisions.md#adr-318--the-documentation-leaves-the-application)). Its sources are Markdown in [docs/manual/](../manual/README.md)
+with the tree in `nav.yaml`, embedded into the binary, so an installation serves the documentation of the version it runs;
+[internal/manual](../../internal/manual/manual.go) renders them, [internal/docserver](../../internal/docserver/docserver.go) serves them.
 
-| Method | Path | Purpose | Permission |
-|---|---|---|---|
-| GET | `/api/v1/manual` | The sections (`user`, `admin`) in reading order with each page's id, title and summary | as `GET /api/v1/formats`: authenticated; anonymous while `publicContent` is true (R-AUTH-037) |
-| GET | `/api/v1/manual/{section}/{page}` | One page: `title`, `summary`, `html`, `headings` (levels 2 and 3, with their anchors), `previous` and `next` | as above |
+| Path | Answer |
+|---|---|
+| `/docs/` | The home page: a card per section |
+| `/docs/<section>/` | The section's index: its pages with their summaries; `/docs/<section>` redirects (`301`) here |
+| `/docs/<section>/<page>` | A page (R-UI-050) |
+| `/docs/_/<file>` | The site's stylesheet, script, fonts and notices; a hashed name is immutable, the notices revalidate |
+| any other path below `/docs/` | The site's 404 page, in the layout, `404` |
 
-- A page starts with a `# Title` line and a summary paragraph of plain text; the HTML is the page below the title, rendered
-  by the renderer and the sanitizer of R-UI-008 with a source bound of 1 MiB. A relative link to another page
-  (`access-tokens.md#create-a-token`, `../admin/endpoints.md`) becomes `help/<section>/<page>` with
-  `#user-content-<slug>` for a heading, a link inside the page `#user-content-<slug>`; every other relative link is removed
-  as in a README.
-- The contents are fixed in `internal/manual`; a page that is missing, a file outside the contents, a page without a title
-  or summary and a link to a page or a heading that does not exist stop the load, so start-up fails rather than serve a
-  broken manual. The test of the package loads the embedded files, so such a manual never passes CI.
-- Both answers carry the same strong ETag, a hash over every rendered page and the renderer version; a matching
-  `If-None-Match` answers `304`. An unknown section or page answers `404`. The text is English (Q-UI-86 applies).
+- **Family and gate** ([Q-UI-1676](#q-ui-1676--on-an-installation-todays-gate-the-version-under-its-own-gate-the-readers-theme)).
+  `/docs/` belongs to the family `ui` ([endpoints.md](endpoints.md) R-EP-005): `api`, `web` and `all` serve it. A page is read by a
+  caller with a credential (the session cookie is one on `/docs` for `GET` and `HEAD`, R-AUTH-001 item 3) and by an anonymous one
+  while `publicContent` is true (R-AUTH-037); any other caller gets the sign-in page, `401`, without the navigation. The files below
+  `/docs/_/` are served to every caller. Another method answers `405`.
+- **Version and theme.** The header shows the binary's version where `GET /api/v1/system/version` answers the caller (a credential,
+  or `system.public_version`); the root element carries the theme stored in the caller's preferences (R-API-021), which the reader's
+  own choice in the site overrides in the browser.
+- **Rendering.** The site is rendered once, by the first request for a document (Q-OPS-157); a site that cannot be rendered answers
+  `503` and logs the error. A page is GitHub-compatible Markdown with four conventions
+  ([Q-UI-1682](#q-ui-1682--a-page-is-github-compatible-markdown-with-four-conventions)); the render refuses a page file `nav.yaml`
+  does not list or lists twice, a page without a `# Title` line and a plain summary, a link to a page or heading that does not
+  exist, raw HTML other than `<details>` and `<summary>`, and an image. The test of `internal/manual` loads the embedded sources, so
+  such a site never passes CI.
+- **Headers.** A document carries an entity tag of the site and the caller's variant (version shown or not, theme) and
+  `Cache-Control: private, no-cache`; a matching `If-None-Match` answers `304`, without a CSP, so the stored one stays with the stored
+  document. Its own CSP has a fresh nonce, which the document names in `<meta name="csp-nonce">`, `script-src 'self'`,
+  `style-src 'self' 'nonce-…'`, `frame-ancestors 'none'`, `require-trusted-types-for 'script'` and `trusted-types 'none'`
+  ([documentation.md](../security/documentation.md)).
+- **Rolling upgrade.** The replicas publish the site's hashed files to the UI's shared asset store under the directory `docs`; a
+  hashed file the build lacks is read from there ([ha-and-helm.md](ha-and-helm.md) R-HA-020).
+- The text is English, the frame too ([Q-UI-1680](#q-ui-1680--the-site-is-english-its-frame-too)).
 
 Acceptance criteria:
 
-- The embedded manual loads; `docs/manual/README.md` lists the same sections and pages in the same order with the same
-  titles (`TestR_API_054_EmbeddedManualLoads`, `TestR_API_054_ReadmeListsTheContents`).
-- A link to another page with a heading becomes `help/<section>/<page>#user-content-<slug>`; a link to a missing page or
-  heading, a link into the repository and a page outside the contents stop the load
-  (`TestR_API_054_LinksBecomeHelpRoutes`, `TestR_API_054_DefectsAreRefused`, `TestR_API_054_LinkedRenderingResolvesRelativeLinks`).
-- The contents list `user` before `admin`; a page carries its headings and neighbours; both answer `304` for the ETag and
-  an unknown page `404`; an anonymous caller gets `200` while `publicContent` is true and `401` otherwise
-  (`TestR_API_054_TheManualOperations`, `TestR_API_054_AnonymousReadersFollowPublicContent`).
+- The embedded documentation loads and lays out: every page of `nav.yaml` with its title, summary and headings, the home page, every
+  section's index, the 404 and the sign-in page (`TestR_API_054_TheSiteLoads`); `nav.yaml` covers every page file once
+  (`TestR_API_054_NavCoversEveryFileOnce`); a link becomes `/docs/<section>/<page>#<slug>` with GitHub's slugs
+  (`TestR_API_054_LinksAndAnchorsResolve`); every defect above stops the render (`TestR_API_054_DefectsAreRefused`).
+- A signed-in caller reads a page; an anonymous one with public content too; without it the sign-in page answers `401`
+  (`TestR_API_054_DocsGate`); the entity tag, `304`, the CSP and its nonce, the files' caching (`TestR_API_054_ETagAndCSP`); the
+  version follows its gate (`TestR_API_054_VersionFollowsItsGate`); an unknown address is the 404 page, a section without its slash
+  redirects, a broken site answers `503` (`TestR_API_054_UnknownPageIsTheLayout404`); building the handler renders nothing, the first
+  page renders once (`TestR_API_054_TheSiteIsRenderedByTheFirstRequest`); the other release's files come from the store
+  (`TestR_HA_020_TheDocsFilesOfTheOtherRelease`), all in [internal/manual](../../internal/manual/manual_test.go) and
+  [internal/docserver](../../internal/docserver/docserver_test.go).
 
 ### R-API-055 · User avatars
 Priority: **MVP** · Covers: quader-only
@@ -3810,8 +3830,8 @@ Priority: **MVP** · Covers: UI-001, UI-004
   except by an instance administrator's choice of a suggestion marked **Admin area** (R-UI-099,
   [Q-UI-390](#q-ui-390--enter-in-the-top-bars-search-opens-a-results-page-of-the-main-area-no-search-leads-into-the-admin-area),
   the owner's rule in [CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details-on-demand)). The **Documentation** link (R-UI-050) opens
-  the manual page of the current screen, or the overview of the help area, which is titled "Documentation" like the link
-  (owner, 2026-11-06; Q-UI-90). The theme button offers
+  the documentation page of the current screen, or the documentation's start, in a browser tab of its own (owner, 2026-11-06 and
+  2026-11-28; Q-UI-90, Q-UI-1672). The theme button offers
   "Follow the system", "Light" and "Dark" as radio items (R-API-021); the user menu is a round 32 px avatar, the
   name in its accessible name and on top of the menu, and holds profile, client setup, language and sign-out. The
   avatar (owner, 2026-11-07: "Ich möchte, dass im Frontend eine Kopie von DiceBear mit dem Style Bottts genutzt wird, um
@@ -3968,7 +3988,6 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/builds`, `/builds/{build}`, `/builds/{build}/{number}` | Builds (P1, specified, not built) | R-UI-040 |
 | `/guides`, `/guides/{format}` | Guides: the formats as tiles, the repositories of one format | R-UI-124 |
 | `/guides/{format}/{class}` (`?client=`) | The guide of a class without a repository | R-UI-124 |
-| `/help`, `/help/{section}/{page}` | The manual: the overview of both guides, a page | R-UI-050 |
 | `/profile`, `/profile/tokens`, `/profile/sessions`, `/profile/usage` | Profile, personal tokens, sessions, the caller's own usage | R-UI-029, R-UI-185 |
 | `/integrations/webhooks`, `/integrations/webhooks/{key}` | Webhooks (P1, specified, not built) | R-UI-039 |
 | `/admin`, `/admin/dashboard` | The admin area starts at the dashboard for the holder of `settings:read`, else at its first screen the caller may use | R-UI-038 (Q-OPS-175) |
@@ -4859,43 +4878,47 @@ Acceptance criteria:
   `troubleshooting` (kit check 8), and every code its troubleshooting table names is a code of the problem catalog,
   under the status Quader answers it with (`TestR_UI_049_TheTroubleshootingCodesAreQuaders`).
 
-### R-UI-050 · Help area and the manual
+### R-UI-050 · The documentation site
 Priority: **MVP** · Covers: quader-only
 
-The owner's requirement of 2026-11-01: a "?" at the top right behind which the user and administrator documentation of
-Quader is found, delivered by the frontend. The text is the manual of R-API-054; the UI renders no Markdown.
+The owner's requirement of 2026-11-01 (a "?" at the top right behind which the documentation is found), and of 2026-11-28: "Aktuell
+bekommen unsere Docs ja nur den mittleren Part unserer Seite. Ich bin dafür, dass unsere Docs … in einem separaten Tab dargestellt
+werden und damit auch das Menü bekommen". The site of R-API-054, opened in a browser tab of its own
+([Q-UI-1672](#q-ui-1672--every-link-into-the-docs-opens-a-browser-tab-of-its-own)).
 
-- **Entry.** The Documentation link of the top bar (R-UI-002) links to the manual page of the current screen: the longest route
-  prefix of `HELP_TOPICS` in [core/help-topics.ts](../../web/src/app/core/help-topics.ts) (for example `/admin/endpoints`
-  to the administrator guide's endpoints page), or the overview `/help` where none matches (Q-UI-90). The lint
-  (`web/scripts/check-rules.mjs`) fails when a page named there is not a file of `docs/manual/`.
-- **Overview** (`/help`): both guides with every page's title and summary, each a link to the page, and a link to the
-  guides of R-UI-049 for the commands of a package client. For a plain user (R-UI-067) the administrator guide is a closed
-  section at the end (Q-UI-324).
-- **Page** (`/help/<section>/<page>`): the contents of both guides beside the page with the current page marked
-  (`aria-current`), the page title as the heading and the document title, "On this page" from the page's headings, the
-  page's HTML bound like a README (R-UI-008, the same component and finishing pass), and links to the previous and the
-  next page. A link of the text to another page stays a link and opens the page in the application (a modified click
-  opens it in a new tab through the browser); a fragment in the address scrolls to its heading. The contents are a navigation column:
-  they stick beside the page and scroll their own entries, at most as high as the panel's view (R-UI-215, Q-UI-1112). On narrow
-  content the contents give way to a link back to the overview.
-- The manual's text is English and marked `lang="en"`; the frame is translated (Q-UI-86). The area sits behind the same
-  guard as the guides: signed-in callers, anonymous ones while `publicContent` is true.
-- **Width** (Q-UI-97). The page takes the width of its column, which grows with the viewport; the prose keeps a measure
-  of 80 characters, tables and code use the full width. A table sits in a container of its own that scrolls sideways
-  when it is wider; its cells break at spaces only, code in a cell stays whole, and the first column has a minimum width.
-- Accessibility as R-UI-044: one `h1`, landmarks for the contents, "On this page" and the page navigation.
+- **Entry.** The **Documentation** link of the top bar (R-UI-002) opens the documentation page of the current screen, `target="_blank"`,
+  with the `open_in_new` sign: the longest route prefix of `HELP_TOPICS` in [core/help-topics.ts](../../web/src/app/core/help-topics.ts),
+  or `/docs/` where none matches (Q-UI-90). The search's place **Documentation** (R-UI-097) opens `/docs/` in a new tab. A screen links
+  a heading through `docHref(page, anchor)`, typed by `docs-pages.generated.ts`, which `go generate` writes from the sources: a link to a
+  page or heading that does not exist fails the build.
+- **Page** ([Q-UI-1671](#q-ui-1671--the-page-three-columns-in-quaders-frame)). A header in the frame's fill (the mark and "Quader Docs",
+  the version, the theme toggle, **Open Quader**); the navigation of every section (its icon, its pages, the current section open, the
+  current page `aria-current`), 16 rem, sticky, a scroll of its own as a navigation column (R-UI-215, Q-UI-1112), a drawer below
+  1,024 px; breadcrumbs; the title as the one `h1`, the summary as the lead; the text column at most 52 rem with body text of 16 px on
+  1.6, tables (in a container that scrolls sideways when wider), code (its language and a copy button), alerts and the availability box
+  the full column; "On this page" from the `h2` and `h3`, beside the text with scroll-spy from 1,200 px and a closed disclosure under
+  the title below; the previous and the next page.
+- **Home and index.** The home page shows a card per section (icon, title, its line, its first three pages); a section's index lists
+  its pages with their summaries. The 404 page is in the layout with the navigation; the sign-in page has none.
+- **Tree** ([Q-UI-1677](#q-ui-1677--the-tree-by-task-and-audience-one-page-per-format)): Get started, Use, Formats, Security and
+  compliance, Administer, Bastion, Install and operate. Developer, spec, decision and security pages stay on GitHub
+  ([Q-UI-1679](#q-ui-1679--developer-spec-decision-feature-and-security-pages-stay-on-github)).
+- **Script.** The site's script (project `docs` of `web/angular.json`, `web/src/docs/`) sets the scheme before the page is drawn (the
+  reader's own choice in this browser over the account's theme over the browser's setting), and runs the drawer, the scroll-spy and
+  the copy buttons; it builds every element with `textContent`, as Trusted Types require.
+- Accessibility as R-UI-044: one `h1`, landmarks for the navigation, the breadcrumbs, the text, "On this page" and the page navigation,
+  a skip link.
 
 Acceptance criteria:
 
-- The Documentation link leads to `/help/admin/endpoints` on the endpoints screen, to `/help/user/files` on the page of a folder or a file of a repository,
-  to `/help/admin/operations` on the jobs screen and to `/help` on the signed-out screen (`app.spec.ts`).
-- The overview lists both guides with every page linked; a page shows its title, its headings, the contents and its
-  neighbours; a link to another page navigates in the application to that page and heading, a link inside the page
-  scrolls; an unknown page and a failed read show the error with a retry; axe finds no serious or critical violation
-  ([help.spec.ts](../../web/src/app/features/help/help.spec.ts), `app.routes.spec.ts` for both routes).
-- A table of the manual sits in a focusable `.readme-table` container, and wrapping twice does not nest
-  ([package-readme.spec.ts](../../web/src/app/views/packages/package-readme.spec.ts), help.spec.ts).
+- The Documentation link leads to `/docs/operate/endpoints` on the endpoints screen, to `/docs/formats/files` on the page of a folder or
+  a file of a repository, to `/docs/operate/operations` on the jobs screen and to `/docs/` on a screen without a page, each with
+  `target="_blank"` and `rel="noopener"` (`app.spec.ts`).
+- A page has one `h1`, the breadcrumbs, the navigation with the current section open and the page marked, the table of contents
+  twice, the neighbours, the availability box, the alerts, code with its language, tables in their container, `<details>`, and no
+  style attribute (`TestR_UI_050_PageLayout`); the drawer, the scroll-spy, the scheme and the copy button
+  ([docs.spec.ts](../../web/src/docs/docs.spec.ts)).
+- The renders `docs-home`, `docs-page`, `docs-section` and `docs-not-found` show the four documents in both schemes at the three widths.
 
 ### R-UI-020 · Repository list
 Priority: **MVP** · Covers: UI-030, REPO-007
@@ -7433,7 +7456,7 @@ Priority: **MVP** · Covers: quader-only
   `?doc=<type>/<name>` (the `menu_book` icon, the entry's name, "· <type> · <collection> <version>" muted); a project `/projects/<key>`; a page its route; a user
   `/admin/users/<username>`; a group `/admin/groups/<name>`.
 - **Pages** are matched in the browser, in the UI's language, by the project rule of R-API-062 over the labels of the Places of
-  R-UI-096 and of Sessions (`/profile/sessions`) and Documentation (`/help`); **Admin pages** over the labels
+  R-UI-096 and of Sessions (`/profile/sessions`) and Documentation (`/docs/`, opened in a new tab, Q-UI-1672); **Admin pages** over the labels
   of the admin side bar's entries the administrator may use.
 - **Highlighting** ([Q-UI-409](#q-ui-409--the-matched-text-is-bold-marked-by-the-client)). Every occurrence of each term of the text
   in the shown name is bold (weight 600), case-insensitively; overlapping marks merge. Nothing else is coloured.
@@ -9774,7 +9797,7 @@ Priority: **P1** · Covers: quader-only
     removes the mark.
   - Where local storage cannot be written, the button is not shown. Nothing is removed on the server, and nothing is audited.
 - **Empty:** "No download has finished yet." When everything is hidden: the line above only.
-- **The foot of the panel:** a link **About this list** to the manual's page (`/help/admin/operations#downloads-from-upstreams`).
+- **The foot of the panel:** a link **About this list** to the documentation's page (`/docs/operate/operations#downloads-from-upstreams`, a new tab).
 - **Words** (German build, formal): Laufend, Abgeschlossen, Downloads filtern, Alle ausblenden, "Auf diesem Gerät ausgeblendet: 100.",
   Wieder anzeigen, In der Warteschlange ansehen, Fehlgeschlagen, Abgebrochen, Unterbrochen, Mirror-Durchlauf, Schwachstellendatenbank,
   Über diese Liste, "connection_reset bei der Datei …", "Ein Replikat hat angehalten, während dieser Download lief.", "und 140 weitere laufen", "Kein Download aus einem Upstream läuft.", "Noch kein Download ist abgeschlossen.",
@@ -9921,7 +9944,7 @@ server knows, it sends as a code with its parameters
   `lang="en"` and not translated, for whoever has to report it.
 - **What stays as it came.** What a person typed (descriptions, notes, reasons of a release or a block, a banner's message), what an
   upstream wrote (a package's description, an advisory's summary), names and identifiers, and the texts that are English by decision
-  and marked `lang="en"`: the manual (R-UI-050), a format's guide (Q-UI-86) and a format's settings schema (Q-UI-79). What a person
+  and marked `lang="en"`: a format's guide (Q-UI-86) and a format's settings schema (Q-UI-79). What a person
   or an upstream wrote is marked `translate="no"` (a package's description in its page's header, an upstream's hit and package, a
   request's note and a decline's reason; since the German pass of 2026-11-25 also a repository's description in its page's header,
   a package's description in a repository's list, the descriptions of a project, a repository and a package among the search's
@@ -13832,6 +13855,8 @@ and a code block of the prose gets a copy button (R-UI-125).
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
 
+**Revised by [Q-UI-1680](#q-ui-1680--the-site-is-english-its-frame-too) (the development agent, 2026-11-28):** the documentation site is English, its frame too; a guide's frame in the application stays translated.
+
 Context: R-UI-045 translates every text of the UI. A guide's text is the format's (Q-ARCH-235), rendered by the server.
 
 | Option | What it means | For | Against |
@@ -13911,6 +13936,8 @@ screens' green to the contrast rule.
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
 
+**Revised by [Q-UI-1669](#q-ui-1669--the-documentation-is-a-static-site-of-its-own-served-by-every-installation-under-docs-and-published-for-the-internet) (owner, 2026-11-28):** the documentation is a static site the binary renders and serves under `/docs/`; the two operations and the help area are gone ([ADR-318](../decisions.md#adr-318--the-documentation-leaves-the-application)).
+
 Context: the owner wants the user and administrator documentation delivered by the frontend (R-UI-050). The server already
 renders and sanitizes Markdown for READMEs and guides (R-UI-008, R-API-053), and the UI binds that HTML with one component.
 
@@ -13934,6 +13961,8 @@ R-API-053 already cover for package clients.
 ### Q-UI-90 · What the help button opens
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+
+**Revised by [Q-UI-1672](#q-ui-1672--every-link-into-the-docs-opens-a-browser-tab-of-its-own) (the development agent, 2026-11-28):** the page of the current screen stands; it opens on the documentation site in a browser tab of its own, and `/docs/` where no page matches.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14094,6 +14123,8 @@ The browser tier's axe run has not seen the blue palette yet.
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
 
+**Revised by [Q-UI-1671](#q-ui-1671--the-page-three-columns-in-quaders-frame) (the development agent, 2026-11-28):** the site's text column is at most 52 rem, which tables, code and alerts fill; a wider table scrolls sideways in its container.
+
 Context: the page of the manual was capped at 52 rem, so on a wide screen its tables sat in a narrow column with the
 right half of the screen empty, and the table cells broke inside words ("al / l", "Servi / ce"): the README styles set
 `overflow-wrap: anywhere`, which also lowers the minimum width a column may shrink to, and the table was a `display:
@@ -14106,7 +14137,7 @@ block` element that never took the container's width.
 | (c) A larger fixed cap (for example 80 rem) | Only the number changes | One line of CSS | Still empty space on wide screens and still too narrow for a wide table; the number is a guess |
 
 **Choice:** (a). Rules (the layout is in [package-readme.scss](../../web/src/app/views/packages/package-readme.scss)
-and [help-page.scss](../../web/src/app/features/help/help-page.scss)):
+and the help page's stylesheet, gone with the help area since R-UI-050's site):
 
 - The article has no `max-inline-size`; the contents column keeps its 15 rem.
 - The help page marks its README `help-readme`; only then are the direct `p`, `ul`, `ol`, `dl`, `blockquote` and
@@ -14124,7 +14155,7 @@ takes 110 characters, wider than the classic measure but still a line the eye ca
 of option (b) is not. Revisit when a manual page carries a table whose first column is long prose (the 9 rem minimum then
 squeezes less than it helps), or when the owner wants the prose wider or narrower at the walkthrough.
 
-**Applied in the spec:** R-UI-050; [manual.md](../developer/manual.md#layout-of-a-page).
+**Applied in the spec:** R-UI-050; [manual.md](../developer/manual.md#the-page).
 
 ### Q-UI-98 · The file browser is two panes with a toolbar and a details header
 
@@ -18390,6 +18421,8 @@ walkthrough shows readers look for the project's members.
 ### Q-UI-324 · The plain user gets the administrator guide as a closed section of the documentation
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+
+**Revised by [Q-UI-1677](#q-ui-1677--the-tree-by-task-and-audience-one-page-per-format) (the development agent, 2026-11-28):** the site's navigation opens only the current section, so no reader wades through another's; there is no overview of both guides any more.
 
 Context: the documentation's overview (R-UI-050) lists the user guide and the administrator guide one after the other for everyone;
 the plain user scrolls through the guide of running Quader to reach nothing of theirs (UI-A-21).
@@ -27272,7 +27305,7 @@ under the panel's edge until the page scrolls to its end.
 
 **Applied in the spec:** R-UI-027, R-UI-037, R-UI-050, R-UI-060, R-UI-215. Code: [sticky-when-fits.ts](../../web/src/app/shared/ui/sticky-when-fits.ts),
 [_browse.scss](../../web/src/styles/_browse.scss), [ansible-docs.ts](../../web/src/app/views/packages/ansible-docs.ts),
-[help-page.scss](../../web/src/app/features/help/help-page.scss), [policy-editor.scss](../../web/src/app/features/permissions/policy-editor.scss),
+the help page's stylesheet (gone with the help area), [policy-editor.scss](../../web/src/app/features/permissions/policy-editor.scss),
 [audit-log.ts](../../web/src/app/features/audit/audit-log.ts), `--quader-page-height` in [_tokens.scss](../../web/src/styles/_tokens.scss).
 
 ### Q-UI-1113 · The render check inner-scroll measures every box that scrolls by itself, in the window's first height
@@ -33824,6 +33857,132 @@ and `repository-npm-vendor-menu`, and on the Bastion's `bastion-repository-image
 inside itself, and `row-offset` a head with one on its first lines.
 
 **Applied in the spec:** R-UI-174, R-UI-275; Q-UI-308. Style guide: [Lists](../developer/ui-style-guide.md#lists).
+
+### Q-UI-1669 · The documentation is a static site of its own, served by every installation under /docs and published for the internet
+
+Status: **Decided by the owner on 2026-11-28** ("Okay, dann machen wir Option C", 18:27). R-API-054, R-UI-050,
+[ADR-318](../decisions.md#adr-318--the-documentation-leaves-the-application); revises
+[Q-UI-89](#q-ui-89--how-the-manual-reaches-the-ui).
+
+Context: the owner (2026-11-28): the documentation got only the middle part of the page; he wants it in a container role of its own, or
+at least in a tab of its own with its own menu, laid out like a good documentation site, and later on the internet.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A container role `docs` with a Deployment of its own | The owner's first idea; separate restarts | Two pods, a PDB, a policy rule, a route and a certificate on every installation for text that changes only with a release; the internet still needs a server |
+| (a′) As (a) with an image of its own | A smaller pod | One more image per release to build, scan, describe, publish and keep current |
+| (b) A bare Angular route in a tab, fed by the API | Smallest change | A second rendering for the internet; the app's bundle to read text; nothing for a crawler |
+| **(c) One static site rendered by the binary, `/docs/` in the family `ui`, its own tab, exported for the internet later** | No new role, Deployment, image, port or certificate; the running version's documentation; the internet from the same renderer | A few MiB more in the image once screenshots come |
+| (d) Only a link to an external site | Nothing to build | Air-gapped installations reach no site; another version |
+
+**Choice:** (c). The export for the internet is a later package (D5).
+
+### Q-UI-1670 · The site is rendered by Quader's own renderer, no static-site generator
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-API-054.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `internal/manual` grown: goldmark with GFM, a layout template, a script and styles from the web workspace** | No new toolchain; the link check exists and is strict; the documentation stays in the binary; the CSP stays ours; the look is the app's tokens | We write the layout, the navigation and later the search |
+| (b) Hugo as a pinned binary | Menus and sections built in | A toolchain, a theme to write anyway |
+| (c) Astro Starlight | Navigation and search built in | Hundreds of npm packages; `:::note` shows raw on GitHub; its search needs `'wasm-unsafe-eval'` |
+| (d) MkDocs Material | Navigation and search built in | A Python toolchain; `!!! note` shows raw on GitHub |
+
+**Choice:** (a). **Rationale:** what a generator saves is the part we must restyle anyway. The styles and the script are a third project of
+`web/angular.json` (`docs`, `web/src/docs/`), a TypeScript entry without Angular, which `build:embed` copies to `internal/manual/dist/`
+with a budget of 100 kB (checked on 2026-11-28: the application builder emits hashed `docs-<hash>.css`, `main-<hash>.js` and fonts).
+
+### Q-UI-1671 · The page: three columns in Quader's frame
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-UI-050; revises [Q-UI-97](#q-ui-97--the-manuals-article-takes-the-width-of-its-column-only-the-prose-keeps-a-measure).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Header (frame fill, 48 px), navigation 16 rem, text at most 52 rem with body text of 16 px on 1.6, "On this page" 15 rem from 1,200 px, a drawer below 1,024 px** | A reader sees where they are in the documentation, on the page, and what to read next; the reference's proven geometry in Quader's materials | A layout of our own to keep |
+| (b) The app's shell around the docs, a wider panel | Nothing new | The owner's "middle part" again |
+| (c) A documentation site's layout one to one | Proven | Its brand, which white label forbids |
+
+**Choice:** (a).
+
+### Q-UI-1672 · Every link into the docs opens a browser tab of its own
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-UI-050; revises [Q-UI-90](#q-ui-90--what-the-help-button-opens) in where the page opens.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A new tab (`target="_blank"`, `rel="noopener"`, the `open_in_new` sign and "(opens in a new tab)" for a screen reader)** | The owner's words; a screen with an unsaved form stays as it was | One more tab |
+| (b) The same tab | Back returns | An unsaved form is lost |
+| (c) A side panel | The screen stays visible | The "middle part" again, narrower |
+
+**Choice:** (a), for the top bar's link, the search's place and every link of a screen to a heading (`docHref`).
+
+### Q-UI-1676 · On an installation: today's gate, the version under its own gate, the reader's theme
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-API-054.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The gate of the public reads (a credential; anonymous while `publicContent`), the version where `GET /api/v1/system/version` answers, the account's stored theme unless the reader chose one in the site** | Nothing about access changes with the move | The session cookie becomes a credential on `/docs` for GET and HEAD (R-AUTH-001 item 3) |
+| (b) Public on every installation, since the internet will have it | Simple | Overrides an operator's `publicContent: false` for a page of his installation |
+| (c) Signed-in readers only | Simplest gate | Anonymous readers of a public installation lose today's access |
+
+**Choice:** (a). The gate is checked in the handler on the principal the stage produced, so `/docs` has no authentication path of its own.
+
+### Q-UI-1677 · The tree by task and audience, one page per format
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-UI-050; revises [Q-UI-324](#q-ui-324--the-plain-user-gets-the-administrator-guide-as-a-closed-section-of-the-documentation).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Get started, Use, Formats, Security and compliance, Administer, Bastion, Install and operate; a page per format once the content is rewritten** | One page per format keeps "a format adds a constant" for the documentation; a reader of one client has one page | Today's pages are moved one to one first and merged later |
+| (b) Two guides as before | Nothing to move | A format's knowledge in three files |
+| (c) Use, Administer, Install without a Formats section | Fewer sections | A format spread over every section |
+
+**Choice:** (a). The 46 pages moved unchanged into the seven directories; `docs/manual/nav.yaml` holds the order, each section's icon and
+line, and each page's kind.
+
+### Q-UI-1679 · Developer, spec, decision, feature and security pages stay on GitHub
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-UI-050.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The site holds the manual (later a generated reference and a "Security overview" that links the security pages)** | The site is for those who use and run Quader | A contributor reads on GitHub |
+| (b) Everything | One place | Millions of words of contributor material with requirement IDs and paths |
+| (c) The security pages too | Operators find them | The open gaps one click from the home page of a public site; they stay public on GitHub |
+
+**Choice:** (a).
+
+### Q-UI-1680 · The site is English, its frame too
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-API-054; revises [Q-UI-86](#q-ui-86--the-text-of-a-guide-is-english) for the documentation.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) English throughout** | One build, ready for the internet | A German reader gets an English frame around the English text they had before |
+| (b) A frame per locale | The frame translated | Two builds for the frame of an English text |
+
+**Choice:** (a). A German manual stays a later, separate decision.
+
+### Q-UI-1682 · A page is GitHub-compatible Markdown with four conventions
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+R-API-054.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Alerts `> [!NOTE]`, `> [!WARNING]`, `> [!TIP]`; the availability lines `**Who:**`, `**Where:**`, `**Formats:**` right under a heading; raw HTML only `<details>`; later ` ```mermaid ` blocks and screenshots** | Contributors read the same files on GitHub, which renders the alerts | Conventions to learn |
+| (b) Front matter and shortcodes | Expressive | GitHub shows them raw |
+
+**Choice:** (a). The text is the binary's own and trusted, so a heading keeps GitHub's plain slug as its id (no `user-content-` prefix);
+what a page may hold is held by refusing everything else.
 
 ## What this does not cover
 

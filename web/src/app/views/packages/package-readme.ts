@@ -55,9 +55,6 @@ export function headingSlug(heading: string, seen: Map<string, number>): string 
  *   table of contents work. The server derives its heading anchors with the same rule ([headingSlug]);
  * - such a link scrolls inside the README and does not navigate, because the document's
  *   `<base href>` would turn a bare fragment into a navigation to the UI root;
- * - with `pageLinks`, a link whose target starts with that prefix stays and opens in the application:
- *   the manual's links to its own pages (`help/<section>/<page>`, R-UI-050), which resolve against the
- *   base href when they are opened in a new tab;
  * - code blocks can take focus, so that a keyboard user can scroll them sideways;
  * - a table sits in a `.readme-table` container that takes the full width and scrolls sideways when
  *   the table is wider, and that can take focus for the same reason.
@@ -94,8 +91,6 @@ export class PackageReadmeView {
   private readonly location = inject(Location);
 
   readonly readme = input.required<PackageReadme | null>();
-  /** The start of the link targets that are routes of the application; none for a README. */
-  readonly pageLinks = input<string | null>(null);
   /**
    * The prose of an Ansible documentation entry (R-ANS-048): a link to an entry, an option or a return value of the version's
    * documentation stays, gets the address of the page it opens (so that it can be opened in a new tab) and opens in place.
@@ -105,7 +100,6 @@ export class PackageReadmeView {
   constructor() {
     afterRenderEffect(() => {
       this.readme();
-      const pages = this.pageLinks();
       const docs = this.docLinks();
       const root = this.host.nativeElement.querySelector('.readme');
       if (!root) return;
@@ -115,9 +109,6 @@ export class PackageReadmeView {
         if (docs && DOC_LINK.test(doc) && doc !== '') {
           a.setAttribute('data-doc-link', doc);
           a.setAttribute('href', this.docUrl(doc));
-          a.removeAttribute('target');
-          a.removeAttribute('rel');
-        } else if (pages && isPageLink(href, pages)) {
           a.removeAttribute('target');
           a.removeAttribute('rel');
         } else if (!LINK_TARGET.test(href)) {
@@ -172,7 +163,6 @@ export class PackageReadmeView {
   }
 
   protected inPageLink(event: Event): void {
-    const pages = this.pageLinks();
     const anchor = (event.target as Element | null)?.closest('a[href]');
     const docLink = this.docLinks() ? anchor?.getAttribute('data-doc-link') : null;
     if (docLink) {
@@ -184,15 +174,6 @@ export class PackageReadmeView {
         // A link to the anchor that is already the address navigates nowhere; the page still goes to it.
         if (fragment) document.getElementById(fragment)?.scrollIntoView?.({ block: 'start' });
       });
-      return;
-    }
-    const href = anchor?.getAttribute('href') ?? '';
-    if (pages && isPageLink(href, pages)) {
-      // A modified click opens a new tab or window through the browser; a plain one stays in the application.
-      const m = event as MouseEvent;
-      if (m.button > 0 || m.ctrlKey || m.metaKey || m.shiftKey || m.altKey) return;
-      event.preventDefault();
-      void this.router.navigateByUrl('/' + href);
       return;
     }
     const link = (event.target as Element | null)?.closest('a[href^="#"]');
@@ -210,9 +191,4 @@ export class PackageReadmeView {
     );
     target?.scrollIntoView?.({ block: 'start' });
   }
-}
-
-/** A route of the application under the prefix: a relative path of plain segments (no scheme, no step upwards) and an optional fragment. */
-function isPageLink(href: string, prefix: string): boolean {
-  return href.startsWith(prefix) && /^[a-z0-9/_-]+(#\S*)?$/i.test(href);
 }

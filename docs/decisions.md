@@ -3447,6 +3447,37 @@ second path outside Kubernetes); the scanners pulling work (a scanner would need
 **Revisit condition:** CoreDNS's cache that lags readiness long enough to cost calls in the owner's installation, or a second malware
 scanning tool beside ClamAV.
 
+### ADR-318 · The documentation leaves the application
+
+**Status:** Decided by the owner on 2026-11-28 ("Okay, dann machen wir Option C",
+[Q-UI-1669](spec/api-and-ui.md#q-ui-1669--the-documentation-is-a-static-site-of-its-own-served-by-every-installation-under-docs-and-published-for-the-internet));
+the form by the development agent ([Q-UI-1670](spec/api-and-ui.md#q-ui-1670--the-site-is-rendered-by-quaders-own-renderer-no-static-site-generator)
+to Q-UI-1682, [R-API-054](spec/api-and-ui.md#r-api-054--the-documentation-is-served-under-docs),
+[R-UI-050](spec/api-and-ui.md#r-ui-050--the-documentation-site)).
+
+**Context.** The manual was a help area inside the application's shell: the owner's "middle part" of the page, without a menu of its own,
+read through two operations of the management API. He wants a documentation site with its own tab and menu, later also on the internet.
+
+**Decision.**
+- The documentation is a static site the binary renders from its embedded sources (`docs/manual`, the tree in `nav.yaml`) and serves under
+  `/docs/` in the family `ui`; every role that serves the UI serves it. No new role, Deployment, image, port or certificate.
+- The UI's **Documentation** link, the search's place and every link of a screen to a heading open the site in a browser tab of their own;
+  the links are typed from the sources (`docs-pages.generated.ts`).
+- `GET /api/v1/manual`, `GET /api/v1/manual/{section}/{page}`, the route `/help` and its screens go, with no alias (pre-alpha).
+- The site keeps the gate of the public reads, shows the version under the version's gate, opens in the account's theme, carries a CSP
+  of its own with Trusted Types, and publishes its hashed files to the UI's shared asset store.
+
+**Consequences.** A reader keeps the screen they came from. The session cookie is a credential on `/docs` for GET and HEAD. The site's
+styles and script are a third project of the web workspace, built into `internal/manual/dist`. The same renderer can later write the
+site as files for the internet (D5).
+
+**Alternatives considered.** A container role `docs` with its own Deployment (two pods, a PDB, a policy rule, a route and a certificate on
+every installation for text that changes only with a release); the same with an image of its own; a bare Angular route fed by the API (a
+second rendering for the internet); a link to an external site (air-gapped installations, another version).
+
+**Revisit condition:** the owner wants the internet site on his own cluster (`--role docs` becomes a small package then), or the
+documentation needs content per installation.
+
 ## Design invariants
 
 The invariants of [spec/README.md](spec/README.md#design-invariants) are the baseline every spec
@@ -13463,10 +13494,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-870 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+879 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 870 questions</summary>
+<summary>Q-UI: 879 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13518,7 +13549,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-86](spec/api-and-ui.md#q-ui-86--the-text-of-a-guide-is-english) | The text of a guide is English | Decided by the development agent | (a), as Q-UI-79 decided for the labels of a settings schema. | — |
 | [Q-UI-87](spec/api-and-ui.md#q-ui-87--the-guides-journey-compares-the-guide-with-the-setup-page) | The guides journey compares the guide with the setup page | Decided by the development agent | (a) The journey reads the guide's configure snippet and compares it with the setup page's for the same repository and client | — |
 | [Q-UI-88](spec/api-and-ui.md#q-ui-88--the-design-language-and-its-two-colour-schemes) | The design language and its two colour schemes | The owner's requirement of 2026-11-01; the adaptation decided by the development agent | (b) The measured values, with the tones that miss AA moved in their own hue | — |
-| [Q-UI-89](spec/api-and-ui.md#q-ui-89--how-the-manual-reaches-the-ui) | How the manual reaches the UI | Decided by the development agent | (a) Markdown in the repository, embedded into the binary, rendered by the server's README renderer, read through two operations | — |
+| [Q-UI-89](spec/api-and-ui.md#q-ui-89--how-the-manual-reaches-the-ui) | How the manual reaches the UI | Decided by the development agent | (a) Markdown in the repository, embedded into the binary, rendered by the server's README renderer, read through two operations | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
 | [Q-UI-90](spec/api-and-ui.md#q-ui-90--what-the-help-button-opens) | What the help button opens | Decided by the development agent | (b) The manual page of the current screen, the overview where none matches | — |
 | [Q-UI-91](spec/api-and-ui.md#q-ui-91--the-endpoint-binding-in-the-token-forms) | The endpoint binding in the token forms | Decided by the development agent | (b), offering only the endpoints whose accepted token types (`configuration.auth.tokenTypes` of the endpoint list) include the type of the token the form creates: `pat` for a personal token, `sat` for a service account's. | — |
 | [Q-UI-92](spec/api-and-ui.md#q-ui-92--what-revoke-by-value-says-after-the-empty-202) | What "Revoke by value" says after the empty 202 | Decided by the development agent | (b) Name the owner after a `200`, a neutral sentence after a `202` | — |
@@ -14340,6 +14371,15 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1664](spec/api-and-ui.md#q-ui-1664--a-bastions-mode-is-a-segmented-control-of-its-two-states-the-other-one-opens-the-dialog) | A Bastion's mode is a segmented control of its two states; the other one opens the dialog | Decided by the development agent on 2026-11-28 | (a) A segmented control **Enforce** and **Audit**, the mode in force selected; the other segment opens the dialog of R-UI-182 for this Bastion, after recent authentication, as the button did; the one in force does nothing; a reader reads the word | — |
 | [Q-UI-1665](spec/api-and-ui.md#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside) | Every Bastion card starts folded, and a folded head names the warnings inside | Decided by the owner on 2026-11-28 | (a) Every card starts folded; where a folded card warns about something its badge does not say, the head's line after the badge holds one mark in the warning's colour: the sign, the first warning's words in the card's order, "+n" for more, a tooltip naming each; gone while the card is open | — |
 | [Q-UI-1666](spec/api-and-ui.md#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least) | A repository's image and package list is a table at 1,440 px in both languages; a header longer than its values may wrap, and the name takes 10 rem at least | Decided by the development agent on 2026-11-28 | (a), in [data-table.ts](../web/src/app/shared/ui/data-table.ts) (`wrap` of a column, the header's last word and its help sign in one unbreakable piece: a sign kept in the label's room by a negative margin made Chromium count that room once more in the least width), [_list-screens.scss](../web/src/styles/_list-screens.scss), `malwareColumn` of [malware-mark.ts](../web/src/app/shared/malware/malware-mark.ts) and the name's 10 rem of [repository-items.ts](../web/src/app/views/repositories/repository-items.ts), in both applications. | — |
+| [Q-UI-1669](spec/api-and-ui.md#q-ui-1669--the-documentation-is-a-static-site-of-its-own-served-by-every-installation-under-docs-and-published-for-the-internet) | The documentation is a static site of its own, served by every installation under /docs and published for the internet | Decided by the owner on 2026-11-28 | (c). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
+| [Q-UI-1670](spec/api-and-ui.md#q-ui-1670--the-site-is-rendered-by-quaders-own-renderer-no-static-site-generator) | The site is rendered by Quader's own renderer, no static-site generator | Decided by the development agent on 2026-11-28 | (a). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
+| [Q-UI-1671](spec/api-and-ui.md#q-ui-1671--the-page-three-columns-in-quaders-frame) | The page: three columns in Quader's frame | Decided by the development agent on 2026-11-28 | (a). | — |
+| [Q-UI-1672](spec/api-and-ui.md#q-ui-1672--every-link-into-the-docs-opens-a-browser-tab-of-its-own) | Every link into the docs opens a browser tab of its own | Decided by the development agent on 2026-11-28 | (a), for the top bar's link, the search's place and every link of a screen to a heading (`docHref`). | — |
+| [Q-UI-1676](spec/api-and-ui.md#q-ui-1676--on-an-installation-todays-gate-the-version-under-its-own-gate-the-readers-theme) | On an installation: today's gate, the version under its own gate, the reader's theme | Decided by the development agent on 2026-11-28 | (a). | — |
+| [Q-UI-1677](spec/api-and-ui.md#q-ui-1677--the-tree-by-task-and-audience-one-page-per-format) | The tree by task and audience, one page per format | Decided by the development agent on 2026-11-28 | (a). | — |
+| [Q-UI-1679](spec/api-and-ui.md#q-ui-1679--developer-spec-decision-feature-and-security-pages-stay-on-github) | Developer, spec, decision, feature and security pages stay on GitHub | Decided by the development agent on 2026-11-28 | (a). | — |
+| [Q-UI-1680](spec/api-and-ui.md#q-ui-1680--the-site-is-english-its-frame-too) | The site is English, its frame too | Decided by the development agent on 2026-11-28 | (a). | — |
+| [Q-UI-1682](spec/api-and-ui.md#q-ui-1682--a-page-is-github-compatible-markdown-with-four-conventions) | A page is GitHub-compatible Markdown with four conventions | Decided by the development agent on 2026-11-28 | (a). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
 
 </details>
 
