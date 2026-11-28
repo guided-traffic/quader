@@ -1548,7 +1548,8 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
     bound of 200,000 entries refuses the archive); a package that installs nothing but directories has an empty list, never a
     failed reading;
   - a package whose `usr/share/doc/<package>` is a symbolic link to another package's directory (packages of one source do this) has
-    no changelog or copyright of its own; the link's target is kept and named.
+    no changelog or copyright of its own; the link's target is kept and named, and the tab Changelog links it to that package's page
+    when the reader may read a package of that name.
 - **The bounds** (R-ARCH-028, Q-DEB-141): at most 2 GiB inflated in all, 200,000 entries walked, 2 minutes per file, a dictionary
   (xz) or a window (Zstandard) of at most 64 MiB per block or frame; `bzip2` and `lzma`, which dpkg-deb reads and no longer writes by
   default, are not read. The xz container is parsed by Quader, block by block, so that a block's dictionary is refused before the
@@ -4375,11 +4376,12 @@ packages, large data packages), holds more than 200,000 entries, takes longer th
 chain other than a lone LZMA2 filter (dpkg-deb writes none by default). Its contents are `unavailable`; the reason reaches who reads the
 configuration. The file is stored and served. Live for such packages, local and cached.
 
-### H-2131 · A package whose documentation directory is a link shows the target's name, not its changelog
+### H-2131 · A package whose documentation directory is a link shows the target's changelog one click away
 
-Component: the reader (R-DEB-039). Subject: a binary package whose `/usr/share/doc/<package>` links to another binary of its source (a
-`-dev` or `-data` package often does). Its changelog and copyright are the other package's; Quader names the target and does not look
-up that package's row, so the version shows neither. Live for such packages; the target's own version shows them.
+Component: the reader (R-DEB-039) and the tab Changelog. Subject: a binary package whose `/usr/share/doc/<package>` links to another
+binary of its source (a `-dev` or `-data` package often does). Its changelog and copyright are the other package's; the version names the
+target and links its page (the package lookup, any repository the reader may read), but shows neither text itself. Live for such
+packages; it costs a click, not a fact.
 
 ### H-2132 · Only the first 10,000 files of a package are listed and searchable
 

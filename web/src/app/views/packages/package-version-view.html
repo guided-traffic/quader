@@ -568,7 +568,7 @@
               @if (debContentsFailure(); as f) {
                 <quader-error-notice [error]="f" (retry)="debContentsFailure.retry()" />
               } @else {
-                <quader-deb-changelog [contents]="debContentsValue()" />
+                <quader-deb-changelog [contents]="debContentsValue()" [project]="project()" />
               }
             }
             @case ('details') {

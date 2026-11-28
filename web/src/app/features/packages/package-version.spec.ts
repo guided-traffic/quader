@@ -850,6 +850,27 @@ describe('The page of a version (R-UI-111)', () => {
       expect(text(refused.root.querySelector('quader-deb-changelog .deb-note')!)).toContain('larger than Quader reads');
       expect(refused.root.querySelector('quader-deb-changelog quader-technical-details')).not.toBeNull();
     });
+    it('R-DEB-039 a package whose documentation is another package\'s links that package when the reader may read it, else names it', async () => {
+      const linked = (fake: FakePackagesApi) =>
+        fake.contentsFixtures.set('pkg_01JBQ9DEBDEB@2.10-3', {
+          state: 'available',
+          docLink: 'libc6',
+          repository: 'web/deb-local',
+          architecture: 'amd64',
+          architectures: ['amd64'],
+        });
+      const held = await deb({ tab: 'changelog' }, (fake) => {
+        linked(fake);
+        fake.packages.push({ ...fake.packages.find((p) => p.format === 'deb')!, id: 'pkg_libc6', name: 'libc6' });
+      });
+      const link = held.root.querySelector<HTMLAnchorElement>('quader-deb-changelog a');
+      expect(text(link!)).toBe('libc6');
+      expect(link!.getAttribute('href')).toContain('libc6');
+      await expectAccessible(held.root);
+      const unknown = await deb({ tab: 'changelog' }, linked);
+      expect(unknown.root.querySelector('quader-deb-changelog a')).toBeNull();
+      expect(text(unknown.root.querySelector('quader-deb-changelog')!)).toContain('documentation is that of libc6');
+    });
   });
 
   describe('Ansible Galaxy', () => {

@@ -1,4 +1,5 @@
 import { DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { PackageFileEntry, PackageVersionContents } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
@@ -10,6 +11,7 @@ import { Loading } from '../../shared/ui/loading';
 import { NoValue } from '../../shared/ui/no-value';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { formatSize } from '../../features/packages/format-size';
+import { packageCommands } from '../../features/packages/package-links';
 
 /*
  * What a Debian package file tells about itself beyond its control paragraph (formats/debian.md R-DEB-039, Q-UI-1272): its changelog
@@ -55,7 +57,7 @@ function stateNote(c: PackageVersionContents): string | null {
 /** The changelog of a Debian version (the tab Changelog): the newest entries, as text. */
 @Component({
   selector: 'quader-deb-changelog',
-  imports: [Loading, TechnicalDetails],
+  imports: [Loading, RouterLink, TechnicalDetails],
   template: `
     @if (!contents()) {
       <quader-loading i18n="@@deb.changelog.loading">Loading the changelog.</quader-loading>
@@ -70,7 +72,11 @@ function stateNote(c: PackageVersionContents): string | null {
       }
       <pre class="deb-text" translate="no" data-testid="deb-changelog">{{ log.text }}</pre>
     } @else if (contents()?.docLink; as link) {
-      <p class="deb-note" i18n="@@deb.changelog.linked">This package's documentation is that of <span translate="no">{{ link }}</span>: it has no changelog of its own.</p>
+      @if (heldTarget() === link) {
+        <p class="deb-note" i18n="@@deb.changelog.linked-held">This package's documentation is that of <a [routerLink]="targetLink(link)" translate="no">{{ link }}</a>, whose page shows its changelog and copyright.</p>
+      } @else {
+        <p class="deb-note" i18n="@@deb.changelog.linked">This package's documentation is that of <span translate="no">{{ link }}</span>: it has no changelog of its own.</p>
+      }
     } @else {
       <p class="deb-note" i18n="@@deb.changelog.none">This package file holds no changelog.</p>
     }
@@ -78,8 +84,30 @@ function stateNote(c: PackageVersionContents): string | null {
   styleUrl: './deb-contents.scss',
 })
 export class DebChangelog {
+  private readonly api = inject(PackageReads);
   /** The contents of the version, null while they load. */
   readonly contents = input<PackageVersionContents | null>(null);
+  /** The project the page shows, for the link to the package the documentation directory names. */
+  readonly project = input('');
+  /**
+   * The package a documentation directory links to, when the reader may read it (R-DEB-039): its page shows the changelog and the
+   * copyright this package has none of. A package the lookup does not find stays a name.
+   */
+  private readonly target = resource({
+    params: () => this.contents()?.docLink || undefined,
+    loader: async ({ params }) => {
+      try {
+        await this.api.lookup('deb', params);
+        return params;
+      } catch {
+        return null;
+      }
+    },
+  });
+  protected readonly heldTarget = computed(() => valueOf(this.target) ?? null);
+  protected targetLink(name: string): string[] {
+    return packageCommands(this.project(), 'deb', name);
+  }
   protected readonly note = computed(() => {
     const c = this.contents();
     return c ? stateNote(c) : null;
