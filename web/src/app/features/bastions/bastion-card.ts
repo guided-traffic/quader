@@ -572,9 +572,12 @@ export class BastionCard {
     { id: 'time', label: $localize`:@@bastion.col.time:Last contact`, width: '7.5rem' },
   ];
   protected readonly tokenColumns: readonly TableColumn[] = [
-    { id: 'description', label: $localize`:@@bastion.col.token:Token`, width: '9rem', prefer: true },
-    // As wide as "in 12 months" and the mark "Expires soon" under it (Q-UI-1623); the mark's number made it 11 rem.
-    { id: 'expires', label: $localize`:@@bastion.col.expires:Expires`, width: '8rem' },
+    // In German the table needed 669 px of the card's 615 at 1,024 px (measured 2026-11-28: "Zuletzt verwendet" with its sign and
+    // "Ungültig machen" fix their columns), so the description, which takes the room the others leave, starts at 6 rem: 605 px.
+    { id: 'description', label: $localize`:@@bastion.col.token:Token`, width: '6rem', prefer: true },
+    // As wide as "in 12 months" and the mark "Expires soon" under it (Q-UI-1623), and German's "in 12 Monaten" and "Läuft bald ab"; the
+    // mark's number made it 11 rem.
+    { id: 'expires', label: $localize`:@@bastion.col.expires:Expires`, width: '7rem' },
     {
       id: 'lastUsed',
       label: $localize`:@@bastion.col.last-used:Last used`,

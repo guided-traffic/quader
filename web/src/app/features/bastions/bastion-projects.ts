@@ -264,9 +264,10 @@ export class BastionProjects {
 
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     // Least widths that hold the table's form in a card at 1,024 px (Q-UI-969), as the card's Tokens do: the project takes the room left,
-    // and a row's keys break between keys.
-    { id: 'project', label: $localize`:@@bastion.projects.col-project:Project`, width: '9rem', prefer: true },
-    { id: 'repositories', label: $localize`:@@bastion.projects.col-repositories:Distributed here`, width: '9rem' },
+    // and a row's keys break between keys. In German the table needed 626 px of the card's 615 at 9 + 9 rem (measured 2026-11-28, the
+    // remove button's "Entfernen" the widest act); 8.5 + 8 rem leave it 602.
+    { id: 'project', label: $localize`:@@bastion.projects.col-project:Project`, width: '8.5rem', prefer: true },
+    { id: 'repositories', label: $localize`:@@bastion.projects.col-repositories:Distributed here`, width: '8rem' },
     { id: 'allowed', label: $localize`:@@bastion.projects.col-allowed:Allowed`, width: '7.5rem' },
     ...(this.canWrite() ? [{ id: 'actions', label: $localize`:@@bastion.col.actions:Actions`, hideLabel: true }] : []),
   ]);

@@ -662,7 +662,8 @@ async function answerProjects(page: Page, bastion = '', shown = 0): Promise<void
 /**
  * The card's section **Projects** (W-41's C2, R-UI-240, Q-UI-1637): `artifacts`, which allows two projects, and `dmz-hamburg`, which allows
  * none, each card opened with its section opened (`two`, `empty`); then the search of **Allow a project** with the projects of the stack
- * that match "pla" (`search`). Locators are the markup's: the walk renders in German too. Nothing is saved.
+ * that match "pla" (`search`); then the card's folds **Replicas** and **Tokens** opened beside it (`folds-open`), whose tables hold the form
+ * of a table at 1,024 px in German too. Locators are the markup's: the walk renders in German too. Nothing is saved.
  */
 export async function* bastionProjects(page: Page): AsyncGenerator<string> {
   await page.evaluate(() => {
@@ -712,6 +713,16 @@ export async function* bastionProjects(page: Page): AsyncGenerator<string> {
   await expect(page.locator('quader-principal-field [role="listbox"]:not([aria-busy])')).toBeVisible();
   yield 'search';
   await page.keyboard.press('Escape');
+  // The closed folds' tables of the same card opened (`folds-open`): Replicas and Tokens hold the form of a table at 1,024 px in English
+  // and German, as their closed state is measured too.
+  for (const id of ['bastion-replicas', 'bastion-tokens']) {
+    const toggle = artifacts.locator(`[data-testid="${id}"] button[aria-expanded]`);
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  }
+  await settled();
+  await artifacts.locator('[data-testid="bastion-tokens"]').scrollIntoViewIfNeeded();
+  yield 'folds-open';
   await page.evaluate(() => {
     for (const k of Object.keys(localStorage)) if (k.startsWith('quader.admin.bastions.open.')) localStorage.removeItem(k);
   });
