@@ -35,6 +35,8 @@ func TestR_OCI_034_TheTokenRequestsOfAHandshakeAreCountedByOutcome(t *testing.T)
 		{http.StatusInternalServerError, tokenFailed},
 		{http.StatusTooManyRequests, tokenFailed},
 	} {
+		// A failed token request answers the same token for tokenFailHold (H-612): each case starts after that window.
+		w.clk.advance(tokenFailHold + time.Second)
 		before, hits := count(c.outcome), w.realmHits.Load()
 		w.realmStatus = c.status
 		if _, err := w.get("/v2/b/blobs/1", &hsAuth{key: "repository:b:pull"}); err == nil {

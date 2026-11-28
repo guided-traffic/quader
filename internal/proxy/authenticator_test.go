@@ -1013,6 +1013,33 @@ func TestR_REPO_033_TokenServiceFailureIsTheAnswer(t *testing.T) {
 	}
 }
 
+// TestR_REPO_033_AFailedTokenRequestAnswersTheSameTokenForFiveSeconds (H-612): while the token service fails, the requests of one token
+// on a replica ask it once per five seconds and get the remembered failure meanwhile; after the window it is asked again, and a
+// service that recovered serves.
+func TestR_REPO_033_AFailedTokenRequestAnswersTheSameTokenForFiveSeconds(t *testing.T) {
+	w := newHSWorld(t)
+	w.realmStatus = http.StatusInternalServerError
+	a := &hsAuth{key: "k", ttl: time.Minute}
+	for range 3 {
+		if _, err := w.get("/v2/x", a); codeOfErr(err) != errs.CodeUpstreamError {
+			t.Fatalf("GET: %v, want %s", err, errs.CodeUpstreamError)
+		}
+	}
+	if n := w.realmHits.Load(); n != 1 {
+		t.Fatalf("three requests within the window made %d token requests, want 1", n)
+	}
+	w.clk.advance(tokenFailHold + time.Second)
+	if _, err := w.get("/v2/x", a); codeOfErr(err) != errs.CodeUpstreamError || w.realmHits.Load() != 2 {
+		t.Fatalf("after the window: %v, %d token requests, want 2", err, w.realmHits.Load())
+	}
+	w.realmStatus = 0
+	w.clk.advance(tokenFailHold + time.Second)
+	mustGet(t, w, "/v2/x", a)
+	if len(w.e.afailed) != 0 {
+		t.Errorf("a served token left its failure remembered: %v", w.e.afailed)
+	}
+}
+
 // TestR_REPO_033_ATokenKeyAboveOneKiBIsRefused: the key comes from the upstream's request and challenge, and bounds the cache.
 func TestR_REPO_033_ATokenKeyAboveOneKiBIsRefused(t *testing.T) {
 	w := newHSWorld(t)

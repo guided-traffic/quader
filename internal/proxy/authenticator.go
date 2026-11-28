@@ -52,7 +52,10 @@ const (
 	maxChallengeBytes = 8 << 10
 	// tokenTimeout bounds one request to a token service, whatever the callers that wait for it do.
 	tokenTimeout = 30 * time.Second
-	maxTokenKeys = 4096
+	// tokenFailHold is how long a failed request to a token service answers the requests of the same token on this replica, so that a
+	// failing service is asked once per token and window, not by every request (H-612).
+	tokenFailHold = 5 * time.Second
+	maxTokenKeys  = 4096
 	// challengeLifetime is how long a remembered challenge is used: it is a hint, and a registry that moves its token service is
 	// learned again from the first 401 after that.
 	challengeLifetime = 5 * time.Minute
@@ -135,6 +138,12 @@ type tokenEntry struct {
 }
 
 type challengeKey struct{ repo, version int64 }
+
+// heldTokenFailure is a failed request to a token service, answered again until until.
+type heldTokenFailure struct {
+	err   error
+	until time.Time
+}
 
 // tokenCall is one request to a token service that the identical requests of this replica wait for.
 type tokenCall struct {
@@ -367,7 +376,7 @@ func tokenError(rem Remote, what string) *errs.Error {
 // tokenOnce returns the token under key: a current one from the cache that is not the rejected value, else the result of one
 // request to the token service that the identical callers of this replica wait for. The request belongs to every caller: it runs in
 // a goroutine of its own and ends with the engine, not with the first caller's context, and every caller waits for it or for its
-// own context. cached says the token came from the cache.
+// own context. A failed request answers the callers of the same token for tokenFailHold. cached says the token came from the cache.
 func (e *Engine) tokenOnce(ctx context.Context, repo string, key tokenKey, rejected string, fn func(context.Context) (tokenEntry, error)) (ent tokenEntry, cached bool, err error) {
 	e.amu.Lock()
 	if e.tokens != nil {
@@ -382,6 +391,13 @@ func (e *Engine) tokenOnce(ctx context.Context, repo string, key tokenKey, rejec
 				e.tokens.Remove(key)
 			}
 		}
+	}
+	if f, ok := e.afailed[key]; ok {
+		if e.now().Before(f.until) {
+			e.amu.Unlock()
+			return tokenEntry{}, false, f.err
+		}
+		delete(e.afailed, key)
 	}
 	c, joined := e.acalls[key]
 	if !joined {
@@ -411,7 +427,9 @@ func (e *Engine) leadToken(ctx context.Context, repo string, key tokenKey, c *to
 		defer cancel()
 		defer stop()
 		defer func() {
+			panicked := false
 			if r := recover(); r != nil {
+				panicked = true
 				e.log.Error("the token handshake of a format panicked", "repo", repo, "panic", r)
 				c.ent, c.err = tokenEntry{}, &handshakeError{err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
 					"The token handshake of "+repo+" failed.")}
@@ -422,12 +440,28 @@ func (e *Engine) leadToken(ctx context.Context, repo string, key tokenKey, c *to
 				// the token is reached only under the configuration it was obtained with.
 				e.tokens.Set(key, c.ent)
 			}
+			if c.err != nil && !panicked {
+				// A failure of the service is remembered; a panic of the format's own code is no answer of the service.
+				e.rememberTokenFailure(key, c.err)
+			}
 			delete(e.acalls, key)
 			e.amu.Unlock()
 			close(c.done)
 		}()
 		c.ent, c.err = fn(bctx)
 	}()
+}
+
+// rememberTokenFailure keeps a failed token request for tokenFailHold; expired failures are dropped on the way, so the map holds only
+// the failures of the last window. The caller holds amu.
+func (e *Engine) rememberTokenFailure(key tokenKey, err error) {
+	now := e.now()
+	for k, f := range e.afailed {
+		if !now.Before(f.until) {
+			delete(e.afailed, k)
+		}
+	}
+	e.afailed[key] = heldTokenFailure{err: err, until: now.Add(tokenFailHold)}
 }
 
 // tokenFailure is the failure of a request to the token service at treq's host: the answer, the security event and the metric,

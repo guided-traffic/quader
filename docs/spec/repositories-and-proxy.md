@@ -3578,7 +3578,9 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
     a `401` to a token fetched for the request is followed by one handshake with the `401`'s own challenge when that names another
     key or token service (the registry moved it), and otherwise is the answer (`502 upstream_auth_failed`);
   - runs one request to the token service for the concurrent requests of a replica that need the same token; the request is not
-    ended by the caller that started it, only by the engine's shutdown or after 30 s;
+    ended by the caller that started it, only by the engine's shutdown or after 30 s; a failed request answers the requests of the same
+    token on that replica for 5 s, so a failing service is asked once per token, replica and 5 s
+    ([H-612](../security/remote-repositories.md#h-612--a-failing-token-service-is-asked-by-every-request));
   - makes a failure of the token service the answer of the request, counting toward no circuit: `upstream_auth_failed` for its `401`
     or `403`, `upstream_rate_limited` (503) for `429`, `upstream_error` for `500`, `502`, `503` and `504`,
     `upstream_unexpected_status` for any other status, `egress_denied`, `tls_untrusted`, `upstream_timeout` or `upstream_unreachable`

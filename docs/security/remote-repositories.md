@@ -407,13 +407,13 @@ Component: the handshake outside the circuit ([classify.go](../../internal/proxy
 Subject: the token service's host (for the well-known OCI upstream `auth.docker.io`) and the callers whose requests need a token.
 
 Live today in the engine. A failure of the token service is the answer of the request and counts toward no circuit, because the circuit
-describes the registry; concurrent requests of a replica share one token request, but requests one after the other each ask again.
-While the service fails or is slow, every uncached request of the remote costs one request to it, held for the length of the failure under
-the request's fetch slot, and nothing remembers the failure (a failing pre-emptive step forgets the remembered challenge and the request goes out
-without a token, which costs the registry one `401` and the service one more request).
+describes the registry. Concurrent requests of a replica share one token request, and a failed one answers the requests of the same token
+on that replica for 5 s (`tokenFailHold`): the service is asked once per token, replica and 5 s, not by every request. Each window still
+holds that one request under a fetch slot for the length of the failure (up to 30 s), the registry still answers each request's attempt
+without a token with a `401`, and callers get a `502` per request instead of `503 upstream_assumed_offline`.
 
-What makes it real: an outage or a rate limit of the token service while clients keep pulling. The effect on the service is bounded by the
-fetch slots of the replica and the repositories, the effect on callers is a `502` per request instead of `503 upstream_assumed_offline`.
+What makes it real: an outage or a rate limit of the token service while clients keep pulling, on many replicas or for many scopes (each
+scope is a token of its own).
 
 ### H-613 · One upstream can evict the tokens of other repositories from a replica's cache
 

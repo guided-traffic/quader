@@ -164,9 +164,11 @@ type Engine struct {
 	qmu    sync.Mutex
 	qcalls map[queryKey]*queryCall
 
-	// amu guards acalls: the requests to a token service in flight, by token (authenticator.go).
-	amu    sync.Mutex
-	acalls map[tokenKey]*tokenCall
+	// amu guards acalls, the requests to a token service in flight, and afailed, the failures remembered for tokenFailHold, by token
+	// (authenticator.go).
+	amu     sync.Mutex
+	acalls  map[tokenKey]*tokenCall
+	afailed map[tokenKey]heldTokenFailure
 
 	keys sync.Map // repository id -> qualified name, for the gauge of repositories no request touched
 
@@ -230,7 +232,7 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 		o: o, log: o.Log, m: newMetrics(o.Metrics),
 		slots:   newSlots(o.Config.MaxConcurrentFetches, o.Replicas),
 		flights: map[string]*flight{}, probes: map[int64]*atomic.Bool{}, ensured: map[int64]bool{},
-		throttled: map[string]time.Time{}, qcalls: map[queryKey]*queryCall{}, acalls: map[tokenKey]*tokenCall{}, unrepaired: map[string]time.Time{},
+		throttled: map[string]time.Time{}, qcalls: map[queryKey]*queryCall{}, acalls: map[tokenKey]*tokenCall{}, afailed: map[tokenKey]heldTokenFailure{}, unrepaired: map[string]time.Time{},
 	}
 	e.slots.now = o.Now
 	e.readOnly = readOnly
