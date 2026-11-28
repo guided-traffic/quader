@@ -1309,8 +1309,8 @@ Priority: **P2** · Covers: PKG-DEB-023
 - **Triggers.** A local member's publication: its build's commit enqueues every virtual Debian repository that lists the member,
   with a delay that keeps `deb.virtual_index_interval` since the virtual repository's last build; a change of the members, pin
   rules or settings, and a change of a member that is a remote's keys or patterns, without delay (an earlier run time moves a
-  waiting job, Q-ARCH-384); a change of claims is seen by the next check, because the claim revisions are part of the inputs
-  (Q-DEB-65); and the periodic task
+  waiting job, Q-ARCH-384); a write of manual claims, in its transaction, for every virtual Debian repository that lists the
+  repository and for every one when a global claim changed (`repository.RegisterClaimsChangedHook`, Q-DEB-65); and the periodic task
   `deb-index-refresh` (queue `maintenance`, every minute, `exclusive`), which enqueues a `deb-index` job for each virtual
   repository whose last check is older than its `virtual.mergedMetadataTtlSeconds`, so a change upstream reaches the virtual
   repository without a client request (Q-DEB-21). The task enqueues and deletes nothing itself (Q-DEB-33).
@@ -3250,19 +3250,20 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Applied in the spec:** R-DEB-025, R-DEB-026. Code: `remoteMember`, `admitRelease`, `releaseText` in [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go).
 
-### Q-DEB-65 · A build whose inputs did not change commits only its check time, and a change of claims is seen at the next check
+### Q-DEB-65 · A build whose inputs did not change commits only its check time, and a change of claims enqueues the builds
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the virtual class (T-17 WP8).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A fingerprint of the settings, the claim revisions of the Debian repositories, the keys and each member's generation or release digest; the periodic check builds when the last check is older than `virtual.mergedMetadataTtlSeconds` (chosen) | `deb_suites.inputs`, `DebClaimsFingerprint`, `DebVirtualsDue` | No new seam in the repository service; a rebuild of unchanged inputs costs a check | A change of claims waits for the next check ([H-725](../../security/deb-virtual.md#h-725--a-change-of-claims-reaches-the-merged-index-at-the-next-check-not-at-once)) |
+| (a) A fingerprint of the settings, the claim revisions of the Debian repositories, the keys and each member's generation or release digest; the periodic check builds when the last check is older than `virtual.mergedMetadataTtlSeconds` (chosen) | `deb_suites.inputs`, `DebClaimsFingerprint`, `DebVirtualsDue` | No new seam in the repository service; a rebuild of unchanged inputs costs a check | A change of claims waits for the next check |
 | (b) A hook of the claims service that enqueues the builds | `repository.Hooks` gets `OnClaimsChanged` | A claim reaches the index at once | A change of the repository package for one format; the claims of an automatic claim fall inside a publication that builds anyway |
 | (c) Build every time the task runs | No fingerprint | Simple | Signs a new generation every period; by-hash files pile up |
 
-**Choice:** (a).
+**Choice:** (a), and (b) since 2026-11-28 for manual claims: `repository.RegisterClaimsChangedHook` runs in the claims write's
+transaction and enqueues the builds; an automatic claim falls inside a publication that builds anyway.
 
-**Rationale:** the signed generation changes only when what it vouches for changes. The development agent would revisit (b) when a second format needs to hear of claims.
+**Rationale:** the signed generation changes only when what it vouches for changes; a claim reaches the index at once.
 
 **Applied in the spec:** R-DEB-026. Code: `fingerprintOf`, `virtualSuite`, `RecordCheck`, `ClaimsFingerprint`.
 

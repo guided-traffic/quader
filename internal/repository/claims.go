@@ -513,7 +513,7 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	}
 	version := row.ClaimsVersion
 	if len(added) > 0 || len(removed) > 0 {
-		if version, err = s.applyClaimChange(ctx, tx, qs, c, row, project, added, journaled, removed); err != nil {
+		if version, err = s.applyClaimChange(ctx, tx, qs, c, row, project, added, journaled, removed, touchesGlobal); err != nil {
 			return ClaimSet{}, err
 		}
 	}
@@ -595,7 +595,7 @@ func diffClaims(want wantClaims, manual map[string]string) (added, journaled []c
 // records the audit event and the change notification, in the transaction. It
 // returns the new version.
 func (s *Service) applyClaimChange(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string,
-	added, journaled []claimChange, removed []string,
+	added, journaled []claimChange, removed []string, global bool,
 ) (int64, error) {
 	actor := c.principalID()
 	for _, p := range removed {
@@ -617,6 +617,10 @@ func (s *Service) applyClaimChange(ctx context.Context, tx meta.Tx, qs *q.Querie
 		return 0, err
 	}
 	if err := s.reevaluateClaimed(ctx, tx, qs, r, added, removed); err != nil {
+		return 0, err
+	}
+	// The format's data port follows the change in the same transaction (the build of Debian's virtual repositories, R-DEB-025).
+	if err := runClaimsChangedHooks(ctx, tx, CreatedRepo{ID: row.ID, Name: r.Name, Format: row.Format}, global); err != nil {
 		return 0, err
 	}
 	return version, nil

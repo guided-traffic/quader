@@ -566,6 +566,15 @@ func bindDebCreateHook(s *debdata.Store) {
 			}
 			return st.EnqueueBuild(ctx, tx, repo.ID, 0)
 		})
+		// A change of a member's claims enqueues the build of the virtual repositories that list it, a change of a global claim the
+		// build of every virtual Debian repository (R-REPO-023, R-DEB-025).
+		repository.RegisterClaimsChangedHook(string(debformat.ID), func(ctx context.Context, tx meta.Tx, repo repository.CreatedRepo, global bool) error {
+			st := debHook.store.Load()
+			if st == nil {
+				return fmt.Errorf("formats: the Debian data port is not composed")
+			}
+			return st.EnqueueVirtualBuilds(ctx, tx, repo.ID, global)
+		})
 	})
 }
 

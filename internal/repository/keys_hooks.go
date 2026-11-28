@@ -45,3 +45,37 @@ func runKeysRemovedHooks(ctx context.Context, tx meta.Tx, repo CreatedRepo, fing
 	}
 	return fn(ctx, tx, repo, fingerprints)
 }
+
+// ClaimsChangedHook runs in the transaction of a write of a repository's manual claims (R-REPO-023): the Debian data port enqueues the
+// build of the virtual repositories whose merged index the change can alter (R-DEB-025). global says that a claim of global scope was
+// added or removed, which is in effect in every virtual repository of the format. An error rolls the write back.
+type ClaimsChangedHook func(ctx context.Context, tx meta.Tx, repo CreatedRepo, global bool) error
+
+var claimsChangedHooks = struct {
+	mu sync.RWMutex
+	by map[string]ClaimsChangedHook
+}{by: map[string]ClaimsChangedHook{}}
+
+// RegisterClaimsChangedHook registers the hook of a format, like [RegisterKeysRemovedHook]. A format has at most one; a second panics.
+func RegisterClaimsChangedHook(format string, fn ClaimsChangedHook) {
+	if fn == nil {
+		panic(fmt.Sprintf("repository: nil claims-changed hook for format %q", format))
+	}
+	claimsChangedHooks.mu.Lock()
+	defer claimsChangedHooks.mu.Unlock()
+	if _, dup := claimsChangedHooks.by[format]; dup {
+		panic(fmt.Sprintf("repository: a claims-changed hook is registered twice for format %q", format))
+	}
+	claimsChangedHooks.by[format] = fn
+}
+
+// runClaimsChangedHooks runs the hook of the repository's format.
+func runClaimsChangedHooks(ctx context.Context, tx meta.Tx, repo CreatedRepo, global bool) error {
+	claimsChangedHooks.mu.RLock()
+	fn := claimsChangedHooks.by[repo.Format]
+	claimsChangedHooks.mu.RUnlock()
+	if fn == nil {
+		return nil
+	}
+	return fn(ctx, tx, repo, global)
+}

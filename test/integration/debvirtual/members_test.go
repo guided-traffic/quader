@@ -137,9 +137,10 @@ func TestR_DEB_028_UploadsGoToTheDeploymentTarget(t *testing.T) {
 }
 
 // Q-DEB-18, R-DEB-025: the virtual repository's patterns and the members' claims decide which member a name is merged from. A name that
-// the local member claims leaves the remote member's paragraphs out of the merged index.
+// the local member claims leaves the remote member's paragraphs out of the merged index, built at once by the claims write: the merged
+// period is an hour and no periodic check runs.
 func TestR_DEB_025_AClaimKeepsTheNameOfTheOtherMembersOut(t *testing.T) {
-	e := newEnv(t, options{mergeTTL: 1})
+	e := newEnv(t, options{})
 	e.ready("local-tool")
 	if _, ok := find(e.packages(rApt, "stable", e.admin), "quader-hello", ""); !ok {
 		t.Fatal("the stub's quader-hello is not listed before the claim")
@@ -151,7 +152,6 @@ func TestR_DEB_025_AClaimKeepsTheNameOfTheOtherMembersOut(t *testing.T) {
 	if a.Status/100 != 2 {
 		t.Fatalf("claim = %d %s", a.Status, a.Body)
 	}
-	e.rebuild()
 	e.published(rApt, "stable", 90*time.Second, func(s suiteState) bool { return s.Generation > gen })
 	list := e.packages(rApt, "stable", e.admin)
 	if _, ok := find(list, "quader-hello", ""); ok {

@@ -482,7 +482,8 @@ A member that may not be merged is a `memberError` with its reason; the suite is
 **Triggers** (Q-DEB-68): the commit of a local member's build (`triggerVirtuals`, with the delay that keeps `deb.virtual_index_interval` since the last build); an update of a
 repository (`debRepositoryHook` in [wire_deb_virtual.go](../../internal/app/wire_deb_virtual.go), registered in `wire_repository.go`, ADR-185); the creation of the virtual repository
 (the format's creation hook); the refresh task (`EnqueueVirtualsDue`, [refresh_virtual.go](../../internal/formatdata/deb/refresh_virtual.go)) for a last check older than
-`virtual.mergedMetadataTtlSeconds`. A change of claims has no trigger of its own (Q-DEB-65, H-725).
+`virtual.mergedMetadataTtlSeconds`; a write of manual claims (the claims-changed hook in `wire_formats.go`, `EnqueueVirtualBuilds` of
+[enqueue.go](../../internal/formatdata/deb/enqueue.go): the virtual repositories that list the repository, every one for a global claim).
 
 **Rows and queries** ([deb_virtual.sql](../../internal/meta/postgres/queries/deb_virtual.sql)): `deb_suites.inputs` and `checked_at` (the record of the last build, in `DebApplyGeneration` and
 `DebRecordCheck`), `DebVirtualSuiteRows`, `DebVirtualsOfMember`, `DebVirtualLastBuild`, `DebVirtualsDue`, `DebRepositoryMeta`, `DebClaimsFingerprint`. No migration: the columns exist since WP0.
@@ -691,8 +692,7 @@ Not built, or not proven:
   [remote-curation.md](remote-curation.md)): migration [00114](../../internal/meta/postgres/migrations/00114_remote_curation.sql) lays
   the columns `provides`, `description` and `description_md5` of `deb_remote_entries` and the table `deb_remote_descriptions`; the parse
   that fills them, the search, **Read the index** and the rules are not built, and nothing writes those columns yet.
-- The virtual class has no trigger on a change of claims (Q-DEB-65, [H-725](../security/deb-virtual.md#h-725--a-change-of-claims-reaches-the-merged-index-at-the-next-check-not-at-once))
-  and enqueues its build after a member's publication has committed, not in it (H-726). `member_expired` and the dropping of a member's recorded
+- The virtual class enqueues its build after a member's publication has committed, not in it (H-726). `member_expired` and the dropping of a member's recorded
   `Date` are integration cases of `debvirtual` besides their unit rules: a member whose stored copy was evicted and whose upstream serves a
   release past its `Valid-Until` fails the build (`TestR_DEB_025_TheEarliestValidUntilIsCarriedOver`; while a verified copy is stored, a
   refused refresh leaves that copy the member's release, Q-DEB-64), and a member taken out and put back has its older release merged after the rollback

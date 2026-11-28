@@ -45,6 +45,35 @@ func (s *Store) EnqueueBuild(ctx context.Context, tx meta.Tx, repoID int64, dela
 	return err
 }
 
+// EnqueueVirtualBuilds enqueues, in the transaction of a claims write, the build of every virtual Debian repository that lists the
+// repository as a member, or of every virtual Debian repository for a change of a global claim (R-REPO-023, R-DEB-025): a claim
+// changes which member may serve a name, so the merged index changes now, not at the next periodic check. The builds coalesce on
+// their key.
+func (s *Store) EnqueueVirtualBuilds(ctx context.Context, tx meta.Tx, memberID int64, all bool) error {
+	if s.o.Jobs == nil {
+		return nil
+	}
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	if all {
+		ids, err = qs.DebVirtualRepositories(ctx)
+	} else {
+		ids, err = qs.DebVirtualsOfMember(ctx, memberID)
+	}
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := s.EnqueueBuild(ctx, tx, id, 0); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func buildSpec(repoID int64, delay time.Duration, args IndexJobArgs, merge func(json.RawMessage) (json.RawMessage, bool), by string) jobs.EnqueueSpec {
 	id := strconv.FormatInt(repoID, 10)
 	return jobs.EnqueueSpec{

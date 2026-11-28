@@ -147,6 +147,31 @@ func (q *Queries) DebVirtualLastBuild(ctx context.Context, repoID int64) (int64,
 	return column_1, err
 }
 
+const debVirtualRepositories = `-- name: DebVirtualRepositories :many
+SELECT r.id FROM repositories r WHERE r.format = 'deb' AND r.class = 'virtual' ORDER BY r.id
+`
+
+// Every virtual Debian repository, for a change of a global claim (R-REPO-023), which is in effect in each.
+func (q *Queries) DebVirtualRepositories(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, debVirtualRepositories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debVirtualSuiteRows = `-- name: DebVirtualSuiteRows :many
 
 SELECT suite, change_seq, built_seq, generation,

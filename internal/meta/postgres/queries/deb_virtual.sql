@@ -31,6 +31,10 @@ UPDATE deb_suites SET inputs = sqlc.arg(inputs)::jsonb, checked_at = to_timestam
 SELECT vm.virtual_id FROM virtual_members vm JOIN repositories v ON v.id = vm.virtual_id
  WHERE vm.member_id = sqlc.arg(member_id)::bigint AND v.format = 'deb' ORDER BY vm.virtual_id;
 
+-- name: DebVirtualRepositories :many
+-- Every virtual Debian repository, for a change of a global claim (R-REPO-023), which is in effect in each.
+SELECT r.id FROM repositories r WHERE r.format = 'deb' AND r.class = 'virtual' ORDER BY r.id;
+
 -- name: DebVirtualLastBuild :one
 -- The time of the last build or check of a virtual repository, in microseconds since the epoch; 0 when it has none.
 SELECT COALESCE(max(extract(epoch FROM GREATEST(published_at, checked_at)) * 1000000)::bigint, 0)::bigint

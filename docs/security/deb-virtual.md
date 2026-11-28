@@ -72,20 +72,10 @@ leaves (the next record holds the members of that build only, so it follows from
 
 ## What this does not cover
 
-### H-725 · A change of claims reaches the merged index at the next check, not at once
-
-The claims of the Debian repositories are part of the inputs of a build (a digest of their revisions, `ClaimsFingerprint`), but the service
-that changes claims has no hook a format can use, so no build is enqueued by the change. The periodic task `deb-index-refresh` enqueues a build
-for a virtual repository whose last check is older than `virtual.mergedMetadataTtlSeconds` (it runs every minute), and the first build after
-that sees the new revisions. Until then the merged index lists a name from a member a claim has since taken it from, or leaves out a name a
-claim has given it. A download through the member path is decided by the resolution of the moment (R-REPO-019, as read in `handleMember`), which
-this page did not test separately. Live today for every virtual repository; the time is the period, and a local publication or a change of the
-members builds sooner.
-
 ### H-726 · The build after a local publication is enqueued after the commit that published, not in it
 
 `triggerVirtuals` runs when the publication of a local member has returned and logs a failure to enqueue as a warning. A replica that stops
-between the two loses that trigger. The next check by the period (H-725) builds the virtual repository, so the delay is bounded by
+between the two loses that trigger. The next check by the period builds the virtual repository, so the delay is bounded by
 `virtual.mergedMetadataTtlSeconds`, not by `deb.virtual_index_interval`. Dormant until a replica stops in that window; real for a deployment
 that sets a long period.
 
