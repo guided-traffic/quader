@@ -344,8 +344,8 @@ What it means:
   5.7 s of CPU a minute, about 10 % of a core. With all 250 tabs seen at once (five windows each), five times that; the version's page
   then asks 1,375 statements a second of PostgreSQL, which is the one number that would show in an installation.
 - **H-1847 stays a gap**, with these numbers: a "what changed since" answer would save the idle reads (a list's 9 statements every 30 s),
-  but no idle view costs more than about 130 statements a minute; the cost that shows is a fast view that stays fast, which is
-  [H-1870](../spec/api-and-ui.md#h-1870--a-versions-page-reads-every-3-s-for-as-long-as-its-scan-waits) and H-1848, not a list.
+  but no idle view costs more than about 130 statements a minute; the cost that showed was a fast view that stayed fast, which
+  `slowingWhile` (live-refresh.ts) now steps down to 15 s after two minutes and to 60 s after ten (R-UI-213).
 - **Answered calls count** ([Q-UI-1216](../spec/api-and-ui.md#q-ui-1216--a-list-others-write-is-read-every-30-s-and-a-measured-call-is-one-that-answered)):
   the audit log and the security dashboard's findings seemed to send no read while seen (H-1871); they read at their interval, and
   Angular's fetch backend aborts an answered request when the client unsubscribes, which the browser reports as failed for a large

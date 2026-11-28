@@ -83,7 +83,7 @@ import { hasSignatureBadge } from '../signatures/signature-words';
 import { VersionSignatures } from './version-signatures';
 import { systemRepositoryNames, upstreamName, CLAMAV_KEY } from '../../core/upstream-project';
 import { systemClosed } from '../../core/system-clients';
-import { LIVE_FAST_MS, LIVE_IDLE_MS, live, refreshResource } from '../../core/live-refresh';
+import { live, refreshResource, slowingWhile } from '../../core/live-refresh';
 import { Disclosure } from '../../shared/ui/disclosure';
 import {
   ClamavState,
@@ -1045,7 +1045,7 @@ export class PackageVersionView {
   /**
    * Something of the version has not answered yet (R-UI-213): a file's malware scan, a signature check, an image's vulnerability
    * scan, or the read of an image's stored configuration (R-OCI-040). The page reads the version again every few seconds until it has,
-   * and every minute after. A scan waits only while its state passes on its own (R-VULN-039, Q-UI-1122): a file queued for its malware
+   * slower the longer it waits (slowingWhile), and every minute after. A scan waits only while its state passes on its own (R-VULN-039, Q-UI-1122): a file queued for its malware
    * scan, an image queued or being scanned; one that waits for what the installation lacks (no scanner, no database) reads every minute,
    * as a page with nothing in flight, and so does a configuration the repository does not hold.
    */
@@ -1088,7 +1088,9 @@ export class PackageVersionView {
             : Promise.resolve(),
         ]);
       },
-      every: () => (this.inFlight() ? LIVE_FAST_MS : LIVE_IDLE_MS),
+      // Fast while something has just started, slower while it waits long (a scan in a long queue, a signature check that failed and
+      // reads not_checked), the idle cadence after ten minutes (R-UI-213).
+      every: slowingWhile(() => this.inFlight()),
     });
     // The page records the package it opened in "recently opened" (R-UI-007) and names it in the trail.
     effect(() => {

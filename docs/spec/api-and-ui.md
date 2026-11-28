@@ -9837,7 +9837,9 @@ shows state the server changes without the viewer's own act reads it again by it
   every interval the view names while the window is seen (`document.visibilityState`) and the view is shown; at once when the window
   is seen again after it was hidden, or a paused refresh is resumed; never while hidden or paused. The view's own first read stays its
   own; reads never overlap. The intervals:
-  - **fast, 3 s** (`LIVE_FAST_MS`) while something on the view runs: a scan that has not answered, a download that waits or runs;
+  - **fast, 3 s** (`LIVE_FAST_MS`) while something on the view runs: a scan that has not answered, a download that waits or runs; a
+    version's page steps down while it waits (`slowingWhile`): 3 s for two minutes, 15 s (`LIVE_STEP_MS`) up to ten, then 60 s, and fast
+    again when something new starts;
     the existing fast reads keep their own (a job 2 s, the jobs list and a mirror pass 5 s, a Debian suite's build 3 s); those
     keep the rule of the window too: a job's progress (`JobProgress`) and the tab Downloads (R-CUR-018) read nothing while the
     window is hidden and read at once when it is seen again (both read on in a hidden window until 2026-11-25: the tab Downloads
@@ -27749,8 +27751,8 @@ or whose scanner is missing.
 
 ### Q-UI-1122 · A version's page reads fast only while its scan passes on its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It narrows
-[H-1870](#h-1870--a-versions-page-reads-every-3-s-for-as-long-as-its-scan-waits).
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The steps of
+R-UI-213's fast cadence bound the rest (`slowingWhile`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -34245,32 +34247,15 @@ Measured on 2026-11-25 ([web-ui.md](../developer/web-ui.md#what-an-open-tab-asks
 seen tab reads, so what counts is the windows people see, not their tabs. A seen list costs 6 calls and about 26 statements a minute
 (a page of 50 packages is 9 statements and 3.5 ms of CPU), an administrator's dashboard 28 calls and about 130 statements; fifty people
 each with a list seen cost a replica under 1 % of a core and 22 statements a second. What a change counter would save is that idle cost;
-the largest cost measured is a fast view that stays fast ([H-1870](#h-1870--a-versions-page-reads-every-3-s-for-as-long-as-its-scan-waits),
-H-1848). The development agent would build the answer of what changed when the reads of live views are a tenth of a replica's API
+the largest cost measured was a fast view that stayed fast, which the steps of R-UI-213's fast cadence now bound. The development agent would build the answer of what changed when the reads of live views are a tenth of a replica's API
 requests or of PostgreSQL's statements in an installation's metrics, or when a live list's refresh costs more than about 50 statements.
 
-### H-1848 · A signature check that failed keeps a version's page on the fast reads
+### H-1848 · A signature check that failed keeps a version's page on the fast reads for minutes
 
-A version's page reads every 3 s while a file's malware scan has not answered, an image's scan waits, or a signature reads
-**not checked** (R-UI-213). The state `not_checked` stands for a check that waits and for one that failed (R-SIG-034,
-`SignatureBadgeState`), so a version whose check failed keeps its page on the fast reads (40 requests a minute of that tab) for as long
-as it is open and seen. Live today for a version whose signature check failed; it costs requests, not correctness. A state of its own
-for a failed check in the badge would let the page drop to its 60 s.
-
-### H-1870 · A version's page reads every 3 s for as long as its scan waits
-
-A version's page reads its version and its report every 3 s while an image's scan or a file's malware scan has not answered
-(R-UI-213), and there is no end to the wait: a scan that waits for hours keeps every page of it that is seen on the fast reads.
-Measured on 2026-11-25 ([web-ui.md](../developer/web-ui.md#what-an-open-tab-asks-of-the-server-measured)): 37 to 41 calls, about 330
-statements and 115 ms of a replica's CPU a minute per seen tab, ten times a list's; fifty people with such a page seen cost a replica
-about 10 % of a core and PostgreSQL 275 statements a second. Live where a scan waits long: the image scanner or ClamAV down or not
-deployed while the scanning is on, a backlog after an advisory sync; on the UI development profile always, which runs no scanner. It costs
-requests, not correctness. A fast cadence that slows after some minutes of waiting (3 s, then 15 s, then the page's 60 s) would bound it
-without a change on the server.
-
-Narrowed on 2026-11-25 by [Q-UI-1122](#q-ui-1122--a-versions-page-reads-fast-only-while-its-scan-passes-on-its-own): the page reads
-fast only while the scan's state passes on its own (an image `queued` or `scanning`, a file's malware scan `queued`); a scan that waits
-for a missing scanner or database reads every minute. What stays live is a long queue.
+The state `not_checked` stands for a check that waits and for one that failed (R-SIG-034, `SignatureBadgeState`), so a version whose
+check failed is read as one that waits: every 3 s for two minutes and every 15 s up to ten (R-UI-213's steps), about 70 reads of that
+tab before it reads every minute. Live for a version whose signature check failed; it costs requests, not correctness. A state of its own
+for a failed check in the badge would let the page read every minute at once; it changes the wire.
 
 ### H-1930 · An image's tags past the hundred its row names are not shown and not found by the filter
 

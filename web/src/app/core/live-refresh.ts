@@ -13,6 +13,31 @@ export const LIVE_SLOW_MS = 30_000;
 export const LIVE_IDLE_MS = 60_000;
 /** The longest wait after failed reads: a read that fails doubles the wait up to this (or the view's own interval, if longer). */
 export const LIVE_MAX_BACKOFF_MS = 300_000;
+/** How long a run is read at `LIVE_FAST_MS` before `slowingWhile` steps down to `LIVE_STEP_MS`. */
+export const LIVE_FAST_FOR_MS = 120_000;
+/** The second step of a run that lasts: a scan in a long queue. */
+export const LIVE_STEP_MS = 15_000;
+/** How long a run is read at `LIVE_STEP_MS` before `slowingWhile` reads it at the idle cadence. */
+export const LIVE_STEP_FOR_MS = 600_000;
+
+/**
+ * A cadence for `every` that slows the longer something runs (R-UI-213): `LIVE_FAST_MS` for the first two minutes, `LIVE_STEP_MS` up
+ * to ten, then `idle`, and `idle` while nothing runs. A run that ends and starts again begins fast again. A scan that waits in a long
+ * queue, or a check that never answers, so costs fast reads for minutes, not for as long as the page is seen.
+ */
+export function slowingWhile(running: () => boolean, idle: number = LIVE_IDLE_MS, now: () => number = Date.now): () => number {
+  let since: number | null = null;
+  return () => {
+    if (!running()) {
+      since = null;
+      return idle;
+    }
+    since ??= now();
+    const held = now() - since;
+    if (held < LIVE_FAST_FOR_MS) return LIVE_FAST_MS;
+    return held < LIVE_STEP_FOR_MS ? LIVE_STEP_MS : idle;
+  };
+}
 
 export interface LiveOptions {
   /**
@@ -21,8 +46,9 @@ export interface LiveOptions {
    */
   readonly reload: () => Promise<unknown> | unknown;
   /**
-   * The wait between two reads in milliseconds, read as a signal: `LIVE_FAST_MS` while something runs, `LIVE_SLOW_MS` or
-   * `LIVE_IDLE_MS` while nothing does, or null while the view needs no read (nothing on it can change).
+   * The wait between two reads in milliseconds, read as a signal and again before every wait: `LIVE_FAST_MS` while something runs
+   * (`slowingWhile` for a run that may last), `LIVE_SLOW_MS` or `LIVE_IDLE_MS` while nothing does, or null while the view needs no
+   * read (nothing on it can change).
    */
   readonly every: () => number | null;
   /** Whether the view is shown and wants its reads (a paused refresh, a tab that is not open); true when left out. */
@@ -67,6 +93,8 @@ export function live(options: LiveOptions): Live {
   };
   const schedule = (): void => {
     clear();
+    // The cadence is read again for every wait: one that changes with time (slowingWhile) changes without a signal.
+    if (interval !== null) interval = untracked(() => options.every());
     const wait = untracked(delay);
     if (!active || destroyed || wait === null) return;
     timer = setTimeout(() => void read(), wait);

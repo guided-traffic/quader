@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import { Page } from '../api/pagination';
 import { PagedResource, valueOf } from '../shared/paged-resource';
 import { settle } from '../testing/screen';
-import { LIVE_MAX_BACKOFF_MS, Live, live, refreshResource } from './live-refresh';
+import { LIVE_FAST_MS, LIVE_IDLE_MS, LIVE_MAX_BACKOFF_MS, LIVE_STEP_MS, Live, live, refreshResource, slowingWhile } from './live-refresh';
 
 function setVisibility(state: 'visible' | 'hidden'): void {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
@@ -260,5 +260,65 @@ describe('A live view', () => {
     await pending;
     await settle(fixture);
     expect(root.querySelector('.value')?.textContent).toBe('two as read');
+  });
+});
+
+/** The clock of the slowing cadence in the tests: advanced with the fake timers. */
+let clock = 0;
+
+/** A view whose run lasts: `running` steers it, its cadence slows with the time the run has held. */
+@Component({ selector: 'quader-slowing-host', template: '' })
+class SlowingHost {
+  readonly running = signal(true);
+  reads = 0;
+  readonly handle: Live = live({
+    reload: () => {
+      this.reads++;
+    },
+    every: slowingWhile(() => this.running(), LIVE_IDLE_MS, () => clock),
+  });
+}
+
+describe('A run that lasts', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    clock = 0;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('R-UI-213 is read every 3 s for two minutes, every 15 s up to ten, then every minute, and fast again once it starts anew', () => {
+    let held = true;
+    const every = slowingWhile(() => held, LIVE_IDLE_MS, () => clock);
+    expect(every()).toBe(LIVE_FAST_MS);
+    clock = 119_000;
+    expect(every()).toBe(LIVE_FAST_MS);
+    clock = 120_000;
+    expect(every()).toBe(LIVE_STEP_MS);
+    clock = 600_000;
+    expect(every()).toBe(LIVE_IDLE_MS);
+    held = false;
+    expect(every()).toBe(LIVE_IDLE_MS);
+    held = true;
+    expect(every()).toBe(LIVE_FAST_MS);
+  });
+
+  it('R-UI-213 a live view takes the slower step at its next wait, without a signal changing', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({ imports: [SlowingHost] }).compileComponents();
+    const fixture = TestBed.createComponent(SlowingHost);
+    const view = fixture.componentInstance;
+    await settle(fixture);
+    const tick = async (ms: number): Promise<void> => {
+      clock += ms;
+      vi.advanceTimersByTime(ms);
+      await settle(fixture);
+    };
+    // Forty reads in the first two minutes, one every 3 s; the fortieth, at two minutes, waits 15 s for the next.
+    for (let i = 0; i < 40; i++) await tick(LIVE_FAST_MS);
+    expect(view.reads).toBe(40);
+    await tick(LIVE_FAST_MS);
+    expect(view.reads).toBe(40);
+    await tick(LIVE_STEP_MS - LIVE_FAST_MS);
+    expect(view.reads).toBe(41);
   });
 });
