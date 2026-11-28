@@ -23,7 +23,7 @@ test('R-BAS-007 the Bastions screen shows the last contact of the replicas, issu
   // the Bastion of the e2e cluster: both replicas have made contact
   const e2e = page.getByRole('region', { name: registration, exact: true });
   await expect(e2e).toBeVisible();
-  // a page of several Bastions folds the cards that do not warn (Q-UI-1640): open it
+  // every card starts folded unless this browser kept it open (Q-UI-1665): open it
   const fold = e2e.locator('.head button.fold');
   if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
   await expect(fold).toHaveAttribute('aria-expanded', 'true');

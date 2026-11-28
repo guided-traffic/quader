@@ -13463,10 +13463,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-868 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+869 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 868 questions</summary>
+<summary>Q-UI: 869 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14338,6 +14338,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1662](spec/api-and-ui.md#q-ui-1662--a-bastions-card-reads-as-one-form-one-label-column-the-web-interfaces-two-rows-together-every-control-on-one-line) | A Bastion's card reads as one form: one label column, the web interface's two rows together, every control on one line | Decided by the development agent on 2026-11-28 | (a) The label column 21 rem, the longest label of the card in English and German on one line with its sign (298 px of Inter at 600 and 28 px for the sign, measured in Chromium); **Web interface** and **Documentation** next to each other, the web interface's warnings under the pair; the switch's word and the time of the last build on the first baseline, so the row's name stands on their line; **Maximum throughput**'s field, unit and **Save** on one line and the meter's bar as wide as the field under it, its figure where the unit stands | — |
 | [Q-UI-1663](spec/api-and-ui.md#q-ui-1663--one-segmented-control-joined-default-buttons-the-chosen-one-in-the-references-selected-state) | One segmented control: joined default buttons, the chosen one in the reference's selected state | Decided by the development agent on 2026-11-28 | (a) The shared `.segmented` of [_controls.scss](../web/src/styles/_controls.scss): the buttons joined, two neighbours' borders one line, the chosen one in the reference's selected state (`--quader-btn-selected-*`); a state shown and not offered (a Bastion's **Custom**) no segment: none is chosen, and a neutral badge after the group names the state (a fourth segment wrapped the group at 1,024 px); every group of buttons that picks one value takes it: the Bastion's preset and mode, the period of the usage screens, of the storage page and of the vulnerability trend, the storage findings' **Open** and **All**, a remote's download states, a delivery rule's **Allow** and **Block**, the views of the CI mapping editor and of the claim tester | — |
 | [Q-UI-1664](spec/api-and-ui.md#q-ui-1664--a-bastions-mode-is-a-segmented-control-of-its-two-states-the-other-one-opens-the-dialog) | A Bastion's mode is a segmented control of its two states; the other one opens the dialog | Decided by the development agent on 2026-11-28 | (a) A segmented control **Enforce** and **Audit**, the mode in force selected; the other segment opens the dialog of R-UI-182 for this Bastion, after recent authentication, as the button did; the one in force does nothing; a reader reads the word | — |
+| [Q-UI-1665](spec/api-and-ui.md#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside) | Every Bastion card starts folded, and a folded head names the warnings inside | Decided by the owner on 2026-11-28 | (a) Every card starts folded; where a folded card warns about something its badge does not say, the head's line after the badge holds one mark in the warning's colour: the sign, the first warning's words in the card's order, "+n" for more, a tooltip naming each; gone while the card is open | — |
 
 </details>
 

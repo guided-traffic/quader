@@ -26,8 +26,7 @@ function fastState(b: Bastion): boolean {
 /**
  * Administration → Bastions (R-BAS-007): the registrations of the Quader Bastions in front of this
  * installation, under the header's one sentence (Q-UI-1627), each as a card with its settings, its replicas, its tokens and the actions
- * (R-BAS-004), which folds to its head (Q-UI-1640): open where the page holds one Bastion, folded where it holds several unless it
- * warns. There are at most `bastions.max_registrations` registrations, so the list is one page and the screen holds all of them. A
+ * (R-BAS-004), which folds to its head (Q-UI-1640) and starts folded, its head naming any warning inside (Q-UI-1665). There are at most `bastions.max_registrations` registrations, so the list is one page and the screen holds all of them. A
  * registration the caller may not change shows no action; the API decides in any case (R-UI-005). While a registration's direct reads
  * from the object store are on, the page reads the connections' states once for the cards' reasons (R-BAS-071).
  */
@@ -58,7 +57,7 @@ function fastState(b: Bastion): boolean {
       <quader-empty-state text="There is no Bastion yet." i18n-text="@@bastions.empty" />
     } @else {
       @for (b of items(); track b.name) {
-        <quader-bastion-card [bastion]="b" [single]="items().length === 1" [draft]="restored()" [connections]="connections()" (changed)="load()" />
+        <quader-bastion-card [bastion]="b" [draft]="restored()" [connections]="connections()" (changed)="load()" />
       }
     }
   `,

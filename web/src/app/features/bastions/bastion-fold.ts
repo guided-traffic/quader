@@ -8,32 +8,70 @@ import { catalogueNote, contactHealth, edgeBelowFigures, tokenHealth } from './b
 import { unlistedContacts } from './egress';
 
 /**
- * Whether a Bastion's card shows a warning anywhere (R-UI-240, Q-UI-1640): the state **Contact lost** or **Disable not confirmed**, a
- * warning line of a main setting (the web interface builds nothing, a connection's files still come through the main installation), of
- * **Limits** (the edge, the networks the Bastion connects from), of **Replicas** or of **Tokens**. The same rules as the lines
- * themselves, so a card that warns is never folded away; a standing fact of the deployment (a catalogue a restart loses) is no warning
- * and opens nothing (Q-UI-1661).
+ * A warning of a Bastion's card that the head's state badge does not say (R-UI-240, Q-UI-1665), in a few words: what the head of a
+ * folded card names, so a fold never hides a warning. `kind` names the line inside the card it stands for.
  */
-export function cardWarns(b: Bastion, now: number, connections: readonly DownloadLinkConnection[] | null): boolean {
-  if (b.state === 'contactLost' || b.state === 'disableUnconfirmed') return true;
-  const note = catalogueNote(b)?.kind;
-  if (note === 'refused' || note === 'unlisted' || note === 'no-url') return true;
-  if (b.switches.handover && connections && handoverLines(connections).length > 0) return true;
-  if (edgeBelowFigures(b) !== null) return true;
-  const unlisted = unlistedContacts(b).length;
-  if (unlisted > 0 || (b.egress.length === 0 && b.contacts.length > 0)) return true;
-  const contacts = contactHealth(b, now);
-  if (contacts.kind === 'silent' && contacts.warn) return true;
-  if (contacts.kind === 'current' && (contacts.releases.length > 1 || contacts.silentDeployments.length > 0)) return true;
-  const tokens = tokenHealth(b, now).kind;
-  return tokens === 'expired' || tokens === 'soon';
+export interface HeadWarning {
+  readonly kind:
+    | 'catalogue'
+    | 'handover'
+    | 'edge'
+    | 'egress-unlisted'
+    | 'egress-empty'
+    | 'silent'
+    | 'versions'
+    | 'deployment'
+    | 'token-expired'
+    | 'token-soon';
+  readonly text: string;
 }
 
 /**
- * Which Bastion cards the viewer folded or opened (R-UI-240, Q-UI-1640): one entry per Bastion, true for open and false for folded, in
- * the browser's local storage under `quader.admin.bastions.open.<principal>`, so two people on one browser keep their own. Without an
- * entry a card follows the page's rule (open where the page holds one Bastion, folded where it holds several, open while it warns). A
- * convenience of one viewer: blocked or cleared storage leaves every card to the rule.
+ * The warnings of a Bastion's card beyond its state (R-UI-240, Q-UI-1665), in the order the card shows their lines: the web interface
+ * that builds nothing, a connection whose files still come through the main installation, the edge's figure below the flood figures, an
+ * address the Bastion connects from that is not listed (or none listed after a contact), the replicas (none heard while the badge does not
+ * say **Contact lost**, different versions, a deployment silent beside another) and a token expired or about to expire. The same rules as
+ * the lines themselves. The state **Contact lost** or **Disable not confirmed** is the badge's and not repeated; a standing fact of the
+ * deployment (a catalogue a restart loses) is no warning (Q-UI-1661).
+ */
+export function headWarnings(b: Bastion, now: number, connections: readonly DownloadLinkConnection[] | null): HeadWarning[] {
+  const out: HeadWarning[] = [];
+  const note = catalogueNote(b)?.kind;
+  if (note === 'refused' || note === 'unlisted' || note === 'no-url') {
+    out.push({ kind: 'catalogue', text: $localize`:@@bastion.head-warning.catalogue:Web interface not built` });
+  }
+  if (b.switches.handover && connections && handoverLines(connections).length > 0) {
+    out.push({ kind: 'handover', text: $localize`:@@bastion.head-warning.handover:Files through the main installation` });
+  }
+  if (edgeBelowFigures(b) !== null) {
+    out.push({ kind: 'edge', text: $localize`:@@bastion.head-warning.edge:Ingress below the flood figures` });
+  }
+  if (unlistedContacts(b).length > 0) {
+    out.push({ kind: 'egress-unlisted', text: $localize`:@@bastion.head-warning.egress-unlisted:Address not listed` });
+  } else if (b.egress.length === 0 && b.contacts.length > 0) {
+    out.push({ kind: 'egress-empty', text: $localize`:@@bastion.head-warning.egress-empty:No address listed` });
+  }
+  const contacts = contactHealth(b, now);
+  if (contacts.kind === 'silent' && contacts.warn && b.state !== 'contactLost') {
+    out.push({ kind: 'silent', text: $localize`:@@bastion.head-warning.silent:No recent contact` });
+  }
+  if (contacts.kind === 'current' && contacts.releases.length > 1) {
+    out.push({ kind: 'versions', text: $localize`:@@bastion.head-warning.versions:Different versions` });
+  }
+  if (contacts.kind === 'current' && contacts.silentDeployments.length > 0) {
+    out.push({ kind: 'deployment', text: $localize`:@@bastion.head-warning.deployment:Deployment without contact` });
+  }
+  const tokens = tokenHealth(b, now).kind;
+  if (tokens === 'expired') out.push({ kind: 'token-expired', text: $localize`:@@bastion.head-warning.token-expired:Token expired` });
+  if (tokens === 'soon') out.push({ kind: 'token-soon', text: $localize`:@@bastion.head-warning.token-soon:Token expires soon` });
+  return out;
+}
+
+/**
+ * Which Bastion cards the viewer folded or opened (R-UI-240, Q-UI-1640, Q-UI-1665): one entry per Bastion, true for open and false for
+ * folded, in the browser's local storage under `quader.admin.bastions.open.<principal>`, so two people on one browser keep their own.
+ * Without an entry a card is folded, one Bastion or several, warning or not; a Bastion just created is entered open. A convenience of
+ * one viewer: blocked or cleared storage leaves every card folded.
  */
 @Injectable({ providedIn: 'root' })
 export class BastionFold {

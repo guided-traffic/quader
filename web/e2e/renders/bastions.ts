@@ -19,6 +19,26 @@ const at = (days: number): string => new Date(Date.now() + days * DAY).toISOStri
 /** The read of a Bastion's projects (R-BAS-134), which a walk answers wherever it answers the registrations. */
 const projectsUrl = (url: URL): boolean => /\/api\/v1\/bastions\/[^/]+\/projects$/.test(url.pathname);
 
+/** Forgets the viewer's folds (Q-UI-1640): a walk starts on the page's rule, every card folded (Q-UI-1665), and leaves none behind. */
+const clearFolds = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('quader.admin.bastions.open.')) localStorage.removeItem(k);
+  });
+
+/** The card of the Bastion `name` on the page. */
+const cardOf = (page: Page, name: string): Locator =>
+  page.locator('main quader-bastion-card').filter({ has: page.locator('[data-testid="bastion-name"]', { hasText: new RegExp(`^${name}$`) }) });
+
+/** Opens the cards of `names` by their chevron where they are folded, and waits for their opening to end. */
+async function openCards(page: Page, ...names: readonly string[]): Promise<void> {
+  for (const name of names) {
+    const fold = cardOf(page, name).locator('.head button.fold');
+    if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  }
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+}
+
 function contact(replica: string, address: string, baseUrl: string, minutesAgo: number, over: Json = {}): Json {
   return {
     replica,
@@ -411,18 +431,26 @@ async function answerLimits(page: Page): Promise<void> {
 }
 
 /**
- * The section **Limits** of a card (R-UI-240), in both languages, so every locator is the markup's, never a word: `dmz-frankfurt-edge`
+ * The page with every card folded, the heads of `dmz-frankfurt-edge` and `partners` naming the warnings inside (Q-UI-1665); then those two
+ * opened (`open`) for the section **Limits** of a card (R-UI-240), in both languages, so every locator is the markup's, never a word: `dmz-frankfurt-edge`
  * Custom in Audit at 150 MB/s with the state of two replicas, the edge warning and the egress offer (that a restart loses its
  * replicas' catalogue is no line of the card, Q-UI-1661), and `partners` as a new registration; then the details of `dmz-frankfurt-edge` opened, the preset's dialog of `partners` naming what
  * Partner network replaces, and the mode's dialog of `dmz-frankfurt-edge`, each cancelled; then the section Replicas of
  * `dmz-frankfurt-edge`, which its warning opened, and the help sign of its direct reads tapped. Nothing is saved.
  */
 export async function* bastionLimits(page: Page): AsyncGenerator<string> {
+  await clearFolds(page);
   await answerLimits(page);
   const frankfurt = page.locator('main quader-bastion-card').nth(0);
   const partners = page.locator('main quader-bastion-card').nth(1);
-  await expect(frankfurt.locator('[data-testid="bastion-edge-warning"]')).toBeVisible();
+  // Every card folded (Q-UI-1665): the heads of the two that warn inside name their first warning and how many more; dmz-hamburg and
+  // dmz-munich say nothing beyond their state.
+  await expect(frankfurt.locator('[data-testid="bastion-head-warning"]')).toBeVisible();
+  await expect(partners.locator('[data-testid="bastion-head-warning"]')).toBeVisible();
   yield '';
+  await openCards(page, 'dmz-frankfurt-edge', 'partners');
+  await expect(frankfurt.locator('[data-testid="bastion-edge-warning"]')).toBeVisible();
+  yield 'open';
   const details = frankfurt.locator('quader-bastion-limits quader-disclosure.details button[aria-expanded]').first();
   await details.click();
   await expect(details).toHaveAttribute('aria-expanded', 'true');
@@ -472,6 +500,7 @@ export async function* bastionLimits(page: Page): AsyncGenerator<string> {
   await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
   yield 'declared-networks';
   await page.keyboard.press('Escape');
+  await clearFolds(page);
   await page.unroute('**/api/v1/bastions');
   await page.unroute('**/api/v1/bastions/partners/limits/assignments**');
   await page.unroute(projectsUrl);
@@ -515,9 +544,10 @@ function bucketReport(replica: string, bytesPerSecond: number, operation: Json =
 /**
  * The page of several Bastions (W-41, R-UI-240, Q-UI-1640): `artifacts`, healthy, a pair of deployments under one token (two replicas
  * behind pkgs-eu.example.com, one behind pkgs-us.example.com, each with its bucket: the card adds the two, 7.0 of 10.0 GB); `dmz-bonn`,
- * disabled softly three minutes ago and not confirmed (its replicas silent since before), which opens by itself; `dmz-cologne`, disabled
+ * disabled softly three minutes ago and not confirmed (its replicas silent since before), a warning its badge says; `dmz-cologne`, disabled
  * hard two hours ago and confirmed; `dmz-leipzig`, disabling softly with three downloads still running; `partners`, declared in the Helm
- * configuration, healthy: **Delete** unavailable with its reason.
+ * configuration, healthy: **Delete** unavailable with its reason; `dmz-dresden`, connected, whose one warning is inside: a token that
+ * expires in 12 days (Q-UI-1665).
  */
 function stateRegistrations(): { items: Json[] } {
   const soft = (minutes: number): Json => ({ mode: 'soft', at: at(-minutes / 1440) });
@@ -564,22 +594,23 @@ function stateRegistrations(): { items: Json[] } {
         declared: { since: at(-2), secretName: 'quader-bastion-token' },
         tokens: [{ ...token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e64', '', 'qdr_bst_Lm4c', 2, 0), expiresAt: null, declared: true }],
       }),
+      // Connected, its one warning inside (Q-UI-1665): its token expires in 12 days, which the folded head names after the badge.
+      healthy('dmz-dresden', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a66', [contact('quader-bastion-2a4b6c8d7-d5r9t', '192.0.2.76', 'https://packages.dmz-dresden.example.com', 1)], {
+        tokens: [token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e66', 'dresden 2026', 'qdr_bst_D7nq', 353, 12)],
+      }),
     ],
   };
 }
 
 /**
- * **Admin area › Bastions** with several Bastions (W-41, R-UI-240): the page as it opens (every card folded to its head but `dmz-bonn`,
- * whose disable is not confirmed); `artifacts` opened, the healthy card whose default lines W-41's 3.1 counts; its **Disable…** dialog with
- * the two ways, cancelled; the declared `partners`' **Delete** tapped, its reason pinned (R-UI-270). Locators are the markup's: the walk
- * renders in German too. The viewer's folds are cleared first, so every run opens on the page's rule. Nothing is saved.
+ * **Admin area › Bastions** with several Bastions (W-41, R-UI-240): the page as it opens, every card folded to its head (Q-UI-1665), the
+ * warning states in their badge and `dmz-dresden`'s token about to expire named in its head; `dmz-dresden` opened (`warning-open`), its
+ * section **Tokens** open by itself; `artifacts` opened, the healthy card whose default lines W-41's 3.1 counts; its **Disable…** dialog
+ * with the two ways, cancelled; the declared `partners`' **Delete** tapped, its reason pinned (R-UI-270). Locators are the markup's: the
+ * walk renders in German too. The viewer's folds are cleared first, so every run opens on the page's rule. Nothing is saved.
  */
 export async function* bastionStates(page: Page): AsyncGenerator<string> {
-  const clearFolds = (): Promise<void> =>
-    page.evaluate(() => {
-      for (const k of Object.keys(localStorage)) if (k.startsWith('quader.admin.bastions.open.')) localStorage.removeItem(k);
-    });
-  await clearFolds();
+  await clearFolds(page);
   await page.route('**/api/v1/bastions', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stateRegistrations()) }),
   );
@@ -590,12 +621,18 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
   await expect(cards).toHaveCount(stateRegistrations().items.length);
   const named = (name: string) => cards.filter({ has: page.locator('[data-testid="bastion-name"]', { hasText: new RegExp(`^${name}$`) }) });
   const fold = (name: string) => named(name).locator('.head button.fold');
-  await expect(fold('artifacts')).toHaveAttribute('aria-expanded', 'false');
-  await expect(fold('dmz-bonn')).toHaveAttribute('aria-expanded', 'true');
+  for (const name of ['artifacts', 'dmz-bonn', 'dmz-dresden']) await expect(fold(name)).toHaveAttribute('aria-expanded', 'false');
+  await expect(named('dmz-dresden').locator('[data-testid="bastion-head-warning"]')).toBeVisible();
+  await expect(named('artifacts').locator('[data-testid="bastion-head-warning"]')).toHaveCount(0);
   yield '';
-  await fold('artifacts').click();
-  await expect(fold('artifacts')).toHaveAttribute('aria-expanded', 'true');
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await openCards(page, 'dmz-dresden');
+  await expect(named('dmz-dresden').locator('[data-testid="bastion-tokens"] button[aria-expanded]')).toHaveAttribute('aria-expanded', 'true');
+  await named('dmz-dresden').locator('[data-testid="bastion-tokens"]').scrollIntoViewIfNeeded();
+  yield 'warning-open';
+  await fold('dmz-dresden').click();
+  await expect(fold('dmz-dresden')).toHaveAttribute('aria-expanded', 'false');
+  await openCards(page, 'artifacts');
+  await page.evaluate(() => window.scrollTo(0, 0));
   yield 'open';
   await named('artifacts').locator('.head .row-actions button').first().click();
   const dialog = page.locator('quader-bastion-disable-dialog');
@@ -610,7 +647,7 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
   await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
   yield 'declared';
   await page.keyboard.press('Escape');
-  await clearFolds();
+  await clearFolds(page);
   await page.unroute('**/api/v1/bastions');
   await page.unroute(projectsUrl);
 }
@@ -666,9 +703,7 @@ async function answerProjects(page: Page, bastion = '', shown = 0): Promise<void
  * of a table at 1,024 px in German too. Locators are the markup's: the walk renders in German too. Nothing is saved.
  */
 export async function* bastionProjects(page: Page): AsyncGenerator<string> {
-  await page.evaluate(() => {
-    for (const k of Object.keys(localStorage)) if (k.startsWith('quader.admin.bastions.open.')) localStorage.removeItem(k);
-  });
+  await clearFolds(page);
   const registrations = stateRegistrations().items.filter((b) => b['name'] === 'artifacts');
   registrations.push(healthy('dmz-hamburg', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a65', [contact('quader-bastion-3b5c7d9e8-h6k2v', '192.0.2.75', 'https://packages.dmz-hamburg.example.com', 1)]));
   await page.route('**/api/v1/bastions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: registrations }) }));
@@ -723,9 +758,7 @@ export async function* bastionProjects(page: Page): AsyncGenerator<string> {
   await settled();
   await artifacts.locator('[data-testid="bastion-tokens"]').scrollIntoViewIfNeeded();
   yield 'folds-open';
-  await page.evaluate(() => {
-    for (const k of Object.keys(localStorage)) if (k.startsWith('quader.admin.bastions.open.')) localStorage.removeItem(k);
-  });
+  await clearFolds(page);
   await page.unroute('**/api/v1/bastions');
   await page.unroute(projectsUrl);
 }
@@ -768,6 +801,8 @@ async function answer(page: Page, frankfurtOn: boolean, connections: readonly Js
   await page.reload();
   await page.waitForLoadState('networkidle');
   await expect(page.locator('main quader-bastion-card')).toHaveCount(registrations(false).items.length);
+  // Every card starts folded (Q-UI-1665): the two whose direct reads the walks picture are opened.
+  await openCards(page, 'dmz-frankfurt-edge', 'partners');
 }
 
 /**
@@ -778,9 +813,13 @@ async function answer(page: Page, frankfurtOn: boolean, connections: readonly Js
  * the encrypted one it reads with each file's key has no line.
  */
 export async function* bastionsHandover(page: Page): AsyncGenerator<string> {
+  await clearFolds(page);
+  await page.reload();
   await expect(page.getByRole('heading', { name: 'Bastions', level: 1 })).toBeVisible();
-  // The seed's registration; the profile's own Bastion (`make ui-dev-bastion`, registered as `ui-dev` by the render run) may stand beside it.
+  // The seed's registration, opened; the profile's own Bastion (`make ui-dev-bastion`, registered as `ui-dev` by the render run) may
+  // stand beside it, folded.
   await expect(page.locator('main quader-bastion-card', { hasText: seededBastion.name })).toBeVisible();
+  await openCards(page, seededBastion.name);
   yield '';
   await page.route('**/api/v1/bastions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
   await page.reload();
@@ -793,6 +832,7 @@ export async function* bastionsHandover(page: Page): AsyncGenerator<string> {
   await answer(page, true, blocked);
   await expect(page.locator('main [data-testid="bastion-handover-reasons"]')).toBeVisible();
   yield 'reasons';
+  await clearFolds(page);
   await page.unroute('**/api/v1/bastions');
   await page.unroute('**/api/v1/download-links/settings');
   await page.unroute(projectsUrl);
@@ -811,6 +851,7 @@ export async function* bastionsRead(page: Page): AsyncGenerator<string> {
   await expect(details).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'details';
+  await clearFolds(page);
   await page.unroute('**/api/v1/bastions');
   await page.unroute('**/api/v1/download-links/settings');
   await page.unroute(projectsUrl);

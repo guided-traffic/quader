@@ -10455,11 +10455,20 @@ dieser Karte sollte der Name des Bastion stehen, … gefolgt von der Ingress-Dom
 geben, … den Bastion sekundenschnell zu deaktivieren", "Ich weiß nicht wie du es schaffst, dass jede Seite immer so gnadenlos überladen
 aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold to their head, and the head says the Bastion's state.
 
-- **The fold** ([Q-UI-1640](#q-ui-1640--a-bastions-card-folds-to-its-head-the-viewers-choice-is-kept-in-the-browser)): each card folds to
-  its head with the chevron before the name. A card opens by itself where the page holds one Bastion and while it shows a warning (the
-  state **Contact lost** or **Disable not confirmed**, a warning line of a row, of **Limits**, of **Replicas** or of **Tokens**); where the
-  page holds several, the others are folded. The viewer's choice is kept per Bastion in the browser; a change *into* a warning opens a card
-  whatever was kept; a live read keeps the viewer's choice, and the screen never folds a card. A Bastion just created opens.
+- **The fold** ([Q-UI-1640](#q-ui-1640--a-bastions-card-folds-to-its-head-the-viewers-choice-is-kept-in-the-browser),
+  [Q-UI-1665](#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside)): each card folds to its head with
+  the chevron before the name. *Changed on 2026-11-28 (the owner: "Diese Karten bitte default zugeklappt."):* every card starts folded,
+  one Bastion or several, warning or not. The viewer's choice is kept per Bastion in the browser and wins; a live read and a change into a
+  warning keep it, and the screen never folds or opens a card by itself. A Bastion just created opens, since its next step, the token, is
+  inside it.
+- **A fold never hides a warning** ([Q-UI-1665](#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside)):
+  the badge says the state (**Contact lost**, **Disable not confirmed**); where a folded card warns about something the badge does not say,
+  its head names it in the line after the badge, in the warning's colour with its sign: the first warning in the card's order and "+1",
+  "+2" for more, the tooltip naming each ("Address not listed · Token expires soon"). The words: "Web interface not built", "Files through
+  the main installation", "Ingress below the flood figures", "Address not listed", "No address listed", "No recent contact" (none heard
+  while the badge says otherwise), "Different versions", "Deployment without contact", "Token expired", "Token expires soon". A healthy
+  card's head has none, and an open card shows the lines themselves instead. Inside an open card, **Replicas** and **Tokens** still open
+  by themselves on a warning.
 - **Head** ([Q-UI-1641](#q-ui-1641--a-bastions-head-names-its-host-in-grey-one-state-badge-and-its-own-acts-at-the-right)): the fold's
   chevron and the name; the host of each deployment in the muted colour (each base URL its replicas reported within the last 24 hours, the
   host alone, "pkgs-eu.example.com · pkgs-us.example.com", each on a line of its own at 390 px; none before the first contact); the state
@@ -10656,10 +10665,12 @@ Acceptance criteria:
   unit cases; the sections closed and one line while healthy, a warning that opens its section by itself and a live read that does not
   close what the viewer opened, with axe; the silent and the disabled Bastion and two base URLs; a token within 30 days named with one
   time, the declared one by the screen's name.
-- Vitest, W-41's C1 (about 1 s more): "Several Bastions, each a card that folds (R-UI-240)", four cases (one Bastion open, several folded
-  but the one that warns, the head whole while folded, axe; the viewer's choice kept per Bastion and kept by a live read, a change into a
-  warning opening a card kept folded; a Bastion just created opens; **Hide repositories** first in **Details**, its merge patch, a reader's
-  word); "R-BAS-133 Disable… asks soft or hard …", "… the hard way …", "… Disable hard… while a soft disable lets three downloads finish
+- Vitest, W-41's C1 (about 1 s more), changed by B-1128f (Q-UI-1665): "Several Bastions, each a card that folds (R-UI-240)", six cases
+  (every card folded at first, one Bastion or several, warning or not, the head whole while folded, no mark on a healthy head nor for a
+  warning the badge says, axe; the viewer's choice kept per Bastion and winning, kept by a live read and by a change into a warning, whose
+  words then stand in the head; the head's mark of a card whose only warning is inside (a token about to expire), "+1" with the tooltip
+  naming each, gone once the card is open, **Tokens** opening itself, axe; `headWarnings` per kind as plain unit cases, the state's
+  warnings not repeated; a Bastion just created opens; **Hide repositories** first in **Details**, its merge patch, a reader's word); "R-BAS-133 Disable… asks soft or hard …", "… the hard way …", "… Disable hard… while a soft disable lets three downloads finish
   …", "R-BAS-133 each state is one badge …" (six states, their words, tones and tooltips, axe); "R-BAS-006 R-BAS-133 invalidates a token
   …", "R-BAS-007 Issue token while there is none, Rotate token once there is one …"; the declared registration's unavailable **Delete**
   and **Rotate token** and the declared token's **Invalidate**; `deployments`, `headHosts`, `hostOf` and a pair's two buckets added as
@@ -33101,6 +33112,11 @@ token shown once stand under the head, outside the fold. **Applied in the spec:*
 [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts), [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts),
 [bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts).
 
+*Amended on 2026-11-28 by [Q-UI-1665](#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside) (the
+owner: "Diese Karten bitte default zugeklappt."):* every card starts folded, one Bastion or several, warning or not, and a change into a
+warning no longer opens a card; the head of a folded card names the warnings inside that its badge does not say. The kept choice, its
+store and the open card of a Bastion just created stay as decided here.
+
 ### Q-UI-1641 · A Bastion's head names its host in grey, one state badge, and its own acts at the right
 
 Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D2 and D5's screen part, built by C1) — selected from the
@@ -33694,6 +33710,38 @@ above it, so it read as a fourth preset.
 **Choice:** (a). The instance's mode line of **Download limits** (R-UI-177) keeps its sentence and **Switch to Audit…**: it stands alone
 under the header, beside no group of values. **Applied in the spec:** R-UI-240; code:
 [bastion-limits.ts](../../web/src/app/features/bastions/bastion-limits.ts).
+
+### Q-UI-1665 · Every Bastion card starts folded, and a folded head names the warnings inside
+
+Status: **Decided by the owner on 2026-11-28** (the fold) and **by the development agent** (B-1128f: the head's mark) — the owner reviews
+the mark at the walkthrough. R-UI-240; amends Q-UI-1640.
+
+Context: the owner on 2026-11-28 at about 12:30, on Admin area › Bastions of his development instance with two Bastions, both
+**Contact lost** and so both open by the rule of Q-UI-1640: "Diese Karten bitte default zugeklappt." Folded by default, a card that warns
+must still say so: the badge says the state, but a token about to expire, an unlisted address or a web interface that builds nothing stood
+only inside the card.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every card starts folded; where a folded card warns about something its badge does not say, the head's line after the badge holds one mark in the warning's colour: the sign, the first warning's words in the card's order, "+n" for more, a tooltip naming each; gone while the card is open (chosen) | One short line, the state's badge stays the one badge | The page is a list of one line per Bastion as the owner asked; a reader sees at a glance which card to open and why; at 390 px it is one more line at most | A second warning is a number until the tooltip is read |
+| (b) Every card starts folded; the head lists every warning's words | All named | Nothing behind a tooltip | A card with three warnings grows a head of three phrases, and the page of one line per Bastion is gone at 390 px |
+| (c) Every card starts folded; a second badge "2 warnings" | Short | A count at a glance | A second badge beside the state's (Q-UI-1641 keeps one) that says nothing of what to look at |
+| (d) Every card starts folded and the head says nothing more | The owner's words alone | Simplest | A token that expires next week stays unseen until someone opens the card |
+
+**Choice:** (a). The warnings are `headWarnings` of [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts), the rules of
+the lines themselves less the state's: the web interface that builds nothing ("Web interface not built"), a connection whose files still
+come through the main installation ("Files through the main installation"), the edge's figure below the flood figures ("Ingress below the
+flood figures"), a contact's address not listed ("Address not listed") or none listed after a contact ("No address listed"), no replica
+heard while the badge does not say **Contact lost** ("No recent contact"), replicas of different versions ("Different versions"), a
+deployment silent beside another ("Deployment without contact"), a token expired ("Token expired") or about to ("Token expires soon"). The
+mark is drawn as a section's warning note (the warning's colour at the muted size, its sign before it), not as a badge and not `.warn`,
+which is a status badge; it is focusable only while it has a tooltip, that is with more than one warning. An open card shows the lines
+themselves, so the mark is the folded head's alone. The fold follows the viewer alone: the kept choice wins, a card without one is folded,
+a live read and a change into a warning change nothing, and a Bastion just created is kept open (its token is the next step). The sections
+**Replicas** and **Tokens** of an open card still open themselves on a warning (Q-UI-1622, Q-UI-1623). **Applied in the spec:** R-UI-240,
+Q-UI-1640; code: [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts),
+[bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts);
+the manual: [bastion.md](../manual/admin/bastion.md).
 
 ## What this does not cover
 

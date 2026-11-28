@@ -21,7 +21,7 @@ import { relativeTime } from '../packages/format-time';
 import { DownloadLinkConnection } from '../../api/download-links-api';
 import { BastionDisableDialog, BastionDisableDialogData } from './bastion-disable-dialog';
 import { BastionTokenDialog, BastionTokenDialogData, BastionTokenDraft } from './bastion-dialogs';
-import { BastionFold, cardWarns } from './bastion-fold';
+import { BastionFold, headWarnings } from './bastion-fold';
 import { BastionHandover } from './bastion-handover';
 import { BastionLimits } from './bastion-limits';
 import { BastionProjects, CARD_PROJECTS } from './bastion-projects';
@@ -58,9 +58,9 @@ export function stateBadge(state: Bastion['state']): StateBadge {
 /**
  * One Bastion registration (R-BAS-007, R-UI-240), a card that folds to its head (Q-UI-1640), top to bottom (Q-UI-1620): the head with the
  * fold's chevron and the name, the host of each deployment in grey (Q-UI-1641, Q-UI-1643), the Bastion's state as one badge (bastion.md
- * Q-BAS-511) with the downloads a soft disable still lets run, the mark **Helm configuration** of a declared registration with its help
- * (Q-UI-1629), and at its end the Bastion's own acts: **Disable…** (soft or hard, R-BAS-133), **Enable**, **Disable hard…** while a soft
- * disable drains, and **Delete**, offered unavailable with its reason on a declared registration (R-UI-270). Under the head, folding with
+ * Q-BAS-511) with the downloads a soft disable still lets run, while folded the warnings inside that the badge does not say (Q-UI-1665),
+ * the mark **Helm configuration** of a declared registration with its help (Q-UI-1629), and at its end the Bastion's own acts:
+ * **Disable…** (soft or hard, R-BAS-133), **Enable**, **Disable hard…** while a soft disable drains, and **Delete**, offered unavailable with its reason on a declared registration (R-UI-270). Under the head, folding with
  * the card, the description; the main settings, the rows of its web interface (`<quader-bastion-switches>`, R-BAS-102, R-BAS-104) and of
  * its direct reads from the object store (`<quader-bastion-handover>`, R-BAS-071); **Limits** with **Details** (its first group the web
  * interface's **Hide repositories**, R-BAS-131) and, at their end, **Created** (`<quader-bastion-limits>`, R-UI-240, R-UI-243), with the
@@ -116,6 +116,22 @@ export function stateBadge(state: Bastion['state']): StateBadge {
           >
           @if (runningText(); as running) {
             <span class="running" data-testid="bastion-running">{{ running }}</span>
+          }
+          @if (!open() && warnings().length > 0) {
+            <!-- A fold never hides a warning (Q-UI-1665): what the badge does not say, the first warning's words and how many more, each
+                 named by the tooltip. A line of the warning's colour, not a badge: the head holds one state badge (Q-UI-1641). -->
+            <span
+              class="head-warning"
+              data-testid="bastion-head-warning"
+              [attr.tabindex]="warnings().length > 1 ? 0 : null"
+              [quaderTooltip]="warningsTip()"
+              [quaderTooltipPin]="true"
+              ><span class="material-icons" aria-hidden="true">warning</span>{{ warnings()[0]!.text }}@if (warnings().length > 1) {<span
+                  class="more"
+                  aria-hidden="true"
+                  >+{{ warnings().length - 1 }}</span
+                >}</span
+            >
           }
           @if (bastion().declared) {
             <!-- A registration of the Helm configuration (R-BAS-127, Q-UI-1629): a lock and two words, what they mean behind the sign.
@@ -438,6 +454,26 @@ export function stateBadge(state: Bastion['state']): StateBadge {
     .head .row-actions {
       margin: 0;
     }
+    /* The warning of a folded card beside its state (Q-UI-1665): the warning's colour at the muted size with its icon before it, on the
+       middle of the line (R-UI-175), as a section's warning note is drawn. Not .warn: a span with .warn and an icon is a status badge. */
+    .head-warning {
+      color: var(--quader-status-warn);
+      font-size: var(--quader-text-muted-size);
+    }
+    .head-warning > .material-icons {
+      margin-block: calc((var(--quader-line) - 1rem) / 2);
+      margin-inline-end: var(--quader-space-1);
+      font-size: 1rem;
+      vertical-align: top;
+    }
+    .head-warning > .more {
+      margin-inline-start: var(--quader-space-2);
+      font-weight: 600;
+    }
+    .head-warning[tabindex]:focus-visible {
+      outline: var(--quader-focus-ring);
+      outline-offset: 2px;
+    }
     /* The lock, the words and the sign stay on one line in the muted colour of a fact beside the name; the sign stands in the room
        the words keep for it (help-anchor). */
     .source {
@@ -514,8 +550,6 @@ export function stateBadge(state: Bastion['state']): StateBadge {
 })
 export class BastionCard {
   readonly bastion = input.required<Bastion>();
-  /** The page holds this one Bastion: its card opens by itself (Q-UI-1640). */
-  readonly single = input(false);
   /** Entries of the token dialog kept across a re-authentication; the card opens the dialog with them once. */
   readonly draft = input<BastionTokenDraft | null>(null);
   /** The connections' states of the download link settings, for the reasons of the direct reads (R-BAS-071); null when not read. */
@@ -658,20 +692,19 @@ export class BastionCard {
     computation: (warn, previous) => warn || (previous?.value ?? false),
   });
 
-  /** The card shows a warning somewhere (Q-UI-1640): it is never folded away. */
-  private readonly warns = computed(() => cardWarns(this.bastion(), this.now(), this.connections()));
-  /**
-   * The card's fold (Q-UI-1640): at first the viewer's kept choice, or open where the page holds one Bastion and folded where it holds
-   * several; open whatever was kept while it warns. Later a change into a warning opens it, a live read keeps what the viewer chose, and
-   * the screen never folds a card.
-   */
-  protected readonly open = linkedSignal<boolean, boolean>({
-    source: () => this.warns(),
-    computation: (warn, previous) => {
-      if (previous === undefined) return warn || (this.fold.choice(untracked(this.bastion).name) ?? untracked(this.single));
-      return (warn && !previous.source) || previous.value;
-    },
+  /** The warnings of the card the state badge does not say (Q-UI-1665): the head of a folded card names them. */
+  protected readonly warnings = computed(() => headWarnings(this.bastion(), this.now(), this.connections()));
+  /** The tooltip of the head's warning where it has more than one: each warning's words. */
+  protected readonly warningsTip = computed(() => {
+    const w = this.warnings();
+    return w.length > 1 ? w.map((x) => x.text).join(' · ') : '';
   });
+  private readonly name = computed(() => this.bastion().name);
+  /**
+   * The card's fold (Q-UI-1640, Q-UI-1665): the viewer's kept choice, otherwise folded, one Bastion or several, warning or not (a Bastion
+   * just created is kept open by the page). Only the viewer changes it: a live read and a change into a warning leave it as it is.
+   */
+  protected readonly open = linkedSignal(() => this.fold.choice(this.name()) ?? false);
 
   protected readonly contactsNote = computed(() => {
     const h = this.contacts();

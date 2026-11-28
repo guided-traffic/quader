@@ -324,6 +324,11 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   (`[before-details]` of `bastion-limits.ts`), [bastion-projects.ts](../../web/src/app/features/bastions/bastion-projects.ts), and the
   page `/admin/bastions/<name>/projects` of the same component without a bound. It reads `GET …/projects` (ten rows on the card, pages of
   fifty on the page) and writes with `PUT` and `DELETE …/projects/{project}`; its own `live()` reads it every minute.
+- **Changed by B-1128f** (2026-11-28, R-UI-240, Q-UI-1665): every card starts folded. `open` is a `linkedSignal` of the viewer's kept
+  choice alone (`BastionFold.choice`, folded without one); the list no longer passes `single`, and `cardWarns` gave way to
+  `headWarnings` of [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts): the warnings the state badge does not say,
+  each a `kind` and a few words, in the card's order. The head of a folded card shows the first one with "+n" and a tooltip naming each
+  (`.head-warning`). **Replicas** and **Tokens** still open themselves on a warning.
 
 ### E13 · Egress addresses on the registration
 

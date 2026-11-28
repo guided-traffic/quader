@@ -24,7 +24,7 @@ import { ADDRESS_MARKS, breakParts } from '../../shared/break-parts';
 import { BASTION_TOKEN_WARN_DAYS, bastionState, contactHealth, deployments, headHosts, hostOf, tokenExpiry, tokenHealth } from './bastion-state';
 import { handoverLines } from './bastion-handover';
 import { inNetworks, unlistedContacts } from './egress';
-import { cardWarns } from './bastion-fold';
+import { headWarnings } from './bastion-fold';
 import { BastionList } from './bastion-list';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
@@ -1476,8 +1476,8 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     const rows = [...standby.children].filter((c) => c.localName === 'quader-setting').map((c) => c.getAttribute('data-testid'));
     expect(rows).toEqual(['bastion-gui-row', 'bastion-docs-row']);
     expect(standby.querySelector('[data-testid="bastion-gui-row"]')!.nextElementSibling!.getAttribute('data-testid')).toBe('bastion-docs-row');
-    // It is no warning either, so it never opens a folded card (Q-UI-1640).
-    expect(cardWarns(lost, Date.now(), null)).toBe(false);
+    // It is no warning either, so the head of a folded card does not name it (Q-UI-1665).
+    expect(headWarnings(lost, Date.now(), null)).toEqual([]);
   });
 
   it("R-BAS-104 the card says what the main installation last built for the web interface, and why it builds nothing with what to do", async () => {
@@ -1540,48 +1540,108 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
   const reload = async (fixture: { componentInstance: unknown }): Promise<void> =>
     (fixture.componentInstance as { load(): Promise<void> }).load();
 
-  it('R-UI-240 one Bastion opens by itself; of several only the one that warns is open, and a folded card is its head alone', async () => {
+  const mark = (root: HTMLElement, name: string): HTMLElement | null => card(root, name).querySelector<HTMLElement>('.head [data-testid="bastion-head-warning"]');
+
+  it('R-UI-240 every card starts folded, one Bastion or several, warning or not, and a folded card is its head alone', async () => {
     browserStorage.clear('local');
     const one = await renderScreen(BastionList, { setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [sampleBastion()]) });
-    expect(fold(one.root, 'partners').getAttribute('aria-expanded')).toBe('true');
+    expect(fold(one.root, 'partners').getAttribute('aria-expanded')).toBe('false');
     const { root } = await renderScreen(BastionList);
-    // partners is healthy, standby's disable is not confirmed: a warning is never folded away.
+    // partners is healthy, standby's disable is not confirmed: both are folded (the owner, 2026-11-28: "default zugeklappt").
     expect(fold(root, 'partners').getAttribute('aria-expanded')).toBe('false');
-    expect(fold(root, 'standby').getAttribute('aria-expanded')).toBe('true');
+    expect(fold(root, 'standby').getAttribute('aria-expanded')).toBe('false');
     const body = card(root, 'partners').querySelector(`#${fold(root, 'partners').getAttribute('aria-controls')}`)!;
     expect(body.classList).not.toContain('open');
-    // The head stays whole while folded: the name, the host, the state and the acts.
+    // The head stays whole while folded: the name, the host, the state and the acts; a healthy card's head says nothing more.
     expect(text(card(root, 'partners').querySelector('.head')!)).toMatch(/^chevron_rightpartnerspackages\.example\.comcheck_circleConnected.*Disable… partners.*Delete partners$/);
+    expect(mark(root, 'partners')).toBeNull();
+    // standby's one warning is its state, which the badge says: no second mark.
+    expect(text(card(root, 'standby').querySelector('[data-testid="bastion-state"]')!)).toBe('warningDisable not confirmed');
+    expect(mark(root, 'standby')).toBeNull();
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-UI-240 the viewer\'s choice is kept per Bastion in the browser, a live read keeps it, and a change into a warning opens the card', async () => {
+  it('R-UI-240 the viewer\'s choice is kept per Bastion in the browser and wins; a live read and a change into a warning keep it', async () => {
     browserStorage.clear('local');
     const first = await renderScreen(BastionList);
     fold(first.root, 'partners').click();
-    fold(first.root, 'standby').click();
     await settle(first.fixture);
     expect(fold(first.root, 'partners').getAttribute('aria-expanded')).toBe('true');
     expect(fold(first.root, 'standby').getAttribute('aria-expanded')).toBe('false');
     const kept = browserStorage.entries('local').filter(([k]) => k.startsWith('quader.admin.bastions.open.'));
     expect(kept).toHaveLength(1);
-    expect(JSON.parse(kept[0]![1])).toEqual({ partners: true, standby: false });
-    // A live read changes nothing the viewer chose, also of a card that warns.
+    expect(JSON.parse(kept[0]![1])).toEqual({ partners: true });
+    // A live read changes nothing the viewer chose.
     await reload(first.fixture);
     await settle(first.fixture);
-    expect(fold(first.root, 'standby').getAttribute('aria-expanded')).toBe('false');
+    expect(fold(first.root, 'partners').getAttribute('aria-expanded')).toBe('true');
     // The next visit opens partners as the viewer left it.
     const { fixture, root, get } = await renderScreen(BastionList);
     expect(fold(root, 'partners').getAttribute('aria-expanded')).toBe('true');
     fold(root, 'partners').click();
     await settle(fixture);
-    // partners turns into a warning (a replica on another version): the next read opens it, whatever was kept.
+    expect(JSON.parse(browserStorage.entries('local').find(([k]) => k.startsWith('quader.admin.bastions.open.'))![1])).toEqual({ partners: false });
+    // partners turns into a warning (a replica on another version): the card stays folded, and its head names the warning.
     const api = get(BastionsApi) as FakeBastionsApi;
     api.bastions[0] = { ...api.bastions[0]!, contacts: [sampleBastionContact(), sampleBastionContact({ replica: 'quader-bastion-7d9c-m8v2j', release: '0.14.2' })] };
     await reload(fixture);
     await settle(fixture);
-    expect(fold(root, 'partners').getAttribute('aria-expanded')).toBe('true');
+    expect(fold(root, 'partners').getAttribute('aria-expanded')).toBe('false');
+    expect(text(mark(root, 'partners')!)).toBe('warningDifferent versions');
     browserStorage.clear('local');
+  });
+
+  it('R-UI-240 a folded card names a warning inside that the badge does not say in its head: the first one, +n for more, each in the tooltip', async () => {
+    browserStorage.clear('local');
+    const soon = sampleBastionToken({ id: 't-soon', description: 'partners 2026', expiresAt: inDays(20) });
+    const { fixture, root } = await renderScreen(BastionList, {
+      setup: (g) =>
+        void ((g(BastionsApi) as FakeBastionsApi).bastions = [
+          // The only warning is inside: a token about to expire. The badge says Connected.
+          sampleBastion({ tokens: [soon] }),
+          // Two inside: a contact from an address not listed, and a token about to expire.
+          sampleBastion({ id: 'b-3', name: 'edge', tokens: [soon], egress: ['203.0.113.0/24'] }),
+        ]),
+    });
+    expect(text(card(root, 'partners').querySelector('[data-testid="bastion-state"]')!)).toBe('check_circleConnected');
+    const one = mark(root, 'partners')!;
+    expect(text(one)).toBe('warningToken expires soon');
+    // One warning: its words are the whole of it, so it has no tooltip and is not a stop of the keyboard.
+    expect(one.getAttribute('tabindex')).toBeNull();
+    expect(described(one)).toBe('');
+    const two = mark(root, 'edge')!;
+    expect(text(two)).toBe('warningAddress not listed+1');
+    expect(two.getAttribute('tabindex')).toBe('0');
+    expect(described(two)).toBe('Address not listed · Token expires soon');
+    // Open, the card shows the lines themselves; the head's mark goes, and the section Tokens opens by itself as before.
+    fold(root, 'partners').click();
+    await settle(fixture);
+    expect(mark(root, 'partners')).toBeNull();
+    expect(card(root, 'partners').querySelector('[data-testid="bastion-tokens"] button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true');
+    expect(await seriousViolations(root)).toEqual([]);
+    browserStorage.clear('local');
+  });
+
+  it('R-UI-240 the head names each warning of the card beyond its state, in the order of the card, and none of a healthy one', () => {
+    const now = Date.now();
+    const kinds = (b: Bastion, connections: readonly DownloadLinkConnection[] | null = null): string[] => headWarnings(b, now, connections).map((w) => w.kind);
+    expect(kinds(sampleBastion())).toEqual([]);
+    // The state is the badge's: Contact lost and Disable not confirmed are not repeated.
+    const silent = [sampleBastionContact({ contactAt: inDays(-1 / 24) })];
+    expect(kinds(sampleBastion({ state: 'contactLost', contacts: silent }))).toEqual([]);
+    expect(kinds(sampleBastion({ state: 'connected', contacts: silent }))).toEqual(['silent']);
+    expect(kinds(sampleBastion({ state: 'disableUnconfirmed', disabled: { mode: 'soft', at: inDays(-1) }, contacts: [], tokens: [] }))).toEqual([]);
+    expect(kinds(sampleBastion({ switches: { handover: false, gui: true, docs: false, hideRepositories: false }, catalogue: { outcome: 'stopped', reason: 'anonymous_requests_refused', checkedAt: inDays(0), builtAt: null } }))).toEqual(['catalogue']);
+    expect(kinds(sampleBastion({ switches: handoverSwitches(true) }), [linkConnection({ name: 'archive', handoverUsable: false, handoverReasons: [{ code: 'not_https', detail: null }] })])).toEqual(['handover']);
+    expect(kinds(sampleBastion({ contacts: [sampleBastionContact({ edgeLimit: 'rps=10' })] }))).toEqual(['edge']);
+    expect(kinds(sampleBastion({ egress: [] }))).toEqual(['egress-unlisted']);
+    expect(kinds(sampleBastion({ egress: [], contacts: [sampleBastionContact({ clientAddress: null })] }))).toEqual(['egress-empty']);
+    expect(kinds(sampleBastion({ contacts: [sampleBastionContact(), sampleBastionContact({ replica: 'quader-bastion-7d9c-m8v2j', release: '0.14.2' })] }))).toEqual(['versions']);
+    expect(
+      kinds(sampleBastion({ contacts: [sampleBastionContact(), sampleBastionContact({ replica: 'quader-bastion-us-1', baseUrl: 'https://pkgs-us.example.com', contactAt: inDays(-1 / 24) })] })),
+    ).toEqual(['deployment']);
+    expect(kinds(sampleBastion({ tokens: [sampleBastionToken({ expiresAt: inDays(-1) })] }))).toEqual(['token-expired']);
+    expect(kinds(sampleBastion({ egress: ['203.0.113.0/24'], tokens: [sampleBastionToken({ expiresAt: inDays(3) })] }))).toEqual(['egress-unlisted', 'token-soon']);
   });
 
   it('R-UI-240 a Bastion just created opens: its next step, the token, is in it', async () => {
