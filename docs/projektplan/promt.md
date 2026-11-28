@@ -1749,7 +1749,26 @@ records the recorder that tells such a stall apart).
   instance purged first: the new seed's description changes the manifest of `tools/agent:2.0`, which the old instance refused to
   overwrite, rightly); I looked at the image list closed and open in German at 1,440 px at both applications. Found: in German, the
   main installation's image list of a remote stands as blocks at 1,440 px with the side bar, on main before this batch too (its headers
-  with sort marks and ⓘ need more than the room); the owner's 2,000 px window shows a table. Next, a small package on that list's budget.
+  with sort marks and ⓘ need more than the room); the owner's 2,000 px window shows a table. Next, a small package on that list's budget
+  (B-1128g, builds since 13:13, `.dev/briefs/batch-b1128g.md`).
+
+- **Closed on 2026-11-28, 13:52 by batch B-1128f: the owner at about 12:30 on Admin area › Bastions, two cards both "Contact lost" and
+  open: "Diese Karten bitte default zugeklappt."** (two commits, built 12:35 to 13:40, `.dev/briefs/batch-b1128f.md`, and one of mine).
+  Every card starts folded, one Bastion or several, warning or not; only the viewer opens or folds one, the choice kept in the browser as
+  before; a change into a warning no longer opens a card; a Bastion just created opens (its token is the next step); Replicas and Tokens
+  inside an open card still open themselves on a warning. A fold never hides a warning: a folded card's head names the warnings inside
+  that its state badge does not say, the first one's words and "+n", the tooltip naming each ("Web interface not built +4", "Token
+  expires soon"); a healthy head is unchanged (Q-UI-1665, Q-UI-1640 amended, R-UI-240). Second commit, after my look at the 1,024 px
+  pictures, where four cards had dropped their acts under the head and two kept them at the right: a card's acts stay at the right of the
+  head's first line at every width above the narrow layout, and what does not fit wraps under the name (Q-UI-1641 amended); the render
+  check `off-line` read the head's buttons against the wrapped second line (it does not count a fold button's words as text), so it
+  carries one exemption for exactly that: the check, the screens `admin-bastions…`, the head's buttons, an offset of 20 to 39 px above
+  (`web/e2e/renders/layout.ts`). Mine: the unit case of the version warning made its two contacts milliseconds apart, so the versions'
+  order flipped now and then; the second contact is a minute older now. Gates on the stack (with B-1128d and B-1128e): web lint, the web
+  unit run (2,648), `web-i18n-check`, `coverage -links`; every Bastion admin screen rendered in English and German, 0 failed, 0 layout
+  findings; I looked at the folded pages at 1,440 px (German, light) and 1,024 px (English, light and dark). Open from it: "No recent
+  contact" can stand beside a green "Connected", since the badge counts the replicas' status reports and the Replicas section only their
+  handshakes (an old gap the mark makes visible; the card should judge contacts by the status reports too).
 
 - **Open since 2026-11-27, 11:18, the owner on the Bastions page of his installation (the card before W39-P2): "Ich weiß nicht
   wie du es schaffst, dass jede Seite immer so gnadenlos überladen aussieht, wenn du mit ihr fertig bist."** His points: the page
