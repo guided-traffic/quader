@@ -268,6 +268,13 @@ Docs D1, LHF-5, LHF-7 (four builders). **Queue, taken in this order as a slot fr
 after P2; then P5, P6), LHF-3, LHF-9, D2, D3, D4 (after D1), LHF-1 (after P2), LHF-6 (after LHF-5), LHF-8 (after LHF-7), LHF-4 (after
 LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts.
 
+- **Valkey P1 landed at 21:00** (one commit, test only): the Bastion's integration areas run on a Valkey of their own
+  (`bastion-valkey`, 13 MiB, ready in 0.1 s); the main installation's Valkey has no `bastion` user any more. Its builder ran `bastion`,
+  `bastionshared`, `valkey` and `bastionreg` green on an instance of its own and measured 0 Bastion keys in the main Valkey; the landing's
+  thirteen gates, archtest and the integration vet each exit 0. The shared stacks 1 to 3 get the container by a locked `up.sh` after the
+  landing. Left: the `valkey` area's scan still admits `quader-bastion:` keys with a TTL (stacks of older bases still write them; P2 may
+  make it strict); `rotate-cert.sh valkey` skips the new server (same CA, documented). P2 started at 20:52 on the landed commit.
+
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
 
