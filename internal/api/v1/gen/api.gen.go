@@ -23741,6 +23741,12 @@ type ExplainLimitsParams struct {
 	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
 }
 
+// GetLimitModePreviewParams defines parameters for GetLimitModePreview.
+type GetLimitModePreviewParams struct {
+	// Place `installation` for the main installation's events, `bastion:<name>` for that Bastion's; every place when absent.
+	Place *string `form:"place,omitempty" json:"place,omitempty"`
+}
+
 // DeleteLimitProfileParams defines parameters for DeleteLimitProfile.
 type DeleteLimitProfileParams struct {
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -27396,7 +27402,7 @@ type ServerInterface interface {
 	ExplainLimits(w http.ResponseWriter, r *http.Request, params ExplainLimitsParams)
 	// GetLimitModePreview What enforce would have done
 	// (GET /api/v1/limits/mode-preview)
-	GetLimitModePreview(w http.ResponseWriter, r *http.Request)
+	GetLimitModePreview(w http.ResponseWriter, r *http.Request, params GetLimitModePreviewParams)
 	// ListLimitProfiles List the profiles of the download limits
 	// (GET /api/v1/limits/profiles)
 	ListLimitProfiles(w http.ResponseWriter, r *http.Request)
@@ -32402,8 +32408,27 @@ func (siw *ServerInterfaceWrapper) ExplainLimits(w http.ResponseWriter, r *http.
 // GetLimitModePreview operation middleware
 func (siw *ServerInterfaceWrapper) GetLimitModePreview(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLimitModePreviewParams
+
+	// ------------- Optional query parameter "place" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "place", r.URL.Query(), &params.Place, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "place"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "place", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetLimitModePreview(w, r)
+		siw.Handler.GetLimitModePreview(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

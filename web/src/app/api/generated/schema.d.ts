@@ -8431,7 +8431,8 @@ export interface paths {
         };
         /**
          * What enforce would have done
-         * @description The would-limit events of the last 24 hours (R-LIM-033).
+         * @description The would-limit events of the last 24 hours (R-LIM-033) of one place: the instance's switch asks `installation`, a Bastion's
+         *     `bastion:<name>` (R-LIM-045).
          */
         get: operations["getLimitModePreview"];
         put?: never;
@@ -38755,7 +38756,10 @@ export interface operations {
     };
     getLimitModePreview: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `installation` for the main installation's events, `bastion:<name>` for that Bastion's; every place when absent. */
+                place?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

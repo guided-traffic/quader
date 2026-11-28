@@ -1380,6 +1380,24 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(pressedMode(limitsOf(root, 'partners'))).toBe('Audit');
   });
 
+  it('R-UI-240 R-LIM-045 Switch to Enforce on a Bastion previews what its own place would have limited, with links filtered by it', async () => {
+    const { fixture, root, get } = await renderScreen(BastionList, {
+      capabilities: ADMIN,
+      setup: (g) => {
+        const b = (g(BastionsApi) as FakeBastionsApi).bastions[0]!;
+        (g(BastionsApi) as FakeBastionsApi).bastions[0] = { ...b, limits: { ...b.limits, mode: 'audit' } };
+      },
+    });
+    buttonByText(limitsOf(root, 'partners'), 'Enforce').click();
+    await settle(fixture);
+    const dialog = overlay().querySelector('quader-limit-mode-dialog') as HTMLElement;
+    expect((get(LimitsApi) as FakeLimitsApi).calls).toContain('modePreview bastion:partners');
+    expect(text(dialog)).toContain('12 callers would have been limited.');
+    expect(text(dialog)).toContain('From now on, the download limits of this Bastion refuse and slow requests on every replica within seconds.');
+    const link = [...dialog.querySelectorAll('a')].find((a) => text(a) === 'Requests per second')!;
+    expect(link.getAttribute('href')).toContain('place=bastion:partners');
+  });
+
   it('R-UI-240 the throughput is saved in MB/s, empty is unlimited, a word is refused before the request, a refusal keeps the server value', async () => {
     const { fixture, root, get } = await renderScreen(BastionList, { capabilities: ADMIN });
     const api = get(BastionsApi) as FakeBastionsApi;

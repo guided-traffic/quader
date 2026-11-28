@@ -77,6 +77,9 @@ describe('Download limits in the admin area (R-UI-177 to R-UI-182)', () => {
     expect(text(dialog)).toContain('1 caller would have been blocked.');
     const link = [...dialog.querySelectorAll('a')].find((a) => text(a) === 'Requests per second')!;
     expect(link.getAttribute('href')).toContain('state=wouldBeLimited');
+    // The instance's preview reads the main installation's places alone (R-LIM-045).
+    expect(link.getAttribute('href')).toContain('place=installation');
+    expect((get(LimitsApi) as FakeLimitsApi).calls).toContain('modePreview installation');
     // The three figures with the most events.
     expect(dialog.querySelectorAll('ul.links')[0]!.querySelectorAll('li').length).toBe(3);
     buttonByText(dialog.querySelector('.dialog-actions')!, 'Switch to Enforce').click();

@@ -173,7 +173,8 @@ export abstract class LimitsApi {
     patch: { readonly mode?: LimitMode; readonly blockSeconds?: number },
     etag: string,
   ): Promise<Versioned<LimitSettings>>;
-  abstract modePreview(): Promise<ModePreview>;
+  /** `place` is `installation` or `bastion:<name>` (R-LIM-045). */
+  abstract modePreview(place: string): Promise<ModePreview>;
 
   // A project's maximum (R-LIM-033): null where the project has none.
   abstract maximum(project: string): Promise<Versioned<ProjectMaximum> | null>;
@@ -286,8 +287,8 @@ export class HttpLimitsApi extends LimitsApi {
     return versioned(await this.client.patch<LimitSettings>('/api/v1/limits/settings', patch, etag));
   }
 
-  override async modePreview(): Promise<ModePreview> {
-    return (await this.client.get('/api/v1/limits/mode-preview')).body;
+  override async modePreview(place: string): Promise<ModePreview> {
+    return (await this.client.get('/api/v1/limits/mode-preview', { params: { place } })).body;
   }
 
   /** The project's maximum, null while it has none: the read answers `maximum` null then, with no ETag (Q-API-356). */

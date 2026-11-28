@@ -636,8 +636,9 @@ export class FakeLimitsApi extends LimitsApi {
     return { value: this.settingsValue, etag: this.etag(this.settingsValue) };
   }
 
-  override async modePreview(): Promise<ModePreview> {
+  override async modePreview(place: string): Promise<ModePreview> {
     this.fail('modePreview');
+    this.calls.push(`modePreview ${place}`);
     return this.preview;
   }
 

@@ -221,6 +221,21 @@ func TestR_LIM_045_ABatchsUsageAndStateAreStored(t *testing.T) {
 	if n := e.number(`SELECT count(*) FROM usage_limit_event WHERE place = $1 AND granularity = '5m'`, place); n != 2 {
 		t.Fatalf("%d limit events, want 2 (one limited, one would-limit)", n)
 	}
+	// The mode's preview of the Bastion's place counts its would-limit event; the installation's leaves it out (R-LIM-033, R-UI-240).
+	preview := func(place string) int {
+		t.Helper()
+		evs, _, _, err := usage.Reader{Runner: r.db}.ModePreview(ctx, place)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(evs)
+	}
+	if got := preview(place); got != 1 {
+		t.Errorf("the Bastion's preview holds %d events, want 1", got)
+	}
+	if got := preview(usage.PlaceInstallation); got != 0 {
+		t.Errorf("the installation's preview holds %d events of the Bastion", got)
+	}
 	reg := r.call("GET", bastions+"/partners", c.admin, nil)
 	want(t, reg, http.StatusOK, "")
 	var doc struct {

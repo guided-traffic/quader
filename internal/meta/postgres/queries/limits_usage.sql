@@ -145,10 +145,14 @@ SELECT b.credential_ref, sum(b.requests)::bigint AS requests, sum(b.cached_bytes
  ORDER BY sum(b.requests) DESC;
 
 -- name: UsageModePreview :many
--- What enforce would have refused or slowed in a period: the would_limit events of the five-minute buckets (R-LIM-033).
+-- What enforce would have refused or slowed in a period: the would_limit events of the five-minute buckets (R-LIM-033). place narrows
+-- as the overview's reads do: one place key (bastion:<id>), or with 'installation' the main installation's places (R-LIM-045); '' is
+-- every place.
 SELECT e.subject_kind, e.subject_ref, e.figure, sum(e.count)::bigint AS events
   FROM usage_limit_event e
  WHERE e.granularity = '5m' AND e.bucket_start >= sqlc.arg(since)::text::timestamptz AND e.mode = 'audit'
+   AND (sqlc.arg(place)::text = '' OR (sqlc.arg(place)::text = 'installation' AND e.place NOT LIKE 'bastion:%')
+        OR e.place = sqlc.arg(place)::text)
  GROUP BY e.subject_kind, e.subject_ref, e.figure;
 
 -- name: FoldUsageDays :execrows

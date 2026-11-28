@@ -8516,7 +8516,7 @@
     <unit id="limits.cancel">
       <notes>
         <note category="location">src/app/features/bastions/bastion-preset-dialog.ts:72,73</note>
-        <note category="location">src/app/features/limits/limit-mode.ts:114,115</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:112,113</note>
         <note category="location">src/app/features/limits/limits-rules-tab.ts:56,58</note>
         <note category="location">src/app/features/limits/maximum-dialog.ts:79,80</note>
         <note category="location">src/app/features/limits/rule-dialog.ts:191,192</note>
@@ -17195,8 +17195,8 @@
     </unit>
     <unit id="limits.mode.to-enforce-title">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:52,54</note>
-        <note category="location">src/app/features/limits/limit-mode.ts:116,118</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:50,52</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:114,116</note>
       </notes>
       <segment>
         <source>Switch to Enforce</source>
@@ -17205,35 +17205,17 @@
     </unit>
     <unit id="limits.mode.to-audit-title">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:54,56</note>
-        <note category="location">src/app/features/limits/limit-mode.ts:118,122</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:52,54</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:116,120</note>
       </notes>
       <segment>
         <source>Switch to Audit</source>
         <target>Zu Audit wechseln</target>
       </segment>
     </unit>
-    <unit id="limits.mode.bastion-to-enforce">
-      <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:65,67</note>
-      </notes>
-      <segment>
-        <source>From now on, the download limits of this Bastion refuse and slow requests on every replica within seconds.</source>
-        <target>Ab jetzt weisen die Download-Limits dieser Bastion Anfragen auf jedem Replikat binnen Sekunden ab und verlangsamen sie.</target>
-      </segment>
-    </unit>
-    <unit id="limits.mode.bastion-to-audit">
-      <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:67,69</note>
-      </notes>
-      <segment>
-        <source>In Audit this Bastion refuses and slows nothing by its download limits; every limit is counted and shown as &quot;Would have been limited&quot;. Its flood protection per address, the anonymous ceiling, the slots and the throughput still hold.</source>
-        <target>Im Modus Audit lehnt diese Bastion durch ihre Download-Limits nichts ab und bremst nichts; jedes Limit wird gezählt und als „Wäre begrenzt worden“ angezeigt. Ihr Flutschutz pro Adresse, die anonyme Obergrenze, die Slots und der Durchsatz gelten weiter.</target>
-      </segment>
-    </unit>
     <unit id="limits.mode.preview-none">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:74,76</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:66,68</note>
       </notes>
       <segment>
         <source>In the last 24 hours no caller would have been limited.</source>
@@ -17242,7 +17224,7 @@
     </unit>
     <unit id="limits.mode.preview-figures">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:83,85</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:75,77</note>
       </notes>
       <segment>
         <source>Would have refused most</source>
@@ -17251,16 +17233,25 @@
     </unit>
     <unit id="limits.mode.preview-kinds">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:94,96</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:86,88</note>
       </notes>
       <segment>
         <source>Kinds of caller</source>
         <target>Arten von Aufrufern</target>
       </segment>
     </unit>
+    <unit id="limits.mode.bastion-to-enforce">
+      <notes>
+        <note category="location">src/app/features/limits/limit-mode.ts:98,100</note>
+      </notes>
+      <segment>
+        <source>From now on, the download limits of this Bastion refuse and slow requests on every replica within seconds.</source>
+        <target>Ab jetzt weisen die Download-Limits dieser Bastion Anfragen auf jedem Replikat binnen Sekunden ab und verlangsamen sie.</target>
+      </segment>
+    </unit>
     <unit id="limits.mode.consequence">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:105,107</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:100,103</note>
       </notes>
       <segment>
         <source>From now on, limits refuse and slow requests on every replica within seconds.</source>
@@ -17269,16 +17260,25 @@
     </unit>
     <unit id="limits.mode.preview-loading">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:107,109</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:103,105</note>
       </notes>
       <segment>
         <source>Reading the last 24 hours…</source>
         <target>Die letzten 24 Stunden werden gelesen …</target>
       </segment>
     </unit>
+    <unit id="limits.mode.bastion-to-audit">
+      <notes>
+        <note category="location">src/app/features/limits/limit-mode.ts:106,108</note>
+      </notes>
+      <segment>
+        <source>In Audit this Bastion refuses and slows nothing by its download limits; every limit is counted and shown as &quot;Would have been limited&quot;. Its flood protection per address, the anonymous ceiling, the slots and the throughput still hold.</source>
+        <target>Im Modus Audit lehnt diese Bastion durch ihre Download-Limits nichts ab und bremst nichts; jedes Limit wird gezählt und als „Wäre begrenzt worden“ angezeigt. Ihr Flutschutz pro Adresse, die anonyme Obergrenze, die Slots und der Durchsatz gelten weiter.</target>
+      </segment>
+    </unit>
     <unit id="limits.mode.to-audit-removes">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:110,113</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:108,111</note>
       </notes>
       <segment>
         <source>In Audit nothing is refused or slowed on the package and registry addresses, not even by the request limits; every limit is counted and shown as &quot;Would have been limited&quot;.</source>
@@ -17287,7 +17287,7 @@
     </unit>
     <unit id="limits.mode.one-caller">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:179</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:180</note>
       </notes>
       <segment>
         <source>1 caller would have been limited.</source>
@@ -17296,7 +17296,7 @@
     </unit>
     <unit id="limits.mode.callers">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:180</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:181</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> callers would have been limited.</source>
@@ -17305,7 +17305,7 @@
     </unit>
     <unit id="limits.mode.one-refused">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:186</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:187</note>
       </notes>
       <segment>
         <source>1 request would have been refused.</source>
@@ -17314,7 +17314,7 @@
     </unit>
     <unit id="limits.mode.refused">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:187</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:188</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> requests would have been refused.</source>
@@ -17323,7 +17323,7 @@
     </unit>
     <unit id="limits.mode.one-slowed">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:193</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:194</note>
       </notes>
       <segment>
         <source>1 download would have been slowed down.</source>
@@ -17332,7 +17332,7 @@
     </unit>
     <unit id="limits.mode.slowed">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:194</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:195</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> downloads would have been slowed down.</source>
@@ -17341,7 +17341,7 @@
     </unit>
     <unit id="limits.mode.one-blocked">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:200</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:201</note>
       </notes>
       <segment>
         <source>1 caller would have been blocked.</source>
@@ -17350,7 +17350,7 @@
     </unit>
     <unit id="limits.mode.blocked">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:201</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:202</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> callers would have been blocked.</source>
@@ -17359,7 +17359,7 @@
     </unit>
     <unit id="limits.mode.caller-count-one">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:210</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:211</note>
       </notes>
       <segment>
         <source>1 caller</source>
@@ -17368,7 +17368,7 @@
     </unit>
     <unit id="limits.mode.caller-count">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:210</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:211</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n, this.locale)"/> callers</source>
@@ -17377,7 +17377,7 @@
     </unit>
     <unit id="limits.mode.times-one">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:214</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:215</note>
       </notes>
       <segment>
         <source>once</source>
@@ -17386,7 +17386,7 @@
     </unit>
     <unit id="limits.mode.times">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:214</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:215</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n, this.locale)"/> times</source>
@@ -17395,7 +17395,7 @@
     </unit>
     <unit id="limits.mode.label">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:249</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:250</note>
       </notes>
       <segment>
         <source>Mode:</source>
@@ -17404,7 +17404,7 @@
     </unit>
     <unit id="limits.mode.to-enforce">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:255,256</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:256,257</note>
       </notes>
       <segment>
         <source>Switch to Enforce…</source>
@@ -17413,7 +17413,7 @@
     </unit>
     <unit id="limits.mode.to-audit">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:257,259</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:258,260</note>
       </notes>
       <segment>
         <source>Switch to Audit…</source>
@@ -17422,7 +17422,7 @@
     </unit>
     <unit id="limits.mode.switched">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:322</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:323</note>
       </notes>
       <segment>
         <source>Mode: <ph id="0" equiv="mode" disp="modeWord(result.value.mode)"/>. <ph id="1" equiv="sentence" disp="modeSentence(result.value.mode)"/></source>

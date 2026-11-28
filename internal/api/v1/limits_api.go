@@ -1118,13 +1118,17 @@ func (s *Server) UpdateLimitSettings(w http.ResponseWriter, r *http.Request, _ g
 }
 
 // GetLimitModePreview implements GET /api/v1/limits/mode-preview: what enforce would have refused or slowed in the last 24
-// hours, from the would-limit events of the usage store (R-LIM-033).
-func (s *Server) GetLimitModePreview(w http.ResponseWriter, r *http.Request) {
+// hours at one place, from the would-limit events of the usage store (R-LIM-033, R-LIM-045).
+func (s *Server) GetLimitModePreview(w http.ResponseWriter, r *http.Request, params gen.GetLimitModePreviewParams) {
 	l, err := s.limitsServices()
 	var evs []usage.PreviewEvent
 	var from, to time.Time
+	var place string
 	if err == nil {
-		evs, from, to, err = l.Usage.ModePreview(r.Context())
+		place, err = s.usagePlace(r.Context(), l, params.Place)
+	}
+	if err == nil {
+		evs, from, to, err = l.Usage.ModePreview(r.Context(), place)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

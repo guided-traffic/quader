@@ -21474,9 +21474,16 @@ paths:
       tags: [limits]
       summary: What enforce would have done
       description: |
-        The would-limit events of the last 24 hours (R-LIM-033).
+        The would-limit events of the last 24 hours (R-LIM-033) of one place: the instance's switch asks `installation`, a Bastion's
+        `bastion:<name>` (R-LIM-045).
       x-quader-permission:
         permission: limits:read
+      parameters:
+        - name: place
+          in: query
+          description: "`installation` for the main installation's events, `bastion:<name>` for that Bastion's; every place when absent."
+          schema:
+            type: string
       responses:
         "200":
           description: The answer.

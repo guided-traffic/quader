@@ -578,8 +578,15 @@ const usageModePreview = `-- name: UsageModePreview :many
 SELECT e.subject_kind, e.subject_ref, e.figure, sum(e.count)::bigint AS events
   FROM usage_limit_event e
  WHERE e.granularity = '5m' AND e.bucket_start >= $1::text::timestamptz AND e.mode = 'audit'
+   AND ($2::text = '' OR ($2::text = 'installation' AND e.place NOT LIKE 'bastion:%')
+        OR e.place = $2::text)
  GROUP BY e.subject_kind, e.subject_ref, e.figure
 `
+
+type UsageModePreviewParams struct {
+	Since string
+	Place string
+}
 
 type UsageModePreviewRow struct {
 	SubjectKind string
@@ -588,9 +595,11 @@ type UsageModePreviewRow struct {
 	Events      int64
 }
 
-// What enforce would have refused or slowed in a period: the would_limit events of the five-minute buckets (R-LIM-033).
-func (q *Queries) UsageModePreview(ctx context.Context, since string) ([]UsageModePreviewRow, error) {
-	rows, err := q.db.Query(ctx, usageModePreview, since)
+// What enforce would have refused or slowed in a period: the would_limit events of the five-minute buckets (R-LIM-033). place narrows
+// as the overview's reads do: one place key (bastion:<id>), or with 'installation' the main installation's places (R-LIM-045); ” is
+// every place.
+func (q *Queries) UsageModePreview(ctx context.Context, arg UsageModePreviewParams) ([]UsageModePreviewRow, error) {
+	rows, err := q.db.Query(ctx, usageModePreview, arg.Since, arg.Place)
 	if err != nil {
 		return nil, err
 	}

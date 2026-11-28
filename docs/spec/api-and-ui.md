@@ -2520,7 +2520,7 @@ says so, and a project the caller is no member of answers 404.
 | GET, PUT, DELETE | `/api/v1/bastions/{name}/limits/assignments/{id}` | GET `limits:read`; PUT, DELETE `limits:write` | R-LIM-043 |
 | GET, PUT | `/api/v1/projects/{projectKey}/repositories/{repoKey}/limits/ceilings` | GET `limits:read`, `repositories:read-config` or an Owner; PUT `limits:write`, `repositories:write-config` or an Owner | R-LIM-032 |
 | GET, PATCH | `/api/v1/limits/settings` | GET `limits:read`; PATCH `limits:write`, recent authentication for `mode` (R-API-007) | R-LIM-033 |
-| GET | `/api/v1/limits/mode-preview` | `limits:read` | R-LIM-033 |
+| GET | `/api/v1/limits/mode-preview?place=` | `limits:read` | R-LIM-033, R-LIM-045 |
 | GET | `/api/v1/limits/projects` | `limits:read` | R-LIM-033, [Q-API-351](#q-api-351--one-operation-lists-every-projects-maximum-and-rule-counts) |
 | GET, PUT, DELETE | `/api/v1/projects/{projectKey}/limits/maximum` | GET `limits:read` or an Owner; PUT, DELETE `limits:write` | R-LIM-033 |
 | GET | `/api/v1/limits/blocks` | `limits:read`; an Owner with `place` naming its project or one of its repositories | R-LIM-033 |
@@ -9070,13 +9070,13 @@ Acceptance criteria:
 Priority: **MVP** · Covers: BEYOND-030
 
 **Switch to Enforce…** ([Q-UI-733](#q-ui-733--the-mode-switch-shows-what-the-last-24-hours-would-have-been-before-it-is-flipped)) opens a
-dialog titled "Switch to Enforce" that shows, before anything changes, what the last 24 hours would have been in Enforce
-(`GET /api/v1/limits/mode-preview`):
+dialog titled "Switch to Enforce" that shows, before anything changes, what the last 24 hours would have been in Enforce at its place
+(`GET /api/v1/limits/mode-preview?place=installation`; a Bastion's dialog asks `place=bastion:<name>`, R-UI-240):
 
 - one sentence each, with the numbers: "12 callers would have been limited.", "3,400 requests would have been refused.", "25
   downloads would have been slowed down.", "1 caller would have been blocked."; under it the figures that would have refused most
   (the three of `byFigure` with the most events) and the kinds of caller (`byKind`), each linked to the overview filtered by
-  **Would have been limited**;
+  **Would have been limited** and the same place;
 - when nothing would have been limited: "In the last 24 hours no caller would have been limited.";
 - the consequence in one line: "From now on, limits refuse and slow requests on every replica within seconds."
 - **Switch to Enforce** (primary) sends `PATCH /api/v1/limits/settings {"mode": "enforce"}` with `If-Match`, after recent
@@ -10652,7 +10652,7 @@ the meter is the usage overview's `<quader-usage-meter>`; the preset's dialog
 ([bastion-preset-dialog.ts](../../web/src/app/features/bastions/bastion-preset-dialog.ts)) reads the presets' table from `GET
 /api/v1/bastions/presets` ([Q-UI-1485](#q-ui-1485--the-screen-holds-the-presets-table-to-name-what-a-preset-replaces)); the mode's
 dialog is `LimitModeDialog` of [limit-mode.ts](../../web/src/app/features/limits/limit-mode.ts) with the Bastion's name and its
-sentences (no preview, H-2365), whose `401 reauthentication_required` stands in the dialog while the session asks for the sign-in.
+sentences and the preview of the Bastion's place, whose `401 reauthentication_required` stands in the dialog while the session asks for the sign-in.
 **Details** holds `<quader-bastion-limit-details>`
 ([bastion-limit-details.ts](../../web/src/app/features/bastions/bastion-limit-details.ts): the flood figures in five groups, the exempt
 networks as one field, the slots, the anonymous ceiling, the throughput's share and GB an hour per class, one **Save changes**,
@@ -34593,14 +34593,6 @@ largest, which is right for the bucket backend, where every replica reports the 
 has a cache of its own, and the line shows the largest of them, not what the Bastion holds in all. With Valkey the callers limited are each
 replica's count and are added. Live once E9b's sender reports, for a Bastion with the volume backend and more than one replica; what makes it
 real is an administrator who sizes the caches from the line. The report says no backend, so the screen cannot tell the two apart.
-
-### H-2365 · Switching a Bastion to Enforce shows no preview of what would have been limited
-
-Stage: R-UI-240, R-UI-182's dialog for a Bastion. The instance's **Switch to Enforce** first shows what the last 24 hours would have been in
-Enforce (`GET /api/v1/limits/mode-preview`); that read covers the main installation's places, not a Bastion's, so the Bastion's dialog says
-what Enforce does and shows no figures. Live for every switch of a Bastion to Enforce; what makes it real is an administrator who would
-have kept Audit after seeing the callers the Bastion would refuse. The usage overview's **Place** "Through <name>" with **Would have been
-limited** shows them by hand.
 
 ### H-2390 · The Bastion's pages write the factory form of a time, not the installation's default
 

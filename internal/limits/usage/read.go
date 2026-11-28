@@ -312,13 +312,14 @@ type PreviewEvent struct {
 	Events int64
 }
 
-// ModePreview reads the would_limit events of the five-minute buckets of the last 24 hours (R-LIM-033).
-func (r Reader) ModePreview(ctx context.Context) ([]PreviewEvent, time.Time, time.Time, error) {
+// ModePreview reads the would_limit events of the five-minute buckets of the last 24 hours (R-LIM-033) of one place: PlaceInstallation,
+// a Bastion's place key (R-LIM-045), or "" for every place.
+func (r Reader) ModePreview(ctx context.Context, place string) ([]PreviewEvent, time.Time, time.Time, error) {
 	now := r.now()
 	since := now.Add(-24 * time.Hour)
 	var out []PreviewEvent
 	err := r.in(ctx, func(qs *q.Queries) error {
-		rows, err := qs.UsageModePreview(ctx, ts(since))
+		rows, err := qs.UsageModePreview(ctx, q.UsageModePreviewParams{Since: ts(since), Place: place})
 		for _, x := range rows {
 			out = append(out, PreviewEvent{Kind: limits.SubjectKind(x.SubjectKind), Ref: x.SubjectRef, Figure: x.Figure, Events: x.Events})
 		}
