@@ -545,6 +545,26 @@ func TestR_STOR_035_TheStartCheckPerConnection(t *testing.T) {
 			t.Fatalf("an object that is no marker: %v", err)
 		}
 	})
+	t.Run("R-STOR-051 a marker this start wrote is read again after the probes, and another installation's later write refuses the start", func(t *testing.T) {
+		m := blobtest.New()
+		gets := 0
+		m.SetFault(func(op, key string) error {
+			if op == "get" && key == blob.MarkerKey("quader") {
+				if gets++; gets == 2 {
+					// the other installation's first start wrote its marker over this one's while the probes ran
+					m.Set(key, []byte(`{"installationId":"1c8d4a6f-0000-4000-8000-000000000002","connectionId":"archive"}`), time.Now())
+				}
+			}
+			return nil
+		})
+		_, err := blob.CheckConnection(ctx, blob.NewConnection(element("archive", "quader-blobs"), m), nil, opts)
+		if err == nil || !strings.Contains(err.Error(), "of installation 1c8d4a6f") {
+			t.Fatalf("an overlapping first start: %v", err)
+		}
+		if gets != 2 {
+			t.Fatalf("the marker was read %d times, want 2", gets)
+		}
+	})
 	t.Run("R-STOR-035 a refused payload checksum is a configuration error naming the keys and the values to try; an accepted wrong checksum is recorded", func(t *testing.T) {
 		m := blobtest.New()
 		m.SetFault(func(op, _ string) error {

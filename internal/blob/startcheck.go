@@ -111,8 +111,10 @@ func CheckConnection(ctx context.Context, c *Connection, peers []*Connection, o 
 	if err := startupCheck(ctx, objects, prefix, o.Replica, alg); err != nil {
 		return caps, atStep(CheckStep(err), checksumRefusal(c, err))
 	}
+	wroteMarker := false
 	if o.Installation != "" {
-		if err := checkMarker(ctx, c, o); err != nil {
+		var err error
+		if wroteMarker, err = checkMarker(ctx, c, o); err != nil {
 			return caps, atStep(StepMarker, err)
 		}
 	}
@@ -158,8 +160,36 @@ func CheckConnection(ctx context.Context, c *Connection, peers []*Connection, o 
 		}
 		caps.ServerSideCopyFrom[p.ID()] = ok
 	}
+	if wroteMarker {
+		if err := confirmMarker(ctx, c, o); err != nil {
+			return caps, atStep(StepMarker, err)
+		}
+	}
 	caps.CheckedAt = time.Now().UTC().Truncate(time.Second)
 	return caps, nil
+}
+
+// confirmMarker reads a marker this run wrote again once the probes are done: two installations whose first starts overlap on one
+// empty location both found no marker and both wrote one, and the later write is the one that stays, so the earlier writer finds
+// the other's marker here and is refused like any marker of another installation (R-STOR-051).
+func confirmMarker(ctx context.Context, c *Connection, o StartCheckOptions) error {
+	m, found, err := ReadMarker(ctx, c.Objects(), c.Prefix())
+	switch {
+	case err != nil && !errors.Is(err, ErrNotMarker):
+		return err
+	case found && err == nil && m.InstallationID == o.Installation && m.ConnectionID == c.ID():
+		return nil
+	case found && err == nil:
+		return otherMarker(c, m)
+	}
+	return fmt.Errorf("%s %s/%s: the marker %s this start wrote is gone or replaced by an object that is no marker; another writer shares the location (R-STOR-051)",
+		c.Element(), c.Bucket(), c.Prefix(), MarkerKey(c.Prefix()))
+}
+
+// otherMarker is the refusal of a location whose marker names another installation or connection.
+func otherMarker(c *Connection, m Marker) error {
+	return fmt.Errorf("%s %s/%s is connection '%s' of installation %s; a location belongs to one connection of one installation. Remove the object %s only if that installation is gone (R-STOR-051)",
+		c.Element(), c.Bucket(), c.Prefix(), m.ConnectionID, m.InstallationID, MarkerKey(c.Prefix()))
 }
 
 // sameEndpoint reports whether two connections lie on one endpoint as their clients report it.
@@ -194,23 +224,23 @@ func checksumRefusal(c *Connection, err error) error {
 		c.Element(), cfg.PayloadChecksum, cfg.RequestChecksumCalculation, se.Err)}
 }
 
-// checkMarker reads the connection's marker (R-STOR-051): absent, it is written, with a warning when the connection holds
-// copies; present with this installation and this id, the check passes; present with another installation or id, or
-// unreadable, the connection is refused as a configuration error naming both.
-func checkMarker(ctx context.Context, c *Connection, o StartCheckOptions) error {
+// checkMarker reads the connection's marker (R-STOR-051): absent, it is written (wrote is true), with a warning when the
+// connection holds copies; present with this installation and this id, the check passes; present with another installation or id,
+// or unreadable, the connection is refused as a configuration error naming both.
+func checkMarker(ctx context.Context, c *Connection, o StartCheckOptions) (wrote bool, err error) {
 	key := MarkerKey(c.Prefix())
 	m, found, err := ReadMarker(ctx, c.Objects(), c.Prefix())
 	switch {
 	case errors.Is(err, ErrNotMarker):
-		return fmt.Errorf("%s %s/%s holds an object %s that is no marker of a connection; a location belongs to one connection of one installation (R-STOR-051)",
+		return false, fmt.Errorf("%s %s/%s holds an object %s that is no marker of a connection; a location belongs to one connection of one installation (R-STOR-051)",
 			c.Element(), c.Bucket(), c.Prefix(), key)
 	case err != nil:
-		return err
+		return false, err
 	case !found:
 		data, _ := json.Marshal(Marker{InstallationID: o.Installation, ConnectionID: c.ID(), CreatedAt: time.Now().UTC().Truncate(time.Second)})
 		alg := c.PayloadChecksum()
 		if err := c.Objects().Put(ctx, key, bytes.NewReader(data), int64(len(data)), probeChecksum(alg, data), nil); err != nil {
-			return fmt.Errorf("write the marker %s: %w", key, err)
+			return false, fmt.Errorf("write the marker %s: %w", key, err)
 		}
 		if o.HoldsCopies != nil {
 			if holds, herr := o.HoldsCopies(ctx, c.ID()); herr == nil && holds {
@@ -218,13 +248,12 @@ func checkMarker(ctx context.Context, c *Connection, o StartCheckOptions) error 
 					"connection", c.ID(), "marker", key)
 			}
 		}
-		return nil
+		return true, nil
 	}
 	if m.InstallationID == o.Installation && m.ConnectionID == c.ID() {
-		return nil
+		return false, nil
 	}
-	return fmt.Errorf("%s %s/%s is connection '%s' of installation %s; a location belongs to one connection of one installation. Remove the object %s only if that installation is gone (R-STOR-051)",
-		c.Element(), c.Bucket(), c.Prefix(), m.ConnectionID, m.InstallationID, key)
+	return false, otherMarker(c, m)
 }
 
 // probeChecksumEnforced writes a probe with a wrong payload checksum: refused, the store enforces the checksum; accepted, it

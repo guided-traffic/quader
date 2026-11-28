@@ -164,18 +164,22 @@ scrub or the reconciliation repairs it again; a ranged read serves them (H-11). 
 store takes to apply an overwrite, and only after a damage that needed a repair; dormant on a store with strong consistency. No read of
 Quader can prove the store has applied an overwrite everywhere.
 
-### H-1260 · Two installations that first start on one empty location at the same moment both pass the marker once
+### H-1260 · A store that applies an overwrite late can hide a second installation's marker
 
 Component: the marker `_connection` (R-STOR-051), which the start check reads and, when it is absent, writes with a plain `PutObject`
 ([startcheck.go](../../internal/blob/startcheck.go), `checkMarker`); no conditional write guards it, because stores ignore or do not
-offer `If-None-Match` reliably (the specification lets nothing rest on it). Subject: the rule that a location belongs to one installation.
-Two installations whose first starts on the same empty location overlap both find no marker, both write one, and both pass; the marker
-written last names its installation, and the other installation refuses the connection at its next start. Until then both write blobs
-below one prefix, and the collection of each may delete objects the other references. The orphan sweep (R-STOR-026) of the installation
-whose marker stands deletes the other's objects too, as orphans without a blob row, once they are older than `storage.orphans.min_age`;
-the sweep of the other one reads the marker that names another installation and leaves the location alone (Q-STOR-262). Live only for two
-installations configured with the same bucket and prefix whose first starts overlap within the start check (seconds); dormant otherwise.
-The location rule of one installation (R-STOR-050 rule 4) does not see another installation's configuration.
+offer `If-None-Match` reliably. Subject: the rule that a location belongs to one installation.
+
+| Step | Installation A | Installation B |
+|---|---|---|
+| 1 | finds no marker, writes its own | finds no marker, writes its own |
+| 2 | runs the probes (seconds) | runs the probes |
+| 3 | reads the marker again (`confirmMarker`): B's, refuses the start | reads the marker again: its own, passes |
+
+What is left: a store that applies an overwrite later than the probes take ([H-1269](#h-1269--a-copy-that-read-back-whole-may-still-be-served-stale-by-a-store-that-applies-overwrites-late)) can show A its own marker in step 3, so both pass;
+then both write blobs below one prefix and the orphan sweep (R-STOR-026) of the one whose marker stands deletes the other's objects once
+they are older than `storage.orphans.min_age`. Dormant: two installations on one bucket and prefix whose first starts overlap within
+seconds, on such a store. The location rule of one installation (R-STOR-050 rule 4) does not see another installation's configuration.
 
 ### H-1265 · The orphan sweep can adopt an object that a store still lists after its delete
 

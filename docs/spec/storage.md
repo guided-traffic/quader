@@ -3812,8 +3812,9 @@ Priority: **P1** · Covers: STOR-012
   marker was missing and the scrub will find what the location lacks); present with this installation and this id, the check passes;
   present with another installation or another id, the connection is refused as a configuration error naming both ("quader-blobs/quader
   is connection 'archive' of installation 0b7c3f5e-…; a location belongs to one connection of one installation. Remove the object
-  quader/_connection only if that installation is gone."). Two connections, or two installations, can therefore not share a location,
-  however their addresses are spelled.
+  quader/_connection only if that installation is gone."). A marker the check wrote is read again after the probes, and refused like
+  another's when it no longer names this installation and id, so two first starts that overlap on one empty location do not both pass.
+  Two connections, or two installations, can therefore not share a location, however their addresses are spelled.
 - **States.** A connection's state is derived, never set by hand:
 
   | State | When | Uploads | Reads | Reconciliation |
