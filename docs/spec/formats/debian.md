@@ -114,7 +114,7 @@ Format registration (R-REPO-003):
 | Priority members, pin rules and namespace claims | yes; repository caps no |
 | `packageOwnership` default of a local repository | `enforce` |
 | Package document | none: `PackageDocumentPath` reports `ok` false, because an APT archive has no document per package; a remote answers the shadowing check from its parsed index rows (R-DEB-023, Q-REPO-270) |
-| `VerifyAnnouncedDigests` | `false`: a by-hash digest is always verified because it addresses the file (R-DEB-021); a pool file is verified when a parsed index names its digest (R-DEB-022) |
+| `VerifyAnnouncedDigests` | `false`: a by-hash digest is always verified because it addresses the file (the remote adapter's `DigestAddressed`, R-DEB-021); a pool file is verified when a parsed index names its digest (R-DEB-022) |
 | Data port | `internal/formatdata/deb` (R-DEB-008) |
 | Settings | the member `deb` of the repository document (R-DEB-008, R-DEB-024) |
 

@@ -78,3 +78,24 @@ func TestR_OPS_056_APushsFilesNameTheUnitOfItsVersion(t *testing.T) {
 		t.Errorf("a generic file: %+v", got)
 	}
 }
+
+// R-DEB-021: a by-hash file of a Debian remote is named by its digest, so the digest binds its fill under every checksum policy; a
+// Debian pool file follows the policy, and every path of a format that addresses artifacts by digest is bound.
+func TestR_DEB_021_ADigestInThePathBindsTheFillWhateverThePolicy(t *testing.T) {
+	hex := strings.Repeat("ab", 32)
+	for _, c := range []struct {
+		name string
+		f    formats.Format
+		path string
+		want bool
+	}{
+		{"a by-hash file", deb.New(), "dists/stable/main/binary-amd64/by-hash/SHA256/" + hex, true},
+		{"a pool file", deb.New(), "pool/main/h/hello/hello_2.10-3_amd64.deb", false},
+		{"an index", deb.New(), "dists/stable/main/binary-amd64/Packages.gz", false},
+		{"an npm tarball", npm.New(), "@acme/ui/-/ui-2.4.0.tgz", true},
+	} {
+		if got := digestsBind(c.f.Descriptor(), formats.CapabilitiesOf(c.f).Remote, formats.Path{Path: c.path}); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

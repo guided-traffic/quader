@@ -82,6 +82,8 @@ type Mode struct {
 	// IndexMismatch serves the plain index paths (Packages, Sources, with and without .gz) with content that differs from what the
 	// Release lists, while the by-hash paths stay right: an index that matches no release.
 	IndexMismatch bool `json:"index_mismatch,omitempty"`
+	// WrongByHash serves every by-hash path with a byte appended: a file that is not the one its path names.
+	WrongByHash bool `json:"wrong_by_hash,omitempty"`
 	// NoValidators leaves ETag and Last-Modified out and ignores conditional requests: an upstream that cannot answer 304.
 	NoValidators bool `json:"no_validators,omitempty"`
 }

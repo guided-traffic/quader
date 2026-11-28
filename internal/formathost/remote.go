@@ -283,6 +283,17 @@ func currency(c proxy.Currency) formats.Currency {
 	return formats.Unknown
 }
 
+// alwaysVerify says whether the digests the format announces for p bind the fill whatever the checksum policy says: for every
+// path of a format whose protocol addresses artifacts by digest, and for a path whose name is its digest (R-REPO-041, R-DEB-021).
+func alwaysVerify(f formats.Format, p formats.Path) bool {
+	d := f.Descriptor()
+	return digestsBind(d, formats.RemoteCapabilities(d.ID), p)
+}
+
+func digestsBind(d formats.Descriptor, caps formats.RemoteCaps, p formats.Path) bool {
+	return d.VerifyAnnouncedDigests || (caps.Digests != nil && caps.Digests.AddressedByDigest(p))
+}
+
 // downloadUnitOf is the engine's form of a format's download unit (operations-and-observability.md R-OPS-049, R-OPS-053).
 func downloadUnitOf(u formats.DownloadUnit) proxy.DownloadUnit {
 	switch u {
@@ -310,7 +321,7 @@ func (r *remote) request(ctx context.Context, rq *formats.Request, p formats.Pat
 		Remote: rem, Path: p.Path, Variant: variant, Kind: kind, Package: info.Package, Version: info.Version, Mode: modeOf(rq), Addressed: rq.Addressed().String(),
 		Facts:        serveKeyOf(rq.RepoRef(), p),
 		Adapter:      newAdapter(f, rq.Repo, rq.RepoRef(), r.h.o.Deps),
-		AlwaysVerify: f.Descriptor().VerifyAnnouncedDigests,
+		AlwaysVerify: alwaysVerify(f, p),
 		MaxBytes:     f.Descriptor().MaxDocumentBytes,
 		Unit:         downloadUnitOf(f.Descriptor().DownloadUnit),
 		Populate:     &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, info, p)},

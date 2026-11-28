@@ -409,6 +409,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Fill, _ = ra.(FillInspector)
 		c.Remote.Mirror, _ = ra.(MirrorLister)
 		c.Remote.Gate, _ = ra.(FactsGate)
+		c.Remote.Digests, _ = ra.(DigestAddressed)
 		c.Remote.Auth, _ = ra.(Authenticator)
 		c.Remote.Stood, _ = ra.(StoodChallengeReader)
 		c.Remote.Exchange, _ = ra.(CredentialExchanger)

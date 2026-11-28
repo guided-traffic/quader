@@ -135,6 +135,7 @@ formats.Descriptor: field PropertyPrefix string
 formats.Descriptor: field VerifyAnnouncedDigests bool
 formats.Descriptor: field VersionCanon catalog.VersionCanon
 formats.Descriptor: field VersionFetch VersionFetch
+formats.DigestAddressed: method AddressedByDigest(Path) bool
 formats.Digests: field MD5 []byte
 formats.Digests: field SHA1 []byte
 formats.Digests: field SHA256 []byte
@@ -412,6 +413,7 @@ formats.RemoteBase: method ExpectsType(Path, string) bool
 formats.RemoteBase: method UpstreamQuery(context.Context, RemoteContext, Query) (*http.Request, error)
 formats.RemoteCaps: field Auth Authenticator
 formats.RemoteCaps: field Catalogue Catalogue
+formats.RemoteCaps: field Digests DigestAddressed
 formats.RemoteCaps: field Discovery Discoverer
 formats.RemoteCaps: field Exchange CredentialExchanger
 formats.RemoteCaps: field Fill FillInspector

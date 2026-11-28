@@ -105,6 +105,26 @@ func TestR_DEB_021_ByHashFilesAreContentFetchedOnceAndTheOtherHashesAre404Withou
 	}
 }
 
+// R-DEB-021: the digest a by-hash path names is checked under every checksum policy, ignore included: a file that is not the one its
+// path names answers 502 and is not stored.
+func TestR_DEB_021_AByHashFileIsVerifiedUnderTheChecksumPolicyIgnore(t *testing.T) {
+	e := newEnv(t)
+	digest := listing(t, e.get(rIgnore, suitePath+"InRelease").Body)[packages+".gz"]
+	byHash := suitePath + "main/binary-amd64/by-hash/SHA256/" + digest
+	if err := e.stub.SetMode(debstub.Mode{WrongByHash: true}); err != nil {
+		t.Fatal(err)
+	}
+	if a := e.get(rIgnore, byHash); a.Status != http.StatusBadGateway {
+		t.Fatalf("a wrong by-hash file under ignore = %d %s", a.Status, a.Body)
+	}
+	if err := e.stub.SetMode(debstub.Mode{}); err != nil {
+		t.Fatal(err)
+	}
+	if a := e.get(rIgnore, byHash); a.Status != http.StatusOK || sum(a.Body) != digest {
+		t.Fatalf("the right file after the wrong one = %d: the wrong one was stored", a.Status)
+	}
+}
+
 func TestR_DEB_021_AnIndexThatMatchesNoReleaseIsRefusedAndNothingIsStoredForIt(t *testing.T) {
 	e := newEnv(t)
 	repo := e.fresh(true)

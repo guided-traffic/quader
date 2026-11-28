@@ -3406,6 +3406,29 @@ cadences); the tab kept with a link from Settings (the owner's place shows a lin
 
 **Revisit condition:** the owner's word on the place, or a second page of the stored content that the one page cannot carry.
 
+### ADR-319 · The format contract gains the paths named by their digest and the package of a pass-through query
+
+**Status:** Decided by the development agent — owner review at the walkthrough.
+
+**Context.** A Debian by-hash file is named by its digest, which binds whatever the checksum policy says (R-DEB-021); the engine made a
+format's announced digests binding only for a whole format (`Descriptor.VerifyAnnouncedDigests`), so under `ignore` and `pass-through` a
+wrong by-hash file was stored.
+
+**Decision.**
+
+- The contract gains the optional interface `DigestAddressed` on a remote adapter (`AddressedByDigest(Path) bool`, `RemoteCaps.Digests`);
+  the host sets `proxy.Request.AlwaysVerify` for such a path on the remote's own route and for a remote member of a virtual repository.
+- `ContractVersion` stays 3 (R-ARCH-025: an addition); `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** A wrong by-hash file answers 502 and is not stored under every policy. No other format changes.
+
+**Alternatives considered.** `VerifyAnnouncedDigests` for the whole Debian format (a pool file without a listed digest would then follow
+`require`'s refusal under every policy, against R-DEB-022).
+
+**Revisit condition:** a format whose digest-named paths need more than a yes or no per path.
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/formats/debian.md](spec/formats/debian.md) R-DEB-021.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der

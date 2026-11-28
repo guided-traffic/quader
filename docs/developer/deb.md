@@ -654,6 +654,7 @@ paragraph (`Packages.diff/<date>.gz`, also by hash). `ResetAll` returns every ar
 | `not_found` | archives (suite ids and codenames, `flat`, `flatroot`) whose every path answers 404 |
 | `wrong_package` | package file names (or `all`) whose bytes differ from their index entry |
 | `index_mismatch` | the plain `Packages` and `Sources` paths (and `.gz`) differ from what the `Release` lists; by-hash stays right |
+| `wrong_by_hash` | every by-hash path serves its file with a byte appended, so it is not the file its digest names |
 | `no_validators` | no `ETag` or `Last-Modified`, conditional headers ignored |
 
 `Throttle` (`POST /-/stub/throttle`) answers the n-th request, a run of them or all requests for a period with `429`, `429-date`, `503`, `503-slowdown`,

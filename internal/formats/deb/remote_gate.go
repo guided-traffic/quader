@@ -12,6 +12,12 @@ import (
 // a file nothing announces a digest for (R-REPO-041).
 const checksumVerifyIfAvailable = "verify-if-available"
 
+// AddressedByDigest says that a by-hash file is named by its digest, so the engine checks the digest BeforeArtifact announces for it
+// whatever the checksum policy says (R-DEB-021).
+func (a remoteAdapter) AddressedByDigest(p formats.Path) bool {
+	return analyzeRemote(p.Path).kind == rkByHash
+}
+
 // BeforeArtifact is the road every file of a remote repository takes before the engine looks at or fetches it (R-DEB-022): a by-hash
 // file is announced with the digest its path names, a package file with the digest and size the newest parsed index lists for its
 // path. It is the gate of a remote member of a virtual repository as well (R-DEB-027).

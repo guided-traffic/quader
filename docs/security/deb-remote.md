@@ -44,8 +44,8 @@ when the operator gives it the upstream's keys.
 | `Release`, `Release.gpg` | the `Release` parses as above | the pair verifies with the keys of the remote ([H-736](#h-736--a-release-and-its-releasegpg-are-stored-before-they-are-verified-as-a-pair)) |
 | An index file a release lists | its SHA-256 is the one the stored release lists for the path, or nothing is stored (`deb_index_mismatch`) | the stored document is the listed file, or the listed file is read outside the cache and verified ([H-740](#h-740--an-index-in-the-window-between-a-refreshed-release-and-its-stored-document-costs-an-upstream-request-per-client-request)) |
 | A path the stored release does not list | not fetched | `404 deb_not_in_release`, no request to the upstream |
-| A by-hash file | its SHA-256 or SHA-512 is the digest of its path | the same |
-| A package file | the digest and size the newest parsed index lists, when one does | the same; without a listed digest it is stored unverified ([H-625](../spec/formats/debian.md#h-625--pool-files-no-parsed-index-names-are-stored-unverified)) or refused with `require` |
+| A by-hash file | its SHA-256 or SHA-512 is the digest of its path, under every checksum policy (`DigestAddressed`, ADR-319) | the same |
+| A package file | the digest and size the newest parsed index lists, when one does and the policy is `verify-if-available` or `require` | the same; without a listed digest it is stored unverified ([H-625](../spec/formats/debian.md#h-625--pool-files-no-parsed-index-names-are-stored-unverified)) or refused with `require` |
 
 **After a package file is stored**, the job `deb-remote-describe` reads its control archive for the package screens
 ([R-DEB-037](../spec/formats/debian.md#r-deb-037--a-package-file-a-remote-cached-is-described-by-its-control-paragraph)): the reader of an
@@ -129,14 +129,6 @@ the next revalidation replaces it. The unverified `Release` names no file of its
 only), so the damage is a refused `Release` and `Release.gpg`; `InRelease`, which every APT since 1.1 reads, is verified before it is
 stored. Live for a remote with keys whose upstream serves a `Release.gpg` that does not belong to its `Release`; real for archives APT
 reads through `Release` and `Release.gpg` only.
-
-### H-737 · A by-hash or package file is verified only while the checksum policy binds
-
-The remote engine compares the digests a format announces only under the policies `verify-if-available` and `require`
-(`Descriptor.VerifyAnnouncedDigests` is false for the format). Under `ignore` and `pass-through` a by-hash file is stored as the upstream
-sent it although its path names its digest (R-DEB-021 says the digest is checked whatever the policy says). The client verifies the file
-against the index it read, so a wrong file fails at the client and stays in the cache until it is deleted. Live for a Debian remote with
-`checksumPolicy: ignore` or `pass-through`; real only for such a configuration.
 
 ### H-738 · A failed verification is written once an hour per replica and only where a client meets it
 

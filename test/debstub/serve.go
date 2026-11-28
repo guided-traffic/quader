@@ -224,7 +224,11 @@ func (s *Server) inArchive(a *archive, rest string, m Mode) (*object, string, er
 		if m.NoByHash {
 			return nil, "", nil
 		}
-		return a.byHash[rest], "application/octet-stream", nil
+		o := a.byHash[rest]
+		if o != nil && m.WrongByHash {
+			o = newObject(append(bytes.Clone(o.data), '\n'), o.modified)
+		}
+		return o, "application/octet-stream", nil
 	}
 	o := g.files[rest]
 	if o == nil {

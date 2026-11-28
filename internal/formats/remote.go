@@ -184,6 +184,13 @@ type FactsGate interface {
 	BeforeArtifactWith(ctx context.Context, h Host, rq *Request, p Path, have ServeFacts) (Digests, ServeFacts, error)
 }
 
+// DigestAddressed is an optional interface of a [RemoteAdapter]: a path whose name is the digest of its content (Debian's by-hash
+// files, R-DEB-021). The digests [RemoteAdapter.BeforeArtifact] announces for such a path bind the fill whatever
+// integrity.checksumPolicy says, as [Descriptor.VerifyAnnouncedDigests] makes them bind for every path of a format.
+type DigestAddressed interface {
+	AddressedByDigest(p Path) bool
+}
+
 // Discoverer is an optional interface of a [RemoteAdapter]: the format's upstream addressing follows a
 // discovery document, such as the service index of NuGet (R-NUGET-014). Register reads it off the adapter
 // once ([RemoteCapabilities]).
@@ -325,6 +332,9 @@ type RemoteCaps struct {
 	Mirror MirrorLister
 	// Gate decides on the rows the item lookup read for a cached artifact (R-ARCH-027, Q-ARCH-291).
 	Gate FactsGate
+	// Digests names the paths whose announced digests bind whatever the checksum policy says (R-DEB-021); nil for an adapter whose
+	// paths name no digest.
+	Digests DigestAddressed
 	// Auth is the adapter's token handshake with the upstream; nil for a format whose upstreams authenticate by the
 	// credential alone (R-OCI-021).
 	Auth Authenticator

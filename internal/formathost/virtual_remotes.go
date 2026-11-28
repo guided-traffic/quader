@@ -107,7 +107,7 @@ func (v *vremotes) request(ctx context.Context, rc virtual.RemoteCall) (proxy.Re
 	return proxy.Request{
 		Remote: rem, Path: rc.Path, Variant: rc.Variant, Kind: kind, Package: pkg,
 		Adapter:      newAdapter(f, &repo, ref, v.o.Deps),
-		AlwaysVerify: f.Descriptor().VerifyAnnouncedDigests, MaxBytes: f.Descriptor().MaxDocumentBytes,
+		AlwaysVerify: alwaysVerify(f, formats.Path{Path: rc.Path}), MaxBytes: f.Descriptor().MaxDocumentBytes,
 		Unit:        downloadUnitOf(f.Descriptor().DownloadUnit),
 		Populate:    &callPopulate{d: v.o.Decider, rc: rc, info: info},
 		Caller:      proxy.CallerFacts{Principal: rc.Subject.ID, Endpoint: rc.Endpoint},
