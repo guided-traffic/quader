@@ -1,11 +1,12 @@
 import { Component, Injectable, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from './ui/dialog';
 import { firstValueFrom } from 'rxjs';
+import { ValueText, ValueTextView, valueText } from './value-list';
 
 export interface ConfirmData {
   readonly title: string;
-  /** Paragraphs of explanation. */
-  readonly lines: readonly string[];
+  /** Paragraphs of explanation; a ValueText holds marked values (Q-UI-1213). */
+  readonly lines: readonly (string | ValueText)[];
   /** A list under the paragraphs, for what the action affects. */
   readonly items?: readonly string[];
   readonly confirmLabel: string;
@@ -24,12 +25,12 @@ export interface ConfirmResult {
 /** A confirmation that names what is affected and, for large deletes, asks for the name (R-UI-011). */
 @Component({
   selector: 'quader-confirm-dialog',
-  imports: [DialogTitle, DialogClose],
+  imports: [DialogTitle, DialogClose, ValueTextView],
   template: `
     <h2 quaderDialogTitle>{{ data.title }}</h2>
     <div class="dialog-body">
       @for (line of data.lines; track $index) {
-        <p>{{ line }}</p>
+        <p><quader-value-text [text]="asText(line)" /></p>
       }
       @if (data.items; as items) {
         <ul class="items">
@@ -87,6 +88,10 @@ export interface ConfirmResult {
   `,
 })
 export class ConfirmDialog {
+  protected asText(line: string | ValueText): ValueText {
+    return typeof line === 'string' ? valueText(() => line) : line;
+  }
+
   protected readonly data = inject<ConfirmData>(DIALOG_DATA);
   private readonly ref = inject<DialogRef<ConfirmResult, ConfirmDialog>>(DialogRef);
 

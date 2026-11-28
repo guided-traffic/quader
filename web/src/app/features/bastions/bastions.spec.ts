@@ -23,6 +23,7 @@ import { browserStorage, button, buttonByText, renderScreen, settle, sleep, stor
 import { ADDRESS_MARKS, breakParts } from '../../shared/break-parts';
 import { BASTION_TOKEN_WARN_DAYS, bastionState, contactHealth, deployments, headHosts, hostOf, sharing, tokenExpiry, tokenHealth } from './bastion-state';
 import { handoverLines } from './bastion-handover';
+import { plainText } from '../../shared/value-list';
 import { inNetworks, unlistedContacts } from './egress';
 import { headWarnings } from './bastion-fold';
 import { BastionList } from './bastion-list';
@@ -701,7 +702,7 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
             { code: 'link_check_failed', detail: 'the link answered 403 with 0 bytes', check: { outcome: 'override_ignored', header: 'Content-Disposition', value: '', expectedValue: 'attachment' } },
           ],
         }),
-      ]).map((l) => l.text),
+      ]).map((l) => plainText(l.text)),
     ).toEqual([
       'Files of default still come through the main installation: its address lies under quader.example.com, an address of Quader; its object store did not answer a test link as expected (its answer carries no Content-Disposition instead of “attachment”).',
     ]);

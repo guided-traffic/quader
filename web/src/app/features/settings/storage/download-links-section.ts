@@ -28,6 +28,7 @@ import { TimeAgo } from '../../../shared/ui/time-ago';
 import { Busy } from '../../../shared/ui/busy';
 import { Loading } from '../../../shared/ui/loading';
 import { docHref } from '../../../core/help-topics';
+import { ValueText, ValueTextView, valueText } from '../../../shared/value-list';
 
 /** One MiB, the unit of the minimum size on the screen (Q-UI-951). */
 const MIB = 1048576;
@@ -36,18 +37,24 @@ const MAX_MIN_SIZE_MIB = 1048576;
 const MIN_LIFE = 10;
 const MAX_LIFE = 3600;
 
-/** The sentence of a reason a connection cannot serve links, in the words of R-UI-200's table. */
-export function linkReasonText(name: string, reason: DownloadLinkReason): string {
+/** The sentence of a reason a connection cannot serve links, in the words of R-UI-200's table; a host is a marked value (Q-UI-1213). */
+export function linkReasonText(name: string, reason: DownloadLinkReason): ValueText {
   const detail = reason.code === 'link_check_failed' ? linkCheckClause(reason) : (reason.detail ?? '');
   switch (reason.code) {
     case 'encrypted':
-      return $localize`:@@links.reason.encrypted:The connection ${name}:name: is encrypted. Quader delivers its content to clients itself.`;
+      return valueText(() => $localize`:@@links.reason.encrypted:The connection ${name}:name: is encrypted. Quader delivers its content to clients itself.`);
     case 'not_https':
-      return $localize`:@@links.reason.not-https:The address of ${name}:name: does not use https. Links need https.`;
+      return valueText(() => $localize`:@@links.reason.not-https:The address of ${name}:name: does not use https. Links need https.`);
     case 'quader_host':
-      return $localize`:@@links.reason.quader-host:The address of ${name}:name: lies under ${detail}:host:, an address of Quader. Image clients would send their credentials to it, and the object store refuses such a link.`;
+      return valueText(
+        (host) =>
+          $localize`:@@links.reason.quader-host:The address of ${name}:name: lies under ${host}:host:, an address of Quader. Image clients would send their credentials to it, and the object store refuses such a link.`,
+        detail,
+      );
     default:
-      return $localize`:@@links.reason.link-check:The object store of ${name}:name: did not answer a test link as expected: ${detail}:detail:. Quader delivers its content itself.`;
+      return valueText(
+        () => $localize`:@@links.reason.link-check:The object store of ${name}:name: did not answer a test link as expected: ${detail}:detail:. Quader delivers its content itself.`,
+      );
   }
 }
 
@@ -56,10 +63,12 @@ export function linkReasonText(name: string, reason: DownloadLinkReason): string
  * storage.md R-STOR-096), under that connection's field (Q-UI-990). An address under a host of Quader is refused by the Bastion; image
  * clients never get a link to an encrypted connection.
  */
-export function bastionReasonText(name: string, reason: DownloadLinkReason): string {
+export function bastionReasonText(name: string, reason: DownloadLinkReason): ValueText {
   if (reason.code === 'quader_host') {
-    const detail = reason.detail ?? '';
-    return $localize`:@@links.reason.quader-host-bastion:The address of ${name}:name: lies under ${detail}:host:, an address of Quader. A Bastion refuses a link there.`;
+    return valueText(
+      (host) => $localize`:@@links.reason.quader-host-bastion:The address of ${name}:name: lies under ${host}:host:, an address of Quader. A Bastion refuses a link there.`,
+      reason.detail ?? '',
+    );
   }
   return linkReasonText(name, reason);
 }
@@ -113,7 +122,7 @@ interface TestOutcome {
  */
 @Component({
   selector: 'quader-storage-download-links',
-  imports: [Loading, Busy, AddressField, Checkbox, Disclosure, ErrorNotice, Help, TimeAgo],
+  imports: [Loading, Busy, AddressField, Checkbox, Disclosure, ErrorNotice, Help, TimeAgo, ValueTextView],
   templateUrl: './download-links-section.html',
   styleUrl: '../../../shared/access/access.scss',
   styles: `
@@ -329,7 +338,7 @@ export class DownloadLinksSection {
     return `/publicAddresses/${c.name.replaceAll('~', '~0').replaceAll('/', '~1')}`;
   }
 
-  protected reasonsOf(c: DownloadLinkConnection): readonly string[] {
+  protected reasonsOf(c: DownloadLinkConnection): readonly ValueText[] {
     return c.reasons.map((r) => linkReasonText(c.name, r));
   }
 
@@ -341,7 +350,7 @@ export class DownloadLinksSection {
     return c.encrypted ? [...c.reasons.filter((r) => r.code === 'encrypted'), ...c.handoverReasons] : c.reasons;
   }
 
-  protected reasonText(c: DownloadLinkConnection, r: DownloadLinkReason): string {
+  protected reasonText(c: DownloadLinkConnection, r: DownloadLinkReason): ValueText {
     return c.encrypted ? bastionReasonText(c.name, r) : linkReasonText(c.name, r);
   }
 

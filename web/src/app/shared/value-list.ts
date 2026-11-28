@@ -21,6 +21,91 @@ export function aroundValue(sentence: (value: string) => string): AroundValue {
 }
 
 /**
+ * A part of a sentence built in code (Q-UI-1213): words, or a value (a host, a key, a repository) with the punctuation mark that follows
+ * it, which `<quader-value-text>` keeps on its line (`with-stop`, R-UI-171).
+ */
+export type ValuePart = { readonly text: string; readonly value?: undefined } | { readonly value: string; readonly stop: string };
+
+/** A sentence built in code whose values are marked: what `<quader-value-text>` shows. */
+export interface ValueText {
+  readonly parts: readonly ValuePart[];
+}
+
+/** The marks of the slots while a sentence is split: characters of the private use area, which no translation holds. */
+const SLOT = (i: number): string => String.fromCharCode(0xe000 + i);
+const SLOTS = /[\ue000-\uefff]/g;
+const STOP = /^[.,:;)]/;
+
+/**
+ * Builds a sentence whose slots are values (Q-UI-1213): a string slot is a value, set as `<code translate="no">`; a ValueText slot is a
+ * phrase with values of its own (a list of reasons), set in its place. `build` is the translation with one placeholder per slot, so the
+ * language decides where each value stands.
+ */
+export function valueText(build: (...slots: string[]) => string, ...slots: readonly (string | ValueText)[]): ValueText {
+  const sentence = build(...slots.map((_, i) => SLOT(i)));
+  const parts: ValuePart[] = [];
+  let at = 0;
+  for (const m of sentence.matchAll(SLOTS)) {
+    parts.push({ text: sentence.slice(at, m.index) });
+    const slot = slots[m[0].charCodeAt(0) - 0xe000];
+    if (typeof slot === 'string') parts.push({ value: slot, stop: '' });
+    else if (slot) parts.push(...slot.parts);
+    at = m.index + m[0].length;
+  }
+  parts.push({ text: sentence.slice(at) });
+  return { parts: tidy(parts) };
+}
+
+/** Phrases as one, with sep between them ("a; b"). */
+export function joinValueTexts(texts: readonly ValueText[], sep: string): ValueText {
+  const parts: ValuePart[] = [];
+  texts.forEach((t, i) => {
+    if (i > 0) parts.push({ text: sep });
+    parts.push(...t.parts);
+  });
+  return { parts: tidy(parts) };
+}
+
+/** The sentence as plain text, for a label, a title or a test. */
+export function plainText(t: ValueText): string {
+  return t.parts.map((p) => (p.value === undefined ? p.text : p.value + p.stop)).join('');
+}
+
+/** Joins neighbouring words, drops empty ones and gives each value the punctuation mark that follows it. */
+function tidy(parts: readonly ValuePart[]): ValuePart[] {
+  const out: ValuePart[] = [];
+  for (const p of parts) {
+    const last = out[out.length - 1];
+    if (p.value === undefined) {
+      let text = p.text;
+      if (last && last.value !== undefined && last.stop === '' && STOP.test(text)) {
+        out[out.length - 1] = { value: last.value, stop: text[0]! };
+        text = text.slice(1);
+      }
+      if (text === '') continue;
+      if (last && last.value === undefined) out[out.length - 1] = { text: last.text + text };
+      else out.push({ text });
+    } else {
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+/**
+ * A sentence built in code with its values marked (Q-UI-1213, R-UI-171): each value is a `<code translate="no">`, which moves to the
+ * next line whole while it fits on one, and a value with the punctuation mark after it stands in `with-stop`.
+ */
+@Component({
+  selector: 'quader-value-text',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `@for (p of text().parts; track $index) {@if (p.value === undefined) {{{ p.text }}} @else if (p.stop) {<span class="with-stop"><code translate="no">{{ p.value }}</code>{{ p.stop }}</span>} @else {<code translate="no">{{ p.value }}</code>}}`,
+})
+export class ValueTextView {
+  readonly text = input.required<ValueText>();
+}
+
+/**
  * Values as one list of the reader's language, "registry-1.docker.io and auth.docker.io", each a value of running text (Q-UI-1213): a
  * host, a key or a path that stands in a sentence keeps its hyphens and dots on one line while it fits on one.
  */

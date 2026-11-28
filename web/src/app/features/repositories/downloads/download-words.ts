@@ -6,6 +6,10 @@ import {
   RemoteDownloadFailureStep,
   RemoteDownloadState,
 } from '../../../api/remote-downloads-api';
+import { ValueText, valueText } from '../../../shared/value-list';
+
+/** A sentence without a value, as a ValueText. */
+const plain = (s: string): ValueText => valueText(() => s);
 
 /** A bulk's range of versions as the API answers it in its bounds (R-CUR-010, Q-CUR-193). */
 export interface VersionRange {
@@ -195,42 +199,43 @@ export type FailureFacts = Pick<RemoteDownloadFailure, 'class' | 'code' | 'addre
 /**
  * A failure in the screen's language (R-CUR-011, R-CUR-018, Q-CUR-169): what failed and what helps, written here from the failure's
  * code and its members, never from the server's `detail`, which is an English sentence for a script and an administrator. The host
- * is the address the upstream named and Quader refused (`target`), else the address asked. A code this list does not know reads as
- * its class.
+ * is the address the upstream named and Quader refused (`target`), else the address asked, a marked value (Q-UI-1213). A code this list
+ * does not know reads as its class.
  */
-export function failureSentence(f: FailureFacts): string {
+export function failureSentence(f: FailureFacts): ValueText {
   const host = failureHost(f.target ?? f.address ?? null);
-  return (
-    answerSentence(f.code, host) ??
-    reachSentence(f.code) ??
-    contentSentence(f.code) ??
-    limitSentence(f.code) ??
-    serviceSentence(f.code) ??
-    bulkSentence(f.code) ??
-    classSentence(f.class, host, f.retryAfter ?? null)
-  );
+  const words = reachSentence(f.code) ?? contentSentence(f.code) ?? limitSentence(f.code) ?? serviceSentence(f.code) ?? bulkSentence(f.code);
+  return answerSentence(f.code, host) ?? (words === null ? null : plain(words)) ?? classSentence(f.class, host, f.retryAfter ?? null);
 }
 
 /** The upstream answered, but not with the file: a redirect, a host it named, a document Quader cannot use. */
-export function answerSentence(code: string, host: string | null): string | null {
+export function answerSentence(code: string, host: string | null): ValueText | null {
   switch (code) {
     case 'upstream_unexpected_status':
-      return $localize`:@@downloads.why.unexpected-status:The upstream answered with a status Quader does not expect here. Check the upstream's address in the repository's settings; the start of its answer may say more.`;
+      return plain($localize`:@@downloads.why.unexpected-status:The upstream answered with a status Quader does not expect here. Check the upstream's address in the repository's settings; the start of its answer may say more.`);
     case 'too_many_redirects':
-      return $localize`:@@downloads.why.too-many-redirects:The upstream redirected the request more often than this installation allows. Check the upstream's address in the repository's settings.`;
+      return plain($localize`:@@downloads.why.too-many-redirects:The upstream redirected the request more often than this installation allows. Check the upstream's address in the repository's settings.`);
     case 'insecure_redirect':
       return host
-        ? $localize`:@@downloads.why.insecure-redirect-host:The upstream sent the request from https to plain http on ${host}:host:, and Quader never leaves https. Ask the upstream's operator for an https address.`
-        : $localize`:@@downloads.why.insecure-redirect:The upstream sent the request from https to plain http, and Quader never leaves https. Ask the upstream's operator for an https address.`;
+        ? valueText(
+            (h) =>
+              $localize`:@@downloads.why.insecure-redirect-host:The upstream sent the request from https to plain http on ${h}:host:, and Quader never leaves https. Ask the upstream's operator for an https address.`,
+            host,
+          )
+        : plain($localize`:@@downloads.why.insecure-redirect:The upstream sent the request from https to plain http, and Quader never leaves https. Ask the upstream's operator for an https address.`);
     case 'foreign_host_denied':
       return host
-        ? $localize`:@@downloads.why.foreign-host-host:The upstream points to ${host}:host:, which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.`
-        : $localize`:@@downloads.why.foreign-host:The upstream points to a host that is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.`;
+        ? valueText(
+            (h) =>
+              $localize`:@@downloads.why.foreign-host-host:The upstream points to ${h}:host:, which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.`,
+            host,
+          )
+        : plain($localize`:@@downloads.why.foreign-host:The upstream points to a host that is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.`);
     case 'upstream_package_mismatch':
-      return $localize`:@@downloads.why.package-mismatch:The upstream answered with another package than the one asked for; nothing was stored.`;
+      return plain($localize`:@@downloads.why.package-mismatch:The upstream answered with another package than the one asked for; nothing was stored.`);
     case 'npm_invalid_upstream_document':
     case 'nuget_invalid_upstream_document':
-      return $localize`:@@downloads.why.invalid-document:The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it.`;
+      return plain($localize`:@@downloads.why.invalid-document:The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it.`);
     default:
       return null;
   }
@@ -323,44 +328,44 @@ export function bulkSentence(code: string): string | null {
 }
 
 /** The sentence of a class (R-CUR-011): for a code without a sentence of its own, and for one this screen does not know. */
-export function classSentence(c: RemoteDownloadFailureClass, host: string | null, retryAfter: number | null): string {
+export function classSentence(c: RemoteDownloadFailureClass, host: string | null, retryAfter: number | null): ValueText {
   switch (c) {
     case 'upstream_not_found':
-      return $localize`:@@downloads.why.class.not-found:The upstream does not have this file. Check the package's name and version.`;
+      return plain($localize`:@@downloads.why.class.not-found:The upstream does not have this file. Check the package's name and version.`);
     case 'upstream_auth':
-      return $localize`:@@downloads.why.class.auth:The upstream refused the repository's credentials. A Maintainer or Owner checks them in the repository's settings.`;
+      return plain($localize`:@@downloads.why.class.auth:The upstream refused the repository's credentials. A Maintainer or Owner checks them in the repository's settings.`);
     case 'upstream_rate_limited':
       return retryAfter
-        ? $localize`:@@downloads.why.class.rate-limited-wait:The upstream limits how often Quader may ask it and asked to wait ${retryAfter}:seconds: s; the next attempt waits that long.`
-        : $localize`:@@downloads.why.class.rate-limited:The upstream limits how often Quader may ask it; the next attempt waits.`;
+        ? plain($localize`:@@downloads.why.class.rate-limited-wait:The upstream limits how often Quader may ask it and asked to wait ${retryAfter}:seconds: s; the next attempt waits that long.`)
+        : plain($localize`:@@downloads.why.class.rate-limited:The upstream limits how often Quader may ask it; the next attempt waits.`);
     case 'upstream_error':
-      return $localize`:@@downloads.why.class.upstream-error:The upstream answered with an error of its own. A later attempt may succeed.`;
+      return plain($localize`:@@downloads.why.class.upstream-error:The upstream answered with an error of its own. A later attempt may succeed.`);
     case 'upstream_unexpected':
-      return $localize`:@@downloads.why.class.unexpected:The upstream answered in a way Quader does not expect here, so nothing was stored.`;
+      return plain($localize`:@@downloads.why.class.unexpected:The upstream answered in a way Quader does not expect here, so nothing was stored.`);
     case 'network':
-      return $localize`:@@downloads.why.class.network:Quader could not reach the upstream. Check the upstream's address in the repository's settings; an administrator checks the network and the proxy.`;
+      return plain($localize`:@@downloads.why.class.network:Quader could not reach the upstream. Check the upstream's address in the repository's settings; an administrator checks the network and the proxy.`);
     case 'tls':
       return host
-        ? $localize`:@@downloads.why.class.tls-host:This installation does not trust the certificate of ${host}:host:. An administrator adds the certificate authority that signed it.`
-        : $localize`:@@downloads.why.class.tls:This installation does not trust the upstream's certificate. An administrator adds the certificate authority that signed it.`;
+        ? valueText((h) => $localize`:@@downloads.why.class.tls-host:This installation does not trust the certificate of ${h}:host:. An administrator adds the certificate authority that signed it.`, host)
+        : plain($localize`:@@downloads.why.class.tls:This installation does not trust the upstream's certificate. An administrator adds the certificate authority that signed it.`);
     case 'egress_denied':
       return host
-        ? $localize`:@@downloads.why.class.egress-host:This installation does not allow requests to ${host}:host:. An administrator decides which addresses Quader may reach.`
-        : $localize`:@@downloads.why.class.egress:This installation does not allow requests to the upstream's address. An administrator decides which addresses Quader may reach.`;
+        ? valueText((h) => $localize`:@@downloads.why.class.egress-host:This installation does not allow requests to ${h}:host:. An administrator decides which addresses Quader may reach.`, host)
+        : plain($localize`:@@downloads.why.class.egress:This installation does not allow requests to the upstream's address. An administrator decides which addresses Quader may reach.`);
     case 'integrity':
-      return $localize`:@@downloads.why.class.integrity:The file failed its integrity check, so it was not stored.`;
+      return plain($localize`:@@downloads.why.class.integrity:The file failed its integrity check, so it was not stored.`);
     case 'content_refused':
-      return $localize`:@@downloads.why.class.content-refused:The file has a structure Quader does not read, so it was not stored.`;
+      return plain($localize`:@@downloads.why.class.content-refused:The file has a structure Quader does not read, so it was not stored.`);
     case 'gate_refused':
-      return $localize`:@@downloads.why.class.gate:A check of this repository refused the file before it was fetched.`;
+      return plain($localize`:@@downloads.why.class.gate:A check of this repository refused the file before it was fetched.`);
     case 'circuit_open':
-      return $localize`:@@downloads.why.class.circuit:The upstream failed several times in a row and counts as unavailable for a while; the next attempt waits for it.`;
+      return plain($localize`:@@downloads.why.class.circuit:The upstream failed several times in a row and counts as unavailable for a while; the next attempt waits for it.`);
     case 'bound':
-      return $localize`:@@downloads.why.class.bound:The download reached a limit. What it stored stays.`;
+      return plain($localize`:@@downloads.why.class.bound:The download reached a limit. What it stored stays.`);
     case 'storage':
-      return $localize`:@@downloads.why.class.storage:The file could not be stored. A later attempt may succeed.`;
+      return plain($localize`:@@downloads.why.class.storage:The file could not be stored. A later attempt may succeed.`);
     case 'internal':
-      return $localize`:@@downloads.why.class.internal:The download failed inside Quader. A later attempt may succeed; if not, an administrator finds the cause in the server's log.`;
+      return plain($localize`:@@downloads.why.class.internal:The download failed inside Quader. A later attempt may succeed; if not, an administrator finds the cause in the server's log.`);
   }
 }
 

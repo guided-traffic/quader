@@ -7,6 +7,7 @@ import { CLAMAV_KEY, isSystemRepositoryName, systemClientSentence, upstreamKeyOf
 import { clientsOf } from '../../features/setup/clients';
 import { roleFacts } from './ansible-role';
 import { CLAMAV_FORMAT } from './clamav-definitions';
+import { ValueText, joinValueTexts, valueText } from '../../shared/value-list';
 
 /** The qualified name of the repository of ClamAV's definitions (R-REPO-075). */
 const CLAMAV_REF = upstreamName(CLAMAV_KEY);
@@ -28,7 +29,7 @@ const CLAMAV_REF = upstreamName(CLAMAV_KEY);
 export type VersionCommand =
   | { readonly kind: 'menu'; readonly repository: string; readonly repositories: readonly string[] }
   | { readonly kind: 'clamav'; readonly setup: readonly string[] }
-  | { readonly kind: 'note'; readonly note: string; readonly cause: 'undelivered' | 'disabled' | 'system' }
+  | { readonly kind: 'note'; readonly note: ValueText; readonly cause: 'undelivered' | 'disabled' | 'system' }
   | { readonly kind: 'none' };
 
 /**
@@ -60,7 +61,7 @@ export function versionCommand(format: string, version: PackageVersion, clamavCl
     return {
       kind: 'note',
       cause: 'undelivered',
-      note: $localize`:@@pkg.install.undelivered:No repository delivers this version: the note below says why.`,
+      note: valueText(() => $localize`:@@pkg.install.undelivered:No repository delivers this version: the note below says why.`),
     };
   }
   const keys = version.repositories
@@ -70,18 +71,25 @@ export function versionCommand(format: string, version: PackageVersion, clamavCl
     return {
       kind: 'note',
       cause: 'disabled',
-      note: $localize`:@@pkg.install.disabled-note:The repository ${keys[0]}:repository: is disabled: nobody can install this version until it is enabled again.`,
+      note: valueText((key) => $localize`:@@pkg.install.disabled-note:The repository ${key}:repository: is disabled: nobody can install this version until it is enabled again.`, keys[0]!),
     };
   }
   if (keys.length > 1) {
     return {
       kind: 'note',
       cause: 'disabled',
-      note: $localize`:@@pkg.install.disabled-note-many:The repositories ${keys.join(', ')}:repositories: are disabled: nobody can install this version until one of them is enabled again.`,
+      note: valueText(
+        (list) =>
+          $localize`:@@pkg.install.disabled-note-many:The repositories ${list}:repositories: are disabled: nobody can install this version until one of them is enabled again.`,
+        joinValueTexts(
+          keys.map((k) => valueText((v) => v, k)),
+          ', ',
+        ),
+      ),
     };
   }
   const held = version.repositories[0];
-  return held ? { kind: 'note', cause: 'system', note: systemClientSentence(upstreamKeyOf(held.key), 'version') } : { kind: 'none' };
+  return held ? { kind: 'note', cause: 'system', note: valueText(() => systemClientSentence(upstreamKeyOf(held.key), 'version')) } : { kind: 'none' };
 }
 
 /**

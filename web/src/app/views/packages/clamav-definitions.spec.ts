@@ -1,4 +1,5 @@
 import { ageDays, ageOldText, ageText, clamavFacts, isOutdated, setName, stateRank, verificationText } from './clamav-definitions';
+import { plainText } from '../../shared/value-list';
 
 const DAY = 86_400_000;
 const now = Date.parse('2026-11-21T12:00:00Z');
@@ -37,9 +38,9 @@ describe('The ClamAV definitions on the package screens (R-UI-194, R-CLAMAV-003)
     expect(f.members[0]!.size).toBeNull();
     expect(f.builder).toBe('<b>raynman</b>');
     expect(f.detachedSignature).toEqual({ present: true, name: 'daily-28190.cvd.sign', size: 1284, signatures: 2 });
-    expect(verificationText(f)).toBe("ClamAV's signature verified");
-    expect(verificationText({ verification: 'not_verified_repository', source: 'ops/clamav-db' })).toBe('Not verified: from the repository ops/clamav-db');
-    expect(verificationText({ verification: 'unsigned', source: 'ops/clamav-db' })).toBe('Unsigned container');
+    expect(plainText(verificationText(f))).toBe("ClamAV's signature verified");
+    expect(plainText(verificationText({ verification: 'not_verified_repository', source: 'ops/clamav-db' }))).toBe('Not verified: from the repository ops/clamav-db');
+    expect(plainText(verificationText({ verification: 'unsigned', source: 'ops/clamav-db' }))).toBe('Unsigned container');
     expect(clamavFacts({ name: 'left-pad' })).toBeNull();
   });
 

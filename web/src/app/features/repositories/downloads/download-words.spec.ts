@@ -4,6 +4,7 @@ import { downloadFailure } from '../../../api/testing/fakes-remote-downloads';
 import { RemoteDownloadFailure } from '../../../api/remote-downloads-api';
 import { DOWNLOAD_FAILURE_CLASSES } from '../../../api/remote-downloads-api';
 import { failureSentence, syncIntervalSentence, versionRangeText } from './download-words';
+import { plainText } from '../../../shared/value-list';
 
 // The sentence of a failure is the screen's, written from its code and its members, never the server's detail (R-CUR-011, R-CUR-018).
 // Unit tier, milliseconds: pure functions over a failure of a few hundred bytes.
@@ -11,7 +12,7 @@ import { failureSentence, syncIntervalSentence, versionRangeText } from './downl
 const DETAIL = 'The server says this in English.';
 
 function says(over: Partial<RemoteDownloadFailure>): string {
-  return failureSentence(downloadFailure({ address: null, target: null, status: null, retryAfter: null, detail: DETAIL, ...over }));
+  return plainText(failureSentence(downloadFailure({ address: null, target: null, status: null, retryAfter: null, detail: DETAIL, ...over })));
 }
 
 describe('The sentence of a download failure', () => {

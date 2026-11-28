@@ -161,7 +161,7 @@
         } @else if (updaterFailure(); as f) {
           <quader-error-notice [error]="f" (retry)="updaterFailure.retry()" />
         } @else if (updaterNote(); as note) {
-          <p class="hint" data-testid="updater-none">{{ note }}</p>
+          <p class="hint" data-testid="updater-none"><quader-value-text [text]="note" /></p>
         }
         <p class="links">
           <a [routerLink]="versionsLink()" i18n="@@clamav.versions">Versions</a>

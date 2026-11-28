@@ -8634,7 +8634,8 @@ that is a section's heading wraps as the heading does (Q-UI-810). Not covered: a
 A value in running text, a host, a repository's key, a digest, a version, a path or a file name, is a `code` the template marks
 `translate="no"`, and breaks at none of its hyphens and dots while it fits on a line of its own: it moves to the next line whole, and
 breaks inside itself only where it is longer than the line ([Q-UI-1213](#q-ui-1213--a-value-in-running-text-is-one-code-that-moves-whole-to-the-next-line-while-it-fits-on-one)).
-A sentence the code builds with a value splits at it (`aroundValue`), and a list of values stands as one (`<quader-value-list>`). A
+A sentence the code builds with values marks them (`valueText` and `<quader-value-text>`, or `aroundValue` for one value), and a list
+of values stands as one (`<quader-value-list>`). A
 value that a punctuation mark follows stands with it in `<span class="with-stop">`, so the mark does not begin the next line
 ([Q-UI-1615](#q-ui-1615--a-value-and-the-punctuation-after-it-stay-on-one-line)); where only the German sentence puts a mark after the
 value, the template wraps the value alone and the German unit wraps it with its mark.
@@ -29240,7 +29241,17 @@ beside the box's two lines at 390 px). A lint rule is not added: whether an inte
 key) or a word (a display name) cannot be told exactly from the source. The sentences converted: the credential's hosts of a remote's
 upstream and of an upstream registry's account, the hosts of **Enter the account again**, a well-known repository's key, a policy's
 name in its changes, an examined version of a delivery request, a package's name in **Allow**, and the unknown format of the creation
-form. The sentences of the code that still hold a value as plain text are [H-1990](#h-1990--sentences-built-in-code-still-hold-a-value-as-plain-text).
+form. Since 2026-11-28 the sentences the code builds mark their values too: `valueText` builds the sentence from its translation with one
+slot per value (a slot may hold a phrase with values of its own, `joinValueTexts`), and `<quader-value-text>` sets each value as a `code`
+and a value with the punctuation mark after it in `with-stop`.
+
+| Sentences | Where |
+|---|---|
+| a download link's and a Bastion's handover reasons (`links.reason.quader-host*`, `bastion.handover.*`) | `download-links-section.ts`, `bastion-handover.ts` |
+| a failed download's causes (`downloads.why.*-host`) | `download-words.ts` |
+| the image database's failures (`vuln.sources.db-*`) | `vulnerability-sources.ts`, `vulnerability-settings.ts` |
+| the ClamAV lines (`clamav.verification.repository`, `clamav.updater.repository`, `clamav.on.address`) | `clamav-definitions.ts`, `upstream-registry.ts`, `upstream-actions.ts` with `ConfirmData.lines` |
+| the policy explainer (`explain.covered`, `explain.not-covered`) and the install note (`pkg.install.disabled-note*`) | `policy-explainer.ts`, `version-command.ts` |
 **Applied in the spec:** R-UI-171. Code: [main.scss](../../web/src/styles/main.scss), [value-list.ts](../../web/src/app/shared/value-list.ts).
 Test: [value-list.states.spec.ts](../../web/src/app/shared/value-list.states.spec.ts) (the states' browser, milliseconds: a host that
 breaks at its hyphen as plain text at every width that does it stays whole as a value, a longer one stays in its box, a sentence splits
@@ -34539,19 +34550,6 @@ looks for its worst one. Hardening: a server sort over a stored grade (Q-UI-373 
 Stage: the list of **Admin area › CI** ([issuer-list.ts](../../web/src/app/features/ci/issuer-list.ts)). Subject: an issuer whose last
 key fetch failed. Live: the row says the failure in words (Q-UI-1227); its status and host are on the issuer's **Keys** tab, one click
 away. A compact place, as R-UI-216's toast is; the row has no **Details** of its own.
-
-### H-1990 · Sentences built in code still hold a value as plain text
-
-Component: the sentences a component builds with `$localize` and a value placeholder (Q-UI-1213). Subject: a reader at 390 px, where a
-host, a key or a path at the end of a line breaks at a hyphen or a dot. Live since the screens. Q-UI-1213 marked the values of the
-templates' sentences and the credential's hosts; these sentences of the code still join their value into the string: the reasons of a
-download link and a Bastion's handover (`links.reason.quader-host`, `links.reason.quader-host-bastion`,
-`bastion.handover.reason.quader-host`), the causes of a failed download (`downloads.why.insecure-redirect-host`,
-`downloads.why.foreign-host-host`, `downloads.why.class.tls-host`, `downloads.why.class.egress-host`), the advisory database's state
-(`vuln.sources.db-*`), the ClamAV lines (`clamav.verification.repository`, `clamav.updater.repository`, `clamav.on.address`), the
-policy explainer (`explain.covered`, `explain.not-covered`) and the install note (`pkg.install.disabled-note`). What makes it real: a
-value with a hyphen or a dot that reaches the end of a line. The remedy is the one of Q-UI-1213 per sentence: the component splits the
-sentence with `aroundValue` and the template sets the value as `<code translate="no">`.
 
 ### H-2080 · A remote package's README is shown only once a version is stored
 

@@ -1,8 +1,14 @@
 import { PackageVersion } from '../../api/packages-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
-import { clientRepositories, versionCommand } from './version-command';
+import { VersionCommand, clientRepositories, versionCommand } from './version-command';
+import { ValueText, plainText } from '../../shared/value-list';
 
 const at = '2026-11-21T06:30:12.000Z';
+
+/** A command with its note as plain text, for the comparisons. */
+function said(c: VersionCommand): unknown {
+  return c.kind === 'note' ? { ...c, note: plainText(c.note) } : c;
+}
 
 async function version(repositories?: PackageVersion['repositories']): Promise<PackageVersion> {
   const v = await new FakePackagesApi().version('pkg_01JBQ6V7S3K9', '1.4.0');
@@ -25,16 +31,18 @@ describe('What the head of a version page offers a client', () => {
       { key: 'web/npm-local', class: 'local', publishedAt: at, available: false },
       { key: 'web/npm-all', class: 'virtual', publishedAt: at, available: false },
     ]);
-    expect(versionCommand('npm', one, false)).toEqual({
+    expect(said(versionCommand('npm', one, false))).toEqual({
       kind: 'note',
       cause: 'disabled',
       note: 'The repository web/npm-local is disabled: nobody can install this version until it is enabled again.',
     });
+    // The repository is a marked value of the sentence (Q-UI-1213).
+    expect((versionCommand('npm', one, false) as { note: ValueText }).note.parts).toContainEqual({ value: 'web/npm-local', stop: '' });
     const many = await version([
       { key: 'web/npm-local', class: 'local', publishedAt: at, available: false },
       { key: 'web/npm-remote', class: 'remote', publishedAt: at, available: false },
     ]);
-    expect(versionCommand('npm', many, false)).toMatchObject({
+    expect(said(versionCommand('npm', many, false))).toMatchObject({
       kind: 'note',
       note: 'The repositories web/npm-local, web/npm-remote are disabled: nobody can install this version until one of them is enabled again.',
     });
@@ -48,7 +56,7 @@ describe('What the head of a version page offers a client', () => {
 
   it('R-UI-193 a system repository is never offered: a version only it holds has the sentence why, one beside it is left out', async () => {
     const only = await version([{ key: 'upstream/scanner-trivy', class: 'remote', publishedAt: at, available: true }]);
-    expect(versionCommand('oci', only, false)).toEqual({
+    expect(said(versionCommand('oci', only, false))).toEqual({
       kind: 'note',
       cause: 'system',
       note: "Only Quader's image scanning reads this version; clients cannot install it.",

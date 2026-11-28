@@ -15,6 +15,7 @@ import { ClientChoice, clientsOfKind } from '../../features/setup/clients';
 import { ClientCommand } from './client-command';
 import { DESTINATIONS, Destination, destinationLabel, mainDestinationLabel, onDestination, sameDestination } from './destinations';
 import { VersionCommandFacts, clamavInstallNote } from './version-command';
+import { ValueTextView } from '../../shared/value-list';
 
 let nextId = 0;
 
@@ -71,6 +72,7 @@ const MARGIN = { start: 16, end: 0, top: 16, bottom: 16 };
   selector: 'quader-client-command-menu',
   imports: [
     AddressField,
+    ValueTextView,
     CdkOverlayOrigin,
     CdkConnectedOverlay,
     CdkTrapFocus,
@@ -138,7 +140,7 @@ const MARGIN = { start: 16, end: 0, top: 16, bottom: 16 };
           </div>
         } @else if (resolvedCommand(); as rc) {
           @if (rc.kind === 'note') {
-            <p class="command-note" [attr.data-testid]="'install-' + rc.cause">{{ rc.note }}</p>
+            <p class="command-note" [attr.data-testid]="'install-' + rc.cause"><quader-value-text [text]="rc.note" /></p>
           } @else if (rc.kind === 'clamav') {
             <!-- ClamAV's definitions: no command per version, freshclam always takes the version in use (R-UI-194). -->
             <div class="command-row">

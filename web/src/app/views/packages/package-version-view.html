@@ -170,7 +170,7 @@
          ClamAV definitions has no command (R-UI-194): muted, under the facts. -->
     @if (command(); as c) {
       @if (c.kind === 'note') {
-        <p class="version-note" [attr.data-testid]="'install-' + c.cause">{{ c.note }}</p>
+        <p class="version-note" [attr.data-testid]="'install-' + c.cause"><quader-value-text [text]="c.note" /></p>
       } @else if (c.kind === 'clamav') {
         <p class="version-note" data-testid="install-clamav">{{ clamavNote }}</p>
       }
@@ -632,7 +632,7 @@
                   <dt i18n="@@clamav.fact.builder">Builder</dt>
                   <dd translate="no">@if (c.builder) {{{ c.builder }}} @else {<quader-no-value />}</dd>
                   <dt i18n="@@clamav.fact.verification">Verification</dt>
-                  <dd>{{ verification() }}</dd>
+                  <dd>@if (verification(); as v) {<quader-value-text [text]="v" />}</dd>
                   @if (c.filesRemovedAt; as at) {
                     <dt i18n="@@clamav.fact.files-removed">Files removed</dt>
                     <dd><time [attr.datetime]="at">{{ at | time }}</time></dd>

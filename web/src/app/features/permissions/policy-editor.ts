@@ -43,6 +43,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { StickyWhenFits } from '../../shared/ui/sticky-when-fits';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { ValueText, ValueTextView, valueText } from '../../shared/value-list';
 
 /** Debounce of the live validation (R-UI-027). */
 export const PREVIEW_DEBOUNCE_MS = 500;
@@ -71,6 +72,7 @@ export const PREVIEW_DEBOUNCE_MS = 500;
     SelectField,
     StickyWhenFits,
     TextField,
+    ValueTextView,
   ],
   templateUrl: './policy-editor.html',
   styleUrls: ['../../shared/access/access.scss', './policy-editor.scss'],
@@ -453,6 +455,11 @@ export class PolicyEditor {
   }
 
   // Try it.
+
+  /** An explanation step's sentence with its marked values. */
+  protected stepText(text: string | ValueText): ValueText {
+    return typeof text === 'string' ? valueText(() => text) : text;
+  }
 
   protected async explain(event: Event): Promise<void> {
     event.preventDefault();

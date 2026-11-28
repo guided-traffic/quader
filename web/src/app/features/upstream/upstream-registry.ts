@@ -40,7 +40,7 @@ import { scannerGroup } from '../../shared/scanner/scanner-model';
 import { groupedFingerprint } from '../repositories/deb-signing-keys';
 import { UpstreamTestResultView } from '../repositories/upstream-test-result';
 import { AccountAgainAnswer, AccountAgainData, AccountAgainDialog } from './account-again-dialog';
-import { ValueList, aroundValue } from '../../shared/value-list';
+import { ValueList, ValueText, ValueTextView, aroundValue, valueText } from '../../shared/value-list';
 import { AuthMode, HostRow, authOptions, credentialHostsOf, hostOf, sameHosts } from './upstream-account';
 import { UpstreamActions } from './upstream-actions';
 import {
@@ -99,6 +99,7 @@ function needsAccount(e: ApiError): boolean {
     Unavailable,
     UpstreamTestResultView,
     ValueList,
+    ValueTextView,
     VisibilityIcon,
     VisibilityLevelControl,
   ],
@@ -248,15 +249,17 @@ export class UpstreamRegistry {
     return list && (scannerGroup(list, 'freshclam')?.rows.length ?? 0) > 0 ? list : null;
   });
   /** Why no updater's row stands (R-UI-188): the definitions come from a repository, the scanning is off, or no updater reports. */
-  protected readonly updaterNote = computed((): string | null => {
+  protected readonly updaterNote = computed((): ValueText | null => {
     if (!this.scanners.hasValue() || !this.malware.hasValue()) return null;
     const m = valueOf(this.malware);
     if (m && m.database.source === 'repository') {
-      const repo = m.database.sourceRepository ?? '';
-      return $localize`:@@clamav.updater.repository:No updater runs: this installation takes its definitions from ${repo}:repository:.`;
+      return valueText(
+        (repo) => $localize`:@@clamav.updater.repository:No updater runs: this installation takes its definitions from ${repo}:repository:.`,
+        m.database.sourceRepository ?? '',
+      );
     }
-    if (m && !m.enabled) return $localize`:@@clamav.updater.off:The malware scan is off, so the definitions are not updated.`;
-    return $localize`:@@clamav.updater.none:No updater reports: the definitions are not updated.`;
+    if (m && !m.enabled) return valueText(() => $localize`:@@clamav.updater.off:The malware scan is off, so the definitions are not updated.`);
+    return valueText(() => $localize`:@@clamav.updater.none:No updater reports: the definitions are not updated.`);
   });
 
   /** The repository's page, which lists its databases and their versions (R-UI-194). */

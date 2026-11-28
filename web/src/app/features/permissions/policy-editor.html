@@ -309,7 +309,7 @@
               @for (s of x.steps; track $index) {
                 <li>
                   <span class="material-icons" aria-hidden="true">{{ s.outcome === 'pass' ? 'check' : s.outcome === 'fail' ? 'close' : 'remove' }}</span>
-                  {{ s.text }}
+                  <quader-value-text [text]="stepText(s.text)" />
                 </li>
               }
             </ol>

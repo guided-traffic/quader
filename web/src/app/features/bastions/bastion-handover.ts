@@ -10,36 +10,39 @@ import { asApiError } from '../../shared/paged-resource';
 import { Setting } from '../../shared/ui/setting';
 import { Switch } from '../../shared/ui/switch';
 import { linkCheckClause } from '../../shared/link-check';
+import { ValueText, ValueTextView, joinValueTexts, valueText } from '../../shared/value-list';
 
 /**
  * Why a Bastion cannot read a connection's files from the object store, as the clause of its line (storage.md R-STOR-096): the
  * reasons of `handoverReasons`, which never name `encrypted`, since an encrypted connection's files are read with each file's key
  * (R-STOR-095, Q-BAS-300).
  */
-export function handoverReasonText(reason: DownloadLinkReason): string {
+export function handoverReasonText(reason: DownloadLinkReason): ValueText {
   const detail = reason.code === 'link_check_failed' ? linkCheckClause(reason) : (reason.detail ?? '');
   switch (reason.code) {
     case 'not_https':
-      return $localize`:@@bastion.handover.reason.not-https:its address does not use https`;
+      return valueText(() => $localize`:@@bastion.handover.reason.not-https:its address does not use https`);
     case 'quader_host':
-      return $localize`:@@bastion.handover.reason.quader-host:its address lies under ${detail}:host:, an address of Quader`;
+      return valueText((host) => $localize`:@@bastion.handover.reason.quader-host:its address lies under ${host}:host:, an address of Quader`, detail);
     default:
-      return $localize`:@@bastion.handover.reason.link-check:its object store did not answer a test link as expected (${detail}:detail:)`;
+      return valueText(() => $localize`:@@bastion.handover.reason.link-check:its object store did not answer a test link as expected (${detail}:detail:)`);
   }
 }
 
-/** One connection whose files a Bastion gets through the main installation, with the reasons of its line. */
+/** One connection whose files a Bastion gets through the main installation, with the reasons of its line; a host is a marked value. */
 export interface HandoverLine {
   readonly connection: string;
-  readonly text: string;
+  readonly text: ValueText;
 }
 
-function lineOf(name: string, reasons: readonly string[]): string {
+function lineOf(name: string, reasons: readonly ValueText[]): ValueText {
   if (reasons.length === 0) {
-    return $localize`:@@bastion.handover.line-plain:Files of ${name}:name: still come through the main installation.`;
+    return valueText(() => $localize`:@@bastion.handover.line-plain:Files of ${name}:name: still come through the main installation.`);
   }
-  const why = reasons.join('; ');
-  return $localize`:@@bastion.handover.line:Files of ${name}:name: still come through the main installation: ${why}:reasons:.`;
+  return valueText(
+    (why) => $localize`:@@bastion.handover.line:Files of ${name}:name: still come through the main installation: ${why}:reasons:.`,
+    joinValueTexts(reasons, '; '),
+  );
 }
 
 /**
@@ -67,7 +70,7 @@ export function handoverLines(connections: readonly DownloadLinkConnection[]): H
  */
 @Component({
   selector: 'quader-bastion-handover',
-  imports: [ErrorNotice, RouterLink, Setting, Switch],
+  imports: [ErrorNotice, RouterLink, Setting, Switch, ValueTextView],
   template: `
     <quader-setting label="Direct reads from the object store" i18n-label="@@bastion.handover.heading" [help]="help" data-testid="bastion-handover-row">
       @if (canWrite()) {
@@ -88,7 +91,7 @@ export function handoverLines(connections: readonly DownloadLinkConnection[]): H
     @if (lines().length > 0) {
       <div class="reasons" data-testid="bastion-handover-reasons">
         @for (l of lines(); track l.connection) {
-          <p class="hint warn line"><span class="material-icons inline" aria-hidden="true">warning</span><span>{{ l.text }}</span></p>
+          <p class="hint warn line"><span class="material-icons inline" aria-hidden="true">warning</span><span><quader-value-text [text]="l.text" /></span></p>
         }
         <p class="hint line">
           <a routerLink="/admin/settings/storage" fragment="details" i18n="@@bastion.handover.settings">Public addresses in the storage settings</a>

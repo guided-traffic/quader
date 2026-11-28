@@ -56,6 +56,7 @@ import { DownloadSyncs } from './download-syncs';
 import { DownloadLimitNotice, headerEntries } from './download-limit-notice';
 import { Loading } from '../../../shared/ui/loading';
 import { Busy } from '../../../shared/ui/busy';
+import { ValueTextView } from '../../../shared/value-list';
 
 export { DOWNLOADS_REFRESH_MS };
 
@@ -81,7 +82,7 @@ type FilterState = (typeof FILTER_STATES)[number];
  */
 @Component({
   selector: 'quader-remote-downloads',
-  imports: [Busy, Loading, DataTable, DownloadLimitNotice, DownloadSyncs, ErrorNotice, MalwareMark, NoValue, RouterLink, TechnicalDetails, TimeAgo],
+  imports: [Busy, Loading, DataTable, DownloadLimitNotice, DownloadSyncs, ErrorNotice, MalwareMark, NoValue, RouterLink, TechnicalDetails, TimeAgo, ValueTextView],
   templateUrl: './remote-downloads.html',
   styleUrls: ['./download-lists.scss', './remote-downloads.scss'],
 })

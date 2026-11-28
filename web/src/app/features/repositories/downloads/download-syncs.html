@@ -59,7 +59,7 @@
               </span></span
             >
             @if (failedRun(s); as f) {
-              <span class="secondary sync-failure">{{ failure(f) }}</span>
+              <span class="secondary sync-failure"><quader-value-text [text]="failure(f)" /></span>
             }
           </td>
           <td class="keep">

@@ -11,6 +11,7 @@ import { VisibilityLevel, VisibilityLevelControl, installationReasons, levelName
 import { SystemClients } from '../../core/system-clients';
 import { repositoryWarningText } from '../repositories/repository-warnings';
 import { clientsLoweredWarning, clientsSwitchedText, levelSetText, publicSentence, switchedText } from './upstream-words';
+import { valueText } from '../../shared/value-list';
 
 /**
  * A confirmation and the server's warnings as one status (R-UI-042): the toast shows one confirmation at a time, so a warning sent as a
@@ -122,7 +123,7 @@ export class UpstreamActions {
         ? {
             title: $localize`:@@clamav.on.title:Offer the ClamAV definitions to your ClamAV installations?`,
             lines: [
-              $localize`:@@clamav.on.address:They update from ${address}:address:.`,
+              valueText((a) => $localize`:@@clamav.on.address:They update from ${a}:address:.`, address),
               publicAllowed
                 ? $localize`:@@clamav.on.public:Public: anyone who reaches this address can download them, without a credential.`
                 : clientsLoweredWarning(),

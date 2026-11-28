@@ -1,6 +1,7 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { IdentityApi } from './identity-api';
 import { PermissionPolicyInput } from './authz-api';
+import { ValueText, valueText } from '../shared/value-list';
 
 /*
  * "Why can X do Y" for the policy editor's preview panel (R-UI-027). The explain operation of
@@ -25,7 +26,8 @@ export interface ExplainQuestion {
 /** One step of the answer, in evaluation order. */
 export interface ExplainStep {
   readonly outcome: 'pass' | 'fail' | 'info';
-  readonly text: string;
+  /** The step's sentence; a ValueText marks the repository it names (Q-UI-1213). */
+  readonly text: string | ValueText;
 }
 
 export interface Explanation {
@@ -66,13 +68,13 @@ export class DraftPolicyExplainer extends PolicyExplainer {
     if (!draft.covers.includes(q.repository)) {
       steps.push({
         outcome: 'fail',
-        text: $localize`:@@explain.not-covered:The draft's repository selectors do not cover ${q.repository}:repository:.`,
+        text: valueText((r) => $localize`:@@explain.not-covered:The draft's repository selectors do not cover ${r}:repository:.`, q.repository),
       });
       return deny();
     }
     steps.push({
       outcome: 'pass',
-      text: $localize`:@@explain.covered:The draft's repository selectors cover ${q.repository}:repository:.`,
+      text: valueText((r) => $localize`:@@explain.covered:The draft's repository selectors cover ${r}:repository:.`, q.repository),
     });
 
     const refs = await this.references(q.principal, steps);

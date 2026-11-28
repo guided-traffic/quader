@@ -77,9 +77,9 @@
             @if (b.failure; as f) {
               @if (bulkFailureLead(b); as lead) {
                 <span class="failure-lead">{{ lead }}</span>
-                <span class="secondary">{{ classText(f.class) }}:&ngsp;{{ sentence(f) }}</span>
+                <span class="secondary">{{ classText(f.class) }}:&ngsp;<quader-value-text [text]="sentence(f)" /></span>
               } @else {
-                <span class="secondary">{{ sentence(f) }}</span>
+                <span class="secondary"><quader-value-text [text]="sentence(f)" /></span>
               }
             } @else {
               <quader-no-value />
@@ -204,10 +204,10 @@
         @if (bulkFailureLead(b); as lead) {
           <p class="bulk-failure">
             <span class="failure-lead">{{ lead }}</span>
-            <span>{{ classText(f.class) }}:&ngsp;{{ sentence(f) }}</span>
+            <span>{{ classText(f.class) }}:&ngsp;<quader-value-text [text]="sentence(f)" /></span>
           </p>
         } @else {
-          <p class="bulk-failure muted">{{ sentence(f) }}</p>
+          <p class="bulk-failure muted"><quader-value-text [text]="sentence(f)" /></p>
         }
         <!-- The server's own sentence, English, for an administrator and a script (Q-CUR-169): folded under the screen's sentence. -->
         <quader-technical-details class="technical" [text]="f.detail" [code]="f.code" />
@@ -361,7 +361,7 @@
                   <h3 class="detail-title">
                     <ng-container i18n="@@downloads.failure.title">Failure of attempt {{ f.attempt }}</ng-container><span class="muted dot-before"><quader-time-ago [at]="f.at" absolute="title" /></span>
                   </h3>
-                  <p class="failure-detail">{{ sentence(f) }}</p>
+                  <p class="failure-detail"><quader-value-text [text]="sentence(f)" /></p>
                   <!-- The server's own sentence, English, for an administrator and a script (Q-CUR-169); the facts below carry the code. -->
                   <quader-technical-details class="technical" [text]="f.detail" />
                   <dl class="facts">

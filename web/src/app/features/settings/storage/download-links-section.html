@@ -35,7 +35,7 @@
           <div>
             @for (c of s.connections; track c.name) {
               @for (line of reasonsOf(c); track $index) {
-                <p>{{ line }}</p>
+                <p><quader-value-text [text]="line" /></p>
               }
             }
           </div>
@@ -168,7 +168,7 @@
                         <span class="material-icons inline" aria-hidden="true">lock</span>
                       } @else {
                         <span class="material-icons inline warn" aria-hidden="true">warning</span>
-                      }{{ reasonText(c, r) }}
+                      }<quader-value-text [text]="reasonText(c, r)" />
                     </p>
                   }
                   @if (shownError(addressPointer(c), addressError(c)) ?? testFieldError(c); as text) {

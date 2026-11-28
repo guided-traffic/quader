@@ -1,3 +1,5 @@
+import { ValueText, valueText } from '../../shared/value-list';
+
 /*
  * The ClamAV definitions on the package screens (R-UI-194, R-CLAMAV-003, R-CLAMAV-007, the development agent's Q-UI-904): a package is
  * one of ClamAV's databases (`main`, `daily`, `bytecode`), a version one version of its container. The screens are every format's;
@@ -175,19 +177,17 @@ export function stateRank(state: ClamavState | null | undefined): number {
   }
 }
 
-/** How a container was checked, in words (R-CLAMAV-003). */
-export function verificationText(f: Pick<ClamavFacts, 'verification' | 'source'>): string {
+/** How a container was checked, in words (R-CLAMAV-003); the repository is a marked value (Q-UI-1213). */
+export function verificationText(f: Pick<ClamavFacts, 'verification' | 'source'>): ValueText {
   switch (f.verification) {
     case 'signature_verified':
-      return $localize`:@@clamav.verification.signature:ClamAV's signature verified`;
-    case 'not_verified_repository': {
-      const source = f.source || '–';
-      return $localize`:@@clamav.verification.repository:Not verified: from the repository ${source}:repository:`;
-    }
+      return valueText(() => $localize`:@@clamav.verification.signature:ClamAV's signature verified`);
+    case 'not_verified_repository':
+      return valueText((source) => $localize`:@@clamav.verification.repository:Not verified: from the repository ${source}:repository:`, f.source || '–');
     case 'unsigned':
-      return $localize`:@@clamav.verification.unsigned:Unsigned container`;
+      return valueText(() => $localize`:@@clamav.verification.unsigned:Unsigned container`);
     default:
-      return $localize`:@@clamav.verification.unknown:Not recorded`;
+      return valueText(() => $localize`:@@clamav.verification.unknown:Not recorded`);
   }
 }
 

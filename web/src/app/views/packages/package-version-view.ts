@@ -2,6 +2,7 @@ import { DownloadLink } from '../../shared/download-link';
 import { NamespaceOf } from './namespace-of';
 import { DecimalPipe, NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
+import { ValueTextView } from '../../shared/value-list';
 import { Component, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { PackageDeprecation, PackageDocTree, PackageSummary, PackageVersion, PackageVersionDocs } from '../../api/packages-api';
@@ -156,6 +157,7 @@ interface TabEntry {
   selector: 'quader-package-version-view',
   imports: [
     Loading,
+    ValueTextView,
     NamespaceOf,
     TimeAgo,
     DecimalPipe,
@@ -763,7 +765,7 @@ export class PackageVersionView {
   protected readonly stateText = stateText;
   protected readonly verification = computed(() => {
     const c = this.clamav();
-    return c ? verificationText(c) : '';
+    return c ? verificationText(c) : null;
   });
   protected readonly membersColumns: readonly TableColumn[] = [
     { id: 'name', label: $localize`:@@clamav.member.name:Name` },
