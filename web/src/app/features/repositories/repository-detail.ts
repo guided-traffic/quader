@@ -323,6 +323,19 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const repo = this.stored();
     return repo?.format === 'deb' && repo.class !== 'remote';
   });
+  /**
+   * Whether the caller holds `manage` on the repository, which the server asks of a key change and an index rebuild (R-DEB-018,
+   * deb-signing.md): a permission policy can grant it to someone who may not edit the repository's settings. Asked only for a Debian
+   * repository whose panels are shown.
+   */
+  private readonly manageRight = resource({
+    params: () => (this.debSection() ? this.ref() : undefined),
+    loader: async ({ params }) => (await this.session.check([{ repository: params, action: 'manage' }]))[0] || this.session.hasRole('admin'),
+  });
+  /** The key and index panels offer their changes to whoever may save the settings or holds `manage`, while it is not being deleted. */
+  protected readonly canManageDeb = computed(
+    () => (this.canWrite() || valueOf(this.manageRight) === true) && this.stored()?.lifecycle !== 'deleting',
+  );
   /** The import tasks: a local or virtual Ansible Galaxy repository (R-ANS-009, R-ANS-026). */
   protected readonly ansibleImportsSection = computed(() => {
     const repo = this.stored();

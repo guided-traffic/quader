@@ -437,7 +437,7 @@
             (expandedChange)="open('deb-keys', $event)"
           >
             @if (isOpened('deb-keys')) {
-              <quader-deb-signing-keys [key]="ref()" [canManage]="canChange()" />
+              <quader-deb-signing-keys [key]="ref()" [canManage]="canManageDeb()" />
             }
           </quader-disclosure>
           <quader-disclosure
@@ -448,7 +448,7 @@
             (expandedChange)="open('deb-index', $event)"
           >
             @if (isOpened('deb-index')) {
-              <quader-deb-index-state [key]="ref()" [canManage]="canChange()" />
+              <quader-deb-index-state [key]="ref()" [canManage]="canManageDeb()" />
             }
           </quader-disclosure>
         }

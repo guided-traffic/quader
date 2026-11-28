@@ -12,6 +12,8 @@ import {
 import { AnsibleApi } from '../../api/ansible-api';
 import { FakeAnsibleApi } from '../../api/testing/fakes-ansible';
 import { DebApi } from '../../api/deb-api';
+import { SessionApi } from '../../api/session-api';
+import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeDebApi } from '../../api/testing/fakes-deb';
 import { ProjectsApi } from '../../api/projects-api';
 import { FakeProjectsApi, sampleProject } from '../../api/testing/fakes-projects';
@@ -303,11 +305,14 @@ describe('Repository edit form', () => {
         ...(deb ? { deb: deb as never } : {}),
       });
     };
-    const openDeb = (cls: 'local' | 'remote' | 'virtual', deb?: Record<string, unknown>, capabilities?: string[]) =>
+    const openDeb = (cls: 'local' | 'remote' | 'virtual', deb?: Record<string, unknown>, capabilities?: string[], manage = true) =>
       renderScreen(RepositoryDetail, {
         inputs: { project: 'web', key: `deb-${cls}` },
         ...(capabilities ? { capabilities } : {}),
-        setup: (get) => withDeb(cls, deb)(get(RepositoriesApi) as FakeRepositoriesApi),
+        setup: (get) => {
+          withDeb(cls, deb)(get(RepositoriesApi) as FakeRepositoriesApi);
+          if (!manage) (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage';
+        },
       });
     const tabNames = (r: Awaited<ReturnType<typeof openDeb>>) =>
       sectionHeadings(r.root);
@@ -326,16 +331,22 @@ describe('Repository edit form', () => {
       await expectAccessible(r.root);
     });
 
-    it('R-DEB-015 someone who may write repositories can promote; a reader of the configuration sees the keys without the buttons', async () => {
-      const writer = await openDeb('virtual');
+    it('R-DEB-015 someone who may write repositories or holds manage can promote; a reader of the configuration sees the keys without the buttons', async () => {
+      const writer = await openDeb('virtual', undefined, undefined, false);
       await openTab(writer, 'Signing keys');
       expect(text(writer.root)).toContain('Generate a next key');
-      const reader = await openDeb('virtual', undefined, ['repositories:read-config']);
+      const reader = await openDeb('virtual', undefined, ['repositories:read-config'], false);
       await openTab(reader, 'Signing keys');
       expect(text(reader.root)).toContain('3F2A 0000');
       expect(text(reader.root)).not.toContain('Generate a next key');
       await openTab(reader, 'Index');
       expect(text(reader.root)).not.toContain('Rebuild all indexes');
+      // A permission policy grants manage on the repository to someone who may not edit its settings (deb-signing.md).
+      const manager = await openDeb('virtual', undefined, ['repositories:read-config']);
+      await openTab(manager, 'Signing keys');
+      expect(text(manager.root)).toContain('Generate a next key');
+      await openTab(manager, 'Index');
+      expect(text(manager.root)).toContain('Rebuild all indexes');
     });
 
     it('R-DEB-020 a remote repository has no signing keys and no index state of its own and shows the fingerprints of its upstream keys read-only', async () => {

@@ -130,10 +130,11 @@ real for an operator whose browser or machine is not trusted with the signing id
 request from `curl` with the key read from a file, which keeps it out of a browser; the import is for an archive whose clients already
 trust a key, so it is rare.
 
-### H-766 · The screen offers key changes to the principals who may edit the repository, not to everyone who holds `manage`
+### H-766 · A holder of `manage` who may not read the repository's configuration has no key or index panel
 
-The API enforces `manage` on the repository for every key change and for the rebuild. The screen decides what to offer by the rule of
-"Save changes": the capability `repositories:write-config` or Owner of the project. A principal who holds `manage` on this repository
-through a permission policy and is neither sees the key list and the index state read-only in the UI, and has to use the API for a
-promotion. Not a bypass (the server decides, a button shown to someone without `manage` answers 403); a gap in what the screen offers.
-Live for every project whose policies grant `manage` below the Owner role.
+The API enforces `manage` on the repository for every key change and for the rebuild, and the key and index panels offer them to whoever
+may save the settings or holds `manage` (a permission check of the page). The panels stand on the settings page, which only a holder of
+`repositories:read-config` or an Owner of the project sees; a principal whose policy grants `manage` alone sees the consumer view and
+has to use the API for a promotion or a rebuild. Not a bypass; a gap in what the screen offers. Live for projects whose policies grant
+`manage` to principals without `repositories:read-config`.
+

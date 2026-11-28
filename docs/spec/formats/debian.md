@@ -3686,8 +3686,9 @@ Debian screens (T-17 WP11).
 | (c) A screen of its own below the repository | A route per panel | Deep links | A second place to find a repository's configuration; the tabs of the form already carry links |
 
 **Choice:** (a). The key changes are offered to the principals who may edit the repository (`repositories:write-config` or Owner of the
-project, the rule of "Save changes"); the server enforces `manage` on every call and answers 403 otherwise, so the UI only decides what to
-offer ([H-766](../../security/deb-signing.md#h-766--the-screen-offers-key-changes-to-the-principals-who-may-edit-the-repository-not-to-everyone-who-holds-manage)).
+project, the rule of "Save changes") and to those who hold `manage` on it (a permission check of the page); the server enforces `manage`
+on every call and answers 403 otherwise, so the UI only decides what to
+offer ([H-766](../../security/deb-signing.md#h-766--a-holder-of-manage-who-may-not-read-the-repositorys-configuration-has-no-key-or-index-panel)).
 The promotion, the removal of the next key and the confirmation of a retirement ask first and say what they erase (the private key) and
 what a client that never replaced its key file then sees; generating a next key and reinstating a withheld key ask nothing, because
 neither erases anything. The list is read again after every call, also after a refusal: the server's state is what the page shows. An
