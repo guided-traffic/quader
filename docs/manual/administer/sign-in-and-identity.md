@@ -114,7 +114,7 @@ When the mapped username of a known identity changes and `sync_username` is true
 - `require_verified_email: true` refuses identities whose email is not verified.
 - `login_requires_groups` admits only identities whose groups claim contains one of the listed values, compared exactly.
 - For a public issuer, Quader refuses to start if `jit` is true and `login_requires_groups` is empty, because every account of that issuer would become a user. A `match_regex` rule must then start with a literal namespace ending in `/`, such as `acme/`, because anyone can create groups there.
-- A disabled user cannot sign in.
+- A disabled user cannot sign in, except one disabled for dormancy: a user who has not signed in to the UI for `auth.users.dormancy_period` (90 days) is disabled every night at 04:30 UTC, keeps the tokens, and the next sign-in enables the account again. Its tokens answer `401 principal_disabled` with that hint meanwhile.
 
 ### Group synchronization
 

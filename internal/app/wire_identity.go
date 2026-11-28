@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
@@ -99,6 +100,7 @@ func (a *App) wireIdentity(ctx context.Context, in infra) (identityArea, error) 
 		return identityArea{}, err
 	}
 	a.tokenSvc.set(tokens)
+	a.principals.set(manager)
 	return identityArea{
 		metrics: metrics, principals: principals, manager: manager, provisioner: provisioner, tokens: tokens, settings: settings,
 	}, nil
@@ -253,7 +255,7 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 	}
 	stage := auth.New(auth.Options{
 		Tokens: id.tokens, Sessions: sessions, Principals: id.principals, Limiter: lim.failures,
-		ExemptCIDRs: cfg.RateLimit.ExemptPrefixes(), ClientAddr: clientAddr, BasicEnabled: cfg.Clients.Basic.Enabled,
+		ExemptCIDRs: cfg.RateLimit.ExemptPrefixes(), ClientAddr: clientAddr, SignInURL: signInURL, BasicEnabled: cfg.Clients.Basic.Enabled,
 		APIKeyHeader: cfg.Clients.NuGetAPIKeyHeader,
 		// The token service validates and records the last use; it is checked above.
 		Uses:    id.tokens,
@@ -329,6 +331,11 @@ func (a *App) authStage() authArea {
 	return part[shellArea](a.parts).auth
 }
 
+// signInURL is the UI's URL as the request's client reaches it, which the refusal of a dormant user's token names (R-AUTH-021).
+func signInURL(r *http.Request) string {
+	return strings.TrimSuffix(httpserver.InfoFrom(r.Context()).BaseURL, "/") + "/ui/"
+}
+
 // clientAddr is the client address after the trusted-proxy rule, resolved by the
 // chain before the authentication stage (R-ARCH-005 step 5).
 func clientAddr(r *http.Request) netip.Addr { return httpserver.InfoFrom(r.Context()).Client }
@@ -375,11 +382,27 @@ func (emptyTokens) Validate(context.Context, string) (token.Info, error) {
 }
 
 // registerIdentityJobs registers the kinds and tasks of the identity area
-// (R-AUTH-043): token-cleanup and token-expiry-notice. Both are maintenance
-// queue jobs, exclusive per task; the handlers find the token service at run time,
-// because the kinds are registered before the components are wired. The schedule
-// of maintenance.tasks wins over the fallback here.
+// (R-AUTH-043): token-cleanup, token-expiry-notice and user-dormancy (R-AUTH-021).
+// All are maintenance queue jobs, exclusive per task; the handlers find the token
+// service and the identity manager at run time, because the kinds are registered
+// before the components are wired. The schedule of maintenance.tasks wins over the
+// fallback here.
 func (a *App) registerIdentityJobs(r *jobs.Registry) {
+	users := a.cfg.Auth.Users
+	dormancy := a.principals.handler("identity manager", func(ctx context.Context, m *principal.Manager, run *jobs.Run) error {
+		res, err := m.RunDormancy(ctx, users.DormancyPeriod, users.DormancyWarning)
+		if err == nil {
+			err = run.SetResult(res)
+		}
+		return err
+	})
+	r.RegisterKind(principal.TaskUserDormancy, jobs.KindSpec{Queue: "maintenance", DedupMode: jobs.Exclusive, MaxAttempts: 3, Handler: dormancy})
+	spec := jobs.TaskSpec{Schedule: principal.DefaultDormancySchedule}
+	if c, ok := a.cfg.Maintenance.Tasks[principal.TaskUserDormancy]; ok && c.Schedule != "" {
+		spec.Schedule, spec.Disabled = c.Schedule, !c.Enabled
+	}
+	r.RegisterTask(principal.TaskUserDormancy, spec)
+
 	run := func(fn func(context.Context, *token.Service) (any, error)) jobs.Handler {
 		return a.tokenSvc.handler("token service", func(ctx context.Context, svc *token.Service, run *jobs.Run) error {
 			res, err := fn(ctx, svc)

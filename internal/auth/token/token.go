@@ -3,6 +3,7 @@ package token
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -50,6 +51,8 @@ var (
 	ErrRevoked   = errors.New("token: revoked")
 	ErrExpired   = errors.New("token: expired")
 	ErrOwner     = errors.New("token: owner not active")
+	// ErrOwnerDormant is ErrOwner for a user disabled for dormancy (R-AUTH-021): one sign-in re-enables it.
+	ErrOwnerDormant = fmt.Errorf("%w: dormant", ErrOwner)
 )
 
 // Validator resolves a presented token (R-AUTH-023). The implementation checks

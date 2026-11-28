@@ -902,6 +902,7 @@ Registrations at start-up, in `internal/app/wire_*.go` and in the packages that 
 | `nuget-symbol-index` | `internal/formatdata/nuget/symbols.go` | one job per symbol package, enqueued by the symbol push in its transaction, queue `index`, exclusive per symbol package |
 | `data_migration_nuget_semver2` | `internal/app/wire_formats.go`, `internal/formatdata/nuget/semver2.go` | queued by a `worker` or `all` replica at start-up until its completion is recorded, queue `maintenance`, coalesce; recomputes `is_semver2` of the NuGet versions stored by 0.9.0 and older ([Q-NUGET-93](docs/spec/formats/nuget.md#q-nuget-93--the-versions-stored-before-the-semver-2-classification-counted-dependency-ranges-are-recomputed-once-by-a-background-job-in-go)) |
 | `token-cleanup`, `token-expiry-notice` | `internal/app/wire_identity.go`, `internal/auth/token/tasks.go` | tasks (`maintenance` queue, 3 attempts) |
+| `user-dormancy` | `internal/app/wire_identity.go`, `internal/auth/principal/dormancy.go` | task (`maintenance` queue, exclusive, 3 attempts): `30 4 * * *`; off with `auth.users.dormancy_period: 0` (R-AUTH-021) |
 | `ci-keys-refresh`, `ci-replay-cleanup`, `ci-issuance-retention` | `internal/app/wire_ci.go` | tasks (`maintenance` queue, exclusive, 3 attempts): `*/5 * * * *`, `7 * * * *`, `40 3 * * *`; `ci-keys-refresh` fetches the due issuers, the other two succeed and do nothing until their services are built ([R-CI-030](docs/spec/gitlab-ci-oidc.md)) |
 | `vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev` | `internal/app/wire_vuln_sync.go` | tasks (`maintenance` queue, exclusive, 1 attempt): `*/15 * * * *`, `17 3 * * 0`, `41 */6 * * *`; the two OSV tasks share the dedup key `vuln-sync-osv`, so one OSV sync runs at a time and a colliding slot is postponed; a failed run waits for the next slot. A manual run of an OSV task takes `{"acceptShrink": true}` ([advisory sources](docs/manual/security/vulnerability-sources.md#the-tasks)) |
 | `vuln-evaluate` | `internal/app/wire_vuln_eval.go` | queue `default`, coalesce; enqueued by a sync run that changed data; reads its work from tables, not from its arguments |
@@ -1972,6 +1973,9 @@ auth:
       sat: 20                           # default; technical tokens with a live secret per service account (R-AUTH-045)
       bst: 3                            # default; unrevoked Bastion tokens per registration, so that a renewal's overlap fits (409 token_limit_reached)
     max_technical_tokens_per_account: 100  # default; technical tokens of one service account, ended ones included (409 technical_token_limit_reached)
+  users:
+    dormancy_period: 2160h              # default; 0 switches the task user-dormancy off; disables a jit or admin user this long without a UI sign-in (R-AUTH-021)
+    dormancy_warning: 336h              # default; shorter than dormancy_period; one user.dormancy_warning this long before the deadline
   clients:
     basic:
       enabled: true                     # default; off breaks NuGet restore and _auth users

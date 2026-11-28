@@ -70,6 +70,9 @@ type Options struct {
 	// ClientAddr returns the client address after the trusted-proxy rule
 	// (httpserver.RequestInfo.Client); nil disables the throttle.
 	ClientAddr func(*http.Request) netip.Addr
+	// SignInURL returns the URL of the UI as the request's client reaches it (<base URL>/ui/), which the refusal of a dormant
+	// user's token names (R-AUTH-021); nil names none.
+	SignInURL func(*http.Request) string
 	// BasicEnabled is auth.clients.basic.enabled.
 	BasicEnabled bool
 	// APIKeyHeader is auth.clients.nuget_api_key_header: the stage examines
@@ -482,6 +485,14 @@ func (s *Stage) mapTokenErr(r *http.Request, path string, method Method, err err
 			retry = failureWindow
 		}
 		return s.fail(method, "throttled", errs.E(errs.RateLimited, errs.CodeRateLimited, "Too many rejected credentials from this address.", errs.WithRetryAfter(retry)))
+	case errors.Is(err, token.ErrOwnerDormant):
+		// The dormancy hint of R-AUTH-021: the problem detail, which npm prints from its error and message fields.
+		where := "in the web interface"
+		if s.o.SignInURL != nil {
+			where = "at " + s.o.SignInURL(r)
+		}
+		return s.fail(method, "principal_disabled", s.unauthenticated(r, path, errs.CodePrincipalDisabled,
+			"The owner of the token was disabled after a long time without signing in; one sign-in "+where+" enables the account again.", false))
 	case errors.Is(err, token.ErrOwner):
 		return s.fail(method, "principal_disabled", s.unauthenticated(r, path, errs.CodePrincipalDisabled, "The owner of the token is disabled.", false))
 	case errors.Is(err, token.ErrMalformed), errors.Is(err, token.ErrUnknown), errors.Is(err, token.ErrRevoked), errors.Is(err, token.ErrExpired):

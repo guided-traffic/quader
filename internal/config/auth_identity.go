@@ -10,6 +10,25 @@ import (
 // the client switches and the brute-force limits. The fields of Auth that use
 // these structs are declared in m1.go inside the identity markers.
 
+// AuthUsers is auth.users: the dormancy of users (R-AUTH-021, Q-AUTH-5).
+type AuthUsers struct {
+	DormancyPeriod  time.Duration `yaml:"dormancy_period" default:"2160h" doc:"The task user-dormancy disables an active user of origin jit or admin whose last interactive sign-in (or creation) is older than this, with reason dormant; its tokens stay and work again after one OIDC sign-in. 0 switches the task off (R-AUTH-021)."`
+	DormancyWarning time.Duration `yaml:"dormancy_warning" default:"336h" doc:"A user this long before the dormancy deadline gets one user.dormancy_warning event per dormancy period (R-AUTH-021)."`
+}
+
+// Validate checks auth.users: neither duration is negative, and the warning comes before the deadline.
+func (u *AuthUsers) Validate(r *Report) {
+	if u.DormancyPeriod < 0 {
+		r.Add("dormancy_period", "must not be negative; 0 switches the dormancy off")
+	}
+	if u.DormancyWarning < 0 {
+		r.Add("dormancy_warning", "must not be negative")
+	}
+	if u.DormancyPeriod > 0 && u.DormancyWarning >= u.DormancyPeriod {
+		r.Add("dormancy_warning", "must be shorter than dormancy_period")
+	}
+}
+
 // AuthTokens configures token lifetimes, limits and retention (R-AUTH-023,
 // R-AUTH-026, R-AUTH-032). The lifetimes are ceilings: the runtime settings of
 // R-AUTH-040 may lower them, never raise them.

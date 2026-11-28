@@ -529,6 +529,7 @@ UPDATE service_account SET description = sqlc.arg(description)::text WHERE princ
 -- The request path: one indexed lookup by the secret hash, joined with the owner.
 SELECT t.id::text AS id, t.type, t.scope, t.principal_id::text AS owner_id,
        p.kind AS owner_kind, p.name AS owner_name, p.status AS owner_status, coalesce(u.is_break_glass, false) AS owner_break_glass,
+       coalesce(u.disabled_reason, '')::text AS owner_disabled_reason,
        t.expires_at, coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired,
        (t.revoked_at IS NOT NULL)::boolean AS revoked, t.hint, t.ci_context,
        coalesce(t.technical_token_id::text, '')::text AS technical_token_id,
@@ -945,3 +946,46 @@ SELECT pr.key
   FROM service_account s
   JOIN project pr ON pr.id = s.project_id
  WHERE s.principal_id = sqlc.arg(id)::text::uuid;
+
+-- Dormancy (R-AUTH-021) ---------------------------------------------------------
+
+-- name: IdentityDormantUsers :many
+-- The active users of origin jit or admin, the break-glass account excluded, whose last interactive sign-in (or creation, before the
+-- first) lies before the cutoff, oldest first.
+SELECT p.id::text AS id, p.name
+  FROM principal p JOIN app_user u ON u.principal_id = p.id
+ WHERE p.kind = 'user' AND p.status = 'active' AND u.origin IN ('jit', 'admin') AND NOT u.is_break_glass
+   AND coalesce(u.last_interactive_auth_at, p.created_at) < now() - make_interval(secs => sqlc.arg(period_secs)::float8)
+ ORDER BY coalesce(u.last_interactive_auth_at, p.created_at), p.id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: IdentityUserStillDormant :one
+-- The re-check of IdentityDormantUsers for one user inside the disable's transaction, under the principal's row lock: a sign-in
+-- between the list and the disable keeps the user.
+SELECT EXISTS (
+  SELECT 1 FROM principal p JOIN app_user u ON u.principal_id = p.id
+   WHERE p.id = sqlc.arg(id)::text::uuid AND p.status = 'active' AND u.origin IN ('jit', 'admin') AND NOT u.is_break_glass
+     AND coalesce(u.last_interactive_auth_at, p.created_at) < now() - make_interval(secs => sqlc.arg(period_secs)::float8)
+) AS dormant;
+
+-- name: IdentityUsersEnteringDormancyWarning :many
+-- The users whose dormancy deadline lies ahead within the warning and who were not warned since their last interactive sign-in, with the
+-- deadline.
+SELECT p.id::text AS id, p.name,
+       (coalesce(u.last_interactive_auth_at, p.created_at) + make_interval(secs => sqlc.arg(period_secs)::float8))::timestamptz AS deadline
+  FROM principal p JOIN app_user u ON u.principal_id = p.id
+ WHERE p.kind = 'user' AND p.status = 'active' AND u.origin IN ('jit', 'admin') AND NOT u.is_break_glass
+   AND coalesce(u.last_interactive_auth_at, p.created_at) < now() - make_interval(secs => sqlc.arg(period_secs)::float8 - sqlc.arg(warning_secs)::float8)
+   AND coalesce(u.last_interactive_auth_at, p.created_at) >= now() - make_interval(secs => sqlc.arg(period_secs)::float8)
+   AND (u.dormancy_warned_at IS NULL OR u.dormancy_warned_at < coalesce(u.last_interactive_auth_at, p.created_at))
+ ORDER BY coalesce(u.last_interactive_auth_at, p.created_at), p.id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: IdentityMarkDormancyWarned :many
+-- The conditional mark of R-AUTH-021: it changes the row only when the user was not warned since the last interactive sign-in, so a
+-- repeated or resumed run warns once.
+UPDATE app_user u SET dormancy_warned_at = now()
+  FROM principal p
+ WHERE u.principal_id = sqlc.arg(id)::text::uuid AND p.id = u.principal_id
+   AND (u.dormancy_warned_at IS NULL OR u.dormancy_warned_at < coalesce(u.last_interactive_auth_at, p.created_at))
+RETURNING u.principal_id::text AS id;

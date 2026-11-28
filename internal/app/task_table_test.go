@@ -164,7 +164,7 @@ func TestR_OPS_019_AKeyOfNoTaskStopsTheStart(t *testing.T) {
 	if _, err := (&App{cfg: &ahead, sub: sub}).jobRegistry(); err != nil {
 		t.Fatalf("the curation's tasks ahead of their registration: %v", err)
 	}
-	for _, name := range []string{"gc_full", "remote-cache-cleanup", "user-dormancy"} {
+	for _, name := range []string{"gc_full", "remote-cache-cleanup", "webhook-retention"} {
 		bad := *cfg
 		bad.Maintenance.Tasks = map[string]config.MaintenanceTask{"gc": {Enabled: true, Schedule: "*/30 * * * *"}, name: {Enabled: false}}
 		_, err := (&App{cfg: &bad, sub: sub}).jobRegistry()

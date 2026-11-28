@@ -551,6 +551,49 @@ func (q *Queries) IdentityDeleteTechnicalToken(ctx context.Context, id string) (
 	return result.RowsAffected(), nil
 }
 
+const identityDormantUsers = `-- name: IdentityDormantUsers :many
+
+SELECT p.id::text AS id, p.name
+  FROM principal p JOIN app_user u ON u.principal_id = p.id
+ WHERE p.kind = 'user' AND p.status = 'active' AND u.origin IN ('jit', 'admin') AND NOT u.is_break_glass
+   AND coalesce(u.last_interactive_auth_at, p.created_at) < now() - make_interval(secs => $1::float8)
+ ORDER BY coalesce(u.last_interactive_auth_at, p.created_at), p.id
+ LIMIT $2::int
+`
+
+type IdentityDormantUsersParams struct {
+	PeriodSecs float64
+	MaxRows    int32
+}
+
+type IdentityDormantUsersRow struct {
+	ID   string
+	Name string
+}
+
+// Dormancy (R-AUTH-021) ---------------------------------------------------------
+// The active users of origin jit or admin, the break-glass account excluded, whose last interactive sign-in (or creation, before the
+// first) lies before the cutoff, oldest first.
+func (q *Queries) IdentityDormantUsers(ctx context.Context, arg IdentityDormantUsersParams) ([]IdentityDormantUsersRow, error) {
+	rows, err := q.db.Query(ctx, identityDormantUsers, arg.PeriodSecs, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityDormantUsersRow{}
+	for rows.Next() {
+		var i IdentityDormantUsersRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityEndSessions = `-- name: IdentityEndSessions :many
 UPDATE ui_session SET ended_at = now(), end_reason = $1::text, withdrawn_at = now()
  WHERE principal_id = $2::text::uuid AND ended_at IS NULL
@@ -2378,6 +2421,36 @@ func (q *Queries) IdentityLowerSATMax(ctx context.Context, secs float64) ([]int6
 	return items, nil
 }
 
+const identityMarkDormancyWarned = `-- name: IdentityMarkDormancyWarned :many
+UPDATE app_user u SET dormancy_warned_at = now()
+  FROM principal p
+ WHERE u.principal_id = $1::text::uuid AND p.id = u.principal_id
+   AND (u.dormancy_warned_at IS NULL OR u.dormancy_warned_at < coalesce(u.last_interactive_auth_at, p.created_at))
+RETURNING u.principal_id::text AS id
+`
+
+// The conditional mark of R-AUTH-021: it changes the row only when the user was not warned since the last interactive sign-in, so a
+// repeated or resumed run warns once.
+func (q *Queries) IdentityMarkDormancyWarned(ctx context.Context, id string) ([]string, error) {
+	rows, err := q.db.Query(ctx, identityMarkDormancyWarned, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityMarkExpiryNotified = `-- name: IdentityMarkExpiryNotified :many
 UPDATE api_token SET expiry_notified_at = now() WHERE id = $1::text::uuid AND expiry_notified_at IS NULL
 RETURNING id::text AS id
@@ -3273,6 +3346,7 @@ const identityTokenBySecret = `-- name: IdentityTokenBySecret :many
 
 SELECT t.id::text AS id, t.type, t.scope, t.principal_id::text AS owner_id,
        p.kind AS owner_kind, p.name AS owner_name, p.status AS owner_status, coalesce(u.is_break_glass, false) AS owner_break_glass,
+       coalesce(u.disabled_reason, '')::text AS owner_disabled_reason,
        t.expires_at, coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired,
        (t.revoked_at IS NOT NULL)::boolean AS revoked, t.hint, t.ci_context,
        coalesce(t.technical_token_id::text, '')::text AS technical_token_id,
@@ -3282,21 +3356,22 @@ SELECT t.id::text AS id, t.type, t.scope, t.principal_id::text AS owner_id,
 `
 
 type IdentityTokenBySecretRow struct {
-	ID               string
-	Type             string
-	Scope            json.RawMessage
-	OwnerID          string
-	OwnerKind        string
-	OwnerName        string
-	OwnerStatus      string
-	OwnerBreakGlass  bool
-	ExpiresAt        pgtype.Timestamptz
-	Expired          bool
-	Revoked          bool
-	Hint             string
-	CiContext        json.RawMessage
-	TechnicalTokenID string
-	RejectionDue     bool
+	ID                  string
+	Type                string
+	Scope               json.RawMessage
+	OwnerID             string
+	OwnerKind           string
+	OwnerName           string
+	OwnerStatus         string
+	OwnerBreakGlass     bool
+	OwnerDisabledReason string
+	ExpiresAt           pgtype.Timestamptz
+	Expired             bool
+	Revoked             bool
+	Hint                string
+	CiContext           json.RawMessage
+	TechnicalTokenID    string
+	RejectionDue        bool
 }
 
 // Tokens ---------------------------------------------------------------------
@@ -3319,6 +3394,7 @@ func (q *Queries) IdentityTokenBySecret(ctx context.Context, secretSha256 []byte
 			&i.OwnerName,
 			&i.OwnerStatus,
 			&i.OwnerBreakGlass,
+			&i.OwnerDisabledReason,
 			&i.ExpiresAt,
 			&i.Expired,
 			&i.Revoked,
@@ -3913,6 +3989,74 @@ func (q *Queries) IdentityUserMemberships(ctx context.Context, memberID string) 
 	for rows.Next() {
 		var i IdentityUserMembershipsRow
 		if err := rows.Scan(&i.GroupName, &i.Source); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const identityUserStillDormant = `-- name: IdentityUserStillDormant :one
+SELECT EXISTS (
+  SELECT 1 FROM principal p JOIN app_user u ON u.principal_id = p.id
+   WHERE p.id = $1::text::uuid AND p.status = 'active' AND u.origin IN ('jit', 'admin') AND NOT u.is_break_glass
+     AND coalesce(u.last_interactive_auth_at, p.created_at) < now() - make_interval(secs => $2::float8)
+) AS dormant
+`
+
+type IdentityUserStillDormantParams struct {
+	ID         string
+	PeriodSecs float64
+}
+
+// The re-check of IdentityDormantUsers for one user inside the disable's transaction, under the principal's row lock: a sign-in
+// between the list and the disable keeps the user.
+func (q *Queries) IdentityUserStillDormant(ctx context.Context, arg IdentityUserStillDormantParams) (bool, error) {
+	row := q.db.QueryRow(ctx, identityUserStillDormant, arg.ID, arg.PeriodSecs)
+	var dormant bool
+	err := row.Scan(&dormant)
+	return dormant, err
+}
+
+const identityUsersEnteringDormancyWarning = `-- name: IdentityUsersEnteringDormancyWarning :many
+SELECT p.id::text AS id, p.name,
+       (coalesce(u.last_interactive_auth_at, p.created_at) + make_interval(secs => $1::float8))::timestamptz AS deadline
+  FROM principal p JOIN app_user u ON u.principal_id = p.id
+ WHERE p.kind = 'user' AND p.status = 'active' AND u.origin IN ('jit', 'admin') AND NOT u.is_break_glass
+   AND coalesce(u.last_interactive_auth_at, p.created_at) < now() - make_interval(secs => $1::float8 - $2::float8)
+   AND coalesce(u.last_interactive_auth_at, p.created_at) >= now() - make_interval(secs => $1::float8)
+   AND (u.dormancy_warned_at IS NULL OR u.dormancy_warned_at < coalesce(u.last_interactive_auth_at, p.created_at))
+ ORDER BY coalesce(u.last_interactive_auth_at, p.created_at), p.id
+ LIMIT $3::int
+`
+
+type IdentityUsersEnteringDormancyWarningParams struct {
+	PeriodSecs  float64
+	WarningSecs float64
+	MaxRows     int32
+}
+
+type IdentityUsersEnteringDormancyWarningRow struct {
+	ID       string
+	Name     string
+	Deadline pgtype.Timestamptz
+}
+
+// The users whose dormancy deadline lies ahead within the warning and who were not warned since their last interactive sign-in, with the
+// deadline.
+func (q *Queries) IdentityUsersEnteringDormancyWarning(ctx context.Context, arg IdentityUsersEnteringDormancyWarningParams) ([]IdentityUsersEnteringDormancyWarningRow, error) {
+	rows, err := q.db.Query(ctx, identityUsersEnteringDormancyWarning, arg.PeriodSecs, arg.WarningSecs, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityUsersEnteringDormancyWarningRow{}
+	for rows.Next() {
+		var i IdentityUsersEnteringDormancyWarningRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Deadline); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

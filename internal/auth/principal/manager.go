@@ -192,6 +192,14 @@ func details(v any) json.RawMessage {
 	return b
 }
 
+// disableSource is the source of a disable: the dormancy task's, or the caller's.
+func disableSource(c Caller, o DisableOptions) string {
+	if o.Reason == "dormant" {
+		return "dormancy"
+	}
+	return sourceOf(c)
+}
+
 func sourceOf(c Caller) string {
 	if c.Actor.Kind == "admin-cli" {
 		return "admin-cli"
@@ -691,7 +699,13 @@ type DisableOptions struct {
 	// RevokeTokens revokes the principal's tokens with reason principal_disabled
 	// (R-AUTH-016 default true for the API; the caller decides).
 	RevokeTokens bool
+	// DormantFor, when set, is the dormancy period the user must still exceed inside the transaction (R-AUTH-021): a user who
+	// signed in since the task listed it is left as it is and the call answers ErrNotDormant.
+	DormantFor time.Duration
 }
+
+// ErrNotDormant is the answer of DisableUser with DormantFor for a user that is no longer dormant.
+var ErrNotDormant = errors.New("principal: the user is no longer dormant")
 
 // DisableUser disables a user: it ends the sessions, makes every token of the
 // user fail with principal_disabled and, with RevokeTokens, revokes them
@@ -719,6 +733,15 @@ func (m *Manager) DisableUser(ctx context.Context, c Caller, name string, o Disa
 		var last LastAdminGuard
 		if err := last.Arm(ctx, qs, id); err != nil {
 			return err
+		}
+		if o.DormantFor > 0 {
+			dormant, err := qs.IdentityUserStillDormant(ctx, q.IdentityUserStillDormantParams{ID: id, PeriodSecs: o.DormantFor.Seconds()})
+			if err != nil {
+				return err
+			}
+			if !dormant {
+				return ErrNotDormant
+			}
 		}
 		if _, err := qs.IdentitySetPrincipalStatus(ctx, q.IdentitySetPrincipalStatusParams{ID: id, Status: string(StatusDisabled)}); err != nil {
 			return err
@@ -755,10 +778,13 @@ func (m *Manager) DisableUser(ctx context.Context, c Caller, name string, o Disa
 		return m.record(ctx, tx, audit.Event{
 			Type: audit.EventUserDisabled, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
 			Subject: audit.Subject{Kind: "user", ID: id, Name: name}, Reason: o.Reason,
-			Details: details(map[string]any{"source": sourceOf(c), "reason": o.Reason, "note": o.Note, "tokensRevoked": revoked, "sessionsEnded": len(ended)}),
+			Details: details(map[string]any{"source": disableSource(c, o), "reason": o.Reason, "note": o.Note, "tokensRevoked": revoked, "sessionsEnded": len(ended)}),
 			Journal: details(map[string]string{"principalId": id, "username": name, "disabledReason": o.Reason}),
 		})
 	})
+	if errors.Is(err, ErrNotDormant) {
+		return err
+	}
 	return DBErr("principal.DisableUser", err)
 }
 

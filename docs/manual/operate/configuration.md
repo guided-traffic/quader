@@ -205,6 +205,8 @@ Every further key of a connection (the file variants of bucket, region and endpo
 | `auth.tokens.retention_after_end` | `2160h` | How long an expired or revoked token's record is kept |
 | `auth.tokens.last_used_granularity` | `5m` | A token's last-used time is written at most once per this period (1 second to 24 hours); a longer period means fewer database writes and a less exact time |
 | `auth.tokens.max_active_per_principal.pat`, `.sat` | `50`, `20` | Active tokens per user and per service account |
+| `auth.users.dormancy_period` | `2160h` (90 days) | A user who has not signed in to the UI for this long is disabled; the tokens stay and work again after one sign-in. `0` switches it off |
+| `auth.users.dormancy_warning` | `336h` (14 days) | How long before that the user gets one dormancy warning event |
 
 </details>
 

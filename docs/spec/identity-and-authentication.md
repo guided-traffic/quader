@@ -1959,14 +1959,18 @@ Configuration:
 ```yaml
 auth:
   users:
-    dormancy_period: 2160h   # default (proposed): 90 days; 0 disables (Q-AUTH-5)
-    dormancy_warning: 336h   # default (proposed): 14 days
+    dormancy_period: 2160h   # default: 90 days; 0 disables (Q-AUTH-5)
+    dormancy_warning: 336h   # default: 14 days; shorter than dormancy_period
 ```
 
 Acceptance criteria:
 
 - Set `last_interactive_auth_at` 91 days back and run the job. The user's PAT gets 401
   `principal_disabled`. One OIDC login later the same PAT works again.
+
+Built in [dormancy.go](../../internal/auth/principal/dormancy.go) (`RunDormancy`, schedule `30 4 * * *`); the disable re-checks the
+dormancy in its transaction, so a sign-in after the list keeps the user, and the last active administrator stays active (R-AUTHZ-022).
+The warning goes only to users whose deadline lies ahead. Test: `TestR_AUTH_021_DormantUsersAreDisabledAndOneSignInEnablesThem`.
 
 ## Tokens
 
@@ -6787,9 +6791,8 @@ Without SCIM (R-AUTH-039), disabling or removing a person at the IdP does not re
 - group memberships keep their last synced state;
 - PATs keep working.
 
-The PATs keep working until one of three things happens: an administrator disables the user,
-dormancy (R-AUTH-021, P1) triggers after 90 days, or the token expires. Until P1, only the first
-and the last apply. Back-channel logout is deferred. Installations that need offboarding within
+The PATs keep working until an administrator disables the user, dormancy (R-AUTH-021) disables it after 90 days
+without a UI sign-in, or the token expires. Back-channel logout is deferred. Installations that need offboarding within
 hours must use SCIM or disable users in Quader as part of their leaver process.
 
 ### H-17 · Break-glass account is single-factor

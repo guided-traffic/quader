@@ -20,6 +20,7 @@ import (
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/backup/tables"
@@ -183,6 +184,8 @@ type App struct {
 	repoSvc      late[*repository.Service]
 	itemStore    late[*items.Store]
 	tokenSvc     late[*token.Service]
+	// principals is the identity manager, the task user-dormancy's (R-AUTH-021).
+	principals late[*principal.Manager]
 	folder       late[*invalidation.Folder]
 	reseal       late[resealDeps]
 	// catalogue is the builder of the Bastions' public catalogues, the job bastion-catalogue's (wire_bastion_catalogue.go).

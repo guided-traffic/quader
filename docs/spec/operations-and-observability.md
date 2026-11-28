@@ -4,7 +4,7 @@ Status: built, except R-OPS-022 (metadata reindex: the endpoint of [repositories
 rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), the member `quota` of R-OPS-023,
 R-OPS-026 (lock diagnostics), R-OPS-027 (support bundle), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail),
 R-OPS-034 (the table of content types; the headers of a raw download are built), R-OPS-035 to R-OPS-044 (the event outbox and
-webhooks) and R-OPS-047 (installation-wide cache flush), all P1. Of the maintenance tasks of R-OPS-019, `user-dormancy`,
+webhooks) and R-OPS-047 (installation-wide cache flush), all P1. Of the maintenance tasks of R-OPS-019,
 `remote-cache-cleanup`, `webhook-retention` and `support-bundle-expiry` are not built.
 
 This page specifies how Quader is run, watched and automated from outside. It covers:
@@ -3050,7 +3050,7 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `remote-cache-cleanup` | [storage.md](storage.md) R-STOR-045; the per-repository expiry setting belongs to [repositories-and-proxy.md](repositories-and-proxy.md) (RET-036, RMT-021); specified, not built | `0 3 * * *` (proposed, storage.md) |
 | `token-cleanup`, `session-cleanup` | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-043 (R-AUTH-023; R-AUTH-005, R-AUTH-010, R-AUTH-034) | `40 3 * * *` and `*/10 * * * *` (identity-and-authentication.md) |
 | `token-expiry-notice` | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-043, R-AUTH-032: writes `token.expiring` for tokens entering the notice period | `0 6 * * *` (identity-and-authentication.md) |
-| `user-dormancy` (P1) | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-043, R-AUTH-021: disables dormant users and emits the dormancy warnings; specified, not built | `30 4 * * *` (proposed, identity-and-authentication.md) |
+| `user-dormancy` | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-043, R-AUTH-021: disables dormant users and emits the dormancy warnings | `30 4 * * *` (identity-and-authentication.md) |
 | `idempotency-cleanup` | [api-and-ui.md](api-and-ui.md) R-API-014: deletes the expired rows of `api_idempotency_keys` | `13 * * * *` |
 | `ci-keys-refresh` | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-030, R-CI-003 | `*/5 * * * *` (gitlab-ci-oidc.md) |
 | `ci-replay-cleanup` | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-030, R-CI-018 | `7 * * * *` (gitlab-ci-oidc.md) |
@@ -3135,6 +3135,7 @@ maintenance:
     session-cleanup: {enabled: true, schedule: "*/10 * * * *"}         # default (proposed); owned by identity-and-authentication.md R-AUTH-043
     token-cleanup: {enabled: true, schedule: "40 3 * * *"}             # default (proposed); owned by identity-and-authentication.md R-AUTH-043
     token-expiry-notice: {enabled: true, schedule: "0 6 * * *"}        # default (proposed); owned by identity-and-authentication.md R-AUTH-043
+    user-dormancy: {enabled: true, schedule: "30 4 * * *"}             # default; owned by identity-and-authentication.md R-AUTH-021
     idempotency-cleanup: {enabled: true, schedule: "13 * * * *"}      # default (proposed); owned by api-and-ui.md R-API-014
     ci-keys-refresh: {enabled: true, schedule: "*/5 * * * *"}          # default (proposed); owned by gitlab-ci-oidc.md R-CI-030
     ci-replay-cleanup: {enabled: true, schedule: "7 * * * *"}          # default (proposed); owned by gitlab-ci-oidc.md R-CI-030
@@ -3144,7 +3145,7 @@ maintenance:
     vuln-sync-kev: {enabled: true, schedule: "41 */6 * * *"}           # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     vuln-findings-retention: {enabled: true, schedule: "50 3 * * *"}   # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     # secrets-reencrypt is manual-only: no entry; one here stops startup
-    # remote-cache-cleanup, webhook-retention, support-bundle-expiry and user-dormancy are specified, not built: until a replica
+    # remote-cache-cleanup, webhook-retention and support-bundle-expiry are specified, not built: until a replica
     # registers them, a key here stops startup as any name of no task does (Q-OPS-418)
 ```
 

@@ -190,6 +190,8 @@ func (s *Service) load(ctx context.Context, hash [32]byte, typ Type) (cachedToke
 			return &rejection{err: ErrRevoked, id: r.ID, hint: r.Hint, owner: ref, due: r.RejectionDue}
 		case r.Expired:
 			return &rejection{err: ErrExpired, id: r.ID, hint: r.Hint, owner: ref, due: r.RejectionDue}
+		case owner.Status != principal.StatusActive && r.OwnerDisabledReason == "dormant":
+			return ErrOwnerDormant
 		case owner.Status != principal.StatusActive:
 			return ErrOwner
 		}
