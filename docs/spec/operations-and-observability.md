@@ -2826,6 +2826,7 @@ event and one line per file, per version and per decision.
   | npm, a publish | `artifact.deployed` 1 (the tarball), `npm.publish` 1, `authz.write.allowed` 2 | Published (2), Writes allowed (2) |
   | npm, the delete of a package of three versions from its screen (the items API on the package's folder) | `artifact.deleted` 3, `npm.unpublish` 3, `authz.write.allowed` 1 | Deleted (6, "3 versions") |
   | NuGet, a push | `artifact.deployed` 2 (the `.nupkg`, the `.nuspec`), `package.published` 1, `authz.write.allowed` 2 | Pushed (3), Writes allowed (2) |
+  | NuGet, its symbols pushed after it | `artifact.deployed` 1 (the `.snupkg` at its version's path, the same unit) | joins the push's row (`TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing`) |
   | NuGet, a delete (`deleteMode: delete`) | `artifact.deleted` 2, `package.deleted` 1, `authz.write.allowed` 3 | Deleted (3) |
   | Debian, an upload of a package file | `artifact.deployed` 1, `package.published` 1, `authz.write.allowed` 1 | Published (2), Writes allowed (1) |
   | Debian, the delete of the file | `artifact.deleted` 1, `deb.package.deleted` 1, `authz.write.allowed` 1 | Deleted (2) |
@@ -8262,9 +8263,3 @@ event with an actor's name (every event but an anonymous one) adds an entry of t
 [developer/audit.md](../developer/audit.md#the-rows-of-the-screen). What would close it: resolving a name to its principal's ID at the
 read and filtering the ID alone, which would miss the events written under a name a user had before a rename.
 
-### H-2345 · A NuGet symbols package's push is a row of its own beside its package's
-
-Component: the unit of a push (R-OPS-056). Subject: whoever reads the audit log. Live for every `dotnet nuget push` of a package with
-its `.snupkg`: the symbols file is stored under the symbols endpoint, whose path the format classifies by no package (a routing name), so
-its `artifact.deployed` names no unit and is a row of its own beside the package's push. What would close it: the format naming the
-package and the version of a symbols file in its classification, which the symbols path carries only as the file's name.

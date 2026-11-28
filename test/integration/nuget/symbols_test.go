@@ -108,6 +108,12 @@ func TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing(t *testing.T)
 	if got := e.events("package.published", "nuget-local", "acme.widgets/1.2.3"); got != 1 {
 		t.Errorf("%d package.published events: the symbol push is no publication", got)
 	}
+	// R-OPS-056: the symbol file names the unit of its package's push, so the audit log shows the package and its symbols as one row.
+	if got := e.st.Text(`SELECT string_agg(DISTINCT COALESCE(details->>'unit', '<none>'), ',') || '|' ||
+		count(DISTINCT audit_row_key(action, repository, details->>'unit', actor_type, actor_id, actor_name, token_id, source_ip))
+		FROM audit_event WHERE repository = 'it/nuget-local' AND action IN ('artifact.deployed', 'package.published')`); got != "acme.widgets@1.2.3|1" {
+		t.Errorf("units|rows of the package's and the symbols' push = %q, want one unit and one row", got)
+	}
 }
 
 // TestR_NUGET_020_TheSymbolPushIsListedInTheServiceIndex: the resource is listed on a local
