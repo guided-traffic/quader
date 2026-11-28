@@ -259,8 +259,14 @@ stay runnable, simple by default with details on demand ([CLAUDE.md](../../CLAUD
 The owner, after looking at the page of low-hanging fruits (https://claude.ai/artifact/GeactCoeY53ddGRyePekz8, his choice read back at
 17:50: everything kept, no note): "Erstelle alle 10 Arbeitspakete und schreib sie als nächste Todos in die promt.md. Vermerke dir auch,
 dass wir nach Fertigstellung der 10 Pakete uns um die Designentscheidung-Tickets kümmern … Beginne noch nicht mit der Umsetzung. Arbeite
-erstmal nur aus." **Not started; each waits for the owner's go.** The page said "ten packages" and holds nine (eight of code and the gap
-texts); the tenth is the Bastion's own Valkey (P1 to P6), to which he had said yes at the same time.
+erstmal nur aus." The page said "ten packages" and holds nine (eight of code and the gap texts); the tenth is the Bastion's own Valkey
+(P1 to P6), to which he had said yes at the same time.
+
+**The owner's go, 2026-11-28 about 20:20:** "Du darfst jetzt loslegen. Freigabe alles was besprochen war umzusetzen, alles mit Subagents in
+sinnvoller Reihenfolge." It covers the ten and the documentation's refactor below. **Started at 20:23 on `9aa759d24`:** Bastion Valkey P1,
+Docs D1, LHF-5, LHF-7 (four builders). **Queue, taken in this order as a slot frees:** the Valkey chain first (P2 after P1; P3 and P4
+after P2; then P5, P6), LHF-3, LHF-9, D2, D3, D4 (after D1), LHF-1 (after P2), LHF-6 (after LHF-5), LHF-8 (after LHF-7), LHF-4 (after
+LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
