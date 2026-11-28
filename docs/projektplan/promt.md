@@ -296,7 +296,7 @@ own (a separate container role, or at least a separate tab) with their own navig
 793 lines and 10,611 words as the planner last counted). Measured: the manual holds 190,586 words (15.9 hours of reading), its longest page
 `admin/bastion` 16,365; sentences average 24 words against 11.6 to 18.4 on the reference, which holds one screenshot on five pages.
 
-- **Where (Q-UI-1669, decided by the development agent, shown to the owner at 18:25):** one static site, rendered by the binary from the
+- **Where (Q-UI-1669, decided by the owner at 18:27: "Okay, dann machen wir Option C"):** one static site, rendered by the binary from the
   embedded pages and served by the `api` role under `/docs/`, opened in a browser tab of its own with its own navigation; the release
   writes the same pages to the repository's GitHub Pages. No container role of its own: it would add pods, a PDB, a policy rule, a route
   and a certificate to every installation for text that changes only with a release; `--role docs` stays a small later package should the
