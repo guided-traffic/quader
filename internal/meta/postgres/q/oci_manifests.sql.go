@@ -268,6 +268,63 @@ func (q *Queries) OCIExistingItems(ctx context.Context, arg OCIExistingItemsPara
 	return items, nil
 }
 
+const oCIFindVersions = `-- name: OCIFindVersions :many
+SELECT t.id::bigint AS version_id
+  FROM (SELECT pv.id, pv.package_id, i.blob_sha256 AS manifest_sha256
+          FROM package_versions pv JOIN items i ON i.id = pv.lead_item_id
+         WHERE pv.trashed_at IS NULL AND i.trashed_at IS NULL
+        UNION ALL
+        SELECT rt.id, rt.package_id, rt.manifest_sha256 FROM oci_remote_tags rt) t
+  JOIN packages p ON p.id = t.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+  JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = t.manifest_sha256
+ WHERE (rp.key || '/' || r.key) = ANY($1::text[])
+   AND strpos(lower(COALESCE(
+         NULLIF(btrim(m.annotations->>'org.opencontainers.image.description'), ''),
+         (SELECT c.annotations->>'org.opencontainers.image.description'
+            FROM oci_references ref
+            JOIN oci_manifests c ON c.repo_id = ref.repo_id AND c.name = ref.name AND c.digest = ref.target
+           WHERE ref.repo_id = m.repo_id AND ref.name = m.name AND ref.manifest = m.digest AND ref.kind = 'manifest'
+             AND COALESCE(ref.platform, '') <> 'unknown/unknown'
+           ORDER BY COALESCE(ref.platform, '') = '', COALESCE(ref.platform, ''), c.digest
+           LIMIT 1),
+         '')), lower($2::text)) > 0
+ ORDER BY 1
+ LIMIT $3::int
+`
+
+type OCIFindVersionsParams struct {
+	Repos   []string
+	Needle  string
+	MaxRows int32
+}
+
+// The tags of the given repositories (qualified names), stored ones and a remote's, whose image description contains the text, whatever
+// the case (R-OCI-039, the package search): the annotation org.opencontainers.image.description of the tag's manifest, or, where that is
+// empty, of an index's first platform child the repository holds (the order of OCITagFacts, an attestation's entry skipped), as the
+// screens read it. A description that only a configuration's label carries is not searched (Q-OCI-273). At most max_rows; the caller
+// intersects them with what the subject may read.
+func (q *Queries) OCIFindVersions(ctx context.Context, arg OCIFindVersionsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, oCIFindVersions, arg.Repos, arg.Needle, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var version_id int64
+		if err := rows.Scan(&version_id); err != nil {
+			return nil, err
+		}
+		items = append(items, version_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oCIGateFacts = `-- name: OCIGateFacts :many
 SELECT m.name::text AS name, m.digest, m.attachment,
        COALESCE((SELECT array_agg(r.manifest ORDER BY r.manifest)

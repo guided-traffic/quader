@@ -70,6 +70,9 @@ type Store interface {
 	// ViewDeprecated lists, of the repositories (qualified names), the tags whose Helm chart's Chart.yaml says it is deprecated, stored
 	// ones and a remote's (a remote's by its negative id, as the listing names it), at most limit (R-API-085).
 	ViewDeprecated(ctx context.Context, repos []string, limit int) ([]int64, error)
+	// ViewFind lists the tags of the repositories (qualified names), stored ones and a remote's, whose image description of the
+	// annotations contains the text, whatever the case, at most limit (R-OCI-039, the package search).
+	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)
 	// QueueConfigRead queues, in the transaction that commits a blob, the read of the configuration of every manifest of the name that
 	// names the blob as an image's or a chart's configuration not read yet (R-OCI-040, R-OCI-042, Q-OCI-271); a blob no such manifest
 	// waits for queues nothing.

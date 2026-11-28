@@ -116,6 +116,24 @@ func TestR_OCI_040_AnImagesFactsStandOnItsPageForWhoMayReadItsConfig(t *testing.
 			t.Errorf("the list's description: %v", it.Description)
 		}
 	}
+
+	// R-OCI-039: the search finds the image by its annotation's description, whatever the case, through the statement OCIFindVersions;
+	// a word only a label holds finds nothing (Q-OCI-273).
+	search := func(text string) []any {
+		t.Helper()
+		r := p.st.Do(apiRep, http.MethodGet, "/api/v1/packages?q="+url.QueryEscape(text)+"&repository="+url.QueryEscape(project+"/"+repoLocal), p.admin, nil)
+		if r.Status != http.StatusOK {
+			t.Fatalf("search %q: %d %s", text, r.Status, r.Body)
+		}
+		items, _ := r.JSON(t)["items"].([]any)
+		return items
+	}
+	if found := search("FROM THE ANNOT"); len(found) != 1 || found[0].(map[string]any)["name"] != "facts/app" {
+		t.Errorf("the search by the description: %v", found)
+	}
+	if found := search("quader/fixture"); len(found) != 0 {
+		t.Errorf("a label was searched: %v", found)
+	}
 }
 
 // TestR_OCI_040_AnImageStoredBeforeItsFactsIsDescribedFromWhatTheRepositoryHolds: a manifest row stored before its blobs and its

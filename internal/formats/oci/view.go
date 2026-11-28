@@ -103,9 +103,22 @@ func (viewAdapter) Withheld(ctx context.Context, ports formats.DataPorts, repos 
 	return out, err
 }
 
-// Find is empty: the description of an image's annotations is not searched yet (H-2110), and its labels are never (R-OCI-040).
-func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, int) ([]formats.VersionID, error) {
-	return nil, nil
+// Find returns the tags whose image description of the annotations (the tag's manifest's, else an index's first platform's, R-OCI-039)
+// contains the text; the labels are never searched (Q-OCI-273), and an image has no keywords.
+func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.ViewFind, limit int) ([]formats.VersionID, error) {
+	if f.Text == "" || len(f.Repos) == 0 {
+		return nil, nil
+	}
+	st, err := viewPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := st.ViewFind(ctx, f.Repos, f.Text, limit+1)
+	out := make([]formats.VersionID, len(ids))
+	for i, id := range ids {
+		out[i] = formats.VersionID(id)
+	}
+	return out, err
 }
 
 // Describe reads, for tags, the facts of the manifests they point at, in a few statements however many packages the page holds. The

@@ -310,6 +310,36 @@ SELECT t.id::bigint AS version_id
  ORDER BY 1
  LIMIT sqlc.arg(max_rows)::int;
 
+-- name: OCIFindVersions :many
+-- The tags of the given repositories (qualified names), stored ones and a remote's, whose image description contains the text, whatever
+-- the case (R-OCI-039, the package search): the annotation org.opencontainers.image.description of the tag's manifest, or, where that is
+-- empty, of an index's first platform child the repository holds (the order of OCITagFacts, an attestation's entry skipped), as the
+-- screens read it. A description that only a configuration's label carries is not searched (Q-OCI-273). At most max_rows; the caller
+-- intersects them with what the subject may read.
+SELECT t.id::bigint AS version_id
+  FROM (SELECT pv.id, pv.package_id, i.blob_sha256 AS manifest_sha256
+          FROM package_versions pv JOIN items i ON i.id = pv.lead_item_id
+         WHERE pv.trashed_at IS NULL AND i.trashed_at IS NULL
+        UNION ALL
+        SELECT rt.id, rt.package_id, rt.manifest_sha256 FROM oci_remote_tags rt) t
+  JOIN packages p ON p.id = t.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+  JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = t.manifest_sha256
+ WHERE (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
+   AND strpos(lower(COALESCE(
+         NULLIF(btrim(m.annotations->>'org.opencontainers.image.description'), ''),
+         (SELECT c.annotations->>'org.opencontainers.image.description'
+            FROM oci_references ref
+            JOIN oci_manifests c ON c.repo_id = ref.repo_id AND c.name = ref.name AND c.digest = ref.target
+           WHERE ref.repo_id = m.repo_id AND ref.name = m.name AND ref.manifest = m.digest AND ref.kind = 'manifest'
+             AND COALESCE(ref.platform, '') <> 'unknown/unknown'
+           ORDER BY COALESCE(ref.platform, '') = '', COALESCE(ref.platform, ''), c.digest
+           LIMIT 1),
+         '')), lower(sqlc.arg(needle)::text)) > 0
+ ORDER BY 1
+ LIMIT sqlc.arg(max_rows)::int;
+
 -- name: OCIDownloadVersions :many
 -- The version of a client's download of an image (operations-and-observability.md R-OPS-049 "A client's pull of an image"): for each
 -- (repository, name, digest of the download's first file), the tag of the remote whose manifest is that digest, names it or names a

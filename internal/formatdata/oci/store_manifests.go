@@ -150,6 +150,16 @@ func (s *Store) ViewDeprecated(ctx context.Context, repos []string, limit int) (
 	return out, err
 }
 
+// ViewFind lists the tags of the repositories, stored ones and a remote's, whose image description contains the text (R-OCI-039).
+func (s *Store) ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error) {
+	var out []int64
+	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.OCIFindVersions(ctx, q.OCIFindVersionsParams{Repos: repos, Needle: text, MaxRows: int32(min(limit, 1<<20))}) //nolint:gosec // bounded above
+		return err
+	})
+	return out, err
+}
+
 func manifestRow(m q.OCIGetManifestRow) rows.Manifest {
 	out := rows.Manifest{
 		RepoID: m.RepoID, Name: m.Name, MediaType: m.MediaType, ArtifactType: m.ArtifactType.String, Size: m.Size,

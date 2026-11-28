@@ -1751,8 +1751,10 @@ facts of the version.
   `repositoryUrl`, `revision`, `created`, `imageVersion`, `vendor`, `authors`, `baseName` and `baseDigest`, and their licence in the
   version's `licenses`. The labels' facts, for the keys the annotations did not give, are the member `labeled` with the same names and
   `licenses`; `labeled` is content of the config blob (R-OCI-040). Each value is bounded at 4 KiB.
-- **The package list** shows the description of the annotations (the summary of R-API-029), never one of a label: a list and a search
-  carry nothing of a config blob.
+- **The package list** shows the description of the annotations (the summary of R-API-029), never one of a label, and **its search**
+  finds an image by that description, whatever the case (`Find`, the statement `OCIFindVersions`: the tag's manifest's annotation, else
+  its first platform's, in the order above): a list and a search carry nothing of a config blob. The statement scans the repositories'
+  manifest rows without an index, as Debian's search of its control data does.
 - **On the screen** the description stands where every format's stands, under the name; the licence and the links where they stand for
   every format (`version-metadata.ts`). A link is a link only when its address is `https` or `http`; any other value (`git@…`,
   `javascript:…`) is shown as text. Every value is text, never markup.
@@ -1764,7 +1766,9 @@ Acceptance criteria:
 - Unit (`internal/formats/oci`, milliseconds, `TestR_OCI_039_AnnotationsWinOverLabelsAndLabelsAreContent`): an index's annotation wins
   over its platform's, which wins over a label; a label gives what no annotation gives; the summary is the annotations' description alone.
 - Integration (area `oci`, `TestR_OCI_040_AnImagesFactsStandOnItsPageForWhoMayReadItsConfig`, about 2 s): the pushed image's
-  annotation description stands on its page and in the package list, the label's licence and source in `labeled`.
+  annotation description stands on its page and in the package list, the label's licence and source in `labeled`; the search finds the
+  image by its description in another case, and not by a label's text.
+- Unit (`TestR_OCI_039_TheSearchFindsAnImageByTheDescriptionOfItsAnnotations`): `Find` asks the statement for a text search only.
 
 ### R-OCI-040 · The configuration, the layers and the history
 Priority: **P1** · Covers: PKG-DOCKER-041
@@ -4475,7 +4479,7 @@ config blob to whoever may read `<name>/_blobs/<digest>`. The version page is de
 | (c) Show the environment's names and not its values | Partial | Values never leak | `docker inspect` shows the values to whoever pulls; the owner's rule wants what is there |
 
 **Choice:** (a). The annotations stay with the version: they are part of the manifest, which every reader of the tag reads. A list, a
-search and an audit event carry nothing of a configuration: the summary reads the annotations alone, and `Find` reads nothing (H-2110).
+search and an audit event carry nothing of a configuration: the summary and `Find` read the annotations alone.
 **Rationale:** the page must not be a second, wider door to the content of a blob. The development agent would revisit it if a format
 needs a content member decided per path rather than per version (then the members would carry their own path). **Applied in the spec:**
 R-OCI-040, [api-and-ui.md](../api-and-ui.md) R-API-058. Code: `describeFacts` in
@@ -4767,12 +4771,6 @@ make the client's layer upload impossible. The development agent would revisit i
 
 **Applied in the spec:** R-OCI-012 (the strip, in the bullet on registry tokens and the acceptance criterion); R-OCI-006 unchanged (it already
 says the source needs `pull`).
-
-### H-2110 · The search does not find an image by the description of its annotations
-
-The package list shows an image's description from its annotations (R-OCI-039), and the format's `Find` reads none, so a search of the
-list and of the top bar finds an image by its name alone. Live since R-OCI-039; real for a person who searches for what an image does. The
-labels are never searched (Q-OCI-273).
 
 ### H-2115 · A chart's README and values are read from its package on every view of its page
 

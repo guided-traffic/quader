@@ -35,6 +35,9 @@ type twin struct {
 	lists *lists
 	// calls counts the port's calls by name, for the tests that pin what a request asks.
 	calls map[string]int
+	// finds are the searches ViewFind was asked; findIDs its answer.
+	finds   []findCall
+	findIDs []int64
 	// hideInTx names item paths the existence check inside a commit transaction does not find: a removal that wins the race.
 	hideInTx map[string]bool
 	// fetches are the targets of the background fetch of signatures the format queued (R-SIG-026).
@@ -481,6 +484,21 @@ func (t *twin) TagFacts(ctx context.Context, versionIDs []int64, full bool) ([]r
 
 // ViewDeprecated finds nothing: the twin has no generic version ids of a repository's tags (see TagFacts).
 func (t *twin) ViewDeprecated(context.Context, []string, int) ([]int64, error) { return nil, nil }
+
+// ViewFind records the search it was asked and answers the ids of findIDs.
+func (t *twin) ViewFind(_ context.Context, repos []string, text string, limit int) ([]int64, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.finds = append(t.finds, findCall{repos: repos, text: text, limit: limit})
+	return t.findIDs, nil
+}
+
+// findCall is one ViewFind the twin was asked.
+type findCall struct {
+	repos []string
+	text  string
+	limit int
+}
 
 // QueueConfigRead is the twin of the data port's queueing of oci-describe: it records the manifests that wait for the blob as their
 // configuration, as the job's queue would hold them.

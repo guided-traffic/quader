@@ -122,3 +122,32 @@ func TestR_API_085_AChartItsChartYamlMarksDeprecatedIsDeprecated(t *testing.T) {
 		t.Errorf("a chart that is not deprecated: %+v", plain.Deprecation)
 	}
 }
+
+// twinPorts binds the twin as the format's data port.
+type twinPorts struct{ t *twin }
+
+func (p twinPorts) FormatData(formats.ID) any { return p.t }
+
+// TestR_OCI_039_TheSearchFindsAnImageByTheDescriptionOfItsAnnotations: Find asks the store for the tags whose description contains the
+// text, one more than the limit, and answers them; a keyword search or one without repositories asks nothing, since an image has no
+// keywords. The query itself is the integration test's (ocilocal). Unit, microseconds.
+func TestR_OCI_039_TheSearchFindsAnImageByTheDescriptionOfItsAnnotations(t *testing.T) {
+	tw := newTwin()
+	tw.findIDs = []int64{7, 9}
+	ports := twinPorts{tw}
+	got, err := viewAdapter{}.Find(t.Context(), ports, formats.ViewFind{Repos: []string{"it/oci"}, Text: "web server"}, 10)
+	if err != nil || !slices.Equal(got, []formats.VersionID{7, 9}) {
+		t.Fatalf("found %v, %v", got, err)
+	}
+	if len(tw.finds) != 1 || tw.finds[0].text != "web server" || tw.finds[0].limit != 11 || !slices.Equal(tw.finds[0].repos, []string{"it/oci"}) {
+		t.Fatalf("asked %+v", tw.finds)
+	}
+	for _, f := range []formats.ViewFind{{Repos: []string{"it/oci"}, Keyword: "web"}, {Text: "web"}} {
+		if got, err := (viewAdapter{}).Find(t.Context(), ports, f, 10); err != nil || len(got) != 0 {
+			t.Errorf("%+v found %v, %v", f, got, err)
+		}
+	}
+	if len(tw.finds) != 1 {
+		t.Errorf("a search without text or repositories asked the store: %+v", tw.finds)
+	}
+}
