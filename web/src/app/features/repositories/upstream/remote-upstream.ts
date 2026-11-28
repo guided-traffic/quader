@@ -14,6 +14,7 @@ import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { DeprecationMark } from '../../../shared/ui/deprecation-mark';
 import { QuaderDialog } from '../../../shared/ui/dialog';
 import { NoValue } from '../../../shared/ui/no-value';
+import { RowDescription } from '../../../shared/ui/row-description';
 import { Switch } from '../../../shared/ui/switch';
 import { ContentShape } from '../../../views/repositories/content-shape';
 import { DeliveryRequestsPanel } from './delivery-requests-panel';
@@ -77,6 +78,7 @@ function levelOf(param: string | null): readonly string[] {
     DeprecationMark,
     ErrorNotice,
     NoValue,
+    RowDescription,
     RouterLink,
     Switch,
     UpstreamPackageView,

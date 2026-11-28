@@ -61,7 +61,7 @@
       </td>
       <td>
         @if (p.description) {
-          {{ p.description }}
+          <quader-row-description [text]="p.description" [of]="p.name" />
         } @else {
           <quader-no-value />
         }

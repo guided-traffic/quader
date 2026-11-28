@@ -4,6 +4,7 @@ import { PackageDocEntryHead, PackageDocTree } from '../../api/packages-api';
 import { ApiError } from '../../api/problem';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { NoValue } from '../../shared/ui/no-value';
+import { RowDescription } from '../../shared/ui/row-description';
 import { entryDoc, unavailableText } from './docs-model';
 
 /** The rows shown at first and added by each "Load more" (R-UI-062). */
@@ -16,7 +17,7 @@ export const CONTENTS_PAGE = 100;
  */
 @Component({
   selector: 'quader-ansible-contents',
-  imports: [RouterLink, DataTable, NoValue],
+  imports: [RouterLink, DataTable, NoValue, RowDescription],
   template: `
     @if (state() === 'pending') {
       <div class="state" data-testid="contents-pending">
@@ -67,10 +68,11 @@ export const CONTENTS_PAGE = 100;
               }
             </th>
             <td translate="no">{{ e.type }}</td>
-            <!-- A plugin without a short description shows the dash (R-UI-146). -->
-            <td translate="no">
+            <!-- A plugin without a short description shows the dash (R-UI-146); a long one is bounded and opens downward (R-UI-275),
+                 its text marked as written by the component, so the cell is prose that wraps and no identifier. -->
+            <td>
               @if (e.shortDescription) {
-                {{ e.shortDescription }}
+                <quader-row-description [text]="e.shortDescription" [of]="e.name" />
               } @else {
                 <quader-no-value />
               }

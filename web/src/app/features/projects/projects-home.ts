@@ -13,6 +13,7 @@ import { QuaderDialog } from '../../shared/ui/dialog';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
+import { RowDescription } from '../../shared/ui/row-description';
 import { ProjectLevel, ProjectMark } from '../../shared/ui/project-mark';
 import { PageHeader } from '../../shared/ui/page-header';
 import { formatSize } from '../packages/format-size';
@@ -33,7 +34,7 @@ const DETAILS_ID = 'projects.details';
  */
 @Component({
   selector: 'quader-projects-home',
-  imports: [RouterLink, Checkbox, DataTable, ListHead, NoValue, PageHeader, ProjectLevel, ProjectMark],
+  imports: [RouterLink, Checkbox, DataTable, ListHead, NoValue, PageHeader, ProjectLevel, ProjectMark, RowDescription],
   template: `
     <quader-page-header [heading]="heading" [description]="hint()">
       @if (canCreate()) {
@@ -86,7 +87,7 @@ const DETAILS_ID = 'projects.details';
           <td>
             @if (descriptionOf(p.key, p.description); as description) {
               <!-- A project's own description is what a person wrote; the built-in project's is the UI's (R-UI-214). -->
-              <span [attr.translate]="builtIn(p.key) ? null : 'no'">{{ description }}</span>
+              <quader-row-description [text]="description" [of]="p.displayName || p.key" [asWritten]="!builtIn(p.key)" />
             } @else {
               <quader-no-value />
             }

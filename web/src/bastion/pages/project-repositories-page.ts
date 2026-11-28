@@ -9,6 +9,7 @@ import { FormatIconView } from '../../app/shared/format-icon';
 import { failureOf, valueOf } from '../../app/shared/paged-resource';
 import { DataTable, TableColumn } from '../../app/shared/ui/data-table';
 import { ListHead } from '../../app/shared/ui/list-head';
+import { RowDescription } from '../../app/shared/ui/row-description';
 import { Tooltip } from '../../app/shared/ui/tooltip';
 import { BastionRepositories, PublicRepository } from '../data/repositories';
 import { BastionStateStore } from '../data/state';
@@ -34,7 +35,7 @@ interface Row {
  */
 @Component({
   selector: 'quader-bastion-project-repositories',
-  imports: [BastionProjectHead, DataTable, FormatIconView, ListHead, RouterLink, Tooltip],
+  imports: [BastionProjectHead, DataTable, FormatIconView, ListHead, RouterLink, RowDescription, Tooltip],
   template: `
     <quader-bastion-project-head [project]="project()" current="repositories" />
     <quader-list-head [searchLabel]="searchLabel" [search]="q() ?? ''" (searchChange)="filter($event)" [filters]="false" />
@@ -57,7 +58,7 @@ interface Row {
               <span class="icon-name-text">
                 <a [routerLink]="['/projects', project(), 'repositories', row.key]" translate="no">{{ row.key }}</a>
                 @if (row.description) {
-                  <span class="secondary" [attr.translate]="worded(row) ? null : 'no'">{{ row.description }}</span>
+                  <quader-row-description class="secondary" [text]="row.description" [of]="row.key" [asWritten]="!worded(row)" />
                 }
               </span>
             </span>

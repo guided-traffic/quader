@@ -13,6 +13,7 @@ import { Needs } from '../../shared/access/needs';
 import { PagedResource, asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { RowDescription } from '../../shared/ui/row-description';
 import { ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
 import { ProjectLink } from '../../shared/ui/project-link';
@@ -131,7 +132,7 @@ export class ServiceAccountCreateDialog {
  */
 @Component({
   selector: 'quader-service-account-list',
-  imports: [PageHeader, RouterLink, DataTable, ListHead, Needs, NoValue, ProjectLink],
+  imports: [PageHeader, RouterLink, DataTable, ListHead, Needs, NoValue, ProjectLink, RowDescription],
   template: `
     <quader-page-header heading="Service accounts" i18n-heading="@@sas.heading">
       <button actions class="btn btn-confirm" type="button" [disabled]="!session.has('identities:write')" aria-describedby="needs-sas" (click)="add()" i18n="@@sas.add">New service account</button>
@@ -164,7 +165,7 @@ export class ServiceAccountCreateDialog {
           <th scope="row"><a [routerLink]="saLink(a)" translate="no">{{ a.name }}</a></th>
           <td>
             @if (a.description) {
-              {{ a.description }}
+              <quader-row-description [text]="a.description" [of]="a.name" />
             } @else {
               <quader-no-value />
             }

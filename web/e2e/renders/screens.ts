@@ -33,6 +33,7 @@ import {
   genericNotes,
 } from './seed';
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
+import { descriptionOpened } from './descriptions';
 import { gradedPackage, manyVersionsPackage, publicGradedPackage, zipArchive } from './advisories';
 import { anonymousCard, anonymousEndOfLife, anonymousFindings } from './anonymous-vulnerabilities';
 import { bastionScreens } from './bastion-gui';
@@ -3373,6 +3374,9 @@ export const screens: readonly Screen[] = [
   // as it opens and with its last tab chosen: an OCI remote's tag (Pull: Docker, Podman), an npm package's version (Install: four
   // tabs), a NuGet package's (three), a Debian package's and an Ansible collection's (one client, its name as the row's label).
   { id: 'repository-oci-cache-menu', path: `${O}/repositories/${remoteCache.key}`, kinds: ['power'], walk: rowCommand, de: true },
+  // An image's long description in the list of a remote with downloads (R-UI-275, owner 2026-11-28): cut at two lines with Show more,
+  // then opened downward; the columns beside it keep their short values on one line from 1,440 px.
+  { id: 'repository-oci-cache-description', path: `${O}/repositories/${remoteCache.key}`, kinds: ['power'], walk: descriptionOpened, de: true },
   { id: 'repository-npm-vendor-menu', path: `${P}/repositories/npm-vendor`, kinds: ['plain'], walk: rowCommand, de: true },
   { id: 'repository-nuget-menu', path: `${O}/repositories/nuget`, kinds: ['plain'], walk: rowCommand, de: true },
   { id: 'repository-deb-menu', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: rowCommand, de: true },

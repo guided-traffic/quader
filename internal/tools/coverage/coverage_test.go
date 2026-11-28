@@ -228,8 +228,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1422 since a Bastion's distribution is a ceiling of every decision through it (R-AUTHZ-043, one P1 requirement of W-41, B2).
 		// 1423 since a pair of deployments under one registration shares one catalogue on its own addresses (R-BAS-135, one P1 requirement of
 		// W-41, E).
-		if len(m.Reqs) != 1423 || count[prioMVP] != 744 || count[prioP1] != 640 || count[prioP2] != 39 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1423 (744, 640, 39)",
+		// 1424 since a list's description is bounded and opens downward, and its name takes only what the other columns leave (R-UI-275,
+		// one P1 requirement of B-1128d).
+		if len(m.Reqs) != 1424 || count[prioMVP] != 744 || count[prioP1] != 641 || count[prioP2] != 39 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1424 (744, 641, 39)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

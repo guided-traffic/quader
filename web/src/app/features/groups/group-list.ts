@@ -8,6 +8,7 @@ import { SelectField, SelectOption } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { RowDescription } from '../../shared/ui/row-description';
 import { FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
@@ -36,6 +37,7 @@ export function groupOriginLabel(origin: Group['origin']): string {
     ListHead,
     Needs,
     NoValue,
+    RowDescription,
     SelectField,
   ],
   template: `
@@ -78,7 +80,7 @@ export function groupOriginLabel(origin: Group['origin']): string {
           <th scope="row"><a [routerLink]="['/admin/groups', g.name]" translate="no">{{ g.name }}</a></th>
           <td>
             @if (g.description) {
-              {{ g.description }}
+              <quader-row-description [text]="g.description" [of]="g.name" />
             } @else {
               <quader-no-value />
             }

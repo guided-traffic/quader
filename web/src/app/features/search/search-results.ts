@@ -8,6 +8,7 @@ import {
   wordedByProduct,
 } from '../../core/upstream-project';
 import { NoValue } from '../../shared/ui/no-value';
+import { RowDescription } from '../../shared/ui/row-description';
 import { Router, RouterLink } from '@angular/router';
 import { PackageSummary, PackagesApi } from '../../api/packages-api';
 import { DocumentationHit, SearchApi } from '../../api/search-api';
@@ -71,7 +72,7 @@ const PAGE = 25;
     TabPage,
     TimeAgo,
     Tooltip,
-    DistributionMark, VisibilityIcon,
+    DistributionMark, RowDescription, VisibilityIcon,
   ],
   template: `
     <quader-page-header [heading]="heading" [description]="description()" />
@@ -109,7 +110,7 @@ const PAGE = 25;
                         &ngsp;<span class="badge">{{ systemText }}</span>
                       }
                       @if (repositoryDescriptionOf(row.project, row.key, row.description); as description) {
-                        <span class="secondary" [attr.translate]="wordedByProduct(row.project, row.key) ? null : 'no'">{{ description }}</span>
+                        <quader-row-description class="secondary" [text]="description" [of]="row.key" [asWritten]="!wordedByProduct(row.project, row.key)" />
                       }
                     </span>
                   </span>
@@ -160,7 +161,7 @@ const PAGE = 25;
                     <quader-signature-badge [state]="row.signature" />
                   </span>
                   @if (row.description) {
-                    <span class="secondary" translate="no">{{ row.description }}</span>
+                    <quader-row-description class="secondary" [text]="row.description" [of]="row.name" />
                   }
                   <quader-package-tags [tags]="row.keywords" />
                 </th>
@@ -224,7 +225,7 @@ const PAGE = 25;
                 <td>
                   @if (descriptionOf(p.key, p.description); as description) {
                     <!-- A project's own description is what a person wrote; the built-in project's is the UI's (R-UI-214). -->
-                    <span [attr.translate]="builtIn(p.key) ? null : 'no'">{{ description }}</span>
+                    <quader-row-description [text]="description" [of]="p.displayName || p.key" [asWritten]="!builtIn(p.key)" />
                   } @else {
                     <quader-no-value />
                   }
@@ -273,10 +274,8 @@ const PAGE = 25;
               <tr>
                 <th scope="row" class="wrap-name">
                   <a [routerLink]="docLink(d)" [queryParams]="{ doc: d.type + '/' + d.name }" translate="no">{{ d.name }}</a>
-                  <!-- The entry's type, then its short description: one muted line. -->
-                  <span class="secondary" translate="no"
-                    >{{ d.type }}@if (d.shortDescription) {&ngsp;·&ngsp;{{ d.shortDescription }}}</span
-                  >
+                  <!-- The entry's type, then its short description, muted and bounded as every description in a list (R-UI-275). -->
+                  <quader-row-description class="secondary" [text]="d.shortDescription ? d.type + ' · ' + d.shortDescription : d.type" [of]="d.name" />
                 </th>
                 <td class="wrap-name">
                   <!-- The collection, with its deprecation in the hit's repository beside its name (R-ANS-060, R-API-085). -->

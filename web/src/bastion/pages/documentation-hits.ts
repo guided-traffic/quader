@@ -5,6 +5,7 @@ import { packageCommands } from '../../app/features/packages/package-links';
 import { PagedResource } from '../../app/shared/paged-resource';
 import { DataTable, TableColumn } from '../../app/shared/ui/data-table';
 import { DeprecationMark } from '../../app/shared/ui/deprecation-mark';
+import { RowDescription } from '../../app/shared/ui/row-description';
 import { PackageName } from '../../app/views/packages/package-name';
 import { BastionData } from '../data/http';
 import { BastionStateStore } from '../data/state';
@@ -24,7 +25,7 @@ const MIN_TEXT = 2;
  */
 @Component({
   selector: 'quader-bastion-documentation-hits',
-  imports: [DataTable, DeprecationMark, PackageName, RouterLink],
+  imports: [DataTable, DeprecationMark, PackageName, RouterLink, RowDescription],
   template: `
     @if (shown()) {
       <section class="documentation-hits" aria-labelledby="documentation-hits-heading" data-testid="documentation-hits">
@@ -46,10 +47,8 @@ const MIN_TEXT = 2;
             <tr>
               <th scope="row" class="wrap-name">
                 <a [routerLink]="link(d)" [queryParams]="{ doc: d.type + '/' + d.name }" translate="no">{{ d.name }}</a>
-                <!-- The entry's type, then its short description: one muted line. -->
-                <span class="secondary" translate="no"
-                  >{{ d.type }}@if (d.shortDescription) {&ngsp;·&ngsp;{{ d.shortDescription }}}</span
-                >
+                <!-- The entry's type, then its short description, muted and bounded as every description in a list (R-UI-275). -->
+                <quader-row-description class="secondary" [text]="d.shortDescription ? d.type + ' · ' + d.shortDescription : d.type" [of]="d.name" />
               </th>
               <td class="wrap-name">
                 <span class="name-line">

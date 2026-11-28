@@ -86,6 +86,15 @@ export const probedCache = { key: 'image-probed', tag: '3.0' } as const;
  * size that is not known).
  */
 export const remoteImage = { name: 'tools/agent', single: '1.9', partial: '2.0', unknown: '2.1' } as const;
+/**
+ * The description of the image's indexes (`2.0`, `2.1`, `3.0`), as long as Docker Hub's of library/ubuntu (four sentences, about 480
+ * characters): the lists that show it under the image's name bound it to two lines with **Show more** (R-UI-275).
+ */
+export const remoteImageDescription =
+  'The agent of the platform team, built on Ubuntu 26.04 and maintained by the platform engineering group. It collects the host facts, ' +
+  'the installed packages and the open ports of every machine it runs on and sends them to the platform dashboards every five minutes. ' +
+  "It runs on amd64 and arm64, from a developer's laptop to the nodes of every Kubernetes cluster, and needs no privileges beyond " +
+  'reading /proc and /etc. Small, fast and quiet, the agent keeps the inventory of more than 4,000 hosts current.';
 
 /** The project the power user owns, and in which the screens of a project are rendered. */
 export const mainProject = 'web-frontend';
@@ -1825,6 +1834,7 @@ export async function seedRemoteImages(ctx: APIRequestContext, edge: string, pat
           size: c.size,
           platform: { os: 'linux', architecture: arches[i] },
         })),
+        annotations: { 'org.opencontainers.image.description': remoteImageDescription },
       }),
     );
     await putManifest(tag, body, 'application/vnd.oci.image.index.v1+json');

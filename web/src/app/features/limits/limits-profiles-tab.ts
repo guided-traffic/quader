@@ -7,6 +7,7 @@ import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { RowDescription } from '../../shared/ui/row-description';
 import { NoValue } from '../../shared/ui/no-value';
 import { compactFigures, formatCount } from './figures';
 import { Busy } from '../../shared/ui/busy';
@@ -34,7 +35,7 @@ export function usedByText(p: LimitProfile, locale: string): string {
 @Component({
   selector: 'quader-limits-profiles-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, DataTable, NoValue, RouterLink],
+  imports: [Busy, DataTable, NoValue, RouterLink, RowDescription],
   template: `
     @if (canWrite()) {
       <div class="tab-head">
@@ -69,7 +70,7 @@ export function usedByText(p: LimitProfile, locale: string): string {
             @if (p.description) {
               <!-- A profile's description is stored and an administrator may rewrite it, a built-in profile's too, as its name: it
                    is shown as written (R-UI-214); the built-in profiles' first texts are English (H-1861). -->
-              <span translate="no">{{ p.description }}</span>
+              <quader-row-description [text]="p.description" [of]="p.name" />
             } @else {
               <quader-no-value />
             }

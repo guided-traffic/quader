@@ -5,6 +5,7 @@ import { PagedResource } from '../../shared/paged-resource';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
+import { RowDescription } from '../../shared/ui/row-description';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
@@ -23,7 +24,7 @@ import { versionCommandReads } from './version-command';
  */
 @Component({
   selector: 'quader-package-table',
-  imports: [ClientCommandMenu, DataTable, DeprecationMark, FormatIconView, MalwareMark, NoValue, PackageName, PackageTags, SignatureBadge, TimeAgo],
+  imports: [ClientCommandMenu, DataTable, DeprecationMark, FormatIconView, MalwareMark, NoValue, PackageName, PackageTags, RowDescription, SignatureBadge, TimeAgo],
   template: `
     <quader-data-table
       [caption]="tableCaption"
@@ -62,7 +63,7 @@ import { versionCommandReads } from './version-command';
               <quader-signature-badge [state]="row.signature" />
             </span>
             @if (row.description) {
-              <span class="secondary" translate="no">{{ row.description }}</span>
+              <quader-row-description class="secondary" [text]="row.description" [of]="row.name" />
             }
             <quader-package-tags [tags]="row.keywords" [project]="project()" [format]="row.format" />
           </th>
@@ -125,7 +126,8 @@ export class PackageTable {
   /**
    * The columns a reader chooses by (Q-UI-314). The name wraps after its hyphens and declares its least (Q-UI-308); the format,
    * the version and the time never break and are as wide as their values (Q-UI-563). Their guessed widths summed to 46 rem, and
-   * the list stood as blocks at 1,024 px with the side bar open (R-UI-174).
+   * the list stood as blocks at 1,024 px with the side bar open (R-UI-174). The name takes what the others leave at their values'
+   * widths, and its description is bounded under it (R-UI-275).
    */
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The rows carry the malware state of their newest version (R-MAL-039): the column **Malware scan** (R-UI-255). */
@@ -134,7 +136,7 @@ export class PackageTable {
     // 12 rem, not 14: the column of a row's command (R-UI-269) took the room, and the Bastion's German list (no side bar) needed 994 px
     // of its 945 at 1,024 px; with the command's cell's narrower padding it needs about 938. At 11 rem "Acme.Logging.Abstractions" broke
     // before its last letter.
-    { id: 'name', label: $localize`:@@pkg.col.package:Package`, sortable: true, width: '12rem' },
+    { id: 'name', label: $localize`:@@pkg.col.package:Package`, sortable: true, width: '12rem', prefer: true },
     { id: 'type', label: $localize`:@@pkg.col.format:Format`, stackLabel: false },
     // The words of the repository page's package table (Q-UI-432): **Latest**, not **Latest version**.
     {

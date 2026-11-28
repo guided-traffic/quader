@@ -177,7 +177,7 @@
                   <!-- A package the upstream marks deprecated (R-API-085, Q-UI-1300). -->
                   &ngsp;<quader-deprecation-mark [deprecation]="h.flags.includes('deprecated')" />
                   @if (h.description) {
-                    <span class="secondary"><span class="hit-description" translate="no" [attr.title]="h.description">{{ h.description }}</span></span>
+                    <quader-row-description class="secondary" [text]="h.description" [of]="h.name" />
                   }
                   <!-- What the upstream tells beside the hit (R-ANS-047): its signed state, its downloads at the upstream, its tags. -->
                   <quader-upstream-popularity [keywords]="h.keywords" [downloads]="h.downloads" [signed]="h.signed" />

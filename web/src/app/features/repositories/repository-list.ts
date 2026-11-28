@@ -2,6 +2,7 @@ import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { NgTemplateOutlet } from '@angular/common';
 import { VisibilityIcon } from '../../shared/ui/visibility-level';
 import { DistributionMark } from '../../shared/ui/distribution-mark';
+import { RowDescription } from '../../shared/ui/row-description';
 import {
   Component,
   computed,
@@ -114,7 +115,7 @@ export function listAdmits(
     ProjectLink,
     TimeAgo,
     Tooltip,
-    DistributionMark, VisibilityIcon,
+    DistributionMark, RowDescription, VisibilityIcon,
   ],
   templateUrl: './repository-list.html',
   styleUrl: './repository-list.scss',

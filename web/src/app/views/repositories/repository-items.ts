@@ -8,6 +8,7 @@ import { splitRef } from '../../api/refs';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
+import { RowDescription } from '../../shared/ui/row-description';
 import { GradeLabel } from '../../shared/vulnerability/grade';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
@@ -42,7 +43,7 @@ export const GRADE_SORT_MAX = 1000;
  */
 @Component({
   selector: 'quader-repository-items',
-  imports: [TimeAgo, DecimalPipe, RouterLink, DataTable, DeprecationMark, GradeLabel, MalwareMark, NoValue, RepositoryItemVersions, ClientCommandMenu],
+  imports: [TimeAgo, DecimalPipe, RouterLink, DataTable, DeprecationMark, GradeLabel, RowDescription, MalwareMark, NoValue, RepositoryItemVersions, ClientCommandMenu],
   template: `
     <div class="toolbar">
       <div class="filter">
@@ -96,7 +97,7 @@ export const GRADE_SORT_MAX = 1000;
                 <!-- The deprecation of its latest version (R-API-085, Q-UI-1300). -->
                 &ngsp;<quader-deprecation-mark [deprecation]="p.deprecation" />
                 @if (p.description; as d) {
-                  <span class="item-description" translate="no">{{ d }}</span>
+                  <quader-row-description class="item-description" [text]="d" [of]="p.name" />
                 }
               </span>
             </div>
@@ -226,8 +227,9 @@ export class RepositoryItems {
   protected readonly columns = computed<readonly TableColumn[]>(() => {
     const s = this.shape();
     const columns: TableColumn[] = [
-      // The name takes 16 rem and wraps after a hyphen beyond (Q-UI-303, Q-UI-308); the date is the day, its time the title.
-      { id: 'name', label: s.itemLabel, sortable: true, width: '16rem' },
+      // The name takes 16 rem at least and wraps after a hyphen beyond (Q-UI-303, Q-UI-308); it takes the room the others leave at their
+      // natural widths, and its description is bounded under it (R-UI-275). The date is the day, its time the title.
+      { id: 'name', label: s.itemLabel, sortable: true, width: '16rem', prefer: true },
       { id: 'latest', label: $localize`:@@repo.content.col.latest:Latest` },
       { id: 'versions', label: s.versionsLabel, numeric: true },
     ];

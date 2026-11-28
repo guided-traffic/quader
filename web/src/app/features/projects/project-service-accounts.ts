@@ -6,6 +6,7 @@ import { IdentityApi, ServiceAccount } from '../../api/identity-api';
 import { SessionStore } from '../../core/session-store';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { RowDescription } from '../../shared/ui/row-description';
 import { ServiceAccountCreateData, ServiceAccountCreateDialog } from '../service-accounts/service-account-list';
 import { ProjectNeeds, createState } from './project-access';
 
@@ -16,7 +17,7 @@ import { ProjectNeeds, createState } from './project-access';
  */
 @Component({
   selector: 'quader-project-service-accounts',
-  imports: [RouterLink, DataTable, ProjectNeeds],
+  imports: [RouterLink, DataTable, ProjectNeeds, RowDescription],
   template: `
     <quader-project-needs id="needs-project-sas" [state]="state()" capability="identities:write" />
 
@@ -38,7 +39,7 @@ import { ProjectNeeds, createState } from './project-access';
       @for (a of list.items(); track a.id) {
         <tr>
           <th scope="row"><a [routerLink]="['/projects', project(), 'service-accounts', a.name]" translate="no">{{ a.name }}</a></th>
-          <td>{{ a.description }}</td>
+          <td><quader-row-description [text]="a.description" [of]="a.name" /></td>
           <td>
             @if (a.status === 'active') {
               <span class="ok"><span class="material-icons inline" aria-hidden="true">check_circle</span><ng-container i18n="@@project-sas.active">Active</ng-container></span>

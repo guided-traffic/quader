@@ -145,6 +145,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   `row-actions-rule.mjs` fails the lint where a cell or a list item shows two words at once. The repository list is the example of
   a thing with a description: the key, the description as the muted second line, the actions in the menu
   ([Q-UI-302](../spec/api-and-ui.md#q-ui-302--the-repository-list-names-a-repository-by-key-and-description-in-its-first-column-and-puts-the-rows-actions-in-a-menu)).
+  A description in a list is `<quader-row-description [text] [of]>` (with `class="secondary"` under a name), never a bare text: at
+  most two lines of `64ch`, and **Show more** under it where it is cut, which opens it downward
+  ([R-UI-275](../spec/api-and-ui.md#r-ui-275--a-lists-description-is-bounded-and-opens-downward-and-the-name-takes-only-the-room-the-other-columns-leave)).
 - **The columns come from the job of the list's kind of user** (R-UI-067, [Q-UI-330](../spec/api-and-ui.md#q-ui-330--a-list-takes-its-columns-from-the-job-of-its-kind-of-user-the-important-properties-are-columns-and-the-address-takes-no-more-than-its-share)). Ask first what the list is for: the
   properties its user decides on get columns of their own, the column that names the thing gets the most room, and nothing is
   packed under the name but its description. The repository lists are the example: in a project (find and set up) repository,
@@ -163,7 +166,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
 - **The list's budget is its columns' widths** ([Q-UI-308](../spec/api-and-ui.md#q-ui-308--every-list-takes-its-layout-from-the-data-table-a-column-budget-a-least-width-for-its-name-one-alignment-stacked-rows)). A column of `<quader-data-table>` declares its least width
   (`width`, which must hold its header and its longest value on one line: a format with its icon 8 rem, a class 5 rem, a project
   with its mark 11 rem); the name column takes 12 to 16 rem and what the others leave. A column that `prefer`s takes every pixel
-  the others leave, and every other column keeps its width (the name of a repository list, the scope of a token list). The least
+  the others leave at their natural widths: a column with a `width` keeps it, one without stands on one line wherever the list has
+  the room (the name of a repository list or an image list, the scope of a token list;
+  [Q-UI-1660](../spec/api-and-ui.md#q-ui-1660--the-preferring-column-takes-what-the-others-leave-at-their-natural-widths-measured-by-the-table)). The least
   widths are where the list stacks its rows (below). A column of lower rank is `narrow`: below 64 rem of the list's
   width it is hidden and the others take its room (the list marks its cells `narrow-drop`; the admin area's Last activity). The
   list's width is the table's own (the container `table`); the table keeps no room for a scrollbar its rows do not need, so it

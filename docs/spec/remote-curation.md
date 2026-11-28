@@ -1302,7 +1302,7 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
   - Where the format has levels, a level bar beside the results (the breadcrumb of the level, its children as a list); for Debian the
     suites the remote knows and **Read the index** for a suite or component whose index is not read yet (a download ahead of the index
     documents, R-DEB-036).
-  - The results: one row per package: name (wrapping inside itself), the upstream's description (one line, cut), the latest version, the
+  - The results: one row per package: name (wrapping inside itself), the upstream's description (two lines at most, the rest under **Show more**, [R-UI-275](api-and-ui.md#r-ui-275--a-lists-description-is-bounded-and-opens-downward-and-the-name-takes-only-the-room-the-other-columns-leave)), the latest version, the
     state as a badge (**Allowed**, **Blocked**, **Not allowed**, **Requested**), **Stored** with the count of stored versions.
   - A package opened (in place, as the content list's rows open, `collapse-region`): its versions, newest first, paged by 100 with
     **Load more** and a filter field for the version; per version its published time, size (or "size not told by the upstream"), flags,
@@ -1328,7 +1328,7 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     digits in this name, no “-”.") and **Did you mean “guidedtraffic”?** as a link where the upstream has the name the rule makes
     ([Q-CUR-165](#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it));
     **Download this sub-section…** at a level that lists
-    packages, for those who decide. The results: **Package** (name, the description cut to one line with the whole as its title),
+    packages, for those who decide. The results: **Package** (name, the description cut at two lines with **Show more** under it, R-UI-275),
     **Latest**, **State** (**Allowed**, **Delivered**, **Blocked**, **Not allowed**, **Requested**), **Cache** (**Stored** where the
     repository holds a version: the API answers no count, Q-CUR-61). A package opens in place: its head says only what no row above it
     shows ([Q-UI-1192](api-and-ui.md#q-ui-1192--an-opened-upstream-package-says-its-state-once-the-row-shows-the-badge-the-head-the-rule)):

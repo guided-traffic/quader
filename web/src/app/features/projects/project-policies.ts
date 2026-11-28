@@ -4,6 +4,7 @@ import { PermissionPolicy, PolicyApi } from '../../api/authz-api';
 import { SessionStore } from '../../core/session-store';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { RowDescription } from '../../shared/ui/row-description';
 import { actionSummary, principalSummary } from '../permissions/policy-list';
 import { ProjectNeeds, createState } from './project-access';
 
@@ -14,7 +15,7 @@ import { ProjectNeeds, createState } from './project-access';
  */
 @Component({
   selector: 'quader-project-policies',
-  imports: [RouterLink, DataTable, ProjectNeeds],
+  imports: [RouterLink, DataTable, ProjectNeeds, RowDescription],
   template: `
     <quader-project-needs id="needs-project-policies" [state]="state()" capability="policies:write" />
 
@@ -46,7 +47,7 @@ import { ProjectNeeds, createState } from './project-access';
               <span class="badge warn"><span class="material-icons" aria-hidden="true">warning</span><ng-container i18n="@@project-policies.inert">Grants nothing</ng-container></span>
             }
           </th>
-          <td>{{ p.description }}</td>
+          <td><quader-row-description [text]="p.description" [of]="p.name" /></td>
           <td>{{ principalSummary(p) }}</td>
           <td translate="no">{{ actionSummary(p) }}</td>
         </tr>

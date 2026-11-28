@@ -7,6 +7,7 @@ import { DataTable, TableColumn } from '../../app/shared/ui/data-table';
 import { NoValue } from '../../app/shared/ui/no-value';
 import { PageHeader } from '../../app/shared/ui/page-header';
 import { ProjectMark } from '../../app/shared/ui/project-mark';
+import { RowDescription } from '../../app/shared/ui/row-description';
 import { BastionProjects } from '../data/projects';
 import { BastionRepositories } from '../data/repositories';
 import { BastionStateStore } from '../data/state';
@@ -21,7 +22,7 @@ import { BastionStateStore } from '../data/state';
  */
 @Component({
   selector: 'quader-bastion-start',
-  imports: [DataTable, NoValue, PageHeader, ProjectMark, RouterLink],
+  imports: [DataTable, NoValue, PageHeader, ProjectMark, RouterLink, RowDescription],
   template: `
     <quader-page-header heading="Projects" i18n-heading="@@bastion.start.title" />
     <quader-data-table
@@ -50,7 +51,7 @@ import { BastionStateStore } from '../data/state';
           <td>
             @if (descriptionOf(p.key, p.description); as description) {
               <!-- A project's own description is what a person wrote; the built-in project's is the UI's (R-UI-272, Q-UI-895). -->
-              <span class="description" [attr.translate]="builtIn(p.key) ? null : 'no'">{{ description }}</span>
+              <quader-row-description [text]="description" [of]="p.displayName || p.key" [asWritten]="!builtIn(p.key)" />
             } @else {
               <quader-no-value />
             }
@@ -61,11 +62,6 @@ import { BastionStateStore } from '../data/state';
         </tr>
       }
     </quader-data-table>
-  `,
-  styles: `
-    .description {
-      overflow-wrap: anywhere;
-    }
   `,
 })
 export class StartPage {

@@ -7,6 +7,7 @@ import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { NoValue } from '../../shared/ui/no-value';
+import { RowDescription } from '../../shared/ui/row-description';
 import { actionLabel } from './account-rights';
 import { ServiceAccountCreateData, ServiceAccountCreateDialog } from './service-account-list';
 
@@ -18,7 +19,7 @@ import { ServiceAccountCreateData, ServiceAccountCreateDialog } from './service-
  */
 @Component({
   selector: 'quader-repository-service-accounts',
-  imports: [DataTable, NoValue, RouterLink],
+  imports: [DataTable, NoValue, RouterLink, RowDescription],
   template: `
     @if (canCreate()) {
       <div class="toolbar">
@@ -45,7 +46,7 @@ import { ServiceAccountCreateData, ServiceAccountCreateDialog } from './service-
           <th scope="row" class="wrap-name">
             <a [routerLink]="link(a)" translate="no">{{ a.reference }}</a>
             @if (a.description) {
-              <span class="secondary">{{ a.description }}</span>
+              <quader-row-description class="secondary" [text]="a.description" [of]="a.reference" />
             }
           </th>
           <td>{{ rights(a) }}</td>

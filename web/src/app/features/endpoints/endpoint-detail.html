@@ -84,7 +84,7 @@
               <th scope="row" class="wrap-name">
                 <a [routerLink]="['/admin/endpoints', endpoint(), 'rules', rule.name]" translate="no">{{ rule.name }}</a>
                 @if (rule.description) {
-                  <span class="secondary">{{ rule.description }}</span>
+                  <quader-row-description class="secondary" [text]="rule.description" [of]="rule.name" />
                 }
               </th>
               <td class="wrap">

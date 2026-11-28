@@ -22,8 +22,9 @@ export interface TableColumn {
   /** The column's least width (a CSS length), from the list's budget (Q-UI-308): the header cell carries it. It must hold the header's label. */
   readonly width?: string;
   /**
-   * The column takes everything the others leave, and every other column of the list keeps its `width` (Q-UI-330): the name of a
-   * repository list or of the search results, the scope of a token list. Its own `width` is its least.
+   * The column takes everything the others leave at their natural widths, and every other column with a `width` keeps it (Q-UI-330,
+   * Q-UI-1660): the name of a repository list, of an image or package list or of the search results, the scope of a token list. Its own
+   * `width` is its least, which it keeps where the others' natural widths leave less.
    */
   readonly prefer?: boolean;
   /** When the rows stack (R-UI-174), the cell shows its column's name before its value; false where the value says it. */
@@ -197,12 +198,13 @@ export class DataTable {
   private readonly locale = inject(LOCALE_ID);
 
   /**
-   * In a list with a column that prefers the room, every other column keeps its width (the header cell gets it as its size, not
-   * only as its least) and that column asks for the whole table, so the room left over goes to it alone (Q-UI-330).
+   * In a list with a column that prefers the room, every other column with a declared width keeps it (the header cell gets it as its
+   * size, not only as its least, Q-UI-330). The preferring column's size is measured (`measure`, Q-UI-1660): it takes what the others
+   * leave at their natural widths, so a short value of theirs stands on one line wherever the list has the room for it.
    */
   protected kept(c: TableColumn): string | null {
-    if (!this.columns().some((x) => x.prefer)) return null;
-    return c.prefer ? '100%' : (c.width ?? null);
+    if (c.prefer || !this.columns().some((x) => x.prefer)) return null;
+    return c.width ?? null;
   }
 
   constructor() {
@@ -311,19 +313,42 @@ export class DataTable {
     if (times && times.childElementCount > 0) host.style.setProperty('--quader-time-width', `${Math.ceil(times.getBoundingClientRect().width)}px`);
     const table = host.querySelector<HTMLElement>('table.data');
     const region = host.querySelector<HTMLElement>('.table-scroll');
-    if (!this.stack() || !table || !region) {
+    if (!table || !region) {
       host.classList.remove('stacked');
       return;
     }
     if (region.getBoundingClientRect().width === 0) return;
+    // The preferring column's header cell, whose size this measurement sets (Q-UI-1660); it is laid out without one first.
+    const preferred = untracked(() => this.columns()).findIndex((c) => c.prefer);
+    const heads = Array.from(table.querySelectorAll<HTMLElement>(':scope > thead > tr > th'));
+    const prefer = preferred >= 0 ? heads[preferred] : undefined;
+    if (prefer) prefer.style.inlineSize = '';
     const was = host.classList.contains('stacked');
     host.classList.remove('stacked');
     const width = table.style.inlineSize;
     table.style.inlineSize = '0px';
     const need = table.getBoundingClientRect().width;
+    const least = prefer?.getBoundingClientRect().width ?? 0;
+    const stacked = this.stack() && need > region.clientWidth + 0.5;
+    // The room the others leave: the table at its widest, each column without a declared width at its value's whole length (its
+    // max-content) and each with one at that width, the preferring column's own content left out. Where the others and the preferring
+    // column's least fit the room, it takes exactly what they leave; where they do not, it keeps its least and the others share the
+    // rest as the browser shares it. A column that asks for the whole table (a size of 100%) made every other column its least width:
+    // "2 findings · 2 fixable" stood in two lines beside 1,200 px of an image's name and description (owner, 2026-11-28).
+    let size = '';
+    if (prefer && !stacked) {
+      table.style.inlineSize = 'max-content';
+      const others = heads.reduce((sum, th, i) => (i === preferred ? sum : sum + th.getBoundingClientRect().width), 0);
+      const style = getComputedStyle(prefer);
+      const edges = ['paddingInlineStart', 'paddingInlineEnd', 'borderInlineStartWidth', 'borderInlineEndWidth'] as const;
+      const frame = edges.reduce((sum, p) => sum + (parseFloat(style[p]) || 0), 0);
+      const left = Math.floor(region.clientWidth - others);
+      size = `${Math.max(left, Math.ceil(least)) - frame}px`;
+    }
     table.style.inlineSize = width;
-    const stacked = need > region.clientWidth + 0.5;
+    if (prefer) prefer.style.inlineSize = size;
     host.classList.toggle('stacked', stacked);
+    if (!this.stack()) return;
     // A stacked row is a grid of names and values (Q-UI-1050): the column of names is as wide as the longest name its rows show, the
     // same in every row, so a field stands at the same place in each, and at most two fifths of the room, so a long name wraps before
     // the values lose their room; but never narrower than the longest word of the names, so a name wraps between its words and never

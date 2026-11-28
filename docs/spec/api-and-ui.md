@@ -12221,6 +12221,63 @@ Acceptance criteria:
 - Rendered (rule 11): `bastion-hidden-packages`, `bastion-hidden-setup`, `bastion-hidden-image` (a tag's panel without the select), the
   state answered in the browser with `hideRepositories: true`, both schemes, three widths, English and German.
 
+### R-UI-275 · A list's description is bounded and opens downward, and the name takes only the room the other columns leave
+Priority: **P1** · Covers: quader-only
+
+The owner on 2026-11-28, at his Bastion's list of `upstream/docker-hub` (German, about 2,000 px wide): "Im UI des Bastion stelle ich fest,
+dass teilweise die Descriptions für die Images sehr lang sind und dadurch nachfolgende Spalten sehr gedrungen aussehen. Ich denke wir
+sollten die Breite begrenzen und ggf. über ein 'read more' ausklappbar machen. Dann aber eher nach unten als weiterhin die Tabelle zu
+quetschen." The same morning, of the main installation's list of the same repository: "gilt auch für quader". Docker Hub's description of
+`library/ubuntu` (four sentences) stood in three lines under the image's name, the column **Image** took about 1,200 px of the Bastion's
+list and 800 px of the main installation's, and every other column stood at its least width: "2 Befunde · 2 behebbar" in two lines.
+
+- **Bounded.** A description in a list, under a row's name or in a column of its own, shows at most two lines of at most 64 characters'
+  width (`64ch` of its own text), cut with an ellipsis
+  ([Q-UI-1658](#q-ui-1658--a-description-in-a-list-is-two-lines-of-at-most-64-characters-measured-the-same-open-and-closed)). A wide
+  screen does not make a line longer, and a long word (an address) breaks inside itself, so it never widens its column's least width.
+- **Opens downward.** Where it is cut, **Show more** stands under it and opens the whole text below, in the same cell; **Show less**
+  closes it. Opening grows the row's height and never a column's width: the measure is the same open and closed. Whether it is cut is
+  measured (the text laid out at two lines against its whole height, again when its width or its text changes), never guessed by its
+  length; a description that fits has no toggle. The toggle is a button with `aria-expanded`, named "Show more of the description of
+  <name>"; it opens nothing else of the row (a package's versions), and the row's chevron does not open it
+  ([Q-UI-1659](#q-ui-1659--a-cut-description-opens-by-a-word-under-it-in-its-own-cell)).
+- **The name takes what the others leave.** In a list whose name column `prefer`s the room, every other column stands at its natural
+  width (a column without a declared width as wide as its longest value on one line, one with a declared width at that width), and the
+  name column takes the rest; where the others and the name column's least width do not fit, the name column keeps its least and the
+  others share the rest by their content. The lists of a repository's images or packages and of a project's packages, in both
+  applications, prefer their name column
+  ([Q-UI-1660](#q-ui-1660--the-preferring-column-takes-what-the-others-leave-at-their-natural-widths-measured-by-the-table)). The
+  stacking of R-UI-174 is unchanged: it measures the least widths, which this does not touch.
+- **Where.** Every list with a description: a repository's images and packages (R-UI-052) and a project's packages (R-UI-006), at the
+  main installation and in the Bastion's application (R-UI-223); a namespace's packages; the repositories of a project, of every
+  project and of a format's guide; the start page's projects in both applications; the search results' repositories, packages, projects
+  and documentation entries, and the Bastion's documentation hits; the short descriptions of an Ansible collection's contents; a remote's
+  upstream lookup (its one line cut before,
+  [remote-curation.md](remote-curation.md) R-CUR-018); the Bastion's repositories of a project; and the lists of the admin area with a
+  description (groups, policies, service accounts of the installation and of a project and repository, a project's policies, limit
+  profiles, an endpoint's exposure rules, a service account's technical tokens). One component does it,
+  `<quader-row-description>` of [row-description.ts](../../web/src/app/shared/ui/row-description.ts). A description that is a page's own
+  heading text (a package's page, a repository's page, a project's page) is no list and is shown whole.
+
+*Built on 2026-11-28 (B-1128d):* [row-description.ts](../../web/src/app/shared/ui/row-description.ts) and its use in every list above;
+`measure` and `kept` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts); `prefer` on the name columns of
+[repository-items.ts](../../web/src/app/views/repositories/repository-items.ts) and
+[package-table.ts](../../web/src/app/views/packages/package-table.ts).
+
+Acceptance criteria:
+
+- Unit ([row-description.spec.ts](../../web/src/app/shared/ui/row-description.spec.ts), under a second, two texts of about 140
+  characters): `R-UI-275 a description cut at two lines offers Show more, named after its row, which opens it downward and closes it
+  again` (the toggle's name, `aria-expanded` and `aria-controls`, the measure unchanged when opened, the row's click not reached, no
+  serious axe finding) and `R-UI-275 a description that fits its two lines shows no toggle, and one whose text grows past them shows it`.
+- Unit ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts)): `R-UI-275 a column that prefers the room takes what the
+  others leave at their natural widths, and keeps its least where they do not fit`.
+- Rendered (rule 11): `repository-oci-cache-description` (the main installation's remote `image-cache` with downloads, as the power user)
+  and `bastion-repository-oci-description` (the Bastion's `image-source`), closed and opened, at 390, 1,024 and 1,440 px, both schemes,
+  English and German; the walk ([descriptions.ts](../../web/e2e/renders/descriptions.ts)) fails where opening changes the width of a
+  column or of a cell of the row. The seed's image `tools/agent` carries a description of Docker Hub's `library/ubuntu`'s length. The
+  render run's report names no `cramped` finding: a short value beside the description stands on one line where the list has the room.
+
 ## Deferred
 
 P2, Later and Out-of-scope entries of the three catalog pages this page draws on, plus P1 entries
@@ -17952,6 +18009,10 @@ beside them (Q-UI-327).
 has a `fill` column any more, so the data table sums no room for one; a column that `prefer`s takes what the others leave, and a
 `narrow` column gives its room to the others below 64 rem.
 
+**Revised by [Q-UI-1660](#q-ui-1660--the-preferring-column-takes-what-the-others-leave-at-their-natural-widths-measured-by-the-table)
+(2026-11-28):** what the others leave is measured at their natural widths; a preferring column no longer asks for the whole table, which
+had left every other column at its least width.
+
 ### Q-UI-309 · An empty list or region is a sentence and the action that fills it, without a frame
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
@@ -18516,6 +18577,10 @@ now: the column takes what the others leave, and they keep their widths.
 **Revised by [Q-UI-563](#q-ui-563--a-column-is-as-wide-as-its-content-what-never-breaks-declares-no-width-and-the-columns-that-wrap-share-the-room)
 (2026-11-18):** a column that never breaks declares no width; in the admin area's repository list the repository and the project
 share the room, and only a list with one wrapping column lets it prefer.
+
+**Revised by [Q-UI-1660](#q-ui-1660--the-preferring-column-takes-what-the-others-leave-at-their-natural-widths-measured-by-the-table)
+(2026-11-28):** the preferring column takes what the others leave at their natural widths, measured by the table; the others with a
+declared width keep it, and those without one hold their longest value on one line wherever the list has the room.
 
 ### Q-UI-331 · An endpoint's rules are the shared data table, and a rule's client address is the row's copy button
 
@@ -33456,6 +33521,78 @@ Bastion takes no upload. A generic file's download address follows by its origin
 deployment's; an address on another origin is not shown rather than shown wrong. **Applied in the spec:** R-UI-271; code:
 [client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts), [client-command.ts](../../web/src/app/views/packages/client-command.ts),
 [destinations.ts](../../web/src/app/views/packages/destinations.ts), [repository-destinations.ts](../../web/src/app/core/repository-destinations.ts).
+
+### Q-UI-1658 · A description in a list is two lines of at most 64 characters, measured the same open and closed
+
+Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; the owner reviews it at the
+walkthrough. R-UI-275.
+
+Context: the owner's "die Breite begrenzen" of 2026-11-28. A description under a name was as long as it was: one line of up to 200
+characters on a wide screen, three or four lines in a narrow column, and its length was what the name column asked of the table.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two lines of at most `64ch` (about 75 letters of the description's own size), cut with an ellipsis (chosen) | The first sentence of most descriptions stands whole (Docker Hub's `library/ubuntu`: "The Ubuntu container image maintained by Canonical" and the start of the next); a line of a reading measure, as long at 2,000 px as at 1,440 | A row with a cut description is a line taller than with one |
+| (b) One line | The rows stay as high as without a description | In a column of 12 to 16 rem at 1,024 px, about 35 letters: too little to tell what a package is |
+| (c) Three lines | More of the text | The row of one long description is three times as high as its neighbours, which is the owner's complaint turned sideways |
+| (d) A width in pixels | Simple | A German list and a list of 12 px text need another number |
+
+**Choice:** (a). The bound is the text's (`max-inline-size: 64ch`, `-webkit-line-clamp: 2`), the same open and closed, so opening changes
+no column's width; a long word breaks inside itself (`overflow-wrap: anywhere`), so it never raises the column's least width. **Rationale:**
+two lines are what a reader scans a list by; the rest is one click away, where the row is. The development agent revisits one line if
+the owner finds the lists too tall.
+
+**Applied in the spec:** R-UI-275. Code: [row-description.ts](../../web/src/app/shared/ui/row-description.ts).
+
+### Q-UI-1659 · A cut description opens by a word under it, in its own cell
+
+Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; the owner reviews it at the
+walkthrough. R-UI-275.
+
+Context: the owner's "ggf. über ein 'read more' ausklappbar machen. Dann aber eher nach unten als weiterhin die Tabelle zu quetschen."
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Show more** / **Show less**, a word in the link's colour on a line of its own under the cut text, a button with `aria-expanded` and the name "Show more of the description of <name>"; only where the text is cut, measured (chosen) | The owner's words; the text opens where it stands and the row grows downward; a keyboard and a screen reader reach it like any button; a description that fits shows nothing | One more line under a cut description |
+| (b) The word at the end of the second line, over the text | No extra line | It hides the last words of the cut line, and the float that places it there is fragile in a table's cell in three engines |
+| (c) The whole text as a title or a tooltip | Nothing added to the row | A tooltip is not "nach unten"; a touch screen has no hover; a title is not read by every screen reader |
+| (d) The row's chevron opens the description with the versions | One control | Two things behind one control; a list without a chevron (projects, policies) has nothing to open it |
+
+**Choice:** (a). The toggle stops its click, so a row that opens on a click does not open, and the row's chevron does not open the
+description. The visible word is in the accessible name, the name ends with the row's name, so a screen reader's list of buttons tells
+them apart. **Rationale:** the description is the row's, the toggle the description's: one control per thing, where it is read. The
+development agent revisits (b) if the owner finds the extra line too much.
+
+**Applied in the spec:** R-UI-275; [remote-curation.md](remote-curation.md) R-CUR-018 (the upstream lookup's description, one line with a
+title before). Code: [row-description.ts](../../web/src/app/shared/ui/row-description.ts).
+
+### Q-UI-1660 · The preferring column takes what the others leave at their natural widths, measured by the table
+
+Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; the owner reviews it at the
+walkthrough. R-UI-275; revises the way of [Q-UI-330](#q-ui-330--a-list-takes-its-columns-from-the-job-of-its-kind-of-user-the-important-properties-are-columns-and-the-address-takes-no-more-than-its-share)'s
+`prefer`.
+
+Context: the owner's "nachfolgende Spalten sehr gedrungen" of 2026-11-28. Two causes, found in the code: a list without a preferring
+column (a repository's images) shared its room by the columns' longest lines, and the description's line of 480 characters was the name
+column's, so it took nearly all of it; a list with one (Q-UI-330) gave that column `inline-size: 100%`, and a table gives a column that
+asks for the whole of it everything but the other columns' least widths. Either way "2 Befunde · 2 behebbar", "Geprüft" and "vor 13
+Stunden" stood at their least widths, and the first in two lines, with hundreds of pixels beside them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The table measures it: after its least width (R-UI-174), the table at its widest gives each other column's natural width (a column without a declared width at its longest value on one line, one with a declared width at that); where they and the preferring column's least fit the room, the preferring column's size is the room they leave, in pixels; where they do not, it keeps its least and the others share the rest by their content; the name columns of the image and package lists prefer (chosen) | A short value stands on one line wherever the list has the room, in every list that prefers, without a width for one screen; the name gets every pixel the others do not need; no number to maintain | One more layout of the table when it measures (Q-UI-680 lays it out twice already) |
+| (b) Keep `100%` and give the other columns `white-space: nowrap` | CSS only | Their least widths grow, and the lists stack earlier: at 1,024 px the image list would stand as blocks, which R-UI-174 and Q-UI-969 forbid |
+| (c) A declared width per column for the longest value | No measurement | A width for one language and one screen; "2 findings · 2 fixable" is longer with more findings |
+| (d) Only bound the description | Smallest | In the lists that prefer, the other columns stay at their least widths whatever the description |
+
+**Choice:** (a), in `measure` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts): the preferring header's size is set by the
+measurement, not by the template (`kept` binds the declared widths of the others only). A stacked list sets none. **Rationale:** what the
+others need is a property of their values and only the browser knows it, as Q-UI-680 found for the stacking. The development agent
+revisits a column of long prose beside a preferring one, which this gives its whole line where it fits.
+
+**Applied in the spec:** R-UI-275; Q-UI-330 and Q-UI-308 in what a preferring column takes. Code:
+[data-table.ts](../../web/src/app/shared/ui/data-table.ts), [repository-items.ts](../../web/src/app/views/repositories/repository-items.ts),
+[package-table.ts](../../web/src/app/views/packages/package-table.ts).
 
 ### Q-UI-1661 · A coloured line only for what to act on now or what is wrong now; a standing fact goes behind the sign or into the manual
 

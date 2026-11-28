@@ -49,7 +49,7 @@
           <quader-signature-badge [state]="row.signature" />
         </span>
         @if (row.description) {
-          <span class="secondary" translate="no">{{ row.description }}</span>
+          <quader-row-description class="secondary" [text]="row.description" [of]="row.name" />
         }
         <quader-package-tags [tags]="row.keywords" [project]="scope()" [format]="row.format" />
       </th>

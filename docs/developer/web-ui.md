@@ -1858,7 +1858,8 @@ A dialog's test opens it through `QuaderDialog` (or the screen's own action) and
 Its look is the reference's table (Q-UI-128, `_list-screens.scss`): no border around it, 16 px in every cell, the
 head in the heading colour at weight 600 between two hairlines, scrolling with the page (R-UI-215, Q-UI-1110), a hairline under every row. It also owns the layout of every
 list (Q-UI-308): a column's `width` is its least width, carried by the header cell; a column that `prefer`s takes every pixel the
-others leave, and they keep their widths (Q-UI-330); the table's room (`.table-scroll`) never scrolls and keeps no room for a
+others leave at their natural widths, measured with the stacking (`measure` sets its size in pixels; the others with a `width` keep
+it, Q-UI-330, Q-UI-1660); the table's room (`.table-scroll`) never scrolls and keeps no room for a
 scrollbar, so the table ends where the lines above it end (Q-UI-427); every cell is aligned to the top with a control centred on the first line (a control stands at the line's top, its margins the line's height); where its columns at their least widths do not fit its room the rows stack (`measure` sets the class `stacked`, measured again when the list's width (a ruler of no height) or its rows change; `[stack]="false"` keeps the table; Q-UI-680), the cells of a stacked row side by side after the name's line (Q-UI-681), and the head shows only the headers with `aria-sort`, as a row of sort buttons (Q-UI-391), and after every change of the body the table labels each cell with its column
 (`data-label`, unless `stackLabel: false`) and marks a cell without a value (`data-empty`). An empty list shows
 `<quader-empty-state>` with the content marked `emptyAction`.

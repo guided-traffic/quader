@@ -7,6 +7,7 @@ import { TextField } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { RowDescription } from '../../shared/ui/row-description';
 import { FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { ProjectLink } from '../../shared/ui/project-link';
@@ -42,7 +43,7 @@ export function actionSummary(policy: Pick<PermissionPolicy, 'entries'>): string
  */
 @Component({
   selector: 'quader-policy-list',
-  imports: [PageHeader, RouterLink, DataTable, FilterPanel, ListHead, Needs, NoValue, PrincipalField, ProjectLink, TextField],
+  imports: [PageHeader, RouterLink, DataTable, FilterPanel, ListHead, Needs, NoValue, PrincipalField, ProjectLink, RowDescription, TextField],
   templateUrl: './policy-list.html',
   styleUrl: '../../shared/access/access.scss',
 })

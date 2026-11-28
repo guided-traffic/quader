@@ -141,13 +141,6 @@
   font-weight: 600;
 }
 
-// The upstream's description is one line, cut (R-CUR-018); the whole stands in the opened package.
-.hit-description {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-}
 
 td.keep {
   white-space: nowrap;

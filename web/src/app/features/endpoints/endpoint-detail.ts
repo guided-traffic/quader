@@ -11,6 +11,7 @@ import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
 import { CopyButton } from '../../shared/copy-button';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { RowDescription } from '../../shared/ui/row-description';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { ErrorNotice } from '../../shared/error-notice';
 import { TextField } from '../../shared/access/fields';
@@ -44,6 +45,7 @@ import { Busy } from '../../shared/ui/busy';
     TextField,
     Tooltip,
     NoValue,
+    RowDescription,
   ],
   templateUrl: './endpoint-detail.html',
   styleUrl: './endpoint-detail.scss',

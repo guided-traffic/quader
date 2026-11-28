@@ -4,6 +4,7 @@ import { LimitProfile, UsageRow } from '../../api/limits-api';
 import { TechnicalToken } from '../../api/technical-tokens-api';
 import { TokenLastDayCell, TokenLimitCell } from '../limits/technical-token-limit';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { RowDescription } from '../../shared/ui/row-description';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { EXPIRING_SOON_DAYS } from '../../shared/access/token-table';
@@ -43,7 +44,7 @@ export interface TokenLimitsView {
  */
 @Component({
   selector: 'quader-technical-token-table',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DataTable, TimeAgo, TokenLastDayCell, TokenLimitCell, Tooltip],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DataTable, RowDescription, TimeAgo, TokenLastDayCell, TokenLimitCell, Tooltip],
   template: `
     <quader-data-table [caption]="caption()" [columns]="columns()" [empty]="tokens().length === 0" [emptyText]="emptyText()">
       @for (t of tokens(); track t.id) {
@@ -70,7 +71,7 @@ export interface TokenLimitsView {
               }
             }
             @if (t.description) {
-              <span class="secondary">{{ t.description }}</span>
+              <quader-row-description class="secondary" [text]="t.description" [of]="t.name" />
             }
           </th>
           @if (limits(); as l) {

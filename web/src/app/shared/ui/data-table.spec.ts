@@ -251,36 +251,67 @@ describe('Data table', () => {
     expect(value!.hasAttribute('data-empty')).toBe(false);
   });
 
-  it('a column that prefers the room takes what the others leave, and the other columns keep their widths', async () => {
+  it('R-UI-275 a column that prefers the room takes what the others leave at their natural widths, and keeps its least where they do not fit', async () => {
     @Component({
       imports: [DataTable],
       template: `
         <quader-data-table caption="Things" [columns]="columns">
-          <tr>
-            <th scope="row">one</th>
-            <td>generic</td>
-            <td class="actions"><button type="button">x</button></td>
-          </tr>
+          @for (r of rows(); track r) {
+            <tr>
+              <th scope="row">{{ r }}</th>
+              <td>generic</td>
+              <td class="actions"><button type="button">x</button></td>
+            </tr>
+          }
         </quader-data-table>
       `,
     })
     class Prefer {
+      readonly rows = signal(['one']);
       readonly columns: readonly TableColumn[] = [
         { id: 'name', label: 'Name', width: '13rem', prefer: true },
-        { id: 'format', label: 'Format', width: '8rem' },
+        { id: 'format', label: 'Format' },
         { id: 'actions', label: 'Actions', hideLabel: true, width: '2rem' },
       ];
     }
-    TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({ imports: [Prefer] }).compileComponents();
-    const fixture = TestBed.createComponent(Prefer);
-    await fixture.whenStable();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const root = fixture.nativeElement as HTMLElement;
-    const heads = [...root.querySelectorAll<HTMLElement>('thead th')];
-    expect(heads.map((h) => h.style.minInlineSize)).toEqual(['13rem', '8rem', '2rem']);
-    expect(heads.map((h) => h.style.inlineSize)).toEqual(['100%', '8rem', '2rem']);
+    // jsdom lays nothing out: the widths are what the browser would measure. The preferring column's header is 200 px at the table's
+    // least and 900 px at its widest (a long description); the others are 150 and 50 px at the table's widest.
+    let room = 1000;
+    const tables: string[] = [];
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const least = this.closest('table')?.style.inlineSize === '0px';
+      const row = this.parentElement;
+      const head = this.tagName === 'TH' && row?.parentElement?.tagName === 'THEAD' ? Array.from(row.children).indexOf(this) : -1;
+      if (head >= 0) tables.push(this.closest('table')!.style.inlineSize);
+      const width = this.tagName === 'TABLE' ? 250 : head === 0 ? (least ? 200 : 900) : head === 1 ? 150 : head === 2 ? 50 : room;
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => room);
+    try {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({ imports: [Prefer] }).compileComponents();
+      const fixture = TestBed.createComponent(Prefer);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const heads = [...root.querySelectorAll<HTMLElement>('thead th')];
+      expect(heads.map((h) => h.style.minInlineSize)).toEqual(['13rem', '', '2rem']);
+      // The others at their natural widths (150 and 50 px) leave 800 px; a declared width of another column is kept as its size.
+      expect(tables).toContain('max-content');
+      expect(heads.map((h) => h.style.inlineSize)).toEqual(['800px', '', '2rem']);
+      expect(root.querySelector<HTMLElement>('table.data')!.style.inlineSize).toBe('');
+      // Less room than the others and the preferring column's least need: it keeps its least, and the others share the rest.
+      room = 300;
+      fixture.componentInstance.rows.set(['one', 'two']);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+      expect(heads[0]!.style.inlineSize).toBe('200px');
+    } finally {
+      rect.mockRestore();
+      client.mockRestore();
+    }
   });
 
   it('R-UI-174 a stacked cell is named after its column also when the columns changed before the rows did', async () => {

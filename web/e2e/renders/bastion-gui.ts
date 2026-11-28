@@ -6,6 +6,7 @@ import { docsDeb } from './debdocs';
 import { factsNugetReadme } from './facts';
 import { bastionEdge, locale } from './paths';
 import { fileCommands } from './file-commands';
+import { descriptionOpened } from './descriptions';
 import { rowCommandFromList } from './version-heads';
 import { Api, ansiblePackage, expectStatus, nugetPackage, otherProject, publicDownloads, remoteImage, remoteSource } from './seed';
 import type { Screen } from './screens';
@@ -306,6 +307,8 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-versions-graded', path: `${pkg(publicGradedPackage)}/-/versions`, kinds: ['anonymous'], de: true },
   { id: 'bastion-setup-npm', path: `${P}/repositories/npm-open-source/setup?client=npm`, kinds: ['anonymous'], walk: setupSteps, de: true },
   { id: 'bastion-setup-oci', path: `${P}/repositories/${remoteSource.key}/setup?client=docker`, kinds: ['anonymous'], walk: setupSteps, de: true },
+  // The owner's screen of 2026-11-28: an image's long description in the list of a public repository, closed and opened (R-UI-275).
+  { id: 'bastion-repository-oci-description', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: descriptionOpened, de: true },
   { id: 'bastion-setup-generic', path: `${downloads}/setup?client=curl`, kinds: ['anonymous'], walk: setupSteps, de: true },
   { id: 'bastion-time-iso', path: `${P}/packages`, kinds: ['anonymous'], walk: isoTime, de: true },
   { id: 'bastion-not-ready', path: `${B}/`, kinds: ['anonymous'], walk: notReady, expected: notReadyAnswer, de: true },

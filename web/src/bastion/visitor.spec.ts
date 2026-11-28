@@ -103,7 +103,7 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
     const links = [...root.querySelectorAll('tbody th a')];
     expect(links.map((a) => a.textContent?.trim())).toEqual(['Platform team', 'Tools']);
     expect(links[0]?.getAttribute('href')).toBe('/projects/platform');
-    expect([...root.querySelectorAll('tbody .description')].map((p) => p.textContent?.trim())).toEqual([
+    expect([...root.querySelectorAll('tbody quader-row-description .text')].map((p) => p.textContent?.trim())).toEqual([
       'Images and packages the platform team publishes.',
     ]);
   });
@@ -118,7 +118,7 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
       http.expectOne('/ui/data/v1/projects').flush({ items: [upstream, ...PROJECTS.items] });
       http.expectOne('/ui/data/v1/repositories').flush({ items: [] });
       await settled(fixture);
-      const descriptions = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody .description')];
+      const descriptions = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody quader-row-description .text')];
       expect(descriptions.map((p) => p.textContent?.trim())).toEqual([
         'Die öffentlichen Registrys, die diese Installation jedem Projekt anbietet.',
         'Images and packages the platform team publishes.',
