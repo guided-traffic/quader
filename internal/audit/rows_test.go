@@ -214,3 +214,31 @@ func unregister(name string) {
 	delete(reg.by, name)
 	reg.mu.Unlock()
 }
+
+// TestR_OPS_013_DetailsAndJournalEntriesAreScrubbed: a Quader token, an Authorization value, the user information and a signed
+// query value in an event's details or journal entry are replaced before the row is built, at any depth; numbers keep their text,
+// and details without a trigger are stored byte for byte.
+func TestR_OPS_013_DetailsAndJournalEntriesAreScrubbed(t *testing.T) {
+	raw := json.RawMessage(`{"n":12345678901234567890,"a":{"b":["Bearer abcdefghijklmn","x"]},"t":"qdr_pat_0123456789abcdef","u":"https://u:pw@host/p?token=s3cret&q=npm","h":"<a&b>"}`)
+	got, err := object(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"abcdefghijklmn", "0123456789abcdef", "u:pw", "s3cret"} {
+		if strings.Contains(string(got), secret) {
+			t.Errorf("the details keep %q: %s", secret, got)
+		}
+	}
+	for _, kept := range []string{`12345678901234567890`, `q=npm`, `<a&b>`, `"x"`} {
+		if !strings.Contains(string(got), kept) {
+			t.Errorf("the details lost %q: %s", kept, got)
+		}
+	}
+	plain := json.RawMessage(`{"tokenId":"7f0c", "credential":"pat"}`)
+	if got, err := object(plain); err != nil || string(got) != string(plain) {
+		t.Errorf("details without a trigger = %s (%v), want them as written", got, err)
+	}
+	if got, err := journalEntry(EventType{Name: "rtest.x", Journal: JournalRevocation}, Event{Journal: json.RawMessage(`{"k":"Basic dXNlcjpwYXNzd29yZA=="}`)}); err != nil || strings.Contains(string(got), "dXNlcjpwYXNzd29yZA") {
+		t.Errorf("journal entry = %s (%v), want the Basic value scrubbed", got, err)
+	}
+}

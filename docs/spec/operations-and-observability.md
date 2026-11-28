@@ -2119,6 +2119,9 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
    connection test, Q-REPO-489). The functions of `internal/observability` build every such address
    (`ScrubURL`, `ScrubHandedURL`, `ScrubRequestURL`, `ScrubURLPath`), and a log field `url` takes its value from one of
    them (the check `CheckURLLogFields` of [internal/archtest](../../internal/archtest/urlfield.go)).
+8. **Audit details.** The audit writer runs the same scrubber over every string value of an event's details and journal entry before it stores them
+   (`object` of [row.go](../../internal/audit/row.go)); a value the scrubber does not recognise stays
+   ([H-121](../security/audit.md#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details)).
 
 **Acceptance criteria:** a test suite logs in, publishes with `npm publish` and with
 `dotnet nuget push --api-key "$TOKEN"`, creates a templated webhook with a secret, and creates a

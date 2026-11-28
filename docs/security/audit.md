@@ -96,8 +96,8 @@ warning in the migrate Job and in every replica.
 For an event type flagged `journal: revocation` the writer inserts a `revocation_outbox` row in the same transaction: the event's
 `id`, its `occurred_at` as `at`, its registry name and the producer's entry. A flagged type with a required entry fails the
 transaction when the producer passes none, so a producer bug cannot silently drop a revocation; an entry on an unflagged type is an
-error, so one cannot be silently ignored either. The entry is whatever the producer supplies; the writer checks that it is a JSON
-object and stores it as it is. Producers keep secrets and token hashes out of it ([H-121](#h-121--event-details-and-journal-entries-are-not-checked-for-secrets)).
+error, so one cannot be silently ignored either. The writer checks that the entry is a JSON object and scrubs its string values as it does the details; producers keep secrets and token
+hashes out of it ([H-121](#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details)).
 The shipper reads the outbox and writes its rows to the journal in object storage: the job `revocation-journal-ship`, which a
 `worker` enqueues every `backup.revocation_journal.ship_interval` while the outbox holds a row and runs under a singleton lease with the
 runtime credential of the blob bucket ([internal/journal/ship](../../internal/journal/ship), [wire_journal.go](../../internal/app/wire_journal.go)).
@@ -148,19 +148,16 @@ does not ship logs externally. For single-role installations it also covers a co
 It becomes real for anyone who obtains the owner credential of the migration Job, a superuser
 login, or, in single-role mode, the runtime credential.
 
-### H-121 · Event details and journal entries are not checked for secrets
+### H-121 · A secret the scrubber does not recognise is stored in event details
 
-Stage: `RecordTx` and `Record` ([row.go](../../internal/audit/row.go), `toRow`; [recorder.go](../../internal/audit/recorder.go), `journalEntry`).
+Stage: `RecordTx` and `Record` ([row.go](../../internal/audit/row.go), `object`, used for details and journal entries). Details and a
+journal entry that hold a substring the log scrubber acts on are decoded and every string value runs through `observability.Scrub`
+([redact.go](../../internal/observability/redact.go), R-OPS-013) before the row is built, so a Quader token, an `Authorization` value,
+user information and a signed query value never reach `audit_event`, its export or `revocation_outbox`.
 
-Live today. The writer checks that details and a journal entry are JSON objects and bounds their size; it does not look inside. A
-producer that puts a token value, a hash, a password or an authorization code into `details` or into the entry stores it in
-`audit_event` or `revocation_outbox` and, for the log copy, writes it to the log stream, where only the logger's pattern scrubber
-([redact.go](../../internal/observability/redact.go)) stands in the way for Quader-format tokens. Subject: every secret a
-producer might hold at the moment it records an event. The data schemas of the registry list the allowed keys but are not enforced at
-insert.
-
-What makes it real: a producer change that adds a field carrying a credential. The stored copy and the exported copy are not scrubbed;
-the log copy is scrubbed for Quader token patterns only.
+Live today for what the scrubber does not recognise: a bare password, a hash or a third-party token without a scheme that a producer puts
+into `details`. Keys are not judged by name (a dozen detail keys such as `tokenId` or `credential` carry no secret). What makes it real: a
+producer change that adds a field carrying such a value.
 
 ### H-122 · A crashed replica loses the buffered asynchronous events and its open summaries
 
