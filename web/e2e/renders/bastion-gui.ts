@@ -6,7 +6,7 @@ import { docsDeb } from './debdocs';
 import { factsNugetReadme } from './facts';
 import { bastionEdge, locale } from './paths';
 import { fileCommands } from './file-commands';
-import { descriptionOpened } from './descriptions';
+import { descriptionOpened, repositoryItems } from './descriptions';
 import { rowCommandFromList } from './version-heads';
 import { Api, ansiblePackage, expectStatus, nugetPackage, otherProject, publicDownloads, remoteImage, remoteSource } from './seed';
 import type { Screen } from './screens';
@@ -240,8 +240,17 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-start-empty', path: `${B}/`, kinds: ['anonymous'], walk: emptyStart, de: true },
   // A project's view (R-UI-273): its repositories, a repository of images, of npm packages, the ClamAV definitions; the files above.
   { id: 'bastion-project-repositories', path: `${P}/repositories`, kinds: ['anonymous'], walk: filterRepositories, de: true },
-  { id: 'bastion-repository-images', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: repositoryOpened, de: true },
-  { id: 'bastion-repository-npm', path: `${P}/repositories/npm-open-source`, kinds: ['anonymous'], walk: repositoryOpened, de: true },
+  // Without the side bar the list of images is a table from 1,024 px, npm's from 1,440 px in German too (Q-UI-1666).
+  { id: 'bastion-repository-images', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: repositoryOpened, de: true, tables: repositoryItems },
+  {
+    id: 'bastion-repository-npm',
+    path: `${P}/repositories/npm-open-source`,
+    kinds: ['anonymous'],
+    walk: repositoryOpened,
+    de: true,
+    tables: repositoryItems,
+    tablesFrom: 1440,
+  },
   { id: 'bastion-repository-clamav', path: `${B}/projects/upstream/repositories/clamav`, kinds: ['anonymous'], walk: clamavDatabases, de: true },
   // The switch Hide repositories on (R-UI-274): the project's packages alone, Set up client without the repository, an image's tags
   // and a tag's panel without the select Repository.

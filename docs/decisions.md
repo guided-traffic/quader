@@ -13463,10 +13463,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-869 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+870 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 869 questions</summary>
+<summary>Q-UI: 870 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14339,6 +14339,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1663](spec/api-and-ui.md#q-ui-1663--one-segmented-control-joined-default-buttons-the-chosen-one-in-the-references-selected-state) | One segmented control: joined default buttons, the chosen one in the reference's selected state | Decided by the development agent on 2026-11-28 | (a) The shared `.segmented` of [_controls.scss](../web/src/styles/_controls.scss): the buttons joined, two neighbours' borders one line, the chosen one in the reference's selected state (`--quader-btn-selected-*`); a state shown and not offered (a Bastion's **Custom**) no segment: none is chosen, and a neutral badge after the group names the state (a fourth segment wrapped the group at 1,024 px); every group of buttons that picks one value takes it: the Bastion's preset and mode, the period of the usage screens, of the storage page and of the vulnerability trend, the storage findings' **Open** and **All**, a remote's download states, a delivery rule's **Allow** and **Block**, the views of the CI mapping editor and of the claim tester | — |
 | [Q-UI-1664](spec/api-and-ui.md#q-ui-1664--a-bastions-mode-is-a-segmented-control-of-its-two-states-the-other-one-opens-the-dialog) | A Bastion's mode is a segmented control of its two states; the other one opens the dialog | Decided by the development agent on 2026-11-28 | (a) A segmented control **Enforce** and **Audit**, the mode in force selected; the other segment opens the dialog of R-UI-182 for this Bastion, after recent authentication, as the button did; the one in force does nothing; a reader reads the word | — |
 | [Q-UI-1665](spec/api-and-ui.md#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside) | Every Bastion card starts folded, and a folded head names the warnings inside | Decided by the owner on 2026-11-28 | (a) Every card starts folded; where a folded card warns about something its badge does not say, the head's line after the badge holds one mark in the warning's colour: the sign, the first warning's words in the card's order, "+n" for more, a tooltip naming each; gone while the card is open | — |
+| [Q-UI-1666](spec/api-and-ui.md#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least) | A repository's image and package list is a table at 1,440 px in both languages; a header longer than its values may wrap, and the name takes 10 rem at least | Decided by the development agent on 2026-11-28 | (a), in [data-table.ts](../web/src/app/shared/ui/data-table.ts) (`wrap` of a column, the header's last word and its help sign in one unbreakable piece: a sign kept in the label's room by a negative margin made Chromium count that room once more in the least width), [_list-screens.scss](../web/src/styles/_list-screens.scss), `malwareColumn` of [malware-mark.ts](../web/src/app/shared/malware/malware-mark.ts) and the name's 10 rem of [repository-items.ts](../web/src/app/views/repositories/repository-items.ts), in both applications. | — |
 
 </details>
 

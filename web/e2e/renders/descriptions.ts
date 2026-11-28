@@ -1,6 +1,12 @@
 import { Page, expect } from '@playwright/test';
 
 /**
+ * The list of a repository's images or packages in both applications, not the lists of versions opened in its rows: a table from 1,440 px
+ * on, in German too (`tables` and `tablesFrom` of a screen, Q-UI-1666).
+ */
+export const repositoryItems = 'quader-repository-items > quader-data-table';
+
+/**
  * A list whose row carries a long description (R-UI-275): as it opens, the description cut at two lines with **Show more** under it;
  * then opened, the whole text below in the same cell. Opening grows the row's height and keeps every column's width, which the walk
  * measures before it yields the opened state: a cell may lose only the width of the window's scrollbar, where the taller page brings

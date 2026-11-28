@@ -33,7 +33,7 @@ import {
   genericNotes,
 } from './seed';
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
-import { descriptionOpened } from './descriptions';
+import { descriptionOpened, repositoryItems } from './descriptions';
 import { gradedPackage, manyVersionsPackage, publicGradedPackage, zipArchive } from './advisories';
 import { anonymousCard, anonymousEndOfLife, anonymousFindings } from './anonymous-vulnerabilities';
 import { bastionScreens } from './bastion-gui';
@@ -173,6 +173,12 @@ export interface Screen {
    * as a selector inside `main`. One that stands as blocks there is a finding `stacked`.
    */
   readonly tables?: string;
+  /**
+   * The narrowest width of the run from which the lists of `tables` keep the form of a table: 1,024 px where it is not named; 1,440 px for
+   * a list whose columns fill the room at 1,440 px and stand as blocks at 1,024 px with the side bar (a repository's images or packages,
+   * Q-UI-1666).
+   */
+  readonly tablesFrom?: number;
   /**
    * A flow through the screen: each value it yields names a state that is rendered, after the actions before it ran. Without a
    * walk the screen is rendered as it opens and with each of its tabs.
@@ -3361,8 +3367,9 @@ export const screens: readonly Screen[] = [
   // was pulled through it, which the seed cannot do (Docker Hub is not reachable for certain): in a fresh database it is the empty
   // state, and the opened rows of `repository-oci` show the same rows with data.
   { id: 'repository-oci-public-remote', path: `${O}/repositories/guidedtraffic`, kinds: ['anonymous', 'plain'], expected: noSession },
-  // A remote that cached tags of an image of two platforms (W-24): a known size, a partial one and one that is not known.
-  { id: 'repository-oci-cache', path: `${O}/repositories/${remoteCache.key}`, kinds: all, walk: rowOpened },
+  // A remote that cached tags of an image of two platforms (W-24): a known size, a partial one and one that is not known. Its list of
+  // eight columns is a table at 1,440 px (Q-UI-1666), in German too (repository-oci-cache-description).
+  { id: 'repository-oci-cache', path: `${O}/repositories/${remoteCache.key}`, kinds: all, walk: rowOpened, tables: repositoryItems, tablesFrom: 1440 },
   // A remote whose tag arrived by a background download after a HEAD of its manifest (W-25, R-REPO-065): listed, the size of the two
   // platforms of its list, partial, and no client download.
   { id: 'repository-oci-probed', path: `${O}/repositories/${probedCache.key}`, kinds: all, walk: rowOpened },
@@ -3375,9 +3382,19 @@ export const screens: readonly Screen[] = [
   // tabs), a NuGet package's (three), a Debian package's and an Ansible collection's (one client, its name as the row's label).
   { id: 'repository-oci-cache-menu', path: `${O}/repositories/${remoteCache.key}`, kinds: ['power'], walk: rowCommand, de: true },
   // An image's long description in the list of a remote with downloads (R-UI-275, owner 2026-11-28): cut at two lines with Show more,
-  // then opened downward; the columns beside it keep their short values on one line from 1,440 px.
-  { id: 'repository-oci-cache-description', path: `${O}/repositories/${remoteCache.key}`, kinds: ['power'], walk: descriptionOpened, de: true },
-  { id: 'repository-npm-vendor-menu', path: `${P}/repositories/npm-vendor`, kinds: ['plain'], walk: rowCommand, de: true },
+  // then opened downward; the columns beside it keep their short values on one line from 1,440 px, and the list is a table there.
+  {
+    id: 'repository-oci-cache-description',
+    path: `${O}/repositories/${remoteCache.key}`,
+    kinds: ['power'],
+    walk: descriptionOpened,
+    de: true,
+    tables: repositoryItems,
+    tablesFrom: 1440,
+  },
+  // The widest list of a repository's packages, Install in German (Installieren) beside the grades and the malware marks: a table at
+  // 1,440 px (Q-UI-1666).
+  { id: 'repository-npm-vendor-menu', path: `${P}/repositories/npm-vendor`, kinds: ['plain'], walk: rowCommand, de: true, tables: repositoryItems, tablesFrom: 1440 },
   { id: 'repository-nuget-menu', path: `${O}/repositories/nuget`, kinds: ['plain'], walk: rowCommand, de: true },
   { id: 'repository-deb-menu', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: rowCommand, de: true },
   { id: 'repository-ansible-menu', path: `${O}/repositories/collections`, kinds: ['plain'], walk: rowCommand, de: true },

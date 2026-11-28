@@ -476,6 +476,30 @@ td.class-cell .material-icons {
       white-space: nowrap;
     }
 
+    // A header that may wrap (`wrap`, Q-UI-1666) wraps between its words and after a hyphen, and only where the list has no room for
+    // it on one line: its least width is its longest word, or its last word with the help sign, not its label. The last word and the
+    // sign are one unbreakable piece of the running text, so the sign stands after the last word ("Malware-" / "Scan ⓘ") and never
+    // alone on a line; a sign kept in the label's room by a negative margin (the help anchor's way) made Chromium count the room once
+    // more in the least width. The sign is centred on its line as on every line (R-UI-175).
+    thead th.wrap-label {
+      white-space: normal;
+
+      .th-last {
+        white-space: nowrap;
+      }
+
+      .th-last .help-sign {
+        margin-inline-start: var(--quader-space-1);
+      }
+    }
+
+    // A head with a header that may wrap stands on the baseline of each header's first line, as a row's cells stand on their first
+    // line (Q-UI-308): centred, a header of two lines had its first line 8 px above the others'. A head of one line stands the same
+    // either way: a sort button's label is centred in its 24 px as the cell is centred in the row.
+    thead tr:has(> th.wrap-label) > th {
+      vertical-align: baseline;
+    }
+
     // A number with its unit never breaks ("18 B" stood in two lines once its column declared no width, R-UI-171).
     th.num,
     td.num {

@@ -692,6 +692,39 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(wideDd).toBe(wideDt);
   });
 
+  // A list's head as the data table builds it, at its least width (Q-UI-1666): a sortable header, a plain one, and **Malware-Scan** with
+  // its help sign marked `wrap-label`, its last word and the sign one piece. The same header unmarked is a header in two lines.
+  const help = '<quader-help class="quader-help"><button type="button" class="help-sign" aria-label="Über die Spalte Malware-Scan"><span class="material-icons" aria-hidden="true">info</span></button></quader-help>';
+  const head = (wrap: boolean): string =>
+    `<div class="quader-data-table"><div class="table-frame"><div class="table-scroll"><table class="data" style="inline-size:0"><thead><tr>
+       <th scope="col" aria-sort="ascending"><span class="th-inner"><button type="button" class="th-sort"><span>Paket</span><span class="material-icons th-arrow sorted" aria-hidden="true">arrow_upward</span></button></span></th>
+       <th scope="col"><span class="th-inner"><span>Neueste</span></span></th>
+       ${
+         wrap
+           ? `<th scope="col" class="wrap-label"><span class="th-inner"><span class="th-label">Malware-<span class="th-last"><span>Scan</span>${help}</span></span></span></th>`
+           : `<th scope="col" style="white-space:normal"><span class="th-inner"><span>Malware-Scan</span>${help}</span></th>`
+       }
+     </tr></thead><tbody><tr><th scope="row">acme</th><td>1.0</td><td>Geprüft</td></tr></tbody></table></div></div></div>`;
+  test('R-UI-171 a header that may wrap breaks after its hyphen with the sign after its last word, its least width the longest word; one that may not is found', async ({ page }) => {
+    const found = await check(page, head(true), '', true, 'de');
+    expect(found, describe(found)).toEqual([]);
+    const cell = await page.evaluate(() => {
+      const th = document.querySelector('th.wrap-label')!;
+      const range = document.createRange();
+      range.selectNodeContents(th.querySelector('.th-label')!.firstChild!);
+      const sign = th.querySelector('.help-sign')!.getBoundingClientRect();
+      const last = th.querySelector('.th-last > span')!.getBoundingClientRect();
+      const first = range.getBoundingClientRect();
+      return { width: th.getBoundingClientRect().width, word: first.width, sign: (sign.top + sign.bottom) / 2, last: (last.top + last.bottom) / 2, first: (first.top + first.bottom) / 2 };
+    });
+    // Two lines, the sign on the second beside "Scan", and the column as wide as "Malware-" with the cell's padding (32 px).
+    expect(cell.last).toBeGreaterThan(cell.first + 8);
+    expect(Math.abs(cell.sign - cell.last)).toBeLessThanOrEqual(1);
+    expect(cell.width).toBeLessThanOrEqual(cell.word + 32 + 1);
+    const unmarked = await check(page, head(false), '', true, 'de');
+    expect(only(unmarked, 'broken').map((f) => f.detail), describe(unmarked)).toEqual([expect.stringContaining('a header in 2 lines')]);
+  });
+
   test("R-UI-174 a stacked row's facts with the app's stylesheet: names on one line, the meter on its name's line", async ({ page }) => {
     const found = await check(page, stackedFacts, '', true);
     expect(found, describe(found)).toEqual([]);

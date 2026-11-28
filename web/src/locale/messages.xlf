@@ -11978,7 +11978,7 @@
         <note category="location">src/app/views/packages/package-detail-view.ts:263</note>
         <note category="location">src/app/views/packages/package-table.ts:154</note>
         <note category="location">src/app/views/repositories/repository-item-versions.ts:250</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:247</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:248</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -17065,7 +17065,7 @@
         <note category="location">src/app/features/packages/ansible-import-log.ts:37,38</note>
         <note category="location">src/app/features/system/backups/backups-page.html:229,230</note>
         <note category="location">src/app/features/system/jobs-page.ts:106,107</note>
-        <note category="location">src/app/shared/ui/data-table.ts:148,149</note>
+        <note category="location">src/app/shared/ui/data-table.ts:160,161</note>
       </notes>
       <segment>
         <source> Load more </source>
@@ -49373,7 +49373,7 @@
     <unit id="malware.details.age.current">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:51</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:314,316</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:315,317</note>
       </notes>
       <segment>
         <source>Under today&apos;s signatures</source>
@@ -49382,7 +49382,7 @@
     <unit id="malware.details.age.older">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:53</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:320,322</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:321,323</note>
       </notes>
       <segment>
         <source>Under older signatures</source>
@@ -49391,7 +49391,7 @@
     <unit id="malware.details.age.due">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:55</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:324,326</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:325,327</note>
       </notes>
       <segment>
         <source>Recheck due</source>
@@ -49400,7 +49400,7 @@
     <unit id="malware.details.age.overdue">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:57</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:327,330</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:328,331</note>
       </notes>
       <segment>
         <source>Recheck overdue</source>
@@ -49449,8 +49449,8 @@
     <unit id="malware.details.daily">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:131,132</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:279,280</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:293,294</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:280,281</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:294,295</note>
       </notes>
       <segment>
         <source>daily <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ d }}"/></pc></source>
@@ -49645,7 +49645,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:152</note>
         <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:46</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:365</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:366</note>
         <note category="location">src/app/shared/malware/malware-status.ts:79</note>
       </notes>
       <segment>
@@ -53862,7 +53862,7 @@
     </unit>
     <unit id="malware.col">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:149</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:150</note>
       </notes>
       <segment>
         <source>Malware scan</source>
@@ -53870,7 +53870,7 @@
     </unit>
     <unit id="malware.details.newest">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:202,203</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:203,204</note>
       </notes>
       <segment>
         <source>Newest version <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ newest() }}"/></pc></source>
@@ -53878,7 +53878,7 @@
     </unit>
     <unit id="malware.details.parts">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:206,208</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:207,209</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, other {<ph id="0" equiv="INTERPOLATION"/> parts}}</source>
@@ -53886,7 +53886,7 @@
     </unit>
     <unit id="malware.details.files">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:208,209</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:209,210</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, other {<ph id="0" equiv="INTERPOLATION"/> files}}</source>
@@ -53894,7 +53894,7 @@
     </unit>
     <unit id="malware.details.current-count">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:210,212</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:211,213</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =0 {none under today&apos;s signatures} =1 {1 of them under today&apos;s signatures} other {<ph id="0" equiv="INTERPOLATION"/> of them under today&apos;s signatures}}</source>
@@ -53902,7 +53902,7 @@
     </unit>
     <unit id="malware.details.decided-by">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:213,214</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:214,215</note>
       </notes>
       <segment>
         <source>decided by <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ d }}"/></pc></source>
@@ -53910,7 +53910,7 @@
     </unit>
     <unit id="malware.details.platforms-stored">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:220,221</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:221,222</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ p.stored }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ p.total }}"/> platforms stored. The others were never fetched, so never served and never checked.</source>
@@ -53918,7 +53918,7 @@
     </unit>
     <unit id="malware.details.parts-not-stored">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:222,227</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:223,228</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 part is not stored: never fetched, so never served and never checked.} other {<ph id="0" equiv="INTERPOLATION"/> parts are not stored: never fetched, so never served and never checked.}}</source>
@@ -53926,7 +53926,7 @@
     </unit>
     <unit id="malware.details.released">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:229,230</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:230,231</note>
       </notes>
       <segment>
         <source>Released by <ph id="0" equiv="INTERPOLATION" disp="{{ releasedBy() }}"/></source>
@@ -53934,7 +53934,7 @@
     </unit>
     <unit id="malware.details.released-found">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:233</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:234</note>
       </notes>
       <segment>
         <source>Malware found:</source>
@@ -53942,7 +53942,7 @@
     </unit>
     <unit id="malware.details.released-not-checkable">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:236,237</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:237,238</note>
       </notes>
       <segment>
         <source>Could not be checked:</source>
@@ -53950,7 +53950,7 @@
     </unit>
     <unit id="malware.details.clean">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:241,243</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:242,244</note>
         <note category="location">src/app/shared/malware/malware-status.ts:48,50</note>
       </notes>
       <segment>
@@ -53959,7 +53959,7 @@
     </unit>
     <unit id="malware.details.infected">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:244</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:245</note>
       </notes>
       <segment>
         <source>Malware found:</source>
@@ -53967,7 +53967,7 @@
     </unit>
     <unit id="malware.in-part">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:246</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:247</note>
         <note category="location">src/app/shared/malware/malware-status.ts:55</note>
       </notes>
       <segment>
@@ -53976,7 +53976,7 @@
     </unit>
     <unit id="malware.details.not-checkable">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:250,251</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:251,252</note>
       </notes>
       <segment>
         <source>Could not be checked:</source>
@@ -53984,7 +53984,7 @@
     </unit>
     <unit id="malware.details.unchecked">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:253,254</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:254,255</note>
       </notes>
       <segment>
         <source>Not checked yet:</source>
@@ -53992,7 +53992,7 @@
     </unit>
     <unit id="malware.details.refused">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:259,261</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:260,262</note>
       </notes>
       <segment>
         <source>Downloads are refused here.</source>
@@ -54000,7 +54000,7 @@
     </unit>
     <unit id="malware.details.when">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:263,264</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:264,265</note>
       </notes>
       <segment>
         <source>Checked</source>
@@ -54008,7 +54008,7 @@
     </unit>
     <unit id="malware.details.scanner">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:267,269</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:268,270</note>
       </notes>
       <segment>
         <source>Scanner</source>
@@ -54016,7 +54016,7 @@
     </unit>
     <unit id="malware.details.then">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:276,278</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:277,279</note>
       </notes>
       <segment>
         <source>Signatures then</source>
@@ -54024,8 +54024,8 @@
     </unit>
     <unit id="malware.details.of">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:284,285</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:298,299</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:285,286</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:299,300</note>
       </notes>
       <segment>
         <source>of <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;at&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ at | time: &apos;date&apos; }}"/></pc></source>
@@ -54033,7 +54033,7 @@
     </unit>
     <unit id="malware.details.today">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:290,292</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:291,293</note>
       </notes>
       <segment>
         <source>Signatures today</source>
@@ -54041,7 +54041,7 @@
     </unit>
     <unit id="malware.details.fetched">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:299,300</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:300,301</note>
       </notes>
       <segment>
         <source>, fetched <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;at&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ at | time }}"/></pc></source>
@@ -54049,7 +54049,7 @@
     </unit>
     <unit id="malware.details.stale">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:304,306</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:305,307</note>
       </notes>
       <segment>
         <source>No newer signatures have arrived for a while.</source>
@@ -54057,7 +54057,7 @@
     </unit>
     <unit id="malware.details.current">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:310,312</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:311,313</note>
       </notes>
       <segment>
         <source>How current</source>
@@ -54065,7 +54065,7 @@
     </unit>
     <unit id="malware.details.age.older-days">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:318,320</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:319,321</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Under signatures 1 day older} other {Under signatures <ph id="0" equiv="INTERPOLATION"/> days older}}</source>
@@ -54073,7 +54073,7 @@
     </unit>
     <unit id="malware.details.next">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:333,335</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:334,336</note>
       </notes>
       <segment>
         <source>Next check</source>
@@ -54081,7 +54081,7 @@
     </unit>
     <unit id="malware.details.next.now">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:336,337</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:337,338</note>
       </notes>
       <segment>
         <source>Due now</source>
@@ -54089,7 +54089,7 @@
     </unit>
     <unit id="malware.details.next.days">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:339,340</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:340,341</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {In about a day, sooner the more it is downloaded} other {In about <ph id="0" equiv="INTERPOLATION"/> days, sooner the more it is downloaded}}</source>
@@ -54097,7 +54097,7 @@
     </unit>
     <unit id="malware.details.next.newer">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:342,344</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:343,345</note>
       </notes>
       <segment>
         <source>When newer signatures arrive</source>
@@ -54105,7 +54105,7 @@
     </unit>
     <unit id="malware.details.elsewhere.newest">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:352,354</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:353,355</note>
       </notes>
       <segment>
         <source>The page of the newest version says when it was checked and under which signatures.</source>
@@ -54113,7 +54113,7 @@
     </unit>
     <unit id="malware.details.elsewhere.version">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:354,358</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:355,359</note>
       </notes>
       <segment>
         <source>The version&apos;s page says when it was checked and under which signatures.</source>
@@ -54121,7 +54121,7 @@
     </unit>
     <unit id="malware.details.tech.then">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:368,369</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:369,370</note>
       </notes>
       <segment>
         <source>Set then</source>
@@ -54129,7 +54129,7 @@
     </unit>
     <unit id="malware.details.tech.today">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:372,373</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:373,374</note>
       </notes>
       <segment>
         <source>Set today</source>
@@ -54137,7 +54137,7 @@
     </unit>
     <unit id="malware.details.tech.replica">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:376,377</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:377,378</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -54145,7 +54145,7 @@
     </unit>
     <unit id="malware.details.tech.digest">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:380,381</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:381,382</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -54153,7 +54153,7 @@
     </unit>
     <unit id="malware.details.nothing-stored">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:555</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:556</note>
       </notes>
       <segment>
         <source>nothing of it is stored, so nothing of it was served.</source>
@@ -55663,7 +55663,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:176</note>
+        <note category="location">src/app/shared/ui/data-table.ts:188</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -55671,7 +55671,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:179</note>
+        <note category="location">src/app/shared/ui/data-table.ts:191</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>
@@ -62149,7 +62149,7 @@
     <unit id="repo.content.col.vulnerabilities">
       <notes>
         <note category="location">src/app/views/repositories/repository-item-versions.ts:248</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:239</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:240</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -62165,7 +62165,7 @@
     </unit>
     <unit id="repo.content.col.latest">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:233</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:234</note>
       </notes>
       <segment>
         <source>Latest</source>
@@ -62173,7 +62173,7 @@
     </unit>
     <unit id="repo.content.col.updated">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:245</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:246</note>
       </notes>
       <segment>
         <source>Updated</source>
@@ -62181,7 +62181,7 @@
     </unit>
     <unit id="repo.content.col.downloads">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:246</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:247</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -62189,7 +62189,7 @@
     </unit>
     <unit id="repo.content.open-versions">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:302</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:303</note>
       </notes>
       <segment>
         <source>Show the versions of <ph id="0" equiv="name" disp="p.name"/></source>

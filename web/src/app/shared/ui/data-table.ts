@@ -22,6 +22,13 @@ export interface TableColumn {
   /** The column's least width (a CSS length), from the list's budget (Q-UI-308): the header cell carries it. It must hold the header's label. */
   readonly width?: string;
   /**
+   * The header may wrap between its words and after a hyphen, its help sign after the last word: a label longer than every value under
+   * it ("Malware scan" over "Checked") is then not the column's least width, which is its longest word or its last word with the sign
+   * (Q-UI-1666). It wraps only where the list has no room for it on one line. A sortable header keeps one line: its label and its arrow
+   * are one button.
+   */
+  readonly wrap?: boolean;
+  /**
    * The column takes everything the others leave at their natural widths, and every other column with a `width` keeps it (Q-UI-330,
    * Q-UI-1660): the name of a repository list, of an image or package list or of the search results, the scope of a token list. Its own
    * `width` is its least, which it keeps where the others' natural widths leave less.
@@ -112,17 +119,22 @@ const REMEASURE = 'quader-remeasure';
             <thead>
               <tr>
                 @for (c of columns(); track c.id) {
-                  <th scope="col" [class.num]="c.numeric" [class.narrow-drop]="c.narrow" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
+                  <th scope="col" [class.num]="c.numeric" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
                     <span class="th-inner">
                       @if (c.sortable) {
                         <button type="button" class="th-sort" (click)="toggle(c)">
                           <span [class.visually-hidden]="c.hideLabel">{{ c.label }}</span>
                           <span class="material-icons th-arrow" aria-hidden="true" [class.sorted]="isSorted(c)">{{ arrow(c) }}</span>
                         </button>
+                      } @else if (wraps(c)) {
+                        <!-- A header that may wrap (Q-UI-1666): its last word and the help sign never part, so the sign stands after
+                             the last word and the least width is the longest word or the last word with the sign. -->
+                        @let parts = labelParts(c.label);
+                        <span class="th-label">{{ parts[0] }}<span class="th-last"><span>{{ parts[1] }}</span>@if (c.help) {<quader-help [text]="c.help" [about]="c.label" [column]="true" />}</span></span>
                       } @else {
                         <span [class.visually-hidden]="c.hideLabel">{{ c.label }}</span>
                       }
-                      @if (c.help) {
+                      @if (c.help && !wraps(c)) {
                         <quader-help [text]="c.help" [about]="c.label" [column]="true" />
                       }
                     </span>
@@ -205,6 +217,17 @@ export class DataTable {
   protected kept(c: TableColumn): string | null {
     if (c.prefer || !this.columns().some((x) => x.prefer)) return null;
     return c.width ?? null;
+  }
+
+  /** The header wraps (Q-UI-1666): declared so, and neither sortable (its label and arrow are one button) nor hidden. */
+  protected wraps(c: TableColumn): boolean {
+    return !!c.wrap && !c.sortable && !c.hideLabel;
+  }
+
+  /** A label as what goes before its last word, with the space or hyphen after which it breaks, and its last word. */
+  protected labelParts(label: string): readonly [string, string] {
+    const at = Math.max(label.lastIndexOf(' '), label.lastIndexOf('-'));
+    return [label.slice(0, at + 1), label.slice(at + 1)];
   }
 
   constructor() {

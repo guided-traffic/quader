@@ -363,7 +363,9 @@ export function layoutFindings(): LayoutFinding[] {
 
   // ---- broken: a short thing broken across lines (R-UI-171) ---------------------------------------------------------------
   // What the style guide keeps on one line: a status or a badge, a chip, a button's label (not a button that is a row's name in
-  // the look of a link, `button.link`, which wraps as a name does, nor the toggle that is a section's heading), a tab, a list's header, a date or a time (`time`; the relative
+  // the look of a link, `button.link`, which wraps as a name does, nor the toggle that is a section's heading), a tab, a list's header
+  // (not one that may wrap, `th.wrap-label`, Q-UI-1666, which breaks between its words: broken-word below measures it), a date or a
+  // time (`time`; the relative
   // time and its absolute one in brackets may stand on two lines, Q-UI-431), a key or an identifier in a cell (`translate="no"`;
   // not a name that may break beside its icon, Q-UI-425, nor a key a list lets wrap, Q-UI-303, nor its `.secondary` line), a
   // number with its unit, a format, a class and a level. A notice or a verdict in a paragraph (`p.warn`) is a sentence and wraps.
@@ -387,7 +389,7 @@ export function layoutFindings(): LayoutFinding[] {
     // Not the toggle of a section's heading (`h2 > button.toggle`): its label is the heading and wraps as a heading does (a
     // guide's "Remove a version, import tasks and tombstones" at 390 px, in two lines on the runner and in one on a Mac).
     ['button', 'button:not(.link):not(:is(h1, h2, h3, h4) > .toggle), a.btn, [role="tab"]'],
-    ['header', 'table.data thead th'],
+    ['header', 'table.data thead th:not(.wrap-label)'],
     ['time', 'time'],
     ['identifier', 'td[translate="no"]:not(.wrap), th[scope="row"][translate="no"]:not(.wrap-name)'],
     ['number', 'td.num, th.num'],
@@ -419,7 +421,8 @@ export function layoutFindings(): LayoutFinding[] {
     const b = dd.getBoundingClientRect();
     return a.right <= b.left + 1 && a.bottom > b.top ? el : null;
   };
-  for (const cell of Array.from(document.querySelectorAll('table.data > tbody > tr > :is(td, th), dl > dd'))) {
+  // A list's header that may wrap (`th.wrap-label`, Q-UI-1666) is measured as a cell: it breaks between its words, never inside one.
+  for (const cell of Array.from(document.querySelectorAll('table.data > tbody > tr > :is(td, th), table.data > thead > tr > th.wrap-label, dl > dd'))) {
     if (!shown(cell) || (cell.matches('td, th') && stackedTable(cell)) || lineCount(textRects(cell)) < 2) continue;
     const term = cell.matches('dd') ? termOf(cell) : null;
     const squeezed = term !== null && term.getBoundingClientRect().width > cell.getBoundingClientRect().width + 1;

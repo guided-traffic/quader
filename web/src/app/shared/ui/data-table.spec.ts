@@ -217,6 +217,46 @@ describe('Data table', () => {
     expect(heads.map((h) => h.style.inlineSize)).toEqual(['', '', '', '']);
   });
 
+  it('R-UI-174 a header that may wrap breaks between its words, its last word and its help sign one piece; a sortable one keeps one line', async () => {
+    @Component({
+      imports: [DataTable],
+      template: `
+        <quader-data-table caption="Things" [columns]="columns">
+          <tr><th scope="row">one</th><td>Checked</td><td>Checked</td><td>3</td></tr>
+        </quader-data-table>
+      `,
+    })
+    class Wrapping {
+      readonly columns: readonly TableColumn[] = [
+        { id: 'name', label: 'Name' },
+        { id: 'malware', label: 'Malware-Scan', help: 'Whether the files were checked.', wrap: true },
+        { id: 'scan', label: 'Last malware scan', wrap: true },
+        { id: 'count', label: 'Number of downloads', sortable: true, wrap: true },
+      ];
+    }
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({ imports: [Wrapping] }).compileComponents();
+    const fixture = TestBed.createComponent(Wrapping);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const heads = [...root.querySelectorAll<HTMLElement>('thead th')];
+    expect(heads.map((h) => h.classList.contains('wrap-label'))).toEqual([false, true, true, false]);
+    // The label reads whole; it breaks after the hyphen or the last space, and the help sign stands in the piece of the last word.
+    expect(heads[1]!.querySelector('.th-label')!.textContent).toBe('Malware-Scaninfo');
+    expect(heads[1]!.querySelector('.th-label')!.firstChild!.textContent).toBe('Malware-');
+    expect(heads[1]!.querySelector('.th-last > span')!.textContent).toBe('Scan');
+    expect(heads[1]!.querySelector('.th-last quader-help .help-sign')!.getAttribute('aria-label')).toBe('About the column Malware-Scan');
+    expect(heads[1]!.querySelectorAll('.help-sign')).toHaveLength(1);
+    expect(heads[2]!.querySelector('.th-label')!.firstChild!.textContent).toBe('Last malware ');
+    expect(heads[2]!.querySelector('.th-last > span')!.textContent).toBe('scan');
+    // A sortable header is one button with its arrow: it keeps its one line.
+    expect(heads[3]!.querySelector('.th-label')).toBeNull();
+    expect(heads[3]!.querySelector('button.th-sort')!.textContent).toContain('Number of downloads');
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
   it('R-UI-146 a cell without a value is the dash with the accessible name None, and a stacked row leaves its line out', async () => {
     @Component({
       imports: [DataTable, NoValue],

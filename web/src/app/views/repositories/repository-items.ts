@@ -227,9 +227,10 @@ export class RepositoryItems {
   protected readonly columns = computed<readonly TableColumn[]>(() => {
     const s = this.shape();
     const columns: TableColumn[] = [
-      // The name takes 16 rem at least and wraps after a hyphen beyond (Q-UI-303, Q-UI-308); it takes the room the others leave at their
-      // natural widths, and its description is bounded under it (R-UI-275). The date is the day, its time the title.
-      { id: 'name', label: s.itemLabel, sortable: true, width: '16rem', prefer: true },
+      // The name takes 10 rem at least, which keeps the list a table at 1,440 px in German with its eight columns, and wraps beyond
+      // (Q-UI-303, Q-UI-1666); it takes the room the others leave at their natural widths, and its description is bounded under it
+      // (R-UI-275). The date is the day, its time the title.
+      { id: 'name', label: s.itemLabel, sortable: true, width: '10rem', prefer: true },
       { id: 'latest', label: $localize`:@@repo.content.col.latest:Latest` },
       { id: 'versions', label: s.versionsLabel, numeric: true },
     ];

@@ -8729,6 +8729,10 @@ renders, 2026-11-18).
   A column whose cells start with a relative time is at least as wide as the widest relative time of the build's language, so the
   list's form does not follow the ages of its rows
   ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)).
+  A header longer than every value under it may wrap between its words and after a hyphen, its help sign after its last word, so the
+  column's least width is its longest word; the lists of a repository's images and packages are tables at 1,440 px with the side bar in
+  English and German, and stack at 1,024 px with it
+  ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)).
 - A stacked row is the name with its actions on the first line, then one line per field: its column's name in a column as wide as
   the list's longest name, at most two fifths of the list, and its value beside it, so a field stands at the same place in every
   block ([Q-UI-1050](#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)). The column is never narrower than
@@ -8746,6 +8750,13 @@ Acceptance criteria:
 - Unit test: the table stacks where its least width exceeds its region's and not where it fits, measured again when its rows
   change, and a stacked table measures the longest name its rows show for their column of names, never narrower than their longest
   word, also a list in a block of a stacked list; a column of relative times holds the widest wording (`data-table.spec.ts`).
+- Unit test: a header that may wrap breaks after its last space or hyphen, its last word and its help sign one piece, and a sortable one
+  keeps one line (`R-UI-174 a header that may wrap breaks between its words, its last word and its help sign one piece; a sortable one
+  keeps one line`, `data-table.spec.ts`); with the app's stylesheet, "Malware-" / "Scan ⓘ" at its least width is as wide as "Malware-",
+  the sign on its last line, and no finding, while the same header unmarked is `broken` (`R-UI-171 a header that may wrap breaks after
+  its hyphen with the sign after its last word, its least width the longest word; one that may not is found`, `make ui-layout-test`).
+- The render run's report names no `stacked` finding for a repository's images or packages from 1,440 px (`tablesFrom`, Q-UI-1666) on
+  `repository-oci-cache`, `repository-oci-cache-description` and `repository-npm-vendor-menu`, in German where rendered in German.
 - The render run's report names no `broken` column's name (a name broken inside a word), and no `stacked-fits`, no `stacked-place`,
   no `stacked-offset`, no `label-apart` and no `name-over` finding: a stacked
   table whose columns would fit is a finding, and so is a field of a stacked list off the place of the list's other fields, two fields
@@ -12261,7 +12272,9 @@ list and 800 px of the main installation's, and every other column stood at its 
   others share the rest by their content. The lists of a repository's images or packages and of a project's packages, in both
   applications, prefer their name column
   ([Q-UI-1660](#q-ui-1660--the-preferring-column-takes-what-the-others-leave-at-their-natural-widths-measured-by-the-table)). The
-  stacking of R-UI-174 is unchanged: it measures the least widths, which this does not touch.
+  stacking of R-UI-174 is unchanged: it measures the least widths, which this does not touch. The name of a repository's images or
+  packages takes 10 rem at least, which keeps those lists tables at 1,440 px in German
+  ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)).
 - **Where.** Every list with a description: a repository's images and packages (R-UI-052) and a project's packages (R-UI-006), at the
   main installation and in the Bastion's application (R-UI-223); a namespace's packages; the repositories of a project, of every
   project and of a format's guide; the start page's projects in both applications; the search results' repositories, packages, projects
@@ -18026,6 +18039,10 @@ has a `fill` column any more, so the data table sums no room for one; a column t
 **Revised by [Q-UI-1660](#q-ui-1660--the-preferring-column-takes-what-the-others-leave-at-their-natural-widths-measured-by-the-table)
 (2026-11-28):** what the others leave is measured at their natural widths; a preferring column no longer asks for the whole table, which
 had left every other column at its least width.
+
+**Revised by [Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)
+(2026-11-28):** a header longer than every value under it may wrap between its words (`wrap`), so a column's least width need not hold
+its header on one line; a head with such a header stands on its headers' first lines.
 
 ### Q-UI-309 · An empty list or region is a sentence and the action that fills it, without a frame
 
@@ -33758,6 +33775,55 @@ a live read and a change into a warning change nothing, and a Bastion just creat
 Q-UI-1640; code: [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts),
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts);
 the manual: [bastion.md](../manual/admin/bastion.md).
+
+### Q-UI-1666 · A repository's image and package list is a table at 1,440 px in both languages; a header longer than its values may wrap, and the name takes 10 rem at least
+
+Status: **Decided by the development agent on 2026-11-28** (B-1128g) — selected from the options below; the owner reviews it at the
+walkthrough. R-UI-174, R-UI-275; revises [Q-UI-308](#q-ui-308--every-list-takes-its-layout-from-the-data-table-a-column-budget-a-least-width-for-its-name-one-alignment-stacked-rows)
+in what a header may do.
+
+Context: read from the renders of B-1128d: in German the main installation's list of a remote's images (`image-cache`, eight columns with
+**Downloads**) stood as blocks at 1,440 px with the side bar, and in English it was a table. Measured with the table's own measurement
+(the least width of each column, the table at no width), German, 1,440 px with the side bar: the list needed 1,134 px against 1,128; an
+npm or a NuGet repository 1,218 against 1,113 (a page that scrolls has its scrollbar). Every column but the name and the actions was as
+wide as its header, not its values: **Neueste** 89 px over values of 49 to 67, **Tags** 65 over 41, **Versionen** 101 over 50,
+**Schwachstellen** with its sort mark and ⓘ 197 over 104 to 159, **Malware-Scan** with its ⓘ 158 over 102 to 119, **Aktualisiert** 139 (as
+wide as the widest relative time, Q-UI-1069), **Downloads** 108 over 41. The name's declared least was 16 rem (288 px with its padding)
+over a content that breaks anywhere. In English the remote's images needed 1,099 of 1,128.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The list's budget: a header whose label is longer than every value under it may `wrap` between its words and after a hyphen, its last word and its help sign one piece ("Malware-" / "Scan ⓘ"), so its least width is its longest word; the column **Malware scan** does so in every list; the name of a repository's items takes 10 rem at least; a head with a header that may wrap stands on each header's first line (chosen) | 1,440 px with the side bar, German: the remote's images need 982 of 1,128, an image repository 1,001 of 1,113, npm and NuGet 1,082 of 1,113, Debian and Ansible 889 and 885 of 1,128; English: 960, 995, 1,018, 850 and 831 | A table at 1,440 px in both languages for every format, without a width for one screen; the header wraps only where the list has no room for it; the same column is narrower wherever it stands | A list as full as npm's in German keeps 31 px: a name of 10 rem shows a long name and its description in more lines there |
+| (b) Shorter German headers ("Befunde" for **Schwachstellen**) | Words for the widths | No layout change | A word for one screen; the next column or format brings the overflow back |
+| (c) **Latest** and the count of versions as a line under the name (Q-UI-969's form) | Two columns fewer | 154 to 190 px gained | The latest version, the column a reader scans down, becomes text under a name; it changes R-UI-052's columns |
+| (d) **Downloads** `narrow`, giving way below 80 rem of the list | One column fewer at 1,440 px | Room | The owner's column of a remote disappears at the width it was asked at |
+| (e) Leave the blocks at 1,440 px | — | Nothing to do | The owner's language shows the list as blocks where English shows a table |
+
+**Choice:** (a), in [data-table.ts](../../web/src/app/shared/ui/data-table.ts) (`wrap` of a column, the header's last word and its help
+sign in one unbreakable piece: a sign kept in the label's room by a negative margin made Chromium count that room once more in the least
+width), [_list-screens.scss](../../web/src/styles/_list-screens.scss), `malwareColumn` of
+[malware-mark.ts](../../web/src/app/shared/malware/malware-mark.ts) and the name's 10 rem of
+[repository-items.ts](../../web/src/app/views/repositories/repository-items.ts), in both applications. A sortable header keeps one line:
+its label and its arrow are one button, and the sortable headers of these lists are one word in both languages. The project's packages
+keep their 12 rem: their list has room at 1,440 px (830 and 898 of 1,113 in German).
+
+**1,024 px.** The main installation's list does not hold the table at 1,024 px with the side bar: its room is 697 to 712 px against
+the least widths of 982 (a remote's images) to 1,082 px (npm). It would cost **Downloads** (hidden, `narrow`), **Latest** and the count
+under the name and still one of the two scan columns: no longer the list of R-UI-052. It stacks there, as the project's packages do (830
+of 697). The Bastion's application, without a side bar, has 945 to 960 px at 1,024: there the list of images is a table in both
+languages (874 and 852), and npm's in English (910); npm's in German needs 974 of 945 and stacks.
+
+**Rationale:** a header is read once and its values in every row; a column as wide as its header and not its values is the budget's
+waste, and a header that wraps between its words where the room is short is what a table does with a long header. The name keeps the
+rest: it takes every pixel the others leave (Q-UI-1660), so 10 rem is reached only in a list as full as npm's in German at 1,440 px. The
+development agent revisits a list whose German least widths come within 20 px of its room at 1,440 px.
+
+**Checked by:** the render check `stacked` from 1,440 px (`tablesFrom`) on `repository-oci-cache`, `repository-oci-cache-description`
+and `repository-npm-vendor-menu`, and on the Bastion's `bastion-repository-images` (from 1,024 px) and `bastion-repository-npm` (from
+1,440 px), in German where the screen is rendered in German; the layout check `broken` measures a header that may wrap for a word broken
+inside itself, and `row-offset` a head with one on its first lines.
+
+**Applied in the spec:** R-UI-174, R-UI-275; Q-UI-308. Style guide: [Lists](../developer/ui-style-guide.md#lists).
 
 ## What this does not cover
 
