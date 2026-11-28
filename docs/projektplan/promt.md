@@ -1709,6 +1709,32 @@ records the recorder that tells such a stall apart).
   "Hugging Face models and datasets" of block D keeps the datasets only. This sets the order after the beta; the rule of 2026-11-23
   (no new format before he declares the existing ones finished) is otherwise unchanged.
 
+- **Open since 2026-11-28, about 10:55, the owner on two screens of his installation.** (1) The image list of `upstream/docker-hub`, at
+  the Bastion and at the main installation ("gilt auch für quader"): Docker Hub's long description of `library/ubuntu` wraps over three
+  and four lines and the columns after it stand at their least widths ("2 Befunde · 2 behebbar" on two lines); his words: "die Breite
+  begrenzen und ggf. über ein 'read more' ausklappbar machen. Dann aber eher nach unten als weiterhin die Tabelle zu quetschen." Batch
+  B-1128d builds since 11:00 (`.dev/briefs/batch-b1128d.md`): the description bounded with a toggle that opens it downward, the columns
+  their room, in every list that shows a description under a name. (2) The Bastion card `artifacts`: "Das hier müsstest du auch nochmal
+  neu anordnen. Sieht nicht schön aus so durcheinander", and the orange line about a restart emptying the web interface "ist keine
+  Handlungsempfehlung, sondern ein Hinweis, der in die Doku gehört". His screen shows he has granted: the Bastion serves
+  `upstream/docker-hub` again.
+  **(2) landed on 2026-11-28, 12:23 by batch B-1128e** (two commits, built 11:05 to 12:15, `.dev/briefs/batch-b1128e.md`): one name column
+  of 21 rem in which no label wraps at 1,024 and 1,440 px, **Web interface** and **Documentation** together, **Preset** and **Mode** as
+  segmented controls in the design system's selected look (Custom a badge beside the group, Mode **Enforce | Audit** with the dialog it had),
+  the throughput's field, unit and **Save** in one line and the meter under the field (Q-UI-1662 to Q-UI-1664); the rule that a coloured
+  line stands only where the reader should act now or something is wrong now, a standing fact goes behind the ⓘ or into the manual
+  (R-UI-267 amended, Q-UI-1661): the restart line and the Rules tab's budgets sentence moved to the admin manual, the SCIM note muted; the
+  segmented look applied to every group of buttons that picks one value (usage and storage periods, the vulnerability trend, a remote's
+  download states, the delivery rule's effect, the CI view switches). A second commit after my look at its German renders: the card's
+  Projects and Tokens tables stood as blocks at 1,024 px in German (the Tokens' folds closed, so no picture showed it; the stacked check I
+  had added to `admin-bastions-projects` at the B2 landing found it); least widths narrowed (Projects 8.5 + 8 rem, Tokens 6 + 7 rem), a walk
+  step opens every fold. Margin 10 to 13 px in German; at 1,024 px a long token description wraps over five lines. Renders by its builder:
+  every Bastion admin screen in English and German, 0 failed, 0 layout findings; I looked at the card in German light and dark at
+  1,024 px, the projects and the folds open. Gates: web lint, the web unit run (2,644), `web-i18n-check`, the layout tests (306), `build:embed`,
+  `coverage -check` and `-links`. Open from it: the banners of features switched off by the Helm configuration (signing, signatures,
+  malware and image scanning, endpoints) state a deployment fact but also why a page does nothing; left as they are for the owner's
+  walkthrough.
+
 - **Open since 2026-11-27, 11:18, the owner on the Bastions page of his installation (the card before W39-P2): "Ich weiß nicht
   wie du es schaffst, dass jede Seite immer so gnadenlos überladen aussieht, wenn du mit ihr fertig bist."** His points: the page
   reads as if there could be one Bastion only (each card folds); the head names the Bastion, its ingress address in grey and
