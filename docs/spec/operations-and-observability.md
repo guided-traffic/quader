@@ -1190,15 +1190,15 @@ Priority: **P1** · Covers: quader-only
   longer than the bounds is cut to them; a download of a repository that was removed before its end is not written, and a principal
   that was removed before it reads as nobody. Migration 00140 removed the rows of single files that 00118's table held.
 - **Writing and trimming.** A replica keeps each ended unit in a buffer. Its next publication inserts them (at most 100, the newest;
-  `ON CONFLICT (id) DO UPDATE`), then removes the rows of every unit older than the 100th newest unit by the newest end of its rows
+  `ON CONFLICT (id) DO UPDATE`), then removes the rows of every unit older than the 100th newest unit by the newest end of its rows, or
+  whose newest end is more than seven days old; the sweep below trims the same way, so a quiet installation drops them too
   ([Q-OPS-429](#q-ops-429--the-tracker-groups-a-replicas-files-into-units-the-read-merges-a-units-records-across-replicas)). The bound
   holds per unit across replicas: a pull three replicas served keeps its three rows while it is among the newest 100. The read takes the
   rows of the newest 100 units (at most 1,000 rows), merges them (R-OPS-049) and answers the newest 100.
 - **The number is fixed.** 100 is the owner's number and is not configurable.
 - **What is not kept:** the upstream's address (a query or user information can hold a credential), headers, the client's address.
-- **Retention.** Nothing but the count: a quiet installation keeps its last 100 until newer downloads push them out
-  ([H-1843](../security/upstream-downloads.md#h-1843--who-fetched-what-stays-until-100-newer-downloads-push-it-out)). A deleted
-  repository's downloads leave the list with it; a deleted principal's read as nobody's.
+- **Retention.** The newest 100, none older than seven days (the done rows of the download queue keep as long). A deleted repository's
+  downloads leave the list with it; a deleted principal's read as nobody's.
 - **A replica that stopped while it ran downloads:**
   - A replica's publication sweeps, at most every 30 s, the live rows older than 10 × `publish_interval` (at least 30 s). In one
     transaction (`DELETE … RETURNING`) it records their downloads as `interrupted`, ended at the row's last write, with the bytes and the
@@ -1217,6 +1217,7 @@ Acceptance criteria:
   - 99 downloads and one written by three replicas are 100 units in 102 rows; a newer one removes the oldest unit and keeps the three
     rows, which the read merges into one download with the sum of their bytes and files.
   - A deleted repository's rows are gone.
+  - A download that ended eight days ago leaves at the next sweep; one of three hours ago stays.
 
 ### R-OPS-052 · The API, who reads it, metrics and configuration
 Priority: **P1** · Covers: quader-only

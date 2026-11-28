@@ -54,11 +54,13 @@ SELECT r.id, left(r.unit, 2048), r.repo_id, left(r.name, 1024), left(r.version, 
 ON CONFLICT (id) DO NOTHING;
 
 -- name: UpstreamDownloadFinishedTrim :exec
--- Keeps the rows of the newest 100 units by the newest end of each unit's rows (R-OPS-051, Q-OPS-429): a unit is the rows of one key,
--- written by every replica that served a part of it, so the bound holds per unit across replicas. Every row of an older unit goes.
+-- Keeps the rows of the newest 100 units by the newest end of each unit's rows, and of none that ended more than seven days ago (R-OPS-051,
+-- Q-OPS-429): a unit is the rows of one key, written by every replica that served a part of it, so the bound holds per unit across
+-- replicas. Every row of an older unit goes.
 DELETE FROM upstream_download_finished f
  WHERE f.unit NOT IN (SELECT k.unit FROM upstream_download_finished k
                        GROUP BY k.unit
+                      HAVING max(k.finished_at) >= now() - interval '7 days'
                        ORDER BY max(k.finished_at) DESC, k.unit DESC
                        LIMIT 100);
 

@@ -293,5 +293,17 @@ func TestR_OPS_050_TwoReplicasShowOneRunningDownload(t *testing.T) {
 		if n := e.number("SELECT count(*) FROM upstream_download_finished WHERE repo_id = $1", gone); n != 0 {
 			t.Fatalf("%d rows of a removed repository", n)
 		}
+
+		// A download that ended more than seven days ago leaves the list at the next sweep, with no newer download and no stale live row.
+		e.exec("UPDATE upstream_download_finished SET finished_at = now() - interval '8 days' WHERE name = 'newer'")
+		if _, err := storeB.Sweep(ctx, 30*time.Second); err != nil {
+			t.Fatal(err)
+		}
+		if n := e.number("SELECT count(*) FROM upstream_download_finished WHERE name = 'newer'"); n != 0 {
+			t.Fatal("a download older than seven days stays after a sweep")
+		}
+		if n := e.number("SELECT count(*) FROM upstream_download_finished WHERE unit = $1", pull); n != 3 {
+			t.Fatalf("the sweep took %d of the pull's 3 rows, which ended three hours ago", 3-n)
+		}
 	})
 }

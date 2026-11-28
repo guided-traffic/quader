@@ -184,7 +184,7 @@ user do not; a repository's own queue of downloads is its tab **Downloads**.
   down); **interrupted** (the replica that ran it stopped without saying so; a replica that was only slow writes the real end later).
 - **How fresh:** every replica writes its running downloads every 2 seconds; a replica that has not written for three of those intervals
   is left out. A pull of an image stays under **Running** for 5 seconds after its last layer, in case the client asks for one more. The
-  last 100 are kept until 100 newer downloads push them out, whatever their age. Neither list is in a backup.
+  last 100 are kept, none longer than seven days. Neither list is in a backup.
 - **What is never kept:** the upstream's address (a signed address can hold a credential), headers, the client's address. A queue
   that waits for an upstream's limit names the upstream by its preset's name or its host only.
 - **No one clears the finished list** for everybody: no operation removes its rows.

@@ -80,7 +80,8 @@ func (s *Store) Publish(ctx context.Context, p Publication) error {
 }
 
 // Sweep removes the live rows written before olderThan and records their downloads as interrupted, ended at the row's last write, in
-// one transaction (R-OPS-051). It returns the number of rows it removed.
+// one transaction (R-OPS-051), and trims the finished list, so that a download older than seven days leaves it in a quiet installation
+// too. It returns the number of rows it removed.
 func (s *Store) Sweep(ctx context.Context, olderThan time.Duration) (int, error) {
 	n := 0
 	err := s.inTx(ctx, func(qs *q.Queries) error {
@@ -97,15 +98,14 @@ func (s *Store) Sweep(ctx context.Context, olderThan time.Duration) (int, error)
 			}
 			all = append(all, Interrupted(r.ReplicaName, time.UnixMicro(r.WrittenUs).UTC(), entries)...)
 		}
-		if len(all) == 0 {
-			return nil
-		}
-		b, err := json.Marshal(all)
-		if err != nil {
-			return err
-		}
-		if err := qs.UpstreamDownloadInterruptedInsert(ctx, string(b)); err != nil {
-			return err
+		if len(all) > 0 {
+			b, err := json.Marshal(all)
+			if err != nil {
+				return err
+			}
+			if err := qs.UpstreamDownloadInterruptedInsert(ctx, string(b)); err != nil {
+				return err
+			}
 		}
 		return qs.UpstreamDownloadFinishedTrim(ctx)
 	})

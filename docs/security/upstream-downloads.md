@@ -25,6 +25,7 @@ a version's package, a queue row's run), not one of its files (W31). The perspec
   upstream address, never a path or a query, read from the repository's configuration that both roles read already
   ([remote-curation.md](../spec/remote-curation.md) Q-CUR-176).
 - An anonymous caller's fill reads as nobody's: the principals `anonymous` and `authenticated` are not named.
+- Who fetched what is kept for the newest 100 downloads and at most seven days; every publication and every sweep of a replica trims it.
 - Reading is not audited, as reading a package list is not.
 
 ## Where it lives
@@ -41,12 +42,6 @@ a version's package, a queue row's run), not one of its files (W31). The perspec
 - The names in a live row are JSON a replica wrote; the API hands them back as strings in a JSON answer and never interprets them.
 
 ## What this does not cover
-
-### H-1843 · Who fetched what stays until 100 newer downloads push it out
-
-Component: the finished list (R-OPS-051). Subject: the principals who caused fills. Live. The list has no retention in time: in a quiet
-installation, that a person fetched a package is kept until 100 newer downloads end, which can be weeks. A deleted principal reads as
-nobody. What makes it real: a quiet installation and a policy that bounds how long personal usage data is kept.
 
 ### H-1844 · An auditor sees, live, who fetches what
 
