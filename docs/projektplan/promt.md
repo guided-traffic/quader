@@ -289,10 +289,41 @@ storage, identity, access and the platform. Sources: section 2 ("Class B") of `.
 `.dev/research/lhf/b.json` (H-id, page, the gap, why it is worth it, what keeps it out of class A), and the page above (section "Braucht
 eine Entscheidung"). To be presented one decision at a time, worked out against the code, with options and a recommendation.
 
-**Planned beside it, not ordered yet: the documentation's refactor.** The owner: the docs in an area of their own (a separate container
-role, or at least a separate tab) with their own navigation, shown like GitLab's documentation (https://docs.gitlab.com/user/group/manage/),
-later run apart from the instance on the internet; short pages with illustrations. A planner works it out since 17:55
-(`.dev/briefs/docs-refactor-plan.md`); its plan comes to the owner with a proposal where it goes in this order.
+**The documentation's refactor: planned, not started, waits for the owner's go like the ten.** The owner: the docs in an area of their
+own (a separate container role, or at least a separate tab) with their own navigation, shown like GitLab's documentation
+(https://docs.gitlab.com/user/group/manage/), later run apart from the instance on the internet; short pages with illustrations. Plan:
+`.dev/docs-refactor-plan.md` (planner 17:55 to about 18:15; its worktree was cleaned on completion, the plan rebuilt from its transcript,
+793 lines and 10,611 words as the planner last counted). Measured: the manual holds 190,586 words (15.9 hours of reading), its longest page
+`admin/bastion` 16,365; sentences average 24 words against 11.6 to 18.4 on the reference, which holds one screenshot on five pages.
+
+- **Where (Q-UI-1669, decided by the development agent, shown to the owner at 18:25):** one static site, rendered by the binary from the
+  embedded pages and served by the `api` role under `/docs/`, opened in a browser tab of its own with its own navigation; the release
+  writes the same pages to the repository's GitHub Pages. No container role of its own: it would add pods, a PDB, a policy rule, a route
+  and a certificate to every installation for text that changes only with a release; `--role docs` stays a small later package should the
+  owner want the internet site on his cluster.
+- **How:** `internal/manual` grown, no site generator (Q-UI-1670); Mermaid drawn to SVG when written (Q-UI-1673); screenshots from the
+  render seed, committed in both schemes, a fingerprint in `ui-layout` finds a stale one (Q-UI-1674, R-UI-276); a search index of its own
+  (Q-UI-1675); the reference generated from the code's sources (Q-UI-1681).
+- **Content:** a tree (Get started, Use, Formats with one page per format, Security and compliance, Administer, Bastion, Install and
+  operate, Reference); about 56,000 words (−71 %), held by a test: a word budget per page kind, no sentence over 40 words, a table,
+  diagram or screenshot on every page (Q-UI-1678).
+
+| Package | Brief | Size | Order |
+|---|---|---|---|
+| D1 · the site: its own tab, menu, layout; the help area goes | `.dev/briefs/docs-d1.md` | L | beside the ten, the first when a builder slot is free (it moves every manual page) |
+| D2 · search | `.dev/briefs/docs-d2.md` | S | after D1, beside the ten |
+| D3 · diagrams, screenshots, page rules, one pilot page | `.dev/briefs/docs-d3.md` | M | after D1, beside the ten |
+| D4 · the generated reference | `.dev/briefs/docs-d4.md` | M | after D1, beside the ten |
+| C1 to C8 · the content, one section each | `.dev/briefs/docs-c.md` | M each | after the ten and D3, D4; built while the design decisions are presented |
+| D5 · the documentation on the internet | `.dev/briefs/docs-d5.md` | M | last; needs the owner's address and imprint first |
+
+The order, decided by the development agent at 18:22: D1 to D4 touch code none of the ten touches (`internal/manual`, a new web project,
+the help area), so they take free builder slots beside the ten and the owner sees the new site early; the content waits for the ten,
+whose fixes change manual pages, so the rewrite describes the code once, after them; presenting the design decisions takes no builder, so
+C1 to C8 build meanwhile and before the decisions' builds. For D5 the owner decides two facts, asked when D5 is due: the address on the
+internet (default `https://guided-traffic.github.io/quader/docs/`) and the public site's imprint and privacy notice. Told to the owner
+at 18:25: the documentation's screenshots are committed under `docs/manual/shots/` as product content; the review renders of rule 11 stay
+uncommitted.
 
 ### Run of 2026-11-25
 
