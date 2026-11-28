@@ -80,8 +80,9 @@ the remote members of every virtual repository that has the target as a member f
 
 ## Roles
 
-A role exists in a remote member whose upstream has `v1`. The id a virtual repository serves is `<member key>-<upstream id>`
-([Q-ANS-19](../spec/formats/ansible.md#q-ans-19--role-ids-in-a-virtual-repository-name-their-member)); the part after the last `-` is
+A role exists in a remote member whose upstream has `v1`. The id a virtual repository serves is `<member tag>-<upstream id>`, the tag the first 8 hex digits of a
+SHA-256 of the member's row ID (`memberTag`,
+[Q-ANS-19](../spec/formats/ansible.md#q-ans-19--role-ids-in-a-virtual-repository-name-their-member)); the part after the last `-` is
 digits. `virtualRolesFind` runs the handler of the remote class for each remote member of the plan in order and answers with the first
 whose answer is not empty, the roles' `id` rewritten and every role route in the document given the member's id (`rewriteRoleRoutes`);
 `virtualRoleVersions` and `virtualRoleArchive` decode the id and run the handler of the remote class for that member with the upstream's

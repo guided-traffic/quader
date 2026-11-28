@@ -3210,8 +3210,8 @@ texts of 5xx answers that name a replica, a store or a signing key.
 
 **Consequences.** Six places say their sentence twice; a caller of a Bastion cannot follow a link to a finding or to ask for a package,
 and reads "This service is not available right now; try again later." where the installation's own callers read why. A 4xx text added
-later passes as written until it is given its forward text (H-2323); an Ansible Galaxy role through a virtual repository still names the
-member in its ID (H-2322); the grant stays readable (H-2297). A token carries 28 bytes more (the nonce and the tag) before base64. No change of the interface or of the format
+later passes as written until it is given its forward text (H-2323); an Ansible Galaxy role through a virtual repository named the
+member in its ID until Q-ANS-19 was revised; the grant stays readable (H-2297). A token carries 28 bytes more (the nonce and the tag) before base64. No change of the interface or of the format
 contract, no migration.
 
 **Alternatives considered.** A neutral text by code alone (cannot tell a placeholder's `not_found` from a missing version's); the place

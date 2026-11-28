@@ -495,7 +495,7 @@ probes' admission; a write costs the Bastion its request limit and nothing of th
 | The Bastion reports usage and state | The main installation stores what a Bastion says it served; it is the Bastion's word ([H-2282](#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)) | R-BAS-016, R-LIM-045 |
 | Egress addresses per registration (built, E13) | A Bastion token makes its forwarded client address count only from its own registration's addresses, no longer from any address of one list for all registrations ([who may speak as a Bastion](#who-may-speak-as-a-bastion)) | R-BAS-017, Q-BAS-334 |
 | A pair of deployments under one registration (W-41's E, Bastion Valkey P5 and P6) | The deployments that connect with the same token divide the anonymous ceiling, the slots and the throughput equally among those the main installation heard within 3 minutes, so the main installation sees each figure once; an idle deployment's share stays unused ([H-2454](#h-2454--a-registrations-figures-are-divided-equally-whatever-each-deployments-demand)), a join may pass a figure by one share for about a feed poll ([H-2455](#h-2455--for-about-one-feed-poll-after-a-deployment-joins-the-registrations-figures-may-be-passed-by-its-share)), and each deployment keeps its own flood figures, budgets and blocks ([H-2456](#h-2456--a-caller-that-uses-two-deployments-gets-each-ones-flood-figures-and-budgets-and-a-block-holds-where-it-was-set)) | R-BAS-135, R-BAS-138, Q-BAS-540, Q-BAS-541 |
-| Nothing names the main installation | No host, base URL, request ID, rule, place, internal repository name or version in a Bastion's answers; what remains tells that an installation stands behind it, not which ([H-2294](#h-2294--a-bastions-answers-still-tell-that-an-installation-stands-behind-it)). *Since W-35's P8 with E17:* the problems the main installation renders for a forward carry their forward texts, every 5xx of a forward the neutral text of its status, and a registry token names only its anonymity, expiry and grant ([H-2297](#h-2297--a-registry-tokens-readable-grant-tells-its-holder-which-of-the-names-it-asked-for-it-may-pull), [H-2322](#h-2322--an-ansible-galaxy-role-served-through-a-virtual-repository-names-the-member-in-its-id), [H-2323](#h-2323--a-4xx-text-written-later-reaches-a-forward-as-written-until-it-is-given-its-forward-text)) | R-BAS-099, R-BAS-114, R-BAS-115 |
+| Nothing names the main installation | No host, base URL, request ID, rule, place, internal repository name or version in a Bastion's answers; what remains tells that an installation stands behind it, not which ([H-2294](#h-2294--a-bastions-answers-still-tell-that-an-installation-stands-behind-it)). *Since W-35's P8 with E17:* the problems the main installation renders for a forward carry their forward texts, every 5xx of a forward the neutral text of its status, and a registry token names only its anonymity, expiry and grant ([H-2297](#h-2297--a-registry-tokens-readable-grant-tells-its-holder-which-of-the-names-it-asked-for-it-may-pull), [H-2323](#h-2323--a-4xx-text-written-later-reaches-a-forward-as-written-until-it-is-given-its-forward-text)) | R-BAS-099, R-BAS-114, R-BAS-115 |
 
 ## Disabling a Bastion
 
@@ -720,7 +720,7 @@ that no mechanism of the Bastion holds, because the chart leaves it to the clust
 not built, are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
 H-2348 to H-2351, H-2354, H-2355 (H-2291, H-2348 and H-2349 are E13's, built; H-2281 to H-2283, H-2354 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
 H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328 and H-2329, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
-(E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2322 and H-2323 (W-35's P8 with E17), H-2374 (E18), H-2370 (E19);
+(E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2374 (E18), H-2370 (E19);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
 and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453; and of the deployments' share of a registration's
@@ -1154,16 +1154,6 @@ for the token service granted, which a pull with the token tells as well; the Ba
 (Q-BAS-246). Every other claim is sealed under a key of the ring and the key ID is opaque
 ([Q-BAS-388](../spec/bastion.md#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)); a
 token of version 1, every claim readable, issued before the upgrade, is accepted until it expires, at most `oci.token_lifetime` later.
-
-### H-2322 · An Ansible Galaxy role served through a virtual repository names the member in its ID
-
-Stage: R-ANS-022's roles of a virtual repository (`encodeRoleID` in
-[virtual_roles.go](../../internal/formats/ansible/virtual_roles.go)), R-BAS-099 (W-35's P8, found and not fixed). Subject: a caller of a
-Bastion that searches or reads roles through a virtual Ansible repository. Live wherever a virtual Ansible repository has a remote member
-that serves the v1 role API: the ID of every role in a search, a lookup and a version list, and the role URLs in them, are
-`<member key>-<upstream's id>`, so the answer names the key of a member the caller did not address. It is a body of `200`, not a problem,
-so R-BAS-114's rendering does not reach it. What would close it: an ID the virtual repository can map back without naming the member, for
-example a short keyed hash of the member's key; the virtual role code and its tests change, nothing else.
 
 ### H-2323 · A 4xx text written later reaches a forward as written until it is given its forward text
 

@@ -870,6 +870,12 @@ func TestR_ANS_022_ARoleIdNamesItsMember(t *testing.T) {
 	if got := encodeRoleID("my-remote", "9"); got != "my-remote-9" {
 		t.Error(got)
 	}
+	if a, b := memberTag(3), memberTag(4); len(a) != 8 || a == b || a != memberTag(3) {
+		t.Errorf("member tags %q %q", a, b)
+	}
+	if m, id, ok := decodeRoleID(encodeRoleID(memberTag(3), "16")); !ok || m != memberTag(3) || id != "16" {
+		t.Errorf("round trip %q %q %v", m, id, ok)
+	}
 	doc := `{"url":"/api/ansible/it/virt/v1/roles/16/","related":{"versions":"https://h/api/ansible/it/virt/v1/roles/16/versions/"},"download_url":"https://h/x/v1/roles/archives/16/v1.0.0.tar.gz","other":"v1/roles/xx/"}`
 	got := string(rewriteRoleRoutes([]byte(doc), "rem"))
 	for _, want := range []string{"v1/roles/rem-16/", "v1/roles/rem-16/versions/", "v1/roles/archives/rem-16/v1.0.0.tar.gz", "v1/roles/xx/"} {
@@ -924,7 +930,8 @@ func TestR_ANS_022_ARoleLookupIsAnsweredByTheFirstRemoteMemberWhoseAnswerIsNotEm
 		t.Fatalf("%v: %s", err, r.Body.String())
 	}
 	got := ans.Results[0]
-	if got.ID != "rem-b-16" || got.URL != "/api/v1/roles/rem-b-16/" || got.Related.Versions != "/api/v1/roles/rem-b-16/versions/" || got.User != "geerlingguy" {
+	remB := memberTag(3) + "-16"
+	if got.ID != remB || got.URL != "/api/v1/roles/"+remB+"/" || got.Related.Versions != "/api/v1/roles/"+remB+"/versions/" || got.User != "geerlingguy" || strings.Contains(r.Body.String(), "rem-b") {
 		t.Errorf("%+v", got)
 	}
 	if strings.Join(*asked, ",") != "find:rem-a,find:rem-b" {
@@ -967,7 +974,8 @@ func TestR_ANS_056_ARoleSearchIsAnsweredByTheFirstRemoteMemberThatAnswersWithThe
 		return nil
 	})
 	r := w.get("v1/search/roles/", query("autocomplete=pip"))
-	if r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"id":"rem-b-16"`) || !strings.Contains(r.Body.String(), "/api/v1/roles/rem-b-16/") {
+	remB := memberTag(3) + "-16"
+	if r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"id":"`+remB+`"`) || !strings.Contains(r.Body.String(), "/api/v1/roles/"+remB+"/") {
 		t.Fatalf("%d %s", r.Code, r.Body.String())
 	}
 	if strings.Join(asked, ",") != "rem-a,rem-b" {
@@ -980,19 +988,21 @@ func TestR_ANS_056_ARoleSearchIsAnsweredByTheFirstRemoteMemberThatAnswersWithThe
 
 func TestR_ANS_022_TheRoleVersionsAndTheArchiveAreAskedOfTheMemberTheIdNamesWithTheUpstreamsId(t *testing.T) {
 	w, asked := roleWorld(t)
-	r := w.get("v1/roles/rem-b-16/versions/")
-	if r.Code != http.StatusOK || !strings.Contains(r.Body.String(), "/api/v1/roles/rem-b-16/versions/?page=2") || !strings.Contains(r.Body.String(), "/api/v1/roles/archives/rem-b-16/1.0.0.tar.gz") {
+	remB := memberTag(3) + "-16"
+	r := w.get("v1/roles/" + remB + "/versions/")
+	if r.Code != http.StatusOK || !strings.Contains(r.Body.String(), "/api/v1/roles/"+remB+"/versions/?page=2") || !strings.Contains(r.Body.String(), "/api/v1/roles/archives/"+remB+"/1.0.0.tar.gz") {
 		t.Fatalf("%d %s", r.Code, r.Body.String())
 	}
-	r = w.get("v1/roles/archives/rem-b-16/1.0.0.tar.gz")
+	r = w.get("v1/roles/archives/" + remB + "/1.0.0.tar.gz")
 	if r.Code != http.StatusOK || r.Body.String() != "role bytes" {
 		t.Fatalf("%d %s", r.Code, r.Body.String())
 	}
 	if want := "versions:rem-b:16,archive:rem-b:16:1.0.0.tar.gz"; strings.Join(*asked, ",") != want {
 		t.Errorf("asked %v, want %s", *asked, want)
 	}
-	// An id that names a member not in the repository, a local member, an id without a member, and a member of another format are 404 in the v1 shape.
-	for _, id := range []string{"gone-16", "loc-16", "16", "rem-b-x"} {
+	// An id that names a member not in the repository, a local member, an id without a member, a member's key in place of its tag, and a
+	// malformed id are 404 in the v1 shape.
+	for _, id := range []string{memberTag(99) + "-16", memberTag(1) + "-16", "16", "rem-b-16", memberTag(3) + "-x"} {
 		r := w.get("v1/roles/" + id + "/versions/")
 		if r.Code != http.StatusNotFound || !strings.Contains(r.Body.String(), `"default"`) {
 			t.Errorf("%s: %d %s", id, r.Code, r.Body.String())

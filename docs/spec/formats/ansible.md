@@ -886,8 +886,8 @@ A virtual repository serves local and remote Ansible repositories behind one ser
   a remote member's pages are read through the member (`Request.Member`), as NuGet does (Q-NUGET-82), and one budget bounds the reading
   of a merge.
 - **Roles.** `v1/roles/` lookups and `v1/roles/<id>/versions/` are answered by the first remote member whose answer is not empty
-  ([Q-ANS-19](#q-ans-19--role-ids-in-a-virtual-repository-name-their-member)); the role `id` of the served document is rewritten to `<member key>-<upstream id>` (the part after the last `-`
-  is digits), and the versions and archive routes decode it to the member and its id; an id that names a member not in the
+  ([Q-ANS-19](#q-ans-19--role-ids-in-a-virtual-repository-name-their-member)); the role `id` of the served document is rewritten to `<member tag>-<upstream id>`, the tag 8 hex digits of a
+  hash of the member's row ID, so the id names no member key and survives a rename (the part after the last `-` is digits), and the versions and archive routes decode it to the member and its id; an id that names a member not in the
   repository, or a member without `v1`, is 404. Local members take no part.
 - A virtual repository lists `v1` in its discovery document when any remote member's upstream has it.
 
@@ -2790,7 +2790,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `id` becomes `<member key>-<upstream id>`, decoded by the last `-` (chosen) | No stored mapping | Stateless, valid on any replica, validated against the current members | Not numeric; verified only by reading: the client uses it as a path segment (`_urljoin`) and never as a number |
+| (a) `id` becomes `<member tag>-<upstream id>`, decoded by the last `-` (chosen); the tag is 8 hex digits of a SHA-256 of the member's row ID (since 2026-11-29; before, the member's key, which named the member to every caller, a Bastion's too) | No stored mapping | Stateless, valid on any replica, validated against the current members; names no member and survives a rename | Not numeric; verified only by reading: the client uses it as a path segment (`_urljoin`) and never as a number |
 | (b) A table of Quader-assigned numeric ids | Numeric ids | Looks like Galaxy's | A table and a sweep for a rarely used feature |
 | (c) Roles not through a virtual repository | Simpler | | The recommended client target would not install roles |
 

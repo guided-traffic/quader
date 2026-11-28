@@ -3,6 +3,8 @@ package ansible
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"regexp"
@@ -15,9 +17,10 @@ import (
 
 // Roles through a virtual repository (R-ANS-022, Q-ANS-19). A role exists only in a remote member whose upstream has the v1 API (R-ANS-020),
 // and the upstream's role ids are numbers of that upstream, so two members can hold different roles under one id. The id a virtual
-// repository serves therefore names its member: "<member key>-<upstream id>". The versions and archive routes decode it to the member
-// and the upstream's id and ask that member, through the handler of the remote class on a request derived for the member. Local members
-// take no part: a local repository has no roles.
+// repository serves therefore tells its member apart: "<member tag>-<upstream id>", the tag a hash of the member's row id, so the id
+// names no member key to its caller and survives a rename. The versions and archive routes decode it to the member and the upstream's id
+// and ask that member, through the handler of the remote class on a request derived for the member. Local members take no part: a local
+// repository has no roles.
 //
 // The documents are the member's own, rewritten on the way out: every role route in them ("v1/roles/<id>/…", "v1/roles/archives/<id>/…",
 // whatever address precedes it) takes the id of the member, so a link, a download address and a page link of the member's answer lead
@@ -29,10 +32,16 @@ var roleIDRE = regexp.MustCompile(`(v1/roles/(?:archives/)?)([0-9]{1,12})/`)
 // maxRoleAnswer bounds a role document held in memory for the rewrite (R-ANS-031).
 const maxRoleAnswer = MaxDocumentBytes
 
-// encodeRoleID is the id a virtual repository serves for the role id of a member's upstream.
+// encodeRoleID is the id a virtual repository serves for the role id of a member's upstream; member is the member's tag.
 func encodeRoleID(member, id string) string { return member + "-" + id }
 
-// decodeRoleID reads the id of a served role: the part after the last "-" is the upstream's id (digits), the rest the member key.
+// memberTag is the part of a served role id that tells the member apart: the first 8 hex digits of a hash of its repository row id.
+func memberTag(repoID int64) string {
+	sum := sha256.Sum256([]byte("ansible-role-member:" + strconv.FormatInt(repoID, 10)))
+	return hex.EncodeToString(sum[:4])
+}
+
+// decodeRoleID reads the id of a served role: the part after the last "-" is the upstream's id (digits), the rest the member's tag.
 func decodeRoleID(s string) (member, id string, ok bool) {
 	i := strings.LastIndexByte(s, '-')
 	if i <= 0 || !digits(s[i+1:], maxRoleIDDigits) {
@@ -122,8 +131,7 @@ func (f *Format) virtualRolesFind(ctx context.Context, rq *formats.Request, w ht
 			}
 			continue
 		}
-		key := m.planned.Member.Name.Key
-		body, count, err := rewriteRoleFind(c.buf.Bytes(), key)
+		body, count, err := rewriteRoleFind(c.buf.Bytes(), memberTag(m.planned.Member.ID))
 		if err != nil {
 			if failure == nil {
 				failure = err
@@ -172,7 +180,7 @@ func (f *Format) virtualRoleSearch(ctx context.Context, rq *formats.Request, w h
 			}
 			continue
 		}
-		body, _, err := rewriteRoleFind(c.buf.Bytes(), m.planned.Member.Name.Key)
+		body, _, err := rewriteRoleFind(c.buf.Bytes(), memberTag(m.planned.Member.ID))
 		if err != nil {
 			return err
 		}
@@ -245,7 +253,7 @@ func (f *Format) roleMember(ctx context.Context, rq *formats.Request, path strin
 		return nil, "", err
 	}
 	for _, m := range members {
-		if m.planned.Member.Name.Key != member {
+		if memberTag(m.planned.Member.ID) != member {
 			continue
 		}
 		params := formats.Params{paramID: id}
