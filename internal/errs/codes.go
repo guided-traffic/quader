@@ -462,6 +462,9 @@ const (
 	// CodeMirrorRateLimited: the upstream asked the mirror to wait and the wait lies ahead (R-REPO-054); the extension until
 	// names its end. A pass requested now would only be skipped until then.
 	CodeMirrorRateLimited = "mirror_rate_limited"
+	// CodeMirrorPassTooSoon: the last pass of the mirror ended less than the minimum interval ago and the caller holds no
+	// repositories:write-config (R-REPO-056, Q-REPO-492); the extension until names when a pass may be requested again.
+	CodeMirrorPassTooSoon = "mirror_pass_too_soon"
 )
 
 // <<< M6b mirror
@@ -1077,6 +1080,7 @@ var registry = []CodeInfo{
 	{CodeMirrorOff, Conflict, "Mirror off", "The remote repository runs in mode pullThrough, so it has no mirror to run. Set remote.mode to mirror first."},
 	{CodeMirrorPaused, Conflict, "Mirror paused", "The mirror is paused (remote.mirror.paused); resume it with a PATCH of the repository before requesting a pass."},
 	{CodeMirrorRateLimited, Conflict, "Mirror rate limited", "The upstream asked the mirror to wait and the wait is not over; the extension until names its end. Request the pass again after it."},
+	{CodeMirrorPassTooSoon, Conflict, "Mirror pass too soon", "The last pass of the mirror ended a short while ago; the extension until names when a pass may be requested again."},
 	// <<< M6b mirror
 	//
 	// >>> M13 bastion

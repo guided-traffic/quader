@@ -4941,7 +4941,7 @@ Priority: **MVP** · Covers: API-084, API-085
   (R-REPO-024's rule for the upstream test).
 - The run operation records the request and enqueues the pass; a running or queued pass answers 409
   `mirror_pass_running` naming its job; a remote in mode `pullThrough` answers 409 `mirror_off`, a paused one 409
-  `mirror_paused`; 422 `mirror_unbounded` for a mirror whose state is `unbounded` (Q-CUR-43); 409 `mirror_rate_limited` with the extension `until` while the upstream's wait lies ahead (Q-REPO-187); a local or virtual repository 400 `not_applicable`. `{"full": true}` makes the requested pass full. The
+  `mirror_paused`; 422 `mirror_unbounded` for a mirror whose state is `unbounded` (Q-CUR-43); 409 `mirror_rate_limited` with the extension `until` while the upstream's wait lies ahead (Q-REPO-187); 409 `mirror_pass_too_soon` with the extension `until` while the last pass, complete or failed, ended less than 10 minutes ago and the caller holds no `repositories:write-config` ([Q-REPO-492](#q-repo-492--a-maintainer-requests-a-mirror-pass-at-most-10-minutes-after-the-last-one-ended)); a local or virtual repository 400 `not_applicable`. `{"full": true}` makes the requested pass full. The
   request writes `mirror.pass_requested`. It writes only `pass_requested_at`, `pass_requested_by` and `pass_requested_full` of
   `mirror_state`, in the transaction that enqueues the job and writes the event (Q-API-198, Q-REPO-163); a refusal writes nothing.
 - **Pause and resume** are the member `remote.mirror.paused`, changed with the repository's `PATCH` and its `If-Match`
@@ -10854,6 +10854,22 @@ hinaus, z.B. über einen Bastion, muss separat vom Project Owner konfiguriert we
 what is distributed, with the addresses a client would use (the base URLs that are entries of `server.additional_base_urls`). A write
 takes the name or the object a read returned, so a document read and sent back changes nothing; the set of names is compared. **Applied
 in the spec:** R-REPO-004, R-REPO-060, R-REPO-069's table; code: [bastions.go](../../internal/repository/bastions.go).
+
+### Q-REPO-492 · A Maintainer requests a mirror pass at most 10 minutes after the last one ended
+
+Status: **Decided by the development agent** on 2026-11-28 — selected from the options below; the owner reviews it at the walkthrough.
+
+Context: a holder of `manage` on a remote repository (every Maintainer and Owner of its project) could request a pass the moment the last
+one ended, `full` included, and so keep an upstream busy.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A fixed 10 minutes after the end of the last pass, complete or failed; holders of `repositories:write-config` exempt (chosen) | `409 mirror_pass_too_soon` with `until` | No setting; the administrator who fixes an upstream retries at once | A Maintainer's retry after a failed pass waits |
+| (b) A configuration key | The interval per installation | Tunable | A setting nobody needs on the plain path |
+| (c) No exemption | One rule for all | Simpler | The administrator who repairs a mirror waits too |
+
+**Choice:** (a). The end is the later of `lastCompletePass.finishedAt` and the last failure. **Applied in the spec:** R-REPO-056 (the run
+operation); code: `mirrorRunRefusal` in [mirror_api.go](../../internal/api/v1/mirror_api.go).
 
 ## What this does not cover
 

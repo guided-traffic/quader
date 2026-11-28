@@ -505,7 +505,10 @@ func (s *Server) RunRepositoryMirror(w http.ResponseWriter, r *http.Request, pro
 		err = errs.E(errs.Unprocessable, errs.CodeMirrorUnbounded, "The mirror of "+strconv.Quote(key.String())+" reads "+t.Unbounded+
 			" and has no bound, so it does not run; set remote.mirror.include with patterns that each have a literal prefix, or remote.mirror.maxBytes, first.")
 	default:
-		err = mirrorRateLimitRefusal(ctx, state, t, time.Now())
+		var exempt bool
+		if exempt, err = s.holds(ctx, capabilityWriteConfig); err == nil {
+			err = mirrorRunRefusal(ctx, state, t, time.Now(), exempt)
+		}
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.runRepositoryMirror"))
@@ -553,18 +556,45 @@ func (s *Server) enqueueMirrorPass(ctx context.Context, r *http.Request, tx meta
 	}, nil
 }
 
-// mirrorRateLimitRefusal answers 409 mirror_rate_limited while the upstream's wait lies ahead: a pass that is started now would
-// be skipped until it is over (R-REPO-054, Q-REPO-187).
-func mirrorRateLimitRefusal(ctx context.Context, state MirrorState, t MirrorTarget, now time.Time) error {
+// MirrorRunInterval is the time after the end of a mirror's last pass, complete or failed, before a caller without
+// repositories:write-config may request the next one (R-REPO-056, Q-REPO-492): a Maintainer cannot keep an upstream busy with
+// back-to-back passes, full ones included.
+const MirrorRunInterval = 10 * time.Minute
+
+// mirrorRunRefusal answers 409 mirror_rate_limited while the upstream's wait lies ahead: a pass that is started now would be
+// skipped until it is over (R-REPO-054, Q-REPO-187); and, unless exempt, 409 mirror_pass_too_soon while the last pass ended less
+// than MirrorRunInterval ago. Both name their end in the extension until.
+func mirrorRunRefusal(ctx context.Context, state MirrorState, t MirrorTarget, now time.Time, exempt bool) error {
 	row, err := state.Status(ctx, t.ID)
 	if err != nil {
 		return err
 	}
-	until := aheadOf(row.RateLimitedUntil, now)
-	if until == nil {
+	if until := aheadOf(row.RateLimitedUntil, now); until != nil {
+		return errs.E(errs.Conflict, errs.CodeMirrorRateLimited,
+			"The upstream of "+strconv.Quote(t.Key.String())+" asked the mirror to wait until "+until.UTC().Format(time.RFC3339)+"; request the pass again after it.",
+			errs.WithExtension("until", until.UTC().Format(time.RFC3339)))
+	}
+	if exempt {
 		return nil
 	}
-	return errs.E(errs.Conflict, errs.CodeMirrorRateLimited,
-		"The upstream of "+strconv.Quote(t.Key.String())+" asked the mirror to wait until "+until.UTC().Format(time.RFC3339)+"; request the pass again after it.",
-		errs.WithExtension("until", until.UTC().Format(time.RFC3339)))
+	ended := lastPassEnd(row)
+	if ended.IsZero() || now.Sub(ended) >= MirrorRunInterval {
+		return nil
+	}
+	until := ended.Add(MirrorRunInterval).UTC().Truncate(time.Second).Add(time.Second)
+	return errs.E(errs.Conflict, errs.CodeMirrorPassTooSoon,
+		"The last pass of the mirror of "+strconv.Quote(t.Key.String())+" ended less than 10 minutes ago; request the next pass after "+until.Format(time.RFC3339)+".",
+		errs.WithExtension("until", until.Format(time.RFC3339)))
+}
+
+// lastPassEnd is when the mirror's last pass ended: the later of the last complete pass's end and the last failure.
+func lastPassEnd(row MirrorRow) time.Time {
+	var ended time.Time
+	if sum := decodeLastPass(row.LastPass); sum != nil {
+		ended = sum.FinishedAt
+	}
+	if row.LastErrorAt != nil && row.LastErrorAt.After(ended) {
+		ended = *row.LastErrorAt
+	}
+	return ended
 }

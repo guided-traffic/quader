@@ -252,19 +252,6 @@ references and outbound path an administrator configured for such a repository, 
   puts a repository into a project whose members are not meant to use its upstream credential; keep it in another project, or move the
   credential to a repository outside the project.
 
-### H-531 · A run can be requested as often as a pass ends
-
-Stage: the run of a mirror ([mirror_api.go](../../internal/api/v1/mirror_api.go), `enqueueMirrorPass`). Subject: the upstream a mirror
-pulls from, and the installation's egress and storage, which a pass loads.
-
-- **Live, by design of the permission.** One pass per repository runs at a time, but nothing limits how often a pass is requested: a
-  holder of `manage` on the repository, which every Maintainer and Owner of its project is, and a holder of `repositories:write-config`
-  can request a run the moment the last pass ends, and `{"full": true}` makes it a full discovery. Each pass respects the mirror's
-  bounds, window and rate-limit waits (R-REPO-052, R-REPO-054), so the cost is upstream requests and discovery work, not unbounded
-  storage. The audit event `mirror.pass_requested` names every request and its caller.
-- What makes it real: a member that is not trusted with the upstream's goodwill, on an upstream that throttles or bills by request.
-- What would close it: a minimum time between requests per repository.
-
 ### H-1021 · A well-known repository shows every project's fetched packages to everyone who reads it
 
 Stage: the cache of a well-known repository of the project `upstream` (R-REPO-066, built; the list of what a remote

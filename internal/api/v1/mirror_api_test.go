@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"reflect"
 	"strings"
@@ -249,6 +250,39 @@ func TestR_REPO_056_MirrorStatusPermissions(t *testing.T) {
 		})
 		if w := e2.do("POST", runPath, "", nil); w.Code != 202 {
 			t.Fatalf("a wait that is over refused the run: %d %s", w.Code, w.Body)
+		}
+	})
+	t.Run("R-REPO-056 a Maintainer's run within 10 minutes of the last pass's end answers 409 mirror_pass_too_soon, an administrator's does not", func(t *testing.T) {
+		summary := func(ended time.Time) []byte {
+			return []byte(`{"outcome":"complete","kind":"full","startedAt":"` + ended.Add(-time.Minute).Format(time.RFC3339) + `","finishedAt":"` + ended.Format(time.RFC3339) + `"}`)
+		}
+		recent := time.Now().UTC().Add(-2 * time.Minute).Truncate(time.Second)
+		e := newMirrorEnv(t, val, readOnlyCaller, mirrorDecider{read: true, manage: true}, func(f *fakeMirror) {
+			f.row = MirrorRow{HasState: true, LastPass: summary(recent)}
+		})
+		m := problem(t, e.do("POST", runPath, "", nil), 409, "mirror_pass_too_soon")
+		if until, _ := time.Parse(time.RFC3339, fmt.Sprint(m["until"])); until.Before(recent.Add(MirrorRunInterval)) {
+			t.Errorf("until = %v, want after %s", m["until"], recent.Add(MirrorRunInterval))
+		}
+		if len(e.queue.specs) != 0 {
+			t.Errorf("the refused run enqueued %+v", e.queue.specs)
+		}
+		failed := time.Now().UTC().Add(-time.Minute)
+		e = newMirrorEnv(t, val, readOnlyCaller, mirrorDecider{read: true, manage: true}, func(f *fakeMirror) {
+			f.row = MirrorRow{HasState: true, LastPass: summary(time.Now().Add(-time.Hour)), LastErrorAt: &failed}
+		})
+		problem(t, e.do("POST", runPath, "", nil), 409, "mirror_pass_too_soon")
+		e = newMirrorEnv(t, val, readOnlyCaller, mirrorDecider{read: true, manage: true}, func(f *fakeMirror) {
+			f.row = MirrorRow{HasState: true, LastPass: summary(time.Now().UTC().Add(-11 * time.Minute))}
+		})
+		if w := e.do("POST", runPath, "", nil); w.Code != 202 {
+			t.Fatalf("a run 11 minutes after the last pass: %d %s", w.Code, w.Body)
+		}
+		e = newMirrorEnv(t, val, writeConfigCall, mirrorDecider{read: true}, func(f *fakeMirror) {
+			f.row = MirrorRow{HasState: true, LastPass: summary(recent)}
+		})
+		if w := e.do("POST", runPath, "", nil); w.Code != 202 {
+			t.Fatalf("a holder of repositories:write-config was held back: %d %s", w.Code, w.Body)
 		}
 	})
 	t.Run("R-REPO-056 a local and a virtual repository answer 400 not_applicable, an unknown one 404", func(t *testing.T) {

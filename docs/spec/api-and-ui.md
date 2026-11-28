@@ -15551,7 +15551,7 @@ engine for what the settings already allow.
 
 **Rationale:** the table of R-REPO-056 is the union of three rights, and the engine already makes the third include the second for
 project administrators. The development agent would revisit (c) if the owner wants a run, which causes background download volume,
-to need the project's switch (gap [H-531](../security/delegated-administration.md#h-531--a-run-can-be-requested-as-often-as-a-pass-ends)).
+to need the project's switch (how often: [Q-REPO-492](repositories-and-proxy.md#q-repo-492--a-maintainer-requests-a-mirror-pass-at-most-10-minutes-after-the-last-one-ended)).
 The cache entry list (R-REPO-032) decides the same disjunction with the decision on `manage` alone and so answers 403, not 404, where
 the caller cannot read the repository; it is not changed here.
 

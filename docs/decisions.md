@@ -12767,10 +12767,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-246 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+247 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 246 questions</summary>
+<summary>Q-REPO: 247 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13020,6 +13020,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-489](spec/repositories-and-proxy.md#q-repo-489--the-upstream-tests-answer-names-what-it-asked-and-what-came-back) | The upstream test's answer names what it asked and what came back | Decided by the development agent | (a) The answer gains `probeUrl`, `credential`, the token service's `realm`, `service`, `extraHost` and `httpStatus`, and `body`, the upstream's own error answer as redacted text | — |
 | [Q-REPO-490](spec/repositories-and-proxy.md#q-repo-490--a-system-repository-the-product-no-longer-declares-is-removed-not-retired) | A system repository the product no longer declares is removed, not retired | Decided by the development agent | (a) The reconcile removes it by the deletion of every repository (R-REPO-013): lifecycle `deleting` and `repository.deleted` in its transaction, the job removes the items and then its `upstream_repository` row and its repository row | — |
 | [Q-REPO-491](spec/repositories-and-proxy.md#q-repo-491--the-projects-owner-chooses-per-repository-the-bastions-that-distribute-it) | The project's Owner chooses per repository the Bastions that distribute it | Decided by the development agent on 2026-11-27 (W-41's plan, D13) | (a) The project's Owner, or a holder of `repositories:write-config`: the people who set the repository's levels; the document's member `bastions`, written with the document; `422 bastion_not_allowed` for a Bastion that does not allow the project | — |
+| [Q-REPO-492](spec/repositories-and-proxy.md#q-repo-492--a-maintainer-requests-a-mirror-pass-at-most-10-minutes-after-the-last-one-ended) | A Maintainer requests a mirror pass at most 10 minutes after the last one ended | Decided by the development agent on 2026-11-28 | (a) A fixed 10 minutes after the end of the last pass, complete or failed; holders of `repositories:write-config` exempt | — |
 
 </details>
 
