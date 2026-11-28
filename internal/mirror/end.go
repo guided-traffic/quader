@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // The end of a pass attempt (R-REPO-053 step 4, the stops and the errors): what is written, counted and recorded for each of
@@ -190,12 +191,13 @@ func (p *pass) fail(ctx context.Context, cause error) error {
 var urlPattern = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>)\]]+`)
 
 // sanitize removes what a message may not show: a URL becomes its host, so that no path, query or credential is kept
-// (R-REPO-056: the message names hosts, never a URL or a credential).
+// (R-REPO-056: the message names hosts, never a URL or a credential), and the log scrubber takes what stands outside a URL (a
+// Quader token, an Authorization value). The stored text, its log line and its event carry the result.
 func sanitize(msg string) string {
-	return urlPattern.ReplaceAllStringFunc(msg, func(s string) string {
+	return observability.Scrub(urlPattern.ReplaceAllStringFunc(msg, func(s string) string {
 		if u, err := url.Parse(s); err == nil && u.Hostname() != "" {
 			return u.Hostname()
 		}
 		return "<url>"
-	})
+	}))
 }

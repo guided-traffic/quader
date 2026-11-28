@@ -514,13 +514,12 @@ that a failure's text could carry, and who can read the status: a holder of `rep
 repository (a Maintainer or an Owner of its project among them) and an Owner of its project
 ([Q-REPO-166](../spec/repositories-and-proxy.md#q-repo-166--errorslastmessage-is-shown-as-the-engine-stored-it)).
 
-- **Dormant until the engine's text includes more than hosts.** R-REPO-056 and R-REPO-024's rule for the upstream test say the message
-  names hosts and never a URL or a credential; the engine builds it from the outcome of a request, not from the upstream's answer.
-  The status shows it unchanged, so a message that broke the rule would reach every reader of the status, and a `manage` holder or an
-  Owner is not meant to see an upstream's credential or a path that carries one.
-- What makes it real: an engine message built from a part of an upstream's answer, from a request URL, or from an error of the HTTP
-  client that quotes the URL. The engine's tests of its messages are the guard.
-- Not covered by the status: the log and the failure event of the engine carry the same text.
+Before the text is stored, logged or put in the event, `sanitize` ([end.go](../../internal/mirror/end.go)) reduces every URL to its
+host and runs the log scrubber ([redact.go](../../internal/observability/redact.go), R-OPS-013) over the rest, so a Quader token, an
+`Authorization` value and user information never reach `mirror_state.last_error`.
+
+- **Dormant:** the engine builds its messages from hosts (R-REPO-056). What is left is a secret the scrubber does not recognise, such as a
+  bare password or an upstream token without a scheme, in an engine message built from an upstream's answer.
 
 ### H-1960 · A failure's report carries what the answer named
 

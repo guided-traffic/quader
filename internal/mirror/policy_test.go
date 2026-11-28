@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -311,6 +312,12 @@ func TestR_REPO_056_AMessageKeepsTheHostOfAnURLAndNothingElse(t *testing.T) {
 	want := `GET registry.example.org failed: dial tcp (see 10.0.0.1`
 	if got != want+`)` {
 		t.Fatalf("sanitize = %q", got)
+	}
+	// A credential outside a URL (an upstream error that quotes the request's header) is scrubbed too (H-530).
+	for _, secret := range []string{"Bearer abcdefghijklmnop", "Basic dXNlcjpwYXNzd29yZA==", "qdr_pat_0123456789abcdef0123456789abcdef"} {
+		if got := sanitize("upstream refused " + secret); strings.Contains(got, secret) {
+			t.Errorf("sanitize kept %q: %q", secret, got)
+		}
 	}
 }
 
