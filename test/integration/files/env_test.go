@@ -281,6 +281,9 @@ func (e *env) Standing(_ context.Context, j authz.JobSubject) (authz.Standing, e
 	return authz.Standing{}, errs.E(errs.Unauthenticated, errs.CodePrincipalDisabled, "The principal that asked for this delete is no longer active; the job stopped.")
 }
 
+// Hold implements files.Standings: the test stage's people carry no credential row, so a batch holds nothing.
+func (e *env) Hold(context.Context, meta.Tx, authz.JobSubject) error { return nil }
+
 // s3Env is the object store under test: a prefix of its own in the shared bucket.
 type s3Env struct {
 	cfg    config.Storage
