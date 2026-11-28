@@ -1770,6 +1770,21 @@ records the recorder that tells such a stall apart).
   contact" can stand beside a green "Connected", since the badge counts the replicas' status reports and the Replicas section only their
   handshakes (an old gap the mark makes visible; the card should judge contacts by the status reports too).
 
+- **Closed on 2026-11-28, 14:19 by batch B-1128g: in German, a repository's image list stood as blocks at 1,440 px with the side bar**
+  (found in B-1128d's renders, on main before; one commit, built 13:13 to 14:05, `.dev/briefs/batch-b1128g.md`). Measured by the table's
+  own measurement: every column but the name and the actions was as wide as its header, not its values, and the name's floor of 16 rem
+  stood well above its content. Now a column may declare `wrap`, its header breaking after its last space or hyphen ("Malware-" / "Scan
+  ⓘ", the last word and the sign one piece, a sortable header keeps one line), set for the malware column in every list that has it; the
+  name of a repository's items takes 10 rem at least. The least width of the remote's image list in German 1,134 → 982 px against 1,128
+  of room, npm and NuGet 1,218 → 1,082 of 1,113 (31 px to spare: a long version such as `1.0.0-preview.20261128` would stack it again);
+  every repository's list of images or packages is a table at 1,440 px in both languages, in both applications; at 1,024 px with the
+  side bar it stays blocks (697 to 712 px of room against 960 to 1,082; a table there would have to drop columns R-UI-052 names), the
+  Bastion's image list (no side bar) a table at 1,024 px in both (Q-UI-1666, R-UI-174 amended). The render check of stacked lists covers
+  these screens from the width each holds (`tablesFrom`). Gates by its builder: the web gates, the layout tests in three engines (309),
+  about 110 screens in each language, 0 failed, 0 layout findings; on the stack (with B-1128d to f): web lint, the web unit run (2,649),
+  `web-i18n-check`, `coverage -check` and `-links`, the layout tests, the Bastion admin, image and package list and Bastion repository
+  screens in English and German, 0 failed, 0 layout findings; I looked at the German image list at 1,440 px.
+
 - **Open since 2026-11-27, 11:18, the owner on the Bastions page of his installation (the card before W39-P2): "Ich weiß nicht
   wie du es schaffst, dass jede Seite immer so gnadenlos überladen aussieht, wenn du mit ihr fertig bist."** His points: the page
   reads as if there could be one Bastion only (each card folds); the head names the Bastion, its ingress address in grey and
