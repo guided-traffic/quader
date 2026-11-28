@@ -159,8 +159,7 @@ does today:
     ([dispatcher.go](../../internal/api/dispatch/dispatcher.go)).
   - **`packages`**, which does not serve `ci_exchange`: the path is no exchange route there, so an `Authorization` header is a credential
     like on any other path (Q-ARCH-302) and an ID token in it is refused with 401; without a credential the dispatcher answers 404. Both
-    come in npm's error shape, not as `problem+json`
-    ([H-521](../spec/architecture.md#h-521--two-path-rules-outside-the-stages-of-authentication-and-rate-limits-do-not-ask-whether-the-family-is-served)).
+    come as `problem+json`, as on a path without a route ([architecture.md](../spec/architecture.md) R-ARCH-005).
   - **`api`**, which serves `ci_exchange` but not `packages`: the caller is anonymous as on `web` and `all`, but no format prefix is
     registered there, so the router's catch-all answers 404 `problem+json` like an unknown path
     ([router.go](../../internal/httpserver/router.go) `fallback`).

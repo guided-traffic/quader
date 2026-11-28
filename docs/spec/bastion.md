@@ -555,6 +555,9 @@ installation's ingress or its Service.
   without it whose path the router decodes to a route below `/api/v1/bastion/` is an interface call, with the Bastion token in
   `Authorization`. A forward of a path outside `/api/<format>/` and `/files/` answers `404 not_found` before authentication
   (R-BAS-014, [Q-BAS-115](#q-bas-115--a-request-with-quader-bastion-authorization-is-a-forward-and-a-forward-reaches-only-the-package-families)).
+  Both ask the endpoint whether it serves the path's family (`RecognizeOptions.Serves`, `Endpoint.ServesRequest`): on a `packages`
+  replica an interface path stays an ordinary request, on an `api` replica a forward answers the same `404`, so the answers tell
+  no replica's role.
 - **Recognition.** The main installation treats a request as a Bastion request only when `Quader-Bastion-Authorization` (or, on
   the interface routes, `Authorization`) carries a valid `bst` token of an enabled registration. A request with
   `Quader-Bastion-*` headers but no valid Bastion token is served as an ordinary request: the headers are ignored and no

@@ -213,10 +213,11 @@ func (d *Dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	fail := func(err error) { f.WriteError(w, r, err) }
 	ctx := r.Context()
 	// A path below the prefix that belongs to a family of its own (npm's exchange)
-	// is served only where the endpoint's surface holds that family.
+	// is served only where the endpoint's surface holds that family; elsewhere it
+	// answers in no format's shape, as every path without a route does (H-521).
 	if fam := httpserver.FamilyOfPath(r.URL.Path); fam != config.SurfacePackages {
 		if ep := httpserver.EndpointFrom(ctx); ep != nil && !ep.Serves(fam) {
-			fail(errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
+			httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
 			return
 		}
 	}

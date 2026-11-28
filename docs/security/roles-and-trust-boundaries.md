@@ -221,7 +221,6 @@ The gaps of these boundaries that the spec pages record:
 
 - [H-1](../spec/architecture.md#h-1--format-code-runs-in-process-without-isolation): format code runs in the replica's process, with every credential the replica holds.
 - [H-517](../spec/architecture.md#h-517--the-cut-into-roles-separates-the-login-secrets-not-the-data-credentials): the cut into roles separates the login secrets, not the data credentials.
-- [H-521](../spec/architecture.md#h-521--two-path-rules-outside-the-stages-of-authentication-and-rate-limits-do-not-ask-whether-the-family-is-served): two path rules outside the stages of authentication and rate limits do not ask whether the family is served.
 - [H-41](../spec/operations-and-observability.md#h-41--ingress-enforcement-is-verified-on-one-cni-only): the ops listener is fenced by the ingress NetworkPolicy alone, and its enforcement is verified on one CNI.
 - [H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service): write access to Valkey denies service.
 

@@ -70,7 +70,7 @@ func (a *App) bastionStages(rt *endpointRuntime) (bastionmain.Stages, error) {
 	if snap != nil {
 		snap.OnHardDisabled(func(id string) { inflight.Cancel(id) })
 	}
-	st.Recognize = a.bastionRecognize(forwarded, snap, inflight)
+	st.Recognize = a.bastionRecognize(rt.ep, forwarded, snap, inflight)
 	// <<< package 2
 
 	// >>> package 3
@@ -161,11 +161,16 @@ func (a *App) bastionMetrics() *bastionmain.Metrics {
 // bastionRecognize is the Recognize stage (R-BAS-008, R-BAS-009): its refusals are problem details of the
 // management API on every path, written with the request's ID and logger. The source of a Bastion token is the
 // request as stage 5 resolved it, before the Bastion's forwarded headers count (R-BAS-017); the snapshot names the networks
-// of each registration (Q-BAS-430) and its disable (R-BAS-133), whose hard way cancels the forwards inflight holds.
-func (a *App) bastionRecognize(forwarded func(*http.Request) context.Context, snap *bastionmain.RegistrationSnapshot, inflight *bastionmain.InFlight) func(http.Handler) http.Handler {
+// of each registration (Q-BAS-430) and its disable (R-BAS-133), whose hard way cancels the forwards inflight holds. A path of a family
+// the endpoint does not serve is neither an interface call nor a forward the stage lets through (H-521).
+func (a *App) bastionRecognize(ep *httpserver.Endpoint, forwarded func(*http.Request) context.Context, snap *bastionmain.RegistrationSnapshot, inflight *bastionmain.InFlight) func(http.Handler) http.Handler {
+	var serves func(string) bool
+	if ep != nil {
+		serves = ep.ServesRequest
+	}
 	return bastionmain.Recognize(bastionmain.RecognizeOptions{
 		Tokens: a.bastionAuthenticator(), Metrics: a.bastionMetrics(), Throttle: a.bastionThrottle(), Egress: snap.Egress,
-		Disabled: snap.Disabled, InFlight: inflight,
+		Disabled: snap.Disabled, InFlight: inflight, Serves: serves,
 		Source: func(r *http.Request) (string, string) {
 			src := httpserver.SourceFrom(r.Context())
 			return src.ClientAddr, src.UserAgent

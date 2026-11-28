@@ -1000,7 +1000,8 @@ authorization declarations are looked up by the matched `http.Request.Pattern`
   (`401` with its challenge from step 6, `421` from step 5, `503 server_busy` from step 4, `429`
   from step 7), which the chain renders through `httpserver.Problem`. The dispatcher registers the
   format's shape for the prefix with `Router.HandleErrorShape`, and `Problem` consults that table by
-  path prefix (Q-ARCH-214). The `/api/v1/` paths keep `problem+json`.
+  path prefix (Q-ARCH-214). The `/api/v1/` paths keep `problem+json`, and so does a path of a family the endpoint does not serve,
+  also below a served prefix (npm's exchange on `packages`, `shapeFor`): it answers as a path without a route does.
 - The dispatcher hands the format the remaining path exactly as received: `r.URL.EscapedPath()`
   minus `/api/<id>/<projectKey>/<repoKey>/`. It never hands over the unescaped wildcard value. This keeps an
   encoded slash in a package name (`@scope%2fname`) apart from a separator. Project and repository keys contain
@@ -10207,8 +10208,8 @@ the router answers both without a handler.
 
 **Rationale:** a rule of a family is a property of the family where it exists; elsewhere the request belongs to no family the
 process has. The development agent would revisit this if a rule had to hold for a family on a process that does not serve it,
-which nothing in the family table suggests. The rules outside stages 6 and 7 that a path selects are
-[H-521](#h-521--two-path-rules-outside-the-stages-of-authentication-and-rate-limits-do-not-ask-whether-the-family-is-served).
+which nothing in the family table suggests. The two rules outside stages 6 and 7 that a path selects, the Bastion recognition and
+the error shape of a format prefix, ask the same question since 2026-11-28 (R-ARCH-005, [bastion.md](bastion.md) R-BAS-008).
 
 **Applied in the spec:** R-ARCH-001 (the bullet and an acceptance criterion); Q-ARCH-302 (extended);
 [internal/auth/stage.go](../../internal/auth/stage.go) (`rulePath`), [internal/api/v1/ratelimit.go](../../internal/api/v1/ratelimit.go)
@@ -13760,31 +13761,6 @@ The mitigation is the same as before the cut: the narrow runtime grants of R-HA-
 
 The role `scanner` is the one role this gap does not cover: it holds no data credential and no key of the key ring (R-ARCH-036), which is
 why the analysis of images, the parser of the most hostile input, runs there.
-
-### H-521 · Two path rules outside the stages of authentication and rate limits do not ask whether the family is served
-
-Stage: step 5b of R-ARCH-005 (the Bastion interface's recognition, [bastion.md](bastion.md) R-BAS-008) and the error shape of a
-format prefix (`Router.HandleErrorShape`, Q-ARCH-214), on the default endpoint of `api` and of `packages`. Q-ARCH-306 made the
-rules of the authentication stage, the preflight and stage 7 ask `Endpoint.ServesRequest`; these two read the path alone.
-
-Live for every installation that runs the roles. Subjects and what each tells apart from `/does-not-exist`:
-
-- **The Bastion recognition, for the holder of a valid Bastion token.** On `packages`, an interface call to `/api/v1/bastion/…`
-  is recognised and answers the router's `404` with `Quader-Bastion-Interface`, where the same token in `Authorization` on
-  `/does-not-exist` is a credential the authentication stage rejects (`401`). On `api`, a forward to `/files/…` or
-  `/api/<format>/…` passes the forward backstop and reaches the authentication stage (`401` without a client credential), where
-  a forward to `/does-not-exist` gets the backstop's `404`. Only a registered Bastion holds such a token, and its configuration
-  names the installation's URLs (R-BAS-044), so the difference tells it nothing about the topology it was not given.
-- **The error shape of a family nested below a served format prefix.** On `packages`, npm's registry-relative trusted-publishing
-  exchange (`/api/npm/<repoKey>/-/npm/v1/oidc/…`, family `ci_exchange`) is answered in npm's error shape (the dispatcher's `404`,
-  the stage's `401` through the shape table of `/api/npm/`), not in the `problem+json` of `/does-not-exist`. Anyone sees it; it
-  tells that the process serves npm's prefix, which every other path below `/api/npm/` on `packages` tells as well.
-
-What makes it real: a caller that compares these answers to locate the role of a replica behind the edge. Neither carries data,
-and the first needs a Bastion's credential. What would close it is the question of Q-ARCH-306 in `bastionmain.Recognize` (an
-interface path or a forwardable family the endpoint does not serve leaves the request ordinary) and in the shape lookup of
-`httpserver.Problem` together with the dispatcher's family check (an unserved family below a format prefix renders
-`problem+json`).
 
 ### H-821 · Most targets of R-ARCH-027 are not measured, because the reference environment does not exist
 
