@@ -89,3 +89,17 @@ SELECT repo_id, pattern, source, scope
   FROM namespace_claims
  WHERE repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
  ORDER BY repo_id, pattern COLLATE "C";
+
+-- name: QueueAdvisoriesOfClaimedNames :execrows
+-- Queues for the evaluation the advisories of the ecosystem that name a package an added or removed namespace claim covers, in the
+-- claim's transaction (R-VULN-010, R-VULN-011): the exact names, and the names that start with the literal of a wildcard claim. The
+-- evaluation applies the claim rule itself, so a name the prefix takes and a "*" stops short of costs an evaluation and changes
+-- nothing. One already queued takes a new enqueue time, as VulnPendingAdd does.
+INSERT INTO vuln_pending_evaluation (ecosystem, advisory_id, enqueued_at)
+SELECT d.ecosystem, d.advisory_id, clock_timestamp()
+  FROM (SELECT DISTINCT a.ecosystem, a.advisory_id
+          FROM vuln_affected a
+         WHERE a.ecosystem = sqlc.arg(ecosystem)::text
+           AND (a.name = ANY(sqlc.arg(names)::text[])
+                OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(prefixes)::text[]) AS p(prefix) WHERE starts_with(a.name, p.prefix)))) d
+ON CONFLICT (ecosystem, advisory_id) DO UPDATE SET enqueued_at = clock_timestamp();

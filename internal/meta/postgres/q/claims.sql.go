@@ -301,6 +301,35 @@ func (q *Queries) LockRepositoryForAutoClaim(ctx context.Context, repoID int64) 
 	return id, err
 }
 
+const queueAdvisoriesOfClaimedNames = `-- name: QueueAdvisoriesOfClaimedNames :execrows
+INSERT INTO vuln_pending_evaluation (ecosystem, advisory_id, enqueued_at)
+SELECT d.ecosystem, d.advisory_id, clock_timestamp()
+  FROM (SELECT DISTINCT a.ecosystem, a.advisory_id
+          FROM vuln_affected a
+         WHERE a.ecosystem = $1::text
+           AND (a.name = ANY($2::text[])
+                OR EXISTS (SELECT 1 FROM unnest($3::text[]) AS p(prefix) WHERE starts_with(a.name, p.prefix)))) d
+ON CONFLICT (ecosystem, advisory_id) DO UPDATE SET enqueued_at = clock_timestamp()
+`
+
+type QueueAdvisoriesOfClaimedNamesParams struct {
+	Ecosystem string
+	Names     []string
+	Prefixes  []string
+}
+
+// Queues for the evaluation the advisories of the ecosystem that name a package an added or removed namespace claim covers, in the
+// claim's transaction (R-VULN-010, R-VULN-011): the exact names, and the names that start with the literal of a wildcard claim. The
+// evaluation applies the claim rule itself, so a name the prefix takes and a "*" stops short of costs an evaluation and changes
+// nothing. One already queued takes a new enqueue time, as VulnPendingAdd does.
+func (q *Queries) QueueAdvisoriesOfClaimedNames(ctx context.Context, arg QueueAdvisoriesOfClaimedNamesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, queueAdvisoriesOfClaimedNames, arg.Ecosystem, arg.Names, arg.Prefixes)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const repositoryIsMember = `-- name: RepositoryIsMember :one
 SELECT EXISTS (SELECT 1 FROM virtual_members WHERE member_id = $1::bigint) AS is_member
 `

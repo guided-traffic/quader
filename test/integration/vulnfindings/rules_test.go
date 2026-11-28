@@ -55,6 +55,50 @@ func TestR_VULN_010_AClaimedNameIsInternalAndAnUnclaimedOneIsMatched(t *testing.
 	}
 }
 
+// R-VULN-010, R-VULN-011: a claim change re-evaluates the names it covers without waiting for an advisory to change. A wildcard
+// claim added on a local repository resolves the public finding of a name it covers and records the claimed-name match; the claim
+// removed, the finding is detected again and the match is pruned. Data: one advisory row, one version row; about 12 s, two runs of
+// the evaluation each 5 s after the claim's commit.
+func TestR_VULN_010_AClaimChangeReevaluatesTheNamesItCovers(t *testing.T) {
+	e := newEnv(t)
+	e.setComplete("npm", true)
+	e.addVersion("npm-noclaim", "@corp/ui", "1.0.0")
+	e.addAdvisory("npm", "MAL-2026-1240", "", "malicious", "critical")
+	e.addAffected("npm", "MAL-2026-1240", 0, "@corp/ui", everyVersionRange, nil, true, nil)
+	e.queue("npm", "MAL-2026-1240")
+	e.evaluate()
+	if got := e.status("npm-noclaim", "@corp/ui", "1.0.0"); got != "needs_triage" {
+		t.Fatalf("before the claim the finding is %q, want needs_triage", got)
+	}
+	claims := func(patterns ...string) {
+		t.Helper()
+		path := "/api/v1/projects/it/repositories/npm-noclaim/claims"
+		list := []any{}
+		for _, p := range patterns {
+			list = append(list, map[string]any{"pattern": p})
+		}
+		if a := e.st.Do(e.rep, "PUT", path, e.adm, map[string]any{"claims": list}, "If-Match", "*"); a.Status != 200 {
+			t.Fatalf("put claims %v: %d %s", patterns, a.Status, a.Body)
+		}
+		if got := e.st.Number(`SELECT count(*) FROM vuln_pending_evaluation WHERE ecosystem = 'npm' AND advisory_id = 'MAL-2026-1240'`); got != 1 {
+			t.Fatalf("the claim change queued %d advisories, want the one that names @corp/ui", got)
+		}
+	}
+	matches := func() int64 {
+		return e.st.Number(`SELECT count(*) FROM vuln_claimed_match WHERE ecosystem = 'npm' AND advisory_id = 'MAL-2026-1240' AND name = '@corp/ui'`)
+	}
+
+	claims("@corp/*")
+	testenv.WaitFor(t, "the claim to resolve the finding", 30*time.Second, func() bool {
+		return e.status("npm-noclaim", "@corp/ui", "1.0.0") == "resolved" && matches() == 1
+	})
+
+	claims()
+	testenv.WaitFor(t, "the removed claim to detect the finding again", 30*time.Second, func() bool {
+		return e.status("npm-noclaim", "@corp/ui", "1.0.0") != "resolved" && matches() == 0
+	})
+}
+
 // R-VULN-010: a repository with matchPublicAdvisories always declares that it holds public packages: its claims serve routing
 // only, so the name is matched in it, and the claim of such a repository does not make the name internal elsewhere.
 func TestR_VULN_010_AlwaysMatchesAndItsClaimsDoNotWithholdTheNameElsewhere(t *testing.T) {

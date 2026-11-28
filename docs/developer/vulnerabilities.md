@@ -292,6 +292,9 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   repository row at its start and its end and runs again when the inputs differ; `vuln-findings-retention` deletes resolved findings past `resolved_retention`.
 - **The claims rule** is one exported value for the client audits: `evaluate.ClaimRule{Claims, Repos}.InternalNames(ctx, format string, names []string) (map[string]bool, error)` (and `Claim` for the
   holder). `Service.Claims()` returns it over the replica's claim index. The audits (work package D) implement `Advisories.InternalNames` with it.
+- **A claim change re-evaluates.** `repository.Service.reevaluateClaimed` ([claims.go](../../internal/repository/claims.go)) queues the advisories of
+  the names an added or removed manual claim covers (`QueueAdvisoriesOfClaimedNames` in [claims.sql](../../internal/meta/postgres/queries/claims.sql))
+  and enqueues `vuln-evaluate` with a delay of 5 s, so the worker's claim index has the claim when the run decides the scope.
 - **The remote miss.** `Service.EvaluateMiss` returns the whole verdict (Q-VULN-38) and writes nothing.
 - **The npm remote fill** now records the version (Q-VULN-37): see [npm.md](npm.md#remote-fills-record-the-version). A tarball cached before that gets its
   rows in the full evaluation: `backfill.go` reads the cached files of the ecosystem's remote repositories that have no version (`VulnUnversionedItems`, 500 per transaction,
