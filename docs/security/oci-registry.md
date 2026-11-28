@@ -179,7 +179,9 @@ decision point decides every request again (R-AUTHZ-015).
   another format or a missing one behaves as no binding, for the token service's scope grammar too, so a token minted on such a host
   names full names, and the match reads full names. A failed lookup answers the request with the error (503 for `Unavailable`); a registry token gets the same 503 from the enforcement point, not a missing scope. The challenge's scope for a bound host tells an unauthenticated caller whether the host's bound repository exists and is of the format (the scope names the image only then): a minor existence signal of the host's own configuration.
 - **The catalog** ([catalog.go](../../internal/api/registry/catalog.go), Q-OCI-101) lists names after the decision point has said they
-  are readable, one name at a time; a hidden repository and a hidden name appear nowhere, not in the order, not in the `Link`.
+  are readable, one name at a time; a hidden repository and a hidden name appear nowhere, not in the order, not in the `Link`. One
+  request reads at most 10,000 names, listed or not: past that it ends the page at its last listed name, or answers
+  `400 UNSUPPORTED` when it listed none ([H-645](../spec/formats/oci.md#h-645--a-list-with-more-than-10000-consecutive-tags-or-names-the-caller-may-not-read-is-refused)).
 - **The token service's caller** is recorded for the request log (`recordPrincipal` in [wire_registry.go](../../internal/app/wire_registry.go)),
   and the minimum epoch header is read after the stage accepted the credential (`withMinEpoch`).
 
@@ -252,7 +254,7 @@ the pattern stops at the dot, so the 43 characters of the MAC stay in the line. 
 | `TestTheRouteServedIsTheRouteMatched` ([registry_test.go](../../internal/api/dispatch/registry_test.go)) | For every request of a list, the route the handler labels is the route `RegistryTarget` names, and a request the match refuses reaches none |
 | `TestRouteTableProbesWhatThePatternServes`, `TestRouteTableChecksTheWaysAroundThePatterns` ([routecheck_test.go](../../internal/httpserver/routecheck_test.go)) | The probe of the patterns, the uncleaned prefixes, the fallback |
 | `TestABoundHostIsTheDistributionAPIOfItsRepository` (both packages) | The bound host fixes the repository; a binding to another format or a missing repository is no binding; the token service and the challenge name the image without a prefix |
-| `TestR_OCI_017_TheCatalogListsWhatTheCallerMayRead`, `TestTheCatalogPagesOverRepositoriesInByteOrder` | The catalog on the real decision point with a package-scoped token, and the paging over repositories |
+| `TestR_OCI_017_TheCatalogListsWhatTheCallerMayRead`, `TestTheCatalogPagesOverRepositoriesInByteOrder`, `TestR_OCI_017_TheCatalogReadsABoundedNumberOfNamesPerRequest` | The catalog on the real decision point with a package-scoped token, the paging over repositories, and the bound on the names one request reads |
 
 ## What this does not cover
 
@@ -276,22 +278,6 @@ What makes it real: a leaked registry token of a principal with `push` or `delet
 default, up to 3600 s) its holder can do what the grant names and the principal may still do, without the Quader token. Revoking the Quader
 token ends it within the revocation bound; nothing ends one registry token alone, and a lower `oci.token_lifetime` is the lever for a
 shorter window.
-
-### H-648 · The catalog reads names it does not list for a caller whose grants hide most of them
-
-Stage: the catalog handler ([catalog.go](../../internal/api/registry/catalog.go)) over the data port's page of names.
-
-Subject: any caller that may read at least one repository of the format, including a registry token with `registry:catalog:*` and an
-anonymous caller where the endpoint admits anonymous requests and a `public` level covers a repository.
-
-Live. A page is bounded by `n` (at most 1,000) in what it returns, not in what it reads: the handler fetches 500 names of a repository
-at a time and decides each, so a caller whose grants (a package pattern, a narrow token scope) admit one name in a repository of a
-million reads the million names, in pages of 500, for one answer. The decision per name is in memory; the reads are statements on the
-index of the repository's manifest names.
-
-What makes it real: a repository with very many image names and a caller with a narrow package grant that asks for the catalog in a
-loop. The request is subject to the rate limits of its class (R-ARCH-005 step 7), the statement timeout bounds each read, and nothing
-bounds the number of reads of one request.
 
 ### H-649 · A registry token with the catalog grant lists names beyond the other entries of its grant
 

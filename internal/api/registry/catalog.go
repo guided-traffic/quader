@@ -26,6 +26,9 @@ const (
 	// catalogFetch is the number of names read from the store per round trip; a name the caller may not read is dropped after
 	// the read, so a page may need several.
 	catalogFetch = 500
+	// catalogScanBudget bounds the names one request reads, listed or not, as the tags list bounds its tags (H-645): a caller
+	// whose grants hide most names cannot make one page read a whole repository.
+	catalogScanBudget = 10 * CatalogMaxPage
 )
 
 // CatalogStore is what the catalog reads of the format's data port: the image names of one repository that hold a manifest,
@@ -184,6 +187,7 @@ func (h *Catalog) page(r *http.Request, n int, last string) (names []string, mor
 	for _, k := range readable {
 		may[k] = true
 	}
+	scanned := 0
 	for _, c := range repos {
 		if !may[c.repo.Name] {
 			continue
@@ -193,10 +197,19 @@ func (h *Catalog) page(r *http.Request, n int, last string) (names []string, mor
 			continue
 		}
 		for {
+			if scanned >= catalogScanBudget {
+				// The next page starts after the last name listed, never at a name the caller may not read (Q-OCI-76).
+				if len(names) == 0 {
+					return nil, false, errs.E(errs.Invalid, errs.CodeOCIUnsupported,
+						"More than 10,000 consecutive image names are not readable for the caller; the catalog cannot go on without naming one of them.")
+				}
+				return names, true, nil
+			}
 			batch, err := h.o.Store.CatalogNames(ctx, c.id, after, catalogFetch)
 			if err != nil {
 				return nil, false, errs.Wrap(err, "registry.catalog.names")
 			}
+			scanned += len(batch)
 			if len(batch) > 0 {
 				after = batch[len(batch)-1]
 				// A name is decided on the path of its package document, which the format places in the image (Q-AUTHZ-250, Q-OCI-140).

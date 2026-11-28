@@ -76,7 +76,7 @@ perspective.
 - [H-580](../spec/formats/oci.md#h-580--untagged-manifests-accumulate-until-a-retention-policy-removes-them): untagged manifests accumulate until a retention policy removes them.
 - [H-608](../spec/formats/oci.md#h-608--pushes-and-removals-take-their-locks-in-different-orders-and-rely-on-the-retry): pushes and removals take their locks in different orders and rely on the retry.
 - [H-642](../spec/formats/oci.md#h-642--a-pull-by-digest-names-no-version-so-the-exposure-rules-that-narrow-by-tag-would-not-apply-to-it): a pull by digest names no version, so the exposure rules that narrow by tag would not apply to it.
-- [H-645](../spec/formats/oci.md#h-645--a-list-with-more-than-10000-consecutive-tags-the-caller-may-not-read-is-refused): a list with more than 10,000 consecutive tags the caller may not read is refused.
+- [H-645](../spec/formats/oci.md#h-645--a-list-with-more-than-10000-consecutive-tags-or-names-the-caller-may-not-read-is-refused): a list with more than 10,000 consecutive tags or catalog names the caller may not read is refused.
 - [H-653](../spec/formats/oci.md#h-653--the-cascade-of-a-retention-run-is-not-held-to-a-subjects-grants): the cascade of a retention run is not held to a subject's grants.
 
 ### H-606 · A forged journal entry withholds a manifest until an administrator acts

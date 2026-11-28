@@ -3,6 +3,7 @@ package registry_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -276,6 +277,59 @@ func TestTheCatalogPagesOverRepositoriesInByteOrder(t *testing.T) {
 	})
 	if _, err := registry.NewCatalog(registry.CatalogOptions{}); err == nil {
 		t.Fatal("a catalog without its parts was created")
+	}
+}
+
+// R-OCI-017: one request reads at most 10,000 names past the ones it lists, as the tags list does (H-645); the page ends at the
+// last listed name, and a run of hidden names longer than that with nothing listed is refused.
+func TestR_OCI_017_TheCatalogReadsABoundedNumberOfNamesPerRequest(t *testing.T) {
+	a := qname.Repo{Project: "web", Key: "a"}
+	b := qname.Repo{Project: "web", Key: "b"}
+	hidden := make([]string, 10500)
+	for i := range hidden {
+		hidden[i] = fmt.Sprintf("h%05d", i)
+	}
+	store := &namesStore{names: map[int64][]string{1: append([]string{"a-visible"}, hidden...), 2: {"late"}}}
+	decider := catalogDecider{repos: map[qname.Repo]func(string) bool{
+		a: func(n string) bool { return n == "a-visible" }, // a narrow grant: one name of 10,501
+		b: func(string) bool { return true },
+	}}
+	repos := catalogRepos{list: []repository.Repository{
+		{ID: "1", Name: a, Class: repository.Local, Format: "oci"},
+		{ID: "2", Name: b, Class: repository.Local, Format: "oci"},
+	}}
+	c, err := registry.NewCatalog(registry.CatalogOptions{
+		Repos: repos, Decider: decider, Store: store, Format: "oci", Documents: registry.NewDocuments(oci.New()), WriteError: writeError,
+		Bound: func(*http.Request) (qname.Repo, bool, error) { return qname.Repo{}, false, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(query string) (*httptest.ResponseRecorder, []string) {
+		w := httptest.NewRecorder()
+		c.ServeHTTP(w, withPrincipal(httptest.NewRequestWithContext(context.Background(), "GET", "/v2/_catalog"+query, nil), httpserver.Principal{Kind: httpserver.KindUser, ID: alice.ID}))
+		var body struct {
+			Repositories []string `json:"repositories"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &body)
+		return w, body.Repositories
+	}
+	store.calls = 0
+	w, got := get("")
+	if w.Code != 200 || !slices.Equal(got, []string{"web/a/a-visible"}) {
+		t.Fatalf("%d %v", w.Code, got)
+	}
+	if link := w.Header().Get("Link"); link != `</v2/_catalog?last=web/a/a-visible&n=1000>; rel="next"` {
+		t.Fatalf("link %q: the page goes on after the last listed name", link)
+	}
+	if store.calls != 10000/500 {
+		t.Fatalf("%d reads of 500 names, want 20", store.calls)
+	}
+	if w, _ := get("?last=web/a/a-visible"); w.Code != http.StatusBadRequest {
+		t.Fatalf("a page with nothing listed within the budget: %d %s", w.Code, w.Body.String())
+	}
+	if w, got := get("?last=web/a/zzz"); w.Code != 200 || !slices.Equal(got, []string{"web/b/late"}) {
+		t.Fatalf("past the hidden run: %d %v", w.Code, got)
 	}
 }
 

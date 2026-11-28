@@ -757,7 +757,8 @@ Priority: **P1** · Covers: PKG-DOCKER-003, PKG-DOCKER-022
   byte order as a whole. The `Link` is `</v2/_catalog?last=<last name>&n=<n>>; rel="next"` and is present only when a further
   readable name exists. The names of one repository come from the format's data port in pages (`CatalogNames`, the image names
   that hold a manifest); each name is decided on its own, so a grant scoped to a package pattern lists exactly the names it
-  matches (Q-OCI-101).
+  matches (Q-OCI-101). One request reads at most 10,000 names: past that the page ends at its last listed name with a `Link`, or is
+  400 `UNSUPPORTED` when it listed none (H-645).
 
 Acceptance criteria:
 
@@ -3275,7 +3276,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Decide the name only | The cascade is the hook's | Cheap | The registry route bypasses a path-scoped grant that `/files/` honours |
 | (c) Let the delete by digest remove the excluded items and document it | Simpler | No refusal | A caller removes what its grant withholds |
 
-**Choice:** (a). The decisions of a list are made in batches with the path of each entry; an entry the caller may not read is left out. The page is filled by reading on until `n` readable entries are found; a request that cannot find one within 10,000 tags (4,000 referrers) is refused with `400 UNSUPPORTED`, because the only cursor left would name a hidden entry (an opaque, sealed cursor needs a key derivation from the key ring and a new Host method: disproportionate for this case, [H-645](#h-645--a-list-with-more-than-10000-consecutive-tags-the-caller-may-not-read-is-refused)). The guard is installed by the request: the writer of `Host.Write` for the registry routes, and the files service for `/files/`.
+**Choice:** (a). The decisions of a list are made in batches with the path of each entry; an entry the caller may not read is left out. The page is filled by reading on until `n` readable entries are found; a request that cannot find one within 10,000 tags (4,000 referrers) is refused with `400 UNSUPPORTED`, because the only cursor left would name a hidden entry (an opaque, sealed cursor needs a key derivation from the key ring and a new Host method: disproportionate for this case, [H-645](#h-645--a-list-with-more-than-10000-consecutive-tags-or-names-the-caller-may-not-read-is-refused)). The guard is installed by the request: the writer of `Host.Write` for the registry routes, and the files service for `/files/`.
 
 **Rationale:** a grant is a statement about paths (R-AUTHZ-005); the protocol and `/files/` reach the same items, and a cascade removes items the caller never named. The audited decision writes one `authz.denied` event per hidden entry (its dedup key includes the path), up to 1,000 per page; the listing form writes none, so the audit volume and the latency of a page are both bounded. The development agent would revisit the refusal of an unpageable list when a deployment has more than 10,000 consecutive hidden tags, and the unguarded cascade of jobs when a retention run is given a subject.
 
@@ -4633,13 +4634,13 @@ hide it. The format has no exposure adapter, so no rule exists and an endpoint w
 it from both), so the two stay consistent. Dormant until the format gets an exposure adapter; real the day an adapter filters tags and
 not digests.
 
-### H-645 · A list with more than 10,000 consecutive tags the caller may not read is refused
+### H-645 · A list with more than 10,000 consecutive tags or names the caller may not read is refused
 
-The tags list reads on until it has found `n` tags the caller may read, and a page that cannot go on without a Link at a tag the caller may not
-read would name it. A request that finds no readable tag within 10,000 tags (the referrers answer: 4,000 rows) is therefore refused with
-`400 UNSUPPORTED`, and a caller whose grant hides a run of more than that many consecutive tags cannot list past it. Dormant until a grant
-hides that many tags of one image name; real for a name with tens of thousands of tags and a path-scoped grant that hides most of them. An
-opaque, sealed cursor would close it and needs a new Host method and a key derivation from the key ring.
+The tags list and the catalog read on until they have found `n` entries the caller may read, and a `Link` may name only a listed entry.
+One request reads at most 10,000 entries (the referrers answer: 4,000 rows): past that the page ends at its last listed entry, or is
+refused with `400 UNSUPPORTED` when it listed none. A caller whose grant hides a longer run cannot list past it. Dormant until a grant
+hides that many tags of one image name or names of the catalog. An opaque, sealed cursor would close it and needs a new Host method and a
+key derivation from the key ring.
 
 ### H-653 · The cascade of a retention run is not held to a subject's grants
 
@@ -4709,7 +4710,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Walk the readable repositories in the order of their name prefix, take each repository's names from the data port in pages after the cursor, decide every name with the listing form of the decision point, stop one name after the page (chosen) | The cursor is the last full name | A page is one index range per repository; byte order without sorting a merged set; the package-scoped grant of Q-OCI-19 is applied per name; no state between pages | A caller whose grants hide most names makes the catalog read many names for one page (H-648) |
+| (a) Walk the readable repositories in the order of their name prefix, take each repository's names from the data port in pages after the cursor, decide every name with the listing form of the decision point, stop one name after the page (chosen) | The cursor is the last full name | A page is one index range per repository; byte order without sorting a merged set; the package-scoped grant of Q-OCI-19 is applied per name; no state between pages | A caller whose grants hide most names makes the catalog read many names for one page, up to the bound of H-645 |
 | (b) Read every name of every readable repository, filter and sort in memory | One pass | Simple | Memory proportional to the installation, on a route anyone with a token may call |
 | (c) A catalog table kept up to date by the writes | Constant-time pages | A new table and a second source of truth for the names | A write path to keep in step (R-OCI-007) |
 
@@ -4717,8 +4718,8 @@ Status: **Decided by the development agent** — selected from the options below
 enforcement point checks it) and is not narrowed further by its other entries (H-649). A virtual repository is not expanded
 (Q-OCI-19); a repository of another format, a disabled one and one being deleted are not listed. The OCI data port offers the page (`CatalogNames`); the composition root refuses to start without it.
 
-**Rationale:** it keeps the memory per request bounded by the page and the fetch size, and the cost is the filtering. The development
-agent would revisit it if the amplification of H-648 shows up in a measurement.
+**Rationale:** it keeps the memory per request bounded by the page and the fetch size, and the reads by the 10,000 names of
+[H-645](#h-645--a-list-with-more-than-10000-consecutive-tags-or-names-the-caller-may-not-read-is-refused).
 
 **Applied in the spec:** R-OCI-017.
 
