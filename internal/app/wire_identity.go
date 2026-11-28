@@ -7,7 +7,6 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
@@ -324,14 +323,14 @@ func clientAddr(r *http.Request) netip.Addr { return httpserver.InfoFrom(r.Conte
 
 // publicRoute tells the stage which requests match a management API operation
 // that is declared public. The development bridge system.bootstrap_anonymous_read
-// also lets a GET or HEAD below /api/v1/ pass without a credential; the decision
-// point still decides the operation, and bridgeAccess (access.go) opens only the
-// system information and the replica list to an anonymous caller.
+// also lets a GET or HEAD of the two paths it opens (bootstrapPath: the system
+// information and the replica list) pass without a credential, and no other; the
+// decision point still decides the operation (bridgeAccess, access.go).
 func (a *App) publicRoute(rt *endpointRuntime) func(*http.Request) bool {
 	bridge := a.cfg.System.BootstrapAnonymousRead
 	return func(r *http.Request) bool {
 		safe := r.Method == http.MethodGet || r.Method == http.MethodHead
-		if bridge && safe && strings.HasPrefix(r.URL.Path, "/api/v1/") {
+		if bridge && safe && bootstrapPath(r.URL.Path) {
 			return true
 		}
 		if rt.router == nil {

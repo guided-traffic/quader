@@ -3232,7 +3232,8 @@ Owned by [operations-and-observability.md](operations-and-observability.md) and
 
 **M0 stand-in, still in place after authentication shipped (M1).** Before it, no principal held `system.read`. The configuration
 key `system.bootstrap_anonymous_read` (default `false`; `true` in the development profile) lets anonymous
-callers read `/api/v1/system/info` and `/api/v1/system/replicas`. A request that presents an
+callers read `/api/v1/system/info` and `/api/v1/system/replicas`; the authentication stage lets no other anonymous request under
+`/api/v1/` pass for it. A request that presents an
 `Authorization` header gets `401`. Startup refuses the key when `server.base_url` is an `https` origin other
 than localhost, and a warning is logged when it is set. The key is removed with the identity work
 (Q-API-14).

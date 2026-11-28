@@ -379,13 +379,12 @@ one address, for example a misconfigured pipeline, together with other users on 
 ### H-83 · Anonymous requests reach the management API handlers
 
 Component: `EndpointRules.PublicRoute` ([wire_identity.go](../../internal/app/wire_identity.go)). Subject: the management
-API on the default endpoint. The stage lets a request without credential reach an operation declared public, and, while
-`system.bootstrap_anonymous_read` is on, every safe request under `/api/v1/` (the bridge of the M0 authorization stand-in,
-see H-63 in [roles-and-trust-boundaries.md](roles-and-trust-boundaries.md#h-63--anonymous-read-of-installation-facts-and-the-replica-list-while-the-bootstrap-switch-is-on)).
-The per-operation check of `authorizingMux` then decides. Live only with the bridge on; with it off only public operations
-are reachable. What makes it real: an operation declared public that should not be, or the bridge enabled on an
-installation that is reachable from untrusted networks (the configuration check refuses it for an https origin other than
-localhost).
+API on the default endpoint. The stage lets a request without credential reach an operation declared public and, while
+`system.bootstrap_anonymous_read` is on, a `GET` or `HEAD` of `/api/v1/system/info` and `/api/v1/system/replicas` and nothing else
+under `/api/v1/` (what the bridge opens is H-63 of
+[roles-and-trust-boundaries.md](roles-and-trust-boundaries.md#h-63--anonymous-read-of-installation-facts-and-the-replica-list-while-the-bootstrap-switch-is-on)).
+The per-operation check of `authorizingMux` then decides. Live for every public operation. What makes it real: an operation declared
+public that should not be.
 
 ### H-85 · Group names from the login flow are applied as given
 

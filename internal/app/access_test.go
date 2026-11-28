@@ -2,11 +2,13 @@ package app
 
 import (
 	"context"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -81,4 +83,26 @@ func TestR_AUTHZ_026_TheBridgeForwardsTheProjectQuestions(t *testing.T) {
 			t.Fatal("owns")
 		}
 	})
+}
+
+// TestR_API_038_TheBridgeLetsOnlyItsTwoPathsPassTheStage: with system.bootstrap_anonymous_read on, the stage lets an anonymous GET or
+// HEAD of the system information and the replica list reach the handlers, and no other request under /api/v1/ (Q-API-14).
+func TestR_API_038_TheBridgeLetsOnlyItsTwoPathsPassTheStage(t *testing.T) {
+	a := &App{cfg: &config.Config{}}
+	a.cfg.System.BootstrapAnonymousRead = true
+	public := a.publicRoute(&endpointRuntime{})
+	for _, tc := range []struct {
+		method, path string
+		want         bool
+	}{
+		{"GET", "/api/v1/system/info", true},
+		{"HEAD", "/api/v1/system/replicas", true},
+		{"POST", "/api/v1/system/info", false},
+		{"GET", "/api/v1/users", false},
+		{"GET", "/api/v1/system/info/x", false},
+	} {
+		if got := public(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.want {
+			t.Errorf("%s %s passes the stage: %v, want %v", tc.method, tc.path, got, tc.want)
+		}
+	}
 }
