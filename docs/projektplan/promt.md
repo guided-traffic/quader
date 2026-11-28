@@ -1734,6 +1734,22 @@ records the recorder that tells such a stall apart).
   `coverage -check` and `-links`. Open from it: the banners of features switched off by the Helm configuration (signing, signatures,
   malware and image scanning, endpoints) state a deployment fact but also why a page does nothing; left as they are for the owner's
   walkthrough.
+  **(1) landed on 2026-11-28, 13:11 by batch B-1128d** (one commit, built 11:00 to 12:50, `.dev/briefs/batch-b1128d.md`): a description in
+  a list shows at most two lines of at most 64 characters, cut with an ellipsis, and **Show more** under it opens the whole text downward
+  in its cell, the row growing in height and never in width; a description that fits shows no toggle (measured), the toggle does not open
+  the row's chevron (`<quader-row-description>`, R-UI-275 new, Q-UI-1658, Q-UI-1659). Why the columns stood at their least widths: the
+  image list had no preferring column, so the browser gave the name column the room of the description's longest line; and a preferring
+  column took `inline-size: 100%`, which leaves every other column its least width. Now the table measures the others at their natural
+  widths and gives the preferring column what they leave (`measure` of `data-table.ts`, Q-UI-1660; least widths and so the stacking
+  unchanged). In every list with a description under a name, at the main installation and in the Bastion's application (packages and
+  images of every format, repositories, projects, search results, the upstream lookup, an Ansible collection's contents, the admin lists
+  with a description). The builder's correction: the owner's screen is `repository-items.ts`, not `package-table.ts`. Gates on the stack
+  (with B-1128e): web lint, the web unit run (2,646), `web-i18n-check`, `build:embed` with the budgets, `coverage -check` and `-links`;
+  the renders of every Bastion admin screen and the description screens in English and German, 0 failed, 0 layout findings (the
+  instance purged first: the new seed's description changes the manifest of `tools/agent:2.0`, which the old instance refused to
+  overwrite, rightly); I looked at the image list closed and open in German at 1,440 px at both applications. Found: in German, the
+  main installation's image list of a remote stands as blocks at 1,440 px with the side bar, on main before this batch too (its headers
+  with sort marks and ⓘ need more than the room); the owner's 2,000 px window shows a table. Next, a small package on that list's budget.
 
 - **Open since 2026-11-27, 11:18, the owner on the Bastions page of his installation (the card before W39-P2): "Ich weiß nicht
   wie du es schaffst, dass jede Seite immer so gnadenlos überladen aussieht, wenn du mit ihr fertig bist."** His points: the page
