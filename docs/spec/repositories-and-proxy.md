@@ -2603,8 +2603,9 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   asked (scheme, host, port and path; never the query or the user information, which may carry a credential; `null` when no probe
   was built); `credential` is how the probe carried the repository's credential (`none`, `basic`, `bearer`; never its value);
   `body` is the upstream's own answer when it answered from 400 on and named no token service: its media type, the bytes read
-  (at most 64 KiB), and its text when it is textual UTF-8, at most 4,000 bytes (`cut` when longer), with every value of the
-  repository's credential (the `Authorization` value, its token or Base64 part, a Basic password) replaced by `[redacted]`.
+  (at most 64 KiB), and its text when it is textual UTF-8, with every value of the repository's credential (the `Authorization`
+  value, its token or Base64 part, a Basic password; each also query-escaped, path-escaped and in Base64-URL) replaced by `[redacted]`,
+  then cut to at most 4,000 bytes (`cut` when longer).
 - `error` is `null` or `{"code", "message"}` with one of `dns_error`, `connection_refused`,
   `timeout`, `tls_untrusted`, `egress_denied`, `source_network_unavailable`,
   `upstream_secret_unavailable`, `offline`, `too_many_redirects`, `insecure_redirect`,

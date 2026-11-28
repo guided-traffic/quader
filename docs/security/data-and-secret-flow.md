@@ -305,7 +305,7 @@ point the repository at that address. An egress refusal names the refused addres
 service's error page is shown to them and to nobody else; what that adds to the test's channel is
 [H-282](egress.md#h-282--the-upstream-test-tells-a-holder-of-repositorieswrite-config-what-it-sees-of-an-address).
 **Copy report** puts the facts into a text that travels, as [H-1960](#h-1960--a-failures-report-carries-what-the-answer-named) says of a
-failure; a credential the upstream returned in another form is [H-2000](#h-2000--a-credential-an-upstream-returns-in-another-form-is-shown).
+failure; a credential the upstream returned in another form is [H-2000](#h-2000--a-credential-an-upstream-returns-in-a-form-not-foreseen-is-shown).
 
 ## What a process holds, and what Valkey may hold
 
@@ -545,16 +545,16 @@ credential that a future call of the UI sends in its query under a name the rule
   `cursor=` would show and copy it.
 - What makes it real: a new call that authenticates by its query. Its parameter's name joins the rule in the same change.
 
-### H-2000 · A credential an upstream returns in another form is shown
+### H-2000 · A credential an upstream returns in a form not foreseen is shown
 
-Stage: `answerBody` of [probe_body.go](../../internal/proxy/upstream/probe_body.go), which replaces the values of the repository's
-credential in an upstream's error answer (Q-REPO-489). Subject: the repository's credential, in an answer that holds it in a form the
-server did not send: URL-encoded, in another Base64 alphabet, cut by a line break, or a token the upstream derived from it.
+Stage: `answerBody` of [probe_body.go](../../internal/proxy/upstream/probe_body.go) (Q-REPO-489). Each value of the repository's
+credential is replaced verbatim, query-escaped, path-escaped and in Base64-URL, before the excerpt is cut to 4,000 bytes. Subject: the
+credential in a form not on that list: cut by a line break, in another encoding, or a token the upstream derived from it.
 
 - **Dormant.** No registry of the well-known ones echoes a request's headers in an error answer (not verified against each; the fakes
-  of the formats do not). A test pointed at a service that echoes them gets the verbatim values replaced.
-- What makes it real: an upstream, or a proxy in front of it, whose error page reflects the `Authorization` header encoded. The caller
-  is one who typed the credential or may set the repository's address; the report it copies carries what the page showed.
+  of the formats do not).
+- What makes it real: an upstream, or a proxy in front of it, whose error page reflects the `Authorization` header in such a form. The
+  caller is one who typed the credential or may set the repository's address; the report it copies carries what the page showed.
 
 ### H-2060 · An address stored before rule 7 keeps its query
 

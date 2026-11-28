@@ -63,3 +63,19 @@ func TestAnswerBodyReplacesABasicPassword(t *testing.T) {
 		t.Fatalf("text %q", b.Text)
 	}
 }
+
+// TestR_REPO_024_TheExcerptReplacesEncodedCredentialsBeforeTheCut: a credential an upstream echoes query-escaped, path-escaped or in
+// Base64-URL is replaced, and one that straddles the 4,000-byte cut leaves no first part, because the replacement comes first.
+func TestR_REPO_024_TheExcerptReplacesEncodedCredentialsBeforeTheCut(t *testing.T) {
+	cred := []string{"Bearer a+b/c=d e", "a+b/c=d e"}
+	for _, echoed := range []string{"a%2Bb%2Fc%3Dd+e", "a+b%2Fc=d%20e", "YStiL2M9ZCBl"} {
+		if b := answerBody("text/plain", []byte("echo "+echoed), 20, cred); strings.Contains(b.Text, echoed) {
+			t.Errorf("the excerpt keeps %q: %q", echoed, b.Text)
+		}
+	}
+	body := strings.Repeat("x", maxBodyText-4) + "a+b/c=d e tail"
+	b := answerBody("text/plain", []byte(body), len(body), cred)
+	if strings.Contains(b.Text, "a+b/") || !b.Cut || len(b.Text) > maxBodyText {
+		t.Fatalf("a straddling credential: cut %v, text ends %q", b.Cut, b.Text[len(b.Text)-20:])
+	}
+}

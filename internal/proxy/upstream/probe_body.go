@@ -3,6 +3,8 @@ package upstream
 import (
 	"encoding/base64"
 	"mime"
+	"net/url"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -18,15 +20,18 @@ const redacted = "[redacted]"
 
 // answerBody is the excerpt of an upstream's answer to the probe that the result carries (Q-REPO-489): for an error status of the
 // upstream itself, the text a person reads to find the cause ("repository not found", a proxy's error page). Only a textual answer
-// is kept as text, at most maxBodyText bytes cut at a character, and every value of the repository's credential in it is replaced
-// (an upstream that echoes the request's headers). The body of a token service's answer is never read into a result: it holds the
-// token.
+// is kept as text: every value of the repository's credential in it is replaced first, in each encoded form (an upstream that echoes
+// the request's headers or its query), and then it is cut to at most maxBodyText bytes at a character, so no credential that straddles
+// the cut leaves its first part. The body of a token service's answer is never read into a result: it holds the token.
 func answerBody(contentType string, body []byte, read int, credential []string) *repository.UpstreamAnswerBody {
 	b := &repository.UpstreamAnswerBody{ContentType: contentType, Bytes: read}
 	if !textual(contentType) || !utf8.Valid(body) {
 		return b
 	}
 	text := string(body)
+	for _, v := range encodedForms(credential) {
+		text = strings.ReplaceAll(text, v, redacted)
+	}
 	if len(text) > maxBodyText {
 		cut := maxBodyText
 		for cut > 0 && !utf8.RuneStart(text[cut]) {
@@ -34,11 +39,30 @@ func answerBody(contentType string, body []byte, read int, credential []string) 
 		}
 		text, b.Cut = text[:cut], true
 	}
-	for _, v := range credential {
-		text = strings.ReplaceAll(text, v, redacted)
-	}
 	b.Text = text
 	return b
+}
+
+// encodedForms are the values with their query-escaped, path-escaped and Base64-URL forms, longest first so that a value inside
+// another (the token inside its Authorization header) does not leave the longer one's rest.
+func encodedForms(values []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(v string) {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	for _, v := range values {
+		add(v)
+		add(url.QueryEscape(v))
+		add(url.PathEscape(v))
+		add(base64.URLEncoding.EncodeToString([]byte(v)))
+		add(base64.RawURLEncoding.EncodeToString([]byte(v)))
+	}
+	sort.SliceStable(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
+	return out
 }
 
 // textual reports whether an answer of this media type is text a person can read: text/*, JSON, XML and their kin. An answer
