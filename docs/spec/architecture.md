@@ -2597,7 +2597,7 @@ format's settings and, once the engine resolved the discovery document of a `Dis
 The request types of the pass-through and of the fan-out over the members of a virtual repository are in `RemoteFetcher` and
 `Resolver`, which the blocks leave to the code and name here (Q-ARCH-270, Q-ARCH-271, Q-ARCH-272). `RemoteFetcher.Query` takes a
 `Query` (the repository path of a `Volatile` request, its already normalised parameters, the period its answer is kept and the package it
-is about where `Classify` of the path names none, which the populate check decides, [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-and-the-package-of-a-pass-through-query)) and
+is about where `Classify` of the path names none, which the populate check decides, [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)) and
 returns a `QueryResult` (the upstream's answer as received, shared with the cache); `RemoteFetcher.Gate` runs
 `RemoteAdapter.BeforeArtifact` without fetching, for the cached tier of a remote member of a virtual repository.
 `RemoteFetcher.Probed` takes a `Probe` (the package name, the version, the files of the content the answer names and, for a probe
@@ -2669,7 +2669,7 @@ the core cannot call yet, is an optional interface of this package, found by `Ca
 and recorded in the registry (`CapabilitiesFor`); the core never asks the format value (the architecture test allows
 that assertion in `CapabilitiesOf` alone). Today there are sixteen: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
 `FillInspector`, `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
-[ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-and-the-package-of-a-pass-through-query)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
+[ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
 [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions)), and
 `VulnerabilityAdapter` on the format (`Capabilities.Vulnerability`, R-VULN-009,
 [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter)). `MirrorLister` also
@@ -2882,7 +2882,9 @@ type UploadSession struct {
 // that does not implement it). A plan whose versions cost a request each leaves out the versions the engine would drop (Q-OCI-182).
 // It is an addition: ContractVersion stays 3 (ADR-182). discover.Delivering, Delivers(name, version) bool, says which versions the
 // repository's delivery rules deliver, so such a plan counts only those (DeliveredBy reads it; every version for an Upstream without it,
-// a download ahead's; remote-curation.md R-CUR-026, Q-CUR-226, ADR-283).
+// a download ahead's; remote-curation.md R-CUR-026, Q-CUR-226, ADR-283). discover.Hosted, ExtraHosts() []string, names the patterns of
+// the repository's extraHosts, so a catalogue lists only the versions whose archive a client may fetch (ExtraHostsOf reads it; none for
+// an Upstream without it; ADR-319).
 //
 // catalog.Facts gains RegistryRoot (the one format whose client address is the root of a host: ProtocolBasePath is
 // catalog.RegistryRootBasePath, "/v2/{project}/{key}/"; the catalog refuses a second format that declares it, Q-OCI-4) and

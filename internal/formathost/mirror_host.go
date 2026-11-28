@@ -472,6 +472,16 @@ func (u *passUpstream) RepositoryID() int64 { return u.repo.NumericID() }
 // Settings implements [discover.Upstream].
 func (u *passUpstream) Settings() json.RawMessage { return u.settings }
 
+// ExtraHosts implements [discover.Hosted]: the patterns of the repository's extraHosts.
+func (u *passUpstream) ExtraHosts() []string {
+	st, _ := u.repo.Remote()
+	out := make([]string, len(st.ExtraHosts))
+	for i, h := range st.ExtraHosts {
+		out[i] = h.Pattern
+	}
+	return out
+}
+
 var _ discover.Bounded = (*passUpstream)(nil)
 
 // VersionBounds implements [discover.Bounded]: the bounds the repository's mirror settings set when the pass began.

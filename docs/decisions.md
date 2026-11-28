@@ -3406,14 +3406,15 @@ cadences); the tab kept with a link from Settings (the owner's place shows a lin
 
 **Revisit condition:** the owner's word on the place, or a second page of the stored content that the one page cannot carry.
 
-### ADR-319 · The format contract gains the paths named by their digest and the package of a pass-through query
+### ADR-319 · The format contract gains the paths named by their digest, the package of a pass-through query and the extra hosts of an upstream
 
 **Status:** Decided by the development agent — owner review at the walkthrough.
 
 **Context.** A Debian by-hash file is named by its digest, which binds whatever the checksum policy says (R-DEB-021); the engine made a
 format's announced digests binding only for a whole format (`Descriptor.VerifyAnnouncedDigests`), so under `ignore` and `pass-through` a
 wrong by-hash file was stored. The populate check of a pass-through query was built from the query's path, which names no package for
-OCI's tags window and referrers, so a fill permission scoped by package never admitted them.
+OCI's tags window and referrers, so a fill permission scoped by package never admitted them. The upstream catalogue listed Ansible role
+versions whose archive is on a host the repository's `extraHosts` do not allow, which no client is ever offered.
 
 **Decision.**
 
@@ -3421,10 +3422,13 @@ OCI's tags window and referrers, so a fill permission scoped by package never ad
   the host sets `proxy.Request.AlwaysVerify` for such a path on the remote's own route and for a remote member of a virtual repository.
 - `formats.Query` gains `Package`: the host's populate check takes it where the format's `Classify` of the query path names no package.
   `Classify` stays unchanged, since many core paths call it.
+- The `Upstream` the engine lends to a format implements the optional `discover.Hosted` (`ExtraHosts() []string`, read with
+  `discover.ExtraHostsOf`); the Ansible catalogue drops role versions on a host no pattern allows.
 - `ContractVersion` stays 3 (R-ARCH-025: additions); `internal/formats/testdata/contract.txt` changes in the same change.
 
 **Consequences.** A wrong by-hash file answers 502 and is not stored under every policy. A fill permission scoped by package admits OCI's
-tags window and referrers. A format that sets neither changes nothing.
+tags window and referrers. The tab Upstream lists and probes only the role versions a client can get. A format that uses none of them
+changes nothing.
 
 **Alternatives considered.** `VerifyAnnouncedDigests` for the whole Debian format (a pool file without a listed digest would then follow
 `require`'s refusal under every policy, against R-DEB-022). A `Classify` that names a package for the query paths (it is read by the
@@ -9935,7 +9939,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-112](spec/formats/ansible.md#q-ans-112--role-search-passes-through-and-keeps-what-the-caller-may-see) | Role search passes through and keeps what the caller may see | Decided by the development agent on 2026-11-25 | (a) The client's bounded words pass through the engine's Volatile pass-through; the answer keeps the hits whose package the patterns admit, the rules deliver and the caller may read | — |
 | [Q-ANS-113](spec/formats/ansible.md#q-ans-113--a-role-cached-before-is-named-by-its-next-lookup-and-no-pass-fills-it) | A role cached before is named by its next lookup, and no pass fills it | Decided by the development agent on 2026-11-25 | (a) No pass: an archive filled again records its package, the next lookup of a role writes its facts, renames its package and queues its README | — |
 | [Q-ANS-114](spec/formats/ansible.md#q-ans-114--a-roles-install-snippets-are-its-own-and-name-it-by-its-display-name) | A role's install snippets are its own and name it by its display name | Decided by the development agent on 2026-11-25 | (a) An install template declares the package names it is for (`Packages`, a prefix of the normalized name); for a package it claims, the unprefixed install templates are left out and the package is written by its display name, read in the caller's scope | [ADR-285](#adr-285--a-package-can-be-renamed-on-the-screens-take-an-upstreams-html-readme-and-have-install-snippets-of-its-own) |
-| [Q-ANS-115](spec/formats/ansible.md#q-ans-115--a-role-is-looked-up-in-the-tab-upstream-by-the-name-the-rules-see) | A role is looked up in the tab Upstream by the name the rules see | Decided by the development agent on 2026-11-25 | (a) The catalogue's lookup of `role/<id>` lists every version of the role's list, newest first by its date, and a download from the tab names the version's archive | — |
+| [Q-ANS-115](spec/formats/ansible.md#q-ans-115--a-role-is-looked-up-in-the-tab-upstream-by-the-name-the-rules-see) | A role is looked up in the tab Upstream by the name the rules see | Decided by the development agent on 2026-11-25 | (a) The catalogue's lookup of `role/<id>` lists every version of the role's list whose archive is on a host of the repository's `extraHosts`, newest first by its date, and a download from the tab names the version's archive | — |
 | [Q-ANS-120](spec/formats/ansible.md#q-ans-120--a-collection-is-found-by-the-full-text-configuration-of-the-documentation-search) | A collection is found by the full-text configuration of the documentation search | Decided by the development agent on 2026-11-26 | (a); (b) was the first build and its measurement decided it. | [ADR-287](#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package) |
 | [Q-ANS-121](spec/formats/ansible.md#q-ans-121--the-package-list-ranks-by-the-name-first-and-by-the-formats-rank-within-it) | The package list ranks by the name first and by the format's rank within it | Decided by the development agent on 2026-11-26 | (a) A sort `relevance`: 3000 a name equal to the text, 2000 one that starts with it, 1000 one that holds it, plus the format's rank 0 to 999 | [ADR-287](#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package) |
 | [Q-ANS-122](spec/formats/ansible.md#q-ans-122--signed-is-a-verified-signature-of-the-latest-version) | Signed is a verified signature of the latest version | Decided by the development agent on 2026-11-26 | (a) The latest visible version carries a signature that verifies (`verified_internal`, `verified_public`, R-SIG-009) | — |

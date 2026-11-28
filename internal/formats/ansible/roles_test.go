@@ -235,8 +235,11 @@ func TestR_ANS_056_TheRoleContentIsAMetadataDocumentOfTheRolesPackage(t *testing
 // roleUpstream answers the stored documents of a role by path and variant.
 type roleUpstream struct {
 	galaxy
-	docs map[string]string
+	docs  map[string]string
+	hosts []string
 }
+
+func (u *roleUpstream) ExtraHosts() []string { return u.hosts }
 
 func (u *roleUpstream) Document(_ context.Context, path, variant string) ([]byte, bool, error) {
 	d, ok := u.docs[path+" "+variant]
@@ -245,14 +248,16 @@ func (u *roleUpstream) Document(_ context.Context, path, variant string) ([]byte
 
 // TestR_ANS_056_TheTabUpstreamListsARolesVersionsByTheNameTheRulesSee: the catalogue looks up "role/<id>" as the refusal of a rule
 // names it, with the versions of every page of the role's list, newest first by their date; a download from the tab names the archive of
-// the version. Two pages of two versions.
+// the version. A version whose archive is on a host the repository's extraHosts do not allow is neither listed nor probed (H-2123 closed).
+// Two pages of two versions.
 func TestR_ANS_056_TheTabUpstreamListsARolesVersionsByTheNameTheRulesSee(t *testing.T) {
-	u := &roleUpstream{docs: map[string]string{
-		"roles/16/versions.json page=1": `{"count":3,"next_link":"/api/v1/roles/16/versions/?page=2","results":[
+	u := &roleUpstream{hosts: []string{"github.com"}, docs: map[string]string{
+		"roles/16/versions.json page=1": `{"count":4,"next_link":"/api/v1/roles/16/versions/?page=2","results":[
 			{"name":"1.0.0","download_url":"https://github.com/a/b/archive/1.0.0.tar.gz","commit_date":"2026-01-01T00:00:00Z"},
 			{"name":"bad ref","download_url":"https://github.com/a/b/archive/x.tar.gz","commit_date":"2026-01-02T00:00:00Z"}]}`,
-		"roles/16/versions.json page=2": `{"count":3,"next_link":null,"results":[
-			{"name":"2.0.0","download_url":"https://github.com/a/b/archive/2.0.0.tar.gz","release_date":"2026-03-01T00:00:00Z"}]}`,
+		"roles/16/versions.json page=2": `{"count":4,"next_link":null,"results":[
+			{"name":"2.0.0","download_url":"https://github.com/a/b/archive/2.0.0.tar.gz","release_date":"2026-03-01T00:00:00Z"},
+			{"name":"3.0.0","download_url":"https://git.example.org/a/b/3.0.0.tar.gz","release_date":"2026-04-01T00:00:00Z"}]}`,
 	}}
 	info, err := (remoteAdapter{f: New()}).Package(context.Background(), u, "role/16", discover.VersionsRequest{Limit: 10})
 	if err != nil || !info.Found || info.Name != "role/16" || len(info.Versions) != 2 || info.Versions[0].Version != "2.0.0" {
@@ -261,6 +266,9 @@ func TestR_ANS_056_TheTabUpstreamListsARolesVersionsByTheNameTheRulesSee(t *test
 	p, ok, err := (remoteAdapter{}).VersionProbe(context.Background(), u, "role/16", "1.0.0")
 	if err != nil || !ok || p.Name != "role/16" || len(p.Files) != 1 || p.Files[0].Path != "roles/16/1.0.0.tar.gz" {
 		t.Errorf("probe = %+v %v %v", p, ok, err)
+	}
+	if _, ok, err := (remoteAdapter{}).VersionProbe(context.Background(), u, "role/16", "3.0.0"); err != nil || ok {
+		t.Errorf("a version on a host the repository does not allow was probed: %v %v", ok, err)
 	}
 	if info, err := (remoteAdapter{}).Package(context.Background(), u, "role/17", discover.VersionsRequest{Limit: 10}); err != nil || info.Found {
 		t.Errorf("a role the upstream does not have: %+v %v", info, err)

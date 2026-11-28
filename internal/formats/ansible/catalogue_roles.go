@@ -28,6 +28,7 @@ type roleVersionEntry struct {
 
 // catalogueRoleVersions reads the version list of a role page by page through u; found is false when the upstream has no such role.
 func catalogueRoleVersions(ctx context.Context, u discover.Upstream, id string) (list []roleVersionEntry, found bool, err error) {
+	hosts := discover.ExtraHostsOf(u)
 	for page := 1; page <= maxCatalogueRolePages; page++ {
 		doc, ok, err := u.Document(ctx, RoleVersionsDocumentPath(id), pageVariant(page))
 		if err != nil || !ok {
@@ -43,7 +44,9 @@ func catalogueRoleVersions(ctx context.Context, u discover.Upstream, id string) 
 			return nil, false, invalidDocument("a role's version list", "it is not a JSON object")
 		}
 		for _, e := range p.Results {
-			if roleRefOK(e.Name) && e.DownloadURL != "" {
+			// A version whose archive is on a host the repository does not allow is never offered to a client (R-ANS-017), so it is
+			// not listed or probed either.
+			if roleRefOK(e.Name) && e.DownloadURL != "" && roleHostAllowed(hosts, e.DownloadURL) {
 				list = append(list, e)
 			}
 		}

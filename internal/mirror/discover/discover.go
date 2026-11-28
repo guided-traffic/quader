@@ -205,6 +205,21 @@ func BoundsOf(u Upstream) (maxVersions int, includePrereleases bool) {
 	return 0, true
 }
 
+// Hosted is implemented by the [Upstream] of the engine and names the patterns of the repository's extraHosts (R-REPO-034): the hosts
+// besides the upstream's a client's download may be sent to. A format whose versions name their archive's address (an Ansible role)
+// lists only the versions a client can get. A format asks with [ExtraHostsOf]; an Upstream that does not implement it allows none.
+type Hosted interface {
+	ExtraHosts() []string
+}
+
+// ExtraHostsOf returns the extraHosts patterns of u, none when u does not say.
+func ExtraHostsOf(u Upstream) []string {
+	if h, ok := u.(Hosted); ok {
+		return h.ExtraHosts()
+	}
+	return nil
+}
+
 // Delivering is implemented by the [Upstream] of the engine and tells a plan which versions the repository's delivery rules deliver
 // (remote-curation.md R-CUR-026, Q-CUR-226): the engine keeps its newest MaxVersions among them, so a plan that leaves out versions by
 // [Bounded] counts only the delivered ones, and reads nothing of a version outside the range of a package's allow. A format asks with

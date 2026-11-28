@@ -4009,7 +4009,7 @@ answered "not found" for a role.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The catalogue's lookup of `role/<id>` lists every version of the role's list, newest first by its date, and a download from the tab names the version's archive (chosen) | The rules' switch, ranges and downloads work for a role | The link of the refusal leads somewhere; one name for a role everywhere a rule is made | The tab shows `role/<id>`, not the owner and name ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)) |
+| (a) The catalogue's lookup of `role/<id>` lists every version of the role's list whose archive is on a host of the repository's `extraHosts`, newest first by its date, and a download from the tab names the version's archive (chosen) | The rules' switch, ranges and downloads work for a role | The link of the refusal leads somewhere; one name for a role everywhere a rule is made | The tab shows `role/<id>`, not the owner and name ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)) |
 | (b) Roles stay out of the tab | Nothing | — | A role can be blocked by an API call only |
 
 **Choice:** (a). **Applied in the spec:** R-ANS-047, R-ANS-056.
@@ -4303,12 +4303,6 @@ Stage: the list of packages sorted by name (R-UI-007, [api-and-ui.md](../api-and
 the roles of a remote stand together under `role/…` and not among the collections where their owner and name would put them. Live for every
 remote that cached roles. What makes it real: a list of many collections and roles that a person reads by name; the text filter finds a
 role by its owner and name.
-
-### H-2123 · The tab Upstream lists a role's versions on hosts a repository does not allow
-
-Stage: the catalogue's lookup of `role/<id>` (Q-ANS-115). The catalogue does not know the repository's extra hosts, so a version whose
-archive is on an unlisted host is listed, while a client is never offered it (R-ANS-020). Live where an upstream names such a host. What
-makes it real: a person who allows such a version and wonders why no client gets it.
 
 ### H-2153 · The filter signed picks the latest version by the stored key
 

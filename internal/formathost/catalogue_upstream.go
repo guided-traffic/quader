@@ -117,6 +117,9 @@ func (c *catalogueUpstream) Base() *url.URL { return c.pu.Base() }
 // Settings implements [discover.Upstream].
 func (c *catalogueUpstream) Settings() json.RawMessage { return c.pu.Settings() }
 
+// ExtraHosts implements [discover.Hosted] for the catalogue's reads.
+func (c *catalogueUpstream) ExtraHosts() []string { return c.pu.ExtraHosts() }
+
 // RepositoryID implements [discover.RepositoryIDer].
 func (c *catalogueUpstream) RepositoryID() int64 { return c.pu.RepositoryID() }
 
