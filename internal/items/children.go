@@ -3,7 +3,6 @@ package items
 import (
 	"context"
 	"encoding/hex"
-	"strconv"
 	"strings"
 	"time"
 
@@ -74,7 +73,8 @@ const maxChunk = 5000
 
 // hiddenPosition marks a cursor that holds the id of the last row a page
 // scanned instead of its path. The row may be one the caller may not read, and
-// the client can decode a cursor, so it must not carry the name (R-AUTHZ-016).
+// the client can decode a cursor, so it must not carry the name (R-AUTHZ-016),
+// and the id is sealed so that a client cannot name another item (cursor.go).
 // A canonical path never holds a control character, so the mark is no path.
 const hiddenPosition = "\x00"
 
@@ -137,7 +137,7 @@ func (s *Store) Children(ctx context.Context, repo RepoRef, cq ChildrenQuery, vi
 		page.Items = page.Items[:cq.Limit]
 		page.Next = page.Items[len(page.Items)-1].Abs
 	case cursor != "" && scanned >= scanLimit:
-		page.Next = hiddenPosition + strconv.FormatInt(lastID, 10)
+		page.Next = sealPosition(s.cursors, repo.ID, prefix, lastID)
 	}
 	if page.Items == nil {
 		page.Items = []Child{}
@@ -146,9 +146,11 @@ func (s *Store) Children(ctx context.Context, repo RepoRef, cq ChildrenQuery, vi
 }
 
 // cursorPath turns the cursor of a listing into the path to continue after: a
-// path as it is, a [hiddenPosition] through the item it names, which must lie
-// in this repository below the listed folder. A position whose item was purged
-// meanwhile answers 400 invalid_cursor, and the client starts again.
+// path as it is, a [hiddenPosition] through the item it names, which must be
+// sealed for this repository and folder by a key of the ring and lie below the
+// listed folder. A forged or foreign position, one sealed by a key that left the
+// ring and one whose item was purged meanwhile answer 400 invalid_cursor, and
+// the client starts again.
 func (s *Store) cursorPath(ctx context.Context, rid int64, prefix, after string) (string, error) {
 	invalid := errs.E(errs.Invalid, errs.CodeInvalidCursor,
 		"The cursor is not valid for this request. Start the traversal again without a cursor.")
@@ -159,12 +161,12 @@ func (s *Store) cursorPath(ctx context.Context, rid int64, prefix, after string)
 		}
 		return after, nil
 	}
-	id, err := strconv.ParseInt(pos, 10, 64)
-	if err != nil {
+	id, ok := openPosition(s.cursors, rid, prefix, pos)
+	if !ok {
 		return "", invalid
 	}
 	var path string
-	err = s.read(ctx, func(qs *q.Queries) error {
+	err := s.read(ctx, func(qs *q.Queries) error {
 		rows, err := qs.ItemPathByID(ctx, q.ItemPathByIDParams{ID: id, RepoID: rid})
 		if len(rows) == 1 {
 			path = rows[0]

@@ -96,10 +96,14 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 		stats.AfterFlush(mw.demand)
 	}
 	activity := repository.NewActivity(in.db, 0, log)
+	cursors, err := in.ring.Derive(items.CursorKeyInfo, items.CursorKeySize)
+	if err != nil {
+		return filesArea{}, err
+	}
 	store, err := items.New(items.Options{
 		Runner: in.db, Blobs: in.blobs, Recorder: in.rec, Jobs: in.queue,
 		Storage: a.cfg.Storage, RecordDownloads: a.cfg.Audit.RecordDownloads, Activity: activity, Stats: stats, Hooks: fm.hooks, Log: log,
-		Units: changeUnits, NoDownload: bastionmain.ForHead,
+		Units: changeUnits, NoDownload: bastionmain.ForHead, Cursors: cursors,
 	})
 	if err != nil {
 		return filesArea{}, err

@@ -8013,7 +8013,7 @@ one the caller may not read, and a cursor is base64 JSON, so the client could de
 |---|---|---|---|
 | (a) The path of the last row scanned | As before | Exact resumption | Names a hidden row |
 | (b) A sealed cursor | Encrypt the path with a key every replica holds | Reveals nothing | No such key exists; it would be one more secret to distribute and rotate |
-| (c) The item's id (chosen) | The cursor holds the numeric id of the last row scanned; the next page reads its path in the repository below the listed folder and continues after it; a purged row is 400 `invalid_cursor` | No name leaves the server; any replica resumes | A forged id tells where that item sorts among the visible entries (H-208) |
+| (c) The item's id (chosen) | The cursor holds the numeric id of the last row scanned; the next page reads its path in the repository below the listed folder and continues after it; a purged row is 400 `invalid_cursor` | No name leaves the server; any replica resumes | A forged id tells where that item sorts among the visible entries, unless the id is sealed |
 | (d) The last visible entry | Resume there | Reveals nothing | Every page scans the hidden run again, and a run longer than the scan limit never ends |
 
 **Choice:** (c) when a page ends at the scan limit beyond its last visible entry; every other page keeps the path of its last
@@ -8021,8 +8021,13 @@ entry, which the caller may read. A query reads `limit + 1` rows and doubles tha
 to 5,000, so a page costs a few dozen queries at most (2 + 4 + … + 4096 rows, then the rest of the 100,000 in chunks of 5,000).
 
 **Rationale:** the scan limit exists for callers who see little of a folder; for them the cursor must not carry what they cannot
-see, and the cost of a page must not depend on its size. The development agent would revisit (b) when a cluster-wide key for
-other purposes exists.
+see, and the cost of a page must not depend on its size.
+
+**Refined on 2026-11-28:** the id is sealed (b's key, now that the key ring derives keys per purpose, R-ARCH-021): the cursor is
+`<id>.<key id>.<HMAC-SHA-256 over the repository, the listed folder and the id, 16 bytes>`, the key derived from the ring under
+`quader listing cursor v1` ([cursor.go](../../internal/items/cursor.go)). A cursor with another id, moved to another folder or
+repository, or sealed by a key that left the ring is `400 invalid_cursor`, so a forged cursor tells nothing about where a hidden
+item sorts.
 
 **Applied in the spec:** none; R-STOR-017 and Q-STOR-20 read unchanged apart from the pointer to this decision.
 

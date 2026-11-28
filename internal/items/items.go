@@ -98,6 +98,9 @@ type Options struct {
 	// to answer a caller's HEAD (bastion.md R-BAS-059, Q-BAS-479), which [Store.Served] records as it records a HEAD, not at all.
 	// Nil makes every served answer a download.
 	NoDownload func(ctx context.Context) bool
+	// Cursors seal the hidden position of a listing's cursor (R-STOR-017): the key ring's keys under CursorKeyInfo, the same on every
+	// replica. Nil seals with a random key of this process (the restore's store and the unit tests list nothing across replicas).
+	Cursors CursorKeys
 }
 
 // Store is the item store.
@@ -115,6 +118,7 @@ type Store struct {
 	log      *slog.Logger
 	units    func(format, path string) DownloadUnit
 	noDl     func(ctx context.Context) bool
+	cursors  CursorKeys
 }
 
 // New creates the store.
@@ -134,9 +138,13 @@ func New(o Options) (*Store, error) {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
+	if o.Cursors == nil {
+		o.Cursors = newProcessKeys()
+	}
 	return &Store{
 		run: o.Runner, blobs: o.Blobs, rec: o.Recorder, jobs: o.Jobs, hooks: o.Hooks, cfg: o.Storage,
 		download: o.RecordDownloads, activity: o.Activity, stats: o.Stats, log: o.Log, units: o.Units, noDl: o.NoDownload,
+		cursors: o.Cursors,
 	}, nil
 }
 

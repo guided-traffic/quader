@@ -130,8 +130,10 @@ ID that the problem echoes. A refused write is `403` whether or not the target e
 challenge where no `public` level admits the read. The listing operations drop what the caller may not read, with one `PathsAllowed` call per
 page instead of a refusal per entry, which would write a denial event for every omitted name. A page reads at most 100,000 rows in
 queries that double in size from `limit + 1` up to 5,000 rows, so a page costs a few dozen queries whatever its size; a page that
-ends at that bound beyond its last visible entry carries the item id of the last row it read as its cursor, never its path
-([children.go](../../internal/items/children.go), Q-STOR-62; `TestR_STOR_017_AListingOfAMostlyHiddenFolder`).
+ends at that bound beyond its last visible entry carries the item id of the last row it read as its cursor, never its path, sealed
+with a key the ring derives for listings over the repository, the folder and the id: a client cannot write another item's id into a
+cursor to learn where it sorts ([children.go](../../internal/items/children.go), [cursor.go](../../internal/items/cursor.go),
+Q-STOR-62; `TestR_STOR_017_AListingOfAMostlyHiddenFolder`, `TestR_STOR_017_AHiddenPositionOpensOnlyWhereItWasSealed`).
 
 One deliberate exception to "authorization before lookup": the request path looks up a key that the replica's snapshot does not hold
 before it decides, so that a repository created through another replica is usable at once (Q-ARCH-40, H-155).
@@ -258,16 +260,6 @@ milestone M1. The quota of R-STOR-029 and the `507` it answers are not built; an
 once per digest, so repeating one file costs nothing, but a stream of different files fills the bucket. What makes it real: a service
 account with `deploy` on a repository whose token leaks; grant `deploy` only to the accounts that publish and watch the storage usage of the
 repository.
-
-### H-208 · A forged listing cursor tells where a hidden item sorts
-
-Component: the listing of `/files/<project>/<key>/<folder>/` and `/api/v1/projects/{projectKey}/repositories/{key}/children` (R-STOR-017, Q-STOR-62). Subject: the
-names of entries the caller may not read. Live for every listing. A page that ends at the scan limit carries the id of the last
-row it read, and a cursor is base64 JSON that a client can write itself. A caller who puts the id of another item of the same
-repository below the listed folder into a cursor gets the visible entries that sort after that item, and so learns between which
-two visible names the hidden one sorts. It learns no name, and only of items in the folder it may list; ids of other repositories
-and of purged items are `400 invalid_cursor`. What makes it real: a folder whose visible names are dense enough to narrow a hidden
-name down, and a reason to guess ids. A cursor sealed with a cluster-wide key would close it (Q-STOR-62, option b).
 
 ### H-209 · A holder of `deploy` without `read` learns whether a file exists
 
