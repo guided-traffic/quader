@@ -1426,7 +1426,9 @@ three, before caps and `scope` narrowing:
   are evaluated when the token is used, so changing a policy affects tokens that were already
   issued. A save adds the missing entry with the actions `read` and removes the entry of a policy the mapping no longer
   lists; an entry that stays keeps the actions the policy gives it, which an administrator widens in the policy
-  (Q-CI-35). The rules of R-CI-010 and R-CI-011 count the actions of these entries and of the listed groups.
+  (Q-CI-35). Each added or removed entry, and the release of every entry when the mapping is deleted, writes the policy's own
+  `authz.policy.updated` with its journal entry ([authorization.md](authorization.md) R-AUTHZ-031) beside the mapping's event;
+  a replay of the journal writes none. The rules of R-CI-010 and R-CI-011 count the actions of these entries and of the listed groups.
 - `groups`: Quader groups whose grants the token also carries, also evaluated at use time.
 - `inline`: grants defined in the mapping. Each has a set of `repositories`, selectors of
   [authorization.md](authorization.md) R-AUTHZ-004 in the form of the mapping's tier ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)): a
@@ -4239,9 +4241,9 @@ safe one. The development agent would revisit (a) for (c) if administrators rout
 request that creates the mapping, or if the review at the walkthrough wants the policy's own audit event for the change.
 
 **Applied in the spec:** R-CI-013 (the first bullet: what the save writes and what it keeps), R-CI-010 and R-CI-011 (the write rules
-count the entries' actions). Gap: [H-412](../security/ci-federation.md#h-412--a-policy-or-group-widened-after-the-save-is-not-held-to-the-write-rules),
-[H-414](../security/ci-federation.md#h-414--a-binding-removed-by-a-mapping-save-is-not-in-the-policys-own-journal). Code: `internal/ci/mappings_bind.go`
-(`resolveGrants`, `applyBindings`), `queries/ci_mappings.sql` (`CiMappingPolicyBindings`, `CiPoliciesLock`, `CiPolicyEntryDelete`).
+count the entries' actions). Gap: [H-412](../security/ci-federation.md#h-412--a-policy-or-group-widened-after-the-save-is-not-held-to-the-write-rules).
+The policy's own event for the change came on 2026-11-28 (`authz.PolicyListChange`). Code: `internal/ci/mappings_bind.go`
+(`resolveGrants`, `applyBindings`, `releaseBindings`), `queries/ci_mappings.sql` (`CiMappingPolicyBindings`, `CiPoliciesLock`, `CiPolicyEntryDelete`).
 
 ### Q-CI-36 · What the dry run answers where it cannot know
 

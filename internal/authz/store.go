@@ -610,9 +610,14 @@ func writeChildren(ctx context.Context, qs *q.Queries, id string, rp *resolvedPo
 // events carry the journal entry of R-AUTHZ-031: the policy's ID and name and the
 // access-bearing state before and after.
 func policyEvent(name string, actor Subject, p Policy, before, after *journalState, epoch int64, journal bool) audit.Event {
+	return policyEventOf(name, actorOf(actor), p, before, after, epoch, journal)
+}
+
+// policyEventOf is policyEvent for an actor another area names (PolicyListChange).
+func policyEventOf(name string, actor audit.Actor, p Policy, before, after *journalState, epoch int64, journal bool) audit.Event {
 	details := map[string]any{"epoch": epoch, "before": before, "after": after, "version": p.Version}
 	ev := audit.Event{
-		Type: name, Actor: actorOf(actor), Outcome: audit.Success,
+		Type: name, Actor: actor, Outcome: audit.Success,
 		Subject: audit.Subject{Kind: "permission_policy", ID: p.ID, Name: p.Name},
 		Details: mustJSON(details),
 	}

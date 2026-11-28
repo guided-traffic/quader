@@ -522,3 +522,43 @@ func readSetTx(t *testing.T, e *env, r *testenv.Replica, issuerID string) (ci.Ma
 	})
 	return set, err
 }
+
+// TestR_AUTHZ_031_AMappingThatChangesAPolicysPrincipalsWritesThePolicysEvent: a mapping that adds itself to a policy, a save that
+// removes it and the delete of a mapping that still lists the policy each write the policy's own authz.policy.updated, and the two
+// removals enter the revocation journal with the state before and after (R-CI-013, R-AUTHZ-031).
+func TestR_AUTHZ_031_AMappingThatChangesAPolicysPrincipalsWritesThePolicysEvent(t *testing.T) {
+	e := newEnv(t, options{valkey: true})
+	a := e.web("web-a")
+	e.issuer(t, a, "gitlab-main", false)
+	e.stack.Repository("npm-internal", "local", "npm", "{}")
+	e.stack.Policy("ci-read-internal", nil, []string{"npm-internal"})
+	path := mappingsOf("gitlab-main")
+	withPolicy := map[string]any{"policies": []string{"ci-read-internal"}}
+	wantStatus(t, e.do(a, "POST", path, mapping("reader", 10, all(eq("project_id", "1")), withPolicy)), 201, "")
+	if got := e.events("authz.policy.updated"); got != 1 {
+		t.Fatalf("the save that added the mapping wrote %d policy events, want 1", got)
+	}
+	m := e.do(a, "GET", path+"/reader", nil)
+	body := m.JSON(t)
+	body["grants"] = grants(inline("it/npm-internal", []string{"*"}, "read"))
+	wantStatus(t, e.do(a, "PUT", path+"/reader", body, "If-Match", etag(m)), 200, "")
+	if got := e.events("authz.policy.updated"); got != 2 {
+		t.Fatalf("the save that removed the mapping: %d policy events, want 2", got)
+	}
+	d := e.eventDetails("authz.policy.updated")
+	before, after := d["before"].(map[string]any), d["after"].(map[string]any)
+	if len(before["entries"].([]any)) != 1 || len(after["entries"].([]any)) != 0 {
+		t.Errorf("the removal's event: before %v, after %v", before["entries"], after["entries"])
+	}
+	wantStatus(t, e.do(a, "POST", path, mapping("reader-2", 11, all(eq("project_id", "2")), withPolicy)), 201, "")
+	wantStatus(t, e.do(a, "DELETE", path+"/reader-2", nil), 204, "")
+	if got := e.events("authz.policy.updated"); got != 4 {
+		t.Fatalf("after a second mapping's create and delete: %d policy events, want 4", got)
+	}
+	if got := e.journal("authz.policy.updated"); got != 4 {
+		t.Errorf("the revocation journal holds %d policy entries, want 4 (every policy update is journaled)", got)
+	}
+	if d := e.eventDetails("authz.policy.updated"); len(d["after"].(map[string]any)["entries"].([]any)) != 0 {
+		t.Errorf("the delete's event names the deleted mapping after the delete: %v", d["after"])
+	}
+}

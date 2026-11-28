@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -150,14 +152,19 @@ func (s *MappingService) resolveGrants(ctx context.Context, qs *q.Queries, proje
 // (R-CI-013): an entry with the actions of newBindingActions is added where the mapping is not yet a
 // principal of a listed policy, and the entry of a policy the mapping no longer lists is removed. An
 // entry that stays keeps its actions. A policy whose list changed moves its version and notifies the
-// change area authz, so the authorization index rebuilds (R-AUTHZ-028). It returns the names of the
-// policies added and removed, for the event.
-func (s *MappingService) applyBindings(ctx context.Context, tx meta.Tx, qs *q.Queries, principalID string, rg resolvedGrants) (added, removed []string, err error) {
+// change area authz, so the authorization index rebuilds (R-AUTHZ-028), and records the policy's own event
+// with its journal entry (R-AUTHZ-031) for actor; a replay of the journal passes no actor and records none. It
+// returns the names of the policies added and removed, for the event.
+func (s *MappingService) applyBindings(ctx context.Context, tx meta.Tx, qs *q.Queries, actor *audit.Actor, principalID string, rg resolvedGrants) (added, removed []string, err error) {
 	listed := rg.listed
 	for _, name := range listed {
 		p := rg.locked[name]
 		if slices.ContainsFunc(rg.current, func(b binding) bool { return b.PolicyID == p.ID }) {
 			continue
+		}
+		change, err := beginListChange(ctx, tx, actor, name)
+		if err != nil {
+			return nil, nil, err
 		}
 		if p.ProjectID == "" {
 			err = qs.AuthzInsertEntry(ctx, q.AuthzInsertEntryParams{PolicyID: p.ID, PrincipalID: principalID, Actions: newBindingActions()})
@@ -170,11 +177,16 @@ func (s *MappingService) applyBindings(ctx context.Context, tx meta.Tx, qs *q.Qu
 		if err := s.touchPolicy(ctx, tx, qs, p.ID); err != nil {
 			return nil, nil, err
 		}
+		s.recordListChange(tx, actor, change)
 		added = append(added, name)
 	}
 	for _, b := range rg.current {
 		if slices.Contains(listed, b.Policy) {
 			continue
+		}
+		change, err := beginListChange(ctx, tx, actor, b.Policy)
+		if err != nil {
+			return nil, nil, err
 		}
 		if err := qs.CiPolicyEntryDelete(ctx, q.CiPolicyEntryDeleteParams{PolicyID: b.PolicyID, PrincipalID: principalID}); err != nil {
 			return nil, nil, err
@@ -182,9 +194,26 @@ func (s *MappingService) applyBindings(ctx context.Context, tx meta.Tx, qs *q.Qu
 		if err := s.touchPolicy(ctx, tx, qs, b.PolicyID); err != nil {
 			return nil, nil, err
 		}
+		s.recordListChange(tx, actor, change)
 		removed = append(removed, b.Policy)
 	}
 	return added, removed, nil
+}
+
+// beginListChange reads a policy's state before the mapping's write changes its principal list; without an actor (a replay) there
+// is nothing to record.
+func beginListChange(ctx context.Context, tx meta.Tx, actor *audit.Actor, policy string) (*authz.PolicyListChange, error) {
+	if actor == nil {
+		return nil, nil
+	}
+	return authz.BeginPolicyListChange(ctx, tx, policy)
+}
+
+// recordListChange records the policy's event of a change beginListChange began, behind the change log's note.
+func (s *MappingService) recordListChange(tx meta.Tx, actor *audit.Actor, c *authz.PolicyListChange) {
+	if c != nil {
+		c.Record(tx, s.o.Recorder, *actor)
+	}
 }
 
 func (s *MappingService) touchPolicy(ctx context.Context, tx meta.Tx, qs *q.Queries, id string) error {
@@ -195,8 +224,21 @@ func (s *MappingService) touchPolicy(ctx context.Context, tx meta.Tx, qs *q.Quer
 }
 
 // releaseBindings moves the version of every policy that names the principal and notifies the change area
-// authz, before the principal row (and with it its entries) is deleted (R-AUTHZ-002, R-AUTHZ-028).
-func (s *MappingService) releaseBindings(ctx context.Context, tx meta.Tx, qs *q.Queries, principalID string) error {
+// authz, before the principal row (and with it its entries) is deleted (R-AUTHZ-002, R-AUTHZ-028); each
+// policy records its own event with the state after the delete (R-AUTHZ-031).
+func (s *MappingService) releaseBindings(ctx context.Context, tx meta.Tx, qs *q.Queries, actor audit.Actor, principalID string) error {
+	bound, err := qs.CiMappingPolicyBindings(ctx, []string{principalID})
+	if err != nil {
+		return err
+	}
+	changes := make([]*authz.PolicyListChange, 0, len(bound))
+	for _, b := range bound {
+		c, err := authz.BeginPolicyListChange(ctx, tx, b.Policy)
+		if err != nil {
+			return err
+		}
+		changes = append(changes, c)
+	}
 	ids, err := qs.AuthzTouchPoliciesOfPrincipal(ctx, principalID)
 	if err != nil {
 		return err
@@ -205,6 +247,9 @@ func (s *MappingService) releaseBindings(ctx context.Context, tx meta.Tx, qs *q.
 		if err := s.notifyAuthz(tx, id); err != nil {
 			return err
 		}
+	}
+	for _, c := range changes {
+		c.Record(tx, s.o.Recorder, actor)
 	}
 	return nil
 }

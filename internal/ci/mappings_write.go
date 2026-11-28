@@ -190,7 +190,7 @@ func (s *MappingService) create(ctx context.Context, caller Actor, issuerName st
 				return err
 			}
 		}
-		if _, _, err := s.applyBindings(ctx, tx, qs, principalID, sv.grants); err != nil {
+		if _, _, err := s.applyBindings(ctx, tx, qs, &actor, principalID, sv.grants); err != nil {
 			return err
 		}
 		if err := s.bump(ctx, tx, qs, is.ID); err != nil {
@@ -372,7 +372,7 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 		if len(rows) == 0 {
 			return mappingNotFound(issuer, name)
 		}
-		if _, _, err := s.applyBindings(ctx, tx, qs, before.PrincipalID, sv.grants); err != nil {
+		if _, _, err := s.applyBindings(ctx, tx, qs, &actor, before.PrincipalID, sv.grants); err != nil {
 			return err
 		}
 		if err := s.bump(ctx, tx, qs, is.ID); err != nil {
@@ -428,7 +428,7 @@ func (s *MappingService) delete(ctx context.Context, caller Actor, issuer, name,
 		if err := s.revokeTokens(ctx, tx, qs, caller, before); err != nil {
 			return err
 		}
-		if err := s.remove(ctx, tx, qs, before); err != nil {
+		if err := s.remove(ctx, tx, qs, actor, before); err != nil {
 			return err
 		}
 		if err := s.bump(ctx, tx, qs, is.ID); err != nil {
@@ -441,8 +441,8 @@ func (s *MappingService) delete(ctx context.Context, caller Actor, issuer, name,
 // remove deletes the mapping row and its principal; the policy entries, role bindings and owner entries
 // of the principal go with it through their foreign keys (R-AUTHZ-002), and a mapping created later under
 // the same name is a new principal.
-func (s *MappingService) remove(ctx context.Context, tx meta.Tx, qs *q.Queries, m Mapping) error {
-	if err := s.releaseBindings(ctx, tx, qs, m.PrincipalID); err != nil {
+func (s *MappingService) remove(ctx context.Context, tx meta.Tx, qs *q.Queries, actor audit.Actor, m Mapping) error {
+	if err := s.releaseBindings(ctx, tx, qs, actor, m.PrincipalID); err != nil {
 		return err
 	}
 	if err := qs.CiMappingDelete(ctx, m.ID); err != nil {
@@ -476,7 +476,7 @@ func (s *MappingService) DeleteForIssuerTx(ctx context.Context, tx meta.Tx, call
 	}
 	actor := actorOf(caller)
 	for _, m := range ms {
-		if err := s.remove(ctx, tx, qs, m); err != nil {
+		if err := s.remove(ctx, tx, qs, actor, m); err != nil {
 			return 0, err
 		}
 		if err := s.o.Recorder.RecordTx(ctx, tx, mappingEvent(audit.EventCIMappingDeleted, actor, &m, nil, true)); err != nil {

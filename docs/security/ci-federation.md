@@ -164,8 +164,10 @@ administrator's trace shows its tier only. It reads no policy, which the answer 
 
 **Every write** records an event with the record before and after (`ci.mapping.*`, category `identity`, the project in the details);
 `.updated`, `.disabled` and `.deleted` also enter the revocation journal with the mapping's ID, issuer, name, tier, priority and the
-record before ([R-CI-020](../spec/gitlab-ci-oidc.md)). A PUT writes exactly one event, so a change that disables is not hidden behind
-an `.updated`.
+record before ([R-CI-020](../spec/gitlab-ci-oidc.md)). A PUT writes exactly one mapping event, so a change that disables is not hidden
+behind an `.updated`. A write that adds or removes the mapping in a policy's principal list, a delete included, also writes the
+policy's `authz.policy.updated` with its journal entry, so the policy's trail and a point-in-time restore see the change
+([authorization.md](../spec/authorization.md) R-AUTHZ-031; `authz.PolicyListChange`).
 
 ## The exchange: an anonymous endpoint
 
@@ -341,16 +343,6 @@ today for every mapping that lists a policy or a group, for holders of `policies
 its policies. What bounds it: a policy entry of a mapping never holds `manage`, a write is still
 decided by the package ownership of the repository ([R-CI-015](../spec/gitlab-ci-oidc.md)), and a project policy reaches the
 project's repositories only. The widening is visible in the policy's own event, not in the mapping's.
-
-### H-414 · A binding removed by a mapping save is not in the policy's own journal
-
-A save that removes a mapping from a policy, and the delete of a mapping, change the policy's principal list in the mapping's
-transaction. The policy's version moves and the change area `authz` is notified, but the policy's own events (`authz.policy.updated`)
-and its entry in the revocation journal ([R-AUTHZ-031](../spec/authorization.md)) are not written; the mapping's event carries the
-policies in its before and after record, and its journal entry has the record before the change. Live whenever a PUT or a DELETE of
-a mapping removes an entry. After a point-in-time restore the policy's removed entry is restored with its rows and only the mapping's
-journal entry (a disable, never a delete, [R-CI-020](../spec/gitlab-ci-oidc.md)) is replayed; a reader of the policy audit trail does not
-see the removal.
 
 ### H-415 · The inline grants of an issued token survive a narrowing of its mapping
 

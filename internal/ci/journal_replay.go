@@ -399,7 +399,7 @@ func (w ciReplayWriter) writeMapping(ctx context.Context, tx meta.Tx, qs *q.Quer
 	if len(rows) == 0 {
 		return errMappingVanished
 	}
-	if _, _, err := w.mappings.applyBindings(ctx, tx, qs, m.PrincipalID, rg); err != nil {
+	if _, _, err := w.mappings.applyBindings(ctx, tx, qs, nil, m.PrincipalID, rg); err != nil {
 		return err
 	}
 	return w.recordMapping(ctx, tx, qs, m)
