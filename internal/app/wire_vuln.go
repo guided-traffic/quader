@@ -134,8 +134,15 @@ func (a *App) wireVuln(ctx context.Context, in infra, repo repositoryArea, vir v
 	// The enforcer takes the ports above, so it is built last: a port that is still nil is a part that is not wired, and the
 	// enforcer then resolves every policy as disabled.
 	public := vcfg.Matching.PublicUpstreams
+	rule := evaluate.ClaimRule{Claims: vir.routing, Repos: repo.reader}
 	out.enforcer = enforce.New(enforce.Options{
-		Covered: func(r repository.Repository) bool { return evaluate.RepositoryCovered(public, r) }, Enabled: vcfg.Enabled, Enforcement: vuln.Enforcement(vcfg.Enforcement),
+		Covered:     func(r repository.Repository) bool { return evaluate.RepositoryCovered(public, r) },
+		NameDecides: func(r repository.Repository) bool { return evaluate.NameDecides(public, r) },
+		Internal: func(ctx context.Context, format, name string) (bool, error) {
+			_, internal, err := rule.Claim(ctx, format, name)
+			return internal, err
+		},
+		Enabled: vcfg.Enabled, Enforcement: vuln.Enforcement(vcfg.Enforcement),
 		States: out.states, Evaluator: out.evaluator, Names: store.NewEnforce(in.db), Metrics: m, Audit: in.rec, Images: store.NewImages(in.db),
 		BaseURL: a.cfg.Server.BaseURL, Log: a.log.With("component", "vuln-enforce"),
 	})

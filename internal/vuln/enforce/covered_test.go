@@ -2,6 +2,7 @@ package enforce
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/repository"
@@ -31,7 +32,7 @@ func TestR_VULN_015_MissingDataAppliesOnlyToACoveredPolicy(t *testing.T) {
 			f := newFixture(t, states{"npm": {Complete: tc.complete}}, vuln.EnforceBlocks)
 			p := scanned
 			p.Covered, p.OnMissingData = tc.covered, tc.onMissing
-			if b := f.e.Decide(p, vuln.BlockRow{}, 7); b.Active() != tc.want {
+			if b := f.e.Decide(context.Background(), p, vuln.BlockRow{}, 7); b.Active() != tc.want {
 				t.Errorf("Decide = %+v, want active %v", b, tc.want)
 			}
 			m := Miss{Repo: repository.Repository{Name: qr("npm-remote"), Format: "npm"}, Package: "p", Version: "1.0.0"}
@@ -47,7 +48,7 @@ func TestR_VULN_015_ANotCoveredPolicyStillBlocksOnAFinding(t *testing.T) {
 	f := newFixture(t, states{}, vuln.EnforceBlocks)
 	p := scanned
 	p.Covered, p.OnMissingData = false, vuln.MissingBlock
-	if b := f.e.Decide(p, malRow(), 7); !b.Refused() || b.Reason != vuln.BlockMalicious {
+	if b := f.e.Decide(context.Background(), p, malRow(), 7); !b.Refused() || b.Reason != vuln.BlockMalicious {
 		t.Errorf("a malicious finding in a not covered repository: %+v", b)
 	}
 }
@@ -63,4 +64,64 @@ func TestR_VULN_015_PolicyOfFillsCovered(t *testing.T) {
 	if p := e.PolicyOf(r); p.Covered {
 		t.Error("the option's answer is not applied")
 	}
+}
+
+// R-VULN-015, R-VULN-010: in a local repository with matchPublicAdvisories auto, a version whose name a claim makes internal needs no
+// advisory data, so missing data does not refuse it; a public name stays refused, and so does a name whose claims cannot be read. The
+// name is read once a minute per version, and only on the path of a missing-data block.
+func TestR_VULN_015_AClaimedNameOfALocalRepositoryIsServedWithoutAdvisoryData(t *testing.T) {
+	lookups := 0
+	internal := func(_ context.Context, format, name string) (bool, error) {
+		lookups++
+		if format != "npm" {
+			t.Errorf("claims asked for the format %q", format)
+		}
+		switch name {
+		case "quader-test-mal":
+			return true, nil
+		case "unreadable":
+			return false, errors.New("the claim index is not loaded")
+		}
+		return false, nil
+	}
+	n := &names{}
+	local := repository.Repository{Name: qr("npm-local"), Format: "npm", Class: repository.Local}
+	e := New(Options{
+		Enabled: true, States: states{"npm": {}}, Names: n, Internal: internal,
+		NameDecides: func(r repository.Repository) bool { return r.Class == repository.Local },
+	})
+	p := e.PolicyOf(local)
+	p.Enabled, p.OnMissingData = true, vuln.MissingBlock
+	if p.ClaimFormat != "npm" {
+		t.Fatalf("ClaimFormat = %q, want npm", p.ClaimFormat)
+	}
+	for range 2 {
+		if b := e.Decide(context.Background(), p, vuln.BlockRow{}, 7); b.Active() {
+			t.Fatalf("a claimed name refused for missing data: %+v", b)
+		}
+	}
+	if n.calls != 1 || lookups != 2 {
+		t.Errorf("names read %d times, claims %d times; want 1 and 2", n.calls, lookups)
+	}
+	p.BlockMalicious = true
+	if b := e.Decide(context.Background(), p, malRow(), 7); !b.Refused() || b.Reason != vuln.BlockMalicious {
+		t.Errorf("a finding of a claimed name: %+v", b)
+	}
+	p.BlockMalicious = false
+	for _, name := range []string{"left-pad", "unreadable"} {
+		e := New(Options{Enabled: true, States: states{"npm": {}}, Names: namedAs(name), Internal: internal})
+		if b := e.Decide(context.Background(), p, vuln.BlockRow{}, 7); b.Reason != vuln.BlockMissingData {
+			t.Errorf("%s: %+v, want refused for missing data", name, b)
+		}
+	}
+	p.ClaimFormat = ""
+	if b := e.Decide(context.Background(), p, vuln.BlockRow{}, 7); b.Reason != vuln.BlockMissingData {
+		t.Errorf("a repository whose claims do not decide: %+v, want refused for missing data", b)
+	}
+}
+
+type namedAs string
+
+func (n namedAs) VersionNames(context.Context, int64) (string, string, bool, error) {
+	return string(n), "1.0.0", true, nil
 }

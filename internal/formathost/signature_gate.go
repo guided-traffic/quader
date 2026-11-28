@@ -76,7 +76,7 @@ func (h *Host) checks(ctx context.Context, rq *formats.Request, repo formats.Rep
 		srv.VulnOf = enforce.Download{
 			Addressed: rq.Addressed().String(), Store: repo.Name.String(), RepoID: strconv.FormatInt(repo.ID, 10), Format: string(repo.Format),
 			Path: row.Path, VersionID: row.VersionID, Stored: true, Ecosystem: row.Policy.Ecosystem,
-			Block: h.o.Enforce.Decide(row.Policy, row.Block, row.VersionID),
+			Block: h.o.Enforce.Decide(ctx, row.Policy, row.Block, row.VersionID),
 			Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		}
 	}

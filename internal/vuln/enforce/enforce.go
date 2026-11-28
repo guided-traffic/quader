@@ -61,6 +61,12 @@ type Options struct {
 	// scope. A repository that is not covered is never refused for missing data (R-VULN-015, Q-VULN-75). Nil covers every
 	// repository, which is the fail-closed answer.
 	Covered func(repository.Repository) bool
+	// NameDecides reports whether the namespace claims decide the scope of a version of the repository by its name (R-VULN-010:
+	// a local repository with matchPublicAdvisories auto); nil decides none by name.
+	NameDecides func(repository.Repository) bool
+	// Internal reports whether a package name is an internal name of the format (evaluate.ClaimRule.Claim): a missing-data
+	// block of a repository whose claims decide is lifted for an internal name (R-VULN-015, Q-VULN-75). Nil lifts none.
+	Internal func(ctx context.Context, format, name string) (bool, error)
 	// Evaluator evaluates a remote miss; nil evaluates none (only the missing-data rule applies).
 	Evaluator vuln.Evaluator
 	// Names reads the package and version of a stored version when a download is refused; nil names the path only.
@@ -115,16 +121,42 @@ func (e *Enforcer) PolicyOf(r repository.Repository) vuln.Policy {
 	}
 	p := r.VulnerabilityPolicy(e.o.Enabled, e.o.Enforcement)
 	p.Covered = e.o.Covered == nil || e.o.Covered(r)
+	if e.o.NameDecides != nil && e.o.NameDecides(r) {
+		p.ClaimFormat = r.Format
+	}
 	return p
 }
 
 // Decide is the verdict on a download of a stored item: the policy and blocking row the lookup returned, and the state of
 // the ecosystem's data (R-VULN-015). An item that belongs to no version (versionID 0) is no download of a version.
-func (e *Enforcer) Decide(p vuln.Policy, row vuln.BlockRow, versionID int64) vuln.Block {
+func (e *Enforcer) Decide(ctx context.Context, p vuln.Policy, row vuln.BlockRow, versionID int64) vuln.Block {
 	if e == nil || e.o.States == nil || !p.Enabled || versionID == 0 {
 		return vuln.Block{}
 	}
-	return e.verdict(p, row)
+	b := e.verdict(p, row)
+	if b.Reason == vuln.BlockMissingData && e.internal(ctx, p, versionID) {
+		return vuln.Block{}
+	}
+	return b
+}
+
+// internal reports whether the version's name is internal in a repository whose claims decide by name: such a version is out
+// of scope of public advisories and needs none of their data (R-VULN-010, R-VULN-015). It runs only on the path of a
+// missing-data block, reads the name once a minute per version, and answers false when it cannot tell, which keeps the block.
+func (e *Enforcer) internal(ctx context.Context, p vuln.Policy, versionID int64) bool {
+	if p.ClaimFormat == "" || e.o.Internal == nil {
+		return false
+	}
+	pkg, _, ok := e.versionNames(ctx, versionID)
+	if !ok {
+		return false
+	}
+	in, err := e.o.Internal(ctx, p.ClaimFormat, pkg)
+	if err != nil {
+		e.log.WarnContext(ctx, "the claims of a version's name could not be read", "version", versionID, "error", err)
+		return false
+	}
+	return in
 }
 
 // verdict is [vuln.Verdict] that reads the state of the ecosystem's data only when it decides: the state matters only to a
@@ -198,31 +230,41 @@ func (e *Enforcer) named(ctx context.Context, d Download) (pkg, version string) 
 	if d.Package != "" && d.Version != "" {
 		return d.Package, d.Version
 	}
-	if d.VersionID == 0 || e.o.Names == nil {
+	if d.VersionID == 0 {
 		return d.Package, d.Version
+	}
+	pkg, version, _ = e.versionNames(ctx, d.VersionID)
+	return pkg, version
+}
+
+// versionNames reads the package and version of a stored version, kept for a minute; ok is false when there is no reader, the
+// version is gone or the read failed.
+func (e *Enforcer) versionNames(ctx context.Context, versionID int64) (pkg, version string, ok bool) {
+	if e.o.Names == nil {
+		return "", "", false
 	}
 	now := e.o.Now()
 	e.mu.Lock()
-	n, ok := e.names[d.VersionID]
+	n, hit := e.names[versionID]
 	e.mu.Unlock()
-	if ok && now.Sub(n.at) < DedupWindow {
-		return n.pkg, n.version
+	if hit && now.Sub(n.at) < DedupWindow {
+		return n.pkg, n.version, true
 	}
-	p, v, found, err := e.o.Names.VersionNames(ctx, d.VersionID)
+	p, v, found, err := e.o.Names.VersionNames(ctx, versionID)
 	if err != nil {
-		e.log.WarnContext(ctx, "the blocked version could not be named", "repository", d.Store, "error", err)
-		return "", ""
+		e.log.WarnContext(ctx, "the blocked version could not be named", "version", versionID, "error", err)
+		return "", "", false
 	}
 	if !found {
-		return "", ""
+		return "", "", false
 	}
 	e.mu.Lock()
 	if len(e.names) >= maxTracked {
 		clear(e.names)
 	}
-	e.names[d.VersionID] = namedVersion{pkg: p, version: v, at: now}
+	e.names[versionID] = namedVersion{pkg: p, version: v, at: now}
 	e.mu.Unlock()
-	return p, v
+	return p, v, true
 }
 
 func (e *Enforcer) count(d Download) {

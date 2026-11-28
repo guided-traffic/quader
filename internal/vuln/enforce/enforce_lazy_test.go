@@ -23,22 +23,22 @@ func (c *countingStates) State(string) advisory.DataState { c.reads++; return c.
 func TestR_VULN_015_TheDataStateIsReadOnlyWhenItDecides(t *testing.T) {
 	cs := &countingStates{st: advisory.DataState{Complete: true}}
 	e := New(Options{Enabled: true, Enforcement: vuln.EnforceBlocks, States: cs})
-	if b := e.Decide(scanned, vuln.BlockRow{}, 7); b.Active() || cs.reads != 0 {
+	if b := e.Decide(context.Background(), scanned, vuln.BlockRow{}, 7); b.Active() || cs.reads != 0 {
 		t.Errorf("onMissingData allow: block %+v, %d state reads", b, cs.reads)
 	}
-	if b := e.Decide(scanned, malRow(), 7); !b.Refused() || cs.reads != 0 {
+	if b := e.Decide(context.Background(), scanned, malRow(), 7); !b.Refused() || cs.reads != 0 {
 		t.Errorf("a blocking finding: block %+v, %d state reads", b, cs.reads)
 	}
 	bp := scanned
 	bp.OnMissingData = vuln.MissingBlock
-	if b := e.Decide(bp, malRow(), 7); !b.Refused() || b.Reason != vuln.BlockMalicious || cs.reads != 0 {
+	if b := e.Decide(context.Background(), bp, malRow(), 7); !b.Refused() || b.Reason != vuln.BlockMalicious || cs.reads != 0 {
 		t.Errorf("onMissingData block with a blocking finding: %+v, %d state reads", b, cs.reads)
 	}
-	if b := e.Decide(bp, vuln.BlockRow{}, 7); b.Active() || cs.reads != 1 {
+	if b := e.Decide(context.Background(), bp, vuln.BlockRow{}, 7); b.Active() || cs.reads != 1 {
 		t.Errorf("onMissingData block, complete data: %+v, %d state reads", b, cs.reads)
 	}
 	cs.st = advisory.DataState{}
-	if b := e.Decide(bp, vuln.BlockRow{}, 7); b.Reason != vuln.BlockMissingData || cs.reads != 2 {
+	if b := e.Decide(context.Background(), bp, vuln.BlockRow{}, 7); b.Reason != vuln.BlockMissingData || cs.reads != 2 {
 		t.Errorf("onMissingData block, data missing: %+v, %d state reads", b, cs.reads)
 	}
 }

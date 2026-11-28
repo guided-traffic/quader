@@ -350,7 +350,9 @@ snapshot (`repository.Repository.VulnerabilityPolicy`, through `enforce.Enforcer
 **The missing-data rule is scoped by the repository (C6, Q-VULN-75).** `Enforcer.PolicyOf` fills `vuln.Policy.Covered` through `enforce.Options.Covered`,
 which [app/wire_vuln.go](../../internal/app/wire_vuln.go) wires to `evaluate.RepositoryCovered` ([scope.go](../../internal/vuln/evaluate/scope.go): the
 repository-level part of `scopeOf`, no query), and `Enforcer.verdict` applies `onMissingData: block` to a covered policy only, so a remote with a non-public
-upstream is served on the miss and on the stored download alike. A policy built by hand must set `Covered`; the claimed-name part stays fail-closed (H-502).
+upstream is served on the miss and on the stored download alike. A policy built by hand must set `Covered`. In a local repository with `auto` the claims
+decide by name: `PolicyOf` sets `ClaimFormat` (`Options.NameDecides`, wired to `evaluate.NameDecides`), and `Decide` lifts a missing-data block when
+`Options.Internal` (`evaluate.ClaimRule.Claim`) finds the version's name internal; the name is read only on that path.
 
 The refusal needs no code in a format: the npm and NuGet `WriteError` and the problem writer render kind, code, text and headers of an `errs`
 error already, so the npm body, the NuGet line and the problem details of R-VULN-016 are one error.

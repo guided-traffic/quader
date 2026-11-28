@@ -91,7 +91,7 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 	// The three checks of a stored item, after authorization and the format's own check, so that a version the caller may not read
 	// stays a 404 and a tombstoned one the format's: the malware gate (R-MAL-013; every file of /files/ is a download), the block of the
 	// vulnerability scanning (R-VULN-015) and the gate of signatures (R-SIG-064), decided together before one wait (R-SIG-069).
-	srv := s.serveOf(c, repoKey, repo, it, t.class)
+	srv := s.serveOf(ctx, c, repoKey, repo, it, t.class)
 	decided, err := srv.RunDecided(ctx)
 	if err != nil {
 		if rf, ok := rules.RefusalOf(err); ok {
@@ -104,12 +104,12 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 
 // serveOf is the decision of the checks of a stored file of /files/ for the caller (sgate.Serve), built once for Stat, which runs it,
 // and for Hold, which asks it, so that the two cannot drift apart.
-func (s *Service) serveOf(c Caller, repoKey qname.Repo, repo repository.Repository, it items.Item, class PathClass) sgate.Serve {
+func (s *Service) serveOf(ctx context.Context, c Caller, repoKey qname.Repo, repo repository.Repository, it items.Item, class PathClass) sgate.Serve {
 	srv := sgate.Serve{
 		Enforce: s.enforce,
 		VulnOf: enforce.Download{
 			Addressed: repoKey.String(), Store: repo.Name.String(), RepoID: repo.ID, Format: repo.Format, Path: it.Path, VersionID: it.VersionID,
-			Stored: true, Block: s.enforce.Decide(it.Policy, it.Block, it.VersionID), Actor: c.Actor, Source: c.Source,
+			Stored: true, Block: s.enforce.Decide(ctx, it.Policy, it.Block, it.VersionID), Actor: c.Actor, Source: c.Source,
 			Endpoint: c.Subject.Endpoint, Ecosystem: it.Policy.Ecosystem,
 		},
 	}
@@ -160,7 +160,7 @@ func (s *Service) Hold(ctx context.Context, c Caller, repoKey qname.Repo, path s
 			return "", err
 		}
 	}
-	return s.serveOf(c, repoKey, repo, it, t.class).Hold(ctx)
+	return s.serveOf(ctx, c, repoKey, repo, it, t.class).Hold(ctx)
 }
 
 // rulesRefusal is the fourth check of a file of /files/ (remote-curation.md R-CUR-003 point 2): the refusal of a remote repository's

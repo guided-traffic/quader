@@ -36,6 +36,10 @@ type Policy struct {
 	// evaluated (a remote whose upstream is not public, a local one with matchPublicAdvisories never) is never refused for
 	// missing data (R-VULN-015, Q-VULN-75). The enforcer fills it; a policy built elsewhere leaves it false.
 	Covered bool
+	// ClaimFormat is the format of a repository whose versions' scope the namespace claims decide by name (a local repository
+	// with matchPublicAdvisories auto, R-VULN-010): a claimed name is internal and needs no advisory data. Empty when the
+	// repository alone decides. The enforcer fills it.
+	ClaimFormat string
 }
 
 // PolicyFor resolves the repository's member for its format's ecosystem and the installation's switches.

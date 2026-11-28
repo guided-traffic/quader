@@ -273,3 +273,15 @@ func RepositoryCovered(public map[string][]string, repo repository.Repository) b
 	sc, decided := repositoryScope(public, rv)
 	return !decided || sc == ScopeMatched
 }
+
+// NameDecides reports whether the scope of a version of the repository depends on its name, which the claim rule decides (a local
+// repository with matchPublicAdvisories auto, R-VULN-010); false where the repository alone decides and where the evaluation does
+// not apply.
+func NameDecides(public map[string][]string, repo repository.Repository) bool {
+	rv, ok := viewOf(repo)
+	if !ok {
+		return false
+	}
+	_, decided := repositoryScope(public, rv)
+	return !decided
+}

@@ -43,4 +43,7 @@ func TestR_VULN_015_RepositoryCoveredDefaultsToCovered(t *testing.T) {
 	if !RepositoryCovered(nil, repository.Repository{Name: qr("x"), Format: "raw"}) {
 		t.Error("a repository without the scanning is not covered")
 	}
+	if NameDecides(nil, repository.Repository{Name: qr("x"), Format: "raw"}) {
+		t.Error("the claims decide by name in a repository without the scanning")
+	}
 }

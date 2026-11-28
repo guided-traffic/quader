@@ -91,34 +91,34 @@ func malRow() vuln.BlockRow {
 // data state block nothing.
 func TestR_VULN_015_DecideAppliesThePolicyToTheLookupsRow(t *testing.T) {
 	f := newFixture(t, states{"npm": {Complete: true}}, vuln.EnforceBlocks)
-	if b := f.e.Decide(scanned, malRow(), 7); !b.Refused() || b.Reason != vuln.BlockMalicious || b.FindingID == "" {
+	if b := f.e.Decide(context.Background(), scanned, malRow(), 7); !b.Refused() || b.Reason != vuln.BlockMalicious || b.FindingID == "" {
 		t.Fatalf("malicious open finding: %+v", b)
 	}
-	if b := f.e.Decide(scanned, malRow(), 0); b.Active() {
+	if b := f.e.Decide(context.Background(), scanned, malRow(), 0); b.Active() {
 		t.Errorf("an item that belongs to no version is blocked: %+v", b)
 	}
-	if b := f.e.Decide(vuln.Policy{}, malRow(), 7); b.Active() {
+	if b := f.e.Decide(context.Background(), vuln.Policy{}, malRow(), 7); b.Active() {
 		t.Errorf("an unscanned repository blocks: %+v", b)
 	}
 	dismissed := malRow()
 	dismissed.Status = vuln.StatusDismissed
-	if b := f.e.Decide(scanned, dismissed, 7); b.Active() {
+	if b := f.e.Decide(context.Background(), scanned, dismissed, 7); b.Active() {
 		t.Errorf("a dismissed finding blocks: %+v", b)
 	}
-	if b := (*Enforcer)(nil).Decide(scanned, malRow(), 7); b.Active() {
+	if b := (*Enforcer)(nil).Decide(context.Background(), scanned, malRow(), 7); b.Active() {
 		t.Errorf("a nil enforcer blocks: %+v", b)
 	}
-	if b := New(Options{Enabled: true}).Decide(scanned, malRow(), 7); b.Active() {
+	if b := New(Options{Enabled: true}).Decide(context.Background(), scanned, malRow(), 7); b.Active() {
 		t.Errorf("an enforcer without the data state blocks: %+v", b)
 	}
 	// "Not evaluated yet": onMissingData block refuses while the ecosystem's data is not complete.
 	block := scanned
 	block.OnMissingData = vuln.MissingBlock
-	if b := f.e.Decide(block, vuln.BlockRow{}, 7); b.Active() {
+	if b := f.e.Decide(context.Background(), block, vuln.BlockRow{}, 7); b.Active() {
 		t.Errorf("complete data counts as missing: %+v", b)
 	}
 	f = newFixture(t, states{"npm": {}}, vuln.EnforceBlocks)
-	if b := f.e.Decide(block, vuln.BlockRow{}, 7); b.Reason != vuln.BlockMissingData || b.Code() != errs.CodeVulnerabilityDataMissing {
+	if b := f.e.Decide(context.Background(), block, vuln.BlockRow{}, 7); b.Reason != vuln.BlockMissingData || b.Code() != errs.CodeVulnerabilityDataMissing {
 		t.Errorf("missing data: %+v", b)
 	}
 }
@@ -129,7 +129,7 @@ func TestR_VULN_016_TheRefusalNamesWhatBlockedAndIsNeverCached(t *testing.T) {
 	f := newFixture(t, states{"npm": {Complete: true}}, vuln.EnforceBlocks)
 	err := f.e.Refuse(context.Background(), Download{
 		Addressed: "npm-all", Store: "npm-remote", RepoID: "5", Format: "npm", Path: "quader-test-mal/-/quader-test-mal-1.0.0.tgz",
-		VersionID: 9, Stored: true, Block: f.e.Decide(scanned, malRow(), 9),
+		VersionID: 9, Stored: true, Block: f.e.Decide(context.Background(), scanned, malRow(), 9),
 		Source: audit.Source{ClientAddr: "10.0.0.1"},
 	})
 	e, ok := errs.As(err)
@@ -160,7 +160,7 @@ func TestR_VULN_016_TheAuditEventIsDeduplicatedPerMinuteRepositoryVersionAndClie
 	d := func(addr string) Download {
 		return Download{
 			Addressed: "npm-remote", Store: "npm-remote", Format: "npm", Path: "p", VersionID: 9, Stored: true,
-			Block: f.e.Decide(scanned, malRow(), 9), Source: audit.Source{ClientAddr: addr},
+			Block: f.e.Decide(context.Background(), scanned, malRow(), 9), Source: audit.Source{ClientAddr: addr},
 		}
 	}
 	for range 5 {
@@ -198,7 +198,7 @@ func TestR_VULN_016_TheVersionIsNamedOncePerWindow(t *testing.T) {
 	f := newFixture(t, states{"npm": {Complete: true}}, vuln.EnforceBlocks)
 	for range 4 {
 		_ = f.e.Refuse(context.Background(), Download{
-			Addressed: "npm-remote", Store: "npm-remote", Format: "npm", Path: "p", VersionID: 9, Stored: true, Block: f.e.Decide(scanned, malRow(), 9),
+			Addressed: "npm-remote", Store: "npm-remote", Format: "npm", Path: "p", VersionID: 9, Stored: true, Block: f.e.Decide(context.Background(), scanned, malRow(), 9),
 		})
 	}
 	if f.n.calls != 1 {
@@ -212,7 +212,7 @@ func TestR_VULN_015_ReportModeCountsAndRefusesNothing(t *testing.T) {
 	p := scanned
 	p.Enforcement = vuln.EnforceReport
 	err := f.e.Refuse(context.Background(), Download{
-		Addressed: "npm-remote", Store: "npm-remote", Format: "npm", Path: "p", VersionID: 9, Stored: true, Block: f.e.Decide(p, malRow(), 9),
+		Addressed: "npm-remote", Store: "npm-remote", Format: "npm", Path: "p", VersionID: 9, Stored: true, Block: f.e.Decide(context.Background(), p, malRow(), 9),
 	})
 	if err != nil {
 		t.Fatalf("report mode refuses: %v", err)
@@ -297,7 +297,7 @@ func TestR_VULN_015_TheMissGateAppliesTheEvaluationAndTheMissingDataRule(t *test
 func TestR_VULN_016_TheTextIsOneLine(t *testing.T) {
 	f := newFixture(t, states{"npm": {Complete: true}}, vuln.EnforceBlocks)
 	err := f.e.Refuse(context.Background(), Download{
-		Addressed: "npm-remote", Store: "npm-remote", Format: "npm", Package: "evil\r\nX-Injected: 1", Version: "1.0.0", Block: f.e.Decide(scanned, malRow(), 9),
+		Addressed: "npm-remote", Store: "npm-remote", Format: "npm", Package: "evil\r\nX-Injected: 1", Version: "1.0.0", Block: f.e.Decide(context.Background(), scanned, malRow(), 9),
 	})
 	e, _ := errs.As(err)
 	if e == nil || strings.ContainsAny(e.Detail, "\r\n") {
