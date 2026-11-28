@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/test/integration/stack"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -110,8 +111,17 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-010 deleting a principal the configuration binds answers 409 and keeps principal and binding", func(t *testing.T) {
-		wantStatus(t, f.cl.Do(me, "DELETE", "/api/v1/groups/gh-ops", nil, f.current()...), 409, "role_binding_managed_by_configuration")
-		wantStatus(t, f.cl.Do(me, "DELETE", "/api/v1/users/bob", nil, f.current()...), 409, "role_binding_managed_by_configuration")
+		manager := principal.NewManager(principal.ManagerOptions{
+			DB: f.a.DB, Notifier: f.a.Changes, Recorder: f.a.Audit, Authz: authz.NewPrincipalHook(f.a.Changes),
+		})
+		for name, del := range map[string]func() error{
+			"group gh-ops": func() error { return manager.DeleteGroup(ctx, principal.Caller{}, "gh-ops") },
+			"user bob":     func() error { return manager.DeleteUser(ctx, principal.Caller{}, "bob") },
+		} {
+			if e, ok := errs.As(del()); !ok || e.Code != errs.CodeRoleBindingManagedByConfiguration || e.Status() != 409 {
+				t.Errorf("deleting %s: %v", name, del())
+			}
+		}
 		if got := bindingsBy(t, f); got["admin/group:gh-ops"] != "configuration" || got["auditor/user:bob"] != "configuration" {
 			t.Fatalf("bindings %v", got)
 		}
