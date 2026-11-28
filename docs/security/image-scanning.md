@@ -132,7 +132,9 @@ database lies in a volume of its own, `trivy-db`, which the loader counts agains
 byte is written; the chart refuses a volume below 4 GiB, room for the newest database and the one before it
 ([Q-HA-380](../spec/ha-and-helm.md#q-ha-380--the-database-volume-follows-spooltype-5-gi-by-default-and-the-chart-refuses-less-than-4-gi)).
 
-What this does not do is bound what the analyser itself writes ([H-871](#h-871--the-analysers-own-files-are-bounded-by-a-margin-not-enforced)).
+What the analyser writes is held to that margin: its working directory is measured every second, and a run that added more than the
+64 MiB is killed and answers `analyser_failed`; on Linux no single file passes 512 MiB (`RLIMIT_FSIZE`, set a moment after the start), so a
+burst between two measurements stays bounded too (R-VULN-036).
 
 ## The detection in the scanner and the analyser from its own image
 
@@ -178,7 +180,7 @@ from its own image into a volume the scanner mounts read-only (2026-11-21); the 
 - **What the other gaps become.** [H-1003](#h-1003--the-analyser-is-an-upstream-build-with-the-vulnerabilities-of-its-day) stays, with the
   publisher's image of the pin in place of the release archive: the release's container scan no longer sees the analyser, which Renovate
   raises by digest and, for a new version, by a reviewed pull request (Q-HA-381); its accepted finding at `usr/local/bin/trivy` went with
-  the path (2026-11-21), the finding itself stays with the analyser. [H-871](#h-871--the-analysers-own-files-are-bounded-by-a-margin-not-enforced) holds for a detection's 64 MiB too.
+  the path (2026-11-21), the finding itself stays with the analyser.
   [H-872](#h-872--the-database-allowance-of-the-chart-is-a-constant) moves to the scanner's database volume, whose check is 2 × 2 GiB; a
   database that outgrows two copies replaces the newest instead of failing. [H-817](#h-817--one-job-scans-at-a-time) holds, and a new
   database now costs detections in the scanners' slots (R-VULN-048 says how long).
@@ -231,16 +233,6 @@ the reader of a repository or of a package sees them.
 One `vuln-image-scan` job runs across the installation, with `concurrency` calls to the scanners at once (2 by default). A backlog of many
 images after a new analyser version is worked off at the pace of that one job and of the scanners' capacity; a new database costs no
 analysis, only detections in the scanners' slots, which analyses share (R-VULN-048 says how long a cycle takes).
-
-### H-871 · The analyser's own files are bounded by a margin, not enforced
-
-The scanner holds what it writes itself (the layout, from sizes it checked against the digests) and 64 MiB for what the analyser leaves below
-its working directory: its cache and temporary files, the analysis and the report. Nothing limits the analyser's writing at the operating
-system: `Limits.FileBytes` is declared but not applied (no `RLIMIT_FSIZE`), and the 512 MiB output limit is checked after the file exists.
-What makes it real: an image whose analysis writes more than 64 MiB beside the layout, beyond the 2 GiB of `spool.headroom`. It then uses room
-the budget gave to another slot of the scanner, and past the volume's limit the kubelet evicts the scanner pod: the call breaks and the worker
-spends an attempt (`scanner_lost`). The worker's spool is not touched. That the pinned analyser keeps its files within the margin for an
-ordinary image was not measured.
 
 ### H-872 · The database allowance of the chart is a constant
 

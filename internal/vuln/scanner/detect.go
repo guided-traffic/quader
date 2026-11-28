@@ -189,7 +189,9 @@ func (s *Service) detect(rctx context.Context, body io.Reader, dbDir string) (st
 	}
 	report := filepath.Join(dir, "report.json")
 	started := s.o.Now()
-	err = s.o.Analyser.Detect(ctx, sbom, report, dir, dbDir, s.o.Run)
+	lim := s.o.Run
+	lim.WriteBytes = detectionMargin
+	err = s.o.Analyser.Detect(ctx, sbom, report, dir, dbDir, lim)
 	s.o.Metrics.step(StepDetect, s.o.Now().Sub(started).Seconds())
 	if err != nil {
 		return "", cleanup, err

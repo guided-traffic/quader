@@ -11881,6 +11881,9 @@ this when the analyser's own writing is bounded at the operating system (H-871),
 the worker's check goes with the detection, because no worker holds the database or a detection's files any more; the scanner's check stays
 and covers a detection too (64 MiB, less than an analysis). The database has a volume and a check of its own (R-HA-070, Q-HA-380).
 
+**Revisited 2026-11-28:** the analyser's own writing is bounded (R-VULN-036: the 64 MiB margin per run, 512 MiB per file on Linux), so
+`spool.headroom` no longer has to absorb it; its 2 GiB stay until a measurement of the volume's other users says how far it can shrink.
+
 ### Q-HA-319 · The two links get ClusterIP Services of their own, never the client Services
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.

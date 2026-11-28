@@ -135,7 +135,9 @@ func (a *App) wireScanner(ctx context.Context, _ blobArea) (scannerArea, error) 
 		Analyser: analyser, Registry: reg, Space: spoolSpace{spool}, ScanDir: images.ScanDir, DatabaseDir: images.Database.Dir, Slots: images.Scanner.Slots,
 		PullTimeout: images.PullTimeout, Reaper: scanner.NewReaper(log), Metrics: m, Log: log,
 		Content: imageContentLimits(images),
-		Run:     imagescan.Limits{Timeout: images.Timeout, MemoryBytes: int64(images.MemoryLimit), OutputBytes: imageOutputBytes, StderrBytes: 16 << 10},
+		Run: imagescan.Limits{
+			Timeout: images.Timeout, MemoryBytes: int64(images.MemoryLimit), FileBytes: imageOutputBytes, OutputBytes: imageOutputBytes, StderrBytes: 16 << 10,
+		},
 	})
 	if err != nil {
 		return scannerArea{}, err

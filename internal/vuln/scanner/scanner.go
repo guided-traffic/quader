@@ -337,7 +337,9 @@ func (s *Service) analyse(rctx context.Context, c call) (string, func(), error) 
 	}
 	sbom := filepath.Join(dir, "sbom.json")
 	started = s.o.Now()
-	err = s.o.Analyser.Analyse(ctx, layout, sbom, dir, s.o.Run)
+	lim := s.o.Run
+	lim.WriteBytes = analysisMargin // the layout is held already; the analyser's own files stay within the margin
+	err = s.o.Analyser.Analyse(ctx, layout, sbom, dir, lim)
 	s.o.Metrics.step(StepAnalyse, s.o.Now().Sub(started).Seconds())
 	if err != nil {
 		return "", cleanup, err

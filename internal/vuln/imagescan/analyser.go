@@ -10,9 +10,13 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
+
+// writeWatch is how often a run's working directory is measured against Limits.WriteBytes.
+var writeWatch = time.Second
 
 // Limits bound one run of the analyser. An image is untrusted input, so each of them is enforced by the scanner and none is left to the
 // analyser's good behaviour (docs/security/image-scanning.md).
@@ -21,8 +25,11 @@ type Limits struct {
 	Timeout time.Duration
 	// MemoryBytes is the soft limit of the analyser's Go heap, 0 for none.
 	MemoryBytes int64
-	// FileBytes is the largest file the analyser may write, and OutputBytes the largest report it may leave.
+	// FileBytes is the largest file the analyser may write (RLIMIT_FSIZE on Linux), and OutputBytes the largest report it may leave.
 	FileBytes, OutputBytes int64
+	// WriteBytes is the most the analyser may add to its working directory while it runs, on top of what is there when it starts: the
+	// spool margin the scanner holds for it. A run past it is killed within writeWatch. 0 watches nothing.
+	WriteBytes int64
 	// StderrBytes is how much of the analyser's error output is kept for the log.
 	StderrBytes int
 }
@@ -149,7 +156,29 @@ func (t *Trivy) run(ctx context.Context, scratch string, lim Limits, args []stri
 	var stdout bytes.Buffer
 	stderr := &boundedBuffer{limit: max(lim.StderrBytes, 1024)}
 	cmd.Stdout, cmd.Stderr = &stdout, stderr
-	if err := cmd.Run(); err != nil {
+	base := int64(0)
+	if lim.WriteBytes > 0 {
+		base = DirBytes(scratch)
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, &ScanError{Code: CodeAnalyserFailed, Detail: err.Error()}
+	}
+	if err := limitFileSize(cmd.Process.Pid, lim.FileBytes); err != nil {
+		_ = cmd.Cancel()
+		_ = cmd.Wait()
+		return nil, &ScanError{Code: CodeAnalyserFailed, Detail: "the analyser's file size limit could not be set: " + err.Error()}
+	}
+	var over atomic.Bool
+	stop := make(chan struct{})
+	if lim.WriteBytes > 0 {
+		go watchWrites(scratch, base+lim.WriteBytes, stop, func() { over.Store(true); _ = cmd.Cancel() })
+	}
+	err := cmd.Wait()
+	close(stop)
+	if over.Load() {
+		return nil, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("the analyser wrote more than %d bytes to its working directory", lim.WriteBytes)}
+	}
+	if err != nil {
 		if ctx.Err() != nil {
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				return nil, &ScanError{Code: CodeTimeout, Detail: "the analyser did not finish within its time limit", Terminal: false}
@@ -159,6 +188,23 @@ func (t *Trivy) run(ctx context.Context, scratch string, lim Limits, args []stri
 		return nil, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("%s: %s", err, stderr.Text())}
 	}
 	return stdout.Bytes(), nil
+}
+
+// watchWrites measures dir every writeWatch until stop is closed, and calls kill once it holds more than limit bytes.
+func watchWrites(dir string, limit int64, stop <-chan struct{}, kill func()) {
+	t := time.NewTicker(writeWatch)
+	defer t.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+			if DirBytes(dir) > limit {
+				kill()
+				return
+			}
+		}
+	}
 }
 
 // boundedBuffer keeps the end of what is written to it, the part that names the error.

@@ -748,7 +748,7 @@ against the fixture database.
 
 | File | Responsibility |
 |---|---|
-| [analyser.go](../../internal/vuln/imagescan/analyser.go) | The two steps, `Trivy` (client mode): a process per step with an empty environment, `HOME` and `TMPDIR` in its working directory, a process group of its own |
+| [analyser.go](../../internal/vuln/imagescan/analyser.go), [fsize_linux.go](../../internal/vuln/imagescan/fsize_linux.go) | The two steps, `Trivy` (client mode): a process per step with an empty environment, `HOME` and `TMPDIR` in its working directory, a process group of its own; `Limits.WriteBytes` (the spool margin, measured every second, the group killed past it) and `Limits.FileBytes` (`RLIMIT_FSIZE` on Linux) |
 | [analysis.go](../../internal/vuln/imagescan/analysis.go) | `CheckAnalysis`: the scanner's analysis checked under the bounds of R-VULN-043 (size, one document, depth 32, `bomFormat`, `specVersion`, 1,000,000 components walked token by token) and its packages counted; `ValidAnalyserVersion` |
 | [client.go](../../internal/vuln/imagescan/client.go) | The worker's call of an analysis (R-VULN-041): one connection per call, the busy retries, the table of answers to codes, attempts and waits |
 | [detect.go](../../internal/vuln/imagescan/detect.go) | The worker's call of a detection (R-VULN-048): the stored gzip as the body, the three values of the query, the headers checked before the body, the report read by `ParseReport` within 256 MiB, the table of answers (`analysis_outdated`, `database_loading`, a refused analysis) |
