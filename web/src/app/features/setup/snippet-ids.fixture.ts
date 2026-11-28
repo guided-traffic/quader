@@ -70,6 +70,7 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
   ],
   'nuget:dotnet': [
     'dotnet.configure.nugetconfig',
+    'dotnet.configure.paket',
     'dotnet.configure.powershell',
     'dotnet.configure.shell',
     'dotnet.install',

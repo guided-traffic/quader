@@ -60,6 +60,7 @@ describe('Snippet words', () => {
     expect(snippetText('docker.configure.kubernetes')?.fold).toBe('For a Kubernetes cluster');
     expect(snippetText('dotnet.configure.powershell')?.fold).toBe('In PowerShell');
     expect(snippetText('apt.configure.list')?.fold).toBe('As a one-line .list file');
+    expect(snippetText('dotnet.configure.paket')?.fold).toBe('In paket.dependencies');
     expect(snippetText('docker.configure.shell')?.fold).toBeNull();
   });
 

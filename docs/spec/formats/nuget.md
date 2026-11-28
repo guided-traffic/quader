@@ -2824,8 +2824,9 @@ in its declared casing and the version shown (R-API-030: the server owns every s
   NU1212) and no template.
 - **Paket and Cake** are forms of the .NET CLI's tab, not clients of their own
   ([Q-NUGET-156](#q-nuget-156--paket-cake-nuke-a-script-and-a-file-based-app-are-forms-of-the-net-clis-tab-not-clients-of-their-own)):
-  each runs beside the .NET SDK and reads its sources itself (Cake reads `nuget.config`; Paket reads `paket.dependencies`, which Set up
-  client does not write, [H-2232](#h-2232--paket-has-no-configure-snippet)).
+  each runs beside the .NET SDK and reads its sources itself (Cake reads `nuget.config`; Paket reads `paket.dependencies`, whose
+  `source <index.json URL> username: "quader" password: "%QUADER_TOKEN%"` line Set up client offers under **Configure**, in the fold
+  "In paket.dependencies"; Paket expands `%VAR%` there itself).
 - **The ID's casing**: a command writes the ID as the screen shows it, the declared casing
   ([Q-NUGET-161](#q-nuget-161--an-install-command-writes-the-id-in-its-declared-casing)); NuGet compares IDs without case.
 - Every form carries no credential: the source and its credential are the configure snippets' (Set up client), and no form names one.
@@ -6064,12 +6065,6 @@ Stage: R-NUGET-036. A remote writes a cached version's deprecation from the regi
 flat container only, so a version that only restores fetched carries no deprecation on Quader's screens until Visual Studio, `dotnet list
 package`, `dotnet add package` or a mirror pass reads its registration through the remote. Live for every remote that only restores use;
 the clients themselves see the upstream's deprecation in the registration the remote serves.
-
-### H-2232 · Paket has no configure snippet
-
-Stage: R-NUGET-037. Paket reads its sources from `paket.dependencies` (`source <url> username: "…" password: "%VAR%"`), not from
-`nuget.config`; Set up client offers the .NET CLI's, nuget.exe's and Visual Studio's configuration only, and Paket's form says in one
-sentence where its source goes. Live for every Paket user of a repository that needs a credential.
 
 ### H-1680 · A remote shows no README and no license of a package it has not cached
 

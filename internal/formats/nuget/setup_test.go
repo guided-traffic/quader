@@ -35,6 +35,7 @@ func setupData(auth bool) formats.SetupData {
 // refFor is the spelling of the token reference that the language of a template allows.
 var refFor = map[string]string{
 	"shell": formats.SetupTokenRef, "powershell": formats.SetupTokenRefPS, "cmd": formats.SetupTokenRefWin, "xml": formats.SetupTokenRefWin,
+	"text": formats.SetupTokenRefWin, // paket.dependencies, the one text template with a credential
 }
 
 // TestR_NUGET_026_TheTemplatesSpellTheCredentialInTheirOwnSyntax: a template spells the token reference of
@@ -140,6 +141,7 @@ func TestR_NUGET_026_TheCommandsAreTheOnesOfTheSpecification(t *testing.T) {
 		"dotnet.powershell.configure": "dotnet nuget add source " + url + " --name quader `\n  --username quader --password \"$env:QUADER_TOKEN\" --store-password-in-clear-text\n",
 		"nuget.cmd.configure":         "nuget sources add -Name quader -Source " + url + " ^\n  -Username quader -Password %QUADER_TOKEN%\n",
 		"nuget.powershell.configure":  "nuget sources add -Name quader -Source " + url + " `\n  -Username quader -Password \"$env:QUADER_TOKEN\"\n",
+		"dotnet.paket.configure":      "source " + url + " username: \"quader\" password: \"%QUADER_TOKEN%\"\n",
 		"dotnet.shell.publish":        "dotnet nuget push bin/Release/Acme.Widgets.1.2.3.nupkg --source " + url + " --api-key \"${QUADER_TOKEN}\"\n",
 		"dotnet.powershell.publish":   "dotnet nuget push bin/Release/Acme.Widgets.1.2.3.nupkg --source " + url + " --api-key \"$env:QUADER_TOKEN\"\n",
 		"nuget.cmd.publish":           "nuget push Acme.Widgets.1.2.3.nupkg -Source " + url + " -ApiKey %QUADER_TOKEN%\n",
@@ -160,6 +162,9 @@ func TestR_NUGET_026_TheCommandsAreTheOnesOfTheSpecification(t *testing.T) {
 	}
 	if got := renderSetup(t, byID["nuget.cmd.configure"], setupData(false)); got != "nuget sources add -Name quader -Source "+url+"\n" {
 		t.Errorf("anonymous nuget.exe: %q", got)
+	}
+	if got := renderSetup(t, byID["dotnet.paket.configure"], setupData(false)); got != "source "+url+"\n" {
+		t.Errorf("anonymous Paket: %q", got)
 	}
 }
 

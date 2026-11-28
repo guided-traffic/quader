@@ -69,6 +69,9 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 	nugetCmd := `nuget sources add -Name quader -Source {{cmd ` + sourceURL + `}}{{if .RequiresAuth}} ^
   -Username ` + user + ` -Password ` + formats.SetupTokenRefWin + `{{end}}
 `
+	// Paket reads its sources and their credentials from paket.dependencies, one line per source, and expands %VAR% there itself.
+	paketDeps := `source {{` + sourceURL + `}}{{if .RequiresAuth}} username: "` + user + `" password: "` + formats.SetupTokenRefWin + `"{{end}}
+`
 	nugetPS := "nuget sources add -Name quader -Source {{powershell " + sourceURL + "}}{{if .RequiresAuth}} `\n" +
 		"  -Username " + user + ` -Password "` + formats.SetupTokenRefPS + `"{{end}}` + "\n"
 	// The package file of a push is the reader's (R-API-030).
@@ -80,6 +83,7 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 		{ID: "dotnet.shell.configure", Client: ClientDotnet, Section: "configure", Lang: "shell", Template: dotnetShell},
 		{ID: "dotnet.powershell.configure", Client: ClientDotnet, Section: "configure", Lang: "powershell", Template: dotnetPS},
 		{ID: "dotnet.nugetconfig.configure", Client: ClientDotnet, Section: "configure", Lang: "xml", File: "nuget.config", Template: nugetConfig},
+		{ID: "dotnet.paket.configure", Client: ClientDotnet, Section: "configure", Lang: "text", File: "paket.dependencies", Template: paketDeps},
 		{ID: "nuget.cmd.configure", Client: ClientNuGet, Section: "configure", Lang: "cmd", Template: nugetCmd},
 		{ID: "nuget.powershell.configure", Client: ClientNuGet, Section: "configure", Lang: "powershell", Template: nugetPS},
 		{ID: "nuget.nugetconfig.configure", Client: ClientNuGet, Section: "configure", Lang: "xml", File: "nuget.config", Template: nugetConfig},

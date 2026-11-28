@@ -214,6 +214,11 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.nuget-config:Save next to your solution. Every package then comes through this repository.`, $localize`:@@setup.fold.nuget-config:As a nuget.config file`);
     case 'visual-studio.configure.nugetconfig':
       return text($localize`:@@setup.caption.nuget-config:Save next to your solution. Every package then comes through this repository.`);
+    case 'dotnet.configure.paket':
+      return text(
+        $localize`:@@setup.caption.paket-source:Paket reads its sources from \`paket.dependencies\`: put this line there in place of another \`source\`.`,
+        $localize`:@@setup.fold.paket-source:In paket.dependencies`,
+      );
     case 'visual-studio.install.packagereference':
       return text($localize`:@@setup.caption.vs-packagereference:Add to the project file inside an \`ItemGroup\`, then restore.`);
     // The further forms of installing a library (formats/nuget.md R-NUGET-037): on Set up client each behind a fold of its name; in

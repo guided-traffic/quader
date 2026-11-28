@@ -1228,6 +1228,9 @@ function nugetSetup(repo: Repository, query: ClientSetupQuery, mayPublish: boole
     );
   }
   add(`${query.client}.configure.nugetconfig`, 'configure', 'xml', config, 'nuget.config');
+  if (query.client === 'dotnet') {
+    add('dotnet.configure.paket', 'configure', 'text', `source ${source}` + (auth ? ` username: "quader" password: "${refs.cmd}"` : '') + '\n', 'paket.dependencies');
+  }
 
   // The install forms by the kind of the package, as the server answers them (formats/nuget.md R-NUGET-037).
   const v = withVersion || '<version>';
