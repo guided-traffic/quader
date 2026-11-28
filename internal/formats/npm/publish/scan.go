@@ -88,8 +88,9 @@ func (l Limits) WithDefaults() Limits {
 // Envelope is the metadata of a publish body. Versions and DistTags are what the
 // body held, unvalidated: [Envelope.Request] checks them.
 type Envelope struct {
-	// ID and Name are the `_id` and `name` members; "" when absent.
-	ID, Name string
+	// ID, Name and Rev are the `_id`, `name` and `_rev` members; "" when absent. Rev is
+	// the revision a metadata update read (R-NPM-009, R-NPM-018).
+	ID, Name, Rev string
 	// Versions maps each version key to the raw JSON of its manifest.
 	Versions map[string]json.RawMessage
 	// DistTags maps each tag to a version.
@@ -483,7 +484,7 @@ func (e *Envelope) member(s *scanner) func(key string) error {
 		}
 		e.has[key] = true
 		switch key {
-		case "name", "_id":
+		case "name", "_id", "_rev":
 			var raw bytes.Buffer
 			if err := s.value(&raw, 1); err != nil {
 				return err
@@ -492,10 +493,13 @@ func (e *Envelope) member(s *scanner) func(key string) error {
 			if err := json.Unmarshal(raw.Bytes(), &v); err != nil {
 				return bad("the member %q of the publish request is not a string", key)
 			}
-			if key == "name" {
+			switch key {
+			case "name":
 				e.Name = v
-			} else {
+			case "_id":
 				e.ID = v
+			default:
+				e.Rev = v
 			}
 		case "versions":
 			var raw bytes.Buffer

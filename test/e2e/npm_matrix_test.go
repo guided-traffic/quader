@@ -237,7 +237,7 @@ var npmScenarios = []npmScenario{
 	{id: "install-local", reqs: "R-NPM-015 R-NPM-040 R-NPM-045", run: scenarioInstallLocal},
 	{id: "install-remote", reqs: "R-NPM-024 R-NPM-025 R-NPM-045", run: scenarioInstallRemote},
 	{id: "dist-tag", reqs: "R-NPM-016 R-NPM-042 R-NPM-045", run: scenarioDistTag},
-	{id: "deprecate", reqs: "R-NPM-018-unbuilt R-NPM-043 R-NPM-045", na: naUnless("neither Yarn 1.22 nor Yarn 4 has a deprecate command", "npm", "pnpm"), run: scenarioDeprecate},
+	{id: "deprecate", reqs: "R-NPM-018 R-NPM-045", na: naUnless("neither Yarn 1.22 nor Yarn 4 has a deprecate command", "npm", "pnpm"), run: scenarioDeprecate},
 	{id: "unpublish", reqs: "R-NPM-017 R-NPM-045", na: naUnless("neither Yarn 1.22 nor Yarn 4 has an unpublish command", "npm", "pnpm"), run: scenarioUnpublish},
 	{id: "login", reqs: "R-NPM-020-unbuilt R-NPM-021-unbuilt R-NPM-043 R-NPM-045", na: func(c *npmClient) string {
 		if c.row == "yarn1" {
@@ -465,16 +465,30 @@ func (c *npmClient) expectRefusal(t *testing.T, what string, r npmRun, status st
 	}
 }
 
-// scenarioDeprecate: deprecate is P1 (R-NPM-018). The registry refuses the metadata update the way R-NPM-043
-// prescribes for a PUT, so npm does not retry it.
+// scenarioDeprecate: npm and pnpm deprecate a version and clear the message again with "" (R-NPM-018); the document
+// carries the message between the two.
 func scenarioDeprecate(t *testing.T, c *npmClient) {
 	plain, _ := c.ensurePublished()
+	// pnpm 11 and 12 send back the _rev of a plain GET, as their unpublish does, and through a virtual repository that is
+	// the merge's synthetic one, which cannot be written through (R-NPM-009): they deprecate at the deployment target.
+	if (c.row == "pnpm11" || c.row == "pnpm12") && c.registryKey != npmLocalKey {
+		viaTarget := *c
+		viaTarget.registryKey = npmLocalKey
+		c = &viaTarget
+	}
 	dir := c.project("deprecate", nil)
 	c.configure(dir)
-	r := c.run(dir, "deprecate", plain+"@1.0.0", "use another")
-	c.expectRefusal(t, c.row+" deprecate", r, "404", 20*time.Second)
-	if _, _, doc := c.fx.versionsOf(t, c.registryKey, plain); fmt.Sprint(doc["versions"].(map[string]any)["1.0.0"].(map[string]any)["deprecated"]) != "<nil>" {
-		t.Fatalf("the refused deprecate left a message on 1.0.0")
+	deprecated := func() string {
+		_, _, doc := c.fx.versionsOf(t, c.registryKey, plain)
+		return fmt.Sprint(doc["versions"].(map[string]any)["1.0.0"].(map[string]any)["deprecated"])
+	}
+	c.must(dir, "deprecate", plain+"@1.0.0", "use another")
+	if got := deprecated(); got != "use another" {
+		t.Fatalf("after deprecate, 1.0.0 carries %q", got)
+	}
+	c.must(dir, "deprecate", plain+"@1.0.0", "")
+	if got := deprecated(); got != "<nil>" {
+		t.Fatalf("after the clear, 1.0.0 carries %q", got)
 	}
 }
 

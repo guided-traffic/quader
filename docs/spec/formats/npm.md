@@ -1148,17 +1148,36 @@ as `PUT {name}` without a `.tgz` attachment, with `versions[v].deprecated` set
 - Permission per R-AUTHZ-007: `deploy` and ownership (Q-NPM-9). Virtual repositories route
   to the deployment target; remote repositories answer 405.
 - The message appears in full, abbreviated and single-version documents.
-- Until this `PUT` is built, it answers 404 `not_found` as R-NPM-043 prescribes for an
-  unimplemented `PUT`, so `npm deprecate` fails at once; a 501 would be retried by npm's fetch layer
-  for 70 seconds (Q-NPM-49). The state it would write is set through the management operation of
-  [api-and-ui.md](../api-and-ui.md) R-API-085, decided as this write would be (deploy and ownership), with the
-  event `npm.deprecate` ([Q-NPM-95](#q-npm-95--the-management-operation-sets-an-npm-deprecation-npm-deprecate-stays-unbuilt-for-now)).
+- The changed versions are written in one transaction with one revision, through the store write of the management operation of
+  [api-and-ui.md](../api-and-ui.md) R-API-085, an event `npm.deprecate` per version
+  ([Q-NPM-95](#q-npm-95--npm-deprecate-and-the-management-operation-write-one-npm-deprecation)). The answer is 200
+  `{"ok":true,"id","rev"}`. A message is trimmed as the operation trims it.
+
+```mermaid
+sequenceDiagram
+  participant C as npm deprecate
+  participant Q as Quader
+  C->>Q: GET {name}?write=true
+  Q-->>C: document with _rev
+  C->>Q: PUT {name} (versions[v].deprecated set)
+  Q->>Q: lock package, compare each live version's message
+  alt nothing changes
+    Q-->>C: 200, current rev (whatever _rev)
+  else _rev stale
+    Q-->>C: 409 npm_stale_rev
+  else
+    Q->>Q: deploy per version, one revision, npm.deprecate per version
+    Q-->>C: 200, new rev
+  end
+```
 
 Acceptance criteria:
 
 - `npm deprecate @acme/ui@"<1.2.0" "use 1.2.x"` marks every lower version; `npm install
   @acme/ui@1.1.0` prints the warning; the same command with `""` clears it.
 - A crafted metadata `PUT` that also changes `dependencies` leaves them unchanged.
+- `TestR_NPM_018_NpmDeprecateSetsAndClearsTheMessage` (unit): the set, the ignored dependency, the stale `_rev` with and without a
+  change, the 1,024-character bound, the clear; the client matrix's `deprecate` case (e2e) with npm and pnpm.
 
 ## Identity and login
 
@@ -2366,7 +2385,7 @@ API with the client ids `npm`, `pnpm`, `yarn` and `yarn-classic` (Q-UI-77).
 Q-NPM-66). npm's `Guide()` ([guide.go](../../../internal/formats/npm/guide.go), the texts in
 [guide/](../../../internal/formats/npm/guide/)) covers local, remote and virtual repositories for npm, pnpm, Yarn Berry
 and Yarn Classic. Every statement describes the behaviour this page specifies and the code builds; what is not built is
-named as not available where a user would try it (`npm deprecate`, `npm login`, trusted publishing as "coming"), never
+named as not available where a user would try it (`npm login`, trusted publishing as "coming"), never
 described.
 
 <details>
@@ -2374,14 +2393,14 @@ described.
 
 | Section | Classes | What it says |
 |---|---|---|
-| `npm.local.what` | local | Immutability (`npm_version_exists`, the acknowledged retry), tombstones (`npm_version_unpublished`, no time window), the latest guard and its notice, package ownership, the rules for new names and look-alikes, the manifest and integrity checks of a publish, deprecate not available |
+| `npm.local.what` | local | Immutability (`npm_version_exists`, the acknowledged retry), tombstones (`npm_version_unpublished`, no time window), the latest guard and its notice, package ownership, the rules for new names and look-alikes, the manifest and integrity checks of a publish |
 | `npm.remote.what` | remote | Pull-through of the upstream, rewritten tarball addresses, read-only (`npm_class_not_writable`), the metadata and negative periods (defaults 2 h and 30 min), tarballs cached for good and checked against the upstream's integrity, invalid upstream documents, stale serving while the upstream is down and the `502`/`503`/`504` of what was never cached, an offline repository, versions removed upstream on every route and for lockfile installs, `serveRemovedVersions`, cache invalidation by a holder of `manage`, global claims and remote refusal |
 | `npm.virtual.what` | virtual | Members in order; the per-version source rule of R-NPM-030; the dist-tag merge (`latestStrategy`, `distTagStrategy`); read on the members; freshness through the virtual repository; writes through the deployment target (named when the reader may deploy there) and the refusal without one; namespace claims, pin rules and the shadowing check (`shadows_remote_package`, `shadow_check_unavailable`) |
 | `npm.configure` (configure snippets) | all | Per client: where the snippet goes (`.npmrc`, `~/.npmrc` for pnpm 11 and 12, `.yarnrc.yml`), the keyed credential line, `${QUADER_TOKEN}` expanded by the client, `npmAlwaysAuth` and `always-auth` and why, how to print the address in use, Yarn's `npmMinimalAgeGate`; the scoped registry (`@your-scope:registry=`, `npmScopes`) |
 | `npm.authenticate` | all | Personal and service-account tokens and their scope; Bearer or Basic with any user name; `QUADER_TOKEN` and never committing a token; CI with a masked variable, the GitLab CI exchange as coming; `whoami` and `ping`; no one-time password; the client's login command not supported yet. For an anonymous reader only that no credential is needed and that writes need one |
 | `npm.install` (install snippets) | all | The install and lockfile commands per client, what the class serves, `EINTEGRITY` |
 | `npm.publish` | local, virtual | Per client: the publish command (`--no-git-checks`, pnpm 10 handing the upload to npm, `yarn install` first, `--new-version`), `publishConfig`, scoped packages, the deployment target, the limits (defaults 256 MiB, 2 GiB, 100,000 files, 1 MiB) and `npm_too_large`, the acknowledged retry and its notice, `--provenance` and `--stage`; or why the reader cannot publish. Left out for an anonymous reader |
-| `npm.maintain` | local, virtual | Dist-tag commands per client, the permissions, `latest` (movable, not removable, moved on unpublish), tag names that are ranges; unpublish per client (none in Yarn), `delete` and ownership, no time window; pnpm 11 and 12 through a virtual repository (Q-NPM-49, Q-NPM-68); deprecate not available. Left out for an anonymous reader |
+| `npm.maintain` | local, virtual | Dist-tag commands per client, the permissions, `latest` (movable, not removable, moved on unpublish), tag names that are ranges; unpublish per client (none in Yarn), `delete` and ownership, no time window; pnpm 11 and 12 through a virtual repository (Q-NPM-49, Q-NPM-68); deprecate per client (none in Yarn), deploy and ownership, the 1,024-character bound. Left out for an anonymous reader |
 | `npm.audit` | all | A local repository's `501`; the forward of a remote or the first forwarding member of a virtual repository; the forwarded and the withheld names and npm's notice, which pnpm and Yarn Berry do not show; `501` and `502`; pnpm 10 not served; `yarn audit` never reaches Quader |
 | `npm.lockfiles` | all | What each client's lockfile records; moving a `package-lock.json` by replacing the address; Yarn Berry's address-free lockfile (R-NPM-042); valid integrity values; withdrawn versions fail lockfile installs |
 | `npm.endpoint` | all | Only on an endpoint with exposure rules: hidden versions are `E404`, `latest` moves, hidden tags are dropped, writes are `403 endpoint_read_only`, the audit is `501`, no fill on an endpoint without fills, the endpoint's own addresses |
@@ -5403,29 +5422,24 @@ tasks. Code: [remotedescribe.go](../../../internal/packages/remotedescribe/remot
 [formatdata/npm/describe.go](../../../internal/formatdata/npm/describe.go) and
 [formatdata/deb/describe.go](../../../internal/formatdata/deb/describe.go), [wire_remote_describe.go](../../../internal/app/wire_remote_describe.go).
 
-### Q-NPM-95 · The management operation sets an npm deprecation; `npm deprecate` stays unbuilt for now
+### Q-NPM-95 · `npm deprecate` and the management operation write one npm deprecation
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Revisited on 2026-11-28: `npm deprecate` is built (R-NPM-018) and calls the same store write per changed version.
 
 Context: R-API-085 sets a deprecation of every format through one management operation and the version's page. npm's own client writes it
-with `npm deprecate` (R-NPM-018, P1), which answers 404 until it is built; the plan of W-30 took it for built.
+with `npm deprecate` (R-NPM-018, P1).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The management operation writes the state R-NPM-018 describes (`npm_versions.deprecated`, the revision, `modified_at`, `npm.deprecate`), decided as `npm deprecate` would be (deploy and the ownership of the name, Q-NPM-9); the protocol's `PUT` stays the 404 of R-NPM-043 (chosen) | One write for the screen and the API now | The document serves the message at once and `npm install` warns; the protocol write, with its `_rev` and its ranges, is its own package of work | A person who runs `npm deprecate` is refused and must use the page ([H-2160](#h-2160--npm-deprecate-is-not-built-the-management-operation-sets-an-npm-deprecation)) |
+| (a) The management operation writes the state R-NPM-018 describes (`npm_versions.deprecated`, the revision, `modified_at`, `npm.deprecate`), decided as `npm deprecate` would be (deploy and the ownership of the name, Q-NPM-9); the protocol's `PUT` stays the 404 of R-NPM-043 (chosen) | One write for the screen and the API now | The document serves the message at once and `npm install` warns; the protocol write, with its `_rev` and its ranges, is its own package of work | Until 2026-11-28, a person who ran `npm deprecate` was refused and had to use the page |
 | (b) Build `npm deprecate` in the same change | The client's own way | — | The `_rev` check needs the publish scanner to keep `_rev`, and the e2e matrix's case changes from refused to accepted, a leg this package cannot run |
 
-**Choice:** (a). **Revisit** when R-NPM-018 is built: it calls the same store write (`Store.SetDeprecated`) per changed version.
+**Choice:** (a), then (b) on 2026-11-28: the protocol write calls the same store write (`Store.SetDeprecated`) per changed version, in one
+transaction with one revision.
 **Applied in the spec:** R-NPM-018, [api-and-ui.md](../api-and-ui.md) R-API-085.
 
 ## What this does not cover
-
-### H-2160 · `npm deprecate` is not built; the management operation sets an npm deprecation
-
-Stage: R-NPM-018, R-API-085. `npm deprecate` answers 404 as R-NPM-043 prescribes for an unimplemented `PUT`; an npm version is deprecated
-on its page in Quader or through `PUT …/packages/{name}/deprecation`, which writes what `npm deprecate` would. Live for every publisher who
-uses the npm client to deprecate; the message, once set, is served to every npm client.
-
 
 ### H-31 · Trusted publishing widens the set of credentials that can publish
 

@@ -24,4 +24,3 @@ New names follow npm's rules for new packages: lower case, URL-safe, at most 214
 
 The manifest your client sends must agree with the `package.json` inside the tarball on the dependencies, binaries, engines, operating systems, CPUs and install scripts (`400` `npm_manifest_mismatch`), and the tarball must match the integrity the request announces (`409` `conflict`). Your client takes care of both; a request built by hand may not.
 
-`npm deprecate` is not available yet and fails with `E404` without changing anything.

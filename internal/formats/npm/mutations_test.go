@@ -2,6 +2,8 @@ package npm
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -542,18 +544,55 @@ func TestR_NPM_008_RestoreBringsBackTheOriginalBytes(t *testing.T) {
 	})
 }
 
-// TestR_NPM_043_DeprecateIsRefusedWithoutRetries: npm deprecate sends the document back as a PUT without an
-// attachment (R-NPM-018, P1). Until it is built the answer is the 404 of an unimplemented PUT, never a 5xx:
-// npm's fetch layer retries a PUT on any 5xx, which made the command wait 70 seconds in the client matrix.
-func TestR_NPM_043_DeprecateIsRefusedWithoutRetries(t *testing.T) {
+// TestR_NPM_018_NpmDeprecateSetsAndClearsTheMessage: npm deprecate sends the document it read with ?write=true back as a
+// PUT without an attachment. Only `versions[v].deprecated` of live versions is applied (a changed dependency is not), in
+// one revision; a stale _rev is 409 unless the request changes nothing; an empty message clears; a message over 1,024
+// characters is 400. Unit over the conformance kit's host, about 10 ms, two tarballs of a few hundred bytes.
+func TestR_NPM_018_NpmDeprecateSetsAndClearsTheMessage(t *testing.T) {
 	rf := newRepo(t)
+	rf.publish("lodash", "4.17.20", map[string]any{"dependencies": map[string]string{"a": "^1"}})
 	rf.publish("lodash", "4.17.21")
-	body := `{"_id":"lodash","name":"lodash","versions":{"4.17.21":{"name":"lodash","version":"4.17.21","deprecated":"use something else"}}}`
-	r := rf.do(http.MethodPut, "lodash", body)
-	if r.Code != 404 {
-		t.Fatalf("a deprecating PUT answered %d %s, want 404", r.Code, r.Body.String())
+	put := func(rev string, edit func(v map[string]any)) *formattest.Response {
+		t.Helper()
+		rq, err := rf.h.NewRequest(context.Background(), http.MethodGet, "lodash", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rq.URL.RawQuery, rq.Subject = "write=true", alice()
+		doc := jsonOf(t, rf.h.ServeRequest(rq, false))
+		if rev != "" {
+			doc["_rev"] = rev
+		}
+		edit(doc["versions"].(map[string]any)["4.17.20"].(map[string]any))
+		b, _ := json.Marshal(doc)
+		return rf.do(http.MethodPut, "lodash", string(b))
 	}
-	if m := jsonOf(t, r); m["code"] != "not_found" {
-		t.Fatalf("code %v in %s", m["code"], r.Body.String())
+	deprecated := func() any {
+		t.Helper()
+		return jsonOf(t, rf.get("lodash"))["versions"].(map[string]any)["4.17.20"].(map[string]any)["deprecated"]
+	}
+	before := rf.rev("lodash")
+	r := put(before, func(v map[string]any) {
+		v["deprecated"] = "use 4.17.21"
+		v["dependencies"] = map[string]string{"evil": "*"}
+	})
+	if r.Code != 200 || jsonOf(t, r)["rev"] != rf.rev("lodash") || rf.rev("lodash") == before {
+		t.Fatalf("deprecate %d %s", r.Code, r.Body.String())
+	}
+	v := jsonOf(t, rf.get("lodash"))["versions"].(map[string]any)["4.17.20"].(map[string]any)
+	if v["deprecated"] != "use 4.17.21" || fmt.Sprint(v["dependencies"]) != "map[a:^1]" || len(rf.st.Deprecations) != 1 {
+		t.Fatalf("version %v, %d store writes", v, len(rf.st.Deprecations))
+	}
+	if r := put(before, func(v map[string]any) {}); r.Code != 200 || len(rf.st.Deprecations) != 1 {
+		t.Fatalf("a stale _rev that changes nothing: %d %s", r.Code, r.Body.String())
+	}
+	if r := put(before, func(v map[string]any) { v["deprecated"] = "other" }); r.Code != 409 || deprecated() != "use 4.17.21" {
+		t.Fatalf("a stale _rev that changes the message: %d %s", r.Code, r.Body.String())
+	}
+	if r := put("", func(v map[string]any) { v["deprecated"] = strings.Repeat("x", formats.MaxDeprecationMessage+1) }); r.Code != 400 {
+		t.Fatalf("a message over the bound: %d %s", r.Code, r.Body.String())
+	}
+	if r := put("", func(v map[string]any) { v["deprecated"] = "" }); r.Code != 200 || deprecated() != nil {
+		t.Fatalf("clear %d %s, deprecated %v", r.Code, r.Body.String(), deprecated())
 	}
 }

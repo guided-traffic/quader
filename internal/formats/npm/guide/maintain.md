@@ -10,5 +10,7 @@ Changing a tag needs the deploy permission and, where the package has owners, ow
 
 pnpm 11 and 12 cannot unpublish through a virtual repository: they send back the revision of the merged document, which Quader refuses with `409` `npm_stale_rev`, and retry for about 70 seconds. Unpublish at the deployment target{{if .PublishTarget}}, `{{.PublishTarget}}`,{{end}} instead; pnpm 10 unpublishes through the virtual repository, as npm does.{{end}}
 
-`npm deprecate` is not available yet: it fails with `E404` and changes nothing.
+### Deprecate
+
+{{if eq .Client "npm"}}`npm deprecate <name>@<range> "<message>"`{{else if eq .Client "pnpm"}}`pnpm deprecate <name>@<range> "<message>"`{{else}}Yarn has no deprecate command; use npm or pnpm with the same repository, or the version's page in Quader.{{end}}{{if or (eq .Client "npm") (eq .Client "pnpm")}} marks every version in the range; `""` as the message clears it. Installing a deprecated version prints the message; a range picks a version that is not deprecated where one satisfies it. Deprecating needs the deploy permission and, where the package has owners, ownership; a message holds at most 1,024 characters.{{end}}
 {{end}}

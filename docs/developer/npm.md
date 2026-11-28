@@ -9,8 +9,7 @@ rules (R-NPM-048), the format's settings as the `npm` member of the repository d
 from Quader's own advisory data and in mode `forward` through remote and virtual repositories (R-NPM-038, R-VULN-017), the keys and
 attestations endpoints with Quader's registry signatures of local versions ([Signatures](#signatures-signaturesmd-r-sig-028)), the
 record of a remote fill's version ([Remote fills record the version](#remote-fills-record-the-version)), and the guide of every npm
-variant (R-NPM-041, R-UI-049). Not built: deprecate (R-NPM-018, P1): a `PUT` of a document without an attachment answers 404
-`not_found`, the answer R-NPM-043 gives an unimplemented `PUT`; and the endpoints R-NPM-043 defers, the search `-/v1/search` (R-NPM-037)
+variant (R-NPM-041, R-UI-049), and `npm deprecate` (R-NPM-018, the metadata `PUT`). Not built: the endpoints R-NPM-043 defers, the search `-/v1/search` (R-NPM-037)
 among them, which answer 404 to a `GET`, `PUT` or `DELETE` and 501 to a `POST` (`handleDeferred` in
 [routes.go](../../internal/formats/npm/routes.go)).
 
@@ -32,7 +31,7 @@ internal/formats/npm/
 ├── handlers_disttags.go  the dist-tag read and writes; a tag at a hidden version is not the caller's to move (Q-NPM-84)
 ├── handlers_unpublish.go the three unpublish requests; mayDelete decides every removed file (Q-NPM-83); a hidden version is one the package does not hold (Q-NPM-84)
 ├── handlers_identity.go  whoami and ping
-├── handlers_deprecate.go the metadata PUT; answers 404 until deprecate is built (R-NPM-018, R-NPM-043), 400 for a body without versions
+├── handlers_deprecate.go the metadata PUT of npm deprecate (R-NPM-018): versions[v].deprecated only, one revision; 400 for a body without versions
 ├── handlers_audit.go     the security audit: the dispatch by mode, the forwarder, the bounds of the body, the forwarded set, the forward and npm 6's endpoints (R-NPM-038)
 ├── handlers_audit_local.go   the audit in mode local, from Quader's own advisory data: the mode of a repository, the answer and its notice (R-VULN-017)
 ├── handlers_audit_ranges.go  vulnerable_versions as node-semver text, the pre-release completion, the adapter the audit hands to the matcher (R-VULN-017)

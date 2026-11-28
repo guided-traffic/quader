@@ -166,7 +166,7 @@ NuGet) or **Deprecate collection** (Ansible Galaxy). The dialog asks what the fo
 
 On a deprecated version the menu has **Change deprecation** and **Undo deprecation**. You need the deploy permission on the package and,
 where the package has owners, ownership of it. A remote repository shows the deprecation of its upstream and a virtual repository that of
-its members; neither can be changed there. `npm deprecate` itself is not available yet: deprecate an npm version on its page. A Helm
+its members; neither can be changed there. `npm deprecate` sets and clears the same message. A Helm
 chart has no such menu: set `deprecated: true` in its `Chart.yaml` and push the chart as a new version; `helm install` and `helm upgrade`
 then print a warning.
 

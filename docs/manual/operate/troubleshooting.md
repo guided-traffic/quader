@@ -84,7 +84,7 @@ A `404` with `not_found` has several causes, and Quader does not say which, by d
   through the registry as soon as an administrator switches it on, with no change to your configuration; until then, ask an
   administrator or publish the package to a local member. You are not told this for a registry you could not read once it is on.
 - The registry address lacks the project key (`/api/npm/<project>/<key>/`), or the repository was moved to another project and has a new address.
-- The command is not implemented: `npm deprecate`, npm's token and profile commands.
+- The command is not implemented: npm's token and profile commands.
 
 ### E403 when publishing
 
