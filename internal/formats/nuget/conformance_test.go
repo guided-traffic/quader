@@ -250,7 +250,7 @@ func conformance(f *Format) formattest.Fixture {
 			Prereleases: []string{"2.0.0-beta.1"},
 			Seed:        seedVersions("view.sample", "1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"),
 		},
-		OptionNames: []string{"--password", "--store-password-in-clear-text", "-Password", "ClearTextPassword", "QUADER_TOKEN"},
+		OptionNames: []string{"--password", "--store-password-in-clear-text", "-Password", "ClearTextPassword", " password: ", "QUADER_TOKEN"},
 		Remote:      remoteFixture(),
 		Delivery:    deliveryFixture(),
 		Catalogue:   catalogueFixture(),
