@@ -144,15 +144,15 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 		t.Errorf("the refused file is served: %d", a.Status)
 	}
 
-	// A file stored before the reader existed has no row: the task remote-describe reads it without an upload.
+	// A file stored before the reader existed has no row: the task describe reads it without an upload.
 	e.st.Exec(`DELETE FROM deb_contents`)
 	if a := e.st.Do(apiRep, "GET", path, e.tokA, nil).JSON(t); a["state"] != "pending" {
 		t.Errorf("without its row: %v", a["state"])
 	}
 	// A run the scheduler queued on the new database answers the operator's run with 409; either run reads the files.
-	if a := e.st.Do(apiRep, http.MethodPost, "/api/v1/system/tasks/remote-describe/run", e.tokAdmin, nil); a.Status != http.StatusAccepted &&
+	if a := e.st.Do(apiRep, http.MethodPost, "/api/v1/system/tasks/describe/run", e.tokAdmin, nil); a.Status != http.StatusAccepted &&
 		a.Status != http.StatusConflict {
-		t.Fatalf("run remote-describe: %d %s", a.Status, a.Body)
+		t.Fatalf("run describe: %d %s", a.Status, a.Body)
 	}
 	// Three files: quader-docs, quader-broken and quader-viewer.
 	eventually(t, 60*time.Second, "the files read again", func() bool { return e.st.Number(`SELECT count(*) FROM deb_contents`) == 3 })

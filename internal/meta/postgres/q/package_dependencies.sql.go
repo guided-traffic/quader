@@ -49,7 +49,7 @@ DELETE FROM package_dependencies WHERE version_id = $1::bigint
 `
 
 // Who depends on a package (api-and-ui.md R-API-086): the writes of the table package_dependencies (migration 00139), which a format's
-// extractor fills where the version's facts are written (internal/packages/dependents), and the selection of the task remote-describe's
+// extractor fills where the version's facts are written (internal/packages/dependents), and the selection of the task describe's
 // entry that fills it for what was stored before. The reads of the package view are in queries/package_view.sql
 // (PackageViewDependents, PackageViewDependentVersions, PackageViewProvided).
 // The rows of a version before its extractor writes them again: a version's dependencies are replaced, never merged.
@@ -222,7 +222,7 @@ type PackageDependenciesUnreadRow struct {
 }
 
 // The live versions of the formats after the cursor (by version id) whose dependencies no extractor of version reader or later has read:
-// what the task remote-describe's entry reads, at most row_limit of them, oldest id first.
+// what the task describe's entry reads, at most row_limit of them, oldest id first.
 func (q *Queries) PackageDependenciesUnread(ctx context.Context, arg PackageDependenciesUnreadParams) ([]PackageDependenciesUnreadRow, error) {
 	rows, err := q.db.Query(ctx, packageDependenciesUnread,
 		arg.After,

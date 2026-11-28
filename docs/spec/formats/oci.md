@@ -1804,7 +1804,7 @@ Priority: **P1** · Covers: PKG-DOCKER-041
 - **On the screen** (details on demand): the layers and the configuration with the history stand on the tab **Details**, per platform,
   each opened from the platform's row; nothing of them scrolls on its own, a long list grows the page.
 - **An image stored before the change** gets its layers and its configuration from what the repository holds: the task
-  `remote-describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019), which a worker queues when it
+  `describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019), which a worker queues when it
   starts while such a manifest exists, queues `oci-describe` for every manifest of a local or a remote repository whose blobs are not
   recorded or whose stored configuration is not read, within its bounds (batches of 100 by the id of the manifest's item, at most 1,000
   a run, none while 200 describe jobs wait, the run after it in 5 minutes from its cursor, priority 200 after the jobs a commit queues).
@@ -4424,7 +4424,7 @@ stream to its client while a fill hook reads it, so a hook on every blob would h
 | (a) The push reads the stored config before it commits; a remote's row waits unread, and a client's fetch of a blob asks one partial index whether it is an unread config and reads it after the answer went out (chosen on 2026-11-25) | Read on the client's read path | No new job | A mirror's download and a download ahead store configs no client fetched: their images show nothing; an image stored before the change shows nothing |
 | (b) Read the config on every view of the version page | Nothing stored | Works for every image already stored | A blob read from the object store per platform and per view; six platforms are six reads for one page |
 | (c) A fill hook on every blob of a remote | The fill reads the config | Complete for a remote | Every layer's stream to its client would wait for the whole layer (`fillHeld`) |
-| (d) The push reads it before it commits; the commit of a blob, the one place every stored blob passes, queues a job for the manifests that wait for it, a manifest stored after its config queues it in its own commit, and the task `remote-describe` queues it for what was stored before (chosen) | A job kind `oci-describe` beside npm's and Debian's | Every way a config is stored is covered, a client's read path reads nothing, and an image stored before the change is described from what the repository holds | A job per image a remote fills; the facts stand a moment after the commit, and the page reads again while one is read |
+| (d) The push reads it before it commits; the commit of a blob, the one place every stored blob passes, queues a job for the manifests that wait for it, a manifest stored after its config queues it in its own commit, and the task `describe` queues it for what was stored before (chosen) | A job kind `oci-describe` beside npm's and Debian's | Every way a config is stored is covered, a client's read path reads nothing, and an image stored before the change is described from what the repository holds | A job per image a remote fills; the facts stand a moment after the commit, and the page reads again while one is read |
 
 **Choice:** (d). A row that is recorded keeps what it holds and takes only what it lacks (`OCIPutManifest`'s `ON CONFLICT … DO UPDATE`
 of the three columns); the job writes the blobs of a row stored before them and then the configuration (`OCIPutBlobs`,

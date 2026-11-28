@@ -27,7 +27,7 @@ import (
 // replica that claims jobs.
 
 // startRemoteDescribe builds the handlers of npm-remote-describe, deb-remote-describe, deb-contents and oci-describe over the data
-// ports, and the task remote-describe, which it queues when a remote holds a cached version or file without its row (R-NPM-050,
+// ports, and the task describe, which it queues when a remote holds a cached version or file without its row (R-NPM-050,
 // R-DEB-037), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), or an OCI repository a
 // stored manifest without its blobs or with a stored configuration not read (R-OCI-040), or an Ansible Galaxy repository a version whose
 // documentation or changelog an older generator made or never read (R-ANS-044, R-ANS-053; the job is ansible-reindex): what was stored
@@ -97,10 +97,10 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	return nil
 }
 
-// registerRemoteDescribeTask registers the kind and the task remote-describe: once a day by default, maintenance.tasks.remote-describe
+// registerRemoteDescribeTask registers the kind and the task describe: once a day by default, maintenance.tasks.describe
 // overrides it, and an operator runs it through the tasks API (R-OPS-019).
 func (a *App) registerRemoteDescribeTask(r *jobs.Registry) {
-	r.RegisterKind(remotedescribe.TaskName, remotedescribe.KindSpec(a.remoteDescribe.handler("the task remote-describe",
+	r.RegisterKind(remotedescribe.TaskName, remotedescribe.KindSpec(a.remoteDescribe.handler("the task describe",
 		func(ctx context.Context, t *remotedescribe.Task, run *jobs.Run) error { return t.Run(ctx, run) })))
 	spec := jobs.TaskSpec{Schedule: remotedescribe.Schedule}
 	if t, ok := a.cfg.Maintenance.Tasks[remotedescribe.TaskName]; ok && t.Schedule != "" {

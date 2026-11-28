@@ -227,7 +227,7 @@ func describedRow(name, version string, entry json.RawMessage, published string,
 var errNoEntry = errors.New("npm-remote-describe: the document lists no entry of the version")
 
 // QueueUndescribed queues npm-remote-describe for at most limit packages of npm remote repositories after the cursor that hold a live
-// version without its row, at the priority given, in one transaction (the task remote-describe, R-NPM-050). It returns the cursor of the
+// version without its row, at the priority given, in one transaction (the task describe, R-NPM-050). It returns the cursor of the
 // last package read, how many it queued, and done when it read fewer than limit.
 func (s *Store) QueueUndescribed(ctx context.Context, after int64, limit, priority int) (next int64, queued int, done bool, err error) {
 	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
@@ -412,7 +412,7 @@ func (s *Store) scan(ctx context.Context, sha256 []byte, size int64) (*tarball.R
 	return tarball.Validate(ctx, body, tarball.Limits{})
 }
 
-// HasUndescribed reports whether an npm remote repository holds a live version without its row (the start of the task remote-describe).
+// HasUndescribed reports whether an npm remote repository holds a live version without its row (the start of the task describe).
 func (s *Store) HasUndescribed(ctx context.Context) (bool, error) {
 	var left bool
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {

@@ -32,7 +32,7 @@ func Dependencies(metadata []byte) []dependents.Dependency {
 	return out
 }
 
-// DependencySource reads the dependencies of NuGet versions from their stored metadata, for the task remote-describe (R-API-086).
+// DependencySource reads the dependencies of NuGet versions from their stored metadata, for the task describe (R-API-086).
 func DependencySource(ctx context.Context, qs *q.Queries, versionIDs []int64) (map[int64][]dependents.Dependency, error) {
 	rs, err := qs.PackageDependenciesNuGetMetadata(ctx, versionIDs)
 	if err != nil {

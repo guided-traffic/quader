@@ -1634,12 +1634,12 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
   that is open reads it again by itself (R-UI-213). The fill that replaces a package's stored document (R-NPM-024) queues it while the
   repository holds a live version of the package, so a deprecation the upstream adds later reaches the screens with the next document.
   A revalidation the upstream answers `304` stores no document and queues nothing.
-- **What was cached before.** The task `remote-describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019)
+- **What was cached before.** The task `describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019)
   queues the job for every package of an npm (and Debian, R-DEB-037) remote that holds a version without its row, so what a remote cached
   before the job existed, and a version whose job failed, is described without a change at the upstream and without a request to it
   ([Q-NPM-92](#q-npm-92--what-a-remote-cached-before-its-description-existed-is-described-by-a-maintenance-task-a-starting-worker-queues)). A
   worker that starts queues a run while such a package exists; the scheduler runs it once a day (`23 4 * * *`,
-  `maintenance.tasks.remote-describe`); an operator runs it with `POST /api/v1/system/tasks/remote-describe/run`. A run selects 100
+  `maintenance.tasks.describe`); an operator runs it with `POST /api/v1/system/tasks/describe/run`. A run selects 100
   packages a batch by id, queues their jobs at priority 200, after the jobs a fill queues (100), and stops after 1,000 jobs, or at once
   while 200 describe jobs wait; the run after it follows in 5 minutes from its cursor. A package whose rows exist is not selected, and the
   jobs coalesce per package, so a run over a described store queues nothing.
@@ -1652,7 +1652,7 @@ Acceptance criteria:
 
 - A version of a corpus package installed through `npm-remote` answers, in the package API, the description, the licence, the
   dependencies, the deprecation and the dist-tags of its entry and `hasReadme: true`, and its README renders; with its row removed, as
-  for a version cached before the job existed, a run of `remote-describe` writes it again without a request to the upstream, and the
+  for a version cached before the job existed, a run of `describe` writes it again without a request to the upstream, and the
   run after it queues nothing (`TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument`, integration area `npm`).
 - The fallbacks of a version (`TestR_NPM_050_AVersionIsDescribedOnceWhateverIsReadable`), the dist-tags of the stored document
   (`TestR_NPM_050_ARemotesVersionShowsTheTagsOfItsStoredDocument`) and the bounds of the task
@@ -5390,7 +5390,7 @@ and shown").
 |---|---|---|---|
 | (a) A background data migration of R-HA-022 (the pattern of the sort-key fill, Q-HA-492) | Queued by a starting worker until its completion is recorded and no row is left | Runs by itself after the upgrade; reported by `GET /api/v1/system/migrations` | No operator can start it; its rule "complete when no row is left" queues the run after it every minute while a version no job can describe exists; a description is no schema step |
 | (b) The reindex of R-REPO-016 for remote repositories | An operator's `POST …/reindex` per repository | The operation that rebuilds a repository's derived rows | Answers 405 for every remote today; nothing runs it after an upgrade; one call per repository |
-| (c) A maintenance task (R-OPS-019) that a starting worker queues while something is left, daily by the scheduler and by an operator through the tasks API (chosen) | `remote-describe`: batches, a cap and a pause, the jobs below a fill's priority | Runs by itself after the upgrade and every day after; an operator starts it; bounded on a store of tens of thousands of packages; idempotent | One more task |
+| (c) A maintenance task (R-OPS-019) that a starting worker queues while something is left, daily by the scheduler and by an operator through the tasks API (chosen) | `describe`: batches, a cap and a pause, the jobs below a fill's priority | Runs by itself after the upgrade and every day after; an operator starts it; bounded on a store of tens of thousands of packages; idempotent | One more task |
 
 **Choice:** (c). **Rationale:** the work is a repair of derived rows that a store may need again (a job that failed for a blob store
 that was away), not a one-time step; the task runs after the upgrade by itself (the start-up rule of R-HA-022), daily after that and
@@ -5508,7 +5508,7 @@ replay output lists as withheld.
 
 ### H-2090 · A store with many packages cached before R-NPM-050 is described over hours, not at once
 
-Component: the task `remote-describe` (R-NPM-050, Q-NPM-92). Subject: an installation whose npm or Debian remotes cached tens of
+Component: the task `describe` (R-NPM-050, Q-NPM-92). Subject: an installation whose npm or Debian remotes cached tens of
 thousands of packages before the jobs existed. The first run after the upgrade queues at most 1,000 packages and none while 200 describe
 jobs wait, and continues every 5 minutes; until a package's job ran, its versions show no description, licence or README. The jobs run
 after a fill's, so the time is that of the `index` queue's spare capacity: a package costs one read of its stored document and one read

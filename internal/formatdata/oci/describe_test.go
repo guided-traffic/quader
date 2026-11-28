@@ -11,7 +11,7 @@ import (
 // TestR_OCI_040_TheDescriptionReadsOnlyWhatTheRepositoryHolds: the job oci-describe reads a stored image manifest whose blobs are not
 // recorded, then a configuration a reader reads that is not read and that the repository holds, and nothing else: no index, no
 // configuration of an artifact, none the repository does not hold (it is read once a client pulls the image through the repository), and
-// nothing of a manifest that is gone. The task remote-describe selects the same rows (OCIUndescribedManifests).
+// nothing of a manifest that is gone. The task describe selects the same rows (OCIUndescribedManifests).
 func TestR_OCI_040_TheDescriptionReadsOnlyWhatTheRepositoryHolds(t *testing.T) {
 	config := bytes.Repeat([]byte{1}, 32)
 	image := q.OCIDescribeTargetRow{MediaType: manifest.MediaTypeImageManifest, ManifestSize: 500, ConfigSize: -1}

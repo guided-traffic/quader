@@ -26,7 +26,7 @@ ON CONFLICT (item_id) DO UPDATE SET
 
 -- name: DebUnreadPackages :many
 -- The packages of Debian repositories after the cursor (by package id) that hold a live package file the current reader has not read
--- (R-DEB-039): what the task remote-describe queues the job deb-contents for, at most row_limit of them. A local repository's package
+-- (R-DEB-039): what the task describe queues the job deb-contents for, at most row_limit of them. A local repository's package
 -- and a remote's are both packages rows; a virtual repository stores none.
 SELECT p.id, p.repo_id, p.name
   FROM packages p

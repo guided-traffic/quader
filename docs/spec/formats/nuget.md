@@ -2902,7 +2902,7 @@ links, in the same note, with the format's own sentence and the files, as text:
 The file list is read once, at ingestion and at a remote's fill, from the names of the central directory the reader of R-NUGET-005 checked
 (no name that climbs, a bounded count and length); no entry is inflated and nothing is unpacked to disk. Each list keeps 20 names and
 counts the rest. It is stored as the member `contents` of `nuget_version.metadata` (jsonb; no migration). A version stored before the
-reader existed has none and shows none of these facts until the job `nuget-contents` read its stored package: the task `remote-describe`
+reader existed has none and shows none of these facts until the job `nuget-contents` read its stored package: the task `describe`
 queues it for every live version, local or remote, whose metadata has no `contents`, in its batches and under its bounds, and the job
 opens the stored `.nupkg` with ranged reads of its end record and central directory and writes the member once
 ([Q-NUGET-158](#q-nuget-158--the-file-list-is-read-from-the-central-directory-at-ingestion-and-by-a-job-for-a-version-stored-before)).
@@ -5990,7 +5990,7 @@ Context: R-NUGET-038, R-NUGET-039. The frameworks and what runs are facts of the
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The ingestion and a remote's fill keep what the names say as the member `contents` of the metadata; the job `nuget-contents`, queued by the task `remote-describe`, reads it for a version stored before (chosen) | One read where the archive is open, one job per older version | No read when a page is shown; no migration (jsonb) | A version stored before shows none of the facts until its job ran |
+| (a) The ingestion and a remote's fill keep what the names say as the member `contents` of the metadata; the job `nuget-contents`, queued by the task `describe`, reads it for a version stored before (chosen) | One read where the archive is open, one job per older version | No read when a page is shown; no migration (jsonb) | A version stored before shows none of the facts until its job ran |
 | (b) Read the central directory when a page is shown | Always current | Nothing stored | Ranged reads of the object store for every view, on the role `api` |
 | (c) A migration that reads every package | — | — | A migration that reads the object store; none of the kind exists |
 

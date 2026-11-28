@@ -75,7 +75,7 @@ func validName(s string) bool {
 	return true
 }
 
-// DependencySource reads the dependencies of npm versions from their stored manifests, for the task remote-describe (R-API-086).
+// DependencySource reads the dependencies of npm versions from their stored manifests, for the task describe (R-API-086).
 func DependencySource(ctx context.Context, qs *q.Queries, versionIDs []int64) (map[int64][]dependents.Dependency, error) {
 	rows, err := qs.PackageDependenciesNPMManifests(ctx, versionIDs)
 	if err != nil {

@@ -30,7 +30,7 @@ type dependents struct {
 // TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage: the npm publishes write who depends on what in their commit;
 // the read on a replica of the role api lists each dependent once, by its newest version that depends, with the kind and the range; a
 // dependent in a repository the caller may not read is neither listed nor counted; the package list's filter dependsOn keeps the same
-// packages; and the task remote-describe writes the rows of versions stored without them, from the stored manifests. Integration, area
+// packages; and the task describe writes the rows of versions stored without them, from the stored manifests. Integration, area
 // packages, eight npm publishes of a few hundred bytes, one run of the task; about two seconds.
 func TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage(t *testing.T) {
 	e := newEnv(t)
@@ -112,24 +112,24 @@ func TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage(t 
 			}
 		}
 	})
-	t.Run("the task remote-describe writes the rows of versions stored without them, from the stored manifests", func(t *testing.T) {
+	t.Run("the task describe writes the rows of versions stored without them, from the stored manifests", func(t *testing.T) {
 		e.st.Exec(`DELETE FROM package_dependency_reads`)
 		e.st.Exec(`DELETE FROM package_dependencies`)
 		if d := read(e.tokE, "/api/v1/packages/"+id+"/dependents"); d.Total != 0 {
 			t.Fatalf("before the task: %+v", d)
 		}
 		testenv.WaitFor(t, "the task to be idle", 60*time.Second, func() bool {
-			return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'remote-describe' AND state IN ('queued', 'running')`) == 0
+			return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'describe' AND state IN ('queued', 'running')`) == 0
 		})
 		// A replica of the role worker claims the job of the maintenance queue; its start queues a run, as versions are left to read, and
 		// the operator's run is that one (409) or its own.
 		e.st.Start(t, testenv.ReplicaOptions{Name: "worker-a", Role: "worker"})
-		if a := e.st.Do(api, http.MethodPost, "/api/v1/system/tasks/remote-describe/run", tok, nil); a.Status != http.StatusAccepted && a.Status != http.StatusConflict {
+		if a := e.st.Do(api, http.MethodPost, "/api/v1/system/tasks/describe/run", tok, nil); a.Status != http.StatusAccepted && a.Status != http.StatusConflict {
 			t.Fatalf("run: %d %s", a.Status, a.Body)
 		}
 		t.Cleanup(func() {
 			if t.Failed() {
-				t.Logf("jobs: %s", e.st.Text(`SELECT COALESCE(string_agg(kind || ' ' || state || ' ' || COALESCE(error::text, '') || ' ' || COALESCE(result::text, ''), E'\n'), '') FROM job WHERE kind = 'remote-describe'`))
+				t.Logf("jobs: %s", e.st.Text(`SELECT COALESCE(string_agg(kind || ' ' || state || ' ' || COALESCE(error::text, '') || ' ' || COALESCE(result::text, ''), E'\n'), '') FROM job WHERE kind = 'describe'`))
 			}
 		})
 		testenv.WaitFor(t, "the rows of the versions stored before", 60*time.Second, func() bool {

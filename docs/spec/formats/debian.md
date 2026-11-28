@@ -1474,7 +1474,7 @@ regularly carries is shown wherever it is present
   same package, version and architecture that the repository no longer holds (one fetched again is a new item) is replaced.
 - **When it runs.** The commit of a cached package file queues it in the fill's transaction (R-DEB-022); the row exists seconds later, and
   a package page that is open reads it again by itself (R-UI-213). What a remote cached before the job existed, and a file whose job
-  failed, is described by the task `remote-describe`, which a starting worker queues while such a file exists, the scheduler runs daily and
+  failed, is described by the task `describe`, which a starting worker queues while such a file exists, the scheduler runs daily and
   an operator runs at any time, with the bounds of [formats/npm.md](npm.md) R-NPM-050 and Q-NPM-92; it requests nothing of the upstream.
 - **The removal.** The removal of a cached file deletes its row in the removal's transaction (R-API-081), and a restore without remote
   caches erases the cached files through the same path (R-DEB-032).
@@ -1483,7 +1483,7 @@ Acceptance criteria:
 
 - The package file of `quader-hello` fetched through a remote answers, in the package API, the paragraph's first line as the package's
   description, `Depends`, `Maintainer`, the architecture `amd64` and the coordinate `stable/main`; with its row removed, as for a file
-  cached before the job existed, a run of `remote-describe` writes it again without a request to the upstream, and the run after it
+  cached before the job existed, a run of `describe` writes it again without a request to the upstream, and the run after it
   queues nothing; its removal deletes the row (`TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph`, integration area
   `debremote`).
 - The paragraph of a refused file, of one without an index row and the error that is tried again
@@ -1563,7 +1563,7 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
   it holds no transaction while it reads. A blob store that fails is tried again; only the archive's own faults are refusals. The upload
   of a local file queues it in the upload's transaction; the job `deb-remote-describe` queues it once it wrote a cached file's row of
   `deb_binaries` (R-DEB-037). The row goes with the file's row of `deb_binaries` (removal, purge, the deletion of the repository).
-- **Files stored before.** The task `remote-describe` (R-DEB-037) also queues `deb-contents` for every package of a local or remote
+- **Files stored before.** The task `describe` (R-DEB-037) also queues `deb-contents` for every package of a local or remote
   Debian repository that holds a live file without a row of the current reader: a starting worker queues the task while such a file
   exists, so a store upgraded to this reader is read within its first runs, without an upstream request; until then the version shows
   its relations, long description and facts (they come from the control paragraph, R-DEB-038) and its contents are `pending`. A change
@@ -4110,7 +4110,7 @@ commit write the row from the parsed index row; that row holds the package, the 
 | (c) A fill hook reads the `.deb` before it is stored | The pattern of NuGet's `.nupkg` | The row exists with the commit | The engine holds every byte of a package file with a hook until the whole of it is fetched; apt waits for a large file with no byte arriving |
 | (d) A job queued by the fill reads the stored file's ar headers and control archive with ranged reads and writes the row (chosen) | `deb-remote-describe` (R-DEB-037) | The paragraph of the file itself, read as an upload's is (R-DEB-007) and never the data archive; no blob read in a transaction; the fill path unchanged | The row exists seconds after the fill; one more job kind |
 
-**Choice:** (d); what was cached before the job existed is described by the task `remote-describe`
+**Choice:** (d); what was cached before the job existed is described by the task `describe`
 ([formats/npm.md](npm.md) Q-NPM-92). **Rationale:** the file's own control archive is the paragraph a local version shows, the read costs a few ranged
 requests at the head of the file, and the fill keeps streaming. The ranged reads are not verified against the file's digest: the
 paragraph is display text, and the file was checked against its index's digest when it was stored (R-DEB-022). Revisit if the parse of
@@ -4197,7 +4197,7 @@ walk of the wiki levels.
 
 **Applied in the spec:** R-DEB-030, R-DEB-039.
 
-### Q-DEB-144 · Files stored before the reader are read by the task remote-describe
+### Q-DEB-144 · Files stored before the reader are read by the task describe
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
 
@@ -4205,10 +4205,10 @@ Status: **Decided by the development agent** — selected from the options below
 |---|---|---|---|
 | (a) A task of its own | `deb-contents-backfill` | A name that says what it does | A second task, schedule and start-up rule for the same walk |
 | (b) The reindex of a local repository queues it | The reindex exists | An operator's act | A remote has no reindex, and nothing happens without the act |
-| (c) The task `remote-describe` gains a format entry that queues `deb-contents` (chosen) | One more entry of its list | Its batches, its cursor, its bound of waiting jobs, its daily schedule and its start-up rule hold as they are | The name says "remote" and now also covers local repositories |
+| (c) The task `describe` gains a format entry that queues `deb-contents` (chosen) | One more entry of its list | Its batches, its cursor, its bound of waiting jobs, its daily schedule and its start-up rule hold as they are | — |
 
-**Choice:** (c), and the name stays (H-2135). **Rationale:** the task already walks stored files without an upstream request; a
-second walker would duplicate its bounds. Revisit when the task is renamed for its broader work.
+**Choice:** (c); the task, once named `remote-describe`, is named `describe` since it walks local repositories too. **Rationale:** the
+task already walks stored files without an upstream request; a second walker would duplicate its bounds.
 
 **Applied in the spec:** R-DEB-037, R-DEB-039, [operations-and-observability.md](../operations-and-observability.md) (the task's row).
 Code: [wire_remote_describe.go](../../../internal/app/wire_remote_describe.go), `ContentsPort` in
@@ -4385,12 +4385,6 @@ up that package's row, so the version shows neither. Live for such packages; the
 Component: the reader and the operation of R-DEB-039. Subject: a package with more than 10,000 files (or names longer than 1 MiB in
 all). The list says how many there are and that it is cut; a path after the cut is neither listed nor found by the filter. Live for such
 packages.
-
-### H-2135 · The task remote-describe also reads the data archives of local repositories under its old name
-
-Component: the task `remote-describe` (Q-DEB-144). Subject: an operator who reads the task's name and schedule. It queues `deb-contents`
-for local Debian repositories too; its name says "remote". Live; renaming it touches the configuration key
-`maintenance.tasks.remote-describe` and its documentation.
 
 ### H-2134 · A relation's name links to a package of that name the reader may read anywhere, not only in the version's repository
 

@@ -41,7 +41,7 @@ func dependenciesOf(raw []byte) []dependents.Dependency {
 	return Dependencies(deps)
 }
 
-// DependencySource reads the dependencies of Ansible Galaxy versions from their stored rows, for the task remote-describe (R-API-086).
+// DependencySource reads the dependencies of Ansible Galaxy versions from their stored rows, for the task describe (R-API-086).
 func DependencySource(ctx context.Context, qs *q.Queries, versionIDs []int64) (map[int64][]dependents.Dependency, error) {
 	rs, err := qs.PackageDependenciesAnsible(ctx, versionIDs)
 	if err != nil {
@@ -55,7 +55,7 @@ func DependencySource(ctx context.Context, qs *q.Queries, versionIDs []int64) (m
 }
 
 // putDependencies writes the rows of the version an archive belongs to, in the transaction of qs that wrote the archive's row
-// (R-API-086). An archive no version links yet writes nothing: the task remote-describe reads its version once it is linked.
+// (R-API-086). An archive no version links yet writes nothing: the task describe reads its version once it is linked.
 func putDependencies(ctx context.Context, qs *q.Queries, itemID int64, deps []dependents.Dependency) error {
 	versionID, found, err := dependents.VersionOfItem(ctx, qs, itemID)
 	if err != nil || !found {

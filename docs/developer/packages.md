@@ -154,7 +154,7 @@ the read and the filter are the view's.
 
 | Path | Responsibility |
 |---|---|
-| [internal/packages/dependents/](../../internal/packages/dependents) | `Dependency`, `Put` (replaces a version's rows and marks it read by the extractor's version `Reader`), `VersionOfItem`, `Has` and `Formats` (the formats whose versions name dependencies), and `Fill`, the entry of the task `remote-describe` over each format's `Source` |
+| [internal/packages/dependents/](../../internal/packages/dependents) | `Dependency`, `Put` (replaces a version's rows and marks it read by the extractor's version `Reader`), `VersionOfItem`, `Has` and `Formats` (the formats whose versions name dependencies), and `Fill`, the entry of the task `describe` over each format's `Source` |
 | `Dependencies` and `DependencySource` of [npm](../../internal/formatdata/npm/dependencies.go), [nuget](../../internal/formatdata/nuget/dependencies.go), [deb](../../internal/formatdata/deb/dependencies.go), [ansible](../../internal/formatdata/ansible/dependencies.go) | Each format's extractor over its own stored row, with the format's name rule, and the read of its rows for the task |
 | [internal/packages/view/dependents.go](../../internal/packages/view/dependents.go) | `Service.Dependents` (the repositories of the format the scope reads, the names the package provides, `PackageViewDependents`) and the filter `dependsOn` of `List` (`PackageViewDependentVersions`) |
 | [internal/api/v1/dependents_api.go](../../internal/api/v1/dependents_api.go) | `GET /api/v1/packages/{packageId}/dependents`, and the reading of `dependsOn` for the list |

@@ -1,5 +1,5 @@
 -- Who depends on a package (api-and-ui.md R-API-086): the writes of the table package_dependencies (migration 00139), which a format's
--- extractor fills where the version's facts are written (internal/packages/dependents), and the selection of the task remote-describe's
+-- extractor fills where the version's facts are written (internal/packages/dependents), and the selection of the task describe's
 -- entry that fills it for what was stored before. The reads of the package view are in queries/package_view.sql
 -- (PackageViewDependents, PackageViewDependentVersions, PackageViewProvided).
 
@@ -34,7 +34,7 @@ SELECT version_id::bigint AS version_id FROM items WHERE id = sqlc.arg(item_id):
 
 -- name: PackageDependenciesUnread :many
 -- The live versions of the formats after the cursor (by version id) whose dependencies no extractor of version reader or later has read:
--- what the task remote-describe's entry reads, at most row_limit of them, oldest id first.
+-- what the task describe's entry reads, at most row_limit of them, oldest id first.
 SELECT pv.id AS version_id, r.format
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id

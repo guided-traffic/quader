@@ -43,7 +43,7 @@ type Metadata struct {
 	Deprecation *Deprecation `json:"deprecation,omitempty"`
 	// Contents is not of the .nuspec either: what the file list of the package says (R-NUGET-038, R-NUGET-039), read from the names
 	// of its central directory at ingestion and at a remote's fill. Absent for a version stored before the reader existed, which the
-	// task remote-describe queues for nuget-contents.
+	// task describe queues for nuget-contents.
 	Contents *Contents `json:"contents,omitempty"`
 }
 

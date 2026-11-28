@@ -114,7 +114,7 @@ Cake's). To add a form: a template in `setup.go`, its line in `TestR_NUGET_037_T
 **What the file list says** (R-NUGET-038, R-NUGET-039, Q-NUGET-158, Q-NUGET-159) is `nupkg.ContentsOf` over the entries `nupkg.Open` checked: the
 frameworks of the folders, the build logic MSBuild imports, the analyzers and the PowerShell scripts, at most 20 names a list. `metadataJSON` stores it as
 the member `contents` at a push and a remote's fill; the view sends `frameworks`, `dependencyFrameworks`, `buildFiles`, `analyzers` and `scripts`. A
-version stored before has no member: the task `remote-describe` queues `nuget-contents` for it (`ContentsPort` of
+version stored before has no member: the task `describe` queues `nuget-contents` for it (`ContentsPort` of
 [formatdata/nuget/contents.go](../../internal/formatdata/nuget/contents.go) over [nuget_contents.sql](../../internal/meta/postgres/queries/nuget_contents.sql)),
 whose `ReadContents` opens the stored package with ranged reads and writes the member once.
 

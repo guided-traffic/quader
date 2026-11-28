@@ -234,7 +234,7 @@ type DebUnreadPackagesRow struct {
 }
 
 // The packages of Debian repositories after the cursor (by package id) that hold a live package file the current reader has not read
-// (R-DEB-039): what the task remote-describe queues the job deb-contents for, at most row_limit of them. A local repository's package
+// (R-DEB-039): what the task describe queues the job deb-contents for, at most row_limit of them. A local repository's package
 // and a remote's are both packages rows; a virtual repository stores none.
 func (q *Queries) DebUnreadPackages(ctx context.Context, arg DebUnreadPackagesParams) ([]DebUnreadPackagesRow, error) {
 	rows, err := q.db.Query(ctx, debUnreadPackages, arg.After, arg.Reader, arg.RowLimit)

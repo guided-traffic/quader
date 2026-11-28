@@ -2716,7 +2716,7 @@ reads the format's own stored row where that row is written, in the same transac
 | generic files, ClamAV definitions | none | — | — | — |
 
 What was stored before, what a restore left without rows (the table is derived and not exported, R-BAK-004) and what an older extractor read
-are read by an entry of the task `remote-describe` from the same stored rows, without reading an archive: a worker that starts queues it
+are read by an entry of the task `describe` from the same stored rows, without reading an archive: a worker that starts queues it
 while a version is left, a batch of 100 versions per transaction, the cursor saved after each. Until it has run, a version stored before
 has no dependents and is in no list filtered by `dependsOn`; its own Dependencies block is unchanged (it reads the version's metadata).
 
@@ -30276,7 +30276,7 @@ metadata, Debian's control paragraph, an Ansible collection's map), in four shap
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One table `package_dependencies (version_id, repo_id, name, kind, range, provides)`, written by a Go extractor per format in the transaction that writes the format's row, and by an entry of the task `remote-describe` for what was stored before (chosen) | A lookup by name; one extractor and one unit case per format | The read is one index walk; the name is matched by the format's rule once, at write time; a format adds a function | Every writer of a format's row calls it (seven places in four formats) |
+| (a) One table `package_dependencies (version_id, repo_id, name, kind, range, provides)`, written by a Go extractor per format in the transaction that writes the format's row, and by an entry of the task `describe` for what was stored before (chosen) | A lookup by name; one extractor and one unit case per format | The read is one index walk; the name is matched by the format's rule once, at write time; a format adds a function | Every writer of a format's row calls it (seven places in four formats) |
 | (b) The view adapters' metadata read at the read | No table | Nothing to write | Every version of a format read and parsed at every read; no index, no privacy by repository |
 | (c) A trigger per format table that extracts in SQL | One mechanism in the database | No writer forgets it | Debian's relation grammar and NuGet's ID rule in PL/pgSQL; no unit case per format |
 
@@ -34074,7 +34074,7 @@ with several majors.
 
 ### H-2224 · The worker's start asks every version of the formats whether it was read
 
-Stage: R-API-086, the task `remote-describe`'s entry. When every version was read, the check at a worker's start walks the versions of npm,
+Stage: R-API-086, the task `describe`'s entry. When every version was read, the check at a worker's start walks the versions of npm,
 NuGet, Debian and Ansible Galaxy by their ids to find none left: one index probe each, about 50 ms for 50,000 versions, a second for a
 million. Live at every start of a worker; what makes it real is an installation with millions of versions.
 

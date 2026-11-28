@@ -19,7 +19,7 @@ import (
 // package in a repository that the current reader has not read, the stored file's data archive as a stream (debfile.ReadContents, with
 // its bounds) and writes the row of deb_contents: the newest part of the changelog, the copyright file and its licences, the file list,
 // or why the reader refused the archive. The upload of a local file queues it in the upload's transaction, and the description of a file
-// a remote cached queues it when it wrote the file's row; the task remote-describe queues it for every file stored before. It holds no
+// a remote cached queues it when it wrote the file's row; the task describe queues it for every file stored before. It holds no
 // transaction while it reads a blob, and a refusal is a row, never a failed upload or fill.
 
 // ContentsJobKind is the job that reads the data archives of one package of a repository (queue default, coalesce, key
@@ -28,7 +28,7 @@ import (
 const ContentsJobKind = "deb-contents"
 
 // ContentsReader is the version of the reader that writes deb_contents.reader. A change of what the reader keeps raises it, and the task
-// remote-describe reads every file again whose row an older reader wrote.
+// describe reads every file again whose row an older reader wrote.
 const ContentsReader = 1
 
 const (
@@ -194,7 +194,7 @@ func (s viewStore) ContentsFiles(ctx context.Context, itemID int64, needle strin
 	return out, err
 }
 
-// ContentsPort is the Debian part of the task remote-describe for the data archives (R-DEB-039): the packages of local and remote
+// ContentsPort is the Debian part of the task describe for the data archives (R-DEB-039): the packages of local and remote
 // repositories that hold a live package file the current reader has not read, which it queues deb-contents for.
 type ContentsPort struct{ S *Store }
 

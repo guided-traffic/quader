@@ -1198,7 +1198,7 @@ type DebUndescribedPackagesRow struct {
 }
 
 // The packages of Debian remote repositories after the cursor (by package id) that hold a live package file of a live version without a
-// row of deb_binaries (R-DEB-037): what the task remote-describe queues the job deb-remote-describe for, at most row_limit of them.
+// row of deb_binaries (R-DEB-037): what the task describe queues the job deb-remote-describe for, at most row_limit of them.
 func (q *Queries) DebUndescribedPackages(ctx context.Context, arg DebUndescribedPackagesParams) ([]DebUndescribedPackagesRow, error) {
 	rows, err := q.db.Query(ctx, debUndescribedPackages, arg.After, arg.RowLimit)
 	if err != nil {

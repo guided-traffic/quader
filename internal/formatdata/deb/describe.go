@@ -184,7 +184,7 @@ func cachedParagraph(f q.DebDescribeFilesRow, p *debfile.Package, readErr error)
 }
 
 // QueueUndescribed queues deb-remote-describe for at most limit packages of Debian remote repositories after the cursor that hold a
-// live file without its row, at the priority given, in one transaction (the task remote-describe, R-DEB-037). It returns the cursor of
+// live file without its row, at the priority given, in one transaction (the task describe, R-DEB-037). It returns the cursor of
 // the last package read, how many it queued, and done when it read fewer than limit.
 func (s *Store) QueueUndescribed(ctx context.Context, after int64, limit, priority int) (next int64, queued int, done bool, err error) {
 	next = after
@@ -219,7 +219,7 @@ func (s *Store) QueueUndescribed(ctx context.Context, after int64, limit, priori
 	return next, queued, done, err
 }
 
-// HasUndescribed reports whether a Debian remote repository holds a live file without its row (the start of the task remote-describe).
+// HasUndescribed reports whether a Debian remote repository holds a live file without its row (the start of the task describe).
 func (s *Store) HasUndescribed(ctx context.Context) (bool, error) {
 	var left bool
 	err := s.remoteStore.read(ctx, nil, func(qs *q.Queries) error {

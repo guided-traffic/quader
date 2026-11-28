@@ -119,7 +119,7 @@ func TestR_OCI_040_AnImagesFactsStandOnItsPageForWhoMayReadItsConfig(t *testing.
 }
 
 // TestR_OCI_040_AnImageStoredBeforeItsFactsIsDescribedFromWhatTheRepositoryHolds: a manifest row stored before its blobs and its
-// configuration were kept (migration 00133) shows neither; the task remote-describe, which a worker queues when it starts, queues the job
+// configuration were kept (migration 00133) shows neither; the task describe, which a worker queues when it starts, queues the job
 // oci-describe for it, which reads the stored manifest and then the stored configuration and completes the row without a client's
 // request (R-OCI-040, Q-OCI-271); a run over the described store queues nothing. One web replica and one worker, one push of a few
 // bytes; about 3 s.
@@ -169,14 +169,14 @@ func TestR_OCI_040_AnImageStoredBeforeItsFactsIsDescribedFromWhatTheRepositoryHo
 
 	// A run over the described store finds nothing left.
 	testenv.WaitFor(t, "the task to be idle", 60*time.Second, func() bool {
-		return p.st.Number(`SELECT count(*) FROM job WHERE kind = 'remote-describe' AND state IN ('queued', 'running')`) == 0
+		return p.st.Number(`SELECT count(*) FROM job WHERE kind = 'describe' AND state IN ('queued', 'running')`) == 0
 	})
 	before := p.st.Number(`SELECT count(*) FROM job WHERE kind = 'oci-describe'`)
-	if a := p.st.Do(p.reps[0], http.MethodPost, "/api/v1/system/tasks/remote-describe/run", p.admin, nil); a.Status != http.StatusAccepted {
-		t.Fatalf("the run of remote-describe: %d %s", a.Status, a.Body)
+	if a := p.st.Do(p.reps[0], http.MethodPost, "/api/v1/system/tasks/describe/run", p.admin, nil); a.Status != http.StatusAccepted {
+		t.Fatalf("the run of describe: %d %s", a.Status, a.Body)
 	}
-	testenv.WaitFor(t, "the run of remote-describe", 60*time.Second, func() bool {
-		return p.st.Number(`SELECT count(*) FROM job WHERE kind = 'remote-describe' AND state IN ('queued', 'running')`) == 0
+	testenv.WaitFor(t, "the run of describe", 60*time.Second, func() bool {
+		return p.st.Number(`SELECT count(*) FROM job WHERE kind = 'describe' AND state IN ('queued', 'running')`) == 0
 	})
 	if after := p.st.Number(`SELECT count(*) FROM job WHERE kind = 'oci-describe'`); after != before {
 		t.Errorf("a run over the described store queued %d jobs", after-before)

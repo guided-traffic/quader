@@ -52,7 +52,7 @@ func relationRows(value, kind string, provides bool) []dependents.Dependency {
 }
 
 // DependencySource reads the dependencies of Debian versions from the stored control paragraphs of their files, for the task
-// remote-describe (R-API-086).
+// describe (R-API-086).
 func DependencySource(ctx context.Context, qs *q.Queries, versionIDs []int64) (map[int64][]dependents.Dependency, error) {
 	rs, err := qs.PackageDependenciesDebControls(ctx, versionIDs)
 	if err != nil {
@@ -70,7 +70,7 @@ func DependencySource(ctx context.Context, qs *q.Queries, versionIDs []int64) (m
 }
 
 // putDependencies writes the rows of the version a package file belongs to, from the control paragraphs of every file of that version,
-// in the transaction of qs that wrote the file's row (R-API-086). A file no version links yet writes nothing: the task remote-describe
+// in the transaction of qs that wrote the file's row (R-API-086). A file no version links yet writes nothing: the task describe
 // reads its version once it is linked.
 func putDependencies(ctx context.Context, qs *q.Queries, itemID int64) error {
 	versionID, found, err := dependents.VersionOfItem(ctx, qs, itemID)

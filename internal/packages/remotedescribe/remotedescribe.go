@@ -1,4 +1,4 @@
-// Package remotedescribe is the task remote-describe (npm R-NPM-050, Debian R-DEB-037): it queues the job that describes a package a
+// Package remotedescribe is the task describe (npm R-NPM-050, Debian R-DEB-037): it queues the job that describes a package a
 // remote repository cached (npm-remote-describe, deb-remote-describe) for every package that holds a cached version or file without its
 // row, so that what a remote cached before those jobs existed, and a version whose job failed, is described without waiting for a
 // change at the upstream. It reads and requests nothing of an upstream: the jobs read the stored documents, tarballs and package files.
@@ -14,7 +14,7 @@
 // it queues no job and reports none queued, so the run's bounds are its batches.
 //
 // A worker that starts queues a run when such a package exists (the start-up rule of R-HA-022's background data migrations); the
-// scheduler runs it once a day, and an operator runs it with POST /api/v1/system/tasks/remote-describe/run (R-OPS-019). A run walks the
+// scheduler runs it once a day, and an operator runs it with POST /api/v1/system/tasks/describe/run (R-OPS-019). A run walks the
 // packages in batches by id with a cursor it saves, queues the jobs below the priority of the jobs a fill queues, and stops while many
 // describe jobs wait or when it queued its cap: it then queues the run after it with the cursor, after a pause. A package whose row
 // exists is not selected, and the jobs coalesce per package, so a second run over a described store queues nothing.
@@ -33,9 +33,9 @@ import (
 )
 
 // TaskName is the task and its job kind (queue maintenance, coalesce: a run may queue the run after it while it runs).
-const TaskName = "remote-describe"
+const TaskName = "describe"
 
-// Schedule is the task's cron expression: once a day; maintenance.tasks.remote-describe overrides it (R-STOR-025).
+// Schedule is the task's cron expression: once a day; maintenance.tasks.describe overrides it (R-STOR-025).
 const Schedule = "23 4 * * *"
 
 // The bounds of a run.

@@ -92,7 +92,7 @@ func (r ansibleArchives) ReadArchive(ctx context.Context, ref rows.ArchiveRef) (
 
 // startAnsibleReindex builds the handler of the job ansible-reindex on a replica that claims jobs (R-ANS-012). The kind is registered
 // earlier, with a handler that finds this one when a run starts. What an older generator made is queued for the reindex by the task
-// remote-describe (its Ansible Galaxy entry, wire_remote_describe.go, Q-ANS-99).
+// describe (its Ansible Galaxy entry, wire_remote_describe.go, Q-ANS-99).
 func (a *App) startAnsibleReindex(in infra, ports map[formats.ID]any) error {
 	st, ok := ports[ansibleformat.ID].(*ansibledata.Store)
 	if !ok {

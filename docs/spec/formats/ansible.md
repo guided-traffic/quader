@@ -1690,9 +1690,9 @@ none, whose `generator` is below `docgen.Version`, or whose changelog row (R-ANS
 repository the job reads the changelog of every cached archive whose row is missing or older, from the archive in the store and without asking the upstream;
 its other documentation is fetched by the job `ansible-docs-fill` (R-ANS-042). `RebuildRemoteDocs` of the port, which would re-derive a remote's rows from the
 stored `docs-blob/` documents, is not called by the job (read on 2026-11-26). The enqueue of a restore (R-BAK-008) covers it, and the task
-`remote-describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019) has an Ansible Galaxy entry that queues the
+`describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019) has an Ansible Galaxy entry that queues the
 job for every local and remote repository that holds a version whose changelog row is missing or older, or whose generated rows are older, than
-`docgen.Version` ([Q-ANS-99](#q-ans-99--the-task-remote-describe-queues-the-reindex-of-what-an-older-generator-made)): a worker that starts queues
+`docgen.Version` ([Q-ANS-99](#q-ans-99--the-task-describe-queues-the-reindex-of-what-an-older-generator-made)): a worker that starts queues
 that task while such a repository exists, so an upgrade that raises the generator rebuilds what was published or cached before it without an
 operator's act, under the task's bounds. A step never changes stored bytes of an archive, writes rows in one
 transaction per version, and leaves a version whose archive is unreadable with its old rows and a warning in the job log.
@@ -2018,7 +2018,7 @@ the tree's group Documentation ([Q-ANS-98](#q-ans-98--the-changelog-is-read-from
   looks for a changelog (`_check_collection_changelog` of galaxy-importer, read on 2026-11-26); the names are matched without regard to
   case, and of two of one kind the root's is read ([Q-ANS-144](#q-ans-144--a-changelog-in-docs-is-a-changelog-and-the-generator-version-is-4)).
   An archive with none of them is warned of at its publish (R-ANS-062). The places of `docs/` came with `docgen.Version` 4: the versions an
-  older generator recorded are read again without an operator's act, by the reindex the task `remote-describe` queues (R-ANS-044).
+  older generator recorded are read again without an operator's act, by the reindex the task `describe` queues (R-ANS-044).
 - **Untrusted.** An entry of changelog.yaml is escaped character by character, its reStructuredText literals become code spans and its
   `http`/`https` links links; the Markdown reaches the browser only through the README renderer and its sanitizer, the text in an escaped
   `pre` element.
@@ -2040,7 +2040,7 @@ Acceptance criteria:
   `TestR_ANS_053_TheFillOfARemotesArchiveReadsItsChangelog` (unit, the format); `TestR_ANS_053_AChangelogInReStructuredTextIsTextInAPreElement`
   (unit, the operation).
 - `ansiblelocal` (integration): the tree's changelog, the file rendered with an entry's tag as text, and a changelog an older generator
-  recorded read again by the reindex that the task `remote-describe`, queued by a starting worker, queues. `ansibleremote` (integration): the changelog of a cached archive, the newest
+  recorded read again by the reindex that the task `describe`, queued by a starting worker, queues. `ansibleremote` (integration): the changelog of a cached archive, the newest
   version first, read again from the cached archive after its row was lost.
 - Measured once, 2026-11-26, not a test: of the 108 collections of the community package 8.7.0, 104 have a changelog (99 changelog.yaml,
   2 Markdown, 3 reStructuredText); none is cut, the largest changelog.yaml is 240 KB.
@@ -3897,18 +3897,18 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 **Choice:** (a). **Rationale:** it is the one form that serves both classes and all three sources through the operations that exist.
 **Revisit** if the owner wants the headings in German. **Applied in the spec:** R-ANS-033, R-ANS-044, R-ANS-053.
 
-### Q-ANS-99 · The task remote-describe queues the reindex of what an older generator made
+### Q-ANS-99 · The task describe queues the reindex of what an older generator made
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
 
 Context: `docgen.Version` 3 changes what a local version's documentation holds, and no cached archive has a changelog row before this
 change. Until now a raised generator took effect at the next reindex an operator started (R-REPO-016) or a restore queued. The task
-`remote-describe` (Q-NPM-92, R-OPS-019) is the one mechanism that queues describe work by itself: at a worker's start while work is left,
+`describe` (Q-NPM-92, R-OPS-019) is the one mechanism that queues describe work by itself: at a worker's start while work is left,
 daily, and at an operator's call, bounded.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) An entry of the task `remote-describe` (`ReindexPort`): a batch selects the local and remote Ansible Galaxy repositories after the cursor (by id) with a version whose changelog row is missing or older, or whose generated rows are older, than `docgen.Version`, and queues `ansible-reindex` for each, at the task's priority (chosen) | One mechanism with the task's bounds | The bounds, the cursor, the daily run and the operator's run are the task's; a second start finds nothing | The unit is a repository, not a version: one job may read many archives |
+| (a) An entry of the task `describe` (`ReindexPort`): a batch selects the local and remote Ansible Galaxy repositories after the cursor (by id) with a version whose changelog row is missing or older, or whose generated rows are older, than `docgen.Version`, and queues `ansible-reindex` for each, at the task's priority (chosen) | One mechanism with the task's bounds | The bounds, the cursor, the daily run and the operator's run are the task's; a second start finds nothing | The unit is a repository, not a version: one job may read many archives |
 | (b) A start-up rule of its own that queues the reindex of every such repository at once | — | Nothing to share | A second mechanism beside the task; no bound on how many jobs one start queues |
 | (c) Leave it to the operator's reindex | — | Nothing to build | A local collection keeps its old documentation, and a remote shows no changelog, until someone acts |
 
@@ -3976,13 +3976,13 @@ Status: **Decided by the development agent** on 2026-11-25 — selected from the
 Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
 
 Context: before R-ANS-056, a cached role archive got no package (R-ANS-020 recorded none), and nothing kept a lookup's facts. Quader has no
-installation that must keep working (pre-alpha). The task `remote-describe` describes npm and Debian versions cached earlier from what is
+installation that must keep working (pre-alpha). The task `describe` describes npm and Debian versions cached earlier from what is
 stored; a role's facts are the upstream's lookup, which a maintenance task would have to ask the upstream for.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) No pass: an archive filled again records its package, the next lookup of a role writes its facts, renames its package and queues its README (chosen) | What a client does fills it | No request to the upstream that no client caused | A role cached before stays off the list until its archive is filled again |
-| (b) A step of `remote-describe` that records the package of every cached role archive and asks the upstream for its lookup | Everything at once | Complete | A loop of requests to the Galaxy, and a migration path the owner's rule of no backward compatibility forbids |
+| (b) A step of `describe` that records the package of every cached role archive and asks the upstream for its lookup | Everything at once | Complete | A loop of requests to the Galaxy, and a migration path the owner's rule of no backward compatibility forbids |
 
 **Choice:** (a). **Applied in the spec:** R-ANS-056.
 
@@ -4213,9 +4213,9 @@ of R-ANS-062 would have named a collection whose changelog Galaxy finds.
 | (a) The finder reads docs/ too, the root's first; `docgen.Version` 4 (chosen) | One finder for the tree and the warning | The page shows the changelog the warning looked for; the reindex reads the changelogs of versions an older generator recorded as none | Every stored version is read again once after the upgrade |
 | (b) The warning looks in docs/, the finder does not | Two lists of places | No reindex | A collection is told it has a changelog that its page does not show |
 
-**Choice:** (a). The rebuild needs no act of an operator: a worker that starts after the upgrade queues the task `remote-describe`, which
+**Choice:** (a). The rebuild needs no act of an operator: a worker that starts after the upgrade queues the task `describe`, which
 queues the reindex of every local and remote repository whose versions an older generator made (R-ANS-044,
-[Q-ANS-99](#q-ans-99--the-task-remote-describe-queues-the-reindex-of-what-an-older-generator-made)), under that task's bounds. **Applied in the
+[Q-ANS-99](#q-ans-99--the-task-describe-queues-the-reindex-of-what-an-older-generator-made)), under that task's bounds. **Applied in the
 spec:** R-ANS-053, R-ANS-062.
 
 ### Q-ANS-145 · The screens' publish takes no signature; a gated repository's version is signed afterwards

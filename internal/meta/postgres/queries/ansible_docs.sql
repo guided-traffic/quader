@@ -127,7 +127,7 @@ SELECT v.item_id, v.name, v.version, i.path, i.blob_sha256 AS sha256, COALESCE(i
  LIMIT sqlc.arg(row_limit)::integer;
 
 -- name: AnsibleDocsStaleRepositories :many
--- The local and remote Ansible Galaxy repositories after the cursor that the task remote-describe queues the reindex for (R-ANS-044,
+-- The local and remote Ansible Galaxy repositories after the cursor that the task describe queues the reindex for (R-ANS-044,
 -- R-ANS-053, Q-ANS-99): those that hold a version whose changelog was not read by the given generator, or whose generated documentation is
 -- older than it. A version of a local repository without any documentation has no row of ansible_version_docs and is not stale for that
 -- alone, so a store whose archives hold none does not queue a reindex at every start.

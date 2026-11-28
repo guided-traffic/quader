@@ -90,7 +90,7 @@ type NuGetUnreadContentsParams struct {
 
 // The reading of a stored package's file list (formats/nuget.md R-NUGET-038, R-NUGET-039): the frameworks of its folders and the files
 // that run code when a project uses it, kept as the member contents of nuget_version.metadata. The ingestion and a remote's fill write
-// it; the job nuget-contents writes it for a version stored before, which the task remote-describe selects.
+// it; the job nuget-contents writes it for a version stored before, which the task describe selects.
 // Live versions after the cursor whose file list was never read, in id order, at most row_limit.
 func (q *Queries) NuGetUnreadContents(ctx context.Context, arg NuGetUnreadContentsParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, nuGetUnreadContents, arg.After, arg.RowLimit)

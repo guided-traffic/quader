@@ -836,7 +836,7 @@ type OCIUndescribedManifestsRow struct {
 }
 
 // The manifests after the cursor (by the id of the manifest's item) that the job oci-describe has to describe, at most row_limit of them
-// (the task remote-describe, R-OCI-040, Q-OCI-271), in local and remote repositories alike: an image manifest stored before its blobs
+// (the task describe, R-OCI-040, Q-OCI-271), in local and remote repositories alike: an image manifest stored before its blobs
 // were kept, and a manifest whose configuration is stored and not read. Each half is answered from a partial index of its own; a
 // configuration the repository does not hold is no candidate, since nothing could read it without a request to an upstream.
 func (q *Queries) OCIUndescribedManifests(ctx context.Context, arg OCIUndescribedManifestsParams) ([]OCIUndescribedManifestsRow, error) {

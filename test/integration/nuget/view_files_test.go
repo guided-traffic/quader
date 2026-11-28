@@ -120,7 +120,7 @@ func TestR_NUGET_038_TheFactsAndTheEmbeddedFilesOnAReplicaOfTheRoleAPI(t *testin
 }
 
 // TestR_NUGET_039_AVersionStoredBeforeTheReaderIsReadByItsJob: a version whose metadata has no file list is selected by the task
-// remote-describe's NuGet entry, its job reads the names of the stored package's central directory and writes the list once, and the
+// describe's NuGet entry, its job reads the names of the stored package's central directory and writes the list once, and the
 // store then holds nothing left to read. Cost: one push and a ranged read of a package of a few hundred bytes, well under a second.
 func TestR_NUGET_039_AVersionStoredBeforeTheReaderIsReadByItsJob(t *testing.T) {
 	e := newWriteEnv(t)

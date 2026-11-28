@@ -369,7 +369,7 @@ before the module allocates it) or `untrusted.NewZstdReaderWindow`, and a walk o
 the file list; the bounds are the constants of that file (a test lowers them through `bounds`). A `*debfile.Refusal` is a row with its reason; an error of
 the blob store is returned and the job tries again. The job is `deb-contents` (`ContentsHandler` and `ReadContents` in
 [contents.go](../../internal/formatdata/deb/contents.go), queue `default`): `RecordUpload` queues it for a new local file and `DescribeCached` after it
-wrote a cached file's rows. The task `remote-describe` has a third entry, `ContentsPort`, that queues it for every package with a live file whose row an
+wrote a cached file's rows. The task `describe` has a third entry, `ContentsPort`, that queues it for every package with a live file whose row an
 older reader wrote or that has none (`DebUnreadPackages`). Raise `ContentsReader` when the reader keeps something new: every file is read again. The
 operation is `GetPackageVersionContents` ([deb_contents.go](../../internal/api/v1/deb_contents.go)) over `VersionContents` and `ContentsFiles` of the view
 group; it chooses the repository as the documentation operations do (`docsCandidates`). The relations and the long description are parsed by
@@ -384,7 +384,7 @@ reads of the stored blob (`Options.Blobs`, the composition root's `blobRanges`),
 `deb_coordinates` row is written: `Describe` in [view_store.go](../../internal/formatdata/deb/view_store.go) reads a cached file's coordinates from the parsed
 entries that list its path (`DebViewRemoteCoordinates`). `removeCached` deletes the rows of the removed files (`RemoteStore.ForgetCached`). The handler is
 built by `startRemoteDescribe` ([wire_remote_describe.go](../../internal/app/wire_remote_describe.go)) on a replica that claims jobs. A file
-the reader refuses gets the paragraph of its parsed index row (`cachedParagraph`). The task `remote-describe`
+the reader refuses gets the paragraph of its parsed index row (`cachedParagraph`). The task `describe`
 ([internal/packages/remotedescribe](../../internal/packages/remotedescribe/remotedescribe.go)) queues the job for the packages with a file
 without its row (`QueueUndescribed`, `DebUndescribedPackages`), as for npm ([npm.md](npm.md)).
 

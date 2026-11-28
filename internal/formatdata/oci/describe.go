@@ -27,7 +27,7 @@ import (
 //     download and a download ahead store the config without a client's fetch.
 //
 // The commit of a config blob queues it for the manifests that wait for it (QueueConfigRead), the commit of a manifest whose config is
-// stored already queues it (PutManifest), and the task remote-describe queues it for every manifest left (QueueUndescribed). The job
+// stored already queues it (PutManifest), and the task describe queues it for every manifest left (QueueUndescribed). The job
 // holds no transaction while it reads a blob, and logs nothing of a configuration.
 
 // DescribeJobKind is the job that describes one stored manifest (queue index, coalesce, key "oci-describe:<repository id>:<name>:<hex>",
@@ -231,7 +231,7 @@ func describeErr(err error) error {
 }
 
 // QueueUndescribed queues oci-describe for at most limit stored manifests after the cursor (the id of the manifest's item) that are left
-// to describe, at the priority given, in one transaction (the task remote-describe). It returns the cursor of the last manifest read, how
+// to describe, at the priority given, in one transaction (the task describe). It returns the cursor of the last manifest read, how
 // many it queued, and done when it read fewer than limit.
 func (s *Store) QueueUndescribed(ctx context.Context, after int64, limit, priority int) (next int64, queued int, done bool, err error) {
 	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
@@ -263,7 +263,7 @@ func (s *Store) QueueUndescribed(ctx context.Context, after int64, limit, priori
 	return next, queued, done, err
 }
 
-// HasUndescribed reports whether a stored manifest is left to describe (the start of the task remote-describe).
+// HasUndescribed reports whether a stored manifest is left to describe (the start of the task describe).
 func (s *Store) HasUndescribed(ctx context.Context) (bool, error) {
 	var left bool
 	err := s.read(ctx, nil, func(qs *q.Queries) error {

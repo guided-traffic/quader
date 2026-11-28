@@ -18,7 +18,7 @@ import (
 // The reading of a stored package's file list for a version stored before the ingestion read it (formats/nuget.md R-NUGET-038,
 // R-NUGET-039): the job nuget-contents opens the stored .nupkg with ranged reads of its end record and its central directory
 // (nupkg.Open, the reader of the ingestion, with its bounds), and writes what the names say (nupkg.ContentsOf) as the member contents of
-// the version's metadata. No entry is inflated and nothing is unpacked. The task remote-describe queues it for every live version whose
+// the version's metadata. No entry is inflated and nothing is unpacked. The task describe queues it for every live version whose
 // metadata has no member contents; the ingestion and a remote's fill write the member themselves, so a store described once queues
 // nothing. The statements are in internal/meta/postgres/queries/nuget_contents.sql.
 
@@ -100,7 +100,7 @@ func (s *Store) ReadContents(ctx context.Context, versionID int64) error {
 	})
 }
 
-// ContentsPort is the NuGet part of the task remote-describe (R-NUGET-039): the live versions of every NuGet repository, local or
+// ContentsPort is the NuGet part of the task describe (R-NUGET-039): the live versions of every NuGet repository, local or
 // remote, whose file list was never read.
 type ContentsPort struct{ S *Store }
 

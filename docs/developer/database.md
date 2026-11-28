@@ -925,7 +925,7 @@ an Ansible collection version read from its archive ([formats/ansible.md](../spe
 version whose archive was read for it, local or cached by a remote, with the `generator` that read it (`docgen.Version`), the `format`
 (`markdown`, `text`, or `none` for an archive without one), the member it came from, the body (at most 512 KiB) and `truncated`. The row
 hangs off `ansible_collection_versions` and goes with it. The table is export class `transient` (R-BAK-004): the reindex reads it again,
-and the task `remote-describe` queues that reindex for every repository with a row that is missing or older (`AnsibleDocsStaleRepositories`,
+and the task `describe` queues that reindex for every repository with a row that is missing or older (`AnsibleDocsStaleRepositories`,
 by the id after its cursor, Q-ANS-99). Expand phase only. The statements are `AnsibleChangelog*` and `AnsibleDocsStaleRepositories` in
 [ansible_docs.sql](../../internal/meta/postgres/queries/ansible_docs.sql); `AnsibleDocsStaleVersions` also selects a version whose
 changelog row is missing or older.
@@ -961,7 +961,7 @@ with their version, so they are in neither list of the purge's convention test a
 `repo_id` repeats the version's repository for the index `package_dependencies_by_name (repo_id, name) INCLUDE (version_id, provides)`,
 which the read walks for the repositories the caller may read alone (Q-API-458). Both tables are derived and registered `transient`
 ([tables_dependencies.go](../../internal/meta/postgres/tables_dependencies.go)): a backup does not export them, and the task
-`remote-describe` reads the formats' stored rows again after a restore. Expand phase only.
+`describe` reads the formats' stored rows again after a restore. Expand phase only.
 
 ## The search of Ansible Galaxy collections (00138)
 
@@ -1020,7 +1020,7 @@ and its rows were files: the step removes them first, so that every row the colu
 at most 256 KiB), `config_digest` (the digest of an image's configuration) and `config_facts` (what the format's bounded reader read of
 it, jsonb, at most 256 KiB; NULL while unread), and two partial indexes: `oci_manifests_config_unread` of the rows whose
 configuration is still to be read, which the commit of a blob asks, and `oci_manifests_blobs_unread` of the image manifests stored before
-their blobs were kept. The task `remote-describe` walks both, and the job `oci-describe` fills the rows from the repository's own items
+their blobs were kept. The task `describe` walks both, and the job `oci-describe` fills the rows from the repository's own items
 ([describe.go](../../internal/formatdata/oci/describe.go)), so the second is empty after one walk. The rows are derived from the manifest's
 and the config's bytes; the table keeps its export class `data` ([tables.go](../../internal/formatdata/oci/tables.go)). Expand phase only.
 The statements are `OCIPutManifest`, `OCIConfigWaiting`, `OCIDescribeTarget`, `OCIPutBlobs`, `OCIPutConfigFacts`,
@@ -1034,7 +1034,7 @@ sentence), the changelog's newest 64 KiB and its file name, the copyright's firs
 target of a linked documentation directory, the file list as a JSON array of `{p, s, k, t}` (at most 10,000 entries) and the count of every
 entry, the reader's version and the time. The key is `item_id`, a foreign key to `deb_binaries` with `ON DELETE CASCADE`, so the row goes
 with the file's row in every removal the format already handles. The table is export class `transient` (derived from the stored files); after
-a restore the task `remote-describe` reads the files again. Expand phase only: a file stored before has no row and is read by that task.
+a restore the task `describe` reads the files again. Expand phase only: a file stored before has no row and is read by that task.
 
 ## A range of versions in a package's allow (00131)
 

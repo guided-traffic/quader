@@ -201,7 +201,7 @@ SELECT EXISTS (
 
 -- name: NPMUndescribedPackages :many
 -- The packages of npm remote repositories after the cursor (by package id) that hold a live version with a live cached tarball and no
--- row of npm_versions (R-NPM-050): what the task remote-describe queues the job npm-remote-describe for, at most row_limit of them. A
+-- row of npm_versions (R-NPM-050): what the task describe queues the job npm-remote-describe for, at most row_limit of them. A
 -- version without a live tarball is no candidate: nothing could describe it.
 SELECT p.id, p.repo_id, p.name
   FROM packages p

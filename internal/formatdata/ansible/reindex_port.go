@@ -10,7 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// ReindexPort is the Ansible Galaxy entry of the task remote-describe (Q-ANS-99, remotedescribe.Port): it queues the job ansible-reindex
+// ReindexPort is the Ansible Galaxy entry of the task describe (Q-ANS-99, remotedescribe.Port): it queues the job ansible-reindex
 // for every local and remote repository that holds a version whose changelog was not read by docgen.Version, or whose generated
 // documentation an older generator made (R-ANS-044, R-ANS-053). A worker that starts queues the task while such a repository exists, so an
 // upgrade that raises the generator rebuilds what was published or cached before it without an operator's act, under the task's bounds:

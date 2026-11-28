@@ -258,7 +258,7 @@ DELETE FROM deb_binaries WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id =
 
 -- name: DebUndescribedPackages :many
 -- The packages of Debian remote repositories after the cursor (by package id) that hold a live package file of a live version without a
--- row of deb_binaries (R-DEB-037): what the task remote-describe queues the job deb-remote-describe for, at most row_limit of them.
+-- row of deb_binaries (R-DEB-037): what the task describe queues the job deb-remote-describe for, at most row_limit of them.
 SELECT p.id, p.repo_id, p.name
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'deb'

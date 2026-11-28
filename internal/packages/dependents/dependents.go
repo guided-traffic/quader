@@ -1,7 +1,7 @@
 // Package dependents keeps who depends on a package (api-and-ui.md R-API-086, Q-API-455): one row of the table package_dependencies
 // (migration 00139) per name a stored version depends on, in the kind its format names it, with the range it asks for, and the names a
 // version provides (Debian's Provides). A format's extractor reads them from the format's own stored rows where those are written (a
-// local publish's commit, a remote's fill or describe) and hands them to [Put]; the task remote-describe's entry [Fill] reads what was
+// local publish's commit, a remote's fill or describe) and hands them to [Put]; the task describe's entry [Fill] reads what was
 // stored before, from the same rows, without reading an archive. The reads are the package view's (internal/packages/view).
 package dependents
 
@@ -17,7 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// Reader is the version of the extractors: a version whose dependencies an older one read is read again by the task remote-describe.
+// Reader is the version of the extractors: a version whose dependencies an older one read is read again by the task describe.
 // Raise it when an extractor reads more or other names.
 const Reader = 1
 
@@ -111,7 +111,7 @@ func Put(ctx context.Context, qs *q.Queries, versionID int64, deps []Dependency)
 	return qs.PackageDependenciesPut(ctx, p)
 }
 
-// VersionOfItem returns the version a file belongs to; found is false for a file no version links (yet): the task remote-describe reads
+// VersionOfItem returns the version a file belongs to; found is false for a file no version links (yet): the task describe reads
 // its version once it is linked.
 func VersionOfItem(ctx context.Context, qs *q.Queries, itemID int64) (versionID int64, found bool, err error) {
 	ids, err := qs.PackageDependenciesVersionOfItem(ctx, itemID)
