@@ -505,6 +505,21 @@ func TestR_AUTHZ_029_DecisionAudit(t *testing.T) {
 		if len(evs) != 1 || evs[0].Outcome != audit.Denied || d["required_action"] != "policies:write" {
 			t.Fatalf("%+v %v", evs, d)
 		}
+		if _, ok := d["project"]; ok {
+			t.Fatalf("an operation that names no project carries one: %v", d)
+		}
+	})
+	t.Run("R-AUTHZ-029 a refused operation that names a project carries it, and its subject stays the permission", func(t *testing.T) {
+		e, rec := engine(nil)
+		_ = e.Require(WithRequestProject(t.Context(), "web"), bobSub, "policies:write")
+		evs := rec.list()
+		var d map[string]any
+		if len(evs) == 1 {
+			_ = json.Unmarshal(evs[0].Details, &d)
+		}
+		if len(evs) != 1 || d["project"] != "web" || evs[0].Subject.Name != "policies:write" {
+			t.Fatalf("%+v %v", evs, d)
+		}
 	})
 	t.Run("R-AUTHZ-029 a stale refusal carries deny.stale", func(t *testing.T) {
 		rec := &recorder{}

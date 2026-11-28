@@ -512,8 +512,9 @@ the files seam share. `ownershipHook` is the last entry of the hook list in `wir
 | `authz.ownership.removed`, `.released` | transactional, journaled | `RemoveOwner`; the journal entry names domain, format, package and the owner's principal ID (R-AUTHZ-031) |
 
 **The engine does not deduplicate** (Q-AUTHZ-24). It records every refusal with `Repository`, `Path` (the path, else the package
-name), `details.required_action` (the actions joined by a comma, or the capability of a management operation) and the actor's
-token ID, and the audit writer collapses them by the key of R-OPS-015: the first occurrence at once with `details.count` 1, one
+name), `details.required_action` (the actions joined by a comma, or the capability of a management operation), `details.project` for a
+management operation that names a project (`authz.WithRequestProject`, set by the shared step, `mayValidate` and the 404 of a
+hidden token, `recordHidden`) and the actor's token ID, and the audit writer collapses them by the key of R-OPS-015: the first occurrence at once with `details.count` 1, one
 summary per window with the exact number of repeats and `repeat_of`. The client address of an anonymous refusal and the trace ID of
 every event come from the request context through `v1.WithRequestSource` (Q-OPS-49). Do not add a second stage: a producer-side
 summary arrives inside the writer's window and is counted as one repeat.

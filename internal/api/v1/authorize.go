@@ -389,7 +389,8 @@ func (s *Server) decide(r *http.Request, q Requirement) error {
 		if q.ProjectRole != "" && s.projectRoleAdmits(r, q) {
 			return nil
 		}
-		err := s.o.Access.Require(ctx, q.Permission)
+		// The project the operation names goes into the event of a refusal (R-AUTHZ-029).
+		err := s.o.Access.Require(authz.WithRequestProject(ctx, valueOf(r, q.Project)), q.Permission)
 		if err != nil && q.ProjectRole != "" && q.Project != "" && errs.KindOf(err) == errs.Forbidden {
 			return s.hideProject(r, valueOf(r, q.Project), err)
 		}

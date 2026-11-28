@@ -237,8 +237,6 @@ The gaps of these mechanisms recorded on the spec pages are linked here; the one
   the identity provider's group holds the group's role, Owner included.
 - [H-398](../spec/authorization.md#h-398--a-failed-project-delete-can-leave-the-project-without-some-of-its-policies): a project
   delete that fails after the policy deletions leaves the project with fewer policies.
-- [H-406](../spec/authorization.md#h-406--the-audit-event-of-a-refused-project-administrator-does-not-name-the-project): the audit
-  event of a refused declaration does not name the project.
 
 ### H-403 · What a project administrator still reaches of an upstream an administrator configured
 

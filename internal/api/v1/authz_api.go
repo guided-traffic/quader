@@ -374,7 +374,11 @@ func (s *Server) mayValidate(r *http.Request, projectKey *string) error {
 	if s.o.Access == nil {
 		return errs.E(errs.Forbidden, errs.CodeForbidden, "The operation is not permitted.")
 	}
-	refusal := s.o.Access.Require(ctx, capPoliciesRead)
+	asked := ctx
+	if projectKey != nil {
+		asked = authz.WithRequestProject(ctx, *projectKey)
+	}
+	refusal := s.o.Access.Require(asked, capPoliciesRead)
 	if refusal == nil {
 		return nil
 	}

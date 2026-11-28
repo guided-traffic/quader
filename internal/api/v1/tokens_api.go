@@ -523,9 +523,25 @@ func (s *Server) loadVisible(ctx context.Context, p httpserver.Principal, id, ca
 		return token.Record{}, err
 	}
 	if !ok {
+		s.recordHidden(ctx, capability, rec)
 		return token.Record{}, principal.NotFound("The token")
 	}
 	return rec, nil
+}
+
+// recordHidden records the refusal behind the 404 of a hidden token as the shared step records one: authz.denied of the capability,
+// naming the project of the token's service account (R-AUTHZ-029). The answer stays the 404 that keeps IDs from being enumerated.
+func (s *Server) recordHidden(ctx context.Context, capability string, rec token.Record) {
+	if s.o.Access == nil {
+		return
+	}
+	project := ""
+	if rec.Owner.Kind == "service_account" {
+		if sa, err := s.o.Auth.Manager.ServiceAccountByRef(ctx, rec.Owner.Name); err == nil {
+			project = sa.Project
+		}
+	}
+	_ = s.o.Access.Require(authz.WithRequestProject(ctx, project), capability)
 }
 
 // GetToken implements GET /api/v1/tokens/{id} (R-AUTH-028).

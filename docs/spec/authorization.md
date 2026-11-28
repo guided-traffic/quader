@@ -3194,7 +3194,7 @@ Fields of `authz.decision`:
 | `actor` | Principal reference and display name; for CI tokens also the mappings and the project identity |
 | `credential` | Kind (`session`, `pat`, `sat`, `cit`, `none`) and token ID; never a token value |
 | `ci` | For CI tokens, the issuance ID of R-CI-020, which links to `project_id`, `pipeline_id`, `job_id`, `ref` and `ref_protected` |
-| `actions`, `project`, `repository`, `class`, `format`, `path`, `package` | The coordinate; `repository` is the qualified name `<projectKey>/<repoKey>` and `project` its project key |
+| `actions`, `project`, `repository`, `class`, `format`, `path`, `package` | The coordinate; `repository` is the qualified name `<projectKey>/<repoKey>` and `project` its project key; a refused management operation that names a project carries that project (Q-AUTHZ-201) |
 | `outcome`, `reason`, `status` | `allow` or `deny`, the reason code below, the HTTP status sent |
 | `sources` | What allowed it: policy IDs and names, `ci-inline` with ordinal, `role:<name>` for a system role, `role:<projectKey>:<role>` for a project role, `ownership` |
 | `sourceIp`, `userAgent` | As seen after trusted-proxy processing ([architecture.md](architecture.md)) |
@@ -5772,9 +5772,11 @@ Context: a project administrator passes the shared step through the project decl
 
 **Choice:** (a).
 
-**Rationale:** the refusal is a denied request like the other; its details are those of the capability. The project is in the request log. The development agent revisits it when an installation asks to filter the denials by project (H-406).
+**Rationale:** the refusal is a denied request like the other; its details are those of the capability. The project is in the request log. The development agent revisits it when an installation asks to filter the denials by project.
+Revisited on 2026-11-28: the details also carry `project`, the project the operation names, so denials can be filtered per project;
+the subject and the deduplication stay those of the capability, and the 404 of a hidden token records the same event.
 
-**Applied in the spec:** R-AUTHZ-029 (the denied events). Gap: [H-406](#h-406--the-audit-event-of-a-refused-project-administrator-does-not-name-the-project). Code: `internal/api/v1/project_scope.go` (`DelegatedScope.noteRefusal`, `refuseProject`), `authz_api.go`.
+**Applied in the spec:** R-AUTHZ-029 (the denied events). Code: `internal/api/v1/project_scope.go` (`DelegatedScope.noteRefusal`, `refuseProject`), `authz_api.go`.
 
 ### Q-AUTHZ-202 · A read of a project is never answered with 304
 
@@ -7747,13 +7749,3 @@ stale `If-Match`, a repository or service account that remains). A crash of the 
 milliseconds between the policy deletions and the closing transaction, leaves the project with fewer policies than it had; every
 deletion is audited and journaled as any policy deletion, and nothing grants. The delete answers 409 or 5xx and can be
 repeated; the policies are not restored.
-
-### H-406 · The audit event of a refused project administrator does not name the project
-
-A refusal by the narrowing of a project's role (a project the caller is no member of, a role too low for the operation, a repository of another
-project) is recorded as `authz.denied` of the operation's capability (Q-AUTHZ-201): the event carries the permission, the reason and
-the credential, not the project or the right asked for, so denials of probing across projects can be counted per caller but not
-filtered per project. Two handlers answer a foreign service account on their own before the shared refusal (`groups_api.go`,
-`tokens_api.go`: the account of no project or of one the caller does not see answers 404) and record nothing. Live for every
-delegated refusal of those kinds; what makes it real is a delegate that probes account names across projects.
-

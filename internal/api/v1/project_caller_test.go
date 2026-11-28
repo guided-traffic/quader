@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -142,6 +143,38 @@ func TestR_AUTHZ_026_TheDeclarationOfAProjectRole(t *testing.T) {
 			t.Errorf("anonymous: %d", got)
 		}
 	})
+}
+
+// projectSeen records the project each Require saw in its context, the one the refusal's event names.
+type projectSeen struct {
+	projectCaller
+	seen *[]string
+}
+
+func (c projectSeen) Require(ctx context.Context, permission string) error {
+	*c.seen = append(*c.seen, authz.RequestProjectFrom(ctx))
+	return c.projectCaller.Require(ctx, permission)
+}
+
+func TestR_AUTHZ_029_TheRefusalOfADelegateNamesTheProject(t *testing.T) {
+	var seen []string
+	c := projectSeen{projectCaller: projectCaller{members: map[string]authz.ProjectRole{"shop": authz.ProjectRoleOwner}, owns: map[string]bool{"shop": true}}, seen: &seen}
+	s := newSetup(t, func(o *Options) { o.Access = c }, authed)
+	if got := s.get("/api/v1/projects/web/principals?q=al").Code; got != 404 {
+		t.Fatalf("owner of another project: %d, want 404", got)
+	}
+	if len(seen) != 1 || seen[0] != "web" {
+		t.Fatalf("Require saw the projects %q, want [web]: the authz.denied event names the project the operation addresses", seen)
+	}
+}
+
+func TestR_AUTHZ_029_TheHiddenTokenRecordsTheRefusal(t *testing.T) {
+	var seen []string
+	s := New(Options{Access: projectSeen{seen: &seen}})
+	s.recordHidden(t.Context(), "tokens:read", token.Record{Owner: token.Owner{Kind: "user", ID: "u-1"}})
+	if len(seen) != 1 || seen[0] != "" {
+		t.Fatalf("Require saw %q: the 404 of a hidden token records the refusal of the capability once", seen)
+	}
 }
 
 func TestR_AUTHZ_026_TheProjectOperationsAnswer503WithoutAService(t *testing.T) {

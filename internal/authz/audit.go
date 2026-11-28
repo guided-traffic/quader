@@ -160,14 +160,38 @@ func (e *Engine) auditCapability(ctx context.Context, sub Subject, permission st
 	if sub.Anonymous && !e.o.Audit.RecordAnonymousDenials {
 		return
 	}
-	raw, _ := json.Marshal(map[string]any{
+	details := map[string]any{
 		"reason": d.Reason, "status": d.Status(), "permission": permission, "required_action": permission,
 		"credential": credentialKind(sub), "replica": e.o.Replica, "epoch": d.Epoch,
-	})
+	}
+	// The project the operation names, which a delegate's role would have had to admit (R-AUTHZ-029): denials of probing
+	// across projects can then be filtered per project. The subject, and so the deduplication, stays the permission.
+	if p := RequestProjectFrom(ctx); p != "" {
+		details["project"] = p
+	}
+	raw, _ := json.Marshal(details)
 	e.rec.Record(ctx, audit.Event{
 		Type: EventDenied, Actor: actorOf(sub), Outcome: audit.Denied, Reason: d.Reason,
 		Subject: audit.Subject{Kind: "permission", Name: permission}, Details: raw,
 	})
+}
+
+// requestProjectKey carries the project an operation names to the audit event of its refusal.
+type requestProjectKey struct{}
+
+// WithRequestProject returns ctx carrying the project key the operation names; the shared authorization step of the management
+// API sets it before it asks for a capability, and the event of a refusal names it (R-AUTHZ-029).
+func WithRequestProject(ctx context.Context, project string) context.Context {
+	if project == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, requestProjectKey{}, project)
+}
+
+// RequestProjectFrom returns the project WithRequestProject put into ctx, "" for none.
+func RequestProjectFrom(ctx context.Context) string {
+	p, _ := ctx.Value(requestProjectKey{}).(string)
+	return p
 }
 
 func firstNonEmpty(vs ...string) string {
