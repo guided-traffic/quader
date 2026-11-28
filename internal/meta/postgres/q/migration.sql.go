@@ -11,6 +11,78 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const auditGrantProblems = `-- name: AuditGrantProblems :many
+WITH obj AS (
+    SELECT c.oid, c.relname::text AS name
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = $1::text
+       AND c.relname IN ('audit_event', 'audit_policy')
+       AND NOT pg_catalog.pg_has_role(current_user, c.relowner, 'USAGE')
+), part AS (
+    SELECT c.oid, c.relname::text AS name
+      FROM pg_catalog.pg_inherits i
+      JOIN pg_catalog.pg_class c ON c.oid = i.inhrelid
+      JOIN obj p ON p.oid = i.inhparent
+     WHERE p.name = 'audit_event'
+), want AS (
+    SELECT w.name::text AS name, w.priv::text AS priv, w.held::boolean AS held
+      FROM (VALUES ('audit_event', 'SELECT', true), ('audit_event', 'INSERT', true), ('audit_event', 'UPDATE', false),
+                   ('audit_event', 'DELETE', false), ('audit_event', 'TRUNCATE', false),
+                   ('audit_policy', 'SELECT', true), ('audit_policy', 'INSERT', false), ('audit_policy', 'UPDATE', false),
+                   ('audit_policy', 'DELETE', false), ('audit_policy', 'TRUNCATE', false)) AS w(name, priv, held)
+), fn AS (
+    SELECT p.oid
+      FROM pg_catalog.pg_proc p
+      JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = $1::text AND p.proname = 'audit_maintain_partitions' AND p.pronargs = 0
+       AND NOT pg_catalog.pg_has_role(current_user, p.proowner, 'USAGE')
+)
+SELECT o.name::text AS object, w.priv::text AS privilege, (NOT w.held)::boolean AS surplus
+  FROM want w JOIN obj o ON o.name = w.name
+ WHERE pg_catalog.has_table_privilege(o.oid, w.priv) <> w.held
+UNION ALL
+SELECT pt.name::text, x.priv::text, true
+  FROM part pt
+ CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS x(priv)
+ WHERE pg_catalog.has_table_privilege(pt.oid, x.priv)
+UNION ALL
+SELECT 'audit_maintain_partitions()'::text, 'EXECUTE'::text, false
+  FROM fn
+ WHERE NOT pg_catalog.has_function_privilege(fn.oid, 'EXECUTE')
+ ORDER BY 1, 2
+`
+
+type AuditGrantProblemsRow struct {
+	Object    string
+	Privilege string
+	Surplus   bool
+}
+
+// The privileges of the current role on the audit objects that R-HA-014 forbids or requires (migration 6): a surplus UPDATE,
+// DELETE or TRUNCATE on audit_event, any write on audit_policy, any privilege on a partition of audit_event; a missing SELECT or
+// INSERT on audit_event, SELECT on audit_policy, EXECUTE on audit_maintain_partitions(). Objects the current role owns or is a
+// member of the owner of (single-role mode, the migration role) are skipped. surplus is false for a missing privilege.
+func (q *Queries) AuditGrantProblems(ctx context.Context, schema string) ([]AuditGrantProblemsRow, error) {
+	rows, err := q.db.Query(ctx, auditGrantProblems, schema)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuditGrantProblemsRow{}
+	for rows.Next() {
+		var i AuditGrantProblemsRow
+		if err := rows.Scan(&i.Object, &i.Privilege, &i.Surplus); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const backgroundMigrationJob = `-- name: BackgroundMigrationJob :many
 SELECT j.state::text AS state, j.progress_done, j.progress_total,
        (SELECT min(f.started_at) FROM job f WHERE f.kind = j.kind)::timestamptz AS first_started_at

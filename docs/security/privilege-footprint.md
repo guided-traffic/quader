@@ -31,13 +31,20 @@ At start, every replica runs the preflight ([preflight.go](../../internal/meta/p
 - a superuser runtime role is refused unless `database.preflight.allow_superuser: true`;
 - after migration 5 has applied, a runtime login that can still write `schema_migration` or `schema_state` is refused, with the
   `REVOKE` that would fix it named in the error (`checkBookkeeping`). A superuser or the owner of the tables is skipped;
+- after migration 6 has applied, the runtime login's privileges on the audit objects must be exactly R-HA-014's, else the start is
+  refused with the `REVOKE` or `GRANT` that fixes each (`checkAuditGrants`, the query `AuditGrantProblems`). A superuser and the
+  owner of the objects (single-role mode) are skipped:
+
+  | Object | Must hold | Must not hold |
+  |---|---|---|
+  | `audit_event` | `SELECT`, `INSERT` | `UPDATE`, `DELETE`, `TRUNCATE` |
+  | `audit_policy` | `SELECT` | `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE` |
+  | each partition of `audit_event` | nothing | any privilege |
+  | `audit_maintain_partitions()` | `EXECUTE` | |
 - behind a transaction-mode pooler (`database.pooler.mode: transaction`), the session settings that cannot travel as startup
   parameters must come from the role's defaults (`checkRoleDefaults`).
 
-Not checked by the preflight: the grants of the audit objects and of the backup role that R-HA-014 lists. The audit tables
-exist, and migration 6 revokes `UPDATE`, `DELETE` and `TRUNCATE` on `audit_event` and every write on `audit_policy` from
-`quader_app` ([00006_audit.sql](../../internal/meta/postgres/migrations/00006_audit.sql)), but no start checks that those
-grants still hold ([H-75](#h-75--the-audit-object-grants-are-not-checked-at-start)). A backup role without its grants is found
+Not checked by the preflight: the grants of the backup role that R-HA-014 lists. A backup role without its grants is found
 by the backup run, which fails with `backup_grant_missing` ([backup_create.go](../../cmd/quader/backup_create.go), `mapOpenError`).
 
 The migration Job ([migrate.yaml](../../deploy/helm/quader/templates/migrate.yaml)) runs `quader migrate up` with the migration
@@ -253,20 +260,6 @@ Subject: the node's identity, which may carry rights beyond the bucket.
 
 What makes it real: a node role with rights beyond the bucket, and no workload identity bound to the pod. Setting
 `credentials_source: static` or `webIdentity` in each element of `storage.connections` removes the chain from the path.
-
-### H-75 · The audit-object grants are not checked at start
-
-Stage: the start-up preflight of a two-role installation ([preflight.go](../../internal/meta/postgres/preflight.go)).
-
-Live on every two-role installation: the audit tables exist since migration 6, which revokes the writes the design forbids
-([00006_audit.sql](../../internal/meta/postgres/migrations/00006_audit.sql)), and the preflight checks none of their grants
-(`preflight` checks the server, the superuser, the bookkeeping tables and the role defaults;
-[R-HA-014](../spec/ha-and-helm.md#r-ha-014--database-provisioning-roles-and-privileges) lists the audit objects as well). A grant
-that is missing or surplus on `audit_event` or `audit_policy` stays until someone reads the grants by hand. In single-role mode the
-runtime login owns the tables, and the revocation does not apply ([H-71](#h-71--single-role-mode-gives-the-runtime-login-ddl-rights)).
-Subject: the append-only property of the audit trail against a runtime role.
-
-What makes it real: the audit tables created without the check, or a later `GRANT` that re-opens a write the design revokes.
 
 ### H-1070 · The scanner runs under the namespace's `default` service account
 

@@ -51,6 +51,9 @@ func (db *DB) preflight(ctx context.Context) error {
 	if err := checkBookkeeping(ctx, conn, db.cfg.Schema, info); err != nil {
 		return err
 	}
+	if err := checkAuditGrants(ctx, conn, db.cfg.Schema, info); err != nil {
+		return err
+	}
 	owner, err := q.New(conn).SchemaOwnedBy(ctx, db.cfg.Schema)
 	switch {
 	case err == nil && owner == info.RoleName:
@@ -71,6 +74,59 @@ func (db *DB) preflight(ctx context.Context) error {
 		return checkRoleDefaults(ctx, mc, db.cfg, "request")
 	}
 	return nil
+}
+
+// auditGrantStep is the migration that creates the audit objects and narrows the runtime role's privileges on them.
+const auditGrantStep = 6
+
+// checkAuditGrants refuses a runtime role whose privileges on the audit objects differ from R-HA-014's: a surplus GRANT re-opens
+// the append-only trail (an UPDATE or DELETE on audit_event, a write on audit_policy, a privilege on a partition), and a missing one
+// breaks the writer or the partition maintenance. A superuser, the owner of the objects (single-role mode, the migration role) and a
+// database that has not reached migration 6 are skipped. The error names the REVOKE or GRANT that fixes each.
+func checkAuditGrants(ctx context.Context, db q.DBTX, schema string, info q.ServerInfoRow) error {
+	if info.IsSuperuser {
+		return nil
+	}
+	qs := q.New(db)
+	if applied, err := stepApplied(ctx, qs, auditGrantStep); err != nil || !applied {
+		return err
+	}
+	problems, err := qs.AuditGrantProblems(ctx, schema)
+	if err != nil || len(problems) == 0 {
+		return err
+	}
+	fixes := make([]string, 0, len(problems))
+	for _, p := range problems {
+		obj := p.Object
+		if p.Privilege == "EXECUTE" {
+			obj = "FUNCTION " + obj
+		}
+		if p.Surplus {
+			fixes = append(fixes, fmt.Sprintf("REVOKE %s ON %s FROM %s", p.Privilege, obj, info.RoleName))
+		} else {
+			fixes = append(fixes, fmt.Sprintf("GRANT %s ON %s TO %s", p.Privilege, obj, info.RoleName))
+		}
+	}
+	return fmt.Errorf("the database role %q holds privileges on the audit objects that R-HA-014 does not give it, or lacks ones it needs "+
+		"(the audit trail is append-only for the runtime role); fix them: %s", info.RoleName, strings.Join(fixes, "; "))
+}
+
+// stepApplied reports whether the migration of the version has been applied; false on a database without the bookkeeping.
+func stepApplied(ctx context.Context, qs *q.Queries, version int) (bool, error) {
+	found, err := qs.TableExists(ctx, "schema_migration")
+	if err != nil || !found {
+		return false, err
+	}
+	steps, err := qs.ListAppliedSteps(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, s := range steps {
+		if int(s.Version) == version {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // bookkeepingRevokeStep is the migration that takes the write privileges on

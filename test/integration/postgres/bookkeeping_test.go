@@ -110,4 +110,30 @@ func TestBookkeepingPrivileges(t *testing.T) {
 			t.Fatalf("the error names a table that is not writable: %v", err)
 		}
 	})
+	t.Run("R-HA-014 the preflight refuses a surplus or a missing grant on the audit objects, naming the statement that fixes it", func(t *testing.T) {
+		exec := func(sql string) {
+			t.Helper()
+			if _, err := admin.Exec(ctxT(t, 10*time.Second), sql); err != nil {
+				t.Fatalf("%s: %v", sql, err)
+			}
+		}
+		part := scalar[string](t, admin, `SELECT c.relname::text FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+			WHERE i.inhparent = 'quader.audit_event'::regclass ORDER BY c.relname LIMIT 1`)
+		for _, c := range []struct{ grant, undo, want string }{
+			{`GRANT DELETE ON quader.audit_event TO quader_app`, `REVOKE DELETE ON quader.audit_event FROM quader_app`, "REVOKE DELETE ON audit_event FROM quader_app"},
+			{`GRANT UPDATE ON quader.audit_policy TO quader_app`, `REVOKE UPDATE ON quader.audit_policy FROM quader_app`, "REVOKE UPDATE ON audit_policy FROM quader_app"},
+			{`GRANT SELECT ON quader.` + part + ` TO quader_app`, `REVOKE SELECT ON quader.` + part + ` FROM quader_app`, "REVOKE SELECT ON " + part + " FROM quader_app"},
+			{`REVOKE EXECUTE ON FUNCTION quader.audit_maintain_partitions() FROM quader_app`, `GRANT EXECUTE ON FUNCTION quader.audit_maintain_partitions() TO quader_app`, "GRANT EXECUTE ON FUNCTION audit_maintain_partitions() TO quader_app"},
+		} {
+			exec(c.grant)
+			err := runtime(t)
+			exec(c.undo)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("after %s: err = %v, want it to name %q", c.grant, err, c.want)
+			}
+		}
+		if err := runtime(t); err != nil {
+			t.Fatalf("after every grant was undone: %v", err)
+		}
+	})
 }

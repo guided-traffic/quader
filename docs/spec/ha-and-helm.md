@@ -3,7 +3,7 @@
 Status: built, except R-HA-053 (the Gateway the chart creates), R-HA-055 (the content host at the edge), R-HA-044's dual-stack values
 of the Services (`service.ipFamilyPolicy`, `service.ipFamilies`), R-HA-046's `initContainers`, `sidecars` and `lifecycle`, R-HA-030's
 `bootstrap.existingConfigMap`, R-HA-022's table `background_migration` with its pause, resume and shared runner, R-HA-013's CI matrix over
-the supported PostgreSQL versions, R-HA-014's start checks of the audit objects' and the backup role's grants and R-HA-026's drill
+the supported PostgreSQL versions, R-HA-014's start check of the backup role's grants and R-HA-026's drill
 with two clusters; the values of R-HA-031's block that the chart does not carry yet are those of `unbuiltPrefixes` in
 [values_reference_test.go](../../test/chart/values_reference_test.go).
 
@@ -2107,10 +2107,10 @@ GRANT EXECUTE ON FUNCTION audit_maintain_partitions() TO quader_app;
     at start, and the error names the `REVOKE` that fixes it. `system_state` stays writable: the runtime sets the deletion
     pause and later keys of its own. A superuser and the owner of the tables are skipped, and so is a database that has
     not reached migration 5 yet.
-  - Implemented in M0: the server version, the encoding, the superuser refusal, the bookkeeping check of the item above and,
-    behind a transaction-mode pooler, the session settings that the role's defaults must carry. Not implemented: the
-    audit-object and backup-role checks of the preflight; the tables exist, no start reads their grants, and a backup role without its
-    grants is found by `quader backup create` ([security/privilege-footprint.md](../security/privilege-footprint.md), H-75).
+  - Implemented: the server version, the encoding, the superuser refusal, the bookkeeping check of the item above, the audit
+    objects' grants (`checkAuditGrants`, built 2026-11-28) and, behind a transaction-mode pooler, the session settings that the
+    role's defaults must carry. Not implemented: the backup-role check of the preflight; a backup role without its grants is found
+    by `quader backup create` ([security/privilege-footprint.md](../security/privilege-footprint.md)).
 - Managed services: on Amazon RDS the administrator account is not a true superuser, and the SQL
   above runs as that account unchanged. With CloudNativePG, `bootstrap.initdb.owner` creates the
   owner; the two runtime roles are added through the cluster's managed roles or with the SQL above.
