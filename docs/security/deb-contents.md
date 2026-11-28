@@ -38,7 +38,7 @@ archive's bounds, which the upload applies, are on [deb-index.md](deb-index.md) 
 | 7 | No entry is written anywhere and no name builds a path: a name is a label. A symbolic link, a hard link, a device and a pipe are names in the list; a link's target is kept as text and never resolved, opened or followed | — | — |
 | 8 | Only two entries' content is read: `usr/share/doc/<package>/changelog.Debian.gz` (or `changelog.gz`), inflated as gzip only until 64 KiB of it are kept, and `usr/share/doc/<package>/copyright`, its first 64 KiB. A gzip bomb as the changelog costs the 64 KiB it keeps | 64 KiB each | the text is cut and marked |
 | 9 | The file list keeps path, size, kind and a link's target | 10,000 entries, 1 MiB of names | the list is cut and its count kept |
-| 10 | What is kept is made valid UTF-8 without control characters other than tab and line feed (PostgreSQL's text holds no NUL; a screen shows no escape sequence) | — | replacement characters ([H-2133](../spec/formats/debian.md#h-2133--a-changelog-or-copyright-file-that-is-not-utf-8-shows-replacement-characters)) |
+| 10 | What is kept is made valid UTF-8 without control characters other than tab and line feed (PostgreSQL's text holds no NUL; a screen shows no escape sequence); a line that is not UTF-8 is read as ISO-8859-1 | — | another legacy encoding shows wrong letters |
 | 11 | A crossed bound refuses the whole archive: nothing of what was read before is kept, so a bomb's first entries never look like a package's list | — | the row says why |
 
 Memory: what is kept (at most 64 KiB, 64 KiB and about 1.5 MiB of list), the decoder's dictionary or window (64 MiB), and the 4 MiB

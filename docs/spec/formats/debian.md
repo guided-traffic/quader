@@ -1541,6 +1541,7 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
   - **the copyright file**: `usr/share/doc/<package>/copyright`, its first 64 KiB cut at a line, with a mark; when it is in the
     machine-readable format (it starts with `Format:`), the first lines of its `License` fields are the version's licences (at most 32,
     in the order they first appear), which the package API answers as `licenses`;
+  - a line of the changelog or the copyright file that is not UTF-8 is read as ISO-8859-1 (older packages); a UTF-8 line stays;
   - **the file list**: the path, the declared size of a regular file, the kind (`file`, `link`, `hardlink`, `special`) and a link's
     target as text, for every entry that is not a directory, in the archive's order; the first 10,000 entries and at most 1 MiB of
     names are kept, and every entry is counted (a package of 10,050 files shows 10,000 of them and the total 10,050; only the walk's
@@ -4384,11 +4385,6 @@ up that package's row, so the version shows neither. Live for such packages; the
 Component: the reader and the operation of R-DEB-039. Subject: a package with more than 10,000 files (or names longer than 1 MiB in
 all). The list says how many there are and that it is cut; a path after the cut is neither listed nor found by the filter. Live for such
 packages.
-
-### H-2133 · A changelog or copyright file that is not UTF-8 shows replacement characters
-
-Component: the reader (R-DEB-039). Subject: an old package whose changelog is Latin-1. Its bytes that are not UTF-8 are shown as the
-replacement character; the text is otherwise kept. Live for such packages.
 
 ### H-2135 · The task remote-describe also reads the data archives of local repositories under its old name
 

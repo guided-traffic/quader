@@ -172,6 +172,28 @@ func TestR_DEB_039_WhatIsKeptIsBounded(t *testing.T) {
 	}
 }
 
+// R-DEB-039: a changelog or copyright line that is not UTF-8 is read as ISO-8859-1, the encoding of older packages, and a UTF-8 line
+// of the same file stays as it is: the letters show, not replacement characters.
+func TestR_DEB_039_ALatin1ChangelogShowsItsLetters(t *testing.T) {
+	log := "a (1.0) unstable; urgency=low\n\n  * Fix f\xfcr M\xfcller.\n  * Gr\xc3\xbc\xc3\x9fe.\n\n -- J\xf6rg <j@example.org>  Thu, 01 Jan 2026 00:00:00 +0000\n"
+	data := tarOf(t,
+		tarEntry{name: "./usr/share/doc/a/changelog.Debian.gz", data: gz(t, log)},
+		tarEntry{name: "./usr/share/doc/a/copyright", data: "Copyright 1999 Fran\xe7ois\n"},
+	)
+	c, err := contentsOf(t, dataDeb(t, ".gz", data), "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Fix f\u00fcr M\u00fcller.", "Gr\u00fc\u00dfe.", "-- J\u00f6rg"} {
+		if !strings.Contains(c.Changelog, want) {
+			t.Errorf("changelog lacks %q: %q", want, c.Changelog)
+		}
+	}
+	if c.Copyright != "Copyright 1999 Fran\u00e7ois\n" {
+		t.Errorf("copyright %q", c.Copyright)
+	}
+}
+
 // R-DEB-039: a store that fails is no refusal: the error is the caller's to try again.
 func TestR_DEB_039_AStoreThatFailsIsTriedAgain(t *testing.T) {
 	deb := readFixture(t, "quader-docs_1.2.0-1_all.gzip.deb")
