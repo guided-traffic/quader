@@ -13662,11 +13662,17 @@ Component: `QuaderValkeySentinelsDegraded` ([_rules.tpl](../../deploy/helm/quade
 
 A metric name the code does not register fails the rule test's subtest "every metric an expression reads is a metric of the catalogue the binary exports" ([prometheusrule_test.go](../../test/chart/prometheusrule_test.go); `quader_valkey_sentinels_reachable` is registered in [valkey_metrics.go](../../internal/cluster/valkey_metrics.go)). Live today, for this alert: a label or selector of the rule that the scraped series do not carry would leave it silent while both tiers stay green.
 
-### H-792 · A backup or restore pod cut off from the network is not injected
+### H-792 · A restore pod whose database connection hangs is not shown to end
 
-Component: the Jobs `quader-backup` and the restore Job (R-HA-007 rows "Backup pod evicted, crashed or cut off", "Restore pod evicted, crashed or cut off"). Subject: the "cut off" part of the rows. `TestBackupDrain` evicts the pod by a node drain and crashes it with `kill -9` (R-BAK-010, R-BAK-012, R-BAK-021); no scenario denies the pod PostgreSQL or the object store with a NetworkPolicy while the run is under way. The copy loops end on a failed call and the Job controller starts a new pod, which the crash scenarios show, but a hung connection that never fails (a black-holed route) is a different path (the client timeouts of R-STOR-033, the lease of the run).
+Component: the Jobs `quader-backup` and the restore Job (R-HA-007 rows "Backup pod evicted, crashed or cut off", "Restore pod evicted, crashed or cut off"). Subject: a connection that hangs without an error (a black-holed route), as opposed to one that is refused or reset.
 
-Live today for the backup and the restore Job. Not verified, and this is the gap: what a run does when its connection stalls without an error (a black-holed route), as opposed to one that is refused or reset; the client timeouts of R-STOR-033 and the run's lease bound it on paper.
+| Side | What ends a hung connection | Shown by |
+|---|---|---|
+| Backup run | no progress for `stall_timeout` cancels the run | unit "R-BAK-013 a run without progress for stall_timeout cancels itself" in [backup_test.go](../../internal/backup/backup_test.go) |
+| Object store, backup and restore | `response_header_timeout` and `idle_transfer_timeout` (R-STOR-033), a transient failure without a caller's deadline | `TestR_STOR_033_AStoreThatNeverAnswersFailsWithoutACallersDeadline`, `TestStalledTransfer` in [client_test.go](../../internal/blob/s3/client_test.go) |
+| PostgreSQL, restore | not verified | none |
+
+Live today for the restore's PostgreSQL connection: what bounds a load or a statement whose connection stalls is not shown. No scenario denies a running pod its network with a NetworkPolicy.
 
 ### H-793 · A changed object-store Secret was not shown to reach the pods
 

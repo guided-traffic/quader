@@ -340,6 +340,53 @@ func TestCallerDeadlineWhileTheStoreNeverAnswers(t *testing.T) {
 	}
 }
 
+// TestR_STOR_033_AStoreThatNeverAnswersFailsWithoutACallersDeadline: a connection the store accepts and never answers (a
+// black-holed route) ends after response_header_timeout as a transient store failure, so a backup or restore run whose context has
+// no deadline does not hang on it (R-HA-007).
+func TestR_STOR_033_AStoreThatNeverAnswersFailsWithoutACallersDeadline(t *testing.T) {
+	ln, lerr := net.Listen("tcp", "127.0.0.1:0")
+	if lerr != nil {
+		t.Fatal(lerr)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	var held []net.Conn
+	var mu sync.Mutex
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			held = append(held, c) // accepted, never read, never answered
+			mu.Unlock()
+		}
+	}()
+	t.Cleanup(func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range held {
+			_ = c.Close()
+		}
+	})
+	e := newEnv(t, func(c *config.StorageS3) {
+		c.Endpoint = "http://" + ln.Addr().String()
+		c.Retry.MaxAttempts = 1
+		c.HTTP.ResponseHeaderTimeout = 300 * time.Millisecond
+	})
+	start := time.Now()
+	body, _, err := e.client.Get(context.Background(), "k", nil)
+	if body != nil {
+		_ = body.Close()
+	}
+	if err == nil || !blob.IsTransient(err) {
+		t.Fatalf("got %v, want a transient store failure", err)
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Fatalf("the call took %s; response_header_timeout is 300ms", took)
+	}
+}
+
 func TestStalledTransfer(t *testing.T) {
 	t.Run("R-STOR-033 a download in which no byte moves fails after idle_transfer_timeout", func(t *testing.T) {
 		e := newEnv(t, func(c *config.StorageS3) { c.HTTP.IdleTransferTimeout = 150 * time.Millisecond })
