@@ -297,6 +297,15 @@ func (s localStore) Restored(ctx context.Context, tx meta.Tx, repoID, itemID int
 	})
 }
 
+// RewriteDependencies writes the dependency rows of a version again from its live files (R-API-086).
+func (s localStore) RewriteDependencies(ctx context.Context, tx meta.Tx, versionID int64) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	return rewriteDependencies(ctx, qs, versionID)
+}
+
 // leaveRow raises the suites of a file that leaves or returns, deletes its rows for a permanent removal and counts the files of its
 // version that remain.
 func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID, itemID int64, purge bool, out rows.RemovedFile) (rows.RemovedFile, bool, error) {

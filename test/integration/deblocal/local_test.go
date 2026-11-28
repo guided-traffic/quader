@@ -163,6 +163,33 @@ func TestR_DEB_013_DeleteRemovesTheFileAndJournalsIt(t *testing.T) {
 	e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", body, 201, []string{"stable"})
 }
 
+// R-API-086: a version whose two architectures depend on different names depends on both; deleting one architecture's file leaves the
+// relations of the other, in the removing transaction. Integration, area deblocal, two generated packages of a few hundred bytes; about
+// one second.
+func TestR_API_086_AnArchitecturesFileThatGoesTakesItsRelationsAlong(t *testing.T) {
+	e := newEnv(t)
+	for arch, dep := range map[string]string{"amd64": "libfoo1", "arm64": "libbar1"} {
+		e.mustUpload(e.tokA, "hello_2.10-3_"+arch+".deb", build(t, "hello", "2.10-3", func(s *debgen.Spec) {
+			s.Architecture, s.Depends = arch, dep
+		}), 201, []string{"stable"})
+	}
+	names := func() string {
+		t.Helper()
+		return e.st.Text(`SELECT COALESCE(string_agg(d.name, ',' ORDER BY d.name), '') FROM package_dependencies d
+			JOIN package_versions pv ON pv.id = d.version_id JOIN packages p ON p.id = pv.package_id
+			JOIN repositories r ON r.id = p.repo_id WHERE r.key = $1 AND p.name = 'hello' AND NOT d.provides`, repo)
+	}
+	if got := names(); got != "libbar1,libfoo1" {
+		t.Fatalf("the version's relations = %q", got)
+	}
+	if a := e.st.Do(e.r, "DELETE", "/api/deb/"+project+"/"+repo+"/pool/h/hello/hello_2.10-3_arm64.deb", e.tokA, nil); a.Status != 204 {
+		t.Fatalf("delete = %d %s", a.Status, a.Body)
+	}
+	if got := names(); got != "libfoo1" {
+		t.Errorf("after the arm64 file went, the version's relations = %q", got)
+	}
+}
+
 // R-AUTHZ-018: the ownership of a name is claimed by the first upload; another deployer cannot add a version or move the file.
 func TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates(t *testing.T) {
 	e := newOwnedEnv(t)

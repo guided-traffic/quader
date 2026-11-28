@@ -321,8 +321,14 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 				}
 				bumped = true
 			}
-			if gone.VersionFiles == 0 && it.Version != 0 {
+			switch {
+			case gone.VersionFiles == 0 && it.Version != 0:
 				if err := e.Packages.TrashOrDeleteVersion(ctx, it.Version, purge); err != nil {
+					return err
+				}
+			case it.Version != 0:
+				// Another architecture's file stays: the version's relations are those of the files left (R-API-086).
+				if err := st.RewriteDependencies(ctx, tx, int64(it.Version)); err != nil {
 					return err
 				}
 			}
@@ -364,6 +370,12 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
+		}
+		if it.Version != 0 {
+			// The restored file's relations count for its version again (R-API-086).
+			if err := st.RewriteDependencies(ctx, tx, int64(it.Version)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

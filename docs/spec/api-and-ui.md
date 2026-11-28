@@ -2711,7 +2711,7 @@ reads the format's own stored row where that row is written, in the same transac
 |---|---|---|---|---|
 | npm | `dependencies`, `peerDependencies`, `optionalDependencies`, `devDependencies` (`bundleDependencies` names what `dependencies` holds) | as written (the name rule, case kept); an alias `npm:<name>@<range>` depends on `<name>` | the publish's commit (`npm_versions`) | the job `npm-remote-describe` (R-NPM-050) |
 | NuGet | one list (kind `""`), every target framework's group; a range per distinct range | the ID in lower case (`packages.name`) | the push's commit (`nuget_version.metadata`) | the fill's commit (origin `cache`) |
-| Debian | `Pre-Depends`, `Depends`, `Recommends`, `Suggests`, `Enhances`; `Provides` kept as provided names | as written, the architecture qualifier dropped (`python3:any` is `python3`); every alternative of `a \| b` | the upload's commit, from every file of the version (`deb_binaries`) | the job `deb-remote-describe` (R-DEB-037) |
+| Debian | `Pre-Depends`, `Depends`, `Recommends`, `Suggests`, `Enhances`; `Provides` kept as provided names | as written, the architecture qualifier dropped (`python3:any` is `python3`); every alternative of `a \| b` | the upload's commit, from every live file of the version (`deb_binaries`), and again when one of several files goes to the trash, goes for good or is restored | the job `deb-remote-describe` (R-DEB-037) |
 | Ansible Galaxy | one list (kind `""`) | `<namespace>.<name>` in lower case | the publish's commit and the reindex (`ansible_collection_versions`) | the fill's commit |
 | OCI | none: an image's base image is no dependency the format states; a Helm chart's dependencies name a chart and a repository address, which no stored package matches by its name alone ([H-2221](#h-2221--a-helm-charts-dependencies-are-not-matched-to-the-charts-quader-holds)) | — | — | — |
 | generic files, ClamAV definitions | none | — | — | — |
@@ -2762,7 +2762,8 @@ Acceptance criteria:
   its kinds; a dependent the caller may not read neither listed nor counted; the project; the filter `dependsOn` and its refusals; the task
   writes the rows of versions stored without them.
 - Integration, one assertion in the area of each writer: `deblocal` (`TestR_DEB_038_039_…`: a name a package provides, a qualifier dropped,
-  the filter), `debremote` (`TestR_DEB_037_…`: the describe job), `ansiblelocal` (`TestR_ANS_060_…`), `nuget` (the push of `semver2Push`),
+  the filter; `TestR_API_086_AnArchitecturesFileThatGoesTakesItsRelationsAlong`: one architecture's file deleted, the other's relations
+  left; the same name in `internal/formats/deb`, unit: the trash and the restore), `debremote` (`TestR_DEB_037_…`: the describe job), `ansiblelocal` (`TestR_ANS_060_…`), `nuget` (the push of `semver2Push`),
   `npm` (`TestR_NPM_050_…`: the describe job), each read on the role api where the area reads.
 - Integration (`search`, `TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMayRead`, about a second): both
   statements walk `package_dependencies_by_name` by the repositories they are given.
@@ -34179,12 +34180,6 @@ Stage: R-API-086, Q-API-455, OCI. A chart's `Chart.yaml` names each dependency b
 `https://…`); the chart a dependency means is the chart at that address. Only an address of this installation names a package Quader
 holds, and resolving it needs the installation's base URLs at the write. Until it is built, a chart's page has no "Used by", and its
 Dependencies block lists its dependencies as text. Dormant: no chart repository format exists, charts are OCI artifacts.
-
-### H-2222 · A Debian architecture's file that goes leaves its relations with the version
-
-Stage: R-API-086, Debian. A version's rows are those of all its files, written when a file's row is written; the removal of one
-architecture's file while another stays writes nothing, so the relations of the removed file stay until the version gets a file again or
-goes. Live for a version whose architectures depend on different names (rare: `Depends` differs by architecture only for a few packages).
 
 ### H-2223 · Used by does not say whether a dependent's range holds the version on the page
 

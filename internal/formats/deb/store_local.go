@@ -30,6 +30,9 @@ type LocalStore interface {
 	// Restored runs for an item restored from the trash: the file's row is live again and change_seq of its suites is raised. found
 	// is false for an item that is no package file.
 	Restored(ctx context.Context, tx formats.Tx, repoID, itemID int64) (rows.RemovedFile, bool, error)
+	// RewriteDependencies writes the dependency rows of a generic version again from the control paragraphs of its live files
+	// (R-API-086): a file that went to the trash or for good no longer adds its relations, a restored one adds them again.
+	RewriteDependencies(ctx context.Context, tx formats.Tx, versionID int64) error
 	// Binary reads the row of a stored file by its canonical path, with its coordinates; found is false for a path that is not
 	// a stored package file of the repository.
 	Binary(ctx context.Context, repoID int64, path string) (b rows.Binary, found bool, err error)

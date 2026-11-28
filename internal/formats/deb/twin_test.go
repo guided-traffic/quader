@@ -26,6 +26,8 @@ type twinStore struct {
 	seqs     map[string]int64 // "<repo>/<suite>" -> change_seq
 	tombs    map[string]rows.Tombstone
 	arrival  []int64
+	// rewritten are the versions whose dependency rows were written again.
+	rewritten []int64
 	// Events are the journaled events in the order they were written: the audit event type and its path.
 	Events []string
 	// Published are the package files package.published was recorded for (R-REPO-048).
@@ -185,6 +187,14 @@ func (t *twinStore) Restored(_ context.Context, _ formats.Tx, repoID, itemID int
 	defer t.mu.Unlock()
 	out, ok := t.leave(repoID, itemID, false, false)
 	return out, ok, nil
+}
+
+// RewriteDependencies records the version whose relations were written again.
+func (t *twinStore) RewriteDependencies(_ context.Context, _ formats.Tx, versionID int64) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.rewritten = append(t.rewritten, versionID)
+	return nil
 }
 
 func (t *twinStore) Binary(_ context.Context, repoID int64, path string) (rows.Binary, bool, error) {
