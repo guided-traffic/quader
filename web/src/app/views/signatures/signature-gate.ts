@@ -47,7 +47,7 @@ export interface GateArtifact {
           @for (a of g.anchors; track a.ref; let last = $last) {
             @if (a.removed) {
               <span class="removed" data-testid="gate-anchor-removed"
-                ><span class="material-icons inline" aria-hidden="true">error</span><span i18n="@@sig.gate.removed">Removed trust anchor</span
+                ><span class="material-icons inline" aria-hidden="true">error</span><span i18n="@@sig.gate.removed">Trust anchor not in use (removed or switched off)</span
                 >&ngsp;<code translate="no">{{ a.ref }}</code></span
               >
             } @else {

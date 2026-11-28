@@ -32004,8 +32004,8 @@
         <note category="location">src/app/views/signatures/signature-gate.ts:50,51</note>
       </notes>
       <segment>
-        <source>Removed trust anchor</source>
-        <target>Entfernter Vertrauensanker</target>
+        <source>Trust anchor not in use (removed or switched off)</source>
+        <target>Vertrauensanker nicht in Gebrauch (entfernt oder aus&#xAD;geschaltet)</target>
       </segment>
     </unit>
     <unit id="repo.gate.off">
@@ -46598,7 +46598,8 @@
     </unit>
     <unit id="setup.gate">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:231,232</note>
+        <note category="location">src/app/features/setup/client-setup.html:231,234</note>
+        <note category="location">src/app/features/setup/client-setup.html:238,239</note>
       </notes>
       <segment>
         <source>This repository serves only artifacts with a verified signature.</source>
@@ -46607,7 +46608,7 @@
     </unit>
     <unit id="setup.gate.any">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:233,234</note>
+        <note category="location">src/app/features/setup/client-setup.html:240,241</note>
       </notes>
       <segment>
         <source>Any trust anchor of the repository counts.</source>
@@ -46616,7 +46617,7 @@
     </unit>
     <unit id="setup.gate.anchors">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:235</note>
+        <note category="location">src/app/features/setup/client-setup.html:242</note>
       </notes>
       <segment>
         <source>Accepted trust anchors:</source>
@@ -46625,7 +46626,7 @@
     </unit>
     <unit id="setup.publish.no-target">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:246,249</note>
+        <note category="location">src/app/features/setup/client-setup.html:253,256</note>
       </notes>
       <segment>
         <source> This virtual repository has no default deployment target, so there is nothing to publish to through it. Publish to one of its local repositories instead. </source>
@@ -46634,7 +46635,7 @@
     </unit>
     <unit id="setup.publish.members">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:250,253</note>
+        <note category="location">src/app/features/setup/client-setup.html:257,260</note>
       </notes>
       <segment>
         <source>Open the repository&apos;s settings to see its members</source>
@@ -46643,7 +46644,7 @@
     </unit>
     <unit id="setup.loading.client">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:255,258</note>
+        <note category="location">src/app/features/setup/client-setup.html:262,265</note>
       </notes>
       <segment>
         <source>Loading the client setup.</source>
@@ -46652,7 +46653,7 @@
     </unit>
     <unit id="setup.bastion.no-guide">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:261,263</note>
+        <note category="location">src/app/features/setup/client-setup.html:268,270</note>
       </notes>
       <segment>
         <source>The explanation describes this installation. Choose This installation under Install from to read it.</source>
@@ -46661,7 +46662,7 @@
     </unit>
     <unit id="setup.guide.heading">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:264,265</note>
+        <note category="location">src/app/features/setup/client-setup.html:271,272</note>
       </notes>
       <segment>
         <source>Guide</source>
@@ -46715,7 +46716,7 @@
     </unit>
     <unit id="setup.step.target">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:269</note>
+        <note category="location">src/app/features/setup/client-setup.ts:274</note>
       </notes>
       <segment>
         <source>Install from</source>
@@ -46724,7 +46725,7 @@
     </unit>
     <unit id="setup.target.help">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:270</note>
+        <note category="location">src/app/features/setup/client-setup.ts:275</note>
       </notes>
       <segment>
         <source>A Bastion serves this repository outside your network, read only: it has no publish snippets, and the same token signs in.</source>
@@ -46733,7 +46734,7 @@
     </unit>
     <unit id="setup.bastion.replace-host">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:420</note>
+        <note category="location">src/app/features/setup/client-setup.ts:425</note>
       </notes>
       <segment>
         <source>`replace-registry-host=always` makes npm fetch every package from this address, also when a lockfile written against another host names that host.</source>
@@ -46742,7 +46743,7 @@
     </unit>
     <unit id="setup.token.description">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:440</note>
+        <note category="location">src/app/features/setup/client-setup.ts:445</note>
       </notes>
       <segment>
         <source>Client setup: <ph id="0" equiv="client" disp="setup.client"/>, <ph id="1" equiv="repository" disp="repository"/>, <ph id="2" equiv="date" disp="new Date().toISOString().slice(0, 10)"/></source>

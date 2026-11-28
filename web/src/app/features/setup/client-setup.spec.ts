@@ -406,6 +406,26 @@ describe('Set up client', () => {
   });
 
   describe('what each reader sees (R-UI-123)', () => {
+    it('R-SIG-074 a reader of the reduced view learns that the repository serves only verified artifacts, and not which anchors it accepts', async () => {
+      const r = await open(
+        { project: 'web', key: 'npm-remote' },
+        {
+          setup: (get) => {
+            const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+            repos.repositories = repos.repositories.map((x) =>
+              x.key === 'npm-remote' ? { ...x, signatures: { fetch: true, onlyVerified: true, anchors: ['installation/release-key'] } } : x,
+            );
+            repos.consumerOnly = true;
+          },
+        },
+      );
+      const line = r.root.querySelector('[data-testid="setup-gate"]');
+      expect(text(line!)).toContain('This repository serves only artifacts with a verified signature.');
+      expect(text(line!)).not.toContain('trust anchor');
+      expect(text(r.root)).not.toContain('release-key');
+      await expectAccessible(r.root);
+    });
+
     it('R-UI-123 a reader who may not publish gets Configure and Install only, and no publishing in the explanation', async () => {
       const r = await open({ project: 'web', key: 'npm-remote' });
       expect(stepHeadings(r)).toEqual(['1Configure', '2Install']);

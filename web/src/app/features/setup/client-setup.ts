@@ -194,6 +194,11 @@ export class ClientSetupPage {
     if (!r || isConsumerView(r) || r.signatures?.onlyVerified !== true) return null;
     return r.signatures.anchors ?? [];
   });
+  /** A gated repository read in the reduced view of R-REPO-010: its reader learns that the gate is on, not which anchors it accepts. */
+  protected readonly gatedUnnamed = computed(() => {
+    const r = this.repository();
+    return r !== undefined && isConsumerView(r) && r.signatureGate;
+  });
   /** The titles of the scope's anchors, read only for a repository with chosen anchors; a reference without one stays as it is. */
   private readonly anchorTitles = resource({
     params: () => {

@@ -95,7 +95,7 @@ describe('The gate of a repository in its settings (R-SIG-074, R-SIG-061)', () =
       'Company code signing CA CA certificate · Added by an administrator · CN=Example Code Signing CA, O=Example GmbH',
       'Release key OpenPGP key · Added by an administrator · C0FFEE00…00000000',
       "Team web signing key Public key · Added by the project's Owner · CN=Example Code Signing CA, O=Example GmbH",
-      'Removed trust anchor installation/gone-key',
+      'Trust anchor not in use (removed or switched off) installation/gone-key',
     ]);
     const ticked = [...root.querySelectorAll<HTMLInputElement>('[data-testid="gate-anchor-list"] input')].map((i) => i.checked);
     expect(ticked).toEqual([true, false, false, true]);

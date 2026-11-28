@@ -13565,6 +13565,8 @@ export interface components {
             addresses: string[];
             /** @description The repository is disabled and answers no client; its screens offer no client setup, address or download of it. */
             disabled: boolean;
+            /** @description The repository serves only artifacts with a verified signature (`signatures.onlyVerified`, R-SIG-061); the anchors it accepts are not part of this view (R-SIG-074). */
+            signatureGate: boolean;
         };
         /** @description The answer of a read, by the caller's view. */
         RepositoryRead: components["schemas"]["Repository"] | components["schemas"]["RepositoryConsumerView"];
@@ -17829,7 +17831,7 @@ export interface components {
          * @enum {string}
          */
         SignatureGateRefusedReason: "missing" | "untrusted" | "not_chosen" | "invalid" | "blocked" | "not_checked" | "pending";
-        /** @description An anchor a repository's gate accepts, by its reference; `removed` for a reference that names no anchor any more, shown as **Removed trust anchor** (R-SIG-061). */
+        /** @description An anchor a repository's gate accepts, by its reference; `removed` for a reference that names no anchor any more, shown as **Trust anchor not in use (removed or switched off)** (R-SIG-061). */
         SignatureGateAnchor: {
             /** @description `<scope>/<key>`. */
             ref: string;

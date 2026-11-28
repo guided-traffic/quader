@@ -287,7 +287,7 @@ func TestConsumerView(t *testing.T) {
 		}
 		d.Visibility = Visibility{Artifacts: LevelInternal, Wiki: LevelPrivate} // a column of the row, set by the reader
 		raw, _ := json.Marshal(d.ConsumerView("/files/{project}/{key}/", qname.Repo{Project: "it", Key: "files"}))
-		want := `{"key":"files","project":"it","class":"local","format":"generic","description":"d","layout":"generic","visibility":{"artifacts":"internal","wiki":"private"},"bastions":[],"addresses":["/files/it/files/"],"disabled":false}`
+		want := `{"key":"files","project":"it","class":"local","format":"generic","description":"d","layout":"generic","visibility":{"artifacts":"internal","wiki":"private"},"bastions":[],"addresses":["/files/it/files/"],"disabled":false,"signatureGate":false}`
 		if string(raw) != want {
 			t.Fatalf("view = %s", raw)
 		}
@@ -296,6 +296,17 @@ func TestConsumerView(t *testing.T) {
 		}
 		if d.WithoutAdminNotes().AdminNotes != "" || d.AdminNotes == "" {
 			t.Fatal("WithoutAdminNotes must clear the copy only")
+		}
+	})
+	t.Run("R-SIG-074 the consumer view says that the signature gate is on, and names none of its anchors", func(t *testing.T) {
+		d, _, err := decodeValidate(t, `{"key":"files","class":"local","format":"generic","signatures":{"onlyVerified":true,"anchors":["installation/release-key"]}}`, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := d.ConsumerView("/files/{project}/{key}/", qname.Repo{Project: "it", Key: "files"})
+		raw, _ := json.Marshal(v)
+		if !v.SignatureGate || strings.Contains(string(raw), "release-key") || strings.Contains(string(raw), "anchors") {
+			t.Fatalf("view = %s, want signatureGate true and no anchor", raw)
 		}
 	})
 	t.Run("R-REPO-010 the protocol address comes first and the raw file address after it, which the UI labels by order", func(t *testing.T) {

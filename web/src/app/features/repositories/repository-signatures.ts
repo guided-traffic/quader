@@ -21,7 +21,7 @@ export interface GateAnchorOption {
   readonly facts: string;
   /** It matches nothing now: switched off, or a project anchor while project anchors are switched off. */
   readonly off: boolean;
-  /** A stored reference that names no anchor any more (R-SIG-061): shown as **Removed trust anchor**. */
+  /** A stored reference that names no anchor any more (R-SIG-061): shown as **Trust anchor not in use (removed or switched off)**. */
   readonly removed: boolean;
 }
 
@@ -144,7 +144,7 @@ export function anchorOptions(
                           <span class="choice-text">
                             @if (o.removed) {
                               <span class="removed" data-testid="gate-option-removed"
-                                ><span i18n="@@sig.gate.removed">Removed trust anchor</span>&ngsp;<code translate="no">{{ o.ref }}</code></span
+                                ><span i18n="@@sig.gate.removed">Trust anchor not in use (removed or switched off)</span>&ngsp;<code translate="no">{{ o.ref }}</code></span
                               >
                             } @else {
                               <span translate="no">{{ o.title }}</span>

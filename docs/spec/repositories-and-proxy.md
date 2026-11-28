@@ -634,7 +634,8 @@ Priority: **MVP** · Covers: REPO-055, REPO-056, API-057, API-058
   as the `secretRef` it is (a file name or variable name is not secret).
 - The consumer view contains `key`, `project`, `class`, `format`, `description`, `layout`, `visibility`, `disabled` (a disabled
   repository answers no client, so no reader's screen offers its client setup, an address or a download,
-  [api-and-ui.md](api-and-ui.md) Q-UI-965) and the client addresses, as [R-AUTHZ-016](authorization.md) defines it: `addresses` holds the format's protocol address first and the
+  [api-and-ui.md](api-and-ui.md) Q-UI-965), `signatureGate` (the repository serves only verified artifacts, so the client setup says so;
+  [signatures.md](signatures.md) Q-SIG-228, without the anchors) and the client addresses, as [R-AUTHZ-016](authorization.md) defines it: `addresses` holds the format's protocol address first and the
   raw file address (`/files/<projectKey>/<repoKey>/`) after it, once, so a generic repository has one; the UI labels them by
   this order ([api-and-ui.md](api-and-ui.md) R-UI-052). It omits upstream settings, notes, pins,
   claims and members: an internal registry host or another team's repository key is information

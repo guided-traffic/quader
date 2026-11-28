@@ -596,6 +596,7 @@ export class FakeRepositoriesApi extends RepositoriesApi {
           bastions: repo.bastions ?? [],
           addresses: [`https://quader.example.net/files/${ref}/`],
           disabled: repo.disabled ?? false,
+          signatureGate: repo.signatures?.onlyVerified === true,
         },
         etag: `"${this.version(key)}-consumer"`,
       };

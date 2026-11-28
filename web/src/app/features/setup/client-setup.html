@@ -223,7 +223,14 @@
   }
 
   <!-- A repository that serves only artifacts with a verified signature says so above the snippets, with the anchors it accepts
-       (R-SIG-074), read from the repository document; a reader who sees the reduced view of R-REPO-010 gets no line (Q-SIG-228). -->
+       (R-SIG-074), read from the repository document; a reader who sees the reduced view of R-REPO-010 gets the line without the
+       anchors (Q-SIG-228). -->
+  @if (gatedUnnamed()) {
+    <p class="banner-warning gate-line" role="note" data-testid="setup-gate">
+      <span class="material-icons inline warn" aria-hidden="true">policy</span>
+      <span i18n="@@setup.gate">This repository serves only artifacts with a verified signature.</span>
+    </p>
+  }
   @if (gated(); as g) {
     <p class="banner-warning gate-line" role="note" data-testid="setup-gate">
       <span class="material-icons inline warn" aria-hidden="true">policy</span>

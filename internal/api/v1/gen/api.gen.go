@@ -18065,6 +18065,9 @@ type RepositoryConsumerView struct {
 	Key      string `json:"key"`
 	Layout   string `json:"layout"`
 
+	// SignatureGate The repository serves only artifacts with a verified signature (`signatures.onlyVerified`, R-SIG-061); the anchors it accepts are not part of this view (R-SIG-074).
+	SignatureGate bool `json:"signatureGate"`
+
 	// Visibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
 	// download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
 	// level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with
@@ -19109,7 +19112,7 @@ type SignatureFingerprint struct {
 	Value    string     `json:"value"`
 }
 
-// SignatureGateAnchor An anchor a repository's gate accepts, by its reference; `removed` for a reference that names no anchor any more, shown as **Removed trust anchor** (R-SIG-061).
+// SignatureGateAnchor An anchor a repository's gate accepts, by its reference; `removed` for a reference that names no anchor any more, shown as **Trust anchor not in use (removed or switched off)** (R-SIG-061).
 type SignatureGateAnchor struct {
 	Kind *SignatureAnchorKind `json:"kind"`
 

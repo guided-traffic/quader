@@ -2795,7 +2795,7 @@ The owner's decision ([Q-SIG-9](#q-sig-9--display-or-gate)): a detail setting pe
   write each reference must name an anchor that exists in the repository's scope (one of another project, or one that does not exist,
   answers 422 `invalid_value` at its index); at most 32 references, none twice. `anchors` while `onlyVerified` is false is stored and does
   nothing. An anchor removed later leaves its reference standing: it matches nothing, so what only that anchor knew is refused (fail
-  closed), and the settings page shows "Removed trust anchor" in its place. A switched-off anchor, and a project anchor while the
+  closed), and the settings page shows "Trust anchor not in use (removed or switched off)" in its place. A switched-off anchor, and a project anchor while the
   administrator's switch is off (R-SIG-019), match nothing while they are off.
 - **Any anchor** (`anchors: []`) means every anchor of the repository's scope: the shipped ones that are switched on, those of the Helm
   values, the administrator's and, while project anchors are allowed, the project's own
@@ -3527,7 +3527,7 @@ in the main view of a repository; a plain user sees why a download is refused wh
   signature that a trust anchor of this repository knows are refused. A signature says who signed an artifact, not that it is safe."
   Checked, it shows **Accepted trust anchors** with two choices: **Any trust anchor of this repository** (the default),
   with "This includes the public Sigstore, where anyone can sign. Choose anchors to accept only your own signers.", and **These trust
-  anchors**, a list of the scope's anchors with title, kind, scope and fingerprint to tick, a removed one shown as **Removed trust anchor**
+  anchors**, a list of the scope's anchors with title, kind, scope and fingerprint to tick, a removed or switched-off one shown as **Trust anchor not in use (removed or switched off)**
   in red. Under them the stored setting's state when the section opens: "<n> of <m> artifacts pass. <k> are refused." (R-SIG-072), with a
   link to the refused downloads on the page Signatures under Security audit for its readers.
   - On a virtual repository its help adds "Applies to everything this repository serves from its members."; on a remote with `fetch` off,
@@ -3555,7 +3555,8 @@ in the main view of a repository; a plain user sees why a download is refused wh
 - **Admin area › Settings › Signatures** (R-SIG-036) and a project's **Trust anchors** (R-SIG-037): removing or switching off an anchor,
   narrowing its material, blocking a signer and switching project anchors off ask with the impact of R-SIG-071 when it is not 0.
 - **The client setup dialog** of a gated repository ([api-and-ui.md](api-and-ui.md) R-API-030) says above the snippets "This repository serves
-  only artifacts with a verified signature." and names the accepted anchors' titles, read from the repository document.
+  only artifacts with a verified signature." and, for a reader of the full document, names the accepted anchors' titles; a reader of the
+  reduced view of R-REPO-010 reads the sentence from its `signatureGate`, without the anchors (Q-SIG-228).
 - The screens are rendered and looked at before they land (rule 11 of the plan): both schemes, wide and narrow; the section off, on with any
   anchor, on with three chosen anchors and a removed one, read-only for an Owner, on a Debian repository; the confirmation with a preview of
   thousands; a refused version, an image whose index passes and a platform that passes through it; the dashboard's lists empty and with long
@@ -6439,10 +6440,11 @@ installation's list with switched-off anchors needs `settings:read`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The project's list for everyone, the installation's own list (switched-off anchors too) for the holder of `settings:read`; a stored reference neither names is **Removed trust anchor** (chosen) | | An Owner sees every anchor that can count in the repository; an administrator sees a switched-off one as such | For an Owner a switched-off installation anchor that the setting names reads as removed ([H-1237](#h-1237--an-owner-reads-a-switched-off-installation-anchor-that-a-gate-names-as-removed)) |
+| (a) The project's list for everyone, the installation's own list (switched-off anchors too) for the holder of `settings:read`; a stored reference neither names is **Trust anchor not in use (removed or switched off)** (chosen) | | An Owner sees every anchor that can count in the repository; an administrator sees a switched-off one as such | Without the word for both, an Owner would read a switched-off installation anchor as removed |
 | (b) A new operation that resolves the references | | Exact for everyone | An operation more for one word |
 
-**Choice:** (a). The gate treats both alike, it matches nothing (R-SIG-061). **Applied in the spec:** R-SIG-074.
+**Choice:** (a). The gate treats both alike, it matches nothing (R-SIG-061); the word names both cases (refined on 2026-11-28), so an
+Owner who sees only the project's list does not read a switched-off installation anchor as removed. **Applied in the spec:** R-SIG-074.
 
 ### Q-SIG-226 · An image's platforms are said to pass through their index where the answer decides it
 
@@ -6481,10 +6483,12 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The line and the accepted anchors' titles come from the repository document a writer reads, the titles from the project's anchors; a reader of the reduced view of R-REPO-010 gets no line (chosen) | | No change of the API; R-SIG-074 says "read from the repository document" | A plain reader setting up a client does not learn of the gate there ([H-1240](#h-1240--a-reader-without-the-repositorys-configuration-sees-no-line-of-the-gate-in-the-client-setup)) |
+| (a) The line and the accepted anchors' titles come from the repository document a writer reads, the titles from the project's anchors; a reader of the reduced view of R-REPO-010 gets no line (chosen) | | No change of the API; R-SIG-074 says "read from the repository document" | A plain reader setting up a client does not learn of the gate there |
 | (b) The reduced view carries `signatures.onlyVerified` | | Every reader sees it | A member of the configuration in the consumer view, decided at R-REPO-010, not here |
 
-**Choice:** (a); the refusal itself reaches every reader at the file and in the client's answer (R-SIG-068). **Applied in the spec:** R-SIG-074.
+**Choice:** (a), and since 2026-11-28 (b) for the sentence alone: the reduced view carries `signatureGate`, the effective `onlyVerified`,
+so every reader setting up a client learns of the gate; the anchors stay the writer's. A reader learns that a gate is on, which the first
+refusal tells anyway. **Applied in the spec:** R-SIG-074, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-010.
 
 ### Q-SIG-229 · The gate's decision is a block above the signatures, and the banner names the version
 
@@ -6824,14 +6828,6 @@ gate too, which shows in the member's own entry of the version's signatures answ
 hold the version, not a virtual repository's own gate. A client's download is decided at the serve point either way. What makes it real: a gated
 member under an ungated virtual repository, or a gated virtual repository.
 
-### H-1237 · An Owner reads a switched-off installation anchor that a gate names as removed
-
-Component: the section **Signatures** of a repository's settings ([Q-SIG-225](#q-sig-225--the-anchors-offered-are-the-projects-list-and-for-settingsread-the-installations-own)).
-Subject: a project Owner without `settings:read` whose repository's gate names an installation anchor that an administrator switched off. Live
-since package 3 of stage 3. The project's list of anchors holds only the applied ones, so the reference shows as **Removed trust anchor**; it
-matches nothing either way (R-SIG-061), so what the gate does is shown right and only the word is wrong. What makes it real: a gate with
-chosen anchors and an anchor switched off for a while.
-
 ### H-1238 · Under a refused image index the screens name no platform's decision
 
 Component: the gate's block at an image ([Q-SIG-226](#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it)).
@@ -6845,13 +6841,6 @@ Component: the section **Releases** of the dashboard's view ([Q-SIG-227](#q-sig-
 Subject: an auditor who reviews releases after blocking a signer ([H-1223](../security/artifact-signatures.md#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked)).
 Live since package 3 of stage 3. The releases are listed per repository, one repository at a time, and a release whose bytes no refused download
 of the retention shows is named by its digest only. What makes it real: many gated repositories with releases.
-
-### H-1240 · A reader without the repository's configuration sees no line of the gate in the client setup
-
-Component: the client setup ([Q-SIG-228](#q-sig-228--the-client-setups-line-is-read-from-the-full-repository-document)). Subject: plain
-readers who set up a client for a gated repository. Live since package 3 of stage 3. The reduced view of R-REPO-010 carries no member
-`signatures`, so the page says nothing of the gate; the first refused download says it, in the client and at the file's page (R-SIG-068,
-R-SIG-074). What makes it real: a team that switches a gate on without telling its readers.
 
 ### H-1241 · A receipt that waits for its checks is not shown at the artifact
 

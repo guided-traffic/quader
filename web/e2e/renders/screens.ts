@@ -2920,13 +2920,17 @@ async function* refusalsWalk(page: Page): AsyncGenerator<string> {
   await page.unroute(list);
 }
 
-/** The client setup of a repository whose gate is on with chosen anchors (R-SIG-074): the line above the snippets. */
+/**
+ * The client setup of a repository whose gate is on with chosen anchors (R-SIG-074): the line above the snippets, with the anchors for a
+ * reader of the full document and without them for a plain reader, whose answer is the reduced view (Q-SIG-228).
+ */
 async function* gateSetup(page: Page): AsyncGenerator<string> {
   const doc = `**/api/v1/projects/${mainProject}/repositories/${gateRepo}`;
-  await answerWith(page, doc, (b) => ({
-    ...b,
-    signatures: { ...(b['signatures'] as Record<string, unknown>), onlyVerified: true, anchors: chosenAnchors.slice(0, 3) },
-  }));
+  await answerWith(page, doc, (b) =>
+    'addresses' in b
+      ? { ...b, signatureGate: true }
+      : { ...b, signatures: { ...(b['signatures'] as Record<string, unknown>), onlyVerified: true, anchors: chosenAnchors.slice(0, 3) } },
+  );
   await expect(page.locator('main [data-testid="setup-gate"]')).toBeVisible();
   yield '';
   await page.unroute(doc);
@@ -3909,7 +3913,7 @@ export const screens: readonly Screen[] = [
     walk: gateSection,
     expected: [{ match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/assets\/signatures\/preview answered 409$/, why: 'the walk answers the preview as an installation whose signature checks are switched off' }],
   },
-  { id: 'setup-signature-gate', path: `${P}/repositories/${gateRepo}/setup`, kinds: owners, walk: gateSetup },
+  { id: 'setup-signature-gate', path: `${P}/repositories/${gateRepo}/setup`, kinds: all, walk: gateSetup },
   { id: 'repository-settings-signatures-docker-hub', path: '/ui/projects/upstream/repositories/docker-hub/settings', kinds: admins, walk: signaturesSection },
   // The one state of the visibility section that no stored repository shows: the server's answer under each level's group.
   {

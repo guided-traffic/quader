@@ -216,6 +216,9 @@ type ConsumerView struct {
 	// Disabled is shown in the reduced view as well: a disabled repository answers no client, so no reader's screen offers a
 	// client setup, an address or a download of it (R-REPO-010).
 	Disabled bool `json:"disabled"`
+	// SignatureGate is shown in the reduced view as well: every reader's client setup says that the repository serves only artifacts
+	// with a verified signature, without the anchors it accepts (signatures.md R-SIG-074, Q-SIG-228).
+	SignatureGate bool `json:"signatureGate"`
 }
 
 // WithoutAdminNotes returns the document as a caller without
@@ -232,7 +235,7 @@ func (d Document) WithoutAdminNotes() Document {
 func (d Document) ConsumerView(protocolBase string, name qname.Repo) ConsumerView {
 	v := ConsumerView{
 		Project: name.Project, Key: d.Key, Class: d.Class, Format: d.Format, Description: d.Description, Layout: d.Layout, Visibility: d.Visibility,
-		Bastions: orNone(d.Bastions),
+		Bastions: orNone(d.Bastions), SignatureGate: signatureGateOf(d.Signatures).OnlyVerified,
 	}
 	seen := map[string]bool{}
 	for _, tmpl := range []string{protocolBase, "/files/{project}/{key}/"} {

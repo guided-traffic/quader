@@ -29978,7 +29978,7 @@ components:
     RepositoryConsumerView:
       type: object
       description: What a caller sees who may read a repository but not its configuration (R-REPO-010).
-      required: [key, class, format, description, layout, addresses, visibility, bastions, disabled]
+      required: [key, class, format, description, layout, addresses, visibility, bastions, disabled, signatureGate]
       properties:
         key:
           type: string
@@ -30003,6 +30003,9 @@ components:
         disabled:
           type: boolean
           description: The repository is disabled and answers no client; its screens offer no client setup, address or download of it.
+        signatureGate:
+          type: boolean
+          description: The repository serves only artifacts with a verified signature (`signatures.onlyVerified`, R-SIG-061); the anchors it accepts are not part of this view (R-SIG-074).
     RepositoryRead:
       description: The answer of a read, by the caller's view.
       anyOf:
@@ -36452,7 +36455,7 @@ components:
       type: object
       additionalProperties: false
       required: [ref, title, kind, scope, removed]
-      description: An anchor a repository's gate accepts, by its reference; `removed` for a reference that names no anchor any more, shown as **Removed trust anchor** (R-SIG-061).
+      description: An anchor a repository's gate accepts, by its reference; `removed` for a reference that names no anchor any more, shown as **Trust anchor not in use (removed or switched off)** (R-SIG-061).
       properties:
         ref:
           type: string
