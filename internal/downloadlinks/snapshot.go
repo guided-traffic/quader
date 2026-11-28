@@ -19,16 +19,24 @@ import (
 // again.
 const Reload = time.Minute
 
+// Recheck is the age after which the loop runs the link checks again while links or a handover are on, so that a store that stops
+// honouring the content overrides stops getting links within it, without a restart (R-STOR-074).
+const Recheck = time.Hour
+
+// due reports whether a full run of the link checks that ended at last is older than Recheck.
+func due(last, now time.Time) bool { return now.Sub(last) >= Recheck }
+
 // Snapshot is the component that keeps a [Links]' settings current and runs the link checks: at its start, when the switch is
 // turned on (R-STOR-074) and when a Bastion registration's handover is turned on (R-STOR-096, [Snapshot.CheckLinks]).
 type Snapshot struct {
 	links *Links
 	store *Store
 
-	check  atomic.Bool // a link check run is asked for (CheckLinks)
-	kick   chan struct{}
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
+	check    atomic.Bool // a link check run is asked for (CheckLinks)
+	handover atomic.Bool // a Bastion registration's handover was turned on since the start: the checks are kept fresh for it
+	kick     chan struct{}
+	cancel   context.CancelFunc
+	wg       sync.WaitGroup
 }
 
 // NewSnapshot builds the component and registers its cache on r, which a change of the area reloads; a nil registry reloads it
@@ -49,6 +57,7 @@ func NewSnapshot(links *Links, store *Store, r *cache.Registry) *Snapshot {
 // registration's handover was turned on, which needs the link check's first part (R-STOR-096).
 func (x *Snapshot) CheckLinks() {
 	x.check.Store(true)
+	x.handover.Store(true)
 	x.Reload()
 }
 
@@ -72,6 +81,7 @@ func (x *Snapshot) Start(ctx context.Context) error {
 	go func() {
 		defer x.wg.Done()
 		x.links.RunLinkChecks(lctx)
+		last := time.Now()
 		t := time.NewTicker(Reload)
 		defer t.Stop()
 		for {
@@ -82,12 +92,19 @@ func (x *Snapshot) Start(ctx context.Context) error {
 			case <-x.kick:
 			}
 			asked := x.check.Swap(false)
-			if x.load(lctx) || asked || x.links.unanswered() {
+			if on := x.load(lctx); x.runs(on, asked, last, time.Now()) {
 				x.links.RunLinkChecks(lctx)
+				last = time.Now()
 			}
 		}
 	}()
 	return nil
+}
+
+// runs reports whether a turn of the loop runs the link checks: the switch was turned on, a run was asked for, a check has not
+// answered, or the last full run is older than Recheck while links or a handover are on.
+func (x *Snapshot) runs(on, asked bool, last, now time.Time) bool {
+	return on || asked || x.links.unanswered() || ((x.links.Settings().Enabled || x.handover.Load()) && due(last, now))
 }
 
 // load reads the row and replaces the snapshot; it reports whether the switch was turned on.

@@ -43,7 +43,9 @@ between the client and the object store.
 - Its life is `linkLifeSeconds` (60 s unless the administrator sets up to an hour), bounded by the signing credential's own expiry
   (R-STOR-072). Within its life anyone who holds it can use it ([H-12](../spec/storage.md#h-12--presigned-download-urls-are-bearer-capabilities)).
 - Its host is never a host of Quader nor below one, so a client that keeps its credential for subdomains does not send it to the store
-  (R-STOR-072), and the store's answer never runs in Quader's origin. The rule knows the hosts of Quader's configuration only (H-1282).
+  (R-STOR-072), and the store's answer never runs in Quader's origin. Besides the hosts of the configuration, a download skips a
+  connection whose link host is the host the client reached Quader by or lies below it ([links.go](../../internal/downloadlinks/links.go),
+  `Sign`), so an unlisted alias of the ingress gets a streamed download instead.
 
 ## Integrity: the client's
 
@@ -139,14 +141,6 @@ its session token), its path the bucket, the prefix and the digest. None of it s
 address and layout and can try other requests against it. What makes it real: a store whose bucket or address accepts more than signed
 requests (a listing open to anonymous callers, a credential with a weak secret).
 
-### H-1282 · The host rule knows only the host names of Quader's configuration
-
-Component: the check of the links' host (R-STOR-072, R-STOR-074). Subject: clients that reach Quader under a name its configuration does
-not list. Dormant: live once the switch is on. A default endpoint with no `hosts` answers on any host name; a client that addresses Quader
-by such a name (an alias of the ingress) and receives a link whose host lies below that name keeps its credential if it is written in Go,
-and the store refuses the link. What makes it real: an alias of Quader that is a parent of the store's public host (`registry.corp` beside
-`objects.registry.corp`), used by image clients.
-
 ### H-1283 · The transfers of links spend the object store's own limits, which Quader shares and does not see
 
 Component: the object store's limits per account or project, the provider's. Subject: the whole installation. Dormant: live once the switch
@@ -158,17 +152,16 @@ refuse or slow Quader's own uploads and reads. What makes it real: a burst of pu
 against a store whose limits are shared with the installation's own traffic. The ways out are the repository's opt-out, a higher minimum
 size, or the switch; nothing in Quader enforces the provider's limit.
 
-### H-1350 · A store that stops honouring an override after the link check serves links without it until the next check
+### H-1350 · A store that stops honouring an override serves links without it for up to an hour
 
 Component: the link check of R-STOR-074 ([linkcheck.go](../../internal/blob/linkcheck.go)) and each replica's state of a connection. Subject:
 a browser that opens a link of a connection whose store changed. Dormant: live once the switch is on. The check runs at a replica's start,
-when the switch is turned on, and at the snapshot's safety period only while a connection's check has not answered
-([Q-STOR-351](../spec/storage.md#q-stor-351--the-link-check-runs-on-every-replica-with-a-client-listener-in-the-background-and-again-until-it-answers));
-a store that passed it and then stops honouring `response-content-disposition` or `response-content-type` (a new version of its software,
-a proxy put in front of the public address that strips the query) keeps getting links on that replica, and their answers lack
-`attachment` or carry the stored type. What is left is H-1279's case without its two mitigations: the object is still stored as
-`application/octet-stream`, which no browser renders. What makes it real: a change of the store or of the path to its public address while
-links are on and no replica restarts; the way out is to switch the delivery off and on, which runs the check again on every replica.
+when the switch is turned on, while a connection's check has not answered, and every hour while links or a handover are on
+([snapshot.go](../../internal/downloadlinks/snapshot.go), `Recheck`); a store that stops honouring `response-content-disposition` or
+`response-content-type` (a new version of its software, a proxy that strips the query) keeps getting links on a replica until its next
+hourly run, and their answers lack `attachment` or carry the stored type. What is left is H-1279's case without its two mitigations for that
+hour: the object is still stored as `application/octet-stream`, which no browser renders. Switching the delivery off and on runs the check
+at once on every replica.
 
 ### H-1351 · A link may name a copy that a mark made damaged after the item's lookup
 

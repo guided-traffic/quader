@@ -1725,7 +1725,9 @@ encryption of [R-STOR-048](#r-stor-048--client-side-encryption-of-stored-content
 - **Can serve links** when the connection is not encrypted, its public address is `https`, the host of a link signed against it is no host
   of Quader nor below one (R-STOR-072), and its link check passed on the replica. Each replica decides it from its own configuration at
   start and at every refresh of the settings' snapshot; a replica that finds a connection unable logs it once per change (`warn`, the
-  reason and the host it collides with) and sets the gauge of R-STOR-073 to 0. The settings' answer names the reasons per connection:
+  reason and the host it collides with) and sets the gauge of R-STOR-073 to 0. A download skips, besides, a connection whose link host is
+  the host the client reached Quader by or lies below it (the request's `Host`), so a client on an alias the configuration does not list
+  keeps no credential on the redirect. The settings' answer names the reasons per connection:
   `encrypted`, `not_https`, `quader_host` (with the host), `link_check_failed` (with what the store answered: the English `detail`, and
   `check`, the outcome and its fields, the status and the bytes received against those expected or the header whose override the store
   ignored, from which a page words its sentence, [api-and-ui.md](api-and-ui.md)
@@ -1733,7 +1735,7 @@ encryption of [R-STOR-048](#r-stor-048--client-side-encryption-of-stored-content
   a handover to a Bastion is R-STOR-096: the same address rules and the first part of the link check, on encrypted connections too.
 - **The link check** ([Q-STOR-294](#q-stor-294--each-connection-proves-at-start-that-a-link-with-the-overrides-works)): a check of the
   store's conformance (R-STOR-035) that every replica serving downloads runs for each connection at its start, whether or not the rest of
-  the start-up check runs, and again when the switch is turned on: it writes a probe object of R-STOR-001's family `_probe/`, signs a
+  the start-up check runs, again when the switch is turned on, and every hour while links or a Bastion's handover are on: it writes a probe object of R-STOR-001's family `_probe/`, signs a
   link with the three overrides against the connection's endpoint, fetches it, and passes when the answer is `200` with the probe's bytes
   and the three overridden headers; then it deletes the probe. A store that refuses or ignores an override fails it. A failed link check
   takes the connection out of links on that replica and stops nothing else: the downloads stream. It records its two parts apart, the link
@@ -7392,7 +7394,7 @@ answers on the hosts of its base URLs, its endpoints' host sets, their wildcard 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Refuse a link host that is, or lies below, a host of Quader or below a wildcard's suffix, at save and at every start (chosen) | The host as signed, the bucket's name included where the addressing puts it there | Closes the case that breaks every image pull by link | A host Quader is reached by and its configuration does not list is not seen (H-1282) |
+| (a) Refuse a link host that is, or lies below, a host of Quader or below a wildcard's suffix, at save and at every start (chosen) | The host as signed, the bucket's name included where the addressing puts it there | Closes the case that breaks every image pull by link | A host Quader is reached by and its configuration does not list is not seen (H-1282, closed by the request-host check of R-STOR-074) |
 | (b) Refuse only equal hosts | | Simpler | The subdomain case, the one the Go clients meet, stays open |
 | (c) No rule, a note in the manual | | | A misconfiguration that fails every pull with an error from the store |
 
@@ -10913,7 +10915,7 @@ one probe, signs one link and fetches it per connection; a store that is unreach
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every role with a client listener (`api`, `packages`, `web`, `all`) runs it, in the background of its start, again when its snapshot sees the switch turned on, and at the snapshot's safety period (a minute) while a connection's check has not answered; the worker none (chosen) | The area `download_links` of those roles | The answer of an `api` replica names its own check; a slow store never holds a start or a readiness; a store that was down at the start is asked again | One probe per connection and start on `api` replicas too |
+| (a) Every role with a client listener (`api`, `packages`, `web`, `all`) runs it, in the background of its start, again when its snapshot sees the switch turned on, and at the snapshot's safety period (a minute) while a connection's check has not answered, and every hour while links or a handover are on; the worker none (chosen) | The area `download_links` of those roles | The answer of an `api` replica names its own check; a slow store never holds a start or a readiness; a store that was down at the start is asked again | One probe per connection and start on `api` replicas too |
 | (b) Only the replicas that serve downloads | The specification's words | Fewer probes | An `api` replica would answer `link_check_failed` for a connection that serves links |
 | (c) Before the first readiness | | No link before the check | A store that answers slowly holds every start |
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/url"
 	"slices"
 	"strings"
@@ -289,8 +290,11 @@ func (l *Links) unanswered() bool {
 // connection that can serve links (not encrypted, holding a copy not marked damaged, its circuit closed, its address and link check
 // good, Q-STOR-291), and a link to that copy's object signed against its public address for GET with the item's content type, the
 // disposition the serve point's own answer would carry (attachment with the file name, which the edge layer encodes) and private,
-// no-store (R-STOR-072). declined names the reason of a download that streams instead: connection, credential or signing.
-func (l *Links) Sign(ctx context.Context, it items.Item, disposition string) (link blob.Link, declined string) {
+// no-store (R-STOR-072). requestHost is the host the client reached Quader by (the request's Host, a port allowed): a connection
+// whose link host is that host or lies below it is skipped, since the client would keep its credential on the redirect to an alias
+// the host rule of the configured hosts does not know (R-STOR-074). declined names the reason of a download that streams instead:
+// connection, credential or signing.
+func (l *Links) Sign(ctx context.Context, it items.Item, disposition, requestHost string) (link blob.Link, declined string) {
 	copies := it.Copies
 	if !it.CopiesRead {
 		if l.o.Copies == nil {
@@ -305,12 +309,16 @@ func (l *Links) Sign(ctx context.Context, it items.Item, disposition string) (li
 		return blob.Link{}, DeclinedConnection
 	}
 	set := l.Settings()
+	alias := requestRule(requestHost)
 	for _, cp := range l.o.Connections.ServableOf(copies) {
 		st, ok := l.State(cp.Connection)
 		if !ok || !st.Usable {
 			continue
 		}
 		c, _ := l.o.Connections.Get(cp.Connection)
+		if _, refused := alias.Refuses(LinkHost(st.PublicAddress, c.Bucket(), c.Config().ForcePathStyle)); refused {
+			continue
+		}
 		opts := blob.PresignOptions{Life: set.LinkLife(), ContentType: it.MediaTypeOrDefault(), ContentDisposition: disposition, CacheControl: CacheControl}
 		if a, ok := set.PublicAddresses[c.ID()]; ok {
 			opts.Address = a
@@ -329,4 +337,16 @@ func (l *Links) Sign(ctx context.Context, it items.Item, disposition string) (li
 		}
 	}
 	return blob.Link{}, DeclinedConnection
+}
+
+// requestRule is the host rule of the one host a request reached Quader by, without its port; an empty host refuses nothing.
+func requestRule(host string) HostRule {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.ToLower(strings.Trim(host, "[]")), ".")
+	if host == "" {
+		return HostRule{}
+	}
+	return HostRule{exact: []string{host}}
 }

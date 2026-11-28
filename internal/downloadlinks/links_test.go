@@ -208,7 +208,7 @@ func TestR_STOR_088_AnEncryptedConnectionsOnlyCopyIsStreamed(t *testing.T) {
 		if it.Copies[0].Connection != "second" {
 			t.Fatalf("copies %+v", it.Copies)
 		}
-		if link, declined := r.links.Sign(context.Background(), it, linkDisposition); declined != DeclinedConnection || link.URL != "" {
+		if link, declined := r.links.Sign(context.Background(), it, linkDisposition, ""); declined != DeclinedConnection || link.URL != "" {
 			t.Fatalf("a blob on an encrypted connection only: %q %q", declined, link.URL)
 		}
 		if n := r.stores["second"].Count("presign"); n != 1 { // the link check's one link, none for the blob
@@ -246,7 +246,7 @@ func TestR_STOR_074_TheConnectionOfALink(t *testing.T) {
 		s := r.links.Settings()
 		s.PublicAddresses = map[string]string{"plain": "https://objects.example.com"}
 		r.links.SetSettings(s)
-		link, declined := r.links.Sign(ctx, r.item(t, 64), linkDisposition)
+		link, declined := r.links.Sign(ctx, r.item(t, 64), linkDisposition, "")
 		if declined != "" {
 			t.Fatal(declined)
 		}
@@ -258,6 +258,21 @@ func TestR_STOR_074_TheConnectionOfALink(t *testing.T) {
 			t.Fatalf("%s", link.URL)
 		}
 	})
+	t.Run("R-STOR-074 a client that reached Quader by a parent of the link's host gets no link from that connection", func(t *testing.T) {
+		r := newRig(t, nil)
+		s := r.links.Settings()
+		s.PublicAddresses = map[string]string{"plain": "https://objects.example.com"}
+		r.links.SetSettings(s)
+		for _, host := range []string{"example.com", "EXAMPLE.com:8443", "objects.example.com"} {
+			link, declined := r.links.Sign(ctx, r.item(t, 64), linkDisposition, host)
+			if strings.Contains(link.URL, "objects.example.com") {
+				t.Errorf("reached by %s: a link to %s (%q)", host, link.URL, declined)
+			}
+		}
+		if link, _ := r.links.Sign(ctx, r.item(t, 64), linkDisposition, "packages.example.org"); !strings.Contains(link.URL, "objects.example.com") {
+			t.Errorf("reached by an unrelated host: %q", link.URL)
+		}
+	})
 	t.Run("R-STOR-074 an encrypted first connection, a damaged copy and an open circuit hand the link to the next", func(t *testing.T) {
 		r := newRig(t, func(id string, c *config.StorageConnection) {
 			if id == "plain" {
@@ -265,12 +280,12 @@ func TestR_STOR_074_TheConnectionOfALink(t *testing.T) {
 			}
 		})
 		it := r.item(t, 64)
-		link, declined := r.links.Sign(ctx, it, linkDisposition)
+		link, declined := r.links.Sign(ctx, it, linkDisposition, "")
 		if declined != "" || !strings.Contains(link.URL, "mem.invalid") {
 			t.Fatalf("%q %s", declined, link.URL)
 		}
 		it.Copies[1].State = blob.CopyCorrupt
-		if _, declined := r.links.Sign(ctx, it, linkDisposition); declined != DeclinedConnection {
+		if _, declined := r.links.Sign(ctx, it, linkDisposition, ""); declined != DeclinedConnection {
 			t.Fatalf("a damaged copy on the only plain connection: %q", declined)
 		}
 	})
@@ -284,7 +299,7 @@ func TestR_STOR_074_TheConnectionOfALink(t *testing.T) {
 		for _, c := range r.conns.List() {
 			_, _ = c.Objects().Head(ctx, "k")
 		}
-		if _, declined := r.links.Sign(ctx, r.item(t, 64), linkDisposition); declined != DeclinedConnection {
+		if _, declined := r.links.Sign(ctx, r.item(t, 64), linkDisposition, ""); declined != DeclinedConnection {
 			t.Fatalf("%q", declined)
 		}
 	})
@@ -292,7 +307,7 @@ func TestR_STOR_074_TheConnectionOfALink(t *testing.T) {
 		r := newRig(t, nil)
 		it := r.item(t, 64)
 		r.stores["plain"].SetCredentialExpiry(time.Now().Add(3 * time.Second))
-		if _, declined := r.links.Sign(ctx, it, linkDisposition); declined != DeclinedCredential {
+		if _, declined := r.links.Sign(ctx, it, linkDisposition, ""); declined != DeclinedCredential {
 			t.Fatalf("%q", declined)
 		}
 		r.stores["plain"].SetCredentialExpiry(time.Time{})
@@ -302,8 +317,40 @@ func TestR_STOR_074_TheConnectionOfALink(t *testing.T) {
 			}
 			return nil
 		})
-		if _, declined := r.links.Sign(ctx, it, linkDisposition); declined != DeclinedSigning {
+		if _, declined := r.links.Sign(ctx, it, linkDisposition, ""); declined != DeclinedSigning {
 			t.Fatalf("%q", declined)
 		}
 	})
+}
+
+// TestR_STOR_074_TheLinkChecksRunAgainEveryHour: while links or a handover are on, the loop runs the link checks again once the last
+// full run is an hour old, so a store that stops honouring an override stops getting links without a restart; with both off it does
+// not.
+func TestR_STOR_074_TheLinkChecksRunAgainEveryHour(t *testing.T) {
+	t0 := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+	if due(t0, t0.Add(59*time.Minute)) || !due(t0, t0.Add(time.Hour)) {
+		t.Fatal("due: the boundary is one hour")
+	}
+	r := newRig(t, nil)
+	x := &Snapshot{links: r.links}
+	if x.runs(false, false, t0, t0.Add(30*time.Minute)) || !x.runs(false, false, t0, t0.Add(61*time.Minute)) {
+		t.Fatal("with links on, the checks run again after an hour and not before")
+	}
+	s := r.links.Settings()
+	s.Enabled = false
+	r.links.SetSettings(s)
+	if x.runs(false, false, t0, t0.Add(2*time.Hour)) {
+		t.Fatal("with links and handovers off, the checks ran again")
+	}
+	x.handover.Store(true)
+	if !x.runs(false, false, t0, t0.Add(2*time.Hour)) {
+		t.Fatal("with a handover on, the checks did not run again")
+	}
+	s.Enabled = true
+	r.links.SetSettings(s)
+	r.stores["plain"].IgnoreOverride("response-content-disposition")
+	r.links.RunLinkChecks(context.Background())
+	if st, _ := r.links.State("plain"); st.Usable {
+		t.Fatalf("a store that stopped honouring the override still serves links after the rerun: %+v", st)
+	}
 }

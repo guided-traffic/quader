@@ -64,7 +64,7 @@ func (s itemStore) linkOptions(ctx context.Context, rq *formats.Request, it form
 	}
 	disposition := content.Headers(content.File, fileName(row.Path), false).Get("Content-Disposition")
 	o.Link = func() (blob.Link, bool) {
-		link, declined := links.Sign(ctx, row, disposition)
+		link, declined := links.Sign(ctx, row, disposition, rq.Request.Host)
 		if declined != "" {
 			decline(declined)
 			return blob.Link{}, false
