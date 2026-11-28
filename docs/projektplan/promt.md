@@ -274,6 +274,20 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   thirteen gates, archtest and the integration vet each exit 0. The shared stacks 1 to 3 get the container by a locked `up.sh` after the
   landing. Left: the `valkey` area's scan still admits `quader-bastion:` keys with a TTL (stacks of older bases still write them; P2 may
   make it strict); `rotate-cert.sh valkey` skips the new server (same CA, documented). P2 started at 20:52 on the landed commit.
+- **Docs D1 landed at 22:16** (two commits: the 46 pages moved into seven sections, then the site): `/docs/` served by the `api` role in
+  its own tab with navigation, "On this page", breadcrumbs, its own CSP; the help area and `/api/v1/manual` gone; the app's 12 deep links
+  typed (`docHref`); migration 00163 (the asset store takes the directory `docs`); the e2e help journey (24 s) removed. The landing's
+  gates, renders (0 failed, 0 layout findings; the docs pages looked at by the development agent at 1,440 and 390 px) and the areas
+  `uiassets` and `api` each exit 0. Instance 1 restarted on it at 22:20. Left: the CSP tried in Chromium only; the Ansible role view's
+  link "How to publish a role" 404s on a Bastion (it did before; to hide there); an expired session gets JSON on `/docs` as on every route.
+- **LHF-7 done at 22:05, LHF-5 at 22:21, landing with P2** (26 and 12 commits). LHF-7: 22 gaps closed, 7 narrowed; not built H-323 (its
+  brief was wrong: a chart refusal at the low-water mark refuses the chart's own `api` defaults; its builder recommends `api` memory
+  1280Mi, decided with LHF-8) and H-80 (needs the owner's read-only Docker Hub token `DOCKERHUB_READ_TOKEN`, asked when LHF-8 runs); new
+  Q-REPO-492 (a Maintainer's next mirror pass 10 minutes after the last), Q-HA-343 changed (the scanner pods run under empty accounts of
+  their own). LHF-5: 10 gaps closed, 4 narrowed, three new alerts; not built H-582 (the per-repository fetch-slot cap hangs the
+  pre-emption tests; they need filler holds first) and H-404 (`COLLATE "C"` needs `project.key` and `repositories.key` together and a full
+  integration run). Both go to the design-decision list. Started meanwhile: Valkey P3 and P4 (on main + D1 + P2), LHF-3 (21:52), LHF-9
+  (22:21).
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
