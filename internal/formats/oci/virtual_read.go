@@ -3,6 +3,7 @@ package oci
 import (
 	"cmp"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -610,6 +611,9 @@ func (f *Format) virtualReferrers(ctx context.Context, rq *formats.Request, w ht
 	}
 	slices.SortStableFunc(union, func(a, b unionDesc) int { return cmp.Compare(a.digest, b.digest) })
 	union = slices.CompactFunc(union, func(a, b unionDesc) bool { return a.digest == b.digest })
+	if union, err = withoutHidingAttestations(ctx, st, locals, append(slices.Clone(locals), remotes...), name, subject, union); err != nil {
+		return err
+	}
 	page, cursor, cutOff, err := f.pageReferrers(ctx, rq, name, union)
 	if err != nil {
 		return err
@@ -630,6 +634,57 @@ func (f *Format) virtualReferrers(ctx context.Context, rq *formats.Request, w ht
 		MediaType     string            `json:"mediaType"`
 		Manifests     []json.RawMessage `json:"manifests"`
 	}{2, mediaTypeImageIndex, page})
+}
+
+// withoutHidingAttestations leaves Quader's attestation referrers out of the union when a member holds an older cosign signature tag of
+// the subject (`sha256-<hex>.sig` or `.att`), as ReferrerPlacement keeps them out of the one repository (R-SIG-054, Q-SIG-66): cosign
+// stops reading the older tag once it finds a bundle among the referrers. A remote member counts with the tags it has cached; one only its
+// upstream holds is not seen. Quader writes its referrers into local repositories only, so the locals are asked which digests are its.
+func withoutHidingAttestations(ctx context.Context, st Store, locals, members []vmember, name string, subject [32]byte, union []unionDesc) ([]unionDesc, error) {
+	if len(union) == 0 || len(locals) == 0 {
+		return union, nil
+	}
+	hidden, err := olderSignatureTag(ctx, members, name, subject)
+	if err != nil || !hidden {
+		return union, err
+	}
+	ids := make([]int64, len(locals))
+	for i, m := range locals {
+		ids[i] = m.rq.RepoRef().ID
+	}
+	digests := make([][32]byte, 0, len(union))
+	for _, d := range union {
+		if b, ok := digestFromText(d.digest); ok {
+			digests = append(digests, b)
+		}
+	}
+	ours, err := st.AttestationReferrers(ctx, ids, digests)
+	if err != nil || len(ours) == 0 {
+		return union, err
+	}
+	drop := make(map[string]bool, len(ours))
+	for _, d := range ours {
+		drop[digestText(d)] = true
+	}
+	return slices.DeleteFunc(union, func(d unionDesc) bool { return drop[d.digest] }), nil
+}
+
+// olderSignatureTag reports whether one of the members holds a tag of the older cosign layout for the subject, a remote under the name
+// its upstream spells.
+func olderSignatureTag(ctx context.Context, members []vmember, name string, subject [32]byte) (bool, error) {
+	base := "sha256-" + hex.EncodeToString(subject[:])
+	for _, m := range members {
+		for _, suffix := range []string{".sig", ".att"} {
+			_, found, err := m.rq.Host.Items().Stat(ctx, m.rq.RepoRef(), formats.Path{Path: TagPath(remoteName(m.rq, name), base+suffix)})
+			if err != nil {
+				return false, err
+			}
+			if found {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // pageReferrers keeps the descriptors of the union the caller may read on the virtual repository itself, up to a page of MaxPage

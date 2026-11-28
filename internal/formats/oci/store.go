@@ -87,6 +87,9 @@ type Store interface {
 	// WithheldVersions returns the ids of the live tags of the repositories (by "<project>/<repository>") that point at a
 	// withheld manifest.
 	WithheldVersions(ctx context.Context, repos []string) ([]int64, error)
+	// AttestationReferrers returns those of the manifest digests that are the referrers of Quader's own attestations in one of the
+	// repositories (R-SIG-054): a virtual repository leaves them out of its referrers where a member holds an older cosign signature tag.
+	AttestationReferrers(ctx context.Context, repoIDs []int64, digests [][32]byte) ([][32]byte, error)
 	// Holds reports whether the repository holds any live item below the image name: a tag, a manifest or a blob. A tags list of
 	// a name it holds nothing of answers 404 NAME_UNKNOWN (R-OCI-015).
 	Holds(ctx context.Context, repoID int64, name string) (bool, error)

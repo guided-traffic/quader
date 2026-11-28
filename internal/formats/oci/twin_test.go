@@ -45,6 +45,8 @@ type twin struct {
 	blobs map[[32]byte][]byte
 	// configReads are the manifests whose configuration's read a blob's commit queued (R-OCI-040).
 	configReads []mkey
+	// attestations are the manifest digests AttestationReferrers names as Quader's attestation referrers (R-SIG-054).
+	attestations map[[32]byte]bool
 }
 
 func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, in rows.Published) error {

@@ -101,6 +101,28 @@ func (s *Store) Holds(ctx context.Context, repoID int64, name string) (bool, err
 	return held, err
 }
 
+// AttestationReferrers returns those of the digests that are the referrers of Quader's attestations in one of the repositories.
+func (s *Store) AttestationReferrers(ctx context.Context, repoIDs []int64, digests [][32]byte) ([][32]byte, error) {
+	if len(repoIDs) == 0 || len(digests) == 0 {
+		return nil, nil
+	}
+	in := make([][]byte, len(digests))
+	for i := range digests {
+		in[i] = digests[i][:]
+	}
+	var out [][32]byte
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		got, err := qs.SigningAttestationReferrersAmong(ctx, q.SigningAttestationReferrersAmongParams{RepoIds: repoIDs, Digests: in})
+		for _, b := range got {
+			if len(b) == 32 {
+				out = append(out, [32]byte(b))
+			}
+		}
+		return err
+	})
+	return out, err
+}
+
 // CatalogNames lists the image names of the repository that hold a manifest, after the cursor name, at most limit.
 func (s *Store) CatalogNames(ctx context.Context, repoID int64, after string, limit int) ([]string, error) {
 	if limit <= 0 {

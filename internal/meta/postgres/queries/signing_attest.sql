@@ -84,6 +84,13 @@ WITH gone AS (DELETE FROM signing_attestations WHERE item_id = sqlc.arg(item_id)
 DELETE FROM signature_attachments a USING gone
  WHERE a.item_id = gone.item_id AND a.signature_id = gone.signature_id AND a.source = 'issued';
 
+-- name: SigningAttestationReferrersAmong :many
+-- Those of the manifest digests that are the referrers of Quader's attestations in one of the repositories: the union of a virtual
+-- repository leaves them out where a member holds an older cosign signature tag of the subject (R-SIG-054, Q-SIG-66).
+SELECT DISTINCT referrer::bytea AS referrer
+  FROM signing_attestations
+ WHERE repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND referrer = ANY(sqlc.arg(digests)::bytea[]);
+
 -- name: SigningReferrerStored :one
 -- Whether the referrer manifest of an attestation is stored in the repository: a deleted one is made again (R-SIG-054).
 SELECT EXISTS (SELECT 1 FROM items WHERE repo_id = sqlc.arg(repo_id)::bigint AND blob_sha256 = sqlc.arg(digest)::bytea

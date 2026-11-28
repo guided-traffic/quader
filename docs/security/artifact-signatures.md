@@ -103,7 +103,8 @@ computed of the stored tarball. A receipt attestation is a statement of every ar
 bundle with the identity's leaf (R-SIG-051, R-SIG-052); both are kept in stage 1's store with `identity_id` set and the attachment source
 `issued` (one mechanism, `RecordIssued`), which the gate never counts (R-SIG-062) and the trust job never judges. An attestation is served
 through the API to whoever may read the item, and an image's is written as a referrer by the system (`system:signing`) where it hides no
-older signature (R-SIG-054). The signatures answers decode its statement for their readers of R-SIG-034 (R-SIG-055, Q-SIG-234), which
+older signature (R-SIG-054); a virtual repository leaves it out of its referrers where any member holds an older `.sig` or `.att` tag of
+the digest. The signatures answers decode its statement for their readers of R-SIG-034 (R-SIG-055, Q-SIG-234), which
 include a holder of `content:metadata-read` without `read`: what it adds is the receipt's own snapshot of facts those answers already show
 (the origin with the CI claims through R-SIG-010's allowlist, the integrity states) and of the malware and vulnerability states, within the
 statement's bounds and without an e-mail address; the bundle itself stays with the item's readers. Retiring an uploaded identity drops its sealed key from the database
@@ -224,8 +225,6 @@ object store is answered pending (Q-SIG-140). PostgreSQL down fails the download
   Quader's attestation only through the API.
 - [H-1216](#h-1216--a-retired-identitys-referrer-stays-among-an-images-referrers-until-the-job-made-it-again): a retired identity's
   referrer stays among an image's referrers until the job made it again.
-- [H-1217](#h-1217--through-a-virtual-repository-quaders-referrer-of-one-member-can-hide-an-older-signature-tag-of-another): through a
-  virtual repository, Quader's referrer of one member can hide an older signature tag of another.
 - [H-1199](../spec/signatures.md#h-1199--a-client-that-resolves-a-range-picks-a-version-the-gate-refuses): a client that resolves a range
   picks a version the gate refuses.
 - [H-1200](../spec/signatures.md#h-1200--docker-and-ansible-galaxy-fail-a-first-pull-through-a-gated-remote-when-the-checks-outlast-the-wait):
@@ -487,17 +486,6 @@ attestations at once and the retirement writes each of them as work at priority 
 the job replaces it, minutes for a backlog of thousands; a verifier that still trusts the retired identity's chain (an old trusted root, a CA
 anchor of the company) verifies it meanwhile. The certificate's chain is the trust a verifier holds, not Quader's list. What makes it real: a
 retirement of a key that was taken, a large backlog, and verifiers that do not refresh the trusted root.
-
-### H-1217 · Through a virtual repository, Quader's referrer of one member can hide an older signature tag of another
-
-Component: the virtual repository's referrers union (R-SIG-027, R-SIG-054). Subject: verifiers that pull an image through a virtual repository
-whose local member holds the image with Quader's referrer while another member (a remote, or a second local repository) holds a cosign
-signature of the same digest in the older layout (`sha256-<hex>.sig`, `.att`). Live since package 3 of stage 2. Quader's referrer stands only
-where its own repository holds no such tag (Q-SIG-66), but the union of a virtual repository lists the referrers of every member and the
-filter R-SIG-054 names, which would leave Quader's out there, is not built; cosign 3 then finds a bundle among the referrers and stops
-reading the older tag, so `cosign verify` of the publisher's older signature through the virtual address fails, while the same image's address
-of the member that holds the tag verifies. What makes it real: the same digest pushed to a local repository and signed in the older layout
-in another member of the same virtual repository.
 
 ### H-1233 · A timestamp of a Sigstore bundle or a Notation signature whose authority names its signer by its key is not read
 

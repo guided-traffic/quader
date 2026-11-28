@@ -581,7 +581,7 @@ virtual repository as the addressed one.
 | Manifest by tag | `virtualManifestGet` | `walk` over the local members, then the remote members, in member order; each through `handleManifestGet` (a remote through the remote request path) |
 | Manifest or blob by digest | `virtualByDigest`, `digestSteps` | three passes: the local members; the caches of the remote members (`serveCached`, `Remote().Cached`, no upstream); the remote members the caller may fill |
 | Tags list | `virtualTagsList` | each member's readable tags (`localMemberTags`, `remoteMemberTags`), merged by `virtualAdapter.Merge`, read again on the virtual repository (`pageVisible`), paged |
-| Referrers | `virtualReferrers` | each local member's page after `last`, each remote member's list (`remoteReferrerList`), deduplicated by digest, read again on the virtual repository (`pageReferrers`) |
+| Referrers | `virtualReferrers` | each local member's page after `last`, each remote member's list (`remoteReferrerList`), deduplicated by digest, without Quader's attestation referrers where a member holds an older cosign tag of the digest (`withoutHidingAttestations`, `Store.AttestationReferrers`, R-SIG-054), read again on the virtual repository (`pageReferrers`) |
 | Catalog | the registry root | not answered for a virtual repository (R-OCI-017) |
 
 `walk` ([virtual_read.go](../../internal/formats/oci/virtual_read.go)) is the one rule for a miss and a failure (Q-OCI-162): a member that has not got the item, refuses the caller or may not be

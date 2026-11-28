@@ -1,6 +1,6 @@
 # Signatures on artifacts
 
-Status: built, all three stages, except the virtual repository's filter of R-SIG-054 (H-1217), what R-SIG-024 and R-SIG-025 leave to
+Status: built, all three stages, except what R-SIG-024 and R-SIG-025 leave to
 the trash can, retention and copy of [storage.md](storage.md), and the test cases R-SIG-028 and R-SIG-033 name as not built. Stage 1 is
 built in four packages ([developer/signatures.md](../developer/signatures.md)): the format
 contract's declaration and detector of every format, kit check 18, the store of signature objects, signatures, attachments and origins
@@ -2417,8 +2417,8 @@ Priority: **P1** · Covers: quader-only
   - **remote:** it is stored in the remote's cache under the image's name, and the referrers answer is the upstream's with Quader's
     referrers of the digest appended; an answer that is 404 stays 404 ([formats/oci.md](formats/oci.md) R-OCI-024), and the attestation
     is then reached through the API.
-  - **virtual:** the union of its members' (R-SIG-027), leaving Quader's referrers out when a member that serves the digest holds a `.sig`
-    or `.att` tag for it, so that the union hides no older signature either.
+  - **virtual:** the union of its members' (R-SIG-027), leaving Quader's referrers out when a member holds a `.sig` or `.att` tag for the
+    digest (a remote one cached), so that the union hides no older signature either; a tag only a remote's upstream holds is not seen.
 - **Every other format, and an image whose referrer would hide a signature:** the API, not the format's wire. `GET
   /api/v1/projects/{projectKey}/repositories/{repoKey}/attestation?path=<item path>` answers the bundle
   (`application/vnd.dev.sigstore.bundle.v0.3+json`, `Content-Disposition: attachment; filename="<file>.quader.sigstore.json"`), with the
@@ -2451,9 +2451,9 @@ Priority: **P1** · Covers: quader-only
   cluster: with Quader's referrer beside a `.sig` tag of the same digest, `cosign verify --key` of the publisher's older signature fails
   ("no matching attestations: expected key signature, not certificate"); the deprecated flag `--new-bundle-format=false` (hidden from
   `--help`) makes it read the `.sig` tag and verify, `--experimental-oci11=false` does not. The route answers the bundle while its identity is current
-  or previous. Not built: the virtual repository's union that leaves Quader's referrers out when another member holds an older signature tag of
-  the digest ([H-1217](../security/artifact-signatures.md#h-1217--through-a-virtual-repository-quaders-referrer-of-one-member-can-hide-an-older-signature-tag-of-another));
-  a virtual repository lists Quader's referrers of a local member, which never stand beside an older signature tag of that member (Q-SIG-183).
+  or previous. The virtual repository's union stats `sha256-<hex>.sig` and `.att` in each member and, where one stands, drops the
+  descriptors `signing_attestations.referrer` names for its local members (`withoutHidingAttestations` in
+  [virtual_read.go](../../internal/formats/oci/virtual_read.go), `SigningAttestationReferrersAmong`; built 2026-11-28).
 
 Acceptance criteria:
 

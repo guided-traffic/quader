@@ -401,6 +401,15 @@ func TestR_SIG_054_AnImagesAttestationIsAReferrerUntilAnOlderSignatureTagArrives
 	if n := f.st.Number(`SELECT count(*) FROM package_versions pv JOIN packages p ON p.id = pv.package_id WHERE p.repo_id = $1`, repoID); n != 0 {
 		t.Errorf("the referrer made %d versions", n)
 	}
+	// The union of a virtual repository knows Quader's referrer from the image and from any other digest (R-SIG-054).
+	referrer, err := hex.DecodeString(f.st.Text(`SELECT encode(digest, 'hex') FROM oci_manifests WHERE repo_id = $1 AND subject = $2`, repoID, img[:]))
+	if err != nil || len(referrer) != 32 {
+		t.Fatalf("the referrer's digest: %v", err)
+	}
+	if ours, err := f.oci.AttestationReferrers(context.Background(), []int64{repoID}, [][32]byte{[32]byte(referrer), img}); err != nil ||
+		len(ours) != 1 || ours[0] != [32]byte(referrer) {
+		t.Errorf("Quader's referrers among the referrer and the image: %x, %v", ours, err)
+	}
 	if raw := f.attestation("docker-local", "app/_manifests/"+dg(img)); raw == nil || f.verifies(raw, img) != nil {
 		t.Errorf("the image's bundle is not served or does not verify")
 	}

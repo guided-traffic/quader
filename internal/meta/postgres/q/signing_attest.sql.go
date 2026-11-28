@@ -306,6 +306,39 @@ func (q *Queries) SigningAttestationOf(ctx context.Context, arg SigningAttestati
 	return items, nil
 }
 
+const signingAttestationReferrersAmong = `-- name: SigningAttestationReferrersAmong :many
+SELECT DISTINCT referrer::bytea AS referrer
+  FROM signing_attestations
+ WHERE repo_id = ANY($1::bigint[]) AND referrer = ANY($2::bytea[])
+`
+
+type SigningAttestationReferrersAmongParams struct {
+	RepoIds []int64
+	Digests [][]byte
+}
+
+// Those of the manifest digests that are the referrers of Quader's attestations in one of the repositories: the union of a virtual
+// repository leaves them out where a member holds an older cosign signature tag of the subject (R-SIG-054, Q-SIG-66).
+func (q *Queries) SigningAttestationReferrersAmong(ctx context.Context, arg SigningAttestationReferrersAmongParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, signingAttestationReferrersAmong, arg.RepoIds, arg.Digests)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var referrer []byte
+		if err := rows.Scan(&referrer); err != nil {
+			return nil, err
+		}
+		items = append(items, referrer)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signingBundle = `-- name: SigningBundle :many
 SELECT raw FROM signature_objects WHERE sha256 = $1::bytea AND raw IS NOT NULL
 `
