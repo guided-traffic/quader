@@ -150,14 +150,18 @@ func signatureBytes(ctx context.Context, in scheme.Input) ([]byte, error) {
 	return nil, pki.Malformed("the package holds no %s", signatureEntry)
 }
 
+// zipError is the refusal of a package the bounded zip reader refused; the check's own end and a read of the object store that broke
+// off are a check that could not run, tried again.
 func zipError(ctx context.Context, err error) error {
-	if ctx.Err() != nil {
+	switch {
+	case ctx.Err() != nil:
 		return pki.Transient(ctx.Err())
-	}
-	if untrusted.IsTooLarge(err) {
+	case untrusted.IsTooLarge(err):
 		return pki.TooLarge("the package or its signature entry is beyond the bounds of the zip reader")
+	case untrusted.IsRefused(err):
+		return pki.Malformed("the package cannot be read as a zip archive")
 	}
-	return pki.Malformed("the package cannot be read as a zip archive")
+	return pki.Transient(err)
 }
 
 // signerChain finds a signer's certificate and the chain the SignedData carries for it, leaf first, and checks that it links and uses

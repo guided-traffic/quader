@@ -152,7 +152,7 @@ func readCollection(ctx context.Context, in scheme.Input) (*collection, error) {
 	}
 	defer r.Close()
 	tr := untrusted.NewTarGz(ctx, r, untrusted.Limits{StreamBytes: in.Limits.MaxContentSize, UncompressedBytes: maxManifest + maxFiles},
-		untrusted.ContainedSymlinks())
+		untrusted.ContainedSymlinks(), untrusted.SourceSize(content.Size()))
 	c := &collection{sums: map[string]string{}, links: map[string]string{}}
 	for {
 		e, err := tr.Next()
@@ -192,13 +192,16 @@ func (c *collection) add(tr *untrusted.TarReader, name string) error {
 	return err
 }
 
-// archiveError is the refusal of an archive the bounded reader refused, or the check's own end.
+// archiveError is the refusal of an archive the bounded reader refused; the check's own end and a read of the object store that broke
+// off are a check that could not run, tried again.
 func archiveError(ctx context.Context, err error) error {
-	if ctx.Err() != nil {
+	switch {
+	case ctx.Err() != nil:
 		return pki.Transient(ctx.Err())
-	}
-	if untrusted.IsTooLarge(err) {
+	case untrusted.IsTooLarge(err):
 		return pki.TooLarge("the collection archive is beyond the bounds of its reader")
+	case untrusted.IsRefused(err):
+		return pki.Malformed("the collection archive cannot be read")
 	}
-	return pki.Malformed("the collection archive cannot be read")
+	return pki.Transient(err)
 }

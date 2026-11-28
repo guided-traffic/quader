@@ -3,7 +3,6 @@ package untrusted
 import (
 	"archive/tar"
 	"bufio"
-	"compress/flate"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -59,6 +58,10 @@ type TarOption func(*TarReader)
 // hands the entry out with its [Entry.Target], and a link counts against Limits.Entries like any entry.
 func ContainedSymlinks() TarOption { return func(t *TarReader) { t.symlinks = true } }
 
+// SourceSize names the length of the source, as its store recorded it: a source that ends before that many bytes broke off, and the
+// reader answers that failure instead of a refusal of the archive. Without it only an error other than io.EOF counts as one.
+func SourceSize(n int64) TarOption { return func(t *TarReader) { t.src.size = n } }
+
 // maxLinkHops bounds the resolution of a chain of links by [ResolveLink], as an operating system bounds a chain of symbolic links.
 const maxLinkHops = 40
 
@@ -85,7 +88,7 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 type TarReader struct {
 	ctx context.Context
 	l   Limits
-	r   io.Reader
+	src *source
 
 	st  *state
 	cr  *countReader
@@ -119,7 +122,7 @@ func NewTarGz(ctx context.Context, r io.Reader, l Limits, opts ...TarOption) *Ta
 }
 
 func newTarGz(ctx context.Context, r io.Reader, l Limits) *TarReader {
-	return &TarReader{ctx: ctx, l: l, r: r, st: &state{ctx: ctx}, names: map[string]struct{}{}}
+	return &TarReader{ctx: ctx, l: l, src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}}
 }
 
 // Next advances to the next entry. It returns io.EOF after the last one, once the
@@ -154,7 +157,7 @@ func (t *TarReader) Next() (Entry, error) {
 
 func (t *TarReader) start() error {
 	t.started = true
-	t.br = bufio.NewReaderSize(t.r, 32<<10)
+	t.br = bufio.NewReaderSize(t.src, 32<<10)
 	t.cr = &countReader{br: t.br, st: t.st, guard: maxGzipHeaderBytes}
 	zr, err := gzip.NewReader(t.cr)
 	if err != nil {
@@ -356,22 +359,51 @@ func (t *TarReader) finish() error {
 	return nil
 }
 
-// classify turns what the layers returned into the error of the reader.
+// classify turns what the layers returned into the error of the reader: a bound or the deadline a layer met, else the source's own
+// failure, else a refusal of the content.
 func (t *TarReader) classify(err error) error {
 	if t.st.err != nil {
 		return t.st.err
 	}
+	if t.src.err != nil {
+		return t.src.err
+	}
 	if _, ok := errs.As(err); ok {
 		return err
 	}
-	var corrupt flate.CorruptInputError
-	switch {
-	case errors.Is(err, gzip.ErrHeader), errors.Is(err, gzip.ErrChecksum), errors.Is(err, io.ErrUnexpectedEOF),
-		errors.Is(err, io.EOF), errors.Is(err, tar.ErrHeader), errors.Is(err, tar.ErrFieldTooLong),
-		errors.As(err, &corrupt):
-		return Refused("the content is not a valid gzip-compressed tar archive", errs.WithCause(err))
+	return Refused("the content is not a valid gzip-compressed tar archive", errs.WithCause(err))
+}
+
+// source keeps the first failure of the stream under the archive: an error other than io.EOF, or an end before the size SourceSize
+// named (size is -1 without it). The gzip and tar readers fold what they meet into their own errors; the reader answers this failure
+// instead, so a store that breaks off is told from an archive that is damaged.
+type source struct {
+	r    io.Reader
+	size int64
+	n    int64
+	err  error
+}
+
+func (s *source) Read(p []byte) (int, error) {
+	if s.err != nil {
+		return 0, s.err
 	}
-	return fmt.Errorf("read archive: %w", err)
+	n, err := s.r.Read(p)
+	s.n += int64(n)
+	switch {
+	case err == nil:
+	case errors.Is(err, io.EOF) && (s.size < 0 || s.n >= s.size):
+	case errors.Is(err, io.EOF):
+		s.err = fmt.Errorf("read archive: the source of %d bytes ended after %d", s.size, s.n)
+	case errors.Is(err, io.ErrUnexpectedEOF): // kept apart from the archive that ends inside an entry
+		s.err = fmt.Errorf("read archive: the source broke off after %d bytes: %v", s.n, err)
+	default:
+		s.err = fmt.Errorf("read archive: %w", err)
+	}
+	if s.err != nil {
+		return n, s.err
+	}
+	return n, err
 }
 
 // CountTarGz is the streaming pass R-ARCH-028 allows a format: it counts the

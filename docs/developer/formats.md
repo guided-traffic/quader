@@ -574,6 +574,9 @@ kit's tightened limits: it must not panic, finish within its deadline, fail only
 Every reader takes a `Limits` and treats an unset field as the default (`DefaultLimits().Tighten(l)`), so a zero `Limits` is never unbounded; a format can only tighten
 (`Descriptor.Limits`, `Tighten`). A `Limits` field that is crossed is `untrusted.TooLarge` (413); a structure the readers refuse is `untrusted.Refused` (422, code `content_refused`).
 A format maps both to the codes of its protocol; `IsTooLarge` and `IsRefused` classify. Decision: [Q-ARCH-217](../spec/architecture.md#decisions).
+A failure of the source under an archive is neither: an error other than `io.EOF`, or a zip read or a tar stream (`SourceSize`) that ends
+inside the size the caller named, is answered as that failure, so a caller retries an object store that broke off instead of judging the
+content (the signature checks do, [artifact-signatures.md](../security/artifact-signatures.md#what-a-verdict-rests-on)).
 
 | File | Responsibility |
 |---|---|
@@ -581,7 +584,7 @@ A format maps both to the codes of its protocol; `IsTooLarge` and `IsRefused` cl
 | [bounded.go](../../internal/formats/untrusted/bounded.go) | `Limit` and `ReadAll` (fail with `TooLarge` instead of cutting), `WithContext`, `Limits.Context` (the deadline) |
 | [json.go](../../internal/formats/untrusted/json.go) | `CheckJSON` (one pass over the bytes for nesting depth and number of values, strings skipped), `DecodeJSON`, `UnmarshalJSON` |
 | [xml.go](../../internal/formats/untrusted/xml.go) | `CheckXML` (any declaration, so any document type declaration, is refused; nesting depth; well-formedness; UTF-8 only), `DecodeXML`, `UnmarshalXML` |
-| [tar.go](../../internal/formats/untrusted/tar.go) | `NewTarGz`, `TarReader` (`Next`, `Read`, `ReadEntry`), `CountTarGz` |
+| [tar.go](../../internal/formats/untrusted/tar.go) | `NewTarGz` (options `ContainedSymlinks`, `SourceSize`), `TarReader` (`Next`, `Read`, `ReadEntry`), `CountTarGz` |
 | [zip.go](../../internal/formats/untrusted/zip.go) | `NewZip`, `NewZipDeclared`, `ZipReader` (`Entries`, `CheckEntry`, `ReadEntry`); `CheckEntry` judges the bounds of one entry (declared size, ratio) from its declaration and reads nothing, so a caller that can go on without the entry tells them from the bounds of the whole archive, which only `ReadEntry` meets; `Limits.DeclaredEntryCap` lets such a caller count a rejected entry at its bound toward the declared total (R-VULN-004, Q-VULN-116) |
 
 What the archive readers enforce, and what stays with the format:

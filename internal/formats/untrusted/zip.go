@@ -54,8 +54,44 @@ type ZipReader struct {
 	ctx     context.Context
 	l       Limits
 	zr      *zip.Reader
+	src     *sourceAt
 	entries []ZipEntry
 	read    int64
+}
+
+// sourceAt keeps the first failure of the store under the archive: an error other than io.EOF, or a read that ends inside the
+// size the caller named. The checks fold whatever a read returns into a refusal; the reader answers this failure instead, so a
+// store that breaks off is told from an archive that is damaged.
+type sourceAt struct {
+	ra   io.ReaderAt
+	size int64
+	err  error
+}
+
+func (s *sourceAt) ReadAt(p []byte, off int64) (int, error) {
+	n, err := s.ra.ReadAt(p, off)
+	if err == nil {
+		return n, nil
+	}
+	if errors.Is(err, io.EOF) && int64(n) >= min(int64(len(p)), s.size-off) {
+		return n, err // a read up to or past the end, as io.ReaderAt allows
+	}
+	if s.err == nil {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			s.err = fmt.Errorf("read archive: the source of %d bytes ended at %d: %v", s.size, off+int64(n), err)
+		} else {
+			s.err = fmt.Errorf("read archive: %w", err)
+		}
+	}
+	return n, s.err
+}
+
+// failure is the store's failure when there was one, else err.
+func (s *sourceAt) failure(err error) error {
+	if err != nil && s.err != nil {
+		return s.err
+	}
+	return err
 }
 
 // NewZip opens the archive in ra, size bytes long. The central directory is read
@@ -78,21 +114,33 @@ func NewZipDeclared(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (
 }
 
 func newZip(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (*ZipReader, error) {
-	recs, err := scanCentral(ctx, ra, size, l)
+	src := &sourceAt{ra: ra, size: size}
+	z, err := openZip(ctx, src, size, l)
+	if err != nil {
+		if cerr := ctx.Err(); cerr != nil {
+			return nil, cerr
+		}
+		return nil, src.failure(err)
+	}
+	return z, nil
+}
+
+func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipReader, error) {
+	recs, err := scanCentral(ctx, src, size, l)
 	if err != nil {
 		return nil, err
 	}
-	if err := checkLocal(ctx, ra, size, recs); err != nil {
+	if err := checkLocal(ctx, src, size, recs); err != nil {
 		return nil, err
 	}
-	zr, err := zip.NewReader(ra, size)
+	zr, err := zip.NewReader(src, size)
 	if err != nil {
 		return nil, Refused("the content is not a valid zip archive", errs.WithCause(err))
 	}
 	if len(zr.File) != len(recs) {
 		return nil, Refused("the central directory is read differently by two readers")
 	}
-	z := &ZipReader{ctx: ctx, l: l, zr: zr}
+	z := &ZipReader{ctx: ctx, l: l, zr: zr, src: src}
 	var declared int64
 	for i, f := range zr.File {
 		if f.Name != recs[i].name {
@@ -209,7 +257,7 @@ func (z *ZipReader) ReadEntry(e ZipEntry, max int64) ([]byte, error) {
 	}
 	rc, err := z.zr.File[e.index].Open()
 	if err != nil {
-		return nil, Refused("the entry cannot be opened", errs.WithCause(err))
+		return nil, z.src.failure(Refused("the entry cannot be opened", errs.WithCause(err)))
 	}
 	defer rc.Close()
 	data, err := io.ReadAll(io.LimitReader(WithContext(z.ctx, rc), e.Size+1))
@@ -217,7 +265,7 @@ func (z *ZipReader) ReadEntry(e ZipEntry, max int64) ([]byte, error) {
 		if cerr := z.ctx.Err(); cerr != nil {
 			return nil, cerr
 		}
-		return nil, Refused(fmt.Sprintf("entry %q is damaged", shorten(e.Name)), errs.WithCause(err))
+		return nil, z.src.failure(Refused(fmt.Sprintf("entry %q is damaged", shorten(e.Name)), errs.WithCause(err)))
 	}
 	if int64(len(data)) != e.Size {
 		return nil, Refused(fmt.Sprintf("entry %q is not as large as its header says", shorten(e.Name)))
@@ -278,7 +326,7 @@ func endRecord(ra io.ReaderAt, size int64) (total, cdSize, cdOff int64, err erro
 	tail := min(size, maxComment+eocdLen)
 	buf := make([]byte, tail)
 	if _, err := ra.ReadAt(buf, size-tail); err != nil && !errors.Is(err, io.EOF) {
-		return 0, 0, 0, err
+		return 0, 0, 0, Refused("the content is not a zip archive", errs.WithCause(err))
 	}
 	at := -1
 	for i := len(buf) - eocdLen; i >= 0; i-- {

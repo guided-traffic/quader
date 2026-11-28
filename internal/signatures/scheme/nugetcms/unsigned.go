@@ -110,19 +110,27 @@ func endRecord(ra io.ReaderAt, size int64) (end []byte, at int64, err error) {
 			continue
 		}
 		at = size - tail + int64(i)
-		if at >= 20 && locator(ra, at-20) {
-			return nil, 0, pki.Unsupported(signatures.ReasonVersionUnsupported, "a zip64 package is not one Quader reads the unsigned bytes of")
+		if at >= 20 {
+			zip64, err := locator(ra, at-20)
+			if err != nil {
+				return nil, 0, pki.Transient(err)
+			}
+			if zip64 {
+				return nil, 0, pki.Unsupported(signatures.ReasonVersionUnsupported, "a zip64 package is not one Quader reads the unsigned bytes of")
+			}
 		}
 		return append([]byte(nil), buf[i:]...), at, nil
 	}
 	return nil, 0, pki.Malformed("the package has no end-of-central-directory record")
 }
 
-// locator reports whether a zip64 end locator stands at off.
-func locator(ra io.ReaderAt, off int64) bool {
+// locator reports whether a zip64 end locator stands at off, which lies inside the package.
+func locator(ra io.ReaderAt, off int64) (bool, error) {
 	var b [4]byte
-	_, err := ra.ReadAt(b[:], off)
-	return err == nil && binary.LittleEndian.Uint32(b[:]) == sigEnd64Locate
+	if _, err := ra.ReadAt(b[:], off); err != nil {
+		return false, err
+	}
+	return binary.LittleEndian.Uint32(b[:]) == sigEnd64Locate, nil
 }
 
 // centralRecords splits the central directory into its records.
@@ -196,7 +204,7 @@ func (z *zipLayout) writeLocal(ctx context.Context, ra io.ReaderAt, h hash.Hash,
 		if err := ctx.Err(); err != nil {
 			return pki.Transient(err)
 		}
-		if _, err := io.Copy(h, io.NewSectionReader(ra, off, n)); err != nil {
+		if _, err := io.CopyN(h, io.NewSectionReader(ra, off, n), n); err != nil { // a short read is the store's, never fewer bytes hashed
 			return pki.Transient(err)
 		}
 		return nil

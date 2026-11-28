@@ -571,7 +571,10 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
   whose publisher looks for the badge; 1: a fill, a pass or a background fetch; 2: a subject that arrived after its signature; 3: discovery
   and the daily retry of `failed`), then `not_before`, with `signatures.concurrency` (default 4) checks in flight.
 - **Attempts.** A check that could not run (the object store, a timeout) spends one of `signatures.max_attempts` (default 5) and is due
-  again after a doubling back-off from one minute; after the last it is `failed`, and the task's discovery makes it due once a day.
+  again after a doubling back-off from one minute; after the last it is `failed`, and the task's discovery makes it due once a day. A read
+  of the object store that breaks off inside a package or an archive (NuGet's signature entry and unsigned bytes, an Ansible collection)
+  is such a check: the bounded readers tell a store that failed or ended before the blob's recorded size from a damaged archive, which alone
+  is `malformed`.
 - **Orphans.** The job removes a signature without attachments and an object without signatures.
 - **Queue.** `signatures` is a queue of its own (`jobs.workers.signatures`, default 1), so that neither the malware scanning nor the
   advisory sync waits behind a backlog of signatures.

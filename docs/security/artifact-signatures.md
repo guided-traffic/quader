@@ -80,6 +80,9 @@ that holds it, exactly as the committed digest of a keyless scheme is.
   content it stored (R-SIG-006, [Q-SIG-23](../spec/signatures.md#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)); a key
   added later checks against it. The digest is as trustworthy as the worker that computed it and the database row that holds it.
 - **The original is kept** in `signature_objects` (bounded) or as the item that carries it, so a re-judgement needs no upstream.
+- **A read that breaks off is retried, not judged.** A failure of the object store inside a NuGet package or an Ansible collection, or a
+  stream that ends before the blob's recorded size, is a check that could not run (R-SIG-006, its attempts); only a damaged archive is
+  `malformed`.
 
 ## Quader's own signature (stage 2)
 
@@ -453,14 +456,6 @@ refused for, once a minute per repository, path, caller and client address on ea
 it answers the manifest's digest, size and media type, none of its content, and a push asks it for every manifest it puts. What remains open is the read itself: the trace tells who pulled an unverified image, it does
 not stop the pull, and an event the full buffer drops is in the log stream only (R-OPS-015). What makes it real: a deploy token used also to
 pull into a cluster, or a CI job that pushes and runs images with one credential.
-
-### H-1203 · An object store that breaks off inside a package or an archive makes a signature unreadable instead of retried
-
-Component: the read of NuGet's signature entry and unsigned bytes and of an Ansible collection's files (R-SIG-006). Subject: a signature
-whose content read broke off in the middle. Live from stage 1. A whole-blob read or a hash stream that fails is a check that could not run
-and is tried again with its back-off; an error inside the bounded zip or tar reader is reported by the reader as a damaged archive, so the
-signature is recorded `malformed` ("Signature could not be read") and is checked again only when its subject is committed again. What
-makes it real: a transient object-store failure during the check of a NuGet package or an Ansible collection.
 
 ### H-1210 · An imported signing key passes through the administrator's browser
 
