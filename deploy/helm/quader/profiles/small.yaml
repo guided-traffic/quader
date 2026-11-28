@@ -12,7 +12,7 @@ api:
       cpu: 500m
       memory: 512Mi
     limits:
-      memory: 1Gi
+      memory: 1280Mi
   spool:
     sizeLimit: 5Gi
 packages:
@@ -24,7 +24,7 @@ packages:
       cpu: 500m
       memory: 512Mi
     limits:
-      memory: 1Gi
+      memory: 1280Mi
   spool:
     sizeLimit: 10Gi
 worker:

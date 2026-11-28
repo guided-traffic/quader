@@ -42,7 +42,7 @@ therefore refuses instead of being OOM-killed, which would cut every transfer it
 reading are such an overload: before Q-ARCH-500 a thousand of them OOM-killed a 1 GiB replica in a forced reproduction, through the kernel's socket
 buffers, which the heap does not show. What the guard does not stop: one client's
 slow requests holding every slot ([H-322](../spec/architecture.md#h-322--slow-requests-of-one-client-take-the-memory-slots-of-every-client)),
-retained memory above the high-water mark ([H-323](../spec/architecture.md#h-323--a-replica-that-retains-memory-above-the-high-water-mark-refuses-every-request)),
+retained memory beyond the cache budgets that the chart checks ([H-323](../spec/architecture.md#h-323--a-replica-that-retains-memory-above-the-low-water-mark-refuses-every-request)),
 a cache that grows after a request was admitted ([H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges)),
 connections that send no request ([H-324](../spec/architecture.md#h-324--connections-that-send-no-request-are-outside-the-memory-guard)),
 and the kernel's memory of a replica whose cgroup is not its own ([H-988](../spec/architecture.md#h-988--where-the-replicas-cgroup-is-not-its-own-the-kernels-memory-is-outside-the-guard)).
@@ -86,7 +86,7 @@ The gaps of the spec pages whose mechanism this page describes:
 
 - [H-43](../spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica): the general rate limits count per replica while Valkey is unavailable, and lose counters in a failover.
 - [H-322](../spec/architecture.md#h-322--slow-requests-of-one-client-take-the-memory-slots-of-every-client): slow requests of one client take the memory slots of every client.
-- [H-323](../spec/architecture.md#h-323--a-replica-that-retains-memory-above-the-high-water-mark-refuses-every-request): a replica that retains memory above the high-water mark refuses every request.
+- [H-323](../spec/architecture.md#h-323--a-replica-that-retains-memory-above-the-low-water-mark-refuses-every-request): a replica that retains memory above the low-water mark, beyond the cache budgets the chart checks, refuses every request.
 - [H-324](../spec/architecture.md#h-324--connections-that-send-no-request-are-outside-the-memory-guard): connections that send no request are outside the memory guard.
 - [H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges): a cache that grows after a request was admitted is outside the memory charges.
 - [H-988](../spec/architecture.md#h-988--where-the-replicas-cgroup-is-not-its-own-the-kernels-memory-is-outside-the-guard): where the replica's cgroup is not its own, the kernel's memory is outside the guard.

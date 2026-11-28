@@ -333,7 +333,7 @@ func TestEndpoints(t *testing.T) {
 		if at(d, "spec", "replicas") != 3 {
 			t.Errorf("pool replicas = %v, want the pool's replicaCount", at(d, "spec", "replicas"))
 		}
-		if str(at(pod, "containers", "0", "resources", "limits"), "memory") != "1Gi" {
+		if str(at(pod, "containers", "0", "resources", "limits"), "memory") != "1280Mi" {
 			t.Errorf("pool limits = %v, want the override", at(pod, "containers", "0", "resources", "limits"))
 		}
 		if got := str(at(pod, "containers", "0", "resources", "requests"), "cpu"); got != "1" {

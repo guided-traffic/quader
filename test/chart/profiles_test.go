@@ -159,11 +159,11 @@ func TestR_HA_050_SizingProfiles(t *testing.T) {
 				}
 			}
 
-			// After the cut into roles every profile adds api: 2 replicas (an HPA of 2 to 4 in medium and large), 500m / 512Mi, 1Gi, 5Gi.
+			// After the cut into roles every profile adds api: 2 replicas (an HPA of 2 to 4 in medium and large), 500m / 512Mi, 1280Mi, 5Gi.
 			api := find(docs, "Deployment", "quader-api")
 			apiRes := at(api, "spec", "template", "spec", "containers", "0", "resources")
-			if quantity(at(apiRes, "requests", "cpu")) != "500m" || quantity(at(apiRes, "requests", "memory")) != "512Mi" || quantity(at(apiRes, "limits", "memory")) != "1Gi" {
-				t.Errorf("api resources = %v, want 500m / 512Mi and a 1Gi limit", apiRes)
+			if quantity(at(apiRes, "requests", "cpu")) != "500m" || quantity(at(apiRes, "requests", "memory")) != "512Mi" || quantity(at(apiRes, "limits", "memory")) != "1280Mi" {
+				t.Errorf("api resources = %v, want 500m / 512Mi and a 1280Mi limit", apiRes)
 			}
 			apiHPA := find(docs, "HorizontalPodAutoscaler", "quader-api")
 			if (name == "small") != (apiHPA == nil) {

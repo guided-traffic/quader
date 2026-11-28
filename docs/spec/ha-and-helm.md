@@ -4253,7 +4253,7 @@ The chart MUST refuse to render, naming the offending value, before anything is 
 | `worker.replicaCount`, `api.replicaCount` or `packages.replicaCount` (or its `autoscaling.minReplicas`) < 1 | the value |
 | `config.storage.upload.max_size` > the spool budget derived from the `packages` spool size; the upload limit of the UI's content route (`config.ui.deploy.max_upload_bytes`, or `config.storage.upload.max_size` when it is 0) > the spool budget of `api` (R-HA-035, Q-UI-106) | both |
 | `terminationGracePeriodSeconds` of a role < `config.health.shutdown_drain_delay` + 15 s | both |
-| `api`, `packages`, a path pool or an endpoint pool without `resources.limits.memory`, or with one that admits fewer than 64 requests: ⌊0.8 × `config.runtime.memory_limit_ratio` × the limit ÷ the request bytes of R-ARCH-005⌋, from `config.storage.download.buffer_size`, `hold_back` and `config.storage.object_store.http.receive_window` (R-HA-036, Q-HA-70), or whose kernel share holds fewer than 64 send buffers: ⌊0.8 × (1 − the ratio) × the limit ÷ twice `config.server.send_buffer` (4 MiB with `0`)⌋ (Q-ARCH-500), or whose 0.2 × the ratio × the limit, what the slots leave, is less than the replica's own 64 MiB (Q-ARCH-1074) | the limit, the Deployment or the slot count and the values it comes from; for the replica's own share the bytes left, its own and the least limit |
+| `api`, `packages`, a path pool or an endpoint pool without `resources.limits.memory`, or with one that admits fewer than 64 requests: ⌊0.8 × `config.runtime.memory_limit_ratio` × the limit ÷ the request bytes of R-ARCH-005⌋, from `config.storage.download.buffer_size`, `hold_back` and `config.storage.object_store.http.receive_window` (R-HA-036, Q-HA-70), or whose kernel share holds fewer than 64 send buffers: ⌊0.8 × (1 − the ratio) × the limit ÷ twice `config.server.send_buffer` (4 MiB with `0`)⌋ (Q-ARCH-500), or whose 0.2 × the ratio × the limit, what the slots leave, is less than the replica's own 64 MiB (Q-ARCH-1074), or whose heap gate's low-water mark, 0.7 × the ratio × the limit, the cache budgets plus the replica's own 64 MiB reach (Q-HA-508) | the limit, the Deployment or the slot count and the values it comes from; for the replica's own share the bytes left, its own and the least limit; for the low-water mark the mark, the budgets and the least limit |
 | `config.valkey.mode: sentinel` with `config.valkey.sentinel.addresses` or `config.valkey.sentinel.primary_name` empty | the value |
 | `highAvailability.enforce` and `config.valkey.mode` other than `sentinel`, or fewer than 3 Sentinel addresses | `config.valkey.mode` or `config.valkey.sentinel.addresses` |
 | `secrets.valkey.existingSecret` empty | the value |
@@ -4464,7 +4464,7 @@ api:
       memory: 512Mi
       ephemeral-storage: 1Gi
     limits:
-      memory: 1Gi                       # no CPU limit by default
+      memory: 1280Mi                    # the default cache budgets and the replica's own 64 MiB stay below the heap gate's low-water mark (Q-HA-508); no CPU limit by default
   autoscaling:
     enabled: false
     minReplicas: 2
@@ -5731,6 +5731,9 @@ Priority: **MVP** · Covers: HA-052
   or whose 0.2 of the Go limit that the slots leave is less than the replica's own 64 MiB, 377 MiB at the default ratio; a replica
   whose limit is that small, set outside the chart, logs a warning at start with the bytes left, its own and the least Go limit
   ([architecture.md](architecture.md) [Q-ARCH-1074](architecture.md#q-arch-1074--a-memory-limit-that-leaves-the-replica-less-than-it-holds-itself-is-refused-by-the-chart-and-named-at-start)).
+  It also refuses a pod whose cache budgets plus the replica's own 64 MiB reach the heap gate's low-water mark, 0.7 of the Go limit:
+  with full caches a closed gate would never open again. The defaults need 1,197 MiB, so `api` has 1280Mi; a replica set outside the
+  chart logs the same check as an error at start ([Q-HA-508](#q-ha-508--the-chart-refuses-cache-budgets-that-reach-the-heap-gates-low-water-mark)).
 - Buffers are bounded so that memory does not scale with transfer size: streaming bodies, spool
   instead of memory above `storage.spool.memory_threshold`, bounded metadata documents (format pages
   set limits for npm packuments and NuGet registration pages).
@@ -6562,7 +6565,7 @@ release.
 
 | Profile | Typical use | `web` replicas (HPA min–max) | `worker` replicas (HPA min–max) | `web` requests CPU / memory | `web` memory limit | `database.pool.max_conns` | `web` spool | PostgreSQL | Pooler (R-HA-058) | `max_connections` (R-HA-016) | Valkey `maxmemory` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| small | ≤ 50 concurrent clients, ≤ 500 GB of blobs | 3 (no HPA) | 2 (no HPA) | 500m / 512Mi | 1Gi | 10 | 10Gi | 2 vCPU, 4 GiB, 3 instances | none | 150 | 256 MiB |
+| small | ≤ 50 concurrent clients, ≤ 500 GB of blobs | 3 (no HPA) | 2 (no HPA) | 500m / 512Mi | 1280Mi | 10 | 10Gi | 2 vCPU, 4 GiB, 3 instances | none | 150 | 256 MiB |
 | medium | ≤ 300 concurrent clients, CI-heavy | 4 (4–8) | 2 (2–4) | 1 / 1Gi | 2Gi | 20 | 20Gi | 4 vCPU, 16 GiB, 3 instances | none | 400 | 512 MiB |
 | large | ≤ 1,000 concurrent clients, several TB | 6 (6–16) | 3 (3–6) | 2 / 2Gi | 4Gi | 30 | 50Gi (`ephemeral`) | 8 vCPU, 32 GiB, 3 instances | transaction mode: request and control poolers, 2 instances each, 100 server connections in total | 200 | 1 GiB |
 
@@ -6580,7 +6583,7 @@ The calls of the scan controller follow the replicas the autoscaler runs, each w
 sets a number of calls ([malware-scanning.md](malware-scanning.md) R-MAL-038, [Q-HA-501](#q-ha-501--the-profiles-set-no-number-of-calls-the-replicas-do)).
 
 - **After the cut into roles** (phase 6a, Q-HA-75) the `web` columns are those of the `packages` Deployment, and every
-  profile adds `api` with 2 replicas (HPA 2–4 in medium and large), 500m / 512Mi requests, a 1Gi memory limit and a 5Gi
+  profile adds `api` with 2 replicas (HPA 2–4 in medium and large), 500m / 512Mi requests, a 1280Mi memory limit (Q-HA-508) and a 5Gi
   spool; `worker` keeps its column, and a worker pool for the queue `vuln` (R-HA-062) is recommended from medium on.
 - `max_connections` follows the R-HA-016 formula with `maxReplicas`, `maxSurge: 1`, the default
   lease pool, a backup Job of 4 connections (R-BAK-005) and 15 more (2 migration, 10 reserved, 3
@@ -13558,6 +13561,25 @@ environment sets the budget to 2 s; PostgreSQL detects a deadlock after its `dea
 
 **Choice:** (a). **Applied in the spec:** R-HA-009; `doCtx` of [retry.go](../../internal/meta/postgres/retry.go); test
 `TestR_HA_009_ADeadlockRetryAfterTheBudgetStillGetsItsConnection` ([acquire_budget_test.go](../../internal/meta/postgres/acquire_budget_test.go)).
+
+### Q-HA-508 · The chart refuses cache budgets that reach the heap gate's low-water mark
+
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+
+Context: the heap gate of R-ARCH-005 closes at 0.8 and opens below 0.7 of the Go limit `L`. A replica whose full caches and own memory
+stay at or above 0.7 × `L` never opens it again and answers every request `503` while `/readyz` stays `200`
+([architecture.md](architecture.md) H-323). The chart's defaults reached it on `api`: 648 MiB of cache budgets plus the replica's own 64 MiB
+(746,586,112 bytes) against 0.7 × 0.85 × 1 GiB = 638,876,385 bytes. A refusal at that threshold would have refused the defaults.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Raise `api.resources.limits.memory` to 1280Mi (and the profiles' 1Gi limits of `api` and `packages`), then refuse values whose budgets plus 64 MiB reach 0.7 × ratio × the limit (chosen) | 1280Mi puts the mark at 798,595,481 bytes, 49 MiB above the defaults' need | The defaults pass; the owner's rule: enterprise defaults sized generously; the caches keep their size | 256 MiB more limit per `api` pod |
+| (b) Lower the default cache budgets until 1Gi passes | About 100 MiB less cache | No resource change | Smaller caches on every role, `packages` included, for a check that only `api` fails |
+| (c) No refusal, only the log line | Nothing changes for the operator | — | The defaults stay in the state the gap names |
+
+**Choice:** (a). **Applied in the spec:** R-HA-029 (the table of refusals), R-HA-036, R-HA-050 (the profiles), the values reference;
+the check in [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl), the log line of `retainedAtLowWater` in
+[memory.go](../../internal/app/memory.go); tests `TestChart` (case "caches that keep a closed heap gate from opening") and `TestMemoryLimit`.
 
 ### H-37 · A database restore revives revoked credentials and removed grants
 

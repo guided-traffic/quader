@@ -1114,12 +1114,13 @@ func TestChart(t *testing.T) {
 			{"no memory limit", required(), []string{"packages.resources.limits=null"}, []string{"packages.resources.limits.memory is required", "quader-packages"}},
 			{"a limit too small for its requests", required(), []string{"packages.resources.limits.memory=48Mi"}, []string{"packages.resources.limits.memory (48Mi) admits 52 concurrent requests, fewer than 64"}},
 			{"a buffer too large for the limit", required(), []string{"api.resources.limits.memory=8Gi", "config.storage.download.buffer_size=32MiB"}, []string{"packages.resources.limits.memory (2Gi) admits 43 concurrent requests"}},
-			{"a buffer too large for a pool's limit", []string{pool}, []string{"api.resources.limits.memory=8Gi", "config.storage.download.buffer_size=16MiB"}, []string{"endpoints.customers.pool.resources.limits.memory (1Gi) admits 42 concurrent requests"}},
+			{"a buffer too large for a pool's limit", []string{pool}, []string{"api.resources.limits.memory=8Gi", "config.storage.download.buffer_size=16MiB"}, []string{"endpoints.customers.pool.resources.limits.memory (1280Mi) admits 53 concurrent requests"}},
 			{"a memory quantity the chart cannot read", required(), []string{"packages.resources.limits.memory=1.5Gi"}, []string{"not a memory quantity"}},
 			{"a kernel share too small for the send buffers (R-HA-029)", required(), []string{"packages.resources.limits.memory=64Mi"}, []string{"packages.resources.limits.memory (64Mi) writes 30 responses at once, fewer than 64", "the kernel's share", "262144 bytes of send buffer"}},
 			{"a limit whose slots leave the replica less than it holds itself (R-HA-036)", required(), []string{"packages.resources.limits.memory=376Mi"}, []string{"packages.resources.limits.memory (376Mi) leaves the replica 67024977 bytes beside its requests, less than the 67108864 bytes it holds itself", "config.runtime.memory_limit_ratio (0.85)", "raise the limit to at least 394758024 bytes"}},
-			{"autotuned send buffers charged at 4 MiB (R-HA-029)", required(), []string{"config.server.send_buffer=0"}, []string{"api.resources.limits.memory (1Gi) writes 30 responses at once", "4 MiB with autotuning"}},
+			{"autotuned send buffers charged at 4 MiB (R-HA-029)", required(), []string{"config.server.send_buffer=0"}, []string{"api.resources.limits.memory (1280Mi) writes 38 responses at once", "4 MiB with autotuning"}},
 			{"caches whose budgets leave too little for requests", required(), []string{"api.resources.limits.memory=8Gi", "config.cache.rendition_bytes=1GiB", "config.proxy.merged_metadata_cache_bytes=256MiB"}, []string{"packages.resources.limits.memory (2Gi) admits", "fewer than 64", "1484783616 bytes of cache budgets"}},
+			{"caches that keep a closed heap gate from opening (R-ARCH-005)", required(), []string{"api.resources.limits.memory=1Gi"}, []string{"api.resources.limits.memory (1Gi) puts the heap gate's low-water mark at 638876385 bytes", "679477248 bytes of cache budgets", "the replica's own 67108864 bytes", "raise the limit to at least 1254766576 bytes"}},
 		} {
 			// the cases about the request bytes turn the caches off, so their counts are the requests' alone (Q-ARCH-243)
 			sets := c.sets
@@ -1133,7 +1134,8 @@ func TestChart(t *testing.T) {
 		for _, mem := range []string{"2G", "377Mi", "2000000000"} {
 			render(t, required(), append([]string{"packages.resources.limits.memory=" + mem}, noCaches...)...)
 		}
-		// the defaults: 2Gi for a packages pod and 1Gi for an api pod with the three caches at their default budgets
+		// the defaults: 2Gi for a packages pod and 1280Mi for an api pod with the caches at their default budgets, whose low-water mark
+		// (798,595,481 bytes) lies above the budgets and the replica's own 64 MiB (746,586,112 bytes, Q-HA-508)
 		render(t, required())
 	})
 

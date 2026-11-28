@@ -19,10 +19,11 @@ const (
 )
 
 // High- and low-water marks of the memory guard, shares of the Go memory limit
-// (Q-ARCH-240).
+// (Q-ARCH-240). The start checks that a replica's retained memory stays below the
+// low-water mark (Q-HA-508).
 const (
 	memoryHighWater = 0.80
-	memoryLowWater  = 0.70
+	MemoryLowWater  = 0.70
 )
 
 // MemorySampleInterval is how often the guard reads the heap. The live heap
@@ -136,13 +137,13 @@ func NewMemoryGuard(c MemoryGuardConfig) *MemoryGuard {
 	high := memoryHighWater * float64(c.Limit)
 	g := &MemoryGuard{
 		budget: int64(high), perSlot: c.RequestBytes, overhead: c.Overhead,
-		high: uint64(high), low: uint64(memoryLowWater * float64(c.Limit)),
+		high: uint64(high), low: uint64(MemoryLowWater * float64(c.Limit)),
 		read: c.Read, readHeld: c.Held, onSlots: c.OnSlots, onChange: c.OnChange, onError: c.OnError, collect: runtime.GC, now: time.Now,
 	}
 	if c.Kernel != nil && c.KernelBudget > 0 {
 		g.readKern = c.Kernel
 		g.kernHigh = int64(memoryHighWater * float64(c.KernelBudget))
-		g.kernMarks = [2]uint64{uint64(memoryHighWater * float64(c.KernelBudget)), uint64(memoryLowWater * float64(c.KernelBudget))}
+		g.kernMarks = [2]uint64{uint64(memoryHighWater * float64(c.KernelBudget)), uint64(MemoryLowWater * float64(c.KernelBudget))}
 		g.kernPer = max(c.KernelRequestBytes, 0)
 	}
 	if g.overhead <= 0 || g.overhead > g.perSlot {

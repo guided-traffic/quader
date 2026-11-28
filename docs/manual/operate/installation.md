@@ -17,7 +17,7 @@ Quader installs with its Helm chart and consumes the services below; the chart d
 | Ingress controller | HAProxy Ingress is the default and tested target. The chart also renders the backend-TLS settings for Traefik and ingress-nginx, which are tested for their rendering only. With `controller: manual` you set the backend protocol yourself. |
 | OpenID Connect provider | A client for Quader using the authorization-code flow, with the redirect URI `<base URL>/auth/oidc/<provider ID>/callback`. |
 
-Quader's pods need no persistent volume: the spool and `/tmp` are ephemeral. The default resources are 2 `api` pods with 0.5 CPU and 512 MiB requested and a 1 GiB memory limit, 3 `packages` pods with 1 CPU and 1 GiB requested and a 2 GiB memory limit, and 2 `worker` pods with 0.5 CPU and 512 MiB requested and a 1 GiB limit.
+Quader's pods need no persistent volume: the spool and `/tmp` are ephemeral. The default resources are 2 `api` pods with 0.5 CPU and 512 MiB requested and a 1,280 MiB memory limit, 3 `packages` pods with 1 CPU and 1 GiB requested and a 2 GiB memory limit, and 2 `worker` pods with 0.5 CPU and 512 MiB requested and a 1 GiB limit.
 
 ## Get the chart and the image
 

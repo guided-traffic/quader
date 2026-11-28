@@ -205,7 +205,7 @@ func TestRolesDeployments(t *testing.T) {
 			t.Errorf("the bulk pool replicas = %v, want the worker value 2", at(find(docs, "Deployment", "quader-worker-bulk"), "spec", "replicas"))
 		}
 		res := at(find(docs, "Deployment", "quader-api-admin"), "spec", "template", "spec", "containers", "0", "resources")
-		if str(res, "limits", "memory") != "1Gi" || str(res, "requests", "cpu") != "500m" {
+		if str(res, "limits", "memory") != "1280Mi" || str(res, "requests", "cpu") != "500m" {
 			t.Errorf("the api pool resources = %v, want the api values", res)
 		}
 	})

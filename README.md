@@ -3344,7 +3344,7 @@ api:                                    # the UI, the management API, sign-in, t
     sizeLimit: 5Gi                      # default; holds the UI's uploads, up to config.ui.deploy.max_upload_bytes (R-HA-029)
   resources:
     requests: {cpu: 500m, memory: 512Mi, ephemeral-storage: 1Gi}   # default
-    limits: {memory: 1Gi}               # default; no CPU limit; required, at least 64 admitted requests (R-HA-029)
+    limits: {memory: 1280Mi}            # default; no CPU limit; required, at least 64 admitted requests, full caches below the heap gate's low-water mark (R-HA-029)
   autoscaling: {enabled: false, minReplicas: 2, maxReplicas: 4, targetCPUUtilizationPercentage: 70, targetMemoryUtilizationPercentage: 0, metrics: [], behavior: {}}   # default (behavior: slow scale-down, see values.yaml)
   podDisruptionBudget: {enabled: true, maxUnavailable: 1, minAvailable: null}   # default
   topologySpread: {enabled: true, nodeTaintsPolicy: Honor}     # default; zone ScheduleAnyway, host DoNotSchedule
@@ -3748,11 +3748,11 @@ helm upgrade --install quader ./deploy/helm/quader -f deploy/helm/quader/profile
 
 | Profile | `packages` | `worker` | `packages` requests / memory limit | `config.database.pool.max_conns` | `packages` spool | The operator provides |
 |---|---|---|---|---|---|---|
-| `small` (up to 50 concurrent clients, 500 GB) | 3, no autoscaler | 2, no autoscaler | 500m, 512Mi / 1Gi | 10 | 10Gi | PostgreSQL 2 vCPU, 4 GiB, 3 instances, `max_connections` 150; Valkey `maxmemory` 256 MiB |
+| `small` (up to 50 concurrent clients, 500 GB) | 3, no autoscaler | 2, no autoscaler | 500m, 512Mi / 1280Mi | 10 | 10Gi | PostgreSQL 2 vCPU, 4 GiB, 3 instances, `max_connections` 150; Valkey `maxmemory` 256 MiB |
 | `medium` (up to 300, CI-heavy) | 4, autoscaler 4 to 8 | 2, autoscaler 2 to 4 | 1, 1Gi / 2Gi | 20 | 20Gi | PostgreSQL 4 vCPU, 16 GiB, 3 instances, `max_connections` 500; Valkey 512 MiB |
 | `large` (up to 1,000, several TB) | 6, autoscaler 6 to 16 | 3, autoscaler 3 to 6 | 2, 2Gi / 4Gi | 30 | 50Gi `ephemeral` claim | PostgreSQL 8 vCPU, 32 GiB, 3 instances behind the poolers of R-HA-058, `max_connections` 200; Valkey 1 GiB |
 
-Every profile also sets `api` to 2 replicas (an autoscaler of 2 to 4 in `medium` and `large`) with 500m / 512Mi, a 1Gi limit and a 5Gi spool, and
+Every profile also sets `api` to 2 replicas (an autoscaler of 2 to 4 in `medium` and `large`) with 500m / 512Mi, a 1280Mi limit and a 5Gi spool, and
 `config.storage.upload.max_size` to the spool of a `packages` pod less `spool.headroom` (8, 18 and 48 GiB), because the chart refuses an upload limit
 above the spool. The malware scanner is sized from a measurement (Q-HA-364): two pods in `small` with `clamd` at 250m / 1280Mi, an autoscaler
 of 2 to 4 in `medium` and of 3 to 6 in `large` with 500m / 1280Mi, a `clamd` limit of 2Gi in all; the scan controller's calls follow the replicas (2 slots each), so no profile sets them. The numbers are the starting points of the table in R-HA-050; no reference load test has measured them

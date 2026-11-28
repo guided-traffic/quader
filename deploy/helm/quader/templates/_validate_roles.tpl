@@ -125,6 +125,11 @@ than 64 requests cannot serve a handful of clients at once.
 {{- if lt $left $own -}}
 {{- fail (printf "quader: %s.resources.limits.memory (%v) leaves the replica %d bytes beside its requests, less than the %d bytes it holds itself: the memory slots take 0.8 of the Go limit, config.runtime.memory_limit_ratio (%v) × the limit, and leave the rest (Q-ARCH-1074); raise the limit to at least %d bytes" $u.key $mem $left $own $ratio (ceil (divf $own (mulf 0.2 $ratio)) | int64)) -}}
 {{- end -}}
+{{- /* Retained memory below the low-water mark (Q-HA-508): full caches and the replica's own memory must lie below 0.7 of the Go limit, or the heap gate, once closed, never opens again; the binary's startMemoryGuard logs the same threshold. */ -}}
+{{- $lowWater := mulf 0.7 $ratio (include "quader.quantityBytes" $mem | float64) | int64 -}}
+{{- if ge (add $reserved $own) $lowWater -}}
+{{- fail (printf "quader: %s.resources.limits.memory (%v) puts the heap gate's low-water mark at %d bytes, 0.7 × config.runtime.memory_limit_ratio (%v) × the limit, and the full caches (%d bytes of cache budgets) plus the replica's own %d bytes reach it: once the gate closes it never opens again and the replica answers every request 503 while it stays ready (R-ARCH-005); raise the limit to at least %d bytes or lower config.cache.rendition_bytes, config.proxy.metadata_cache_bytes, merged_metadata_cache_bytes and query_cache_bytes" $u.key $mem $lowWater $ratio $reserved $own (add1 (ceil (divf (add $reserved $own) (mulf 0.7 $ratio)) | int64))) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

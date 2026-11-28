@@ -56,6 +56,14 @@ func applyMemoryLimit(rt config.Runtime, environ []string) (int64, string) {
 	return l, "runtime.memory_limit_bytes"
 }
 
+// retainedAtLowWater is what a replica keeps with full caches (its cache budgets and its own memory), the heap gate's low-water mark of
+// the Go limit, and whether the first reaches the second: the live heap then never falls below the mark, so a closed gate never opens
+// (Q-HA-508). The chart refuses the same values (deploy/helm/quader/templates/_validate_roles.tpl).
+func retainedAtLowWater(budgets, goLimit int64) (retained, low int64, over bool) {
+	retained, low = budgets+replicaOwnBytes, int64(httpserver.MemoryLowWater*float64(goLimit))
+	return retained, low, retained >= low
+}
+
 // cacheBudgets is what the per-replica caches hold when they are full
 // (Q-ARCH-243): the rendition cache, the two metadata caches of the proxy and
 // virtual engines and the cache of pass-through answers. The guard charges the
@@ -182,9 +190,9 @@ func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 		return nil
 	}
 	a.tele.metrics.MemorySlotsInUse(g.InUse)
-	if float64(budgets) >= 0.8*float64(limit) {
-		a.log.Error("the caches' byte budgets take the memory the requests need once the caches are full: one request at a time is then admitted; lower cache.rendition_bytes, proxy.metadata_cache_bytes, proxy.merged_metadata_cache_bytes and proxy.query_cache_bytes or raise the memory limit",
-			"cache_budget_bytes", budgets, "go_memory_limit_bytes", limit)
+	if retained, low, over := retainedAtLowWater(budgets, limit); over {
+		a.log.Error("the caches' byte budgets and the replica's own memory reach the heap gate's low-water mark: once the caches are full and the gate closes, it never opens again and every request answers 503 server_busy while the replica stays ready; lower cache.rendition_bytes, proxy.metadata_cache_bytes, proxy.merged_metadata_cache_bytes and proxy.query_cache_bytes or raise the memory limit",
+			"cache_budget_bytes", budgets, "replica_own_bytes", replicaOwnBytes, "retained_bytes", retained, "low_water_bytes", low, "go_memory_limit_bytes", limit)
 	}
 	if left, short, least := ownMemoryLeft(limit); short {
 		// A warning, not a refusal: the figure is a measurement, and the heap gate still sheds what the slots let through

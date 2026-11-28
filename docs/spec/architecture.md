@@ -1118,7 +1118,7 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
   start's log line names the responses the kernel's share writes at once (`kernel_writers`). The heap
   gate and the kernel gate log when they close and when they open, with their reading.
 - Not bounded by the guard: connections that send no request (H-324), the growth of a cache after a request was admitted (H-539), memory a replica retains
-  beyond the high-water mark (H-323), slots that slow requests hold (H-322), and the kernel's share where the cgroup is not the replica's own (H-988).
+  beyond its cache budgets and its own 64 MiB (H-323), slots that slow requests hold (H-322), and the kernel's share where the cgroup is not the replica's own (H-988).
 
 Transfer rules:
 - A handler MUST finish authentication and the coarse authorization of its route (R-ARCH-008)
@@ -8791,7 +8791,8 @@ at a GC cycle, after the admitted requests have already allocated.
 **Choice:** (a).
 
 **Rationale:** The caches are bounded by bytes already, so their budget is the memory they may take; reserving it is the only way the slot
-count is a promise and not an estimate. A start with budgets above 80 % of `L` admits one request at a time and logs an error; the chart
+count is a promise and not an estimate. A start with budgets above 80 % of `L` admits one request at a time and logs an error (since
+[Q-HA-508](ha-and-helm.md#q-ha-508--the-chart-refuses-cache-budgets-that-reach-the-heap-gates-low-water-mark) the error comes already at the low-water mark); the chart
 refuses a pod that would have fewer than 64 slots. The development agent revisits this if a cache without a byte budget is added (it would
 need one) or if measurements show a cache's overhead well above its budget.
 
@@ -13680,25 +13681,20 @@ anonymously or a token with `read`, and enough connections from one place. Rate 
 count requests, not their duration. Mitigation today: a limit on concurrent connections per client
 address at the edge, and more replicas.
 
-### H-323 · A replica that retains memory above the high-water mark refuses every request
+### H-323 · A replica that retains memory above the low-water mark refuses every request
 
 Stage: the heap gate of R-ARCH-005 (Q-ARCH-240, Q-ARCH-242).
 
-Live for every installation whose caches and other retained state can reach 70 % of the Go memory
-limit: the sizes of the in-process caches are configured independently of the container limit.
+Live where retained memory other than the cache budgets reaches 70 % of the Go limit, and for a replica outside the chart whose budgets do.
 Subject: the availability of that replica.
 
-The gate cannot tell memory that requests hold from memory the replica keeps. Once requests push the
-live heap to 80 % and the gate closes, a replica whose retained memory alone stays above 70 % never
-falls below the low-water mark: it answers every request `503 server_busy` while `/readyz` stays
-`200`, so the Service keeps sending it traffic. Before the guard existed such a replica was
-OOM-killed instead.
-
-What makes it real: cache sizes (`proxy.metadata_cache_bytes`, `proxy.merged_metadata_cache_bytes`,
-the rendition cache) that together approach the memory limit. The chart's defaults reach it on `api`: the budgets (679,477,248 bytes)
-and the replica's own 64 MiB lie above the low-water mark of its 1 GiB limit (0.7 × 0.85 × 1 GiB = 638,876,385 bytes); whether an `api`
-replica fills the proxy caches is not verified. A chart refusal at that threshold would refuse the defaults, so closing it needs a decision
-on the default limits or budgets. The operator sees it in `quader_http_requests_shed_total{reason="heap"}` and the gate's log line.
+The gate cannot tell memory that requests hold from memory the replica keeps. Once it closes at 80 %, a replica whose retained memory
+stays at or above 70 % never opens it again: it answers every request `503 server_busy` while `/readyz` stays `200`. The chart refuses
+cache budgets plus the replica's own 64 MiB at that mark, and a replica logs the same check at start
+([ha-and-helm.md](ha-and-helm.md) [Q-HA-508](ha-and-helm.md#q-ha-508--the-chart-refuses-cache-budgets-that-reach-the-heap-gates-low-water-mark)).
+What stays: memory the replica keeps beyond the measured 64 MiB and the budgets (state that grows with the installation, a leak), which
+no check sees, and a replica outside the chart, which only logs. The operator sees it in `quader_http_requests_shed_total{reason="heap"}`
+and the gate's log line.
 
 ### H-324 · Connections that send no request are outside the memory guard
 
