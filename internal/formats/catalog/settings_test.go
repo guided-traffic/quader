@@ -133,6 +133,8 @@ func TestSettingsSchemaRegistration(t *testing.T) {
 		"a nested class that is none":  `{"type": "object", "additionalProperties": false, "properties": {"a": {"type": "object", "properties": {"b": {"type": "string", "x-quader-classes": ["cloud"]}}}}}`,
 		"a value's class that is none": `{"type": "object", "additionalProperties": false, "properties": {"a": {"type": "string", "enum": ["x"], "x-quader-enum-classes": {"x": ["cloud"]}}}}`,
 		"additionalProperties yes":     `{"type": "object", "additionalProperties": true}`,
+		"a write-only member":          `{"type": "object", "additionalProperties": false, "properties": {"a": {"type": "string", "writeOnly": true}}}`,
+		"a nested password member":     `{"type": "object", "additionalProperties": false, "properties": {"a": {"type": "object", "properties": {"b": {"type": "string", "format": "password"}}}}}`,
 	} {
 		t.Run("R-ARCH-008 a settings schema that is "+name+" panics at registration", func(t *testing.T) {
 			defer func() {

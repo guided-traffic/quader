@@ -45,12 +45,18 @@ type settingsSchema struct {
 }
 
 // collectClasses reads x-quader-classes and x-quader-enum-classes of every member below
-// the schema object decl, at any depth, into out; pointer is decl's own pointer.
+// the schema object decl, at any depth, into out, and refuses a member marked as a secret;
+// pointer is decl's own pointer.
 func collectClasses(id ID, decl map[string]any, pointer string, out *settingsSchema) error {
 	props, _ := decl["properties"].(map[string]any)
 	for name, p := range props {
 		member, _ := p.(map[string]any)
 		at := pointer + "/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
+		// A format setting is stored as written and returned to every reader of the configuration, so a member marked as a secret
+		// is refused: a credential belongs to the repository's sealed secrets (H-303).
+		if member["writeOnly"] == true || member["format"] == "password" {
+			return fmt.Errorf("%q: the settings member %q is marked as a secret; settings are stored and returned in clear, a secret is not a setting", id, at)
+		}
 		if list, ok := member["x-quader-classes"].([]any); ok {
 			cs, err := classList(id, at, list)
 			if err != nil {
