@@ -699,7 +699,7 @@ its ops port, for as long as the run lasts:
 | `quader_backup_gc_hold` | `mode` (`all`, `pinned`); 1 while a valid hold of that mode exists |
 | `quader_backup_last_verify_timestamp_seconds`, `quader_backup_last_verify_findings` | none; the newest `verify` run |
 | `quader_backup_copied_objects_total`, `quader_backup_copied_bytes_total` | `mode` (`server`, `stream`); backup pod |
-| `quader_backup_check_ok` | `check` (`archive_mode`, `object_versioning`, `noncurrent_expiry`, `grace_period`), `connection` (the connection of the two bucket checks, empty for the others); 1 when a declared platform protection holds, 0 when not, no series for a check that is not declared or not readable |
+| `quader_backup_check_ok` | `check` (`archive_mode`, `archive_outcome`, `object_versioning`, `noncurrent_expiry`, `grace_period`), `connection` (the connection of the two bucket checks, empty for the others); 1 when a declared platform protection holds, 0 when not, no series for a check that is not declared or not readable |
 | `quader_gc_candidates_held_total` | none; collection candidates a backup hold kept ([internal/blob/metrics.go](internal/blob/metrics.go)) |
 | `quader_revocation_journal_pending` | `connection` (every connection without drain); outbox rows whose object that connection does not hold yet |
 | `quader_revocation_journal_quarantined_total` | none; outbox rows that could not be encoded and were set aside: each one is a change missing from the journal |

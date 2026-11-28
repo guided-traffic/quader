@@ -90,6 +90,15 @@ func TestR_HA_023_PlatformCheckAgainstTheStack(t *testing.T) {
 		}
 	})
 
+	t.Run("R-HA-023 the database role reads pg_stat_archiver, which archive_outcome reads", func(t *testing.T) {
+		if err := db.Read(ctx, func(c q.DBTX) error {
+			_, err := platform.ArchiverOf(c)(ctx)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
+
 	t.Run("the grace period of 24h does not cover a window of 168h, versioning being asserted it holds", func(t *testing.T) {
 		for _, r := range rep.Results {
 			if r.Check == platform.CheckGracePeriod && r.Status != platform.StatusOK {

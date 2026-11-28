@@ -254,7 +254,7 @@ each Job and the tests are in [helm-chart.md](helm-chart.md#the-backup-and-resto
 The task `backup-check` (R-HA-023, `40 5 * * *`, queue `maintenance`) runs [platform.Checker](../../internal/backup/platform/platform.go) and stores
 its report in `system_state` under `backup_check`; every replica sets `quader_backup_check_ok{check,connection}` from that row in its
 database gauges (`exportBackupCheck` in [wire_backup_check.go](../../internal/app/wire_backup_check.go), Q-OPS-185). Only what
-`backup.recovery_window` and `backup.object_versioning` declare is checked (`archive_mode`, `grace_period`, and per connection
+`backup.recovery_window` and `backup.object_versioning` declare is checked (`archive_mode`, `archive_outcome` from `pg_stat_archiver`, `grace_period`, and per connection
 `object_versioning`, `noncurrent_expiry`, each over the bucket of every connection of the configuration, `platform.ConnectionBucket`,
 with the connection in the result, its detail and the label); a setting the credential may not read is unknown and has no series
 (`s3.ErrProtectionUnknown`). `quader admin backup check` runs the same checks on demand over every connection and exits 5 when one fails. The bucket reads are `VersioningStatus` and `NoncurrentExpiryDays` of

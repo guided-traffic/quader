@@ -202,3 +202,36 @@ func TestR_HA_023_ExportsTheGauge(t *testing.T) {
 		t.Errorf("series = %v after an empty report: a check that is no longer declared must leave the gauge", got)
 	}
 }
+
+// TestR_HA_023_TheArchiveOutcomeIsTheNewestAttempt: with archive_mode on, the check archive_outcome fails when the archive
+// command's newest attempt failed, passes when it succeeded, and is unknown before the first attempt; a reading error fails the run.
+func TestR_HA_023_TheArchiveOutcomeIsTheNewestAttempt(t *testing.T) {
+	day := 24 * time.Hour
+	t0 := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+	before, after := t0.Add(-time.Hour), t0.Add(time.Hour)
+	stats := func(a platform.Archiver, err error) func(context.Context) (platform.Archiver, error) {
+		return func(context.Context) (platform.Archiver, error) { return a, err }
+	}
+	s := platform.Settings{RecoveryWindow: day, GracePeriod: day}
+	for _, c := range []struct {
+		name string
+		a    platform.Archiver
+		want platform.Status
+	}{
+		{"the newest attempt failed", platform.Archiver{LastArchivedAt: &before, LastFailedAt: &t0}, platform.StatusFailed},
+		{"it never succeeded and failed", platform.Archiver{LastFailedAt: &t0}, platform.StatusFailed},
+		{"it failed once and succeeded since", platform.Archiver{LastArchivedAt: &after, LastFailedAt: &t0}, platform.StatusOK},
+		{"nothing was attempted yet", platform.Archiver{}, platform.StatusUnknown},
+	} {
+		got := run(t, platform.Checker{ArchiveMode: mode("on", nil), Archiver: stats(c.a, nil), Settings: s})[platform.CheckArchiveOutcome]
+		if got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	if _, ok := run(t, platform.Checker{ArchiveMode: mode("off", nil), Archiver: stats(platform.Archiver{LastFailedAt: &t0}, nil), Settings: s})[platform.CheckArchiveOutcome]; ok {
+		t.Error("archive_outcome is checked although archive_mode is off")
+	}
+	if _, err := (platform.Checker{ArchiveMode: mode("on", nil), Archiver: stats(platform.Archiver{}, errors.New("boom")), Settings: s}).Run(t.Context()); err == nil {
+		t.Error("a failed read of pg_stat_archiver passed")
+	}
+}

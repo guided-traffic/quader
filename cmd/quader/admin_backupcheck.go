@@ -54,7 +54,7 @@ func backupCheckCmd(args []string, s streams) error {
 	err = db.Read(ctx, func(c q.DBTX) error {
 		var rerr error
 		rep, rerr = platform.Checker{
-			ArchiveMode: platform.ArchiveModeOf(c), Buckets: buckets,
+			ArchiveMode: platform.ArchiveModeOf(c), Archiver: platform.ArchiverOf(c), Buckets: buckets,
 			Settings: platform.Settings{RecoveryWindow: cfg.Backup.RecoveryWindow, ObjectVersioning: cfg.Backup.ObjectVersioning, GracePeriod: cfg.Storage.GC.GracePeriod},
 		}.Run(ctx)
 		return rerr

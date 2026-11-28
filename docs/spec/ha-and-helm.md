@@ -3613,7 +3613,9 @@ The platform layer is recommended, not required; its checks and rules are MVP (Q
 declared: [Q-HA-151](#q-ha-151--the-platform-check-verifies-what-the-operator-declared-and-nothing-else),
 [Q-HA-152](#q-ha-152--backuprecovery_window-and-backupobject_versioning-are-config-keys-with-the-startup-rule-of-r-ha-024),
 [Q-HA-153](#q-ha-153--quader-admin-backup-check-runs-the-checks-without-storing-them-and-exits-5-on-a-failed-one). The check names the
-results `archive_mode`, `object_versioning`, `noncurrent_expiry` and `grace_period`; the two bucket checks run once per connection of the configuration and carry its id in the result and in the label `connection` (empty for the other two). Its gap is [H-564](#h-564--the-platform-check-reads-settings-not-outcomes).
+results `archive_mode`, `archive_outcome`, `object_versioning`, `noncurrent_expiry` and `grace_period`; `archive_outcome` reads
+`pg_stat_archiver` while `archive_mode` is on and fails when the archive command's newest attempt failed (unknown before the first
+attempt, which a fresh primary after a failover shows until it archives); the two bucket checks run once per connection of the configuration and carry its id in the result and in the label `connection` (empty for the others). Its gap is [H-564](#h-564--the-platform-check-does-not-show-that-a-base-backup-exists-or-a-restore-works).
 
 Configuration:
 
@@ -13631,11 +13633,15 @@ design.
   `DOCKERHUB_PAT` from a job. The runners are ephemeral pods ([releasing.md](../developer/releasing.md#ci)), which
   bounds what a build leaves behind. What a running job can reach from the pod's network is not verified here.
 
-### H-564 · The platform check reads settings, not outcomes
+### H-564 · The platform check does not show that a base backup exists or a restore works
 
-Component: the task `backup-check` and `quader admin backup check` (R-HA-023). Subject: whether a point-in-time restore would work. The check reads `archive_mode`, the bucket's versioning and lifecycle rules and the grace period. `archive_mode = on` says PostgreSQL hands finished WAL segments to its archive command; it does not say that the command succeeds, that a base backup exists or that a restore has ever been tried. A noncurrent-version rule that matches only a prefix of the bucket counts as one that matches the bucket.
+Component: the task `backup-check` and `quader admin backup check` (R-HA-023). Subject: whether a point-in-time restore would work.
+`archive_outcome` raises `QuaderBackupCheckFailed` when the archive command fails ([platform.go](../../internal/backup/platform/platform.go)).
+Neither check shows that a base backup exists or that a restore has been tried; a noncurrent-version rule that matches only a prefix of
+the bucket counts as one that matches the bucket.
 
-Live whenever `backup.recovery_window` is declared. What makes it real: an archive command that fails (an expired credential, a deleted bucket) while `archive_mode` stays `on`, so `quader_backup_check_ok{check="archive_mode"}` stays 1 and `QuaderBackupCheckFailed` stays silent. The restore drill of R-HA-025 is the only check of the outcome, and it is not run by the installation.
+Live whenever `backup.recovery_window` is declared. What makes it real: base backups that stopped while WAL archiving goes on. The restore
+drill of R-HA-025 is the only check of the outcome, and it is not run by the installation.
 
 ### H-693 · A connection held at the close deadline is named by pool, not by holder
 

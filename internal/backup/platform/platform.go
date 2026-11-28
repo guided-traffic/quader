@@ -27,6 +27,7 @@ import (
 // The checks, the values of the label check.
 const (
 	CheckArchiveMode      = "archive_mode"
+	CheckArchiveOutcome   = "archive_outcome"
 	CheckObjectVersioning = "object_versioning"
 	CheckNoncurrentExpiry = "noncurrent_expiry"
 	CheckGracePeriod      = "grace_period"
@@ -89,6 +90,9 @@ type ConnectionBucket struct {
 type Checker struct {
 	// ArchiveMode returns SHOW archive_mode; ArchiveModeOf builds it over a connection.
 	ArchiveMode func(ctx context.Context) (string, error)
+	// Archiver returns what pg_stat_archiver says of the archive command's attempts; ArchiverOf builds it over a connection.
+	// Nil checks no outcome.
+	Archiver func(ctx context.Context) (Archiver, error)
 	// Buckets are the buckets of every connection of the configuration, in its order: the bucket checks report each.
 	Buckets  []ConnectionBucket
 	Settings Settings
@@ -115,6 +119,13 @@ func (c Checker) Run(ctx context.Context) (Report, error) {
 		}
 		if m := strings.ToLower(mode); m == "on" || m == "always" {
 			add(CheckArchiveMode, StatusOK, "archive_mode is %s", mode)
+			if c.Archiver != nil {
+				st, format, args, err := archiveOutcome(ctx, c.Archiver)
+				if err != nil {
+					return Report{}, fmt.Errorf("pg_stat_archiver: %w", err)
+				}
+				add(CheckArchiveOutcome, st, format, args...)
+			}
 		} else {
 			add(CheckArchiveMode, StatusFailed, "archive_mode is %s: PostgreSQL archives no WAL, so a restore to a point in time within the recovery window %s is not possible", mode, s.RecoveryWindow)
 		}
@@ -174,6 +185,50 @@ func checkBucket(ctx context.Context, b ConnectionBucket, s Settings) ([]Result,
 		}
 	}
 	return out, nil
+}
+
+// Archiver is the part of pg_stat_archiver the outcome check reads: the times of the newest archived and the newest failed WAL
+// segment, nil when there was none since the statistics were reset (a fresh primary after a failover has neither).
+type Archiver struct {
+	LastArchivedAt *time.Time
+	LastFailedAt   *time.Time
+}
+
+// errArchiverUnreadable is an Archiver's answer when the role may not read the view: the outcome is unknown.
+var errArchiverUnreadable = errors.New("pg_stat_archiver is not readable")
+
+// archiveOutcome is the check archive_outcome (R-HA-023): failed when the newest attempt of the archive command failed, ok when
+// it succeeded, unknown when nothing was attempted yet or the view may not be read.
+func archiveOutcome(ctx context.Context, read func(ctx context.Context) (Archiver, error)) (Status, string, []any, error) {
+	a, err := read(ctx)
+	switch {
+	case errors.Is(err, errArchiverUnreadable):
+		return StatusUnknown, "the database role may not read pg_stat_archiver", nil, nil
+	case err != nil:
+		return "", "", nil, err
+	case a.LastFailedAt != nil && (a.LastArchivedAt == nil || a.LastFailedAt.After(*a.LastArchivedAt)):
+		last := "none"
+		if a.LastArchivedAt != nil {
+			last = a.LastArchivedAt.UTC().Format(time.RFC3339)
+		}
+		return StatusFailed, "the archive command failed at %s and has not succeeded since (last success %s): WAL is not archived, so the recovery window is not kept",
+			[]any{a.LastFailedAt.UTC().Format(time.RFC3339), last}, nil
+	case a.LastArchivedAt == nil:
+		return StatusUnknown, "no WAL segment was archived since the statistics were reset (a fresh primary archives its first segment soon)", nil, nil
+	}
+	return StatusOK, "the newest WAL segment was archived at %s", []any{a.LastArchivedAt.UTC().Format(time.RFC3339)}, nil
+}
+
+// ArchiverOf reads pg_stat_archiver over a database connection; a role that may not read it answers unknown.
+func ArchiverOf(db q.DBTX) func(ctx context.Context) (Archiver, error) {
+	return func(ctx context.Context) (Archiver, error) {
+		var a Archiver
+		err := db.QueryRow(ctx, "SELECT last_archived_time, last_failed_time FROM pg_catalog.pg_stat_archiver").Scan(&a.LastArchivedAt, &a.LastFailedAt)
+		if postgres.IsPrivilegeError(err) {
+			return a, errArchiverUnreadable
+		}
+		return a, err
+	}
 }
 
 // ArchiveModeOf reads archive_mode over a database connection.

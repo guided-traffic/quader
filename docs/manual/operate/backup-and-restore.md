@@ -181,7 +181,7 @@ config:
     object_versioning: true        # example: true asserts versioning with noncurrent expiry of at least recovery_window; default false
 ```
 
-With `recovery_window` above `storage.gc.grace_period` (24 h by default) and `object_versioning: false`, a replica refuses to start and names the three keys. The daily task `backup-check`, and on demand `quader admin backup check`, report `archive_mode`, `object_versioning`, `noncurrent_expiry` and `grace_period`; a failed declared check fires `QuaderBackupCheckFailed` and the command exits `5`. The check reads settings; it does not prove that a restore works.
+With `recovery_window` above `storage.gc.grace_period` (24 h by default) and `object_versioning: false`, a replica refuses to start and names the three keys. The daily task `backup-check`, and on demand `quader admin backup check`, report `archive_mode`, `archive_outcome` (whether PostgreSQL's archive command last succeeded), `object_versioning`, `noncurrent_expiry` and `grace_period`; a failed declared check fires `QuaderBackupCheckFailed` and the command exits `5`. It does not prove that a base backup exists or a restore works.
 
 ### Restore
 

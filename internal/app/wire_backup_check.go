@@ -48,7 +48,7 @@ func (a *App) registerBackupCheckJob(r *jobs.Registry) {
 			if !ok {
 				return errors.New("platform backup check: this replica has not wired it yet")
 			}
-			rep, err := platform.Checker{ArchiveMode: platform.ArchiveModeOf(run.DB()), Buckets: buckets, Settings: settings}.Run(ctx)
+			rep, err := platform.Checker{ArchiveMode: platform.ArchiveModeOf(run.DB()), Archiver: platform.ArchiverOf(run.DB()), Buckets: buckets, Settings: settings}.Run(ctx)
 			if err != nil {
 				return err
 			}
