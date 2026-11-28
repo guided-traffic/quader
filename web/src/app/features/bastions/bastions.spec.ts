@@ -1780,7 +1780,7 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     toggleOf(tokens).click();
     await settle(fixture);
     // A replica on another version turns Replicas into a warning: on the next read it opens by itself.
-    api.bastions[0] = { ...api.bastions[0]!, contacts: [sampleBastionContact(), sampleBastionContact({ replica: 'quader-bastion-7d9c-m8v2j', release: '0.14.2' })] };
+    api.bastions[0] = { ...api.bastions[0]!, contacts: [sampleBastionContact(), sampleBastionContact({ replica: 'quader-bastion-7d9c-m8v2j', release: '0.14.2', contactAt: inDays(-2 / 1440) })] };
     await (fixture.componentInstance as unknown as { load(): Promise<void> }).load();
     await settle(fixture);
     const again = section(root, 'partners', 'replicas');
