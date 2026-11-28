@@ -379,6 +379,9 @@ func (m *Manager) DeleteGroup(ctx context.Context, c Caller, name string) error 
 		if err := guardRoleHolder(ctx, qs, c, g.ID); err != nil {
 			return err
 		}
+		if err := guardDeclaredBinding(ctx, qs, g.ID); err != nil {
+			return err
+		}
 		var last LastAdminGuard
 		if err := last.Arm(ctx, qs, g.ID); err != nil {
 			return err

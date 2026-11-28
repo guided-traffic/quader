@@ -363,7 +363,8 @@ the actor `system:configuration` ([declared.go](../../internal/authz/declared.go
 [migrate_declared.go](../../internal/app/migrate_declared.go)). Every running replica applies the result from the change log
 within the bound of R-AUTHZ-028, Valkey or not. No `web` or `worker` replica writes a binding with the source
 `configuration`; the API answers `DELETE` of one with 409 `role_binding_managed_by_configuration` and `PUT` of one with 200,
-leaving it to the configuration. The API's delete removes only rows with the source `api`, in the statement itself, so a
+leaving it to the configuration, and refuses the delete of the user, group or service account a configuration binding names with
+the same 409, so the foreign key never removes the binding ([guards.go](../../internal/auth/principal/guards.go)). The API's delete removes only rows with the source `api`, in the statement itself, so a
 concurrent take-over by `quader migrate` cannot be lost (`AuthzDeleteAPIBinding`).
 
 Who decides, and what makes it real:
@@ -567,16 +568,6 @@ not refused (Q-AUTHZ-70, option c). Live whenever an administrator group is sync
 break-glass administrator is disabled; what makes it real is a change of the group at the identity provider, by mistake or by
 someone who administers the provider but not Quader. R-HA-054 reports an installation without an administrator; recovery is
 the break-glass administrator or `quader admin`.
-
-### H-381 · Deleting a declared principal removes its configuration binding until the next `quader migrate`
-
-Component: role bindings from the configuration (R-AUTHZ-010, Q-AUTHZ-171). Subject: a holder of `identities:write` and
-`roles:write` (an administrator). Live today. Deleting a principal deletes its role bindings through the foreign key
-(R-AUTHZ-002), the configuration's included, although the API refuses to remove such a binding directly. Until the next run of
-`quader migrate` the binding is gone; that run creates a declared group again as a new, empty group (its synchronized members
-return at their next sign-in) and stops for a declared user or service account. What makes it real: an administrator who
-deletes the declared group or user, by mistake or to take the role away outside the GitOps review. The deletion is audited
-(`group.deleted`, `authz.role.unbound` is not written for the cascade), and the last_admin guard still applies to it.
 
 ### H-655 · Remote and virtual documents list the versions whose files a caller's own path patterns hide
 

@@ -109,6 +109,14 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 		wantStatus(t, f.cl.Do(me, "DELETE", roleBindings+"/auditor/user%3Acarol", nil, f.current()...), 404, "not_found")
 	})
 
+	t.Run("R-AUTHZ-010 deleting a principal the configuration binds answers 409 and keeps principal and binding", func(t *testing.T) {
+		wantStatus(t, f.cl.Do(me, "DELETE", "/api/v1/groups/gh-ops", nil, f.current()...), 409, "role_binding_managed_by_configuration")
+		wantStatus(t, f.cl.Do(me, "DELETE", "/api/v1/users/bob", nil, f.current()...), 409, "role_binding_managed_by_configuration")
+		if got := bindingsBy(t, f); got["admin/group:gh-ops"] != "configuration" || got["auditor/user:bob"] != "configuration" {
+			t.Fatalf("bindings %v", got)
+		}
+	})
+
 	t.Run("R-AUTHZ-022 PUT of a configuration binding answers 200 and leaves it to the configuration", func(t *testing.T) {
 		r := f.cl.Do(me, "PUT", roleBindings+"/admin/group%3Agh-ops", nil, f.current()...)
 		wantStatus(t, r, 200, "")

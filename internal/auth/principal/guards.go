@@ -2,12 +2,13 @@ package principal
 
 import (
 	"context"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The two guards that keep the identity operations from reaching the role
+// The guards that keep the identity operations from reaching the role
 // bindings, which belong to the authorization area (R-AUTHZ-011, R-AUTHZ-022).
 
 // guardRoleHolder refuses a change of principal id when it holds a system role
@@ -27,6 +28,18 @@ func guardRoleHolder(ctx context.Context, qs *q.Queries, c Caller, id string) er
 		return err
 	}
 	return c.RoleHolders(ctx)
+}
+
+// guardDeclaredBinding refuses the delete of a principal that authz.role_bindings binds to a role with 409
+// role_binding_managed_by_configuration: the delete would remove the binding through the foreign key, which the API refuses
+// for the binding itself (R-AUTHZ-010, Q-AUTHZ-170). The entry is removed from the configuration first.
+func guardDeclaredBinding(ctx context.Context, qs *q.Queries, id string) error {
+	roles, err := qs.IdentityDeclaredRoles(ctx, id)
+	if err != nil || len(roles) == 0 {
+		return err
+	}
+	return errs.E(errs.Conflict, errs.CodeRoleBindingManagedByConfiguration,
+		"The principal is bound to the role "+strings.Join(roles, ", ")+" in config.authz.role_bindings of the Helm configuration; remove the entry there and run the upgrade before deleting it.")
 }
 
 // LastAdminGuard is the last_admin rule of R-AUTHZ-022 inside one transaction

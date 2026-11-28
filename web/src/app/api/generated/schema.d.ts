@@ -1045,7 +1045,7 @@ export interface paths {
          * Delete a user
          * @description Ends the user's sessions and deletes its tokens, identity links and memberships; role bindings go with it
          *     (R-AUTH-016). A later login of the same identity creates a new user with a new `id`. The break-glass account
-         *     cannot be deleted (`409 break_glass_immutable`).
+         *     cannot be deleted (`409 break_glass_immutable`). A principal that `authz.role_bindings` binds to a role answers `409 role_binding_managed_by_configuration`: remove the entry there first (Q-AUTHZ-170).
          */
         delete: operations["deleteUser"];
         options?: never;
@@ -1188,7 +1188,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a group
-         * @description Deletes the group with its memberships and role bindings. A SCIM-owned group answers `409 managed_by_scim` (R-AUTH-018).
+         * @description Deletes the group with its memberships and role bindings. A SCIM-owned group answers `409 managed_by_scim` (R-AUTH-018). A principal that `authz.role_bindings` binds to a role answers `409 role_binding_managed_by_configuration`: remove the entry there first (Q-AUTHZ-170).
          */
         delete: operations["deleteGroup"];
         options?: never;
@@ -1317,7 +1317,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a service account
-         * @description Deletes the account with its tokens and memberships (R-AUTH-020).
+         * @description Deletes the account with its tokens and memberships (R-AUTH-020). A principal that `authz.role_bindings` binds to a role answers `409 role_binding_managed_by_configuration`: remove the entry there first (Q-AUTHZ-170).
          */
         delete: operations["deleteServiceAccount"];
         options?: never;
@@ -23967,6 +23967,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

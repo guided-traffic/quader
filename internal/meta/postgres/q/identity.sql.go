@@ -373,6 +373,34 @@ func (q *Queries) IdentityCountTokensOfPrincipal(ctx context.Context, principalI
 	return count, err
 }
 
+const identityDeclaredRoles = `-- name: IdentityDeclaredRoles :many
+SELECT role FROM authz_role_binding
+ WHERE principal_id = $1::text::uuid AND source = 'configuration'
+ ORDER BY role
+`
+
+// The roles authz.role_bindings binds to a principal (source configuration, Q-AUTHZ-170): a delete of the principal would
+// remove them through the foreign key, which the API refuses for the binding itself.
+func (q *Queries) IdentityDeclaredRoles(ctx context.Context, principalID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, identityDeclaredRoles, principalID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var role string
+		if err := rows.Scan(&role); err != nil {
+			return nil, err
+		}
+		items = append(items, role)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityDeleteEndedTechnicalTokens = `-- name: IdentityDeleteEndedTechnicalTokens :one
 WITH d AS (
     DELETE FROM technical_token t

@@ -51,6 +51,13 @@ RETURNING id::text AS id;
 -- name: IdentityDeletePrincipal :many
 DELETE FROM principal WHERE id = sqlc.arg(id)::text::uuid RETURNING id::text AS id;
 
+-- name: IdentityDeclaredRoles :many
+-- The roles authz.role_bindings binds to a principal (source configuration, Q-AUTHZ-170): a delete of the principal would
+-- remove them through the foreign key, which the API refuses for the binding itself.
+SELECT role FROM authz_role_binding
+ WHERE principal_id = sqlc.arg(principal_id)::text::uuid AND source = 'configuration'
+ ORDER BY role;
+
 -- Users ----------------------------------------------------------------------
 
 -- name: IdentityInsertUser :exec

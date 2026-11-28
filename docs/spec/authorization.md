@@ -1336,8 +1336,9 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
     made before is taken over (its `source` turns to `configuration`, audited with `previousSource: "api"`); a declared
     auto-join group stops `quader migrate` (`auto_join_admin_conflict`); and a removal that would leave no active user or
     service account holding `admin` while the break-glass administrator is disabled stops it (`last_admin`), naming the
-    binding. A principal deleted through the API takes its configuration bindings with it like any other (R-AUTHZ-002);
-    the next `quader migrate` creates a declared group again and stops for a declared user or service account.
+    binding. Deleting a principal that a configuration binding names answers 409 `role_binding_managed_by_configuration`
+    through the API and the commands alike (`guardDeclaredBinding`), so the binding never goes with the principal's row;
+    the entry is removed from the configuration first.
   - Whoever can change membership of the declared IdP group administers Quader: with a GitHub team behind Dex, the team's
     maintainers decide who is an administrator.
 - A UI session exercises every role of its user. A token exercises roles only as its scope allows
