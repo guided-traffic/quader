@@ -432,8 +432,10 @@ func TestR_OCI_026_AnIndexInsideAnIndexIsPlannedOneLevelDeep(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := pathsOf(plan.Items)
-	for _, p := range []string{ManifestPath("acme/n", innerD), ManifestPath("acme/n", imgD), ManifestPath("acme/n", deepD),
-		BlobPath("acme/n", digestOfString("config-inner")), BlobPath("acme/n", digestOfString("layer-inner"))} {
+	for _, p := range []string{
+		ManifestPath("acme/n", innerD), ManifestPath("acme/n", imgD), ManifestPath("acme/n", deepD),
+		BlobPath("acme/n", digestOfString("config-inner")), BlobPath("acme/n", digestOfString("layer-inner")),
+	} {
 		if !slices.Contains(got, p) {
 			t.Errorf("the plan lacks %s: %v", p, got)
 		}
