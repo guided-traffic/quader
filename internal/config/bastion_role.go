@@ -88,7 +88,7 @@ type BastionMain struct {
 	ConnectTimeout        time.Duration `yaml:"connect_timeout" default:"5s" validate:"min=100ms,max=2m"`
 	ResponseHeaderTimeout time.Duration `yaml:"response_header_timeout" default:"30s" validate:"min=1s,max=10m" doc:"How long the main installation may take to answer a request before the Bastion answers 504 gateway_timeout (R-BAS-021)."`
 	MaxForwardedBody      ByteSize      `yaml:"max_forwarded_body" default:"8MiB" validate:"min=0" doc:"Largest body the Bastion forwards on a read route that takes one, npm's bulk audit (R-BAS-014)."`
-	HandshakeInterval     time.Duration `yaml:"handshake_interval" default:"1m" validate:"min=5s,max=1h" doc:"How often the handshake is repeated (R-BAS-010)."`
+	HandshakeInterval     time.Duration `yaml:"handshake_interval" default:"1m" validate:"min=5s,max=1m" doc:"How often the handshake is repeated (R-BAS-010); at most 1m, so the main installation counts a live deployment within its window of 3m (R-BAS-138)."`
 	UnreachableAfter      time.Duration `yaml:"unreachable_after" default:"10s" validate:"min=3s" doc:"No successful feed poll for this long makes the replica treat the main installation as unreachable; at least 3 x bastion.feed.poll_interval (R-BAS-027)."`
 	TokenReloadInterval   time.Duration `yaml:"token_reload_interval" default:"10s" validate:"min=1s,max=10m" doc:"How often the token file is read again (R-BAS-006)."`
 }

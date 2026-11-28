@@ -270,6 +270,12 @@ export function tokenExpiry(token: Pick<BastionTokenSummary, 'expiresAt'>, now: 
 /** How long a deployment's address stands in the card's head after its last contact (Q-UI-1641): a deployment taken down drops out a day later. */
 export const DEPLOYMENT_HEARD_MS = 24 * 3_600_000;
 
+/**
+ * The window in which the main installation counts a deployment among those that divide the registration's ceiling, slots and
+ * throughput (bastion.md R-BAS-138, `iface.DeploymentWindow`): a contact within the last three minutes.
+ */
+export const DEPLOYMENT_WINDOW_MS = 3 * 60_000;
+
 /** The host of a base URL as the card names it: no scheme, no default port, no path ("pkgs.example.com", "pkgs.example.com:8443"). */
 export function hostOf(baseUrl: string): string {
   try {
@@ -321,8 +327,9 @@ export function headHosts(bastion: Pick<Bastion, 'contacts'>, now: number): stri
  * What the section **Replicas** says (R-UI-240, Q-UI-1622, Q-UI-1643): `none` before a contact; `silent` when no replica made contact in
  * the last five minutes (`REPORT_FRESH_MS`), since the newest contact, a warning only while the registration is not disabled; otherwise
  * `current` with the replicas heard in the last five minutes, the newest contact and its version, the versions those replicas run (newest
- * contact's first, each once), the number of deployments they report, and the deployments heard within 24 hours but not in the last five
- * minutes beside a current one (`silentDeployments`, each a warning). A replica not heard beside current ones of its deployment is no
+ * contact's first, each once), the number of deployments they report, the deployments that divide the registration's figures (`sharing`,
+ * those heard within `DEPLOYMENT_WINDOW_MS`, as the main installation counts them, Q-UI-1668), and the deployments heard within 24 hours
+ * but not in the last five minutes beside a current one (`silentDeployments`, each a warning). A replica not heard beside current ones of its deployment is no
  * warning: every rollout leaves its old pods' contacts for 30 days. Different base URLs are no warning: they are a pair of deployments.
  */
 export type ContactHealth =
@@ -335,6 +342,7 @@ export type ContactHealth =
       readonly release: string;
       readonly releases: readonly string[];
       readonly deployments: number;
+      readonly sharing: number;
       readonly silentDeployments: readonly { readonly host: string; readonly since: string }[];
     };
 
@@ -354,6 +362,9 @@ export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled'>, n
     })
     .map((d) => ({ host: d.host, since: d.last }));
   const live = new Set(current.map((c) => c.baseUrl).filter((u) => u !== '')).size;
+  const sharing = new Set(
+    current.filter((c) => c.baseUrl !== '' && now - Date.parse(c.contactAt) <= DEPLOYMENT_WINDOW_MS).map((c) => c.baseUrl),
+  ).size;
   return {
     kind: 'current',
     count: current.length,
@@ -361,6 +372,7 @@ export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled'>, n
     release: newest.release,
     releases,
     deployments: live,
+    sharing,
     silentDeployments,
   };
 }

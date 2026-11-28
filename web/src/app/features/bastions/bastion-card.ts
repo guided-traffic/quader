@@ -780,10 +780,7 @@ export class BastionCard {
           warnings.push($localize`:@@bastion.replicas.valkey-refused:The configured Valkey is the main installation's; this Bastion does not use it.`);
         }
         if (warnings.length > 0) return warnings.join(' ');
-        const line =
-          h.deployments > 1
-            ? $localize`:@@bastion.replicas.ok-many:${h.deployments}:count: addresses · last contact ${this.ago(h.last)}:time: · version ${h.release}:release:`
-            : $localize`:@@bastion.replicas.ok:Last contact ${this.ago(h.last)}:time: · version ${h.release}:release:`;
+        const line = this.currentLine(h);
         if (shared?.kind === 'shared') return `${line} · ${$localize`:@@bastion.replicas.shared:limits shared through Valkey`}`;
         if (shared?.kind === 'per-replica') return `${line} · ${$localize`:@@bastion.replicas.per-replica:limits per replica`}`;
         return line;
@@ -831,6 +828,23 @@ export class BastionCard {
 
   protected expiry(t: BastionTokenSummary): 'expired' | 'soon' | 'ok' {
     return tokenExpiry(t, this.now());
+  }
+
+  /**
+   * The line of **Replicas** while replicas make contact: a pair says that each deployment holds its share of the registration's
+   * ceiling, slots and throughput (Q-UI-1668), counted as the main installation counts the deployments that divide them.
+   */
+  private currentLine(h: Extract<ContactHealth, { kind: 'current' }>): string {
+    const ago = this.ago(h.last);
+    if (h.sharing === 2) {
+      return $localize`:@@bastion.replicas.ok-half:${h.deployments}:count: addresses · each holds half of the ceiling, slots and throughput · last contact ${ago}:time: · version ${h.release}:release:`;
+    }
+    if (h.sharing > 2) {
+      return $localize`:@@bastion.replicas.ok-part:${h.deployments}:count: addresses · each holds 1/${h.sharing}:share: of the ceiling, slots and throughput · last contact ${ago}:time: · version ${h.release}:release:`;
+    }
+    return h.deployments > 1
+      ? $localize`:@@bastion.replicas.ok-many:${h.deployments}:count: addresses · last contact ${ago}:time: · version ${h.release}:release:`
+      : $localize`:@@bastion.replicas.ok:Last contact ${ago}:time: · version ${h.release}:release:`;
   }
 
   /** "pkgs-eu.example.com · 2 replicas": the head of a deployment's rows. */

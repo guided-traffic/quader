@@ -89,7 +89,7 @@ config:
       connect_timeout: 5s
       response_header_timeout: 30s
       max_forwarded_body: 8MiB          # bodies of read routes such as npm's bulk audit
-      handshake_interval: 1m
+      handshake_interval: 1m            # 5s to 1m: the main installation divides the limits by the deployments heard within 3 minutes
       unreachable_after: 10s            # at least 3 × feed.poll_interval
       token_reload_interval: 10s
     answers:

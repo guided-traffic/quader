@@ -132,6 +132,29 @@ func TestR_BAS_094_WithoutValkeyEachReplicaHoldsItsShareOfTheCeiling(t *testing.
 	}
 }
 
+// TestR_BAS_138_TheCeilingHoldsTheDeploymentsShare: the ceiling of one of two deployments of a registration admits half its
+// burst at once (Q-BAS-540), so the two together stay at the registration's.
+func TestR_BAS_138_TheCeilingHoldsTheDeploymentsShare(t *testing.T) {
+	c := settings.Builtin()
+	perSecond, burst := int64(10), int64(20)
+	c.Limits.AnonymousCeiling = iface.Ceiling{RequestsPerSecond: &perSecond, Burst: &burst}
+	c.Deployments = 2
+	a, err := settings.FromConfiguration(c, settings.SourceMain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ceil := NewCeiling(shared.NewLocal(1, newClock().now), func(context.Context) *settings.Applied { return a })
+	n := 0
+	for range 100 {
+		if ok, _ := ceil.Take(ctx); ok {
+			n++
+		}
+	}
+	if n != 10 {
+		t.Fatalf("one deployment of two admitted %d at once, want its share of the burst, 10", n)
+	}
+}
+
 // TestR_BAS_096_PagesOfTheWebInterfaceAreAClassOfTheirOwn: the class gui of Q-LIM-307 has its own bucket per address, so a
 // reader of pages and a package client behind one address do not share a budget; its refusals count toward the block.
 func TestR_BAS_096_PagesOfTheWebInterfaceAreAClassOfTheirOwn(t *testing.T) {

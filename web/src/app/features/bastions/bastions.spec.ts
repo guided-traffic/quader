@@ -1725,6 +1725,7 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
       release: '0.42.0',
       releases: ['0.42.0'],
       deployments: 1,
+      sharing: 1,
       silentDeployments: [],
     });
     // A replica of an earlier rollout beside current ones is no warning: only the current ones are compared; a deployment last heard
@@ -1745,6 +1746,14 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     expect(
       contactHealth({ ...enabled, contacts: [contact('a', 1), contact('us', 12, { baseUrl: 'https://pkgs-us.example.com:443/' })] }, now),
     ).toMatchObject({ deployments: 1, silentDeployments: [{ host: 'pkgs-us.example.com', since: minutesAgo(12) }] });
+    // The deployments that divide the registration's figures are those heard within three minutes, as the main installation counts
+    // them (Q-UI-1668): one heard four minutes ago is still an address of the line, no longer a divisor.
+    expect(
+      contactHealth({ ...enabled, contacts: [contact('a', 1), contact('us', 2, { baseUrl: 'https://pkgs-us.example.com' })] }, now),
+    ).toMatchObject({ deployments: 2, sharing: 2 });
+    expect(
+      contactHealth({ ...enabled, contacts: [contact('a', 1), contact('us', 4, { baseUrl: 'https://pkgs-us.example.com' })] }, now),
+    ).toMatchObject({ deployments: 2, sharing: 1 });
   });
 
   it('R-UI-240 the deployments: grouped by base URL, the hosts of the last 24 hours in the head, each bucket counted once', () => {
@@ -1831,6 +1840,12 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
           sampleBastion({ contacts: [old('a', 20), old('b', 40)] }),
           sampleBastion({ id: 'b-2', name: 'standby', disabled: { mode: 'soft', at: old('a', 20).contactAt }, contacts: [old('a', 20)] }),
           sampleBastion({ id: 'b-3', name: 'edge', contacts: [old('a', 1), old('b', 2, { baseUrl: 'https://other.example.com' })] }),
+          sampleBastion({
+            id: 'b-4',
+            name: 'trio',
+            contacts: [old('a', 1), old('b', 1, { baseUrl: 'https://b.example.com' }), old('c', 2, { baseUrl: 'https://c.example.com' })],
+          }),
+          sampleBastion({ id: 'b-5', name: 'leaving', contacts: [old('a', 1), old('b', 4, { baseUrl: 'https://other.example.com' })] }),
         ]),
     });
     const note = (name: string): Element => section(root, name, 'replicas').querySelector('.note')!;
@@ -1839,8 +1854,11 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     expect(note('standby').classList).not.toContain('warning');
     expect(text(note('standby'))).toBe('Last contact 20 minutes ago');
     expect(toggleOf(section(root, 'standby', 'replicas')).getAttribute('aria-expanded')).toBe('false');
-    // Two deployments: their hosts in the head, one muted line, a group row per deployment.
-    expect(text(note('edge'))).toBe('2 addresses · last contact 1 minute ago · version 0.15.0');
+    // Two deployments: their hosts in the head, one muted line that says each holds half (Q-UI-1668), a group row per deployment.
+    expect(text(note('edge'))).toBe('2 addresses · each holds half of the ceiling, slots and throughput · last contact 1 minute ago · version 0.15.0');
+    expect(text(note('trio'))).toBe('3 addresses · each holds 1/3 of the ceiling, slots and throughput · last contact 1 minute ago · version 0.15.0');
+    // A deployment last heard four minutes ago no longer divides the figures.
+    expect(text(note('leaving'))).toBe('2 addresses · last contact 1 minute ago · version 0.15.0');
     expect(text(card(root, 'edge').querySelector('[data-testid="bastion-hosts"]')!)).toBe('other.example.com, packages.example.com');
     expect([...section(root, 'edge', 'replicas').querySelectorAll('[data-testid="bastion-deployment"]')].map((g) => text(g))).toEqual([
       'other.example.com · 1 replica',

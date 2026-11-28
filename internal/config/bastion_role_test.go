@@ -308,6 +308,17 @@ func TestR_BAS_034_ABastionsValkeyNeedsAPasswordFile(t *testing.T) {
 	mustLoadBastion(t, bastionMinimal+"valkey:\n  mode: none\n")
 }
 
+// TestR_BAS_138_AHandshakeIntervalAboveAMinuteIsRefused: a replica handshakes at least once a minute, so the main installation
+// counts its deployment within its window of 3 minutes (Q-BAS-540).
+func TestR_BAS_138_AHandshakeIntervalAboveAMinuteIsRefused(t *testing.T) {
+	if msg := bastionIssues(t, bastionMinimal+"    handshake_interval: 61s\n"); !strings.Contains(msg, "bastion.main.handshake_interval") {
+		t.Fatalf("61 s: %s", msg)
+	}
+	if c := mustLoadBastion(t, bastionMinimal+"    handshake_interval: 1m\n"); c.Bastion.Main.HandshakeInterval != time.Minute {
+		t.Fatalf("1m loaded as %s", c.Bastion.Main.HandshakeInterval)
+	}
+}
+
 // TestR_BAS_136_NoConfigurationNamesAValkeyDatabase: neither tree has valkey.database; both refuse it by name, so every
 // Quader process is in database 0, where the main installation's mark is (Q-BAS-537).
 func TestR_BAS_136_NoConfigurationNamesAValkeyDatabase(t *testing.T) {

@@ -272,7 +272,7 @@ export class BastionLimits {
 
   protected readonly presetHelp = $localize`:@@bastion.help.preset:Internet: strict limits, administrators too. Partner network: the installation's own profiles. Internal: no limits, everything counted. A choice first shows what it replaces.`;
   protected readonly modeHelp = $localize`:@@bastion.help.mode:Enforce applies the download limits at this Bastion; Audit only counts them. Flood protection, ceiling, slots and throughput hold in both.`;
-  protected readonly throughputHelp = $localize`:@@bastion.help.throughput:The Bastion's share of the link between the two networks: only what it does not hold crosses it. Empty is unlimited.`;
+  protected readonly throughputHelp = $localize`:@@bastion.help.throughput:The Bastion's share of the link between the two networks: only what it does not hold crosses it. Several deployments divide it, the slots and the anonymous ceiling equally. Empty is unlimited.`;
   protected readonly nowHelp = $localize`:@@bastion.help.now:What the Bastion's replicas reported in the last 5 minutes, added up.`;
 
   protected readonly canLimits = computed(() => this.session.has('limits:write'));

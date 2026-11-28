@@ -3479,15 +3479,18 @@ second path outside Kubernetes); the scanners pulling work (a scanner would need
 **Revisit condition:** CoreDNS's cache that lags readiness long enough to cost calls in the owner's installation, or a second malware
 scanning tool beside ClamAV.
 
-### ADR-317 · A Bastion's Valkey is its own, never the main installation's
+### ADR-317 · A Bastion's Valkey is its own, and the deployments of a registration share its figures through the main installation
 
 **Status:** Decided by the owner's words of 2026-11-28 ("Der Bastion braucht die Möglichkeit mit einem Valkey verbunden werden zu können.
 Wichtig ist, dass der Bastion nicht an die Valkeys der Hauptinstanz verbunden wird. Damit wir keine weiteren Wege zwischen diesen beiden
 Instanztypen herstellen." and "Die Verwendung eines Valkey (Sentinel) zusammen mit dem Bastion bleibt natürlich optional."); the form by the
 development agent ([Q-BAS-534](spec/bastion.md#q-bas-534--the-main-installation-marks-its-valkey-and-a-bastion-reads-the-mark-before-it-writes-and-refuses-a-marked-valkey)
 to [Q-BAS-537](spec/bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more),
-[R-BAS-136](spec/bastion.md#r-bas-136--a-bastion-never-uses-the-main-installations-valkey)). This is its first half; the deployments of a
-registration sharing its figures through the main installation follow.
+[R-BAS-136](spec/bastion.md#r-bas-136--a-bastion-never-uses-the-main-installations-valkey)); the second half by the owner's words "Das
+Kontingent mehrerer Bastions muss damit zentral verwaltet werden können." and the development agent's
+[Q-BAS-539](spec/bastion.md#q-bas-539--the-quota-of-several-bastions-the-replicas-share-through-their-valkey-the-deployments-of-a-registration-through-the-main-installation)
+to [Q-BAS-541](spec/bastion.md#q-bas-541--a-deployments-flood-figures-its-subjects-budgets-and-its-blocks-stay-its-own)
+([R-BAS-138](spec/bastion.md#r-bas-138--the-deployments-of-one-registration-share-its-ceiling-slots-and-throughput)).
 
 **Context.** A Bastion shares its limits, blocks and answers through an optional Valkey (R-BAS-034). Keys never collided with the main
 installation's (Q-BAS-91), but nothing kept a Bastion off the main installation's Valkey, and in the owner's cluster both run in one
@@ -3504,15 +3507,23 @@ namespace, the main installation's Valkey Secret in reach of the Bastion's chart
   `secrets.valkey` ([Q-BAS-538](spec/bastion.md#q-bas-538--a-bastions-valkey-needs-a-password)).
 - The chart connects and deploys no Valkey; the manual recommends the guided-traffic valkey-operator, the owner's choice
   ([Q-BAS-533](spec/bastion.md#q-bas-533--a-bastion-connects-to-a-valkey-of-its-own-the-guided-traffic-valkey-operator-is-the-recommended-way-to-run-it)).
+- The replicas of one deployment count together through its Valkey; the deployments of one registration never share a Valkey. The main
+  installation counts the deployments it heard within 3 minutes and sends the count with every handshake; each deployment applies the
+  registration's anonymous ceiling, slots and throughput divided by it. A deployment's flood figures, its subjects' budgets and its blocks
+  stay its own.
 
 **Consequences.** A copied block of values that points a Bastion at the main installation's Valkey writes nothing there and shows in the
 log, the metric and the alert `QuaderBastionValkeyRefused`. The network policy of the main installation's Valkey stays the fence; the mark does not stop an operator who means it
 (H-2451), and a Valkey not yet marked is used until its mark (H-2452). An operator who separated applications by database number gives
-Quader its prefix instead.
+Quader its prefix instead. A pair of deployments admits each figure once at the main installation, with no path between their
+networks and nothing per request; an idle deployment's share stays unused (H-2454), a join overshoots for about one feed poll (H-2455),
+and a caller of both deployments gets each one's flood figures and budgets (H-2456).
 
 **Alternatives considered.** The network policy alone (a mistake reads as an outage); separate ACL users (the guided-traffic operator has
 none); the chart refusing known addresses (it knows none); the main installation refusing a Bastion's mark (a lever from the DMZ);
-refusing to start on the mark (one planted key would crash-loop an internet-facing Bastion).
+refusing to start on the mark (one planted key would crash-loop an internet-facing Bastion). For the deployments: one Valkey shared by
+them (a path between the DMZs and a cross-site round trip on every request, and the slots are not in Valkey); shares by demand (a rule
+that flaps and lags); a count over 24 hours (a silent deployment holds half for a day).
 
 **Revisit condition:** a Valkey operator with ACL users in the owner's installation, which would let separate users carry the refusal.
 
@@ -10832,10 +10843,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-451 questions on [spec/bastion.md](spec/bastion.md).
+452 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 451 questions</summary>
+<summary>Q-BAS: 452 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10929,7 +10940,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-88](spec/bastion.md#q-bas-88--documents-have-a-reserved-share-and-entries-are-removed-when-read) | Documents have a reserved share, and entries are removed when read | Decided by the development agent | (a), with the removal of entries as R-BAS-031 states it: when read. | — |
 | [Q-BAS-89](spec/bastion.md#q-bas-89--the-bucket-backend-reaches-s3-through-a-plain-adapter-and-fails-fast) | The bucket backend reaches S3 through a plain adapter and fails fast | Decided by the development agent | (a) Plain-typed methods in `internal/blob/s3` (`PutPlain`, `OpenPlain`, `StatPlain`, `ListPlain`, `IsNotFound`) and three attempts with 2 s of backoff | — |
 | [Q-BAS-90](spec/bastion.md#q-bas-90--the-cache-package-offers-a-fill-a-verified-read-and-the-first-readiness-gate-beyond-backend) | The cache package offers a fill, a verified read and the first-readiness gate beyond `Backend` | Decided by the development agent | (a) `cache.Cache` around the backend: `NewFill`, `Open` (verified, with the hold-back), `LookupEntry`, `StoreEntry`, `Touch` (once per resolution), `Ready`, `SweepOnce`, `RunSweeper` | — |
-| [Q-BAS-91](spec/bastion.md#q-bas-91--the-bastions-keys-are-formed-by-the-cluster-package-without-a-keyspace-and-reuse-the-fetch-lock) | The Bastion's keys are formed by the cluster package without a keyspace, and reuse the fetch lock | Decided by the development agent | (a) Typed mechanisms in `internal/cluster`, no keyspace segment, the families `block`, `block:level`, `timeout`, `ans`, `sweep`, the fetch lock reused | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
+| [Q-BAS-91](spec/bastion.md#q-bas-91--the-bastions-keys-are-formed-by-the-cluster-package-without-a-keyspace-and-reuse-the-fetch-lock) | The Bastion's keys are formed by the cluster package without a keyspace, and reuse the fetch lock | Decided by the development agent | (a) Typed mechanisms in `internal/cluster`, no keyspace segment, the families `block`, `block:level`, `timeout`, `ans`, `sweep`, the fetch lock reused | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-and-the-deployments-of-a-registration-share-its-figures-through-the-main-installation) |
 | [Q-BAS-92](spec/bastion.md#q-bas-92--the-counters-are-sliding-windows-and-the-timeout-starts-at-the-last-allowed-failure) | The counters are sliding windows, and the timeout starts at the last allowed failure | Decided by the development agent | (a) One counting form: a sliding window per key, a refused event counts, a local form with the same estimate scaled by the replicas | — |
 | [Q-BAS-93](spec/bastion.md#q-bas-93--the-store-signs-and-verifies-the-answer-records) | The store signs and verifies the answer records | Decided by the development agent | (a) The Valkey form of `shared.AnswerStore` signs on `Put` and verifies on `Get` | — |
 | [Q-BAS-94](spec/bastion.md#q-bas-94--the-guard-decides-the-engine-renders-and-counts-a-failure-of-the-shared-state-admits) | The guard decides, the engine renders and counts; a failure of the shared state admits | Decided by the development agent | (a) Verdicts with a reason; the engine counts `quader_bastion_refused_total` and renders the problem; the guard counts the blocks; an error of the shared state admits | — |
@@ -11282,14 +11293,15 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-530](spec/bastion.md#q-bas-530--a-malformed-credential-during-the-failed-authentication-timeout-stays-401) | A malformed credential during the failed-authentication timeout stays 401 | Decided by the development agent on 2026-11-28 (batch B-1128a, after H-2447) | (b) A malformed credential is `401 invalid_token` during the timeout as at any time; the anonymous request limit of Q-BAS-529 bounds it | — |
 | [Q-BAS-531](spec/bastion.md#q-bas-531--an-anonymous-caller-through-a-bastion-reads-what-a-remote-holds-and-never-fills-it) | An anonymous caller through a Bastion reads what a remote holds and never fills it | Decided by the development agent on 2026-11-28 (H-2450 of the security page, batch B-1128a after the authorized attack of 2026-11-27) | (a) The populate check refuses the anonymous caller through a Bastion (`Subject.Anonymous && Subject.Bastion != ""`), and the Bastion keeps the main installation's `304` of an anonymous document as the anonymous URL answer | — |
 | [Q-BAS-532](spec/bastion.md#q-bas-532--robotstxt-keeps-only-the-lines-a-crawler-needs) | robots.txt keeps only the lines a crawler needs | Decided by the development agent on 2026-11-28 (batch B-1128a, after the authorized attack of 2026-11-27) | (b) Keep each `Disallow` (the findings' documents, `/api/`, `/files/`, `/v2/`) and the sitemap; drop `Allow: /ui/` | — |
-| [Q-BAS-533](spec/bastion.md#q-bas-533--a-bastion-connects-to-a-valkey-of-its-own-the-guided-traffic-valkey-operator-is-the-recommended-way-to-run-it) | A Bastion connects to a Valkey of its own; the guided-traffic valkey-operator is the recommended way to run it | Decided by the owner on 2026-11-28 | (c) The chart connects; the operator's resource, Secret and NetworkPolicy are the operator's manifests, as for the main installation | [ADR-154](#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port), [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
-| [Q-BAS-534](spec/bastion.md#q-bas-534--the-main-installation-marks-its-valkey-and-a-bastion-reads-the-mark-before-it-writes-and-refuses-a-marked-valkey) | The main installation marks its Valkey, and a Bastion reads the mark before it writes and refuses a marked Valkey | Decided by the development agent on 2026-11-28 (the plan of a Bastion's own Valkey) | (b) behind (a). | [ADR-154](#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port), [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
+| [Q-BAS-533](spec/bastion.md#q-bas-533--a-bastion-connects-to-a-valkey-of-its-own-the-guided-traffic-valkey-operator-is-the-recommended-way-to-run-it) | A Bastion connects to a Valkey of its own; the guided-traffic valkey-operator is the recommended way to run it | Decided by the owner on 2026-11-28 | (c) The chart connects; the operator's resource, Secret and NetworkPolicy are the operator's manifests, as for the main installation | [ADR-154](#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port), [ADR-317](#adr-317--a-bastions-valkey-is-its-own-and-the-deployments-of-a-registration-share-its-figures-through-the-main-installation) |
+| [Q-BAS-534](spec/bastion.md#q-bas-534--the-main-installation-marks-its-valkey-and-a-bastion-reads-the-mark-before-it-writes-and-refuses-a-marked-valkey) | The main installation marks its Valkey, and a Bastion reads the mark before it writes and refuses a marked Valkey | Decided by the development agent on 2026-11-28 (the plan of a Bastion's own Valkey) | (b) behind (a). | [ADR-154](#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port), [ADR-317](#adr-317--a-bastions-valkey-is-its-own-and-the-deployments-of-a-registration-share-its-figures-through-the-main-installation) |
 | [Q-BAS-535](spec/bastion.md#q-bas-535--a-bastion-that-finds-the-mark-closes-its-client-for-the-life-of-the-process-and-counts-per-replica) | A Bastion that finds the mark closes its client for the life of the process and counts per replica | Decided by the development agent on 2026-11-28 | (a) Close the client for good and run as a Bastion without Valkey; one ERROR, the metric, the reason code | — |
 | [Q-BAS-536](spec/bastion.md#q-bas-536--the-mark-is-one-fixed-key-quaderinstallationv1-whatever-the-main-installations-key-prefix) | The mark is one fixed key, quader:installation:v1, whatever the main installation's key prefix | Decided by the development agent on 2026-11-28 | (b), expiry 24 h: the mark outlasts a restart or an outage of the main installation of up to a day, and a Valkey restarted without persistence has it back within one probe of any main installation replica. | — |
-| [Q-BAS-537](spec/bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more) | No Quader configuration names a Valkey database any more | Decided by the development agent on 2026-11-28 | (a) Remove `valkey.database` from the Bastion's and the main installation's configuration | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
-| [Q-BAS-538](spec/bastion.md#q-bas-538--a-bastions-valkey-needs-a-password) | A Bastion's Valkey needs a password | Decided by the development agent on 2026-11-28 | (a) Required while `config.valkey.mode` is not `none`, in the chart and the binary | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-never-the-main-installations) |
-| [Q-BAS-539](spec/bastion.md#q-bas-539--the-quota-of-several-bastions-the-replicas-share-through-their-valkey-the-deployments-of-a-registration-through-the-main-installation) | The quota of several Bastions: the replicas share through their Valkey, the deployments of a registration through the main installation | Decided by the development agent on 2026-11-28 | (r) The replicas of one Bastion (his two pods counted alone, H-2449); (a) The deployments of one registration (a pair, R-BAS-135) | — |
+| [Q-BAS-537](spec/bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more) | No Quader configuration names a Valkey database any more | Decided by the development agent on 2026-11-28 | (a) Remove `valkey.database` from the Bastion's and the main installation's configuration | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-and-the-deployments-of-a-registration-share-its-figures-through-the-main-installation) |
+| [Q-BAS-538](spec/bastion.md#q-bas-538--a-bastions-valkey-needs-a-password) | A Bastion's Valkey needs a password | Decided by the development agent on 2026-11-28 | (a) Required while `config.valkey.mode` is not `none`, in the chart and the binary | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-and-the-deployments-of-a-registration-share-its-figures-through-the-main-installation) |
+| [Q-BAS-539](spec/bastion.md#q-bas-539--the-quota-of-several-bastions-the-replicas-share-through-their-valkey-the-deployments-of-a-registration-through-the-main-installation) | The quota of several Bastions: the replicas share through their Valkey, the deployments of a registration through the main installation | Decided by the development agent on 2026-11-28 | (r) The replicas of one Bastion (his two pods counted alone, H-2449); (a) The deployments of one registration (a pair, R-BAS-135) | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-and-the-deployments-of-a-registration-share-its-figures-through-the-main-installation) |
 | [Q-BAS-540](spec/bastion.md#q-bas-540--the-deployments-of-a-registration-divide-its-ceiling-slots-and-throughput-equally-among-those-heard-within-three-minutes) | The deployments of a registration divide its ceiling, slots and throughput equally among those heard within three minutes | Decided by the development agent on 2026-11-28 | (D) (C) with a window of 3 minutes and an immediate tell on a join | — |
+| [Q-BAS-541](spec/bastion.md#q-bas-541--a-deployments-flood-figures-its-subjects-budgets-and-its-blocks-stay-its-own) | A deployment's flood figures, its subjects' budgets and its blocks stay its own | Decided by the development agent on 2026-11-28 | (a) Divide only what protects the main installation: the anonymous ceiling, the slots and the throughput | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-and-the-deployments-of-a-registration-share-its-figures-through-the-main-installation) |
 
 </details>
 
@@ -13573,10 +13585,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-883 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+884 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 883 questions</summary>
+<summary>Q-UI: 884 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14451,6 +14463,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1665](spec/api-and-ui.md#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside) | Every Bastion card starts folded, and a folded head names the warnings inside | Decided by the owner on 2026-11-28 | (a) Every card starts folded; where a folded card warns about something its badge does not say, the head's line after the badge holds one mark in the warning's colour: the sign, the first warning's words in the card's order, "+n" for more, a tooltip naming each; gone while the card is open | — |
 | [Q-UI-1666](spec/api-and-ui.md#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least) | A repository's image and package list is a table at 1,440 px in both languages; a header longer than its values may wrap, and the name takes 10 rem at least | Decided by the development agent on 2026-11-28 | (a), in [data-table.ts](../web/src/app/shared/ui/data-table.ts) (`wrap` of a column, the header's last word and its help sign in one unbreakable piece: a sign kept in the label's room by a negative margin made Chromium count that room once more in the least width), [_list-screens.scss](../web/src/styles/_list-screens.scss), `malwareColumn` of [malware-mark.ts](../web/src/app/shared/malware/malware-mark.ts) and the name's 10 rem of [repository-items.ts](../web/src/app/views/repositories/repository-items.ts), in both applications. | — |
 | [Q-UI-1667](spec/api-and-ui.md#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused) | A Bastion's card says in its Replicas line whether its limits are shared, and warns when its Valkey is unreachable or refused | Decided by the development agent on 2026-11-28 | (a) A word at the end of the healthy **Replicas** line, "· limits shared through Valkey" or "· limits per replica" (nothing for one replica without Valkey), its meaning behind the sign after **Replicas**; two warnings that open the section and stand in the folded head ("Valkey unreachable", "Valkey of the main installation") | — |
+| [Q-UI-1668](spec/api-and-ui.md#q-ui-1668--a-pairs-card-says-that-each-deployment-holds-its-share-of-the-limits) | A pair's card says that each deployment holds its share of the limits | Decided by the development agent on 2026-11-28 | (a) The **Replicas** line of a pair says "each holds half of the ceiling, slots and throughput" ("1/3" for three); the figures shown stay the registration's; the help of **Maximum throughput** names the division | — |
 | [Q-UI-1669](spec/api-and-ui.md#q-ui-1669--the-documentation-is-a-static-site-of-its-own-served-by-every-installation-under-docs-and-published-for-the-internet) | The documentation is a static site of its own, served by every installation under /docs and published for the internet | Decided by the owner on 2026-11-28 | (c). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
 | [Q-UI-1670](spec/api-and-ui.md#q-ui-1670--the-site-is-rendered-by-quaders-own-renderer-no-static-site-generator) | The site is rendered by Quader's own renderer, no static-site generator | Decided by the development agent on 2026-11-28 | (a). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
 | [Q-UI-1671](spec/api-and-ui.md#q-ui-1671--the-page-three-columns-in-quaders-frame) | The page: three columns in Quader's frame | Decided by the development agent on 2026-11-28 | (a). | — |

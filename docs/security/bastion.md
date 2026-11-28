@@ -494,7 +494,7 @@ probes' admission; a write costs the Bastion its request limit and nothing of th
 | A cap on the bytes between the two (built, E10) | The Bastion paces every body it reads, from the main installation and from the object store, to its registration's throughput, 200 MB/s by default with a quarter for anonymous callers, so a flood of distinct artifacts fills neither the transfer network nor the store's egress beyond it; a Bastion that was taken over ignores its own cap ([H-2289](#h-2289--a-bastion-that-was-taken-over-ignores-its-throughput-cap)); without Valkey each replica holds its share ([H-2360](#h-2360--without-valkey-the-throughputs-replicas-hold-their-shares-as-bastionreplicas-says)); the hourly volume refuses the next miss, not a running transfer ([H-2361](#h-2361--the-throughputs-hourly-volume-is-checked-when-a-miss-is-admitted-not-while-it-reads)) | R-BAS-097, Q-BAS-455 |
 | The Bastion reports usage and state | The main installation stores what a Bastion says it served; it is the Bastion's word ([H-2282](#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)) | R-BAS-016, R-LIM-045 |
 | Egress addresses per registration (built, E13) | A Bastion token makes its forwarded client address count only from its own registration's addresses, no longer from any address of one list for all registrations ([who may speak as a Bastion](#who-may-speak-as-a-bastion)) | R-BAS-017, Q-BAS-334 |
-| A pair of deployments under one registration (W-41's E) | Two deployments that connect with the same token hold the figures each: the anonymous ceiling, the slots and the throughput are counted by each deployment's own replicas and Valkey, so the main installation sees up to the figure times the number of deployments ([H-2446](#h-2446--a-pair-of-deployments-holds-the-anonymous-ceiling-the-slots-and-the-throughput-each)) | R-BAS-135, Q-BAS-524 |
+| A pair of deployments under one registration (W-41's E, Bastion Valkey P5 and P6) | The deployments that connect with the same token divide the anonymous ceiling, the slots and the throughput equally among those the main installation heard within 3 minutes, so the main installation sees each figure once; an idle deployment's share stays unused ([H-2454](#h-2454--a-registrations-figures-are-divided-equally-whatever-each-deployments-demand)), a join may pass a figure by one share for about a feed poll ([H-2455](#h-2455--for-about-one-feed-poll-after-a-deployment-joins-the-registrations-figures-may-be-passed-by-its-share)), and each deployment keeps its own flood figures, budgets and blocks ([H-2456](#h-2456--a-caller-that-uses-two-deployments-gets-each-ones-flood-figures-and-budgets-and-a-block-holds-where-it-was-set)) | R-BAS-135, R-BAS-138, Q-BAS-540, Q-BAS-541 |
 | Nothing names the main installation | No host, base URL, request ID, rule, place, internal repository name or version in a Bastion's answers; what remains tells that an installation stands behind it, not which ([H-2294](#h-2294--a-bastions-answers-still-tell-that-an-installation-stands-behind-it)). *Since W-35's P8 with E17:* the problems the main installation renders for a forward carry their forward texts, every 5xx of a forward the neutral text of its status, and a registry token names only its anonymity, expiry and grant ([H-2297](#h-2297--a-registry-tokens-readable-grant-tells-its-holder-which-of-the-names-it-asked-for-it-may-pull), [H-2322](#h-2322--an-ansible-galaxy-role-served-through-a-virtual-repository-names-the-member-in-its-id), [H-2323](#h-2323--a-4xx-text-written-later-reaches-a-forward-as-written-until-it-is-given-its-forward-text)) | R-BAS-099, R-BAS-114, R-BAS-115 |
 
 ## Disabling a Bastion
@@ -722,10 +722,9 @@ H-2348 to H-2351, H-2354, H-2355 (H-2291, H-2348 and H-2349 are E13's, built; H-
 H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328 and H-2329, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
 (E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2322 and H-2323 (W-35's P8 with E17), H-2374 (E18), H-2370 (E19);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
-P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of a pair of deployments under one
-registration (R-BAS-135, W-41's E), H-2446; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
+P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
 and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453; and of the deployments' share of a registration's
-figures (R-BAS-138, Bastion Valkey P5), H-2454 and H-2455;
+figures (R-BAS-138, Bastion Valkey P5 and P6), H-2454 to H-2456;
 those of a Bastion's budgets are on [usage-and-limits.md](usage-and-limits.md#what-this-does-not-cover) (H-2284, H-2286 to H-2288, H-2368, H-2369). Numbers
 marked [derived] are calculated from the defaults, not measured.
 
@@ -1628,18 +1627,6 @@ W-41's D1 every screen that shows the repository's level shows it in the tooltip
 R-UI-271), and since W-41's D2 **Set up client** and every command panel offer each address as a place to install from; a well-known
 repository's item of the admin area carries the same member, for the readers of `repositories:read-config` only.
 
-### H-2446 · A pair of deployments holds the anonymous ceiling, the slots and the throughput each
-
-Stage: the limits a Bastion applies from its registration's configuration (R-BAS-094, R-BAS-025, R-BAS-097) and a pair of deployments
-under one registration (R-BAS-135, Q-BAS-524). Subject: the main installation's capacity behind a registration whose token two or more
-deployments use. Each deployment counts the anonymous ceiling, the download slots and the throughput in its own shared state (its Valkey,
-or its replicas' shares without one), so two deployments admit up to twice each figure, three three times; the main installation sees
-the figure times the number of deployments. Live for every registration with more than one deployment, since W-41's E made the pair a
-supported setup. What makes it real: an administrator who sets the figures as the load the main installation can take from that
-registration, and an anonymous flood or a run of misses that reaches both deployments at once. Since 2026-11-28 the main installation
-counts the deployments heard within 3 minutes and sends the count with every handshake (R-BAS-138); no Bastion divides its figures by it
-yet, so the gap stays as described. The manual tells the administrator to set half the figure for a pair.
-
 ### H-2449 · Without Valkey every limit and block counts per replica
 
 Stage: R-BAS-035 to R-BAS-037 with the state of `local` (the chart without `valkey`). Subject: the per-address limits, the failed-authentication
@@ -1680,7 +1667,7 @@ data pods with a small limit. The manual's example gives them 256 MiB.
 Stage: the count of a registration's live deployments (R-BAS-138, Q-BAS-540). Subject: the capacity a registration's figures give its
 busy deployment. Every deployment heard within 3 minutes counts the same, so an idle deployment's share stays unused while the busy one
 refuses at its own; an administrator who raises the figure for the busy one raises the idle one's too. Live for every registration with
-more than one deployment once the Bastions divide by the count. What makes it real: a pair whose load is lopsided, a main site and a
+more than one deployment. What makes it real: a pair whose load is lopsided, a main site and a
 standby, for example.
 
 ### H-2455 · For about one feed poll after a deployment joins, the registration's figures may be passed by its share
@@ -1688,6 +1675,15 @@ standby, for example.
 Stage: the join of R-BAS-138 and the feed's `settings` entry (R-BAS-015). Subject: the main installation's capacity behind the
 registration. The joining deployment takes its share at its first handshake; the others keep the larger share until the feed's entry makes
 them handshake again, one feed poll and one handshake later (about 3 s at the defaults [derived]). Within that window the deployments
-together may admit up to one share above each figure. Live for every join once the Bastions divide by the count. What makes it real: a
-flood that reaches both deployments in the seconds a second deployment starts; a feed the others cannot read (an outage) keeps the window
-open until their next scheduled handshake.
+together may admit up to one share above each figure. Live for every join. What makes it real: a flood that reaches both deployments in
+the seconds a second deployment starts; a feed the others cannot read (an outage) keeps the window open until their next scheduled
+handshake.
+
+### H-2456 · A caller that uses two deployments gets each one's flood figures and budgets, and a block holds where it was set
+
+Stage: the division of R-BAS-138, which leaves the flood figures (R-BAS-035 to R-BAS-037), the subjects' budgets (R-BAS-096) and the blocks
+to each deployment (Q-BAS-541). Subject: the deployments of a registration and the main installation behind them. A caller that reaches
+both deployments gets each one's request and miss figures and each one's budget, so up to twice each; a block or a failed-authentication
+timeout set at one deployment does not hold at the other. The anonymous ceiling, the slots and the throughput still bound what both cause
+at the main installation together. Live for every registration with more than one deployment. What makes it real: a caller that can reach
+both addresses, as a client of the internet usually can, and spreads its requests over them.

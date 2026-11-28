@@ -83,6 +83,9 @@ type bastionOptions struct {
 	ValkeyDown bool
 	// BaseURL overrides server.base_url.
 	BaseURL string
+	// Name overrides the replicas' pod name, "bastion" by default (bastion-1, bastion-2, …): a second deployment of one
+	// registration needs replica names of its own, as the main installation keeps one contact row per replica (R-BAS-010).
+	Name string
 	// Main overrides bastion.main.url (default: the front).
 	Main string
 	// MainSettings are lines below `bastion.main:` (indented by four spaces).
@@ -280,7 +283,11 @@ func (w *world) newBastion(t *testing.T, o bastionOptions) *bastion {
 
 func (b *bastion) start(t *testing.T, dir string, o bastionOptions, i int) *replica {
 	t.Helper()
-	name := fmt.Sprintf("bastion-%d", i+1)
+	pod := o.Name
+	if pod == "" {
+		pod = "bastion"
+	}
+	name := fmt.Sprintf("%s-%d", pod, i+1)
 	base, mainURL := o.BaseURL, o.Main
 	if base == "" {
 		base = baseURL

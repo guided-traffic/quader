@@ -1568,7 +1568,8 @@ and **5 s** (R-BAS-096, [Q-BAS-448](#q-bas-448--the-defaults-of-the-anonymous-ce
 forward that got its slot is admitted by the throughput, which refuses a miss at the cap at once with `503 busy` and the wait until its first
 bytes ([Q-BAS-457](#q-bas-457--a-miss-at-the-cap-is-refused-at-once-when-its-first-bytes-would-come-after-its-queue-time)), and its body
 is read at the cap's pace while it holds the slot (R-BAS-097). Since E8 a new registration's slots are
-these (`bastionmain.DefaultLimits`).
+these (`bastionmain.DefaultLimits`). *Amended on 2026-11-28 (R-BAS-138, Bastion Valkey P6):* `maxConcurrent` is the deployment's share,
+the registration's ÷ `configuration.deployments`, rounded down and at least 1; the replica's slots are that share ÷ `bastion.replicas`.
 
 - **Budget** ([Q-BAS-35](#q-bas-35--the-concurrency-budget-is-per-replica-with-a-share-for-anonymous-misses)). Every request to
   the main installation except the handshake and the feed takes a slot: forwards, conditional requests, checks, probes,
@@ -2596,6 +2597,7 @@ carries an address, a token, a path or a repository's name):
 | `quader_bastion_limits_mode` | gauge | — |
 | `quader_bastion_budget_events_total` | counter | `figure` (the eleven of R-LIM-004), `mode` (`limited`, `would_limit`) |
 | `quader_bastion_shared_state` | gauge | `state` (`shared`, `per_replica`, `unavailable`, `refused`) |
+| `quader_bastion_deployments` | gauge | — |
 | `quader_bastion_gui_enabled` | gauge | — |
 | `quader_bastion_catalogue_confirmed_timestamp_seconds`, `quader_bastion_catalogue_stale_after_seconds` | gauge | — |
 | `quader_bastion_catalogue_bytes`, `quader_bastion_catalogue_max_bytes`, `quader_bastion_catalogue_documents` | gauge | — |
@@ -2626,7 +2628,7 @@ carries an address, a token, a path or a repository's name):
   for what Audit would have refused (R-BAS-096, since E9b). `quader_bastion_blocks_total` counts by the reasons of the status's closed list
   (R-BAS-096): `refusals` (R-BAS-037), `failed_auth` (the timeout of R-BAS-036, counted since E9b) and `refused_requests` (a subject over its
   `refusedPerHour`, R-LIM-025 at the Bastion).
-- `quader_bastion_throughput_limit_bytes_per_second` is the configured figure of the whole Bastion per bucket, 0 while unlimited;
+- `quader_bastion_throughput_limit_bytes_per_second` is the deployment's share of the registration's figure per bucket (R-BAS-138), 0 while unlimited;
   `quader_bastion_throughput_wait_seconds_total` the seconds this replica's reads waited for the cap, a rate near 1 per transfer saying that
   the cap, not the main installation, sets the pace; `quader_bastion_throughput_refused_total` the misses refused by the cap (`busy`) or by a
   class's hourly volume (`hour`) (R-BAS-097, since E10).
@@ -2642,6 +2644,8 @@ carries an address, a token, a path or a repository's name):
 - `quader_bastion_shared_state` is 1 for how the replica counts its limits now and 0 for the others: `shared` through its Valkey,
   `per_replica` without Valkey, `unavailable` while its Valkey cannot be used, `refused` for the life of the process once its Valkey
   carried the main installation's mark (R-BAS-136, since 2026-11-28).
+- `quader_bastion_deployments` is the registration's live deployments of the configuration the replica applies; its slots, anonymous
+  ceiling and throughput are the registration's divided by it (R-BAS-138, since 2026-11-28).
 - `class` of `quader_bastion_fill_bytes_total` is R-BAS-090's (2026-11-26): the budget class of the caller whose request started the fill
   ([Q-BAS-307](#q-bas-307--the-class-of-a-fills-bytes-is-the-class-of-the-request-that-started-it)).
 - `quader_bastion_cache_sweeps_total` and `quader_bastion_cache_no_room_total` are R-BAS-089's (2026-11-26): the sweeps a replica ran, by
@@ -3012,7 +3016,7 @@ config:
       connect_timeout: 5s
       response_header_timeout: 30s
       max_forwarded_body: 8MiB          # bodies of read routes such as npm's bulk audit
-      handshake_interval: 1m
+      handshake_interval: 1m            # 5s to 1m (R-BAS-138)
       unreachable_after: 10s            # at least 3 × feed.poll_interval
       token_reload_interval: 10s
     answers:
@@ -5520,7 +5524,8 @@ anonymous callers of a Bastion together, and the paths on which an anonymous req
   of an anonymous caller: forwards, conditional requests, checks, and the background refresh of an anonymous answer or document (R-BAS-020,
   which today no guard counts). Above it the Bastion answers `503 busy` with `Retry-After` (capped by the format, R-BAS-091) in the format's
   error shape (R-BAS-095); hits are served; a refused request consumes nothing (Q-BAS-127's rule). It is one limiter key, in memory or,
-  with Valkey, in Valkey (each replica holds its share without Valkey, R-ARCH-034).
+  with Valkey, in Valkey (each replica holds its share without Valkey, R-ARCH-034). *Amended on 2026-11-28 (R-BAS-138, Bastion Valkey
+  P6):* each of its three figures is the deployment's share, the registration's ÷ `configuration.deployments`, rounded down and at least 1.
 - **Anonymous registry tokens come from the Bastion**
   ([Q-BAS-335](#q-bas-335--the-bastion-answers-an-anonymous-token-request-itself)). A `GET` or `POST /v2/_token` without a credential is
   answered by the Bastion while `anonymousReads` is true (R-BAS-019 otherwise): `200` with the body of the token service of R-OCI-005
@@ -5912,7 +5917,9 @@ throughput is enforced at the Bastion, on every byte it reads.
   which the anonymous share is 50 MB/s ([Q-BAS-455](#q-bas-455--the-throughput-is-200-mbs-by-default-a-quarter-for-anonymous-callers));
   `null` is unlimited. On demand `bytesPerHour` per class (`anonymous`, `signedIn`, `catalogue`), unlimited by default. The card says that
   the figure is the Bastion's share of the real link between the two networks and that only misses cross it (R-UI-240). A new figure holds
-  for the next bytes every transfer reserves, also for one that runs (R-BAS-093).
+  for the next bytes every transfer reserves, also for one that runs (R-BAS-093). *Amended on 2026-11-28 (R-BAS-138, Bastion Valkey P6):*
+  `bytesPerSecond` and each class's `bytesPerHour` are the deployment's share, the registration's ÷ `configuration.deployments`, rounded
+  down and at least 1; the anonymous share is a fraction and stays.
 - **How it paces** ([Q-BAS-456](#q-bas-456--a-bucket-counts-in-slices-of-100-ms-and-a-read-reserves-its-next-bytes-in-the-first-slice-with-room)):
   a bucket counts in slices of 100 ms, each holding a tenth of its second's figure. A read reserves its next bytes (a quarter of the total's
   slice, at least 4 KiB and at most 1 MiB) in the first slice from now on that has room in each of its buckets, waits until that slice
@@ -5932,7 +5939,7 @@ throughput is enforced at the Bastion, on every byte it reads.
   transfer that runs is never refused by the hour
   ([H-2361](../security/bastion.md#h-2361--the-throughputs-hourly-volume-is-checked-when-a-miss-is-admitted-not-while-it-reads)).
   A revalidation (the Bastion's own conditional request) is a miss of this kind; hits are always served.
-- **Metrics**: `quader_bastion_throughput_limit_bytes_per_second{bucket="total|anonymous"}` (the configured figure, 0 while unlimited),
+- **Metrics**: `quader_bastion_throughput_limit_bytes_per_second{bucket="total|anonymous"}` (the deployment's share, 0 while unlimited),
   `quader_bastion_throughput_wait_seconds_total{class="anonymous|signed_in|catalogue"}` and
   `quader_bastion_throughput_refused_total{class,reason="busy|hour"}` beside R-BAS-090's byte counters; a refused miss also counts
   `quader_bastion_refused_total{reason="throughput"}` and `quader_bastion_main_requests_total{outcome="busy"}`.
@@ -8143,10 +8150,10 @@ legitimate and each works as a Bastion of its own, with the one token and the on
   the bytes served as its tag and gzip of the same bytes. The sitemap's addresses are on its own base URL already (R-BAS-122).
 - **Set up client.** `client-setup?bastion=<name>&address=<base URL>` renders on one address of the registration, without `address` on the
   first (R-BAS-007).
-- **What stays per deployment.** The anonymous ceiling, the download slots and the throughput are held by each deployment's shared state
-  (its own Valkey, or none): a pair admits up to twice each figure at the main installation
-  ([H-2446](../security/bastion.md#h-2446--a-pair-of-deployments-holds-the-anonymous-ceiling-the-slots-and-the-throughput-each)). The
-  catalogue's copy, the cache and the blocks are each deployment's own as well.
+- **What is divided and what stays per deployment.** The anonymous ceiling, the download slots and the throughput are divided equally among
+  the deployments the main installation hears (R-BAS-138). The flood figures, the subjects' budgets, the blocks, the catalogue's copy and
+  the cache stay each deployment's own
+  ([Q-BAS-541](#q-bas-541--a-deployments-flood-figures-its-subjects-budgets-and-its-blocks-stay-its-own)).
 
 *Built on 2026-11-27 (W-41's E):* the statement `BastionRecentBaseURLs` and the signal's condition of `BastionContactUpsert`
 ([bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql)), `ListedBaseURLs` and `StableBaseURL` of
@@ -8190,10 +8197,12 @@ sequenceDiagram
     B->>M: handshake (first contact of base URL B)
     M->>M: contact row; live deployments 1 → 2: bastion.deployments.changed
     M-->>B: configuration.deployments = 2
+    B->>B: applies ceiling, slots, throughput ÷ 2
     A->>M: feed poll
     M-->>A: settings entry
     A->>M: handshake
     M-->>A: configuration.deployments = 2
+    A->>A: applies ceiling, slots, throughput ÷ 2
 ```
 
 | What | Rule |
@@ -8202,7 +8211,9 @@ sequenceDiagram
 | The count | `configuration.deployments` of every handshake, counted after the contact is recorded (statement `BastionLiveDeployments`), at least 1 (the caller is live), at most 1,000; interface version 15 |
 | A join | A written contact row that raises the count above 1 records `bastion.deployments.changed` (transactional, the registration, `before`, `after`, the base URL and the replica; not journaled) in the contact's transaction; the feed maps it to `settings` (R-BAS-015). A repeat, a new replica of a live deployment and the only deployment's return record none |
 | A departure | No event: a deployment silent for 3 minutes leaves the count, and the others read it at their next handshake |
-| The share | The anonymous ceiling, the slots and the throughput ÷ `deployments`, rounded down, at least 1 where above 0 (the Bastion's part) |
+| The share | The anonymous ceiling (`perSecond`, `burst`, `perHour`), the slots (`maxConcurrent`) and the throughput (`bytesPerSecond`, each class's `bytesPerHour`) ÷ `deployments`, rounded down, at least 1 where above 0; the anonymous shares stay. The stored configuration keeps the registration's figures and the count, so a restart applies the same share. `quader_bastion_deployments` shows the count |
+| Applied | Every replica applies the share at the handshake that brings the count: `handshake_interval` is at most 1 minute, so every live deployment writes a contact row within the window |
+| Not divided | The flood figures, a subject's budgets and the blocks ([Q-BAS-541](#q-bas-541--a-deployments-flood-figures-its-subjects-budgets-and-its-blocks-stay-its-own), [H-2456](../security/bastion.md#h-2456--a-caller-that-uses-two-deployments-gets-each-ones-flood-figures-and-budgets-and-a-block-holds-where-it-was-set)) |
 
 A deployment that cannot reach the main installation sends it nothing but handshakes and feed probes (R-BAS-027), so a share given away
 after 3 minutes of silence was not in use. What it does not cover is
@@ -8214,9 +8225,11 @@ after 3 minutes of silence was not in use. What it does not cover is
 `Contacts.Record` and `Contacts.Deployments` of [contact.go](../../internal/bastionmain/contact.go), the event in
 [events_bastion_iface.go](../../internal/audit/events_bastion_iface.go), its mapping in [feed.go](../../internal/bastionmain/feed.go),
 the handshake's count in [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), `iface.Configuration.Deployments` in
-[configuration.go](../../internal/bastion/iface/configuration.go). *Not built (Bastion Valkey P6):* the Bastion validates the member and
-applies no share yet, so a pair still holds each figure twice
-([H-2446](../security/bastion.md#h-2446--a-pair-of-deployments-holds-the-anonymous-ceiling-the-slots-and-the-throughput-each)).
+[configuration.go](../../internal/bastion/iface/configuration.go). *Built on 2026-11-28 (Bastion Valkey P6), the Bastion's part:* `Share`
+and `FromConfiguration` of [settings.go](../../internal/bastion/settings/settings.go), which every consumer of the three figures reads (the
+ceiling, the slot budget, the throughput), the gauge `quader_bastion_deployments`, `bastion.main.handshake_interval` at most `1m`
+([bastion_role.go](../../internal/config/bastion_role.go)), and the pair's line on the card (R-UI-240,
+[Q-UI-1668](api-and-ui.md#q-ui-1668--a-pairs-card-says-that-each-deployment-holds-its-share-of-the-limits)).
 
 Acceptance criteria:
 
@@ -8230,6 +8243,19 @@ Acceptance criteria:
 - Integration (`bastioniface`, [deployments_test.go](../../test/integration/bastioniface/deployments_test.go), about 1 s, rows):
   `TestR_BAS_138_ASecondDeploymentsFirstContactPutsASettingsEntryInTheFeed` (the first handshake counts 1; the second deployment's first
   contact is one settings entry and the event; the next handshake counts 2; a new replica of it adds nothing).
+- Unit ([deployments_test.go](../../internal/bastion/settings/deployments_test.go), microseconds): `TestR_BAS_138_TwoDeploymentsHalveTheCeilingTheSlotsAndTheThroughput`
+  (each figure halved, rounded down, at least 1, unlimited stays unlimited, the anonymous shares and the flood figures unchanged, one
+  deployment unchanged); `TestR_BAS_138_TheStoredConfigurationKeepsTheCount` (a restart from the stored record applies the same share).
+- Unit ([ceiling_test.go](../../internal/bastion/guard/ceiling_test.go), microseconds): `TestR_BAS_138_TheCeilingHoldsTheDeploymentsShare`;
+  ([throughput_test.go](../../internal/bastion/throughput/throughput_test.go), the driven clock, kilobytes):
+  `TestR_BAS_138_TheThroughputHoldsTheDeploymentsShare`; ([bastion_role_test.go](../../internal/config/bastion_role_test.go))
+  `TestR_BAS_138_AHandshakeIntervalAboveAMinuteIsRefused`.
+- Integration (`bastion`, [deployments_test.go](../../test/integration/bastion/deployments_test.go), about 4.5 s with the world's
+  set-up, no data): `TestR_BAS_138_ASecondDeploymentHalvesTheFiguresOfTheFirstWithinAFeedPoll` (two in-process Bastions of one
+  registration with two base URLs against the main installation; the second applies half at its first handshake, the first, read from its
+  metrics, at the handshake the feed's entry starts: 2 s after the join in the run of 2026-11-29, before its next scheduled one of 5 s).
+- Web ([bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts)): the pair's line "each holds half" and "1/3", and a
+  deployment heard four minutes ago no longer counted in it (R-UI-240, Q-UI-1668).
 
 ## A registration the configuration declares
 
@@ -16989,14 +17015,28 @@ Status: **Decided by the development agent** on 2026-11-28 — selected from the
 | (A) The deployments share one Bastion Valkey | Today's count, each at cross-site latency | Exact across deployments for the ceiling, the throughput, the budgets and the blocks | A path between the deployments' networks; the slots are not in Valkey (Q-BAS-35) and stay doubled; the fetch lock and the sweep and catalogue leases would cross caches that are not shared; one outage degrades both |
 | (B) The main installation hands out shares by demand | None | Uses idle capacity | A rule that flaps with demand and lags a handshake; the status carries no rate of the ceiling |
 | (C) An equal share among the deployments heard within 24 hours | None | Simple | A deployment silent for a day leaves the other at half for a day |
-| (D) (C) with a window of 3 minutes and an immediate tell on a join (chosen) | None | All three figures of H-2446, the slots too; no new path; nothing per request; predictable ("two deployments, half each") | An idle deployment's share is unused (H-2454); about one feed poll of overshoot after a join (H-2455) |
+| (D) (C) with a window of 3 minutes and an immediate tell on a join (chosen) | None | All three figures a pair held twice, the slots too; no new path; nothing per request; predictable ("two deployments, half each") | An idle deployment's share is unused (H-2454); about one feed poll of overshoot after a join (H-2455) |
 
 **Choice:** (D). The count travels as the configuration's member `deployments` (an integer from 1; a replica applies a configuration that
 differs in any member, R-BAS-093); a contact that raises it records `bastion.deployments.changed`, which the feed maps to `settings`;
 `bastion.main.handshake_interval` becomes 5 s to 1 minute (the Bastion's part), so a live deployment always writes a row within the
 window. A deployment that cannot reach the main installation sends it nothing but probes (R-BAS-027), so a share given away after the
 window was not in use. **Applied in the spec:** R-BAS-009, R-BAS-010, R-BAS-015, R-BAS-138; the Bastion's part R-BAS-025, R-BAS-094,
-R-BAS-097, R-BAS-135; code: [contact.go](../../internal/bastionmain/contact.go), [bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql).
+R-BAS-097, R-BAS-135; code: [contact.go](../../internal/bastionmain/contact.go), [bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql),
+[settings.go](../../internal/bastion/settings/settings.go).
+
+### Q-BAS-541 · A deployment's flood figures, its subjects' budgets and its blocks stay its own
+
+Status: **Decided by the development agent** on 2026-11-28 — selected from the options below; the owner reviews it at the walkthrough.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Divide only what protects the main installation: the anonymous ceiling, the slots and the throughput (chosen) | The figures that bound the main installation and its transfer network hold once per registration; what protects a deployment stays at full strength there | A caller of both deployments gets each one's flood figures and budgets ([H-2456](../security/bastion.md#h-2456--a-caller-that-uses-two-deployments-gets-each-ones-flood-figures-and-budgets-and-a-block-holds-where-it-was-set)) |
+| (b) Divide the subjects' budgets too | A budget holds across deployments | A subject that uses one deployment, the usual case, gets half its budget there |
+| (c) Share the blocks through the main installation | A flooding address is blocked at both | A block crosses the main installation into the other DMZ seconds later; a block protects the deployment that sees the flood |
+
+**Choice:** (a). **Applied in the spec:** R-BAS-135, R-BAS-138; code: `FromConfiguration` of
+[settings.go](../../internal/bastion/settings/settings.go).
 
 ## What this does not cover
 

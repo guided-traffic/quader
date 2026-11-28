@@ -159,7 +159,7 @@ func (h *Holder) Apply(ctx context.Context, c iface.Configuration, formats iface
 	h.formats = formats
 	h.mu.Unlock()
 	if a != nil {
-		h.log.Info("configuration applied", "revision", c.Revision, "previous", cur.Configuration.Revision, "from", string(cur.Source))
+		h.log.Info("configuration applied", "revision", c.Revision, "previous", cur.Configuration.Revision, "from", string(cur.Source), "deployments", c.Deployments)
 	}
 	h.store(ctx, stored{Configuration: c, Formats: formats})
 	return a != nil, nil
@@ -202,6 +202,7 @@ func (h *Holder) export(a *Applied) {
 		return
 	}
 	m.ConfigRevision.Set(float64(a.Configuration.Revision))
+	m.Deployments.Set(float64(a.Configuration.Deployments))
 	mode := 0.0
 	if a.Enforce {
 		mode = 1

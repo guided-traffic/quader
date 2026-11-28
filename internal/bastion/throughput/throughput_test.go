@@ -346,6 +346,40 @@ func TestR_BAS_097_WithoutValkeyEachReplicaHoldsItsShare(t *testing.T) {
 	}
 }
 
+// TestR_BAS_138_TheThroughputHoldsTheDeploymentsShare: one of two deployments of a registration reads at most half the
+// registration's bytes per second (Q-BAS-540), so the two together stay at it.
+func TestR_BAS_138_TheThroughputHoldsTheDeploymentsShare(t *testing.T) {
+	clk := newFakeClock()
+	c := settings.Builtin()
+	rate := int64(1_000_000)
+	c.Limits.Throughput.BytesPerSecond, c.Deployments = &rate, 2
+	a, err := settings.FromConfiguration(c, settings.SourceMain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := newPacer(t, clk, func() *settings.Applied { return a }, 1)
+	end := clk.now().Add(time.Second)
+	var running atomic.Int32
+	var read atomic.Int64
+	running.Store(1)
+	go func() {
+		defer running.Add(-1)
+		body := p.Running(t.Context(), mainclient.Authenticated).Pace(&zeros{})
+		buf := make([]byte, 32<<10)
+		for {
+			n, err := body.Read(buf)
+			if err != nil || !clk.now().Before(end) {
+				return
+			}
+			read.Add(int64(n))
+		}
+	}()
+	clk.run(t, &running)
+	if got := read.Load(); got > 500_000 || got < 450_000 {
+		t.Fatalf("one deployment of two read %d bytes in a second, want its share of 500,000", got)
+	}
+}
+
 // TestR_BAS_097_AnUnlimitedThroughputPacesNothing: without a figure a body is read as it comes and nothing waits.
 func TestR_BAS_097_AnUnlimitedThroughputPacesNothing(t *testing.T) {
 	clk := newFakeClock()

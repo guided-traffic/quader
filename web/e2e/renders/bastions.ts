@@ -668,7 +668,9 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
 
 /**
  * How the replicas count their limits (R-BAS-137, Q-UI-1667), each Bastion of two replicas heard a minute ago: `artifacts` through its
- * Valkey, `dmz-bonn` without Valkey, `dmz-cologne` whose Valkey cannot be reached, `dmz-leipzig` given the main installation's Valkey.
+ * Valkey, `dmz-bonn` without Valkey, `dmz-cologne` whose Valkey cannot be reached, `dmz-leipzig` given the main installation's Valkey;
+ * and `dmz-rhine`, a pair of deployments of two replicas each, each through its own Valkey, whose line says that each holds half
+ * (R-BAS-138, Q-UI-1668).
  */
 function sharingRegistrations(): { items: Json[] } {
   const pair = (name: string, id: string, address: string, state: string): Json => {
@@ -683,14 +685,31 @@ function sharingRegistrations(): { items: Json[] } {
       pair('dmz-bonn', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a71', '192.0.2.72', 'per_replica'),
       pair('dmz-cologne', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a72', '192.0.2.73', 'unavailable'),
       pair('dmz-leipzig', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a73', '192.0.2.74', 'refused'),
+      deployments('dmz-rhine', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a74'),
     ],
   };
+}
+
+/** A pair of deployments under one registration (R-BAS-135, R-BAS-138): two base URLs, two replicas each, heard within three minutes. */
+function deployments(name: string, id: string): Json {
+  const sites = [
+    { url: `https://pkgs-eu.${name}.example.com`, address: '192.0.2.75', pod: 'eu' },
+    { url: `https://pkgs-us.${name}.example.com`, address: '198.51.100.40', pod: 'us' },
+  ];
+  const replicas = sites.flatMap((s, i) => [`quader-bastion-${s.pod}-7c6d5b4-k2m4x`, `quader-bastion-${s.pod}-7c6d5b4-p8r3t`].map((r) => ({ r, s, i })));
+  return healthy(
+    name,
+    id,
+    replicas.map(({ r, s, i }) => contact(r, s.address, s.url, i + 1)),
+    { status: replicas.map(({ r }) => bucketReport(r, 8_000_000, { disabled: null, running: 0 }, { state: 'shared', replicas: 2 })) },
+  );
 }
 
 /**
  * **Admin area › Bastions**, whether each Bastion's limits are shared (R-BAS-137, Q-UI-1667): every card folded, the heads of
  * `dmz-cologne` and `dmz-leipzig` naming their Valkey's warning; then every card opened (`open`), the sections **Replicas** of the two that
- * warn open by themselves, the two others closed on their one line; then the sign of `artifacts`' **Replicas** tapped (`help`). Locators
+ * warn open by themselves, the others closed on their one line, the pair `dmz-rhine`'s saying each holds half (Q-UI-1668); then the sign
+ * of `artifacts`' **Replicas** tapped (`help`). Locators
  * are the markup's: the walk renders in German too. Nothing is saved.
  */
 export async function* bastionSharing(page: Page): AsyncGenerator<string> {
@@ -701,7 +720,7 @@ export async function* bastionSharing(page: Page): AsyncGenerator<string> {
   await answerProjects(page);
   await page.reload();
   await page.waitForLoadState('networkidle');
-  const names = ['artifacts', 'dmz-bonn', 'dmz-cologne', 'dmz-leipzig'];
+  const names = ['artifacts', 'dmz-bonn', 'dmz-cologne', 'dmz-leipzig', 'dmz-rhine'];
   await expect(page.locator('main quader-bastion-card')).toHaveCount(names.length);
   await expect(cardOf(page, 'dmz-cologne').locator('[data-testid="bastion-head-warning"]')).toBeVisible();
   await expect(cardOf(page, 'dmz-leipzig').locator('[data-testid="bastion-head-warning"]')).toBeVisible();

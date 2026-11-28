@@ -76,6 +76,8 @@ const (
 	CatalogueSyncTotal         = "quader_bastion_catalogue_sync_total"
 	// SharedState says how the replica counts its limits (R-BAS-136, Q-BAS-535).
 	SharedState = "quader_bastion_shared_state"
+	// Deployments is the count of the registration's live deployments the replica divides its figures by (R-BAS-138).
+	Deployments = "quader_bastion_deployments"
 )
 
 // Label values. The sets are closed: a value outside them is a defect, never a new series.
@@ -348,7 +350,7 @@ type Metrics struct {
 	// Disabled is 1 for the way of the disable the replica applies (soft, hard) and 0 for the other, both 0 while it works
 	// (R-BAS-133).
 	Disabled *prometheus.GaugeVec
-	// ThroughputLimit is the configured byte rate of the whole Bastion by bucket (total, anonymous), 0 while unlimited;
+	// ThroughputLimit is the byte rate of the deployment (its share of the registration's) by bucket (total, anonymous), 0 while unlimited;
 	// ThroughputWait counts the seconds this replica's reads waited for the cap, by class; ThroughputRefused counts the misses
 	// the throughput did not admit, by class and reason (busy, hour) (R-BAS-097).
 	ThroughputLimit   *prometheus.GaugeVec
@@ -373,6 +375,9 @@ type Metrics struct {
 	// SharedState is 1 for how the replica counts its limits now (shared, per_replica, unavailable, refused) and 0 for the
 	// others (R-BAS-136).
 	SharedState *prometheus.GaugeVec
+	// Deployments is the registration's live deployments of the configuration the replica applies; its slots, anonymous ceiling
+	// and throughput are the registration's divided by it (R-BAS-138).
+	Deployments prometheus.Gauge
 }
 
 // New creates the collectors and registers them on reg; a nil reg creates them unregistered. The series with
@@ -432,7 +437,7 @@ func New(reg prometheus.Registerer) (*Metrics, error) {
 		ConfigRevision:       prometheus.NewGauge(prometheus.GaugeOpts{Name: ConfigurationRevision, Help: "The revision of the configuration this replica applies (R-BAS-093)."}),
 		ConfigSource:         gauge(ConfigurationSource, "1 for where the configuration this replica applies came from (main, stored, builtin), 0 for the others (R-BAS-093).", "source"),
 		Disabled:             gauge(Disabled, "1 for the way of the disable this replica applies (soft, hard), 0 for the other; both 0 while it works (R-BAS-133).", "mode"),
-		ThroughputLimit:      gauge(ThroughputLimit, "The configured byte rate between the main installation and the whole Bastion, by bucket (total, anonymous); 0 while unlimited (R-BAS-097).", "bucket"),
+		ThroughputLimit:      gauge(ThroughputLimit, "The byte rate between the main installation and this deployment, its share of the registration's, by bucket (total, anonymous); 0 while unlimited (R-BAS-097, R-BAS-138).", "bucket"),
 		ThroughputWait:       counter(ThroughputWaitTotal, "Seconds this replica's reads from the main installation and the object store waited for the throughput cap, by class (anonymous, signed_in, catalogue) (R-BAS-097).", "class"),
 		ThroughputRefused:    counter(ThroughputRefusedTotal, "Misses the throughput did not admit, by class and reason (busy, hour) (R-BAS-097).", "class", "reason"),
 		LimitsMode:           prometheus.NewGauge(prometheus.GaugeOpts{Name: LimitsMode, Help: "1 while the budgets of the Bastion's place refuse (Enforce), 0 while they only count (Audit) (R-LIM-044)."}),
@@ -445,6 +450,7 @@ func New(reg prometheus.Registerer) (*Metrics, error) {
 		CatalogueDocuments:   prometheus.NewGauge(prometheus.GaugeOpts{Name: CatalogueDocuments, Help: "Documents of the public catalogue this replica serves (R-BAS-109)."}),
 		CatalogueSync:        counter(CatalogueSyncTotal, "Rounds of the public catalogue's sync by outcome (confirmed, failed, followed) (R-BAS-109).", "outcome"),
 		SharedState:          gauge(SharedState, "1 for how this replica counts its limits now (shared, per_replica, unavailable, refused), 0 for the others (R-BAS-136).", "state"),
+		Deployments:          prometheus.NewGauge(prometheus.GaugeOpts{Name: Deployments, Help: "The registration's live deployments of the configuration this replica applies; its slots, anonymous ceiling and throughput are the registration's divided by it (R-BAS-138)."}),
 	}
 	m.seed()
 	if reg == nil {
@@ -585,7 +591,7 @@ func (m *Metrics) collectors() []prometheus.Collector {
 		m.Handovers, m.FillBytes, m.HandoverEnabled, m.HandoverCooldown, m.ConfigRevision, m.ConfigSource, m.Disabled,
 		m.ThroughputLimit, m.ThroughputWait, m.ThroughputRefused, m.LimitsMode, m.BudgetEvents,
 		m.GUIEnabled, m.CatalogueConfirmed, m.CatalogueStaleAfter, m.CatalogueBytes, m.CatalogueMaxBytes, m.CatalogueDocuments, m.CatalogueSync,
-		m.SharedState,
+		m.SharedState, m.Deployments,
 	}
 }
 
@@ -602,6 +608,6 @@ func Names() []string {
 		HandoversTotal, FillBytesTotal, HandoverEnabled, HandoverCooldown, ConfigurationRevision, ConfigurationSource, Disabled,
 		ThroughputLimit, ThroughputWaitTotal, ThroughputRefusedTotal, LimitsMode, BudgetEventsTotal,
 		GUIEnabled, CatalogueConfirmed, CatalogueStaleAfterSeconds, CatalogueBytes, CatalogueMaxBytes, CatalogueDocuments, CatalogueSyncTotal,
-		SharedState,
+		SharedState, Deployments,
 	}
 }

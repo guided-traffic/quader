@@ -343,7 +343,14 @@ config:
 - The card names both hosts in its head and groups the replicas by deployment under **Replicas**; a deployment that has made no contact for five minutes beside the other is a warning there. A deployment silent for a day drops out of the Bastion's addresses.
 - The web interface's catalogue is built once, on the first of the two addresses in alphabetical order, and each deployment shows it on its own: every page, command and link of `pkgs-us.example.com` names `pkgs-us.example.com`. An address in a description that ends a sentence with a full stop (`… at https://pkgs-eu.example.com.`) keeps the first deployment's host; that link still works.
 - **Set up client** renders a Bastion's commands on the first of its addresses in alphabetical order; through the API, `client-setup?bastion=<name>&address=https://pkgs-us.example.com` *(example)* chooses another, and an address that is not one of the Bastion's answers `409 bastion_base_url_unknown`.
-- **The limits are held per deployment.** The anonymous ceiling, the download slots and the throughput of the card are counted by each deployment's own replicas and Valkey, so the pair admits up to twice each figure at the main installation. Set them to half of what the main installation should see from the registration, or accept twice the load. Each deployment fills its own cache and keeps its own blocks.
+- **The limits are divided.** Set the figures of the card as what the main installation should take from the whole registration. The deployments heard within the last three minutes share them equally; the card's **Replicas** line says so ("2 addresses · each holds half of the ceiling, slots and throughput"):
+
+  | Figure | Two deployments |
+  |---|---|
+  | Anonymous ceiling, slots, throughput (each class's hour too) | half each, rounded down |
+  | Flood figures, a caller's budgets, blocks, cache | each deployment's own, in full |
+
+  A second deployment that starts takes its half at its first handshake, the other within a few seconds; one that stops leaves its half to the others after three minutes. An idle deployment's half stays unused. `quader_bastion_deployments` shows the count a replica divides by; `bastion.main.handshake_interval` is at most `1m`.
 
 A Bastion has an imprint and a privacy notice of its own: `config.ui.legal.imprint.en`, `.de` and `config.ui.legal.privacy.en`, `.de`
 of the chart `quader-bastion`, Markdown, at most 64 KiB each, as for the main installation
@@ -634,7 +641,7 @@ by the number of replicas. The Bastion's metrics:
 
 | Series | What it says |
 |---|---|
-| `quader_bastion_throughput_limit_bytes_per_second{bucket}` | the figure in force, for all clients (`total`) and for anonymous ones (`anonymous`); `0` without a cap |
+| `quader_bastion_throughput_limit_bytes_per_second{bucket}` | the figure in force at this deployment (its share where there are several), for all clients (`total`) and for anonymous ones (`anonymous`); `0` without a cap |
 | `quader_bastion_throughput_wait_seconds_total{class}` | the seconds the replica's downloads waited for the cap, by `anonymous`, `signed_in` and `catalogue`; rising by about one second a second per download means that the cap, not your network, sets the pace |
 | `quader_bastion_throughput_refused_total{class, reason}` | the downloads refused at the cap (`busy`) or because a class's hourly volume was used up (`hour`) |
 

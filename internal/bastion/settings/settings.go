@@ -7,7 +7,8 @@
 //
 // The figures the replica reads of it here are the flood protection (R-BAS-035 to R-BAS-037, Q-LIM-307), the slots (R-BAS-025),
 // the anonymous ceiling (R-BAS-094) and the throughput (R-BAS-097); the switches and the place's table are kept whole for the
-// packages that apply them (R-BAS-096, W-35).
+// packages that apply them (R-BAS-096, W-35). The slots, the ceiling and the throughput are the deployment's share of the
+// registration's (R-BAS-138): every consumer reads them from [Applied], so the division is made once, here.
 package settings
 
 import (
@@ -36,13 +37,15 @@ const (
 // Applied is one configuration as a replica applies it: the member of the wire and what the replica reads of it in the form
 // it decides with. It is never changed after [FromConfiguration] built it.
 type Applied struct {
-	// Configuration is the member as it arrived, whole (R-BAS-093).
+	// Configuration is the member as it arrived, whole (R-BAS-093): its figures are the registration's.
 	Configuration iface.Configuration
 	Source        Source
 	Flood         Flood
-	Slots         Slots
-	Ceiling       Ceiling
-	Throughput    Throughput
+	// Slots, Ceiling and Throughput are this deployment's share of the registration's figures: each divided by
+	// Configuration.Deployments ([Share], R-BAS-138).
+	Slots      Slots
+	Ceiling    Ceiling
+	Throughput Throughput
 	// Enforce is the mode of the budgets of the Bastion's place (R-LIM-044): true refuses and slows, false (Audit) only counts.
 	// The flood protection, the ceiling, the slots and the throughput hold in both (Q-LIM-309).
 	Enforce bool
@@ -116,7 +119,7 @@ type Blocking struct {
 	Window, Duration, MaxDuration time.Duration
 }
 
-// Slots are the requests in flight to the main installation across the Bastion's replicas (R-BAS-025).
+// Slots are the requests in flight to the main installation across the deployment's replicas (R-BAS-025).
 type Slots struct {
 	MaxConcurrent  int
 	AnonymousShare float64
@@ -124,7 +127,7 @@ type Slots struct {
 }
 
 // Ceiling is the anonymous ceiling (R-BAS-094): requests to the main installation on behalf of all anonymous callers of the
-// Bastion together. A figure of 0 is unlimited; Burst is set whenever PerSecond is (a rate without a burst holds one second
+// deployment together. A figure of 0 is unlimited; Burst is set whenever PerSecond is (a rate without a burst holds one second
 // of it).
 type Ceiling struct {
 	PerSecond, Burst, PerHour int64
@@ -133,8 +136,8 @@ type Ceiling struct {
 // Unlimited reports whether the ceiling holds nothing.
 func (c Ceiling) Unlimited() bool { return c.PerSecond <= 0 && c.PerHour <= 0 }
 
-// Throughput is the byte rate the Bastion reads at (R-BAS-097, Q-BAS-332): the total of the whole Bastion, the anonymous
-// callers' share of it, and an hourly volume per class. A figure of 0 is unlimited.
+// Throughput is the byte rate the deployment reads at (R-BAS-097, Q-BAS-332): its total, the anonymous callers' share of it,
+// and an hourly volume per class. A figure of 0 is unlimited.
 type Throughput struct {
 	BytesPerSecond int64
 	AnonymousShare float64
@@ -152,12 +155,23 @@ func (t Throughput) AnonymousBytesPerSecond() int64 {
 	return int64(float64(t.BytesPerSecond) * t.AnonymousShare)
 }
 
-func throughputOf(t iface.Throughput) Throughput {
+// Share is a deployment's share of a registration's figure among n deployments (R-BAS-138, Q-BAS-540): rounded down and at
+// least 1 where the figure is above 0, so the deployments together never pass a figure of at least n; 0 (unlimited) stays 0.
+func Share(figure int64, n int) int64 {
+	if figure <= 0 || n <= 1 {
+		return figure
+	}
+	return max(figure/int64(n), 1)
+}
+
+// throughputOf is the deployment's share of the registration's throughput among n deployments; the anonymous share is a
+// fraction and stays.
+func throughputOf(t iface.Throughput, n int) Throughput {
 	v := func(p *int64) int64 {
 		if p == nil {
 			return 0
 		}
-		return *p
+		return Share(*p, n)
 	}
 	return Throughput{
 		BytesPerSecond: v(t.BytesPerSecond), AnonymousShare: t.AnonymousShare,
@@ -165,11 +179,13 @@ func throughputOf(t iface.Throughput) Throughput {
 	}
 }
 
-// FromConfiguration validates c as the link does (iface.Configuration.Validate) and builds what the replica applies.
+// FromConfiguration validates c as the link does (iface.Configuration.Validate) and builds what the replica applies, the slots,
+// the ceiling and the throughput as the deployment's share of c's (R-BAS-138).
 func FromConfiguration(c iface.Configuration, src Source) (*Applied, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
+	n := c.Deployments
 	f := c.Limits.Flood
 	a := &Applied{
 		Configuration: c, Source: src,
@@ -186,11 +202,11 @@ func FromConfiguration(c iface.Configuration, src Source) (*Applied, error) {
 			},
 		},
 		Slots: Slots{
-			MaxConcurrent: c.Limits.Slots.MaxConcurrent, AnonymousShare: c.Limits.Slots.AnonymousShare,
+			MaxConcurrent: int(Share(int64(c.Limits.Slots.MaxConcurrent), n)), AnonymousShare: c.Limits.Slots.AnonymousShare,
 			QueueTimeout: time.Duration(c.Limits.Slots.QueueTimeoutMillis) * time.Millisecond,
 		},
-		Ceiling:    ceilingOf(c.Limits.AnonymousCeiling),
-		Throughput: throughputOf(c.Limits.Throughput),
+		Ceiling:    ceilingOf(c.Limits.AnonymousCeiling, n),
+		Throughput: throughputOf(c.Limits.Throughput, n),
 		Enforce:    c.Limits.Mode == iface.ModeEnforce,
 		Place:      Place{Rules: c.Limits.Place.Rules, Kinds: c.Limits.Place.KindRules},
 	}
@@ -217,7 +233,8 @@ func FromConfiguration(c iface.Configuration, src Source) (*Applied, error) {
 
 func seconds(n int) time.Duration { return time.Duration(n) * time.Second }
 
-func ceilingOf(c iface.Ceiling) Ceiling {
+// ceilingOf is the deployment's share of the registration's anonymous ceiling among n deployments.
+func ceilingOf(c iface.Ceiling, n int) Ceiling {
 	var out Ceiling
 	if c.RequestsPerSecond != nil {
 		out.PerSecond = *c.RequestsPerSecond
@@ -229,7 +246,7 @@ func ceilingOf(c iface.Ceiling) Ceiling {
 	if c.RequestsPerHour != nil {
 		out.PerHour = *c.RequestsPerHour
 	}
-	return out
+	return Ceiling{PerSecond: Share(out.PerSecond, n), Burst: Share(out.Burst, n), PerHour: Share(out.PerHour, n)}
 }
 
 // Exempt reports whether the address key (an IPv4 address, or the /64 of an IPv6 one, guard.AddressKey) lies in an exempt

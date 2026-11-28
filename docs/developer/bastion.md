@@ -224,7 +224,7 @@ internal/bastionmain/ the main installation's seams (a domain package)
 | [mainclient/mainclient.go](../../internal/bastion/mainclient/mainclient.go) | `Client`, `Forward`, `Response`, `Budget`, `Token`, `TokenSource`, `Options`, the errors |
 | [mainclient/client.go](../../internal/bastion/mainclient/client.go), [mainclient/budget.go](../../internal/bastion/mainclient/budget.go), [mainclient/reload.go](../../internal/bastion/mainclient/reload.go) | `HTTPClient` (the four operations and the forward, TLS only, the slot held until the body ends), `SlotBudget`, `Reloader` |
 | [link/link.go](../../internal/bastion/link/link.go), [link/guard.go](../../internal/bastion/link/guard.go) | `Link` (handshake, feed poll, `State`, `AnswerState`, `Watch`, `SetSink`, `Configuration`; the handshake hands its member `configuration` to `settings.Holder.Apply`), `Guard` (a refused token or a mismatch in any answer makes the replica unreachable) |
-| [settings/settings.go](../../internal/bastion/settings/settings.go), [settings/holder.go](../../internal/bastion/settings/holder.go), [settings/builtin.go](../../internal/bastion/settings/builtin.go) | the configuration a replica applies (R-BAS-093): `Applied` (the wire's member and its flood figures, slots and ceiling as the replica decides with them), `Holder` (`Apply` whole and atomically, `LoadStored`, `Current`, `For`, `Watch`), `With`/`From` (the configuration a request read at its start), `Builtin` (Q-BAS-327) and the defaults of Q-BAS-448 |
+| [settings/settings.go](../../internal/bastion/settings/settings.go), [settings/holder.go](../../internal/bastion/settings/holder.go), [settings/builtin.go](../../internal/bastion/settings/builtin.go) | the configuration a replica applies (R-BAS-093): `Applied` (the wire's member and its flood figures, and the deployment's share of the slots, ceiling and throughput, as the replica decides with them; `Share`), `Holder` (`Apply` whole and atomically, `LoadStored`, `Current`, `For`, `Watch`), `With`/`From` (the configuration a request read at its start), `Builtin` (Q-BAS-327) and the defaults of Q-BAS-448 |
 | [mainclient/token.go](../../internal/bastion/mainclient/token.go) | `ParseToken` (prefix, length, base62, CRC), `ReadTokenFile`, `Holder` |
 | [cache/cache.go](../../internal/bastion/cache/cache.go) | the layout, `Backend`, `Entry`, `Usage` |
 | [cache/fault.go](../../internal/bastion/cache/fault.go) | `Fault`: the switch with which a test makes the storage fail (`Options.Fault`); nil in production |
@@ -444,6 +444,10 @@ The flood figures, the exempt networks, the slots and the anonymous ceiling are 
 - **One value, swapped atomically.** `Holder.Apply` validates the member (`iface.Configuration.Validate`; a refusal fails the handshake and
   changes nothing), builds an immutable `settings.Applied` (durations, parsed exempt networks, the ceiling with its burst) and stores it with
   one `atomic.Pointer` store. A member equal to the applied one changes nothing; any other is applied, also at the same revision.
+- **The deployment's share** (R-BAS-138). `FromConfiguration` divides the slots, the anonymous ceiling and the throughput by the member
+  `deployments` (`settings.Share`: rounded down, at least 1, unlimited stays); `Applied.Configuration` keeps the registration's figures.
+  The ceiling, the slot budget and the pacer read only `Applied`, so the division is made in this one place; a new consumer of these
+  figures reads them from `Applied`, never from `Applied.Configuration.Limits`.
 - **A request reads it once.** `engine.newRq` puts `Holder.Current()` on the request's context (`settings.With`); the guard
   (`Options.Figures`), the ceiling and the engine's `RateLimit-Policy` read `Holder.For(ctx)`, so a request never decides with figures of two
   configurations. The background refresh, which outlives its request, reads the one applied when it starts.
@@ -457,7 +461,7 @@ The flood figures, the exempt networks, the slots and the anonymous ceiling are 
   take each format's error shape and a declared read route with a body is forwarded (H-2359); with none, a forged one or one whose
   configuration or format table `Validate` refuses it keeps `settings.Builtin` (source `builtin`), the Internet preset in Enforce with every
   switch off, and no format table. The first handshake replaces either.
-- **Metrics.** `quader_bastion_configuration_revision` and `quader_bastion_configuration_source{source}`.
+- **Metrics.** `quader_bastion_configuration_revision`, `quader_bastion_configuration_source{source}` and `quader_bastion_deployments`.
 - **The edge figure** is a chart-managed section of the file, `bastion.edge_limit` (`enabled`, `requests_per_second`, `connections`), which
   `mainclient.Options.EdgeLimit` sends with every handshake in `Quader-Bastion-Edge-Limit` (Q-BAS-447).
 - **Since E8** the main installation sends each registration's configuration, a new one with the defaults of Q-BAS-448 (the Internet preset,

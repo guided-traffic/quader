@@ -10584,7 +10584,12 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   [Q-UI-1667](#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused)):*
   the healthy line ends with how the replicas count their limits, "· limits shared through Valkey" or "· limits per replica" (nothing for
   one replica without Valkey), its meaning behind the sign after **Replicas**; its two warnings are "Valkey unreachable: the replicas count
-  their limits alone." and "The configured Valkey is the main installation's; this Bastion does not use it.".
+  their limits alone." and "The configured Valkey is the main installation's; this Bastion does not use it.". *Amended on 2026-11-28
+  ([bastion.md](bastion.md) R-BAS-138, [Q-UI-1668](#q-ui-1668--a-pairs-card-says-that-each-deployment-holds-its-share-of-the-limits)):*
+  a pair's line says the share each deployment holds, "2 addresses · each holds half of the ceiling, slots and throughput · last contact
+  …", "1/3" for three, counted from the deployments heard within 3 minutes as the main installation counts them; the help of **Maximum
+  throughput** says that several deployments divide it, the slots and the anonymous ceiling equally. The figures shown stay the
+  registration's.
 - **Tokens** ([Q-UI-1623](#q-ui-1623--a-bastions-tokens-are-one-line-the-mark-says-expires-soon-without-a-number),
   [Q-UI-1642](#q-ui-1642--the-tokens-acts-say-what-they-do-and-stand-among-the-tokens)), a closed section with the count and one line:
   "The next expires in 12 months", "None expires", or a warning, which opens the section by itself: "“partners 2026” expires in 3 weeks."
@@ -33979,6 +33984,22 @@ unreachable Valkey, and a mix of shared and per-replica replicas (a rollout) rea
 [bastion.md](bastion.md) R-BAS-137; code: [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts),
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts);
 the manual: [bastion.md](../manual/bastion/bastion.md).
+
+### Q-UI-1668 · A pair's card says that each deployment holds its share of the limits
+
+Status: **Decided by the development agent on 2026-11-28** (Bastion Valkey P6) — selected from the options below; the owner reviews it at
+the walkthrough. R-UI-240, [bastion.md](bastion.md) R-BAS-138.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The **Replicas** line of a pair says "each holds half of the ceiling, slots and throughput" ("1/3" for three); the figures shown stay the registration's; the help of **Maximum throughput** names the division (chosen) | The line a reader looks at for the pair says what it means for the limits; the figures stay the ones the administrator sets | One more phrase on a pair's line |
+| (b) Show each figure divided in **Limits** | The applied figure at a glance | The field would show something other than what the administrator typed and saves |
+| (c) Nothing on the card | Shortest | A pair's halved figures are invisible until a refusal |
+
+**Choice:** (a). The count is the deployments with a contact within 3 minutes, the main installation's window (`iface.DeploymentWindow`);
+a deployment heard 3 to 5 minutes ago still stands in "2 addresses" without the share. **Applied in the spec:** R-UI-240; code:
+`contactHealth` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts), `currentLine` of
+[bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts).
 
 ### Q-UI-1669 · The documentation is a static site of its own, served by every installation under /docs and published for the internet
 
