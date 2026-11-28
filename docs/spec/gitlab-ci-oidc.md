@@ -2090,7 +2090,7 @@ known) or `active`. `active` is true exactly for `active`; `?active=true` lists 
 | Method and path | Purpose |
 |---|---|
 | `GET /api/v1/ci/issuances?issuer=&project_id=&project_path=&pipeline_id=&job_id=&mapping=&active=&from=&to=` | List issuance records, newest first |
-| `GET /api/v1/ci/issuances/{token_id}` | One record with its `state` and `active`, plus a usage summary from the audit store: request count, last use, packages deployed |
+| `GET /api/v1/ci/issuances/{token_id}` | One record with its `state` and `active`, plus a usage summary from the audit store: request count, last use, packages deployed (the package versions of `npm.publish` and `package.published` and every upload of `artifact.deployed`; an upload that names no package, a file of `/files/`, by its path) |
 | `POST /api/v1/ci/issuances/revoke` | Revoke all unexpired CI tokens that match a filter (`issuer` required; at least one of `project_id`, `pipeline_id`, `job_id`, `mapping`). Returns `{"revoked": <n>}`. |
 
 **Audit events** (stored and streamed per INV-16, see

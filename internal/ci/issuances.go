@@ -189,6 +189,9 @@ func (s *IssuanceStore) Get(ctx context.Context, tokenID string) (Issuance, Usag
 		}
 		for _, d := range deployed {
 			name := d.Repository + "/" + d.Package
+			if d.Package == "" && d.Path != "" {
+				name = d.Repository + "/" + d.Path // an upload that names no package, a file of /files/
+			}
 			if d.Version != "" {
 				name += "@" + d.Version
 			}

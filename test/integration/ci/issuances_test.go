@@ -8,6 +8,7 @@ package ci
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,12 +87,17 @@ func TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke(t *testing.T) {
 		wantStatus(t, e.do(a, "GET", issuancesPath+"?active=maybe", nil), 400, "")
 	})
 	t.Run("R-CI-020 one record with its usage summary from the audit store", func(t *testing.T) {
+		// A file the token deployed through /files/: artifact.deployed with a path and no package, as the commit writes it.
+		e.exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, token_id, repository, details)
+			VALUES (gen_random_uuid(), now(), 'artifact.deployed', 'content', 'success', 'service_account', $1::uuid, 'it/raw-files',
+			        '{"path": "builds/app.tar", "sha256": "`+strings.Repeat("a", 64)+`", "size": 3, "overwritten": false}')`, publisher.id)
 		r := e.do(a, "GET", issuancesPath+"/"+publisher.id, nil)
 		wantStatus(t, r, 200, "")
 		body := r.JSON(t)
 		use := body["usage"].(map[string]any)
 		deployed := use["packagesDeployed"].([]any)
-		if use["requests"].(float64) < 1 || use["lastUsedAt"] == nil || len(deployed) != 1 || deployed[0] != "it/npm-internal/@acme/frontend@1.0.0" {
+		if use["requests"].(float64) < 1 || use["lastUsedAt"] == nil || len(deployed) != 2 || deployed[0] != "it/npm-internal/@acme/frontend@1.0.0" ||
+			deployed[1] != "it/raw-files/builds/app.tar" {
 			t.Fatalf("usage %v", use)
 		}
 		rec := body["issuance"].(map[string]any)

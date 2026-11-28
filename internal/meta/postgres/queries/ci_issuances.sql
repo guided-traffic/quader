@@ -184,11 +184,13 @@ SELECT count(*)::bigint AS requests, COALESCE((extract(epoch FROM max(occurred_a
    AND occurred_at < to_timestamp(sqlc.arg(to_us)::bigint / 1000000.0);
 
 -- name: CiIssuanceDeployed :many
--- The package versions the token published, from the publish events of the formats (npm.publish, package.published).
+-- What the token deployed: the package versions of the publish events of the formats (npm.publish, package.published) and every
+-- upload (artifact.deployed, the files of /files/ included); an upload that names no package is named by its path.
 SELECT DISTINCT COALESCE(repository, '')::text AS repository, COALESCE(details->>'package', '')::text AS package,
-       COALESCE(details->>'version', '')::text AS version
+       COALESCE(details->>'version', '')::text AS version,
+       CASE WHEN details->>'package' IS NULL THEN COALESCE(details->>'path', '') ELSE '' END::text AS path
   FROM audit_event
- WHERE token_id = sqlc.arg(token_id)::text::uuid AND action IN ('npm.publish', 'package.published') AND outcome = 'success'
+ WHERE token_id = sqlc.arg(token_id)::text::uuid AND action IN ('npm.publish', 'package.published', 'artifact.deployed') AND outcome = 'success'
    AND occurred_at >= to_timestamp(sqlc.arg(from_us)::bigint / 1000000.0)
    AND occurred_at < to_timestamp(sqlc.arg(to_us)::bigint / 1000000.0)
  ORDER BY 1, 2, 3

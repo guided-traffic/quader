@@ -37,9 +37,10 @@ func (q *Queries) CiIssuanceDeleteExpired(ctx context.Context, arg CiIssuanceDel
 
 const ciIssuanceDeployed = `-- name: CiIssuanceDeployed :many
 SELECT DISTINCT COALESCE(repository, '')::text AS repository, COALESCE(details->>'package', '')::text AS package,
-       COALESCE(details->>'version', '')::text AS version
+       COALESCE(details->>'version', '')::text AS version,
+       CASE WHEN details->>'package' IS NULL THEN COALESCE(details->>'path', '') ELSE '' END::text AS path
   FROM audit_event
- WHERE token_id = $1::text::uuid AND action IN ('npm.publish', 'package.published') AND outcome = 'success'
+ WHERE token_id = $1::text::uuid AND action IN ('npm.publish', 'package.published', 'artifact.deployed') AND outcome = 'success'
    AND occurred_at >= to_timestamp($2::bigint / 1000000.0)
    AND occurred_at < to_timestamp($3::bigint / 1000000.0)
  ORDER BY 1, 2, 3
@@ -56,9 +57,11 @@ type CiIssuanceDeployedRow struct {
 	Repository string
 	Package    string
 	Version    string
+	Path       string
 }
 
-// The package versions the token published, from the publish events of the formats (npm.publish, package.published).
+// What the token deployed: the package versions of the publish events of the formats (npm.publish, package.published) and every
+// upload (artifact.deployed, the files of /files/ included); an upload that names no package is named by its path.
 func (q *Queries) CiIssuanceDeployed(ctx context.Context, arg CiIssuanceDeployedParams) ([]CiIssuanceDeployedRow, error) {
 	rows, err := q.db.Query(ctx, ciIssuanceDeployed, arg.TokenID, arg.FromUs, arg.ToUs)
 	if err != nil {
@@ -68,7 +71,12 @@ func (q *Queries) CiIssuanceDeployed(ctx context.Context, arg CiIssuanceDeployed
 	items := []CiIssuanceDeployedRow{}
 	for rows.Next() {
 		var i CiIssuanceDeployedRow
-		if err := rows.Scan(&i.Repository, &i.Package, &i.Version); err != nil {
+		if err := rows.Scan(
+			&i.Repository,
+			&i.Package,
+			&i.Version,
+			&i.Path,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

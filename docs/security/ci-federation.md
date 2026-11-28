@@ -360,13 +360,14 @@ token keeps the wide grant until it expires, at most `ci.token.max_ttl` (1 h by 
 What makes it real: a mistaken grant that a job exploits within that hour. The bulk revoke by `mapping` ends those tokens at once, and
 the manual says so; nothing does it automatically.
 
-### H-416 · The usage summary of an issuance record shows what the audit store holds, not every use
+### H-416 · The request count of an issuance record leaves out allowed reads that are not audited
 
-Component: `GET /api/v1/ci/issuances/{tokenId}` (R-CI-020). Subject: the request count, the last use and the packages deployed of a
-token. The count is the audit events whose credential is the token within its lifetime: writes, denials and decisions, but an allowed
-read only while `authz.audit.reads` records it, which the default does not. The packages are those of `npm.publish` and
-`package.published`; a file deployed through `/files/` is in the audit store as `artifact.deployed` but not in the list. Live today. What
-makes it real: an incident review that reads the summary as complete; the audit log filtered by `tokenId` is the complete source.
+Component: `GET /api/v1/ci/issuances/{tokenId}` (R-CI-020). Subject: the request count and the last use of a token. The count is the
+audit events whose credential is the token within its lifetime: writes, denials and decisions, but an allowed read only while
+`authz.audit.reads` records it, which the default does not. The packages deployed are complete: the publish events and every
+`artifact.deployed`, a file of `/files/` named by its path ([issuances.go](../../internal/ci/issuances.go)). Live today. What makes it
+real: an incident review that reads the count as every use; the audit log filtered by `tokenId` with read auditing on is the complete
+source.
 
 ### H-417 · A group created again under a listed name grants its rights to the tokens of the mappings that listed the old one
 
