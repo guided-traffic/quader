@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -51,8 +52,11 @@ func (db *DB) preflight(ctx context.Context) error {
 	if err := checkBookkeeping(ctx, conn, db.cfg.Schema, info); err != nil {
 		return err
 	}
-	if err := checkAuditGrants(ctx, conn, db.cfg.Schema, info); err != nil {
-		return err
+	// The backup role reads every table, the partitions of audit_event included (R-BAK-015): the rule is the runtime role's.
+	if db.role != meta.RoleBackup {
+		if err := checkAuditGrants(ctx, conn, db.cfg.Schema, info); err != nil {
+			return err
+		}
 	}
 	owner, err := q.New(conn).SchemaOwnedBy(ctx, db.cfg.Schema)
 	switch {

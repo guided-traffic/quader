@@ -32,8 +32,8 @@ At start, every replica runs the preflight ([preflight.go](../../internal/meta/p
 - after migration 5 has applied, a runtime login that can still write `schema_migration` or `schema_state` is refused, with the
   `REVOKE` that would fix it named in the error (`checkBookkeeping`). A superuser or the owner of the tables is skipped;
 - after migration 6 has applied, the runtime login's privileges on the audit objects must be exactly R-HA-014's, else the start is
-  refused with the `REVOKE` or `GRANT` that fixes each (`checkAuditGrants`, the query `AuditGrantProblems`). A superuser and the
-  owner of the objects (single-role mode) are skipped:
+  refused with the `REVOKE` or `GRANT` that fixes each (`checkAuditGrants`, the query `AuditGrantProblems`). A superuser, the
+  owner of the objects (single-role mode) and the backup pod, whose role reads every table (R-BAK-015), are skipped:
 
   | Object | Must hold | Must not hold |
   |---|---|---|
