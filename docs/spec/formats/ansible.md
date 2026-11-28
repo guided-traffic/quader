@@ -348,8 +348,7 @@ a name, a version or an archive the format refuses; **503** for an upstream fail
 codes of an upstream, with the upstream's status in `detail` when it is safe to show). The 502 and 504 this page names elsewhere are the
 kinds of those errors; a Galaxy route answers every one of them `503` with its code and detail, never `502` or `504`: ansible-galaxy
 retries a `502` as it retries a `429`, into the empty entry of its own response cache (below), and a `504` answers the same so that one
-status stands for every gateway failure (H-2358 of [security/bastion.md](../../security/bastion.md#h-2358--a-502-on-a-document-ansible-galaxy-caches-ends-the-client-with-exit-250);
-measured with 2.17.14 on 2026-11-26 in [bastion.md](../bastion.md) R-BAS-095's table: a `502` exit 250, a `503` exit 1 with the detail and
+status stands for every gateway failure (measured with 2.17.14 on 2026-11-26 in [bastion.md](../bastion.md) R-BAS-095's table: a `502` exit 250, a `503` exit 1 with the detail and
 the code). A rate limit (the download limits of usage-and-limits.md, a Bastion's own limits)
 answers **503** with its code (`rate_limited`, `download_limit_reached`, …), its detail and `Retry-After`, never 429: ansible-galaxy retries
 a 429 of a document it caches and then reads the empty entry its first attempt left in its own response cache, which ends 2.17 with exit

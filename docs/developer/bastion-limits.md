@@ -389,7 +389,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   `TestR_BAS_095_ARouteThatTakesABodyIsForwardedWithTheCallersCredential`; the kit's duty under a millisecond per format; the area
   `bastion`'s `TestR_BAS_095_WritesAreRefusedAtTheBastion` (one Bastion instead of two, no loop of 1,000 writes). Decisions Q-BAS-450 to
   Q-BAS-453 of [spec/bastion.md](../spec/bastion.md#q-bas-450--every-answer-of-the-bastions-own-goes-through-one-renderer-by-the-declared-shape-and-each-shape-carries-the-code);
-  gaps H-2358 and H-2359 of [security/bastion.md](../security/bastion.md#h-2358--a-502-on-a-document-ansible-galaxy-caches-ends-the-client-with-exit-250).
+  gap [H-2359](../security/bastion.md#h-2359--a-replica-that-has-never-stored-a-configuration-answers-in-problem-details-until-its-first-handshake).
 
 ### E16 · Nothing of the main installation in a Bastion's answers
 

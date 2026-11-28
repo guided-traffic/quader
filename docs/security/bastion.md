@@ -330,7 +330,7 @@ These are properties of [internal/bastion/engine](../../internal/bastion/engine)
 | A caller of a running fill is served from its spool only after its own permission (a usable `full` answer, a check, or a conditional request answered `304`); the last 64 KiB of what it asked for wait for the commit, and a fill that fails cuts every follower | `followFill`, `streamFill` | `TestR_BAS_054_LargeArtifacts` |
 | The main installation unreachable: cached content for the answers the grace period allows, `503` for everything else, nothing after the grace period; a token past its expiry is refused throughout | `answers.State`, `unreachable` | `TestR_BAS_027_AnswersHeldServeCachedContentForThePeriodAndTheGraceThenNothing`, `TestR_BAS_020_ATokenIsRefusedFromItsExpiryOnAlsoWhileTheMainInstallationIsUnreachable` |
 | Requests to the main installation are bounded: the budget per replica with a share for anonymous callers, held until the response body ends or is closed, the per-address miss limit, one fetch per key | `mainclient.SlotBudget`, `forward`, `miss`, every `resp.Body.Close` | `TestR_BAS_025_MissesNeverPutMoreThanTheBudgetOntoTheMainInstallation`, `TestR_BAS_025_EveryPathClosesTheResponseBodyAndSoReleasesItsSlot`, `TestR_BAS_035_AMissLimitedAddressKeepsGettingItsHits` |
-| A `HEAD` makes the Bastion send a `GET` only after the main installation answered that `HEAD` `200` for this caller and marked it a document (`shared` or `private`) whose declared length is within the memory bound of its class; the `GET` carries the caller's own credential, so it reads nothing the `HEAD` did not, is kept by the same shared-or-private rule as the caller's own `GET`, and is charged as a forward (a miss of the address, an upstream request, a slot, the anonymous ceiling) after the `HEAD`'s slot is freed; a `HEAD` of an artifact is never sent as a `GET` (Q-BAS-475 to Q-BAS-478, [H-2374](#h-2374--a-head-makes-the-bastion-read-a-document-its-caller-never-receives)); since interface version 9 the `GET` says that it answers a `HEAD` (`Quader-Bastion-For-Head`), and the main installation records no download for it on a document's route ([Q-BAS-479](../spec/bastion.md#q-bas-479--a-get-a-bastion-sends-for-a-head-says-so-in-a-header-of-the-request), [H-2375](#h-2375--the-get-of-a-head-is-a-download-at-the-main-installation), closed) | `fillForHead`, `admitFill`, `headAsGet`, `rq.asGet` | `TestR_BAS_059_OnlyTheGetOfAHeadSaysItIsForAHead`, `TestR_BAS_021_AHeadMissOfADocumentIsFilledAsAGetAndAnsweredFromIt`, `TestR_BAS_023_AHeadOfADocumentKeepsTheCopyOfACallerWithoutFull`, `TestR_BAS_021_AHeadOfADocumentAboveTheMemoryBoundStaysAHead`, `TestR_BAS_021_AHeadMissOfAnArtifactIsForwardedAsHeadAndKeepsAnswersOnly`, `TestR_BAS_035_TheGetOfAHeadIsAMissAndARefusedOnePassesTheHeadOn` |
+| A `HEAD` makes the Bastion send a `GET` only after the main installation answered that `HEAD` `200` for this caller and marked it a document (`shared` or `private`) whose declared length is within the memory bound of its class; the `GET` carries the caller's own credential, so it reads nothing the `HEAD` did not, is kept by the same shared-or-private rule as the caller's own `GET`, and is charged as a forward (a miss of the address, an upstream request, a slot, the anonymous ceiling) after the `HEAD`'s slot is freed; a `HEAD` of an artifact is never sent as a `GET` (Q-BAS-475 to Q-BAS-478, [H-2374](#h-2374--a-head-makes-the-bastion-read-a-document-its-caller-never-receives)); since interface version 9 the `GET` says that it answers a `HEAD` (`Quader-Bastion-For-Head`), and the main installation records no download for it on a document's route ([Q-BAS-479](../spec/bastion.md#q-bas-479--a-get-a-bastion-sends-for-a-head-says-so-in-a-header-of-the-request)) | `fillForHead`, `admitFill`, `headAsGet`, `rq.asGet` | `TestR_BAS_059_OnlyTheGetOfAHeadSaysItIsForAHead`, `TestR_BAS_021_AHeadMissOfADocumentIsFilledAsAGetAndAnsweredFromIt`, `TestR_BAS_023_AHeadOfADocumentKeepsTheCopyOfACallerWithoutFull`, `TestR_BAS_021_AHeadOfADocumentAboveTheMemoryBoundStaysAHead`, `TestR_BAS_021_AHeadMissOfAnArtifactIsForwardedAsHeadAndKeepsAnswersOnly`, `TestR_BAS_035_TheGetOfAHeadIsAMissAndARefusedOnePassesTheHeadOn` |
 | Before the first handshake the replica does not know whether anonymous requests are admitted, and answers them `503` rather than admit them or call the access off (Q-BAS-99) | `stepCredentials` | `TestR_BAS_019_AnAnonymousRequestBeforeTheFirstHandshakeIs503` |
 | A request from a blocked address is counted and refused, and kept out of the request log, so a flood does not fill the log; the guard logs one line per block | `Verdict.Quiet`, `engine.WithQuietSlot`, `server.requestLog` | `TestR_BAS_037_ARequestFromABlockedAddressIsCountedButNotLoggedOneByOne` |
 
@@ -638,7 +638,7 @@ Debian's changelog and copyright; a public generic repository's folders and file
   hides at once what falls out of the public set (R-BAS-104, R-BAS-112). The anonymous caller's reads are the rule; the catalogue has
   none of its own. While the default endpoint admits no request without a credential (`auth.anonymous: false`), the builder builds every
   catalogue empty and records why (R-BAS-104, Q-BAS-495;
-  [H-2330](#h-2330--the-catalogue-holds-public-content-while-the-default-endpoint-admits-no-request-without-a-credential), closed).
+  [H-2330](#h-2330--for-seconds-after-the-default-endpoint-is-closed-the-catalogue-still-answers-what-it-held) for the seconds after the change).
 - **The strip.** Who published, released, uploaded or triaged, a CI job's claims, every principal's reference, download counts, an
   internal anchor's title, a state code, the scanner's engine and replica, an upstream that is no public registry, and every origin of
   the main installation leave every document before it is kept (R-BAS-106, R-BAS-107; [H-2309](#h-2309--the-strip-knows-the-members-the-main-installation-writes-today)).
@@ -719,9 +719,8 @@ that no mechanism of the Bastion holds, because the chart leaves it to the clust
 [H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods). The gaps of the owner's decisions of 2026-11-26 (W-34), specified and
 not built, are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
 H-2348 to H-2351, H-2354, H-2355 (H-2291, H-2348 and H-2349 are E13's, built; H-2281 to H-2283, H-2354 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
-H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328 and H-2329, of what the web interface shows (W-35's P12), H-2330 (closed by W35-P9f), and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356 and H-2357
-(E9a), H-2358 and H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2322 and H-2323 (W-35's P8 with E17), H-2374 and H-2375 (E18;
-H-2375 closed by E19), H-2370 (E19);
+H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328 and H-2329, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
+(E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2322 and H-2323 (W-35's P8 with E17), H-2374 (E18), H-2370 (E19);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of a pair of deployments under one
 registration (R-BAS-135, W-41's E), H-2446; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
@@ -799,8 +798,6 @@ marked [derived] are calculated from the defaults, not measured.
   the load a flood from many addresses puts on the Bastion's Valkey;
 - [H-456](../spec/bastion.md#h-456--a-block-or-a-timeout-set-without-valkey-or-while-it-is-unavailable-is-forgotten-when-the-replica-restarts):
   blocks set without Valkey are forgotten at a restart;
-- [H-457](../spec/bastion.md#h-457--a-reader-without-endpointsread-is-not-offered-the-bastion-as-a-target): a reader without
-  `endpoints:read` was not offered the Bastion as a target (closed by W-41's D2);
 - [H-458](../spec/bastion.md#h-458--the-address-a-registration-reports-chooses-among-the-listed-addresses-and-the-name-is-testable):
   the reported address chooses among the listed addresses, and the name is testable;
 - [H-460](../spec/bastion.md#h-460--without-a-signing-key-the-entries-on-the-volume-are-not-authenticated): without a signing key the entries on the
@@ -1002,8 +999,7 @@ off. What closes it for an installation: the bucket backend or persistent volume
 
 Stage: R-BAS-097 (package E10, built: `throughput.Pacer`), the owner's option (a) of k8, which enforces the cap at the Bastion. Subject: the
 network between a Bastion and the main installation, and the object store's egress through handovers. Live for a Bastion that does not run
-its own code: since E10 the cap holds for every Bastion that does (it closed
-[H-2273](../spec/bastion.md#h-2273--the-bytes-between-a-bastion-and-the-main-installation-are-counted-and-not-bounded)). A process that took
+its own code: since E10 the cap holds for every Bastion that does. A process that took
 over a Bastion pod reads at the speed the main installation and the object store give it, bounded by the callers' budgets at the main installation (each forward is its caller's request there) and by the main
 installation's own limits; a handover's direct read still needs a forward per blob. What would close it: the owner's option (c) of k8, a cap
 at the main installation as well, not chosen.
@@ -1048,30 +1044,6 @@ requests of its subject, and the anonymous ones take from the anonymous ceiling 
 that `HEAD`s many distinct large documents (npm package documents of packages with many versions, Debian indexes up to 64 MiB) from many
 addresses, at the anonymous ceiling's rate. What would close it: a lower bound of the `GET` for the anonymous caller, or charging the `GET`'s
 bytes to the caller's uncached bytes (R-BAS-096) as if it had received them.
-
-### H-2375 · The GET of a HEAD is a download at the main installation
-
-*Closed on 2026-11-26 by W34-E19 (interface version 9, [Q-BAS-479](../spec/bastion.md#q-bas-479--a-get-a-bastion-sends-for-a-head-says-so-in-a-header-of-the-request) to
-[Q-BAS-482](../spec/bastion.md#q-bas-482--the-main-installation-honours-the-statement-of-a-head-on-a-documents-route-only)):* the `GET` of a `HEAD` and the conditional `GET` of a `HEAD` carry `Quader-Bastion-For-Head: true`, and
-on a document's route the main installation answers them as the `GET`s they are but records no download, no download event and no
-download figure for them, as for a `HEAD`. Measured in the area `bastion` (2026-11-26,
-`TestR_BAS_059_DockersHeadOfATagIsNoDownloadAtTheMainInstallation`): Docker's sequence through a Bastion recorded three
-`artifact.downloaded` at the main installation, the manifest by digest and two blobs of one image, and four with the item store's switch
-left out. What remains is what the main installation records for a `HEAD` anyway (its request log). What it was:
-
-Stage: R-BAS-021, R-BAS-059, [Q-BAS-476](../spec/bastion.md#q-bas-476--a-head-miss-learns-from-its-marking-that-it-addresses-a-document-and-then-sends-the-get)
-(package E18, built). Subject: the main installation's download count, usage and audit log (`artifact.downloaded`). Live on every
-Bastion since 2026-11-26 for the documents the main installation counts when it serves them: an OCI tag's manifest (Q-OCI-222), Debian's
-index files, every document the item store serves (R-BAS-059's list); not a document a format renders itself, such as npm's package
-documents. Measured in the area `bastion` (2026-11-26):
-after one anonymous `HEAD` of a tag through a Bastion the audit log held `artifact.downloaded` for the tag from the caller's address, with
-the main installation as origin, although the caller had sent only the `HEAD`, which the main installation counts as no download. It happens
-once per fill: a cold `HEAD`, and a revalidation whose `GET` is answered `200` because the document moved; a `304` counts nothing, and the
-`HEAD`s the Bastion answers from what it keeps are reported as nothing. A Docker pull through a Bastion whose tag was cold therefore counts
-the tag and the manifest by digest, where the same pull at the main installation counts only the manifest by digest. What makes it real: a
-report or a budget at the main installation that counts tag downloads of callers who only resolve tags (Docker, containerd, the kubelet).
-What would close it: a statement of the forward that it fills for a `HEAD`, which the main installation's counting writer honours, a member of
-the interface (a new interface version).
 
 ### H-2370 · A Bastion token takes a counted document's download out of the count
 
@@ -1135,37 +1107,15 @@ Stage: R-BAS-095, kit check 19 (package E15). Subject: a client feature through 
 `readWithBody` answers `403 read_only` at the Bastion. Kit check 19 holds the routes a format declares; a client that uses a route the
 format does not have reaches nothing either way.
 
-### H-2358 · A 502 on a document ansible-galaxy caches ends the client with exit 250
-
-*Closed on 2026-11-26 (the day's findings, batch B):* the `galaxy` shape of the Bastion (`galaxyStatus` of
-[shape.go](../../internal/bastion/engine/shape.go)) and Ansible's `WriteError` at the main installation
-([errors.go](../../internal/formats/ansible/errors.go)) answer a gateway failure (`502`, `504`) `503` with its code and detail, which
-ansible-galaxy 2.17.14 printed and ended with exit 1, where the `502` had ended it with exit 250 (both run once, [spec/bastion.md](../spec/bastion.md)
-R-BAS-095's table). What it was:
-
-Stage: the Bastion's `502 bad_gateway` (R-BAS-021, R-BAS-099 row 6) and the main installation's `502 upstream_unavailable` of a remote
-Galaxy (formats/ansible.md R-ANS-007). Subject: Ansible Galaxy's clients, availability and the readability of a failure only. Live:
-ansible-galaxy 2.17 and 2.21 retry a `502` as they retry a `429`, and the retry of a version list (the one document of an install it caches) reads the
-empty entry its first attempt left in the client's response cache, which ends the command with `Unexpected Exception … 'results'`
-(exit 250, 2.17) instead of the answer's detail (the mechanism measured for `429` on 2026-11-26, [spec/bastion.md](../spec/bastion.md)
-Q-BAS-451; for `502` read from the client's source, not run). Rate limits answer `503` since E15, which the client does not retry. What
-makes it real: a main installation that does not answer a forward, a `Location` on another host, or a remote Galaxy that fails. What
-closes it: the `galaxy` shape and the format's `WriteError` answering a gateway failure `503` on a Galaxy route, or a client that
-writes no empty entry.
-
-### H-2359 · Before its first handshake a Bastion answers in problem details
-
-*Closed on 2026-11-26 (the day's findings, batch B):* the stored configuration (R-BAS-093) holds the format table of the same
-handshake, and a replica that applies it at start holds that table until its first handshake (`settings.Holder.LoadStored`,
-`link.Link.UseStoredFormats`). What remains is a replica that has never stored one (its first start, an empty volume, a forged or
-refused object): it answers in problem details as below, with the right status and `Retry-After`. What it was:
+### H-2359 · A replica that has never stored a configuration answers in problem details until its first handshake
 
 Stage: the Bastion's own answers (R-BAS-029, R-BAS-095). Subject: what a client prints while a replica has never reached the main
-installation, readability only. Live: the format table, and with it each format's `errorShape`, comes with the handshake; a replica that
-started while the main installation was unreachable answers its `503 unavailable` (and a write's `403 read_only`) as problem details on
-every family but `/v2/`, which npm and ansible-galaxy print without the detail, and refuses a read route with a body `403 read_only`,
-since no format has declared one yet. The status and `Retry-After` of the `503` are right. What closes it: a replica that keeps the last
-format table across a restart, as E9a keeps the configuration (R-BAS-093, Q-BAS-327); no package plans it.
+installation, readability only. Live for a replica without a stored configuration (R-BAS-093): its first start, an empty volume, a forged
+or refused object. A replica that has one applies the format table stored with it and answers in each format's shape from its start
+(`settings.Holder.LoadStored`, `link.Link.UseStoredFormats`). Without it, its `503 unavailable` and a write's `403 read_only` are problem
+details on every family but `/v2/`, which npm and ansible-galaxy print without the detail, and a read route with a body is refused
+`403 read_only`, since no format has declared one yet. The status and `Retry-After` of the `503` are right. What makes it real: a new
+Bastion that starts while the main installation is unreachable.
 
 ### H-2294 · A Bastion's answers still tell that an installation stands behind it
 
@@ -1173,9 +1123,9 @@ Stage: R-BAS-099 (package E16). Subject: what an internet caller learns of the m
 inherent: a miss takes longer than a hit, a `503 unavailable` follows an outage of the link, the address of a repository carries its
 project's key (INV-5), and the registry token's grant names the repositories a caller asked for. The owner's rule hides the main
 installation's name, address and structure; that a Bastion is a cache in front of something is its purpose. Since E16 the texts say "this
-service" and "this address" and the problem type is `about:blank`; until E7 renames them, the codes themselves (`unavailable`,
-`bad_gateway`, `gateway_timeout`, `busy`, `not_found`, `read_only`) still tell a caller that a Bastion answers
-and that a main installation stands behind it.
+service" and "this address" and the problem type is `about:blank`; since E7 the codes are named by their status (`unavailable`,
+`bad_gateway`, `gateway_timeout`, `busy`, `not_found`, `read_only`), and a `502` or `504` still says, as any gateway's does, that
+something stands behind the address.
 
 ### H-2295 · Problem texts the main installation relays are inventoried only in part
 
@@ -1314,8 +1264,9 @@ the catalogue only shows.
 
 ### H-2312 · What the fingerprint does not see waits for another change of the package
 
-Stage: the fingerprint (R-BAS-105, Q-BAS-360). Subject: a change of a document that none of the fingerprint's facts records: the content of
-an Ansible documentation build of a version that had one already, a release of the signature gate, a change of a repository's settings that
+Stage: the fingerprint (R-BAS-105, Q-BAS-360). Subject: a change of a document that none of the fingerprint's facts records: a rebuild of
+an Ansible version's documentation that keeps its generator, its number of entries and its bytes (`BastionCataloguePackageFacts`), a
+release of the signature gate, a change of a repository's settings that
 shows in a set-up of a version (the set-ups per repository are rendered every run). Live but narrow; the documents follow at the package's
 next change, or at a full render when the salt changes (the public set, `docs`, the base URL, the README policy). What holds: none of these
 widens what a visitor reads beyond what the anonymous caller reads; a narrowing of access is a change of the public set or of the facts.
@@ -1460,34 +1411,19 @@ most 4 KiB of words per entry at the main installation, `rows.MaxDocSearchText`,
 (`bastion.gui.max_bytes`) bounds the documents kept, not the index built from them. What makes it real: a public remote of a large
 Galaxy mirror, whose every collection's newest documentation enters the index.
 
-### H-2330 · The catalogue holds public content while the default endpoint admits no request without a credential
-
-*Closed on 2026-11-27 by W35-P9f ([Q-BAS-495](../spec/bastion.md#q-bas-495--while-the-default-endpoint-refuses-anonymous-requests-every-catalogue-is-empty-with-its-reason),
-[Q-BAS-496](../spec/bastion.md#q-bas-496--a-replica-that-claims-jobs-starts-a-run-at-its-start-only-when-the-store-differs-from-what-a-run-would-leave)):*
-the builder takes the default endpoint's `auth.anonymous` from the configuration, as the handshake's `anonymousReads` does, and while it is
-`false` builds nothing: each registration's catalogue is emptied once (its documents, its public set, and a Bastion's cursor answers
-`reset`), and the state names `anonymous_requests_refused` for the card. A replica that claims jobs and starts with the setting changed
-starts a run within the debounce. Tested by `TestR_BAS_104_NothingIsBuiltWhileTheDefaultEndpointRefusesAnonymousRequests` and
-`TestR_BAS_104_TheBuilderTakesTheDefaultEndpointsAnonymousSetting` (unit). What remains, and it is bounded: from the restart that closes
-the endpoint until the run, the debounce and the run itself (seconds), the catalogue routes still answer the old catalogue, and each
-replica of a Bastion empties its copy at its first round after the run (`bastion.gui.poll_interval`, 10 s), or, cut off from the main
-installation, when the link returns ([H-2319](#h-2319--a-narrowing-made-during-an-outage-stays-on-the-pages-until-the-link-returns)).
-During a rolling restart that changes the setting, a replica that claims jobs with the old configuration may run the builder after one
-with the new configuration and build the catalogue again; the next run of a new replica empties it, at the latest the hourly
-reconciliation. What makes that real: a job claimed by an old replica after the new ones started, while it terminates. What it was:
+### H-2330 · For seconds after the default endpoint is closed, the catalogue still answers what it held
 
 Stage: the builder's renderer (R-BAS-104, Q-BAS-355; `catalogueRenderer` of
 [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go)). Subject: the public repositories of an installation whose
-default endpoint sets `auth.anonymous: false`, explicitly or because its listener requires a client certificate (R-EP-010). The renderer's
-chain has no authentication stage, so every read is the anonymous principal's and is decided by the levels alone; the endpoint's
-`auth.anonymous`, which the authentication stage of a real request applies, is never asked. A registration with `gui` on therefore shows
-every repository whose level is `public`, while the same installation answers an anonymous request at its default endpoint `401`, and
-while the Bastion's own package API refuses the anonymous downloads its pages link (R-BAS-019). Read in the code on 2026-11-27, not run.
-Dormant while the default endpoint admits anonymous requests, which it does by default; live where an operator closed it and switches
-`gui` on. What makes it real: an operator who relies on `auth.anonymous: false` to keep `public` repositories closed. What holds: only
-what a `public` level opens is shown, and switching `gui` on is the operator's act. What would close it: the builder asks the default
-endpoint's `AnonymousAllowed` and builds nothing (or `gui` is refused) while it is false, as R-BAS-104's sentence "what an anonymous
-visitor reads through the default endpoint" says.
+default endpoint changes to `auth.anonymous: false`. While that setting is `false` the builder builds every catalogue empty and records
+why ([Q-BAS-495](../spec/bastion.md#q-bas-495--while-the-default-endpoint-refuses-anonymous-requests-every-catalogue-is-empty-with-its-reason)).
+Live but bounded: from the restart that closes the endpoint until the builder's run (the debounce and the run, seconds) the catalogue
+routes answer the old catalogue, and each replica of a Bastion empties its copy at its next round (`bastion.gui.poll_interval`, 10 s) or,
+cut off from the main installation, when the link returns
+([H-2319](#h-2319--a-narrowing-made-during-an-outage-stays-on-the-pages-until-the-link-returns)). During a rolling restart that changes
+the setting, a replica that claims jobs with the old configuration may build the catalogue again after one with the new; the next run of
+a new replica empties it, at the latest the hourly reconciliation. What makes it real: an operator who closes the default endpoint to take
+`public` repositories off the Bastions' pages at once.
 
 ### H-2334 · A search engine keeps a page after its content became private, until it visits again
 
@@ -1514,8 +1450,8 @@ Stage: the sitemap (R-BAS-122, W-35's D3). Subject: the company's public package
 builds. The catalogue's search and the pages already enumerate what is public; the sitemap lists it in one file of up to 50,000 addresses,
 and a search engine makes it findable by a web search. Live by the owner's answer that public remotes are part of the catalogue: a public
 npmjs.com or Docker Hub remote lists everything internal builds pulled. The only mitigation is not to make such a remote public; the manual says so
-([What becomes public](../manual/bastion/bastion.md#what-becomes-public), W-35's P12), the card's sentence of the switch does not name
-remotes.
+([What becomes public](../manual/bastion/bastion.md#what-becomes-public), W-35's P12), and so does the help of the switch **Web
+interface** (`bastion.help.gui`: "a remote's page lists what your builds fetched through it").
 
 ### H-2337 · A page a crawler reads costs the Bastion its reads, and a crawler that ignores robots.txt reaches the package API
 
@@ -1653,18 +1589,6 @@ by what they still read: at most the class's transfers in flight times their siz
 of the handovers they started, each up to `max_object_bytes` (2 GiB by default) [derived]. Misses admitted at the same instant may each pass
 the check, as the anonymous ceiling's hour does (H-2356). What makes it real: an administrator who sets an hourly volume as a hard budget of
 the link; the per-second figure is the bound that holds at every moment.
-
-### H-2357 · Until the main installation sends a configuration of its own, a Bastion has no anonymous ceiling after its first handshake
-
-*Closed by E8 (2026-11-26):* every registration's configuration holds the ceiling, a new one the default of Q-BAS-448, and the slots' 5 s
-wait. What it was:
-
-Stage: R-BAS-094, Q-BAS-352 (packages E9a and E8). Subject: what all anonymous callers of a Bastion together cause at the
-main installation. Live on every Bastion until E8: the interim configuration the main installation sends until E8 holds no ceiling and the
-slots of the chart's former defaults (a wait of 2 s), so after its first handshake a Bastion bounds an anonymous flood by its anonymous
-slots alone, as before E9a (the measurement's flood of distinct artifacts reached 12 to 18 requests and 34 to 52 MB a second at the main
-installation from 256 addresses). The built-in configuration's ceiling holds only before the first handshake. What closes it: E8, whose
-registration carries the ceiling's default (Q-BAS-448) for every Bastion.
 
 ### H-2366 · A declared Bastion token does not expire
 

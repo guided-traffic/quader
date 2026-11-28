@@ -119,10 +119,10 @@ NAT in front of many users does the same for those users.
 
 ### H-115 · Nothing detects an operation that returns a secret without declaring it
 
-Live for every idempotent operation that returns a secret. The two that do today declare it: token creation sets
-`Outcome.SecretID` ([tokens_api.go](../../internal/api/v1/tokens_api.go)), and so does the creation of a Bastion registration's
-token ([bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go)), so their bodies are sent once and never
-stored. Nothing detects an operation that forgets the declaration: its secret is stored in plaintext JSON in `api_idempotency_keys`
+Live for every idempotent operation that returns a secret. The three that do today declare it with `Outcome.SecretID`, so
+their bodies are sent once and never stored: the creation of a token ([tokens_api.go](../../internal/api/v1/tokens_api.go)), of a
+service account's technical token ([technical_tokens_api.go](../../internal/api/v1/technical_tokens_api.go)) and of a Bastion
+registration's token ([bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go)). Nothing detects an operation that forgets the declaration: its secret is stored in plaintext JSON in `api_idempotency_keys`
 for the retention period. The check for it is a review item and the E1.2 database dump scan, not code in `Idempotency.Do`. What makes
 it real: a new operation that returns a credential behind an `Idempotency-Key` without the declaration.
 

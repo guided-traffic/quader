@@ -978,7 +978,7 @@ What it costs, measured and derived:
   (the `HEAD`, then the `GET`); the same pull from address B cost 0. The test keeps the second figure as its assertion, counted at the main
   installation's side. The audit log of the main installation then held `artifact.downloaded` for `app/_tags/head-only` from address A,
   origin the main installation: the `GET` of a `HEAD` was a download there
-  ([H-2375](../security/bastion.md#h-2375--the-get-of-a-head-is-a-download-at-the-main-installation), closed by W34-E19, below).
+  (closed by W34-E19, below).
 - **Measured** (`BenchmarkR_NPM_010_RenderThousandVersions`, Apple M1 Ultra, 2026-11-26): an npm package of 1,000 versions renders in
   about 19 ms to 2.7 MiB (full) or 2.3 MiB (abbreviated).
 - **Derived:** a cold `HEAD` of such a document costs the main installation one rendering (the `HEAD` renders it, the `GET` is served from
@@ -1117,8 +1117,7 @@ the version list) it writes an empty entry of its response cache before the requ
 reads its `results`, which the failed attempt never wrote. The collection document is not cached, so its 429 in the last row was retried
 six times and ended readably. Hence [Q-BAS-451](../spec/bastion.md#q-bas-451--ansible-galaxy-answers-a-rate-limit-503-because-ansible-galaxy-does-not-survive-the-retry-of-a-429):
 Ansible Galaxy answers a rate limit 503, which the client does not retry. ansible-core 2.21.6 (`quader-e2e-ansibleclients-core221`) has
-the same retry set and cache code (read, not run). A `502` meets the same cache (H-2358 of
-[security/bastion.md](../security/bastion.md#h-2358--a-502-on-a-document-ansible-galaxy-caches-ends-the-client-with-exit-250)),
+the same retry set and cache code (read, not run). A `502` meets the same cache,
 run once more on 2026-11-26 with the same stub, command and image (`galaxy-stub.py 502 bad_gateway`, then `503 bad_gateway`), the body
 the Bastion renders for a gateway failure in the `galaxy` shape (`TestR_BAS_095_TheGalaxyShapeAnswersAGatewayFailure503` holds the
 `503`'s bytes) and no `Retry-After`:

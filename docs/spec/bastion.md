@@ -1387,7 +1387,7 @@ and the Bastion keeps what may be kept (owner, Q-BAS-7):
   W34-E19, [interface version 9](#the-interface-version-9-a-head-is-no-download-and-a-replica-says-whose-cache-it-reports)):* the `GET` of a `HEAD` and the conditional `GET` of a
   `HEAD` carry `Quader-Bastion-For-Head: true`, and the main installation answers them as the `GET`s they are, marking included, but
   records no download for them, as for the `HEAD` they stand for (R-BAS-059); *until then it counted that `GET` as the document's download
-  where it counts the `GET` of that document ([H-2375](../security/bastion.md#h-2375--the-get-of-a-head-is-a-download-at-the-main-installation), closed)*.
+  where it counts the `GET` of that document*.
   A `HEAD` the Bastion answers is never reported as one (R-BAS-059). Code: [headfill.go](../../internal/bastion/engine/headfill.go)
   (`fillForHead`, `admitFill`, `headAsGet`), `rq.asGet` and `sentMethod` in [forward.go](../../internal/bastion/engine/forward.go).
 - **Errors.** An answer that carries the marking is the main installation's own, whatever its status, and is passed on
@@ -1724,7 +1724,7 @@ the texts of Q-BAS-321 and the type `about:blank` with the status phrase as the 
 chain's own refusals included (`errs.WithBastionAnswer`); the RateLimit policy names `requests`, `misses`, `failed-auth` and `blocking`
 (R-BAS-099 rows 2 to 4). *Built by E7 (interface version 8):* the codes of the table below. *Built by E15:* every answer of the
 table in the shape the format table's `errorShape` declares, through one renderer ([Q-BAS-450](#q-bas-450--every-answer-of-the-bastions-own-goes-through-one-renderer-by-the-declared-shape-and-each-shape-carries-the-code)),
-with `403 read_only` for a write; before the first handshake the shapes of the format table stored with the configuration (R-BAS-093), and problem details only for a replica that has none (H-2359, closed). Where the
+with `403 read_only` for a write; before the first handshake the shapes of the format table stored with the configuration (R-BAS-093), and problem details only for a replica that has none ([H-2359](../security/bastion.md#h-2359--a-replica-that-has-never-stored-a-configuration-answers-in-problem-details-until-its-first-handshake)). Where the
 text below says problem details, it is the shape `problem`. *Completed by W-35's P8 on 2026-11-26 (R-BAS-114):* the table of what a
 forward relays below, each of its rows built.
 
@@ -2689,8 +2689,7 @@ byte, and the Bastion counted the bytes of its fills by their source without the
   installation. A body the Bastion does not keep (a pass-through, R-BAS-021) and a document kept from memory are read from the main
   installation without a fill; they are in `quader_bastion_bytes_served_total{source="main"}`, without a class
   ([H-2274](#h-2274--the-main-installation-counts-no-handover-and-the-bastion-counts-only-its-fills-by-class)).
-- The figures are counted, not bounded: no figure of the main installation or of the Bastion limits the bytes per registration
-  ([H-2273](#h-2273--the-bytes-between-a-bastion-and-the-main-installation-are-counted-and-not-bounded)).
+- The figures count; what bounds the bytes per registration is the Bastion's throughput (R-BAS-097, enforced at the Bastion).
 
 Acceptance criteria (unit, `internal/api/bastionmark` and `internal/bastion/engine`):
 
@@ -5407,7 +5406,7 @@ of the main installation decides; the chart keeps what the installation of the p
   applies the stored configuration holds that table until its first handshake, so its own answers take each format's error shape and a
   declared read route with a body is forwarded (R-BAS-095); a table the Bastion's rules refuse refuses the whole object. *Built on
   2026-11-26 (the day's findings, batch B):* `settings.Holder.Apply` takes the table, `LoadStored` returns it, `link.Link.UseStoredFormats`
-  holds it, closing H-2359 of [security/bastion.md](../security/bastion.md#h-2359--before-its-first-handshake-a-bastion-answers-in-problem-details);
+  holds it, which narrowed [H-2359](../security/bastion.md#h-2359--a-replica-that-has-never-stored-a-configuration-answers-in-problem-details-until-its-first-handshake) to a replica that has none;
   tests `TestR_BAS_093_AReplicaStartedWithoutTheMainInstallationAppliesTheStoredConfiguration` (settings),
   `TestR_BAS_095_BeforeItsFirstHandshakeABastionAnswersInTheStoredShapes` (engine) and
   `TestR_BAS_093_ARestartDuringAnOutageAppliesTheStoredConfiguration` (server, two starts, npm's shape before the handshake).
@@ -5729,8 +5728,8 @@ The shape is read in every row; the `250` is the client's response cache, not th
 gateway failure, the Bastion's `502 bad_gateway` and `504 gateway_timeout`, `503` with its code and detail (`galaxyStatus` of
 [shape.go](../../internal/bastion/engine/shape.go)), and Ansible's `WriteError` answers an upstream's failure at the main installation the
 same ([formats/ansible.md](formats/ansible.md) R-ANS-007); a `504` is not retried by ansible-galaxy (`RETRY_HTTP_ERROR_CODES` is 429, 502
-and 520 in 2.17.14 and 2.21.6) and answers `503` all the same, so that one status stands for every gateway failure. This closed H-2358
-of [security/bastion.md](../security/bastion.md#h-2358--a-502-on-a-document-ansible-galaxy-caches-ends-the-client-with-exit-250).
+and 520 in 2.17.14 and 2.21.6) and answers `503` all the same, so that one status stands for every gateway failure: a `502` ended ansible-galaxy 2.17.14 with exit 250 through its response cache's empty entry,
+the `503` ends it with exit 1 and the detail.
 *As built:* `TestR_BAS_095_TheGalaxyShapeAnswersAGatewayFailure503` (the five shapes, `502` and `504`, the `503`'s bytes the client
 was run against; under 0.01 s) and `TestR_ANS_007_ErrorsHaveTheGalaxyShapeOfTheirRoute`'s rows of an upstream's failure and timeout.
 
@@ -6430,8 +6429,7 @@ Hauptinstanz" and "Je kleiner der Footprint, desto besser".
   ([Q-BAS-342](#q-bas-342--the-pages-are-rendered-at-start-and-served-by-no-route-until-the-bastions-web-interface)); `/api/v1/…` answers
   `404 not_found` (R-BAS-003). *Built by W-35's P9 on 2026-11-26:* the web interface serves the pages from `Pages(locale)` of
   `internal/bastion/legal`, which the replica holds from its start (`Server.Legal`), at `/ui/data/v1/legal` (R-BAS-118), while `gui` is on,
-  also while the replica holds no catalogue yet, and links them in its footer
-  ([H-2304](#h-2304--a-bastion-serves-its-imprint-and-privacy-notice-only-with-its-web-interface)).
+  also while the replica holds no catalogue yet, and links them in its footer.
 - **Imports.** `internal/bastion/legal` imports `internal/packages/readme` and `internal/legaltext` by a scoped allowance of the
   architecture test ([Q-BAS-341](#q-bas-341--the-bastion-renders-with-the-readme-renderer-through-a-scoped-allowance)); neither
   imports a package of this module, so they bring nothing of the main installation into the role (R-BAS-001).
@@ -10385,7 +10383,8 @@ Status: Decided by the development agent — selected from the options below; th
 
 **Rationale:** the choice is built from `GET /api/v1/bastions`, which needs `endpoints:read` (R-BAS-004), so a caller without it
 is not offered a Bastion; a Bastion named in the query (`?bastion=partners`) works for every caller, because the setup operation
-needs only `read` on the repository, so an administrator can hand a link to a developer ([H-457](#h-457--a-reader-without-endpointsread-is-not-offered-the-bastion-as-a-target)).
+needs only `read` on the repository, so an administrator can hand a link to a developer. *Superseded by W-41's D2:* every reader is
+offered the Bastions that distribute the repository (R-UI-271, [H-2445](../security/bastion.md#h-2445--a-repositorys-readers-learn-the-names-and-addresses-of-the-bastions-that-distribute-it)).
 The page numbers its steps again when the target step is there. The development agent would revisit (c) when a format's guide
 gains Bastion-specific text.
 
@@ -16901,18 +16900,6 @@ operator protects both with one password. **Applied in the spec:** R-BAS-034, R-
 
 ## What this does not cover
 
-### H-2304 · A Bastion serves its imprint and privacy notice only with its web interface
-
-*Closed by W-35's P9 (2026-11-26):* the web interface serves the pages at `/ui/data/v1/legal` and links them in its footer (R-BAS-118,
-[api-and-ui.md](api-and-ui.md) R-UI-227), also while the replica holds no catalogue yet; while the switch `gui` is off a Bastion serves no
-page and so has none to sign. What it was:
-
-Stage: the Bastion's client listener (R-BAS-003). Subject: an operator who has to name himself to the visitors of a public Bastion.
-
-Live from R-BAS-100 until the Bastion's web interface lands: the texts are configured and rendered, but no address serves them, because the
-Bastion serves package clients only and no person reads its answers in a browser. What makes it real: an operator who must show an
-imprint for a public service before the web interface exists; the web interface's package links and serves them from `Server.Legal`.
-
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
 
 Stage: the network in front of the Bastion's HAProxy Ingress (R-BAS-038). Subject: the availability of the Bastion for every
@@ -17307,23 +17294,6 @@ duration and the counters of such a replica are in its memory; a restart (a roll
 blocked at level 4 for 2 hours returns at once and its next block lasts 15 minutes. A block set while Valkey is unavailable is not written
 to Valkey when it returns. What makes it real: an attacker who outlasts one replica's lifetime; Valkey closes it.
 
-### H-457 · A reader without endpoints:read is not offered the Bastion as a target
-
-*Closed by W-41's D2 (2026-11-27):* the setup page and every command panel offer the Bastions that distribute the repository to every
-reader of it, read from the repository's member `bastions` ([api-and-ui.md](api-and-ui.md) R-UI-271,
-[Q-UI-1656](api-and-ui.md#q-ui-1656--set-up-client-offers-the-distributing-bastions-beside-the-client)); what the readers learn by it, the
-names and addresses of those Bastions, is H-2444. What it was:
-
-Stage: R-BAS-007, the **Install from** step of the setup page and of the guides. Subject: a developer who may read a repository and
-should install through a Bastion.
-
-Live on every installation with a registered Bastion. The offer is built from `GET /api/v1/bastions`, which needs `endpoints:read`
-(administrators, security administrators, auditors and repository administrators); a developer does not see the choice, and learns
-of the Bastion from the documentation of the team or from a link with `?bastion=<name>` that an administrator sends, which works for
-every caller. Nothing is exposed by this, and nothing is hidden by it either: the operation behind the link needs only `read`. What
-makes it real: a team that expects the page to show the Bastion to everyone; a list of Bastions for every caller would need an
-operation that discloses registration names and addresses to every caller, which this design does not add.
-
 ### H-458 · The address a registration reports chooses among the listed addresses, and the name is testable
 
 Stage: R-BAS-007, `client-setup` with `bastion=<name>`. Subject: the address in the snippets a reader copies, and the names of the
@@ -17468,14 +17438,15 @@ and reads the same artifacts many times; the Bastion's concurrency budget (R-BAS
 
 ### H-1102 · The Bastion serves what it cached for up to ten minutes after the switch is turned on
 
-Stage: R-BAS-022, a read of a cached artifact; the switch of [malware-scanning.md](malware-scanning.md) R-MAL-019. Subject: callers of a
-Bastion after an administrator turned on **Only checked artifacts can be downloaded**, or a repository's stricter setting (R-MAL-020).
-Specified, not built. The switch makes `pending`, `unscannable` and `failed` content unservable at the main installation, and no feed entry
-carries that change ([Q-BAS-164](#q-bas-164--the-malware-scannings-events-in-the-feed-a-find-and-a-withdrawn-release-are-content)): an
-artifact the Bastion cached before stays servable from its cache until its next revalidation, at most `artifact_revalidate_after`
-(10 minutes by default), as [H-385](#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)
-says of the withdrawals the feed does not carry. A find (`malware.found`) and a withdrawn release reach it through the feed within seconds.
-What makes it real: content that was served before the switch, read through a Bastion in the minutes after it.
+Stage: R-BAS-022, a read of a cached artifact; the installation's switch of [malware-scanning.md](malware-scanning.md) R-MAL-019.
+Subject: callers of a Bastion after an administrator turned on **Only checked artifacts can be downloaded** for the installation. Live.
+The switch makes `pending`, `unscannable` and `failed` content unservable at the main installation, and no feed entry carries it
+([Q-BAS-164](#q-bas-164--the-malware-scannings-events-in-the-feed-a-find-and-a-withdrawn-release-are-content); one for every repository
+would empty every Bastion's cache): an artifact the Bastion cached before stays servable until its next revalidation, at most
+`artifact_revalidate_after` (10 minutes by default), as [H-385](#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)
+says of the withdrawals the feed does not carry. A repository's own switch (R-MAL-020) is a `repository.narrowed` and reaches the Bastion
+as that repository's content entry within seconds, as a find (`malware.found`) and a withdrawn release do. What makes it real: content
+that was served before the switch, read through a Bastion in the minutes after it.
 
 ### H-1242 · Every pull with a registry token costs the main installation its token request and one check
 
@@ -17608,13 +17579,12 @@ outage of the object store during a cold fill through a Bastion, and an answer w
 
 Stage: R-BAS-056, R-BAS-024. Subject: the request load on the main installation, not a confidentiality property.
 
-Live wherever ClamAV installations update through a Bastion. `freshclam` 1.5.5 asks for `<db>.cld` before `<db>.cvd`; the endpoint serves
-signed containers only and answers `404` from the format's handler (`container` in
-[handlers.go](../../internal/formats/clamav/handlers.go)), which notes no missing item, so the marking says `pass`, not `absent`, and the
-Bastion forwards each of the three requests of every run (measured on 2026-11-22, [developer/bastion.md](../developer/bastion.md#the-real-clients-through-a-bastion)).
-What makes it real: many ClamAV installations behind one Bastion, each checking every hour or more often. What closes it: the
-format's `404` for a database file it never serves noted as missing (`bastionmain.NoteMissing`), so a full reader's Bastion keeps the
-negative entry for `negative_period`.
+Live wherever ClamAV installations update through a Bastion. `freshclam` 1.5.5 asks for `<db>.cld` before `<db>.cvd`; `.cld` matches
+none of the format's two routes ([format.go](../../internal/formats/clamav/format.go)), so the dispatcher answers `404` before any
+handler runs and notes no missing item: the marking says `pass`, not `absent`, and the Bastion forwards each of the three requests of every
+run (measured on 2026-11-22, [developer/bastion.md](../developer/bastion.md#the-real-clients-through-a-bastion)). What makes it real: many
+ClamAV installations behind one Bastion, each checking every hour or more often. What closes it: the dispatcher's `404` for a path no
+route matches noted as missing (`bastionmain.NoteMissing`), so a full reader's Bastion keeps the negative entry for `negative_period`.
 
 ### H-1325 · A change of the cache key loses the download events spooled under the old layout
 
@@ -17851,23 +17821,6 @@ again ([developer/bastion.md](../developer/bastion.md#the-flood-again-with-the-p
 warm `npm ci` of 475 packages went from 475 misses during and after the flood to 475 hits. The throughput (E10) and the budgets at the
 Bastion (E9b) are built since.
 
-### H-2273 · The bytes between a Bastion and the main installation are counted and not bounded
-
-Stage: R-BAS-090, the forwards of R-BAS-021 and the direct reads of R-BAS-074. Subject: the network between the main installation and a
-Bastion, and the main installation's egress, the owner's case of W-34 (2026-11-26).
-
-Live on every Bastion. `quader_bastion_forwarded_bytes_total` and `quader_bastion_fill_bytes_total` show what crosses; nothing bounds it per
-Bastion. What bounds it today is per caller and per slot: a forward is the caller's own request at the main installation and charged and
-paced against the caller's budget (with the registration's `egress` listing the Bastion's address), and a Bastion holds at most
-`bastion.main.max_concurrent` requests to the main installation. Many callers within their budgets, from many addresses, together fill the
-network. What would close it: a maximum throughput per Bastion, which waits for the owner's decision in W-34.
-
-*Decided on 2026-11-26:* the owner chose a maximum throughput per Bastion, enforced at the Bastion on every byte it
-reads ([Q-BAS-331](#q-bas-331--the-maximum-throughput-is-enforced-at-the-bastion-on-every-byte-it-reads), R-BAS-097, package E10); a taken-over Bastion ignores it
-([H-2289](../security/bastion.md#h-2289--a-bastion-that-was-taken-over-ignores-its-throughput-cap)). *Closed by E10 (2026-11-26):* every
-Bastion paces what it reads to its registration's throughput, 200 MB/s by default (R-BAS-097). What stays is the Bastion's own honesty
-(H-2289) and the replicas' shares without Valkey ([H-2360](../security/bastion.md#h-2360--without-valkey-the-throughputs-replicas-hold-their-shares-as-bastionreplicas-says)).
-
 ### H-2274 · The main installation counts no handover, and the Bastion counts only its fills by class
 
 Stage: R-BAS-090. Subject: an operator's view of the bytes between the two sides, not a confidentiality or integrity property.
@@ -17885,12 +17838,13 @@ main installation's figure.
 Stage: stage 7 of the main installation (R-LIM-020) on a NuGet or Ansible Galaxy path. Subject: the RateLimit fields of a refusal, not
 `Retry-After`.
 
-Live wherever the download limits are in `enforce`. The main installation sets the RateLimit fields on the writer before the format's
-`WriteError` renders the refusal (`httplimit.SetPolicies`, `httplimit.SetRefusalPolicy`), and `WriteError` caps `Retry-After` alone: a
-NuGet client blocked for 15 minutes reads `Retry-After: 30` and `t=900`. A Bastion's own refusal tells `t=30` (R-BAS-091), so the two
-sides differ in `t`. No client of either format reads the RateLimit fields (formats/nuget.md R-NUGET-032 lists what the NuGet clients
-read), so nothing waits longer for it. What makes it real: a client of either format that starts to read `t`. What would close it: the
-format's `WriteError` rewriting the `t` of the fields it finds to its cap, or the stage setting them through the format's facts.
+Live wherever the download limits are in `enforce`. The format's `WriteError` caps `Retry-After`; the limits' writer adds the refusal's
+RateLimit fields only when that `WriteError` writes the status `429` (`Writer.WriteHeader` and `SetRefusalPolicy` of
+[httplimit.go](../../internal/limits/httplimit/httplimit.go)), with the whole wait: a NuGet client blocked for 15 minutes reads
+`Retry-After: 30` and `t=900`. A Bastion's own refusal tells `t=30` (R-BAS-091), so the two sides differ in `t`. No client of either
+format reads the RateLimit fields (formats/nuget.md R-NUGET-032 lists what the NuGet clients read), so nothing waits longer for it. What
+makes it real: a client of either format that starts to read `t`. What would close it: the writer capping the `t` it adds at the
+format's cap of `Retry-After`; the format's `WriteError` cannot, since the fields are added after it ran.
 
 ### H-2276 · The busiest second of an `npm ci` and the requests in flight of a large `dotnet restore` are not measured
 
