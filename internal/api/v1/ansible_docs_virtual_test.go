@@ -1,0 +1,62 @@
+package v1
+
+import (
+	"context"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
+	_ "github.com/guided-traffic/quader/internal/formats/ansible" // registers the format whose version path the read plans
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/virtual"
+)
+
+// TestR_ANS_036_AVirtualRepositorysDocumentationComesFromTheMembersItsRouteTakes: the documentation read through a virtual repository
+// takes the members of the engine's plan for the version's archive, so a member a claim keeps away from the name is not read although it
+// holds the version (H-902 closed); without the engine on the replica the read is unavailable, never answered from every member. Unit,
+// microseconds.
+func TestR_ANS_036_AVirtualRepositorysDocumentationComesFromTheMembersItsRouteTakes(t *testing.T) {
+	ansible := func(id string, key string, class repository.Class) repository.Repository {
+		return repository.Repository{ID: id, Name: qname.Repo{Project: "it", Key: key}, Class: class, Format: "ansible", Lifecycle: repository.Active}
+	}
+	local, remote := ansible("1", "ans-local", repository.Local), ansible("2", "ans-remote", repository.Remote)
+	all := repository.Assemble(ansible("3", "ans-all", repository.Virtual), []repository.Repository{remote, local}, nil, 0)
+	ps := PackageServices{Reader: fakeReader{map[string]repository.Repository{"ans-local": local, "ans-remote": remote, "ans-all": all}}}
+	held := map[qname.Repo]string{local.Name: "local", remote.Name: "remote", all.Name: "virtual"}
+	acc, err := edge.Begin(context.Background(), ceilingOnly{}, authz.Subject{Kind: "user", ID: "u1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := edge.WithAccess(context.Background(), acc)
+	repo := "it/ans-all"
+
+	// The claim of the local member keeps the remote member away from acme.tools: the plan holds the local member alone.
+	ex := &fakeExplainer{plan: &virtual.Plan{Admitted: true, Members: []virtual.Member{{Repo: local}}}}
+	s := New(Options{Resolution: ex})
+	got, err := s.docsCandidates(ctx, ps, held, &repo, "acme.tools", "1.0.0")
+	if err != nil || len(got) != 1 || got[0].Name != local.Name {
+		t.Fatalf("candidates %v, %v", got, err)
+	}
+	if ex.d.Path != "collections/acme/tools/acme-tools-1.0.0.tar.gz" || ex.d.Package != "acme.tools" || ex.repo.Name != all.Name {
+		t.Errorf("planned %+v on %s", ex.d, ex.repo.Name)
+	}
+
+	// Without a claim the plan holds both, local before remote whatever the member order.
+	ex.plan = nil
+	got, err = s.docsCandidates(ctx, ps, held, &repo, "acme.tools", "1.0.0")
+	if err != nil || len(got) != 2 || got[0].Name != local.Name || got[1].Name != remote.Name {
+		t.Fatalf("candidates %v, %v", got, err)
+	}
+
+	// A plan the virtual repository's patterns refuse holds no member.
+	ex.plan = &virtual.Plan{Admitted: false}
+	if got, err := s.docsCandidates(ctx, ps, held, &repo, "acme.tools", "1.0.0"); err != nil || len(got) != 0 {
+		t.Errorf("a refused plan: %v, %v", got, err)
+	}
+
+	if _, err := New(Options{}).docsCandidates(ctx, ps, held, &repo, "acme.tools", "1.0.0"); errs.KindOf(err) != errs.Unavailable {
+		t.Errorf("without the engine: %v", err)
+	}
+}

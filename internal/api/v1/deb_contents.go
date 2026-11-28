@@ -77,7 +77,7 @@ func (s *Server) versionContents(r *http.Request, id gen.PackageId, version gen.
 	for _, e := range d.Repositories {
 		held[e.Repo] = e.Class
 	}
-	cands, err := docsCandidates(ctx, ps, held, params.Repository)
+	cands, err := s.docsCandidates(ctx, ps, held, params.Repository, name, version)
 	if err != nil {
 		return out, err
 	}

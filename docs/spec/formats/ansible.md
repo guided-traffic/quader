@@ -1488,6 +1488,8 @@ Acceptance criteria:
   text `x` and no `a`.
 - An entry of a remote whose upstream `doc_strings` is null is `hasDocs` false and 200.
 - `q=a` is `422 invalid_query`.
+- `TestR_ANS_036_AVirtualRepositorysDocumentationComesFromTheMembersItsRouteTakes` (unit): a member a claim keeps away from the name is
+  not read; without the virtual engine the read is 503.
 - A caller who may not read the repository gets 404 with the answer of an id that does not exist (R-API-029).
 - A caller who may read the repository and not its wiki gets what R-ANS-037 says for each of the three operations (the wiki check of R-AUTHZ-034 answered no).
 
@@ -3656,7 +3658,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The operations read the version details of the caller's scope (`view.Service.Version`) and take its repositories, local before remote, a virtual repository from its members in the order of their tiers; the details handler of the format `ansible` adds `metadata.docs` with the same resolution (chosen) | R-ANS-036, Q-API-263 | No new optional interface of the format contract and no new method of the view service; the same code resolves the tabs and the pages | The resolution ignores the pin rules and claims of a virtual repository (H-902); `metadata.docs` costs the resolution per details request |
+| (a) The operations read the version details of the caller's scope (`view.Service.Version`) and take its repositories, local before remote, a virtual repository from the members the virtual engine's plan of the version's archive path takes (claims, pin rules and patterns applied, since 2026-11-28), in the order of their tiers; the details handler of the format `ansible` adds `metadata.docs` with the same resolution (chosen) | R-ANS-036, Q-API-263 | No new optional interface of the format contract and no new method of the view service; the same code resolves the tabs and the pages | `metadata.docs` costs the resolution per details request; a replica without the virtual engine answers a virtual repository's read 503 |
 | (b) `DocsAnnouncer` on the view adapter and `Service.VersionRepositories` | The plan's contract | The core builds the member | A format-side optional interface (ADR-141 addition) and a second path for the same answer |
 
 **Choice:** (a). **Rationale:** the plan asks to stop if the plan order cannot be had without a change to the core; it can be had from the details. Revisit when T-18 moves `metadata` members behind the wiki check (`ViewData.WikiMetadata`).

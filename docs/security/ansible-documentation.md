@@ -65,10 +65,6 @@ The rows of a remote version are deleted with the repository and by the purge of
 
 The route walks the members by tier and position and serves the first that has documentation ([Q-ANS-74](../spec/formats/ansible.md)). A member that holds the version and has none does not stop the walk, so a later member that holds the same number with other bytes can supply the documentation. Live today where two members hold one version number with different archives (the digest conflict counter of R-ANS-022 counts those); the documentation never mixes members within one answer.
 
-### H-902 · The screens' choice of a repository ignores the pin rules and claims of a virtual repository
-
-`resolveDocs` takes the members of a virtual repository in the order of their tiers and the repositories of the caller's read scope; it does not apply the claims and pin rules (R-REPO-023) that keep a name away from a member. Live today for a virtual repository with a claim for a name that a remote member also serves: the Documentation tab may show that member's documentation of the number while an install through the virtual repository takes the claiming member's archive. The protocol route is not affected (it asks the resolver's plan).
-
 - [H-890](../spec/formats/ansible.md#h-890--the-size-of-the-documentation-of-a-full-mirror-and-of-many-local-versions-is-not-measured): the size of a full mirror's documentation is not measured.
 - [H-891](../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry): fragments of `ansible.builtin` and of other collections are not merged.
 - [H-892](../spec/formats/ansible.md#h-892--the-generator-reads-literals-not-python): the generator reads literals, not Python.

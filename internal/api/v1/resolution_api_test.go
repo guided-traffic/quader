@@ -21,6 +21,7 @@ type fakeExplainer struct {
 	repo   repository.Repository
 	d      virtual.Descriptor
 	out    virtual.Explanation
+	plan   *virtual.Plan
 	err    error
 }
 
@@ -30,6 +31,19 @@ func (f *fakeExplainer) Explain(_ context.Context, c virtual.Caller, v repositor
 		return virtual.Explanation{Repository: v.Name.Key, Descriptor: virtual.ExplainedPath{Path: d.Path, Kind: string(d.Kind)}, Members: []virtual.MemberDecision{}}, f.err
 	}
 	return f.out, f.err
+}
+
+// Plan answers plan, or a plan of every member of the repository, and records the descriptor.
+func (f *fakeExplainer) Plan(_ context.Context, c virtual.Caller, v repository.Repository, d virtual.Descriptor) (*virtual.Plan, error) {
+	f.caller, f.repo, f.d = c, v, d
+	if f.plan != nil {
+		return f.plan, f.err
+	}
+	p := &virtual.Plan{Virtual: v, Descriptor: d, Admitted: true}
+	for _, m := range v.Members() {
+		p.Members = append(p.Members, virtual.Member{Repo: m})
+	}
+	return p, f.err
 }
 
 // fakeReader serves repositories by key.

@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -25,6 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/virtual"
 )
 
 // The documentation operations of the screens (R-ANS-036, R-UI-060 to R-UI-064, Q-API-260 to Q-API-269): the tree, one entry and one file
@@ -104,7 +106,7 @@ func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.Pack
 	for _, e := range d.Repositories {
 		held[e.Repo] = e.Class
 	}
-	cands, err := docsCandidates(ctx, ps, held, repoParam)
+	cands, err := s.docsCandidates(ctx, ps, held, repoParam, name, version)
 	if err != nil {
 		return nil, err
 	}
@@ -132,8 +134,10 @@ func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.Pack
 	return &docsRead{ps: ps, st: st, ctx: ctx, name: name, ver: version, repo: *first, state: rows.DocState{State: rows.DocNone}}, nil
 }
 
-// docsCandidates lists the physical repositories a read may come from, in the order they are tried.
-func docsCandidates(ctx context.Context, ps PackageServices, held map[qname.Repo]string, repoParam *gen.DocRepository) ([]repository.Repository, error) {
+// docsCandidates lists the physical repositories a read may come from, in the order they are tried. A virtual repository's are the members
+// its route for the version takes (the claims, the pin rules and the patterns of R-REPO-023 applied, as an install through it takes them),
+// in the order of the tiers.
+func (s *Server) docsCandidates(ctx context.Context, ps PackageServices, held map[qname.Repo]string, repoParam *gen.DocRepository, name, version string) ([]repository.Repository, error) {
 	byTier := func(rs []repository.Repository) []repository.Repository {
 		var local, remote []repository.Repository
 		for _, m := range rs {
@@ -185,12 +189,40 @@ func docsCandidates(ctx context.Context, ps PackageServices, held map[qname.Repo
 	if rep.Class != repository.Virtual {
 		return []repository.Repository{rep}, nil
 	}
-	members := rep.Members()
-	names := make([]qname.Repo, len(members))
-	for i, m := range members {
-		names[i] = m.Name
+	plan, err := s.docsPlan(ctx, rep, name, version)
+	if err != nil || !plan.Admitted {
+		return nil, err
+	}
+	names := make([]qname.Repo, len(plan.Members))
+	for i, m := range plan.Members {
+		names[i] = m.Repo.Name
 	}
 	return physical(names)
+}
+
+// docsPlan is the virtual engine's plan of the version's archive path through the virtual repository for the caller: the members an
+// install through it would take. Without the engine on this replica the read is unavailable, never answered from every member.
+func (s *Server) docsPlan(ctx context.Context, v repository.Repository, name, version string) (*virtual.Plan, error) {
+	if s.o.Resolution == nil {
+		return nil, unavailable("The resolution of a virtual repository")
+	}
+	acc, ok := edge.AccessFrom(ctx)
+	if !ok || acc == nil {
+		return nil, errNoDecisionPoint()
+	}
+	e, ok := catalog.Default().Lookup(v.Format)
+	if !ok || e.VersionPath == nil {
+		return nil, docsNotFound()
+	}
+	path, ok := e.VersionPath(name, version)
+	if !ok {
+		return nil, docsNotFound()
+	}
+	d, err := resolutionDescriptor(v, path)
+	if err != nil {
+		return nil, err
+	}
+	return s.o.Resolution.Plan(ctx, virtual.Caller{Subject: acc.Subject, Index: acc.Index()}, v, d)
 }
 
 // repoName is the name the answer gives the repository: <projectKey>/<repoKey>.
