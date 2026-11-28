@@ -228,6 +228,59 @@ tests:
     alert_rule_test:
       - {eval_time: 150m, alertname: QuaderVulnerabilityImageScannerUnavailable, exp_alerts: []}
 
+  # --- QuaderVulnerabilityEvaluationFailing ----------------------------------------------------------------
+  # The evaluation fails at 31 min; the alert fires at once and ends six hours later.
+  - name: QuaderVulnerabilityEvaluationFailing fires when an evaluation failed and none succeeded within six hours
+    interval: 1m
+    input_series:
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="vuln-evaluate",outcome="failed",pod="w1"}', values: '0x30 1x500'}
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="vuln-evaluate",outcome="succeeded",pod="w1"}', values: '0x530'}
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="vuln-sync-osv",outcome="failed",pod="w1"}', values: '0+1x530'}
+    alert_rule_test:
+      - {eval_time: 20m, alertname: QuaderVulnerabilityEvaluationFailing, exp_alerts: []}
+      - eval_time: 60m
+        alertname: QuaderVulnerabilityEvaluationFailing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: An evaluation of the stored packages against the advisory data failed, and none succeeded within six hours.
+              description: The job vuln-evaluate spent its attempts or lost its worker (R-VULN-011, R-VULN-024). Findings stay on the advisory data of the last evaluation that finished, and the packages it was to evaluate stay pending. The job list on System status names the job's error; the worker log names what it failed on.
+      - {eval_time: 420m, alertname: QuaderVulnerabilityEvaluationFailing, exp_alerts: []}
+
+  - name: QuaderVulnerabilityEvaluationFailing stays silent when a later evaluation succeeded
+    interval: 1m
+    input_series:
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="vuln-evaluate",outcome="reaped",pod="w1"}', values: '0x30 1x300'}
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="vuln-evaluate",outcome="succeeded",pod="w2"}', values: '0x40 1x290'}
+    alert_rule_test:
+      - {eval_time: 90m, alertname: QuaderVulnerabilityEvaluationFailing, exp_alerts: []}
+
+  # --- QuaderVulnerabilitySyncWorkerLost --------------------------------------------------------------------
+  - name: QuaderVulnerabilitySyncWorkerLost fires per kind whose run was reaped and that did not succeed since
+    interval: 1m
+    input_series:
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="vuln-sync-osv-full",outcome="reaped",pod="w1"}', values: '0x30 1x300'}
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="vuln-sync-osv-full",outcome="succeeded",pod="w1"}', values: '0x330'}
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="vuln-sync-osv",outcome="succeeded",pod="w1"}', values: '0+1x330'}
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="malware-scan",outcome="reaped",pod="w1"}', values: '0+1x330'}
+    alert_rule_test:
+      - {eval_time: 20m, alertname: QuaderVulnerabilitySyncWorkerLost, exp_alerts: []}
+      - eval_time: 60m
+        alertname: QuaderVulnerabilitySyncWorkerLost
+        exp_alerts:
+          - exp_labels: {severity: warning, kind: vuln-sync-osv-full}
+            exp_annotations:
+              summary: A run of the advisory sync vuln-sync-osv-full lost its worker, and no run of it succeeded within six hours.
+              description: The worker died during the run (killed for its memory, lost with its node) and the reaper ended the attempt once its lease ran out (R-ARCH-016, R-VULN-024). Such a run records no failure, so QuaderVulnerabilitySyncFailing stays silent (H-523). Look at the worker pods' restarts and their last state (OOMKilled), and at their memory against the full import of the largest ecosystem.
+
+  - name: QuaderVulnerabilitySyncWorkerLost stays silent once a run of the kind succeeded
+    interval: 1m
+    input_series:
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="vuln-sync-kev",outcome="reaped",pod="w1"}', values: '0x30 1x300'}
+      - {series: 'quader_jobs_completed_total{namespace="default",kind="vuln-sync-kev",outcome="succeeded",pod="w2"}', values: '0x40 1x290'}
+    alert_rule_test:
+      - {eval_time: 90m, alertname: QuaderVulnerabilitySyncWorkerLost, exp_alerts: []}
+
   # --- QuaderMalwareFound ------------------------------------------------------------------------------------
   - name: QuaderMalwareFound fires on an infected verdict and is quiet an hour later
     interval: 1m
@@ -246,6 +299,29 @@ tests:
       - {eval_time: 150m, alertname: QuaderMalwareFound, exp_alerts: []}
 
   # --- QuaderMalwareDatabaseStale ----------------------------------------------------------------------------
+  - name: QuaderMalwareDatabaseMissing fires when no worker has had a database for two hours
+    interval: 1m
+    input_series:
+      - {series: 'quader_malware_database_age_seconds{namespace="default",pod="w1"}', values: '0x200'}
+      - {series: 'quader_malware_database_age_seconds{namespace="default",pod="w2"}', values: '0x200'}
+    alert_rule_test:
+      - {eval_time: 100m, alertname: QuaderMalwareDatabaseMissing, exp_alerts: []}
+      - eval_time: 130m
+        alertname: QuaderMalwareDatabaseMissing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: No malware signature database has been stored for two hours, so nothing is scanned.
+              description: The task malware-sync-db has never stored a version (R-MAL-010, R-MAL-026); no scan runs, new content stays pending, and where only checked artifacts can be downloaded it is refused. Check the Deployment malware-updater-freshclam, its row on the System page, its metric quader_malware_updater_database_age_seconds and its egress to database.clamav.net, or, without internet, deploy the files of cvdupdate to the repository malware.database.repository names (R-MAL-012). Fires too when no worker has run the job malware-scan for two hours.
+
+  - name: QuaderMalwareDatabaseMissing stays silent while one worker has a database, or once one is stored
+    interval: 1m
+    input_series:
+      - {series: 'quader_malware_database_age_seconds{namespace="default",pod="w1"}', values: '0x200'}
+      - {series: 'quader_malware_database_age_seconds{namespace="default",pod="w2"}', values: '0x60 3600+60x140'}
+    alert_rule_test:
+      - {eval_time: 190m, alertname: QuaderMalwareDatabaseMissing, exp_alerts: []}
+
   - name: QuaderMalwareDatabaseStale fires past stale_after, and not on the 0 before the first version
     interval: 1m
     input_series:
@@ -259,7 +335,7 @@ tests:
           - exp_labels: {severity: warning}
             exp_annotations:
               summary: The malware scan's signature database is older than malware.database.stale_after.
-              description: Scanning goes on with the database in use, and malware published since it was built is not found (R-MAL-010, R-MAL-026). The settings page of the malware scanning names the last failure of the task malware-sync-db; check the freshclam container of the worker pods that claim the queue malware and its egress to database.clamav.net, or, without internet, deploy the files of cvdupdate to the repository malware.database.repository names (R-MAL-012). Before the first version is stored the age is 0 and the alert stays silent (H-1140).
+              description: Scanning goes on with the database in use, and malware published since it was built is not found (R-MAL-010, R-MAL-026). The settings page of the malware scanning names the last failure of the task malware-sync-db; check the Deployment malware-updater-freshclam, its row on the System page and its egress to database.clamav.net, or, without internet, deploy the files of cvdupdate to the repository malware.database.repository names (R-MAL-012). Before the first version is stored QuaderMalwareDatabaseMissing speaks instead.
 
   # --- QuaderMalwareScannerUnavailable -----------------------------------------------------------------------
   - name: QuaderMalwareScannerUnavailable fires when the scan controller reaches no replica while scans wait

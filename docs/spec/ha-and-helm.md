@@ -645,8 +645,9 @@ leaves their text to them.
   [operations-and-observability.md](operations-and-observability.md) R-OPS-048), and the malware scanner's
   name as one more entry of `server.scan_clients` (the configuration refuses a `scan_listener.client_name` outside that list). The pool
   list of the worker accepts the queue `malware` (R-HA-062).
-- **Alerts.** The chart's rules carry the five alerts of [malware-scanning.md](malware-scanning.md) R-MAL-026 while the malware scanning
+- **Alerts.** The chart's rules carry the six alerts of [malware-scanning.md](malware-scanning.md) R-MAL-026 while the malware scanning
   is on: `QuaderMalwareFound`, `QuaderMalwareDatabaseStale` (its threshold `config.malware.database.stale_after`, default 48 h),
+  `QuaderMalwareDatabaseMissing` (no set stored for two hours),
   `QuaderMalwareScannerUnavailable` (the scan controller's capacity), `QuaderMalwareChecksOverdue` and `QuaderMalwareBacklog`, with their `promtool` tests in
   [rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml).
 - **The signatures' alerts and anchors.** The rules carry the three alerts of [signatures.md](signatures.md) R-SIG-039 and the one of its
@@ -684,7 +685,7 @@ that claimed `malware` ([Q-HA-362](#q-ha-362--freshclam-runs-beside-the-worker-w
   updater. `strategy: Recreate`, so two `freshclam` never fetch at once; no autoscaler, no disruption budget, no spread constraints. A drain
   that evicts it delays an update by the pod's start; the scanning goes on with the set in use (R-MAL-010). It is not in the expression of
   `QuaderReplicasNotReady`, whose bound is two; an updater that stays away shows on the System page (its row of R-OPS-048 is `lost`) and,
-  after `stale_after`, in `QuaderMalwareDatabaseStale`.
+  after `stale_after`, in `QuaderMalwareDatabaseStale`; one that never stored a set, in `QuaderMalwareDatabaseMissing`.
 - **The container `freshclam`**: the image `clamav.image` (the pin `CLAMAV_IMAGE`, one value with `clamd`,
   [Q-HA-363](#q-ha-363--one-image-value-for-clamd-and-freshclam-and-fixed-paths-the-containers-share)), started with
   `freshclam --version > /var/lib/clamav/.quader-tool-version; until [ -f /var/lib/clamav/.quader-seeded ]; do sleep 2; done; exec freshclam

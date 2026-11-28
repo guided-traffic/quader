@@ -387,6 +387,8 @@ The scanning needs the `worker` role: the sync of the advisory data and the eval
 | `QuaderVulnerabilityRecordsInvalid` | at least ten records, and more than 1 % of those the sync processed in 24 hours, failed validation and were not applied; a single record that fails is only counted and logged | warning |
 | `QuaderVulnerabilityMaliciousRecordRejected` | a malicious-package record (`MAL-…`) was rejected, by a size bound or by validation, so the package it names is not flagged or blocked by it | critical |
 | `QuaderVulnerabilityClaimedNameMalicious` | a malicious-package advisory names a package name that a local repository claims | critical |
+| `QuaderVulnerabilityEvaluationFailing` | an evaluation of the stored versions failed or lost its worker, and none succeeded within six hours; findings stay on older data | warning |
+| `QuaderVulnerabilitySyncWorkerLost` | a sync run's worker died (out of memory, node lost), and no run of that kind succeeded within six hours; such a run records no failure, so `QuaderVulnerabilitySyncFailing` stays silent | warning |
 | `QuaderBlobMissing` | a replica found the object of a blob missing from the object store within the last hour (see "When the object store loses objects" above; a gateway in front of the store that answers 404 fires it too) | critical |
 | `QuaderBlobCorrupt` | within the last hour a read found that no connection holds a blob whole any more: every copy it reached had other bytes or another size | critical |
 
@@ -523,8 +525,8 @@ The updater checks for new signatures every two hours and keeps working with wha
 on with the database in use, and after 48 hours `QuaderMalwareDatabaseStale` fires. The worker asks it every 30 minutes and takes only what
 it does not hold yet; a restarted updater first copies the database in use from Quader, so it fetches only what is newer from ClamAV's
 network. `upstream/clamav` keeps the files of the database in use and of the one before it; older versions are listed as **Files removed**
-for the rescan cycle (30 days by default) and then go. Until the first version is stored no alert fires and
-no failure is recorded: the updater's row on the System page and the empty **Signature database** on this page are what show it.
+for the rescan cycle (30 days by default) and then go. Until the first version is stored no failure is recorded; the updater's row on the
+System page and the empty **Signature database** on this page show it, and after two hours `QuaderMalwareDatabaseMissing` fires.
 
 **A repository's own setting.** A repository's settings have a closed section **Malware scan** with **Only checked artifacts can be
 downloaded from this repository**: a team that wants checked content without the installation's switch sets it. It only makes a

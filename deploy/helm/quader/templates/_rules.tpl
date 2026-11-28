@@ -6,7 +6,7 @@ the rows of R-HA-045's table: the general ones, the object-store alerts per conn
 QuaderStorageUnknownKey (storage.md R-STOR-088: records of storage keys the database lacks, never destroyed_key),
 QuaderBackupCheckFailed (the platform check task backup-check, R-HA-023), QuaderRevocationJournalBacklog (R-HA-054, per
 connection) and the six QuaderBackup* alerts of the backup runs (R-BAK-014): every alert of the table. An alert whose metric a
-package of the several connections has not registered yet stays silent, as every alert does on a series that is absent. The four of the malware scanning (R-MAL-026) render while config.malware.enabled, the three
+package of the several connections has not registered yet stays silent, as every alert does on a series that is absent. The six of the malware scanning (R-MAL-026) render while config.malware.enabled, the three
 of the signatures on artifacts (R-SIG-039) while config.signatures.enabled, the four of the signing identity (R-SIG-057) while config.signing.enabled.
 
 The six alerts of the backup runs are rendered only while backup.enabled is true (Q-HA-17): without the CronJob no run
@@ -224,6 +224,20 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
   annotations:
     summary: Image scans are put off because the scanner or its pull cannot work, and none finishes.
     description: For half an hour scans were put off for a reason of the installation, not of an image, and no scan finished (R-VULN-041, Q-VULN-162). A put-off scan spends no attempt, so it never shows as scan_failed. scanner_unavailable is no ready scanner pod or a refused handshake (the worker's certificate must allow client authentication); registry_unavailable is a scanner that cannot reach the scan listener of packages on 8082; pull_refused is a scan token the scan listener refused (a key ring that differs between the worker and packages, or a clock more than a minute off).
+- alert: QuaderVulnerabilityEvaluationFailing
+  expr: sum(increase(quader_jobs_completed_total{ {{ $ns }},kind="vuln-evaluate",outcome=~"failed|reaped" }[6h])) > 0 and (sum(increase(quader_jobs_completed_total{ {{ $ns }},kind="vuln-evaluate",outcome="succeeded" }[6h])) or vector(0)) == 0
+  labels:
+    severity: warning
+  annotations:
+    summary: An evaluation of the stored packages against the advisory data failed, and none succeeded within six hours.
+    description: The job vuln-evaluate spent its attempts or lost its worker (R-VULN-011, R-VULN-024). Findings stay on the advisory data of the last evaluation that finished, and the packages it was to evaluate stay pending. The job list on System status names the job's error; the worker log names what it failed on.
+- alert: QuaderVulnerabilitySyncWorkerLost
+  expr: sum by (kind) (increase(quader_jobs_completed_total{ {{ $ns }},kind=~"vuln-sync-osv|vuln-sync-osv-full|vuln-sync-kev|vuln-sync-trivy-db",outcome="reaped" }[6h])) > 0 unless on (kind) (sum by (kind) (increase(quader_jobs_completed_total{ {{ $ns }},kind=~"vuln-sync-osv|vuln-sync-osv-full|vuln-sync-kev|vuln-sync-trivy-db",outcome="succeeded" }[6h])) > 0)
+  labels:
+    severity: warning
+  annotations:
+    summary: A run of the advisory sync {{ "{{ $labels.kind }}" }} lost its worker, and no run of it succeeded within six hours.
+    description: The worker died during the run (killed for its memory, lost with its node) and the reaper ended the attempt once its lease ran out (R-ARCH-016, R-VULN-024). Such a run records no failure, so QuaderVulnerabilitySyncFailing stays silent (H-523). Look at the worker pods' restarts and their last state (OOMKilled), and at their memory against the full import of the largest ecosystem.
 {{- if include "quader.malwareOn" . }}
 - alert: QuaderMalwareFound
   expr: sum(increase(quader_malware_scans_total{ {{ $ns }},result="infected" }[1h])) > 0
@@ -239,7 +253,15 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: warning
   annotations:
     summary: The malware scan's signature database is older than malware.database.stale_after.
-    description: Scanning goes on with the database in use, and malware published since it was built is not found (R-MAL-010, R-MAL-026). The settings page of the malware scanning names the last failure of the task malware-sync-db; check the freshclam container of the worker pods that claim the queue malware and its egress to database.clamav.net, or, without internet, deploy the files of cvdupdate to the repository malware.database.repository names (R-MAL-012). Before the first version is stored the age is 0 and the alert stays silent (H-1140).
+    description: Scanning goes on with the database in use, and malware published since it was built is not found (R-MAL-010, R-MAL-026). The settings page of the malware scanning names the last failure of the task malware-sync-db; check the Deployment malware-updater-freshclam, its row on the System page and its egress to database.clamav.net, or, without internet, deploy the files of cvdupdate to the repository malware.database.repository names (R-MAL-012). Before the first version is stored QuaderMalwareDatabaseMissing speaks instead.
+- alert: QuaderMalwareDatabaseMissing
+  expr: max(quader_malware_database_age_seconds{ {{ $ns }} }) == 0
+  for: 2h
+  labels:
+    severity: warning
+  annotations:
+    summary: No malware signature database has been stored for two hours, so nothing is scanned.
+    description: The task malware-sync-db has never stored a version (R-MAL-010, R-MAL-026); no scan runs, new content stays pending, and where only checked artifacts can be downloaded it is refused. Check the Deployment malware-updater-freshclam, its row on the System page, its metric quader_malware_updater_database_age_seconds and its egress to database.clamav.net, or, without internet, deploy the files of cvdupdate to the repository malware.database.repository names (R-MAL-012). Fires too when no worker has run the job malware-scan for two hours.
 - alert: QuaderMalwareScannerUnavailable
   expr: max(quader_malware_controller_capacity{ {{ $ns }} }) == 0 and on() sum(quader_malware_backlog{ {{ $ns }} }) > 0
   for: 15m
@@ -479,5 +501,5 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
 
 {{/* The names of every alert the chart can render, for the check of disabledAlerts. */}}
 {{- define "quader.rules.names" -}}
-{{- toJson (list "QuaderReplicasNotReady" "QuaderDatabaseUnreachable" "QuaderObjectStoreUnreachable" "QuaderObjectStoreConnectionUnreachable" "QuaderObjectStoreUnreachableSingleReplica" "QuaderStorageReplicationBacklog" "QuaderStorageCopyDamaged" "QuaderStorageScrubBehind" "QuaderStorageConnectionDetached" "QuaderStorageUnknownKey" "QuaderDatabasePoolSaturated" "QuaderControlConnectionWaits" "QuaderJobsStuck" "QuaderLeaseLost" "QuaderMixedVersions" "QuaderSpoolNearlyFull" "QuaderVulnerabilityDataStale" "QuaderVulnerabilitySyncFailing" "QuaderVulnerabilityRecordsRejected" "QuaderVulnerabilityRecordsInvalid" "QuaderVulnerabilityMaliciousRecordRejected" "QuaderVulnerabilityClaimedNameMalicious" "QuaderVulnerabilityImageScansFailing" "QuaderVulnerabilityImageScannerUnavailable" "QuaderMalwareFound" "QuaderMalwareDatabaseStale" "QuaderMalwareScannerUnavailable" "QuaderMalwareChecksOverdue" "QuaderMalwareBacklog" "QuaderSignatureInvalid" "QuaderSignatureBacklog" "QuaderSignatureTrustRootStale" "QuaderSignatureGatePending" "QuaderSigningIdentityExpiring" "QuaderSigningIdentityExpired" "QuaderSigningIdentityNotLoaded" "QuaderSigningBacklog" "QuaderMirrorFailing" "QuaderMirrorStale" "QuaderBlobMissing" "QuaderBlobCorrupt" "QuaderGCStale" "QuaderBackupCheckFailed" "QuaderRevocationJournalBacklog" "QuaderRevocationJournalQuarantined" "QuaderValkeyUnavailable" "QuaderValkeyUnavailableSingleReplica" "QuaderValkeySentinelsDegraded" "QuaderValkeyFailoverFlapping" "QuaderValkeyPrimaryDisagreement" "QuaderBackupStale" "QuaderBackupFailed" "QuaderBackupRunningLong" "QuaderBackupGlobalHoldLong" "QuaderBackupSourceDamage" "QuaderBackupVerifyFindings") -}}
+{{- toJson (list "QuaderReplicasNotReady" "QuaderDatabaseUnreachable" "QuaderObjectStoreUnreachable" "QuaderObjectStoreConnectionUnreachable" "QuaderObjectStoreUnreachableSingleReplica" "QuaderStorageReplicationBacklog" "QuaderStorageCopyDamaged" "QuaderStorageScrubBehind" "QuaderStorageConnectionDetached" "QuaderStorageUnknownKey" "QuaderDatabasePoolSaturated" "QuaderControlConnectionWaits" "QuaderJobsStuck" "QuaderLeaseLost" "QuaderMixedVersions" "QuaderSpoolNearlyFull" "QuaderVulnerabilityDataStale" "QuaderVulnerabilitySyncFailing" "QuaderVulnerabilityRecordsRejected" "QuaderVulnerabilityRecordsInvalid" "QuaderVulnerabilityMaliciousRecordRejected" "QuaderVulnerabilityClaimedNameMalicious" "QuaderVulnerabilityImageScansFailing" "QuaderVulnerabilityImageScannerUnavailable" "QuaderVulnerabilityEvaluationFailing" "QuaderVulnerabilitySyncWorkerLost" "QuaderMalwareFound" "QuaderMalwareDatabaseStale" "QuaderMalwareDatabaseMissing" "QuaderMalwareScannerUnavailable" "QuaderMalwareChecksOverdue" "QuaderMalwareBacklog" "QuaderSignatureInvalid" "QuaderSignatureBacklog" "QuaderSignatureTrustRootStale" "QuaderSignatureGatePending" "QuaderSigningIdentityExpiring" "QuaderSigningIdentityExpired" "QuaderSigningIdentityNotLoaded" "QuaderSigningBacklog" "QuaderMirrorFailing" "QuaderMirrorStale" "QuaderBlobMissing" "QuaderBlobCorrupt" "QuaderGCStale" "QuaderBackupCheckFailed" "QuaderRevocationJournalBacklog" "QuaderRevocationJournalQuarantined" "QuaderValkeyUnavailable" "QuaderValkeyUnavailableSingleReplica" "QuaderValkeySentinelsDegraded" "QuaderValkeyFailoverFlapping" "QuaderValkeyPrimaryDisagreement" "QuaderBackupStale" "QuaderBackupFailed" "QuaderBackupRunningLong" "QuaderBackupGlobalHoldLong" "QuaderBackupSourceDamage" "QuaderBackupVerifyFindings") -}}
 {{- end -}}

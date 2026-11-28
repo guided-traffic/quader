@@ -51,3 +51,11 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 	}
 	return m, nil
 }
+
+// exportOutcomes exports the outcomes the chart's alerts read for a kind at 0 before the first attempt ends: increase() over a
+// series that appears with its first count reads no increase, so the first failure of a process would stay silent (R-VULN-024).
+func (m *metrics) exportOutcomes(kind string) {
+	for _, o := range []string{OutcomeSucceeded, OutcomeFailed, OutcomeReaped} {
+		m.completed.WithLabelValues(kind, o)
+	}
+}

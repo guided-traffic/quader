@@ -351,6 +351,8 @@ The chart's PrometheusRule holds the alerts below when `metrics.prometheusRule.e
 | `QuaderVulnerabilityRecordsInvalid` | warning | Over 1 % of records failed validation in a day | The worker log, message `an advisory record was rejected` |
 | `QuaderVulnerabilityMaliciousRecordRejected` | critical | A malicious-package record was rejected, so that package is not flagged | The worker log; the entry, by size or by validation |
 | `QuaderVulnerabilityClaimedNameMalicious` | critical | A malicious advisory names a package name you treat as internal | `GET /api/v1/vulnerabilities/claimed-name-matches`; treat it as a dependency-confusion attempt |
+| `QuaderVulnerabilityEvaluationFailing` | warning | An evaluation failed or lost its worker and none succeeded in six hours | The job's error on System status; the worker log |
+| `QuaderVulnerabilitySyncWorkerLost` | warning | A sync run's worker died and no run of that kind succeeded in six hours | The worker pods' restarts and last state (`OOMKilled`); their memory against the full import |
 | `QuaderVulnerabilityImageScansFailing` | warning | Images are being scanned and none has finished | The result codes of `quader_vuln_image_scans_total`; the image's `scan_failed` |
 | `QuaderVulnerabilityImageScannerUnavailable` | warning | For half an hour scans were put off because the scanner or its pull could not work, and none finished | [The image scanner](#an-image-scanner-that-does-not-answer) |
 | `QuaderMirrorFailing` | warning | A mirror failed three pass attempts in a row | [Mirror](#a-mirror-that-is-stuck) |

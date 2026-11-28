@@ -129,8 +129,6 @@ of it ([formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-010, Q-CLAMAV-8 t
 
 ## What this does not cover
 
-- [H-1140](../spec/malware-scanning.md#h-1140--no-alert-fires-while-no-signature-database-was-ever-stored): no alert fires while no
-  signature database was ever stored.
 - [H-1106](malware-scanning.md#h-1106--the-updater-reaches-clamavs-network-outside-the-egress-rules): the updater reaches ClamAV's network
   outside the egress rules.
 - [H-516](egress.md#h-516--the-chart-restricts-no-egress-of-its-pods): the chart restricts no egress of its pods, the updater included.

@@ -490,7 +490,7 @@ Q-VULN-52 to Q-VULN-54, H-490. The description of the screens, their files and s
 R-VULN-024 (the gauges, the alerts, the facts), R-VULN-026 (the restore), R-VULN-027 (nothing built: the page is documentation, the
 state is the other packages'), R-VULN-028 (the performance run) and the chart's part of R-VULN-025. Decisions:
 [Q-VULN-55 to Q-VULN-58](../spec/vulnerability-scanning.md#q-vuln-55--the-alerts-are-scoped-to-the-releases-namespace-and-the-stale-threshold-is-vulnerabilitiesstale_after);
-gaps: H-491 to H-493 on [the security page](../security/vulnerability-scanning.md).
+gaps: H-491 and H-492 on [the security page](../security/vulnerability-scanning.md).
 
 
 **Files**

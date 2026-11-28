@@ -175,6 +175,7 @@ func (w *Worker) Start(ctx context.Context) error {
 		// Every registered kind is claimable: which rows a process takes is decided by the queues it claims, so a row
 		// an older release enqueued into the old queue of a kind that moved still runs (R-ARCH-016, Q-ARCH-296).
 		w.kinds = append(w.kinds, k)
+		w.m.exportOutcomes(k)
 	}
 	w.resolveQueues()
 	sort.Strings(w.queues)
