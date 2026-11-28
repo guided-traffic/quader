@@ -491,6 +491,9 @@ type Query struct {
 	Params url.Values
 	// TTL is how long the answer is kept; 0 keeps nothing. The engine cuts it to one hour.
 	TTL time.Duration
+	// Package is the package the query is about, where the format's Classify of Path names none (OCI: the image name of a tags
+	// window or of the referrers), so that a fill permission scoped by package decides it (R-OCI-022).
+	Package string
 }
 
 // QueryResult is the upstream's answer to a [Query].

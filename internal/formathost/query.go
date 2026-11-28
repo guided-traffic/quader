@@ -49,7 +49,7 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 		},
 		TTL: q.TTL, MaxBytes: f.Descriptor().MaxDocumentBytes, Mode: modeOf(rq),
 		Auth:     handshakeOf(formats.RemoteCapabilities(f.Descriptor().ID), rq.Repo, settings, nil),
-		Populate: &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, f.Classify(q.Path), q.Path)},
+		Populate: &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, queryInfo(f, q), q.Path)},
 		Caller: proxy.CallerFacts{
 			Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		},
@@ -63,6 +63,16 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 	return &formats.QueryResult{
 		ContentType: res.ContentType, Body: res.Body, FetchedAt: res.FetchedAt, Cached: res.Cached, Collapsed: res.Collapsed,
 	}, nil
+}
+
+// queryInfo classifies the path of a query for its populate check: the package is the format's Classify's or, where that names
+// none, the one the query carries, so that a fill permission scoped by package decides a pass-through query (R-OCI-022).
+func queryInfo(f formats.Format, q formats.Query) formats.PathInfo {
+	info := f.Classify(q.Path)
+	if info.Package == "" {
+		info.Package = q.Package
+	}
+	return info
 }
 
 // discovery resolves the discovery document of the repository for a query, the way the engine's

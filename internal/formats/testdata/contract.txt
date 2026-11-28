@@ -375,6 +375,7 @@ formats.Probe: field Version string
 formats.ProbeRoute: field Method string
 formats.ProbeRoute: field Route string
 formats.ProbeRoute: field What string
+formats.Query: field Package string
 formats.Query: field Params url.Values
 formats.Query: field Path Path
 formats.Query: field TTL time.Duration

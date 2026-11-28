@@ -53,8 +53,9 @@ and the claims of a remote (R3-2): a name of a remote whose row predates a patte
 
 A repository that is offline, the installation in offline mode, an open circuit and a caller who may not fill the repository (`cacheFillAction`) are answered
 from the cache: a tags list ends at the stored window, without a `Link`, and referrers answer 404 so that a client falls back to the tag schema through the same
-remote. They are not answered with an empty index, which would say that nothing refers to the digest (Q-OCI-128). A pass-through query is decided for populate
-with no package (the engine builds the check with the path of the query), so a populate grant scoped by package is never met by it and fails closed (H-669).
+remote. They are not answered with an empty index, which would say that nothing refers to the digest (Q-OCI-128). The populate check of these pass-through queries
+decides the image name the query carries (`Query.Package`) and the query's path as written: a grant scoped by package admits them, and one scoped by path
+does when its pattern covers `<name>/**`.
 
 ## A tag the upstream does not allow Quader
 
@@ -112,13 +113,6 @@ hostile upstream the client pinning by digest. Live today for every remote.
 A referrers answer is passed through after the caller's readability filter. The `artifactType`, the `annotations` and the sizes of its descriptors are what the
 upstream says; Quader does not fetch the manifests to compare them. A client that reads them (a signature verifier selecting by `artifactType`) trusts the
 upstream for the listing and verifies the manifest it then pulls by digest. Live today for every remote; the answer is kept for the metadata period.
-
-### H-669 · A populate grant scoped by package never admits a pass-through query
-
-The tags list window beyond the stored document and the referrers are pass-through queries. Their populate check is built from the path of the query, which names
-no package to the engine (`formathost/query.go`), so a caller whose `cacheFillAction` permission is scoped by package or by path is treated as one who may not
-fill: the stored window answers, and referrers answer 404. It fails closed. Live today for a repository whose fill permission is not the repository-wide one;
-real for such a caller, who sees no referrers and the stored part of a long tags list only.
 
 ### H-710 · A first pass draws on an allowance that other clients of the same address or account share
 

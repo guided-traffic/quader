@@ -503,7 +503,7 @@ func (s *tagSource) pass(ctx context.Context) (page []string, ok bool, err error
 		params.Set("last", s.cursor)
 	}
 	res, err := s.rq.Host.Remote().Query(ctx, s.rq, formats.Query{
-		Path: formats.Path{Path: s.name + "/" + wordTags + "/" + wordList}, Params: params, TTL: metadataTTL(s.rq),
+		Path: formats.Path{Path: s.name + "/" + wordTags + "/" + wordList}, Params: params, TTL: metadataTTL(s.rq), Package: s.name,
 	})
 	switch {
 	case err == nil:
@@ -635,7 +635,7 @@ func (f *Format) remoteReferrerList(ctx context.Context, rq *formats.Request, cl
 		params.Set("artifactType", artifactType)
 	}
 	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{
-		Path: formats.Path{Path: name + "/" + wordReferrers + "/" + dgst}, Params: params, TTL: metadataTTL(rq),
+		Path: formats.Path{Path: name + "/" + wordReferrers + "/" + dgst}, Params: params, TTL: metadataTTL(rq), Package: name,
 	})
 	if err != nil {
 		// Not asked (offline, the circuit open, a caller who may not fill) is answered like an upstream without the API: 404, so that

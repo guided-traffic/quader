@@ -2596,7 +2596,8 @@ format's settings and, once the engine resolved the discovery document of a `Dis
 
 The request types of the pass-through and of the fan-out over the members of a virtual repository are in `RemoteFetcher` and
 `Resolver`, which the blocks leave to the code and name here (Q-ARCH-270, Q-ARCH-271, Q-ARCH-272). `RemoteFetcher.Query` takes a
-`Query` (the repository path of a `Volatile` request, its already normalised parameters and the period its answer is kept) and
+`Query` (the repository path of a `Volatile` request, its already normalised parameters, the period its answer is kept and the package it
+is about where `Classify` of the path names none, which the populate check decides, [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-and-the-package-of-a-pass-through-query)) and
 returns a `QueryResult` (the upstream's answer as received, shared with the cache); `RemoteFetcher.Gate` runs
 `RemoteAdapter.BeforeArtifact` without fetching, for the cached tier of a remote member of a virtual repository.
 `RemoteFetcher.Probed` takes a `Probe` (the package name, the version, the files of the content the answer names and, for a probe

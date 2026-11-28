@@ -3412,18 +3412,23 @@ cadences); the tab kept with a link from Settings (the owner's place shows a lin
 
 **Context.** A Debian by-hash file is named by its digest, which binds whatever the checksum policy says (R-DEB-021); the engine made a
 format's announced digests binding only for a whole format (`Descriptor.VerifyAnnouncedDigests`), so under `ignore` and `pass-through` a
-wrong by-hash file was stored.
+wrong by-hash file was stored. The populate check of a pass-through query was built from the query's path, which names no package for
+OCI's tags window and referrers, so a fill permission scoped by package never admitted them.
 
 **Decision.**
 
 - The contract gains the optional interface `DigestAddressed` on a remote adapter (`AddressedByDigest(Path) bool`, `RemoteCaps.Digests`);
   the host sets `proxy.Request.AlwaysVerify` for such a path on the remote's own route and for a remote member of a virtual repository.
-- `ContractVersion` stays 3 (R-ARCH-025: an addition); `internal/formats/testdata/contract.txt` changes in the same change.
+- `formats.Query` gains `Package`: the host's populate check takes it where the format's `Classify` of the query path names no package.
+  `Classify` stays unchanged, since many core paths call it.
+- `ContractVersion` stays 3 (R-ARCH-025: additions); `internal/formats/testdata/contract.txt` changes in the same change.
 
-**Consequences.** A wrong by-hash file answers 502 and is not stored under every policy. No other format changes.
+**Consequences.** A wrong by-hash file answers 502 and is not stored under every policy. A fill permission scoped by package admits OCI's
+tags window and referrers. A format that sets neither changes nothing.
 
 **Alternatives considered.** `VerifyAnnouncedDigests` for the whole Debian format (a pool file without a listed digest would then follow
-`require`'s refusal under every policy, against R-DEB-022).
+`require`'s refusal under every policy, against R-DEB-022). A `Classify` that names a package for the query paths (it is read by the
+authorization of every route, so the change would reach far beyond the populate check).
 
 **Revisit condition:** a format whose digest-named paths need more than a yes or no per path.
 
