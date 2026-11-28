@@ -99,7 +99,8 @@ func (a remoteAdapter) MirrorNames(ctx context.Context, u discover.Upstream, rq 
 	if err != nil {
 		return discover.Page{}, err
 	}
-	page := discover.Page{Done: len(raw) < limit, Note: note}
+	// A note of the index step marks the pass as one whose discovery did not see everything, so the status shows it (Q-DEB-94).
+	page := discover.Page{Done: len(raw) < limit, Note: note, Truncated: note != ""}
 	for _, n := range raw {
 		if ValidPackage(n) && rq.Scope.Admits != nil && rq.Scope.Admits(n) {
 			page.Names = append(page.Names, n)
@@ -124,7 +125,7 @@ func mirrorExactNames(rq discover.PageRequest, skip, limit int, note string) dis
 	sort.Strings(all)
 	from := min(skip, len(all))
 	to := min(from+limit, len(all))
-	page := discover.Page{Names: all[from:to], Done: to == len(all), Note: note}
+	page := discover.Page{Names: all[from:to], Done: to == len(all), Note: note, Truncated: note != ""}
 	if !page.Done {
 		page.Cursor, _ = json.Marshal(map[string]int{"skip": to})
 	}

@@ -1817,7 +1817,8 @@ suites, components and architectures the operator names (Q-DEB-17).
   variant the release lists is kept, not only the one the parse reads (Q-DEB-95). A suite the upstream does
   not have is noted (`suite_unavailable: <suite>`) and skipped; a component or architecture its release does not list is noted and
   skipped. The notes are `suite_unavailable: <suite>`, `release_unverified: <suite>`, `release_expired: <suite>` and
-  `index_unlisted: <path>`, carried in the note of the first page (Q-DEB-94).
+  `index_unlisted: <path>`, carried in the note of the first page, which then marks the discovery as incomplete so the status shows
+  them (Q-DEB-94).
 - **Names.** The distinct package names of the pass's parsed indexes that the scope admits (patterns, claims, the name rule of
   R-DEB-002), in name order, in pages of the engine's limit, with the cursor `{"last": "<name>"}` within the pass (at most 4 KiB);
   there is no cursor between passes.
@@ -3825,7 +3826,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `suite_unavailable: <suite>`, `release_unverified: <suite>`, `release_expired: <suite>` and `index_unlisted: <path>` are joined in `Page.Note` (chosen) | The only channel the contract has for words | Shown with the status when the discovery is truncated | The engine shows a note only with `Truncated` ([H-745](../../security/deb-mirror.md#h-745--the-notes-of-a-pass-are-shown-only-when-its-discovery-is-truncated)) |
+| (a) `suite_unavailable: <suite>`, `release_unverified: <suite>`, `release_expired: <suite>` and `index_unlisted: <path>` are joined in `Page.Note` (chosen) | The only channel the contract has for words | Shown with the status: a page with a note sets `Truncated`, so the pass reads as one whose discovery did not see everything | A pass with a missing suite reads as incomplete |
 | (b) An error | Seen | Loud | A suite the upstream does not have is no failure of the pass (R-DEB-024) |
 | (c) A table of notes | Complete | Queryable | A new table for a word per suite |
 

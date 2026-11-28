@@ -23,6 +23,9 @@ checks of a pull-through remote are conditions here.
 | An index file is kept | the release lists it; the file's hash is the listed one (the fill checks it) | `index_unlisted`, or the fill stores nothing |
 | A package file is kept | the digest and size of the newest parsed index row of the file; the gate of R-DEB-022 verifies the download against it | the item fails and is counted by the pass |
 
+A note (`suite_unavailable`, `release_unverified`, `release_expired`, `index_unlisted`) marks the pass's discovery as incomplete, so the
+mirror status reads "Discovery saw everything: No" with the notes beside it (Q-DEB-94).
+
 Who may change what a mirror covers: a holder of `repositories:write-config`. A project Owner keeps `deb.mirror`, the patterns, the
 upstream URL and the mode as stored and may pause the pass (422 `mirror_restricted`, Q-REPO-142, Q-REPO-193, Q-REPO-295). Removing a key
 from a mirror's `deb.upstreamKeys` leaves it unverified: the validation refuses an update that would leave a mirror without keys, and the
@@ -52,13 +55,6 @@ The index step judges each release when the pass begins (Q-DEB-93). The names an
 suites whose release has `verified_by`, without reading the release again, so a release whose `Valid-Until` passes in the middle of a long
 pass keeps being planned until the pass ends. The next pass notes it `release_expired`. A client that reads the mirror refuses the expired
 release itself. Live for every mirror; real for passes longer than the remaining validity of a release.
-
-### H-745 · The notes of a pass are shown only when its discovery is truncated
-
-The notes of the index step (`suite_unavailable`, `release_unverified`, `release_expired`, `index_unlisted`) travel in the note of the
-first page (Q-DEB-94), which the engine keeps and shows with the status only when the page says the discovery was truncated. A suite that
-plans nothing is therefore visible as a pass with fewer names, not as a message. Live for every mirror; real for an operator who
-misspells a suite or whose upstream drops one.
 
 ### H-746 · The index step parses every index of the scope before the first name of a pass
 

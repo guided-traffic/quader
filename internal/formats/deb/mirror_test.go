@@ -94,6 +94,28 @@ func TestTheListerOffersListingAndNamesAndReadsTheScopeFromTheSettings(t *testin
 	}
 }
 
+// R-DEB-024: a page that carries a note of the index step says that the pass did not see everything, for both methods, so the
+// engine keeps the note and the status shows it (Q-DEB-94); a later page without a note says nothing of the kind.
+func TestR_DEB_024_ANoteOfTheIndexStepMarksTheDiscoveryAsIncomplete(t *testing.T) {
+	l := mirrorAdapter(t, &fakeMirror{names: []string{"a1", "a2", "a3"}})
+	up := fakeUpstream{`{}`}
+	rq := discover.PageRequest{Method: discover.MethodListing, Limit: 2, Scope: discover.Scope{Admits: admitAll}}
+	first, err := l.MirrorNames(context.Background(), up, rq)
+	if err != nil || !first.Truncated || first.Note == "" {
+		t.Fatalf("first = %+v, %v", first, err)
+	}
+	rq.Cursor = first.Cursor
+	if second, err := l.MirrorNames(context.Background(), up, rq); err != nil || second.Truncated || second.Note != "" {
+		t.Fatalf("second = %+v, %v", second, err)
+	}
+	names, err := l.MirrorNames(context.Background(), up, discover.PageRequest{
+		Method: discover.MethodNames, Limit: 10, Scope: discover.Scope{Include: []string{"alpha"}, Admits: admitAll},
+	})
+	if err != nil || !names.Truncated || names.Note == "" {
+		t.Fatalf("names = %+v, %v", names, err)
+	}
+}
+
 func TestTheIndexStepRunsOnTheFirstPageOnly(t *testing.T) {
 	st := &fakeMirror{names: []string{"a1", "a2", "a3"}}
 	l := mirrorAdapter(t, st)
