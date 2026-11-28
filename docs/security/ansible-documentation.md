@@ -69,10 +69,6 @@ The route walks the members by tier and position and serves the first that has d
 
 `resolveDocs` takes the members of a virtual repository in the order of their tiers and the repositories of the caller's read scope; it does not apply the claims and pin rules (R-REPO-023) that keep a name away from a member. Live today for a virtual repository with a claim for a name that a remote member also serves: the Documentation tab may show that member's documentation of the number while an install through the virtual repository takes the claiming member's archive. The protocol route is not affected (it asks the resolver's plan).
 
-### H-903 · The operations' metrics and the job's failures are not counted
-
-`quader_ansible_docs_read_total` counts the route and `quader_ansible_docs_fill_total` the fills of the request path; the three management operations and the fill outcomes of the job `ansible-docs-fill` are not counted there (R-ANS-045 names them). Live for every installation. A failing job is seen all the same: `quader_jobs_completed_total{kind="ansible-docs-fill",outcome}` counts its attempts.
-
 - [H-890](../spec/formats/ansible.md#h-890--the-size-of-the-documentation-of-a-full-mirror-and-of-many-local-versions-is-not-measured): the size of a full mirror's documentation is not measured.
 - [H-891](../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry): fragments of `ansible.builtin` and of other collections are not merged.
 - [H-892](../spec/formats/ansible.md#h-892--the-generator-reads-literals-not-python): the generator reads literals, not Python.

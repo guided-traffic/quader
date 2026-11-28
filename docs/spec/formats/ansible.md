@@ -1706,11 +1706,14 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Metric families (R-ANS-030's rules, no label with a repository or collection name): `quader_ansible_docs_generated_total{outcome}` (`completed`, `truncated`, `refused`),
-`quader_ansible_docs_fill_total{outcome}` (`available`, `none`, `upstream_error`, `too_large`, `invalid_document`) and `quader_ansible_docs_read_total{operation,outcome}` for the
-three operations and the route (`ok`, `not_found`, `denied`). No audit event: generation and fill are derived data, and a read is not audited unless R-AUTHZ-034 decides
+`quader_ansible_docs_fill_total{outcome}` (`available`, `none`, `upstream_error`, `too_large`, `invalid_document`; the request path's and the job
+`ansible-docs-fill`'s) and `quader_ansible_docs_read_total{operation,outcome}` for the route and the three operations (`operation`: `docs_blob`,
+`docs_tree`, `docs_entry`, `docs_file`; `outcome`: `ok`, `not_found`, `denied`). The families are registered once per process
+(`DocsMetricsOf`), whatever roles it runs. No audit event: generation and fill are derived data, and a read is not audited unless R-AUTHZ-034 decides
 that a wiki read is. The import task of a publish carries the warnings (R-ANS-034).
 
-Acceptance criteria: each series moves in the integration test of its path and no label value is a name of the user's data.
+Acceptance criteria: each series moves in the integration test of its path and no label value is a name of the user's data;
+`TestR_ANS_045_TheDocumentationFamiliesAreRegisteredOncePerRegistry` (unit): one registration for every user, the outcomes.
 
 ### R-ANS-046 · End-to-end rows per class
 Priority: **P1** · Covers: quader-only

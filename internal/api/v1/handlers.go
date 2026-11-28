@@ -295,6 +295,8 @@ type Options struct {
 	DebKeys DebKeyStore
 	// Ansible is the data port's management group behind the Ansible Galaxy operations (ansible_stub.go); nil answers them with 503.
 	Ansible AnsibleStore
+	// AnsibleDocsReads counts the three documentation operations in quader_ansible_docs_read_total (R-ANS-045); nil counts nothing.
+	AnsibleDocsReads DocsReadCounter
 	// DebContents is the Debian data port's reads of what the reader of a package file's data archive kept (deb_contents.go,
 	// R-DEB-039); nil answers the operation with 503.
 	DebContents DebContentsStore

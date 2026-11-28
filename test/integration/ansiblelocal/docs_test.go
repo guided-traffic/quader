@@ -154,12 +154,18 @@ func TestR_ANS_036_ThePublishedDocumentationIsServedByTheOperationsAndTheRoute(t
 		t.Errorf("an unknown version: %d", unknown.Status)
 	}
 
-	// R-ANS-045: the generation of the publish and the reads of the route are counted by outcome, and no series names the collection.
+	// R-ANS-045: the generation of the publish, the reads of the route and of the three operations are counted by outcome, and no series
+	// names the collection.
 	m := e.r.Metrics(t)
 	for _, series := range []string{
 		`quader_ansible_docs_generated_total{outcome="completed"}`,
 		`quader_ansible_docs_read_total{operation="docs_blob",outcome="ok"}`,
 		`quader_ansible_docs_read_total{operation="docs_blob",outcome="not_found"}`,
+		`quader_ansible_docs_read_total{operation="docs_tree",outcome="ok"}`,
+		`quader_ansible_docs_read_total{operation="docs_entry",outcome="ok"}`,
+		`quader_ansible_docs_read_total{operation="docs_entry",outcome="not_found"}`,
+		`quader_ansible_docs_read_total{operation="docs_file",outcome="ok"}`,
+		`quader_ansible_docs_read_total{operation="docs_file",outcome="not_found"}`,
 	} {
 		if !strings.Contains(m, series) {
 			t.Errorf("the metrics lack %s", series)

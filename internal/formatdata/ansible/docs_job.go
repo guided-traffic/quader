@@ -24,8 +24,13 @@ type Background interface {
 // repository through the engine as a background request. The engine runs PrepareFill and OnFill of the format, so the route and the job
 // share one code path and the rows are written by the fill. A version that is gone, a repository that is not a remote Ansible Galaxy
 // repository and one that does not fetch documentation end the job at once. The same job fetches the README of a role (R-ANS-056): its
-// name is the role's package "role/<id>" and it names no version.
-func DocsFillHandler(st *Store, bg Background) jobs.Handler {
+// name is the role's package "role/<id>" and it names no version. fill counts the outcome of a version's fill that the job decides itself
+// (none, or the reason it is unavailable) in quader_ansible_docs_fill_total; an available document is counted by the format's fill. A nil
+// fill counts nothing.
+func DocsFillHandler(st *Store, bg Background, fill func(outcome string)) jobs.Handler {
+	if fill == nil {
+		fill = func(string) {}
+	}
 	return func(ctx context.Context, run *jobs.Run) error {
 		var a DocsFillArgs
 		if err := json.Unmarshal(run.Args, &a); err != nil {
@@ -57,6 +62,7 @@ func DocsFillHandler(st *Store, bg Background) jobs.Handler {
 		switch {
 		case err != nil:
 			reason := galaxydoc.FetchFailure(err)
+			fill(reason)
 			if serr := st.SetDocFetch(ctx, nil, a.RepoID, a.Name, a.Version, rows.DocFetchUnavailable, reason); serr != nil {
 				return serr
 			}
@@ -65,6 +71,7 @@ func DocsFillHandler(st *Store, bg Background) jobs.Handler {
 			}
 			return err
 		case !found:
+			fill(rows.DocFetchNone)
 			return st.SetDocFetch(ctx, nil, a.RepoID, a.Name, a.Version, rows.DocFetchNone, "")
 		}
 		return nil

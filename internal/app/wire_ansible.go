@@ -99,8 +99,17 @@ func (a *App) startAnsibleReindex(in infra, ports map[formats.ID]any) error {
 		return fmt.Errorf("formats: the Ansible Galaxy data port is not the PostgreSQL store")
 	}
 	a.ansibleReindex.set(ansibledata.ReindexHandler(st, ansibleArchives{blobs: ansibleBlobs(in.blobs)}))
-	a.ansibleDocsFill.set(ansibledata.DocsFillHandler(st, ansibleBackground{a}))
+	a.ansibleDocsFill.set(ansibledata.DocsFillHandler(st, ansibleBackground{a}, a.ansibleDocsMetrics().Fill))
 	return nil
+}
+
+// ansibleDocsMetrics are the documentation's metric families of this process (R-ANS-045), registered once on its registry for the format,
+// the management operations and the job; nil without telemetry, which counts nothing.
+func (a *App) ansibleDocsMetrics() *ansibleformat.DocsMetrics {
+	if a.tele == nil {
+		return nil
+	}
+	return ansibleformat.DocsMetricsOf(a.tele.metrics)
 }
 
 // ansibleBackground gives the job ansible-docs-fill the upstream of a remote repository for one run (Host.BackgroundUpstream, Q-REPO-272),

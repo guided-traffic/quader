@@ -34,7 +34,7 @@ The backend and the screens are built; the end-to-end rows and the browser journ
 | The setting `ansible.fetchDocumentation` | [settings.schema.json](../../internal/formats/ansible/settings.schema.json), `AnsibleSettings` in [api/openapi.yaml](../../api/openapi.yaml) | built |
 | The three operations, `metadata.docs`, the filters of `listAnsibleImportTasks` | [api/v1/ansible_docs.go](../../internal/api/v1/ansible_docs.go), [ansible_tasks.go](../../internal/api/v1/ansible_tasks.go) | built |
 | The wiki seam | [wikigate.go](../../internal/formats/ansible/wikigate.go) (`Host.WikiReadable`) and `Scope.MayReadWiki` in [ansible_docs.go](../../internal/api/v1/ansible_docs.go) | built: the wiki check of R-AUTHZ-034, since task T-18 |
-| Metrics | [docs_metrics.go](../../internal/formats/ansible/docs_metrics.go) | the route and the fills of the request path; see H-903 |
+| Metrics | [docs_metrics.go](../../internal/formats/ansible/docs_metrics.go) | the families of R-ANS-045, registered once per registry (`DocsMetricsOf`) for the route, the three management operations (`AnsibleDocsReads` of v1) and the job `ansible-docs-fill` |
 | The counting stub | [test/ansiblestub](../../test/ansiblestub) (`docs-blob/`, the modes `docs`, `docs_foreign_href`) | built |
 | The Documentation, Contents and Import log tabs, the Dependencies links | [web-ui.md](web-ui.md#the-ansible-documentation-screens) | built against the generated types and the fakes; not yet seen in a browser, the browser journey of the set `ansible` is not written yet |
 

@@ -49,6 +49,25 @@ type docsRead struct {
 	state rows.DocState
 }
 
+// DocsReadCounter counts a documentation operation by the outcome of its error (R-ANS-045).
+type DocsReadCounter interface {
+	Read(operation string, err error)
+}
+
+// The operation label of each documentation operation in quader_ansible_docs_read_total.
+const (
+	docsReadTree  = "docs_tree"
+	docsReadEntry = "docs_entry"
+	docsReadFile  = "docs_file"
+)
+
+// countDocsRead counts one documentation operation.
+func (s *Server) countDocsRead(operation string, err error) {
+	if s.o.AnsibleDocsReads != nil {
+		s.o.AnsibleDocsReads.Read(operation, err)
+	}
+}
+
 func docsNotFound() error {
 	return errs.E(errs.NotFound, errs.CodeNotFound, "The version does not exist.")
 }
@@ -180,6 +199,7 @@ func repoName(r repository.Repository) string { return r.Name.Project + "/" + r.
 // GetPackageVersionDocs implements GET /api/v1/packages/{packageId}/versions/{version}/docs (R-ANS-036).
 func (s *Server) GetPackageVersionDocs(w http.ResponseWriter, r *http.Request, id gen.PackageId, version gen.PackageVersionPath, params gen.GetPackageVersionDocsParams) {
 	d, err := s.resolveDocs(r, id, version, params.Repository)
+	defer func() { s.countDocsRead(docsReadTree, err) }()
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -365,6 +385,7 @@ func grammar(s string, dots bool) bool {
 // GetPackageVersionDocEntry implements GET /api/v1/packages/{packageId}/versions/{version}/docs/entries/{type}/{name} (R-ANS-036).
 func (s *Server) GetPackageVersionDocEntry(w http.ResponseWriter, r *http.Request, id gen.PackageId, version gen.PackageVersionPath, typ, name string, params gen.GetPackageVersionDocEntryParams) {
 	d, err := s.resolveDocs(r, id, version, params.Repository)
+	defer func() { s.countDocsRead(docsReadEntry, err) }()
 	if err == nil && (!typeOK(typ) || !nameOK(name) || d.state.State != rows.DocAvailable) {
 		err = docsNotFound()
 	}
@@ -842,6 +863,7 @@ func deprecatedOf(m markupHTML, v any) *gen.PackageDocDeprecated {
 // its strong tag follow the README operation (R-API-029).
 func (s *Server) GetPackageVersionDocFile(w http.ResponseWriter, r *http.Request, id gen.PackageId, version gen.PackageVersionPath, file string, params gen.GetPackageVersionDocFileParams) {
 	d, err := s.resolveDocs(r, id, version, params.Repository)
+	defer func() { s.countDocsRead(docsReadFile, err) }()
 	if err == nil && d.state.State != rows.DocAvailable && file != rows.ChangelogFile {
 		err = docsNotFound()
 	}
