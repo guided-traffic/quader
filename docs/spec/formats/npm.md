@@ -2055,7 +2055,8 @@ names, each with a list of versions:
 - Mode `forward` (remote repositories, the default, Q-NPM-3): Quader decompresses the body
   (`npm.audit.maxBodySize` as sent, ten times that decompressed, at most 100,000 names, 413
   `npm_too_large` beyond; a content coding other than gzip is 415, a body that is no such object
-  400, Q-NPM-64) and forwards to the provider (default: the remote's upstream URL), with the
+  400, Q-NPM-64; a replica answers at most four audits at a time, an audit that finds no slot within 2 s is 503 `server_busy`
+  with `Retry-After`) and forwards to the provider (default: the remote's upstream URL), with the
   remote's upstream credentials and `npm.audit.timeout`, through the egress rules of R-REPO-038,
   **only the names that the forwarding remote already holds a stored upstream document for** (an
   `npm_remote_packages` row, R-NPM-024, also one whose package document the core marked gone, since
@@ -4746,7 +4747,7 @@ replica's memory; an installation that needs more raises it per remote. The deve
 
 **Applied in the spec:** R-NPM-038 (the bounds and the configuration block; the default was 10 MiB, proposed). Code:
 `internal/formats/npm/{settings.go,settings.schema.json,handlers_audit.go}`; the residual cost is
-[H-301](../../security/data-and-secret-flow.md#h-301--an-audit-body-is-held-in-memory).
+[H-301](../../security/data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory).
 
 ### Q-NPM-65 · npm 6's audit endpoints and pnpm 10
 

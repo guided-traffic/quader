@@ -120,14 +120,43 @@ func (f *Format) forwarder(ctx context.Context, rq *formats.Request) (*auditForw
 // data in mode local, else through the forwarding remote. Every answer is counted by mode and outcome.
 func (f *Format) handleAudit(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	mode := auditModeOf(rq.Host, rq.Repo.Class, settingsOf(rq.Repo.Config).Audit)
-	var err error
-	if mode == auditLocal {
-		err = f.handleAuditLocal(ctx, rq, w)
-	} else {
-		err = f.handleAuditForward(ctx, rq, w)
+	release, err := f.replicaOf(rq.Host).auditSlot(ctx, auditBusyWait)
+	if err == nil {
+		if mode == auditLocal {
+			err = f.handleAuditLocal(ctx, rq, w)
+		} else {
+			err = f.handleAuditForward(ctx, rq, w)
+		}
+		release()
 	}
 	rq.Host.Vulnerabilities().CountAudit(ID, mode, auditOutcome(err))
 	return err
+}
+
+// The audit slots of a replica (R-NPM-038): an audit reads its body and its decompressed form into memory, up to eleven times
+// npm.audit.maxBodySize (11 MiB with the default 1 MiB, 110 MiB at the 10 MiB ceiling), and the memory guard counts it as one
+// download slot, so the slots are what bounds the memory of audits on a replica.
+const (
+	// auditSlots is the number of audits a replica answers at a time: at the ceiling of maxBodySize they hold at most 440 MiB.
+	auditSlots = 4
+	// auditBusyWait is how long an audit waits for a slot before it is answered 503 server_busy with Retry-After.
+	auditBusyWait = 2 * time.Second
+)
+
+// auditSlot takes one of the replica's audit slots within wait; release gives it back. No slot within wait is 503 server_busy.
+func (r *replica) auditSlot(ctx context.Context, wait time.Duration) (release func(), err error) {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case r.audits <- struct{}{}:
+		return func() { <-r.audits }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-timer.C:
+		return nil, errs.E(errs.Unavailable, errs.CodeServerBusy,
+			"The replica is answering as many audits as it holds in memory at a time; retry after the Retry-After period.",
+			errs.WithRetryAfter(time.Second))
+	}
 }
 
 // auditOutcome is the outcome label of quader_vuln_audit_requests_total.

@@ -519,3 +519,27 @@ func TestR_NPM_038_SettingsSchemaAndDefaults(t *testing.T) {
 		}
 	}
 }
+
+// TestR_NPM_038_AReplicaAnswersAtMostItsAuditSlotsAtATime: the audits past the replica's slots wait for one and, when none frees
+// within the wait, are answered 503 server_busy with Retry-After; a freed slot serves the next audit.
+func TestR_NPM_038_AReplicaAnswersAtMostItsAuditSlotsAtATime(t *testing.T) {
+	r := defaultReplica()
+	var releases []func()
+	for range auditSlots {
+		release, err := r.auditSlot(t.Context(), time.Millisecond)
+		if err != nil {
+			t.Fatal(err)
+		}
+		releases = append(releases, release)
+	}
+	_, err := r.auditSlot(t.Context(), 10*time.Millisecond)
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy || e.Status() != http.StatusServiceUnavailable || e.RetryAfter <= 0 {
+		t.Fatalf("the audit past the slots: %v", err)
+	}
+	releases[0]()
+	release, err := r.auditSlot(t.Context(), 10*time.Millisecond)
+	if err != nil {
+		t.Fatalf("a freed slot: %v", err)
+	}
+	release()
+}

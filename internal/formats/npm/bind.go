@@ -26,6 +26,9 @@ type replica struct {
 	// shutdown is server.shutdown_timeout, which bounds an audit forward (R-NPM-038).
 	shutdown time.Duration
 	met      *metrics
+	// audits are the replica's slots of audit requests (auditSlots): an audit holds its body and its decompressed form in memory,
+	// up to eleven times npm.audit.maxBodySize, so a replica answers at most auditSlots of them at a time.
+	audits chan struct{}
 }
 
 // A storage hook meets the format without a request and so without a Host: the fill
@@ -37,7 +40,7 @@ type replica struct {
 // registers the metric families on m and must be called once per Host, before the
 // replica serves.
 func (f *Format) Bind(h formats.Host, cfg *config.Config, m *observability.Metrics) {
-	r := &replica{cfg: cfg.NPM, shutdown: cfg.Server.ShutdownTimeout}
+	r := &replica{cfg: cfg.NPM, shutdown: cfg.Server.ShutdownTimeout, audits: make(chan struct{}, auditSlots)}
 	if m != nil {
 		r.met = newMetrics(m)
 	}
@@ -78,7 +81,7 @@ func (f *Format) replicaOfPort(port any) *replica {
 // defaultReplica is the replica of a Host nobody bound: the defaults of the npm
 // section of the configuration.
 func defaultReplica() *replica {
-	return &replica{cfg: config.NPM{
+	return &replica{audits: make(chan struct{}, auditSlots), cfg: config.NPM{
 		Publish: config.NPMPublish{
 			MaxTarballSize: 256 * config.MiB, MaxUnpackedSize: 2 * config.GiB, MaxTarEntries: 100000,
 			ManifestConsistency: "reject", RetryWindow: 10 * time.Minute,

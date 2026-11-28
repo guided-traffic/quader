@@ -479,18 +479,19 @@ What makes it real: a `providerURL` that points at a service the operator does n
 unknown provenance. Mitigation: leave `providerURL` empty or point it at a provider the organization trusts; treat audit results as
 one signal next to the vulnerability scanning of the installation.
 
-### H-301 · An audit body is held in memory
+### H-301 · A replica holds up to four audit bodies in memory
 
-Stage: the reading of an audit body ([handlers_audit.go](../../internal/formats/npm/handlers_audit.go), `readAuditBody`).
+Stage: the reading of an audit body ([handlers_audit.go](../../internal/formats/npm/handlers_audit.go), `readAuditBody`, `auditSlot`).
 
-Live: a body is read and decompressed in memory before the forwarded set is decided, up to ten times `npm.audit.maxBodySize`
-(10 MiB with the default of 1 MiB, 100 MiB with the largest setting) plus the decoded names, at most 100,000
-([Q-NPM-64](../spec/formats/npm.md#q-npm-64--the-bounds-of-an-audit-body)). No budget per replica bounds the audits that run at once.
-Subject: the memory of the `packages` replicas. A caller with `read` on a forwarding repository (an anonymous one where anonymous read is
-on) can send many large gzip bodies at once.
+| Bound | Value |
+|---|---|
+| One audit, as sent and decompressed | eleven times `npm.audit.maxBodySize`: 11 MiB at the default 1 MiB, 110 MiB at the 10 MiB ceiling, plus the decoded names, at most 100,000 ([Q-NPM-64](../spec/formats/npm.md#q-npm-64--the-bounds-of-an-audit-body)) |
+| Audits at once per replica | four; the next waits 2 s for a slot, then 503 `server_busy` with `Retry-After` |
 
-What makes it real: a raised `maxBodySize` together with a burst of large audits; the request rate limits of the edge are the only
-bound beyond the per-request one. Mitigation: keep the default, and keep anonymous read off on repositories that forward audits.
+Live: up to 440 MiB of a `packages` replica at the ceiling, outside the memory guard, which counts an audit as one download slot. A caller
+with `read` on a forwarding repository (an anonymous one where anonymous read is on) can keep the slots busy, so other audits get 503 and a
+CI audit gate fails until its retry. What makes it real: a raised `maxBodySize` together with a burst of large audits. Mitigation: keep the
+default, and keep anonymous read off on repositories that forward audits.
 
 ### H-302 · pnpm and Yarn do not show that an audit was partial
 
