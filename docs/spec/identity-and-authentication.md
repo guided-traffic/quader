@@ -3016,12 +3016,15 @@ endpoint routes themselves belong to the format pages.
   `<any user>:<token>` (the `setapikey` convention). This settles the catalog's open point.
 - If that token is invalid (unknown, expired, revoked, or its owner disabled), the request gets
   401. It does not fall back to the `Authorization` header (R-AUTH-001).
+- A value, or its part after the last `:`, that begins with `qdr_` but is not well-formed (truncated, mistyped, a wrong checksum) is
+  a damaged token: 401 `invalid_token`, counted by the throttle, no fall-back. A damaged key so never lets another credential of the
+  client push in its place.
 - Otherwise, for example the placeholder `az` that some setups pass, the header value is ignored
   and the `Authorization` header applies.
 - With `auth.clients.nuget_api_key_header: false`, `X-NuGet-ApiKey` is never examined and only
   the `Authorization` header applies.
 - Only the first `X-NuGet-ApiKey` header line is read, as for `Authorization`; whitespace around the
-  value is not part of it. A value that carries no well-formed token is not a credential, so it is
+  value is not part of it. A value that carries no token is not a credential, so it is
   neither validated nor counted by the failed-credential throttle (R-AUTH-038).
 - A token in the header passes the same steps as a `Bearer` token: the endpoint's token rules
   (R-EP-010, R-EP-011), validation, the throttle, the last use (R-AUTH-031). The principal's

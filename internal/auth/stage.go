@@ -200,9 +200,9 @@ func (q *routeAnswer) is() bool {
 }
 
 // apiKey returns the token of the API-key header (R-AUTH-001 item 1, R-AUTH-033)
-// on a route that declares the header. A value that holds no well-formed token -
-// the placeholder "az" some setups pass where no key is configured - is ignored
-// and the Authorization header applies; so is the header on every other route,
+// on a route that declares the header. A value that holds no token - the
+// placeholder "az" some setups pass where no key is configured - is ignored and
+// the Authorization header applies; so is the header on every other route,
 // and everywhere while auth.clients.nuget_api_key_header is off. Only the first
 // header line is read, as for Authorization.
 func (s *Stage) apiKey(r *http.Request, route *routeAnswer) (string, bool) {
@@ -219,16 +219,27 @@ func (s *Stage) apiKey(r *http.Request, route *routeAnswer) (string, bool) {
 // apiKeyToken is the quader token an API-key header value carries: the whole value,
 // or its part after the last ':' (the "<user>:<token>" convention of older setup
 // templates, whose username is ignored), when that passes the syntax step of
-// R-AUTH-023 (prefix, length, alphabet, checksum). "" when the value carries none.
+// R-AUTH-023 (prefix, length, alphabet, checksum). A value in Quader's token form
+// (either part begins with qdr_) that fails the step is returned as it is, so that
+// validation rejects it: a damaged key is never read as a placeholder that lets
+// another credential decide (R-AUTH-033). "" when the value carries no token.
 func apiKeyToken(v string) string {
 	v = strings.TrimSpace(v)
 	if _, err := token.Check(v); err == nil {
 		return v
 	}
+	after := ""
 	if i := strings.LastIndexByte(v, ':'); i >= 0 {
-		if _, err := token.Check(v[i+1:]); err == nil {
-			return v[i+1:]
+		after = v[i+1:]
+		if _, err := token.Check(after); err == nil {
+			return after
 		}
+	}
+	switch {
+	case strings.HasPrefix(after, "qdr_"):
+		return after
+	case strings.HasPrefix(v, "qdr_"):
+		return v
 	}
 	return ""
 }

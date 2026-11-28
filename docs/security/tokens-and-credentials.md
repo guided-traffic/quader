@@ -370,7 +370,7 @@ The gaps of the spec pages whose mechanism this page describes:
 ### H-82 · Rejected credentials of one address are counted together
 
 Component: the stage and the throttle. Subject: users behind a shared address (NAT gateway, build farm). Dormant until one
-client keeps sending a revoked, expired or malformed token. Every rejection counts toward the address's budget, so a fleet of
+client keeps sending a revoked, expired or malformed token (a damaged NuGet API key among them). Every rejection counts toward the address's budget, so a fleet of
 CI jobs with a stale token can put the shared address into throttled mode; the markers exempt only credentials validated
 within `recent_token_window`, so colleagues whose tokens are not cached on the replica they reach and were not validated in
 that window get 429 until the count falls. What makes it real: more than `failures_per_address` rejections per minute from
@@ -413,20 +413,6 @@ until the user leaves the route or changes the repository or the client. The pro
 `script-src 'self'`, [internal/webui/csp.go](../../internal/webui/csp.go)) and the component-local handling above. A browser extension,
 a script that the policy lets through, and a shoulder surfer are outside it. Creating the token with the narrow scope and the short
 lifetime of the page limits what such a reader gets.
-
-### H-332 · A broken token in the API-key header falls back to the source credentials
-
-Component: the API-key rule of the stage (`apiKeyToken` in [stage.go](../../internal/auth/stage.go), R-AUTH-033). Subject: NuGet pushes,
-deletes and relists from a client configured with an API key and with source credentials of another principal, for example a CI job
-whose `--api-key` is a deploy-only service-account token while its `nuget.config` holds a personal token for restores. Dormant until
-such a client sends an API key that only looks like a token: truncated, mistyped, or with a checksum that does not match. R-AUTH-033
-treats every value without a well-formed token as a placeholder like `az`, so the stage ignores it and the Basic credentials decide:
-the push succeeds as the other principal, with that principal's grants; the first push of an ID claims it for the owner that principal's grant designates
-([authorization.md](../spec/authorization.md) R-AUTHZ-018), and the audit event names that principal with
-method `basic`. Nothing is refused and nothing is counted, so the client sees no error. The caller gains no right it did not already
-hold, since both credentials are its own; what it loses is the separation it configured. What makes it real: two credentials of
-different principals in one client and a damaged API key. An audit query for pushes with method `basic` from a pipeline that is meant
-to push with an API key shows it; one credential per client avoids it.
 
 ### H-400 · A project Owner issues tokens up to the installation's limits
 
