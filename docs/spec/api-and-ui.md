@@ -3231,13 +3231,6 @@ Owned by [operations-and-observability.md](operations-and-observability.md) and
 | GET | `/api/v1/system/migrations` | Schema state, the answering replica's binary, pending and applied schema steps, background data migrations with their states; owned by [ha-and-helm.md](ha-and-helm.md) R-HA-018 (the upgrade verification of R-HA-020, step 4 of R-HA-021) | `system.read` |
 | GET | `/api/v1/system/upstream-downloads`, `…/summary` | The running downloads from the upstreams of remote repositories and the last 100 finished; owned by [operations-and-observability.md](operations-and-observability.md) R-OPS-049 to R-OPS-052 | `content:metadata-read` |
 
-**M0 stand-in, still in place after authentication shipped (M1).** Before it, no principal held `system.read`. The configuration
-key `system.bootstrap_anonymous_read` (default `false`; `true` in the development profile) lets anonymous
-callers read `/api/v1/system/info` and `/api/v1/system/replicas`; the authentication stage lets no other anonymous request under
-`/api/v1/` pass for it. A request that presents an
-`Authorization` header gets `401`. Startup refuses the key when `server.base_url` is an `https` origin other
-than localhost, and a warning is logged when it is set. The key is removed with the identity work
-(Q-API-14).
 | GET | `/api/v1/system/jobs`, `/api/v1/system/jobs/{id}`, POST `…/cancel` | Jobs (R-OPS-019, R-API-015) | `system.read`; `admin` to cancel |
 
 Liveness, readiness and Prometheus metrics stay on the operations listener (INV-6) and are not
@@ -13130,7 +13123,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Superseded in M1** by [Q-AUTHZ-16](authorization.md#q-authz-16--the-dev-profile-bridge-systembootstrap_anonymous_read-in-the-new-engine)
 and [Q-AUTHZ-71](authorization.md#q-authz-71--the-bootstrap-bridge-opens-two-operations-not-a-capability): the switch was not removed
 with authentication; it stays a development-profile bridge in front of the authorization engine and opens only the system
-information and the replica list to anonymous callers on the default endpoint.
+information and the replica list to anonymous callers on the default endpoint. Removed on 2026-11-28 (Q-AUTHZ-16).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14818,8 +14811,7 @@ list, the permission checks).
 | (c) A lazy holder | The step stores a holder that begins on first use | One place | `edge.Access` has no lazy form; a context cannot be changed by a callee |
 
 **Choice:** (b). `Beginner` is the optional third method of `v1.Access`: `Begin(ctx, permission, keys...)` returns the holder, or
-none for a permission the access opens without a decision (`system.bootstrap_anonymous_read`, Q-AUTHZ-16), so that bridge keeps
-answering while the index is stale. `edge.Resolve` returns the stored holder, brought up to the keys the handler learns, or
+none where there is no decision point (the shell profile). `edge.Resolve` returns the stored holder, brought up to the keys the handler learns, or
 begins one for a request that reached the handler without the step. Two questions stay outside it, both documented as
 exceptions: the rate-limit exemption of administrators, which runs in a chain stage before the step, and the effective
 capabilities of `GET /api/v1/authz/me`, for which the decision point offers no `…On` form yet.

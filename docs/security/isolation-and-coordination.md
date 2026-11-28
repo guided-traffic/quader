@@ -74,8 +74,8 @@ registry is a table in PostgreSQL that every replica writes its own row to on ea
 
 The registry therefore tells anyone who reads it how the installation is laid out: which nodes run it, which versions run side
 by side, and which replica holds which singleton. Its fields hold no credential. The listing needs `settings:read`
-([handlers.go](../../internal/api/v1/handlers.go), `PermissionSystemRead`); with the bootstrap switch on, an anonymous caller on the
-default endpoint reads it as well ([roles-and-trust-boundaries.md](roles-and-trust-boundaries.md#installation-facts-through-the-bootstrap-switch)).
+([handlers.go](../../internal/api/v1/handlers.go), `PermissionSystemRead`) on every endpoint
+([roles-and-trust-boundaries.md](roles-and-trust-boundaries.md#installation-facts-need-settingsread)).
 
 ## Transactions and a lost COMMIT
 

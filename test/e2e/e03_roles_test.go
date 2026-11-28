@@ -100,7 +100,7 @@ func TestE03Roles(t *testing.T) {
 			}
 		}
 
-		rs, err := replicas()
+		rs, err := replicas(adminToken(t))
 		if err != nil {
 			t.Fatal(err)
 		}

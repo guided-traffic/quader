@@ -194,17 +194,13 @@ codes (`no_sentinel`, `circuit_open`, `probe_failed` and the others of [valkey_r
 never an address or a raw error text. Reachability of the listener is the one fence, and it is described under
 [H-41](../spec/operations-and-observability.md#h-41--ingress-enforcement-is-verified-on-one-cni-only).
 
-## Installation facts through the bootstrap switch
+## Installation facts need `settings:read`
 
-The switch `system.bootstrap_anonymous_read` (default `false`) dates from before the identity work of M1, when nobody held
-`system.read`. It lets an anonymous caller read `/api/v1/system/info` and `/api/v1/system/replicas` on the default endpoint's client
-listener, and only there: the bridge answers for a request only when the endpoint it arrived on is the default endpoint and
-admits anonymous requests (`server.endpoints.default.auth.anonymous`, [access.go](../../internal/app/access.go), `Require`); a
-further endpoint refuses the same request as unauthenticated ([config/system.go](../../internal/config/system.go),
-[wire_api.go](../../internal/app/wire_api.go), `newBridgeAccess`; [access.go](../../internal/app/access.go)). Startup logs a warning while it is set
-([warnings.go](../../internal/app/warnings.go)) and refuses it when `server.base_url` or the `base_url` of any further endpoint
-is an `https` origin other than localhost ([config/finalize.go](../../internal/config/finalize.go), `Validate`). The dev profile sets it
-([values-dev.yaml](../../deploy/dev/values-dev.yaml)). See [H-63](#h-63--anonymous-read-of-installation-facts-and-the-replica-list-while-the-bootstrap-switch-is-on).
+The system information and the replica list (`GET /api/v1/system/info`, `GET /api/v1/system/replicas`) name the bucket, the
+object-store endpoint, the Valkey mode and the replicas' topology. They need `settings:read` on every endpoint, also one that
+admits anonymous requests; no switch opens them to an anonymous caller
+([Q-AUTHZ-16](../spec/authorization.md#q-authz-16--the-dev-profile-bridge-systembootstrap_anonymous_read-in-the-new-engine),
+`TestR_API_038_AnAnonymousCallerReadsNoSystemFacts`). The dev profile and its load test read them with the administrator's token.
 
 ## Valkey is a boundary of its own
 
@@ -247,28 +243,6 @@ operator names an edge. Subject: the client address in the request log, the per-
 
 What makes it real: an edge that forwards a client's header unchanged, or sets none, listed as a trusted proxy. The edge's
 configuration is outside Quader, and Quader cannot check it.
-
-### H-63 · Anonymous read of installation facts and the replica list while the bootstrap switch is on
-
-Stage: `GET /api/v1/system/info` and `GET /api/v1/system/replicas` on the default endpoint's client listener, reached
-through the edge ([access.go](../../internal/app/access.go), `bridgeAccess.Require`). These two and no other: the bridge
-matches the request path (`bootstrapPath`), so the other operations of `settings:read` (the scheduled tasks, the encryption
-status with its key IDs, the authentication settings, the migration report with the schema's step names and releases) answer
-`401` to an anonymous caller with the switch on (Q-AUTHZ-71,
-`TestBootstrapAnonymousReadOnlyOnDefaultEndpoint`).
-
-Live in the dev profile today, because [values-dev.yaml](../../deploy/dev/values-dev.yaml) sets
-`system.bootstrap_anonymous_read: true`. Dormant on an installation that leaves the default `false`. The startup guard covers
-only `https` origins other than localhost (the default endpoint's and every further endpoint's), so an `http` base URL with
-the switch on starts with a warning. A further endpoint is not reached by the bridge, whatever its surface lists.
-
-Subject: the bucket name, the object-store endpoint, the Valkey mode and the topology of the replicas (their names, nodes
-and versions, lease names, and the check results of [replica registry](../spec/ha-and-helm.md)). Anyone who reaches the default
-endpoint's listener (`:8080`) reads them. The switch ([config/system.go](../../internal/config/system.go)) outlived the
-identity work of M1; Q-AUTHZ-16 removes it together with `bridgeAccess` once the dev profile signs in.
-
-What makes it real: the switch set on an installation that is reachable from clients. The dev profile is not, but its edge
-is on `localhost`.
 
 ### H-518 · The development roles `web` and `all` hold both halves of the cut
 

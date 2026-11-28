@@ -1023,11 +1023,11 @@ and internal-secrets-operator. The edge serves HTTPS on `localhost` with a certi
 The state of each part, and what is still pending, is in [local-profile.md](docs/developer/local-profile.md).
 
 **2. Verify through the edge** on `https://localhost:8080` (or your `QUADER_DEV_HTTP_PORT`), trusting the dev CA in `.dev/pki/ca.crt`.
-The dev values set `system.bootstrap_anonymous_read`, a development-only switch, so the replica list reads without a credential:
+The replica list needs `settings:read`, so it takes a token of an administrator (`TOKEN`):
 
 ```shell
 curl -s --cacert .dev/pki/ca.crt -o /dev/null -w '%{http_code}\n' https://localhost:8080/api/v1/system/ping   # example: 200
-curl -s --cacert .dev/pki/ca.crt https://localhost:8080/api/v1/system/replicas                                 # example: the web and worker replicas
+curl -s --cacert .dev/pki/ca.crt -H "Authorization: Bearer $TOKEN" https://localhost:8080/api/v1/system/replicas   # example: the web and worker replicas
 ```
 
 Trusting the CA system-wide is your choice; [local-profile.md](docs/developer/local-profile.md#trusting-the-dev-ca) shows the command.
@@ -1757,7 +1757,6 @@ secrets:
   active_key_id: ""                     # default; example: 2026-10; must name one of the listed files
 system:
   public_version: false                 # default
-  bootstrap_anonymous_read: false       # default; development only; refused with an https base URL that is not localhost
   heartbeat_interval: 10s               # default; at least 1s
   heartbeat_stale_after: 30s            # default; at least 2 times heartbeat_interval
 ```
@@ -2618,7 +2617,6 @@ an identity whose key is believed taken (`POST /api/v1/signing/identities/{id}/r
 | `vulnerabilities.images.registry.client_name` | empty; the chart sets the image scanner's name | The name by which the scan listener records an image scanner's report of itself; with the malware scanner's `malware.scan_listener.client_name` it decides the kind a scanner pod is listed under, never the pod's own word. Empty lists no image scanner. | [H-1161](docs/security/scanner-replicas.md#h-1161--a-taken-over-scanner-can-make-an-administrator-read-made-up-replicas-of-its-kind) |
 | `vulnerabilities.images.scanner.slots` | `1` | Above 1, the analyses of one scanner pod share its user: one hostile image can read the others' images and tokens. Raise the scanner's replicas instead. | [H-1037](docs/security/image-scanning.md#h-1037--analyses-that-share-a-scanner-share-its-user) |
 | Helm `trivy.image` | `docker.io/aquasec/trivy:0.76.2@sha256:8f6b…68fb` (`TRIVY_IMAGE`) | The analyser every scanner pod runs, copied by the init container `trivy` into a volume the scanner mounts read-only. The digest fixes the bytes whatever the registry serves; a node without the image pulls it from Docker Hub when a scanner pod starts there, outside every egress rule of the chart, so a registry outage or a pull limit keeps the scanner in its init phase. A mirror keeps the digest. | [H-1182](docs/security/image-scanning.md#h-1182--a-node-pulls-the-analysers-image-from-a-third-partys-registry-when-a-scanner-pod-starts), [H-1003](docs/security/image-scanning.md#h-1003--the-analyser-is-an-upstream-build-with-the-vulnerabilities-of-its-day) |
-| `system.bootstrap_anonymous_read` | `false` | `true` lets anonymous callers read the installation facts and the replica list on the client port. Startup refuses it with an `https` base URL that is not localhost. | [H-63](docs/security/roles-and-trust-boundaries.md), [Q-API-14](docs/spec/api-and-ui.md) |
 | `metrics.auth` | `none` | With `none`, whoever reaches port 8081 reads the metrics; the chart's NetworkPolicy limits that. `static` requires a bearer token file. | [H-41](docs/spec/operations-and-observability.md), [R-OPS-006](docs/spec/operations-and-observability.md) |
 | `allow_insecure_endpoint`, `ca_file` of each element of `storage.connections` | `false`, empty | An `http://` endpoint of the connection is refused without the first; the second replaces the outbound trust store (system roots plus `proxy.outbound.tls.ca_files`) for that connection's client. | [transport encryption](docs/security/transport-encryption.md), [Q-STOR-14](docs/spec/storage.md) |
 | `credentials_source` of each element of `storage.connections` | `default` | `default` uses the SDK's chain, which can reach node metadata; `static` and `webIdentity` read files. | [H-74](docs/security/privilege-footprint.md) |
@@ -2677,7 +2675,7 @@ operation in this one table.
 | `PUT /api/v1/system/maintenance` | `putSystemMaintenance` | `settings:write`; switch the maintenance mode |
 | `GET /api/v1/system/time-format` | `getSystemTimeFormat` | public; the installation's default form of a time |
 | `PUT /api/v1/system/time-format` | `putSystemTimeFormat` | `settings:write`; set the installation's default form of a time |
-| `GET /api/v1/system/info` | `getSystemInfo` | `settings:read`; anonymous on the default endpoint only with `system.bootstrap_anonymous_read` ([Q-AUTHZ-71](docs/spec/authorization.md#q-authz-71--the-bootstrap-bridge-opens-two-operations-not-a-capability)); the installation's facts: version, base URL, replicas per role, database and schema versions, Valkey facts, the answering replica's object-store connections in their order (`objectStore.connections[]`: id, endpoint, bucket, prefix, credential source, `encrypted`, `drain`), and `vulnerabilityData` (the enforcement mode and the state of each advisory source; never affects readiness) |
+| `GET /api/v1/system/info` | `getSystemInfo` | `settings:read`; the installation's facts: version, base URL, replicas per role, database and schema versions, Valkey facts, the answering replica's object-store connections in their order (`objectStore.connections[]`: id, endpoint, bucket, prefix, credential source, `encrypted`, `drain`), and `vulnerabilityData` (the enforcement mode and the state of each advisory source; never affects readiness) |
 | `GET /api/v1/system/replicas` | `listReplicas` | `settings:read`; anonymous as `info`; the replica registry: name, instance, node, version, revision, roles, state, checks, degraded checks, leases and the Valkey view of each replica |
 | `GET /api/v1/system/scanners` | `listScanners` | `settings:read`; the kinds of scanner, each with whether its pods report here, and every scanner pod that reported itself through the scan listener: kind (from its certificate), name, node, version, state and reason, since when, heartbeat, the tool's version, slots and ClamAV's database ([R-OPS-048](docs/spec/operations-and-observability.md)) |
 | `GET /api/v1/system/migrations` | `getMigrationStatus` | `settings:read`; never anonymous; the migration report: schema version and compatibility floor, the answering replica's binary, pending steps with what the contract guard checks, applied steps, background data migrations with their states; the report of `quader migrate status` |

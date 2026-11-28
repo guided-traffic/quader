@@ -21,7 +21,7 @@ stops. Requirements: [R-ARCH-001](../spec/architecture.md), [R-ARCH-005](../spec
 |---|---|
 | [app.go](../../internal/app/app.go) | `Options`, `Run`, `RunWith`, `New`, `Start`, `bootstrap`, `Shutdown` |
 | [shutdown.go](../../internal/app/shutdown.go) | `shutdownBudget` and `planShutdown`: the absolute times of every shutdown phase |
-| [warnings.go](../../internal/app/warnings.go) | The standing configuration warnings (unset `server.base_url`, `system.bootstrap_anonymous_read`): at start and every hour |
+| [warnings.go](../../internal/app/warnings.go) | The standing configuration warning (unset `server.base_url`): at start and every hour |
 | [component.go](../../internal/app/component.go) | `Component` and the optional shutdown phases `Drainer`, `Settler`, `Quiescer`, `Flusher` |
 | [roles.go](../../internal/app/roles.go) | `SubsystemsFor(role)`: the table of R-ARCH-001 as data; a role's wiring `Area`s are the steps of the list that run in it (`areasFor`); the explicit shell profile (`Subsystems.shell`) |
 | [steps.go](../../internal/app/steps.go) | The wiring framework: `step`, `newStep`, `wiringSteps` (the list, in start order, with the roles each step runs in), `planSteps` (checked in `New`), `runSteps`, `part[T]`, `requireInputs`, `late[T]` |
@@ -30,7 +30,7 @@ stops. Requirements: [R-ARCH-001](../spec/architecture.md), [R-ARCH-005](../spec
 | [wire_observability.go](../../internal/app/wire_observability.go), [wire_keys.go](../../internal/app/wire_keys.go), [wire_postgres.go](../../internal/app/wire_postgres.go), [wire_audit.go](../../internal/app/wire_audit.go), [wire_blob.go](../../internal/app/wire_blob.go), [wire_valkey.go](../../internal/app/wire_valkey.go), [wire_coordination.go](../../internal/app/wire_coordination.go) | One file per infrastructure area: the step (`wireKeys`, `wirePostgres`, `wireAudit`, `wireBlob`, `wireValkey`, `wireCoordination`, `wireInfra`) and its component |
 | [wire_tls.go](../../internal/app/wire_tls.go) | `startTLS`: one `ListenerTLS` per listener of the role (every endpoint listener included), the `tls` first-readiness check |
 | [wire_endpoints.go](../../internal/app/wire_endpoints.go) | The endpoints this process serves, their TLS, chain and listener; see [endpoints.md](endpoints.md) |
-| [access.go](../../internal/app/access.go) | `bridgeAccess`: the bridge of the M1 decision point. It opens `settings:read` for anonymous callers under `system.bootstrap_anonymous_read` and the two bootstrap operations (Q-AUTHZ-16, Q-AUTHZ-71); every other check asks `internal/authz` |
+| [access.go](../../internal/app/access.go) | `managedAccess`: the permission check of the management API, the decision point of the authz area; without one (the shell profile) nobody holds a permission |
 | [facts.go](../../internal/app/facts.go) | System information from the configuration (the format list is the catalog's); the replica list from the replica registry |
 | [fixture_on.go](../../internal/app/fixture_on.go) / [fixture_off.go](../../internal/app/fixture_off.go) | The `drainfixture` test build |
 
@@ -300,11 +300,8 @@ reach PostgreSQL stays alive and unready.
 | 9 client listeners (`web`, `all`): one per endpoint of the process, all bound before the replica can be ready | `startClient`, [wire_endpoints.go](../../internal/app/wire_endpoints.go) |
 | 10 `startup` check passes | `bootstrap` sets the flag and refreshes the checks |
 
-At start, and again every hour while the replica runs, `standingWarnings` logs at WARN level: `server.base_url`
-unset on a replica with a client listener (R-OPS-005: URLs then come from the request's `Host`), and
-`system.bootstrap_anonymous_read: true`. The config loader refuses the latter together with an https
-`server.base_url` whose host is not `localhost`, `127.0.0.1` or `::1`
-([finalize.go](../../internal/config/finalize.go)).
+At start, and again every hour while the replica runs, `standingWarnings` logs at WARN level a `server.base_url`
+unset on a replica with a client listener (R-OPS-005: URLs then come from the request's `Host`).
 
 Before serving, `freezeRegistries` freezes the sealed columns, the revision columns and the table registry; the job
 registry ([wire_jobs.go](../../internal/app/wire_jobs.go)) is frozen where it is built: the kinds other packages put in
@@ -333,7 +330,7 @@ that is `health.Transient` (a connectivity failure, `postgres.IsOutage`; a check
 The run of failures starts at its first failing answer and ends only when the check passes again; one answer that is
 not transient ends the grace for the rest of the run (CR2-1), and the first readiness never gets a grace. `invalidation`
 carries the same grace: `Changes.Check` reports a stale poll whose last error is an outage as transient, so it cannot gate
-before `database` does (Q-OPS-34). With `system.bootstrap_anonymous_read`, `bridgeAccess` ([access.go](../../internal/app/access.go)) opens `settings:read` for the system info and the replica list only (Q-AUTHZ-71) to anonymous callers on the default endpoint only; every other decision is the authz engine's.
+before `database` does (Q-OPS-34).
 `Health.Serving()` is what `GET /api/v1/system/ping` answers from: no gating check other than `draining` fails, and a
 draining replica had been ready (Q-OPS-30), so the drain delay answers every request; `Ready()` stays the readiness. A loop registers with the watchdog through `health.Loop(name, bound)`, calls `Beat()` per iteration and
 `Stop()` when it ends on purpose.

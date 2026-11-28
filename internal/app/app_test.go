@@ -377,34 +377,31 @@ func TestEndToEndHeaders(t *testing.T) {
 	})
 }
 
-func TestBootstrapAccess(t *testing.T) {
-	// Anonymous read is refused behind an https base URL (S10); the bootstrap tests run on a local one.
-	local := "http://localhost:8080"
-	h := start(t, "web", map[string]string{"QUADER_SYSTEM_BOOTSTRAP_ANONYMOUS_READ": "true", "QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY": "0s", "QUADER_SERVER_BASE_URL": local})
+func TestSystemSources(t *testing.T) {
+	// The system information and the replica list need settings:read, which nobody holds on a replica without the authz area; the
+	// sources the composition root hands to the handlers are read here directly.
+	h := start(t, "web", map[string]string{"QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY": "0s"})
 	t.Run("R-API-038 replicas lists this replica with its role and state", func(t *testing.T) {
-		code, _, body := get(t, h.client+"/api/v1/system/replicas")
-		if code != 200 {
-			t.Fatalf("%d %s", code, body)
-		}
-		var list struct {
-			Items []map[string]any `json:"items"`
-		}
-		_ = json.Unmarshal([]byte(body), &list)
-		if len(list.Items) != 1 || list.Items[0]["state"] != "ready" || fmt.Sprint(list.Items[0]["roles"]) != "[web]" {
-			t.Fatalf("%s", body)
+		rs, err := replicaSource{a: h.app}.Replicas(t.Context())
+		if err != nil || len(rs) != 1 || rs[0].State != "ready" || fmt.Sprint(rs[0].Roles) != "[web]" {
+			t.Fatalf("%+v %v", rs, err)
 		}
 	})
 	t.Run("R-API-038 a replica started with role all lists roles [all]", func(t *testing.T) {
-		all := start(t, "all", map[string]string{"QUADER_SYSTEM_BOOTSTRAP_ANONYMOUS_READ": "true", "QUADER_SERVER_BASE_URL": local})
-		_, _, body := get(t, all.client+"/api/v1/system/replicas")
-		if !strings.Contains(body, `"roles":["all"]`) {
-			t.Fatalf("%s", body)
+		all := start(t, "all", nil)
+		rs, err := replicaSource{a: all.app}.Replicas(t.Context())
+		if err != nil || len(rs) != 1 || fmt.Sprint(rs[0].Roles) != "[all]" {
+			t.Fatalf("%+v %v", rs, err)
 		}
 	})
 	t.Run("R-OPS-004 info answers with the configuration facts and no secret", func(t *testing.T) {
-		code, _, body := get(t, h.client+"/api/v1/system/info")
-		if code != 200 || !strings.Contains(body, `"bucket":"blobs"`) || strings.Contains(strings.ToLower(body), "password") {
-			t.Fatalf("%d %s", code, body)
+		f, err := configFacts{cfg: h.app.cfg, a: h.app}.Facts(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(f)
+		if !strings.Contains(string(b), `"blobs"`) || strings.Contains(strings.ToLower(string(b)), "password") {
+			t.Fatalf("%s", b)
 		}
 	})
 }

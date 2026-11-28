@@ -296,6 +296,22 @@ func ops(podName, path string) (int, string) {
 
 func edge(path string) (int, http.Header, string, error) { return httpGet(cfg.edgeURL + path) }
 
+// edgeAs is edge with a bearer token: the system information and the replica list need settings:read.
+func edgeAs(path, token string) (int, http.Header, string, error) {
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, cfg.edgeURL+path, nil)
+	if err != nil {
+		return 0, nil, "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := httpc.Do(req)
+	if err != nil {
+		return 0, nil, "", err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, resp.Header, string(b), nil
+}
+
 type replica struct {
 	Name     string   `json:"name"`
 	Roles    []string `json:"roles"`
@@ -309,8 +325,9 @@ type replica struct {
 	Pool        string `json:"pool"`
 }
 
-func replicas() ([]replica, error) {
-	code, _, body, err := edge("/api/v1/system/replicas")
+// replicas reads the registry with token, a holder of settings:read (adminToken).
+func replicas(token string) ([]replica, error) {
+	code, _, body, err := edgeAs("/api/v1/system/replicas", token)
 	if err != nil {
 		return nil, err
 	}
@@ -484,10 +501,11 @@ const k6Clients = 100
 
 // startK6 runs the load of test/e2e/k6/load.js in a container on the kind Docker network, at
 // 100 requests/s through the Ingress, and returns once the first responses are in. The requests start on a
-// clock (an open loop): a request that the server holds does not slow the others down.
+// clock (an open loop): a request that the server holds does not slow the others down. The replica list needs
+// settings:read, so the script gets the administrator's token.
 func startK6(t testing.TB, name string, d time.Duration) *k6run {
 	t.Helper()
-	return startK6Script(t, name, "load.js", d, k6Opts{rate: 100, prefix: "R "})
+	return startK6Script(t, name, "load.js", d, k6Opts{rate: 100, prefix: "R ", token: adminToken(t)})
 }
 
 // startK6Closed runs load.js with 100 clients that each start their next request a second after the last one
@@ -496,7 +514,7 @@ func startK6(t testing.TB, name string, d time.Duration) *k6run {
 // does not hold requests on purpose.
 func startK6Closed(t testing.TB, name string, d time.Duration) *k6run {
 	t.Helper()
-	return startK6Script(t, name, "load.js", d, k6Opts{rate: k6Clients, prefix: "R ", closed: true})
+	return startK6Script(t, name, "load.js", d, k6Opts{rate: k6Clients, prefix: "R ", closed: true, token: adminToken(t)})
 }
 
 // k6Opts parameterizes startK6Script: the iterations per second, the console lines that show the load runs

@@ -1,9 +1,6 @@
 package config
 
 import (
-	"net/url"
-	"sort"
-	"strings"
 	"time"
 )
 
@@ -61,21 +58,6 @@ func (c *Config) Validate(r *Report) {
 	c.validateMalwareScanner(r)
 	c.validateMalwareRouteName(r)
 	c.validateScannerReportNames(r)
-	if c.System.BootstrapAnonymousRead {
-		// Every endpoint's origin counts: the bridge is checked against the origins
-		// that reach the edge, not only the default one (SA3).
-		bases := map[string]string{"server.base_url": c.Server.BaseURL}
-		for n, ep := range c.Server.Endpoints {
-			if n != DefaultEndpoint {
-				bases["server.endpoints."+n+".base_url"] = ep.BaseURL
-			}
-		}
-		for _, key := range sortedKeys(bases) {
-			if b := bases[key]; !localOrigin(b) && strings.HasPrefix(strings.ToLower(b), "https://") {
-				r.Add("system.bootstrap_anonymous_read", "must not be true while %s is an https origin other than localhost: it opens system.read to everyone who reaches the edge", key)
-			}
-		}
-	}
 }
 
 // validateShutdownBudget checks the shutdown budget against the pod's grace period (R-HA-011).
@@ -95,21 +77,6 @@ func (c *Config) validateShutdownBudget(r *Report) {
 	}
 }
 
-// localOrigin reports whether raw names the loopback host.
-func localOrigin(raw string) bool {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return false
-	}
-	h := strings.ToLower(u.Hostname())
-	switch h {
-	case "localhost", "127.0.0.1", "::1":
-		return true
-	}
-	// RFC 6761 reserves the whole localhost. name space for loopback.
-	return strings.HasSuffix(h, ".localhost")
-}
-
 // Finalize adds https:// to an object-store endpoint without a scheme (Q-STOR-15) and
 // derives server.shutdown_timeout when it is unset: the pod's grace
 // period minus health.shutdown_drain_delay minus the 5 s margin (R-HA-011), or
@@ -127,13 +94,4 @@ func (c *Config) Finalize(sources map[string]Source) {
 		return
 	}
 	c.Server.ShutdownTimeout = DefaultShutdownTimeout
-}
-
-func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

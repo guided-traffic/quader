@@ -111,7 +111,7 @@ an endpoint whose host check fails answers `421` `misdirected_request` before ro
 | `listStorageConnections`, `getStorageConnection` | `GET /api/v1/system/storage-connections`, `…/{id}` | `settings:read`; every object-store connection with its state, the registry's replicas, the queue, the capabilities, the storage keys by identifier, the answering replica's settings and the latest summary's figures, `404` for an id never seen ([blob-store.md](blob-store.md#the-storage-summary-and-the-connections-list-r-stor-028-r-stor-061), R-STOR-061) |
 | `getStorageSummary` | `GET /api/v1/storage/summary` | `settings:read`; the latest snapshot of the task `storage-summary`, `404` before the first run; a read never computes (R-STOR-028, R-OPS-023) |
 | `listDamagedBlobs`, `recheckDamagedBlob` | `GET /api/v1/storage/damaged-blobs`, `POST …/{sha256}/recheck` | `settings:read`, `settings:write` ([blob-store.md](blob-store.md#the-scrub-r-stor-027), R-STOR-027) |
-| `getSystemOverview` | `GET /api/v1/system/overview` | `settings:read`; not opened by `system.bootstrap_anonymous_read` ([System overview](#system-overview-r-ops-004-q-ops-175)) |
+| `getSystemOverview` | `GET /api/v1/system/overview` | `settings:read` ([System overview](#system-overview-r-ops-004-q-ops-175)) |
 | `getOpenApiJson` / `getOpenApiYaml` | `GET /api/v1/openapi.json`, `.yaml` | public; `servers[0].url` is the public base URL |
 | `getProblemType` | `GET /api/v1/problems/{code}` | public; resolves the `type` URI of a problem |
 | `listJobs` | `GET /api/v1/system/jobs` | authenticated; `settings:read` sees every job, any other caller the jobs it started (R-API-015) |
@@ -142,9 +142,8 @@ an endpoint whose host check fails answers `421` `misdirected_request` before ro
 | the signature operations (tag `signatures`) | `/api/v1/signatures/…`, `/api/v1/packages/{packageId}/versions/{version}/signatures`, `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures`, `/api/v1/projects/{projectKey}/signatures/anchors[/{id}]` | the reads of an artifact as its metadata (`public` declaration decided in the handler, or the item's `read`); anchors, blocks and the switch `settings:read` / `security-settings:write`; a project's anchors its members and its Owner ([The operations of signatures](#the-operations-of-signatures-r-sig-034)) |
 | the vulnerability operations (tag `vulnerabilities`) | `/api/v1/vulnerabilities/…`, `/api/v1/packages/{packageId}/…/vulnerabilities`, `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/vulnerabilities/rescan` | reads `authenticated`, narrowed in SQL by what the caller can read (filters `project` and `repository`, a qualified name; a bare key is 400; the item and the CSV carry `project`); status changes `vulnerabilities:triage`; sources `settings:read`; claimed-name matches `repositories:read-config`; rescan `manage` on the repository ([vulnerabilities.md](vulnerabilities.md#e--api-and-triage)) |
 
-`bridgeAccess` ([access.go](../../internal/app/access.go)) puts the dev-profile switch in front of the authorization
-engine ([authorization.md](authorization.md)): `system.bootstrap_anonymous_read` opens `settings:read` for `GET /api/v1/system/info` and `GET /api/v1/system/replicas` (Q-AUTHZ-71) to anonymous callers on the **default endpoint only**, and only
-while that endpoint admits anonymous requests; a further endpoint that serves `api` answers 401 (Q-OPS-36). The route
+Every permission is the authorization engine's ([authorization.md](authorization.md), `managedAccess` in
+[access.go](../../internal/app/access.go)); an anonymous caller of an operation that is not public gets 401 on every endpoint. The route
 check at start compares the document with the registered and the dropped patterns of each endpoint that serves `api`.
 
 ## Packages and client setup operations
@@ -623,7 +622,7 @@ route that a class charged carries `RateLimit-Policy` and `RateLimit`; a refusal
 check (`IsAdmin` in `RateLimitOptions`); without the authorizer nobody is exempt.
 
 **Consequence for tests and the development profile.** The defaults apply to anonymous callers too (5 requests per second
-per client address, burst 20). A test or script that polls `/api/v1/system/replicas` through `system.bootstrap_anonymous_read`
+per client address, burst 20). A test or script that polls `/api/v1/system/ping` anonymously
 faster than that gets `429`; set `api.rate_limits.enabled: false` (`QUADER_API_RATE_LIMITS_ENABLED=false`) in such an
 environment.
 

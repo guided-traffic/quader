@@ -530,9 +530,8 @@ summary arrives inside the writer's window and is counted as one repeat.
 `App.wireAuthz` (step 8, between the identity and files markers) builds the `Engine` over `authz.NewPostgresSource`, the
 replica's `cluster.Changes`, the authz and audit configuration and starts it as a component. It returns the engine as
 `authzArea.engine` ([areas.go](../../internal/app/areas.go)); the request paths read it through `App.decider()`. There is no anonymous switch input any more (R-AUTH-037); `App.publicContent` asks the installed index whether some artifacts are `public`. A replica without PostgreSQL wires nothing, and nobody holds a permission.
-`App.access()` returns `bridgeAccess`: the engine behind the dev-profile bridge of `system.bootstrap_anonymous_read`
-(Q-AUTHZ-16), which opens the system information and the replica list only; `endpointStage` puts the request path into the
-context for it (Q-AUTHZ-71).
+`App.access()` returns `managedAccess` ([access.go](../../internal/app/access.go)): the engine, or nobody holds a permission
+where there is none.
 
 `Decider.ExposedOn` (in [ceiling.go](../../internal/authz/ceiling.go); `edge.Access.Exposed`) applies the endpoint's exposure
 alone: the repository list and read of a holder of `repositories:read-config` use it through `visibleKeys`, since that caller

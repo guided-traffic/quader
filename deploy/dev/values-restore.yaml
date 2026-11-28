@@ -88,8 +88,6 @@ config:
   # ClamAV's network (R-MAL-030, Q-MAL-90; F-110). The drill's `vuln` variant (values-restore-vuln.yaml) is unchanged.
   malware:
     enabled: false
-  system:
-    bootstrap_anonymous_read: true
   health:
     shutdown_drain_delay: 5s
   cache:

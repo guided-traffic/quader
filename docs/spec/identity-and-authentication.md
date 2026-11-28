@@ -4783,9 +4783,8 @@ fixed list (the hard limit of R-AUTH-037). A request to an exchange route
 without its `Authorization` header being read (R-AUTH-001).
 
 **Rationale:** (c) keeps both promises of the specification. The M0 bridge
-`system.bootstrap_anonymous_read` opens reads of the management API to anonymous callers on the
-default endpoint; the composition root passes it as a route predicate until the authorization area
-replaces it. Revisit when the authorization area decides anonymous reads of repository content under
+`system.bootstrap_anonymous_read` opened reads of the management API to anonymous callers on the
+default endpoint (removed on 2026-11-28, [Q-AUTHZ-16](authorization.md#q-authz-16--the-dev-profile-bridge-systembootstrap_anonymous_read-in-the-new-engine)). Revisit when the authorization area decides anonymous reads of repository content under
 `/api/v1/`: it must then read `anonymousAccess` itself.
 
 **Applied in the spec:** R-AUTH-037 "Always unauthenticated" names `GET` and `HEAD` of `/` and of the

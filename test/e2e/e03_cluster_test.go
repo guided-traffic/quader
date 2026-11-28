@@ -32,7 +32,7 @@ func checkReleaseServes(t *testing.T, wantAPI, wantPackages, wantWorker int) {
 	var rs []replica
 	waitFor(t, "the registry to list every replica", 90*time.Second, 2*time.Second, func() bool {
 		var err error
-		rs, err = replicas()
+		rs, err = replicas(adminToken(t))
 		if err != nil {
 			return false
 		}

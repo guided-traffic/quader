@@ -115,9 +115,7 @@ func (a *App) endpointStage(rt *endpointRuntime) func(http.Handler) http.Handler
 		if limit != nil {
 			h = limit(h)
 		}
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r.WithContext(withRequestPath(r.Context(), r.URL.Path)))
-		})
+		return h
 	}
 }
 

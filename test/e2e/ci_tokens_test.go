@@ -219,7 +219,7 @@ func TestCITasks(t *testing.T) {
 		})
 	}
 	// a job names the instance UID of its replica; /api/v1/system/replicas tells the role of each
-	rs, err := replicas()
+	rs, err := replicas(adminToken(t))
 	if err != nil {
 		t.Fatal(err)
 	}

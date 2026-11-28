@@ -172,8 +172,7 @@ A second measurement, not a test (R-CLAMAV-010), made once on 2026-11-21 by the 
 profile on a cluster of its own (`QUADER_DEV_CLUSTER=quader-clamcert`, the image of the change under a tag of its own), with
 `config.malware.enabled: true` and a further endpoint `clamav` (`port: 8445`, `exposure: all`, `auth.clientCertificates: true`, its pair
 from the dev CA's Issuer, `clientCaSecret` holding a CA made for the measurement with `openssl`), reached through its own Service
-`quader-ep-clamav` (no Ingress). `system.bootstrap_anonymous_read` had to be `false`: the configuration refuses it beside an `https` endpoint
-outside `localhost`. The updater fetched ClamAV's real set (`main` 63, `daily` 28190, `bytecode` 339) before the first step. **ClamAV
+`quader-ep-clamav` (no Ingress). The updater fetched ClamAV's real set (`main` 63, `daily` 28190, `bytecode` 339) before the first step. **ClamAV
 definition updates** switched on at Internal through the API (`clients.certificateAddresses` named the endpoint). The client: a stock
 `freshclam` 1.5.5 of the pinned image in a pod of the namespace, `PrivateMirror` with `MaxAttempts 1`; the plain downloads with `curl` 8 of a
 kind node, because the ClamAV image ships no `curl`. The host's load rose to about 85 during the run (other work), every pod of the

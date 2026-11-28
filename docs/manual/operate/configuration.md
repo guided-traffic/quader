@@ -349,7 +349,6 @@ Each class allows `requests_per_second` on average and `burst` at once; a refuse
 | `secrets.encryption_key_files` | `[]`, required to serve | The key files; the chart fills it from `secrets.encryption` |
 | `secrets.active_key_id` | empty, required to serve | The key that encrypts; every listed key decrypts. The chart uses the first entry of `secrets.encryption.keys`. |
 | `system.public_version` | `false` | Show the version to callers without a credential |
-| `system.bootstrap_anonymous_read` | `false` | Development only: lets anonymous callers read the system information; refused with an `https` base URL that is not `localhost` |
 
 </details>
 

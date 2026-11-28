@@ -4306,7 +4306,10 @@ M0 ships `system.bootstrap_anonymous_read` (default `false`, refused with an `ht
 
 **Rationale:** The bridge exists to make a development profile work and must not become a path inside the production engine. The condition that matters (the endpoint) is edge knowledge. The development agent would revisit this when the dev profile can sign in, at which point the switch and `bridgeAccess` are removed together.
 
-**Applied in the spec:** none. The gap stays [H-63](../security/roles-and-trust-boundaries.md#h-63--anonymous-read-of-installation-facts-and-the-replica-list-while-the-bootstrap-switch-is-on). Narrowed by Q-AUTHZ-71: the bridge opens the system information and the replica list, not every operation of `settings:read`.
+**Applied in the spec:** none at first; Q-AUTHZ-71 narrowed the bridge to the system information and the replica list.
+**Superseded on 2026-11-28 by (c):** the dev profile and its load test read the registry with the administrator's token, so the switch,
+its configuration check and `bridgeAccess` are removed; the anonymous read of the installation facts (H-63 of
+[roles-and-trust-boundaries.md](../security/roles-and-trust-boundaries.md#installation-facts-need-settingsread)) is closed.
 
 ### Q-AUTHZ-17 · How `Quader-Authz-Min-Epoch` reaches the engine
 
@@ -4583,7 +4586,7 @@ switch in [api-and-ui.md](api-and-ui.md) and H-63 name only the system informati
 **Rationale:** a development switch must not widen with the API. The development agent would revisit this when the switch is
 removed (Q-AUTHZ-16).
 
-**Applied in the spec:** Q-AUTHZ-16 (a note on its choice).
+**Applied in the spec:** Q-AUTHZ-16 (a note on its choice). Lapsed on 2026-11-28 with the switch (Q-AUTHZ-16).
 
 ### Q-AUTHZ-152 · The time of the repository lookup before the decision is not promised
 

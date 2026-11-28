@@ -378,16 +378,6 @@ within `recent_token_window`, so colleagues whose tokens are not cached on the r
 that window get 429 until the count falls. What makes it real: more than `failures_per_address` rejections per minute from
 one address, for example a misconfigured pipeline, together with other users on that address.
 
-### H-83 · Anonymous requests reach the management API handlers
-
-Component: `EndpointRules.PublicRoute` ([wire_identity.go](../../internal/app/wire_identity.go)). Subject: the management
-API on the default endpoint. The stage lets a request without credential reach an operation declared public and, while
-`system.bootstrap_anonymous_read` is on, a `GET` or `HEAD` of `/api/v1/system/info` and `/api/v1/system/replicas` and nothing else
-under `/api/v1/` (what the bridge opens is H-63 of
-[roles-and-trust-boundaries.md](roles-and-trust-boundaries.md#h-63--anonymous-read-of-installation-facts-and-the-replica-list-while-the-bootstrap-switch-is-on)).
-The per-operation check of `authorizingMux` then decides. Live for every public operation. What makes it real: an operation declared
-public that should not be.
-
 ### H-85 · Group names from the login flow are applied as given
 
 Component: `principal.PGProvisioner`, subject: group memberships of an OIDC user. Live for every provider. The provisioner

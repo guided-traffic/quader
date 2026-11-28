@@ -74,7 +74,7 @@ func (a *App) wireAPI(_ context.Context, lim limitsArea, az authzArea, dl downlo
 		return apiArea{}, err
 	}
 	cfg := a.cfg.API
-	access := newBridgeAccess(az.engine, a.cfg.System.BootstrapAnonymousRead)
+	access := newManagedAccess(az.engine)
 	// A question, not an operation: a request of a caller without the capability
 	// is not a refusal and records no authz.denied (R-AUTHZ-029). It runs in a
 	// chain stage before the shared step, so it asks the decision point on an

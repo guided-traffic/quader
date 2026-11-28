@@ -566,8 +566,8 @@ func TestAuthorizationStep(t *testing.T) {
 	doc := testDocument(t)
 
 	t.Run("R-API-008 an anonymous caller gets 401 on every operation that is not public, before the handler runs", func(t *testing.T) {
-		// bootstrapLike answers as the M0 access of the composition root does
-		// with system.bootstrap_anonymous_read off.
+		// bootstrapLike answers as the access of the composition root does
+		// for an anonymous caller.
 		s := newSetup(t, func(o *Options) {
 			o.Access, o.Facts, o.Replicas, o.PublicVersion = bootstrapLike{}, recordingFacts{t}, recordingReplicas{t}, false
 		}, nil)

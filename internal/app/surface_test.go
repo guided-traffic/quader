@@ -58,29 +58,18 @@ paths:
 	})
 }
 
-func TestBootstrapAnonymousReadOnlyOnDefaultEndpoint(t *testing.T) {
-	t.Run("R-EP-010 SA3 bootstrap anonymous read opens system.read on the default endpoint and not on a further one", func(t *testing.T) {
+func TestR_API_038_AnAnonymousCallerReadsNoSystemFacts(t *testing.T) {
+	t.Run("R-API-038 the system information and the replica list need settings:read on every endpoint, also one that admits anonymous requests", func(t *testing.T) {
 		h := startEndpoints(t, "web", map[string]string{
-			"QUADER_SYSTEM_BOOTSTRAP_ANONYMOUS_READ": "true",
-			"QUADER_SERVER_BASE_URL":                 "http://quader.example.com",
+			"QUADER_SERVER_BASE_URL": "http://quader.example.com",
 			"QUADER_SERVER_ENDPOINTS": fmt.Sprintf(
 				`{"customers":{"listen":%q,"base_url":"http://packages.example.com","surface":["api","packages"],"auth":{"anonymous":true}}}`, anyPort),
 		})
-		def, cust := h.app.EndpointAddr("default"), h.app.EndpointAddr("customers")
-		if code, body := hostGet(t, def, "quader.example.com", "/api/v1/system/replicas"); code != 200 {
-			t.Fatalf("default endpoint: %d %s", code, body)
-		}
-		if code, body := hostGet(t, cust, "packages.example.com", "/api/v1/system/replicas"); code != 401 {
-			t.Fatalf("further endpoint: %d %s, want 401", code, body)
-		}
-		// Q-AUTHZ-16, H-63: the bridge opens the two operations, not every
-		// operation that settings:read covers.
-		if code, body := hostGet(t, def, "quader.example.com", "/api/v1/system/info"); code != 200 {
-			t.Fatalf("system info: %d %s", code, body)
-		}
-		for _, p := range []string{"/api/v1/system/tasks", "/api/v1/system/encryption", "/api/v1/settings/auth"} {
-			if code, body := hostGet(t, def, "quader.example.com", p); code != 401 {
-				t.Fatalf("%s: %d %s, want 401", p, code, body)
+		for _, ep := range []struct{ name, host string }{{"default", "quader.example.com"}, {"customers", "packages.example.com"}} {
+			for _, p := range []string{"/api/v1/system/info", "/api/v1/system/replicas"} {
+				if code, body := hostGet(t, h.app.EndpointAddr(ep.name), ep.host, p); code != 401 {
+					t.Fatalf("%s %s: %d %s, want 401", ep.name, p, code, body)
+				}
 			}
 		}
 	})

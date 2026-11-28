@@ -73,7 +73,7 @@ func clonedReplica(t *testing.T, name string, mutate func(spec, labels map[strin
 	t.Cleanup(func() {
 		_, _ = kubectl("-n", cfg.namespace, "delete", "pod", name, "--wait=true", "--timeout=2m")
 		took := waitFor(t, "the registry to drop "+name, 2*time.Minute, 2*time.Second, func() bool {
-			rs, err := replicas()
+			rs, err := replicas(adminToken(t))
 			if err != nil {
 				return false
 			}

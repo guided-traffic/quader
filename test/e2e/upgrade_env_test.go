@@ -363,8 +363,10 @@ func (r upReplica) role() string {
 	return strings.Join(r.Roles, ",")
 }
 
+// upReplicas reads the registry with the token bootstrapAdmin minted for the installation under test, which the loops set up
+// before any step samples the registry.
 func upReplicas() ([]upReplica, error) {
-	code, _, body, err := edge("/api/v1/system/replicas")
+	code, _, body, err := edgeAs("/api/v1/system/replicas", adminTok)
 	if err != nil {
 		return nil, err
 	}

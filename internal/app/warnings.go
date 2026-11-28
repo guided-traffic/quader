@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"strings"
 	"time"
 )
 
@@ -15,10 +14,6 @@ const warnEvery = time.Hour
 func (a *App) standingWarnings() {
 	if a.sub.ClientListener && a.cfg.Server.BaseURL == "" {
 		a.log.Warn("server.base_url is not set: generated URLs are derived from the Host header of each request and a client can steer them; set it for any installation that is not local development (R-OPS-005)")
-	}
-	if a.cfg.System.BootstrapAnonymousRead {
-		a.log.Warn("system.bootstrap_anonymous_read is true: anyone who reaches the client listener can read the system information and the replica list; for local development only",
-			"base_url_https", strings.HasPrefix(strings.ToLower(a.cfg.Server.BaseURL), "https://"))
 	}
 }
 

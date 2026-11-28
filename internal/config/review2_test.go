@@ -60,32 +60,6 @@ func TestOutboundTrustStore(t *testing.T) {
 	})
 }
 
-func TestBootstrapAnonymousReadEndpoints(t *testing.T) {
-	t.Run("R-OPS-002 SA3 the guard looks at the base_url of every endpoint", func(t *testing.T) {
-		_, err := loadEdge(t, "system:\n  bootstrap_anonymous_read: true\nserver:\n  endpoints:\n    customers:\n      listen: \":8443\"\n      base_url: https://packages.example.com\n")
-		if !hasIssue(err, "system.bootstrap_anonymous_read") || !strings.Contains(err.Error(), "customers") {
-			t.Fatalf("err = %v", err)
-		}
-		if _, err := loadEdge(t, "system:\n  bootstrap_anonymous_read: true\nserver:\n  endpoints:\n    customers:\n      listen: \":8443\"\n      base_url: http://packages.example.com\n"); err != nil {
-			t.Fatalf("plain http endpoint refused: %v", err)
-		}
-	})
-}
-
-func TestBootstrapAnonymousReadLocalhostNames(t *testing.T) {
-	t.Run("R-OPS-002 a name below .localhost (RFC 6761) counts as loopback for the guard", func(t *testing.T) {
-		for _, u := range []string{"https://packages.quader.localhost:8080", "https://quader.localhost"} {
-			file := "system:\n  bootstrap_anonymous_read: true\nserver:\n  endpoints:\n    customers:\n      listen: \":8443\"\n      base_url: " + u + "\n"
-			if _, err := loadEdge(t, file); err != nil {
-				t.Errorf("%s: %v", u, err)
-			}
-		}
-		if !localOrigin("https://x.localhost") || localOrigin("https://localhost.example.com") || localOrigin("https://notlocalhost") {
-			t.Error("localOrigin matches the wrong names")
-		}
-	})
-}
-
 func TestEndpointHostRules(t *testing.T) {
 	t.Run("R-EP-003 SA4 a wildcard matches one DNS label and nothing else", func(t *testing.T) {
 		for _, h := range []string{"a_b.example.com", "-a.example.com", "a b.example.com", "é.example.com", ".example.com", "a.b.example.com", "example.com"} {

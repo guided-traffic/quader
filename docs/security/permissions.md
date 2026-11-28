@@ -298,17 +298,6 @@ can make a replica run extra epoch reads (at most 20 per second per replica) and
 until the poll applies it. They cannot add a grant, suppress an audit event or make a replica decide on older grants than the
 bound above.
 
-## The dev-profile bridge
-
-`system.bootstrap_anonymous_read: true` lets an anonymous caller hold `settings:read` for two operations, the system
-information and the replica list, on the default endpoint, while that endpoint admits anonymous requests
-([access.go](../../internal/app/access.go), `bridgeAccess`, `bootstrapPath`; the endpoint stage hands it the request path).
-The other operations of `settings:read` (the scheduled tasks, the encryption status, the authentication settings) stay
-closed (Q-AUTHZ-71; `TestBootstrapAnonymousReadOnlyOnDefaultEndpoint`). It opens no repository action, it is refused with an
-`https` base URL other than localhost, and every other permission goes to the engine. The exposure it causes is the one
-recorded as
-[H-63](roles-and-trust-boundaries.md#h-63--anonymous-read-of-installation-facts-and-the-replica-list-while-the-bootstrap-switch-is-on).
-
 ## Audit
 
 Refusals are recorded as `authz.denied` with the outcome `denied`: asynchronous, sent by the engine without any collapsing and

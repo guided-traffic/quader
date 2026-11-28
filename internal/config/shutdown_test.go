@@ -98,26 +98,6 @@ func TestForwardedHeaderKey(t *testing.T) {
 	})
 }
 
-func TestBootstrapAnonymousReadGuard(t *testing.T) {
-	t.Run("R-OPS-002 anonymous read is refused behind an https base_url", func(t *testing.T) {
-		_, err := loadWith(t, "QUADER_SYSTEM_BOOTSTRAP_ANONYMOUS_READ=true", "QUADER_SERVER_BASE_URL=https://quader.example.com")
-		if !hasIssue(err, "system.bootstrap_anonymous_read") {
-			t.Fatalf("got %v", err)
-		}
-	})
-	t.Run("R-OPS-002 anonymous read is allowed on loopback, plain http and without a base_url", func(t *testing.T) {
-		for _, u := range []string{"https://localhost:8443", "https://127.0.0.1", "https://[::1]:8443", "http://quader.dev.example", ""} {
-			env := []string{"QUADER_SYSTEM_BOOTSTRAP_ANONYMOUS_READ=true"}
-			if u != "" {
-				env = append(env, "QUADER_SERVER_BASE_URL="+u)
-			}
-			if _, err := loadWith(t, env...); err != nil {
-				t.Errorf("%q: %v", u, err)
-			}
-		}
-	})
-}
-
 func TestWatchedLoopCadence(t *testing.T) {
 	t.Run("R-ARCH-016 a schedule_tick at or above the watchdog timeout is refused naming both keys", func(t *testing.T) {
 		_, err := loadWith(t, "QUADER_JOBS_SCHEDULE_TICK=3m", "QUADER_HEALTH_WATCHDOG_TIMEOUT=2m")

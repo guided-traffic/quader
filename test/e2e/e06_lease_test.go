@@ -94,7 +94,7 @@ func TestE06Lease(t *testing.T) {
 					victim = p
 				}
 			}
-			before, err := replicas()
+			before, err := replicas(adminToken(t))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -130,7 +130,7 @@ func TestE06Lease(t *testing.T) {
 						}
 					}
 				}
-				if rs, err := replicas(); err == nil {
+				if rs, err := replicas(adminToken(t)); err == nil {
 					present := false
 					for _, r := range rs {
 						if r.InstanceUID == oldUID {

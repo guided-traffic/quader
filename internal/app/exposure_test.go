@@ -61,21 +61,17 @@ func TestR_EP_010_EndpointRulesFromConfiguration(t *testing.T) {
 
 func ptrTo[T any](v T) *T { return &v }
 
-// TestR_EP_013_EndpointStageLeavesTheEndpointToTheSubject: stage 7 no longer hands
-// the endpoint to the decision point through the context (Q-EP-20 (b)); it keeps
-// the request path for the bridge, and the subject takes the endpoint from the
-// listener's chain (edge.SubjectFrom, tested in internal/api/edge).
+// TestR_EP_013_EndpointStageLeavesTheEndpointToTheSubject: stage 7 does not hand
+// the endpoint to the decision point through the context (Q-EP-20 (b)); the
+// subject takes it from the listener's chain (edge.SubjectFrom, tested in
+// internal/api/edge).
 func TestR_EP_013_EndpointStageLeavesTheEndpointToTheSubject(t *testing.T) {
 	a := &App{}
-	var path, endpoint string
+	var endpoint string
 	h := a.endpointStage(&endpointRuntime{cfg: config.ResolvedEndpoint{Name: "customers"}})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		path, _ = r.Context().Value(requestPathKey{}).(string)
 		endpoint = edge.SubjectFrom(r).Endpoint
 	}))
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/files/it/generic-local/x", nil))
-	if path != "/files/it/generic-local/x" {
-		t.Fatalf("the bridge would see the path %q", path)
-	}
 	if endpoint != "" {
 		t.Fatalf("stage 7 handed endpoint %q to the subject; only the listener's chain sets it", endpoint)
 	}

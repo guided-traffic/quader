@@ -25,18 +25,17 @@ func TestStandingWarnings(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-005 the warnings repeat on the interval", func(t *testing.T) {
-		h := start(t, "web", map[string]string{"QUADER_SERVER_BASE_URL": "", "QUADER_SYSTEM_BOOTSTRAP_ANONYMOUS_READ": "true"})
+		h := start(t, "web", map[string]string{"QUADER_SERVER_BASE_URL": ""})
 		before := strings.Count(h.logs.String(), "server.base_url is not set")
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan struct{})
 		go func() { h.app.warnLoop(ctx, 20*time.Millisecond); close(done) }()
 		// The loop repeats every 20 ms; how many repeats a given stretch of wall-clock time holds
 		// depends on the scheduler, so wait for the third one instead of sleeping for a fixed time.
-		var after, anon int
+		var after int
 		for end := time.Now().Add(startGuard); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 			after = strings.Count(h.logs.String(), "server.base_url is not set")
-			anon = strings.Count(h.logs.String(), "system.bootstrap_anonymous_read is true")
-			if after >= before+3 && anon >= 4 {
+			if after >= before+3 {
 				break
 			}
 		}
@@ -45,16 +44,8 @@ func TestStandingWarnings(t *testing.T) {
 		if after < before+3 {
 			t.Fatalf("base_url warning count %d -> %d, want at least 3 repeats", before, after)
 		}
-		if anon < 4 {
-			t.Fatalf("anonymous-read warning logged %d times", anon)
-		}
 	})
-	t.Run("R-OPS-002 bootstrap_anonymous_read warns at start", func(t *testing.T) {
-		h := start(t, "web", map[string]string{"QUADER_SYSTEM_BOOTSTRAP_ANONYMOUS_READ": "true", "QUADER_SERVER_BASE_URL": "http://localhost:8080"})
-		if !strings.Contains(h.logs.String(), "system.bootstrap_anonymous_read is true") {
-			t.Fatalf("no warning at start:\n%s", h.logs.String())
-		}
-	})
+
 	t.Run("R-OPS-005 a worker does not warn about the client origin", func(t *testing.T) {
 		h := start(t, "worker", map[string]string{"QUADER_SERVER_BASE_URL": ""})
 		if strings.Contains(h.logs.String(), "server.base_url is not set") {

@@ -77,9 +77,8 @@ config:
     level: debug
   api:
     rate_limits:
-      # The load scripts and probes of the e2e suite (k6, E0.4 to E0.16) poll /api/v1/system/ping and
-      # /system/replicas anonymously from one address, far above the default anonymous class of
-      # R-API-016 (5/s, burst 20). The limiter stays on with a budget the load never reaches; the
+      # The load scripts and probes of the e2e suite (k6, E0.4 to E0.16) poll /api/v1/system/ping
+      # anonymously from one address, far above the default anonymous class of R-API-016 (5/s, burst 20). The limiter stays on with a budget the load never reaches; the
       # default itself is covered by test/integration/api.
       anonymous:
         requests_per_second: 1000
@@ -108,8 +107,6 @@ config:
   # (R-MAL-030, Q-MAL-90).
   malware:
     enabled: false
-  system:
-    bootstrap_anonymous_read: true         # until authentication ships nobody holds system.read; the E0.13 load reads /system/replicas
   # Login against the test IdP (E1.1, deploy/dev/keycloak.yaml) and the break-glass account (R-AUTH-014). The client
   # secret and the break-glass password come from secrets.oidc and secrets.breakGlass below, which render the file paths.
   # The issuer is the Service name; its certificate is of the dev CA, which the outbound client trusts through proxy.outbound.

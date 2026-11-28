@@ -5002,12 +5002,6 @@
     "system": {
       "additionalProperties": false,
       "properties": {
-        "bootstrap_anonymous_read": {
-          "default": false,
-          "description": "Development only: true lets anonymous callers read /api/v1/system/info and /api/v1/system/replicas on the default endpoint while it admits anonymous requests. Refused while the base URL of an endpoint is an https origin other than localhost.",
-          "type": "boolean",
-          "x-quader-env": "QUADER_SYSTEM_BOOTSTRAP_ANONYMOUS_READ"
-        },
         "heartbeat_interval": {
           "default": "10s",
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",

@@ -334,17 +334,9 @@ func (a *App) authStage() authArea {
 func clientAddr(r *http.Request) netip.Addr { return httpserver.InfoFrom(r.Context()).Client }
 
 // publicRoute tells the stage which requests match a management API operation
-// that is declared public. The development bridge system.bootstrap_anonymous_read
-// also lets a GET or HEAD of the two paths it opens (bootstrapPath: the system
-// information and the replica list) pass without a credential, and no other; the
-// decision point still decides the operation (bridgeAccess, access.go).
+// that is declared public.
 func (a *App) publicRoute(rt *endpointRuntime) func(*http.Request) bool {
-	bridge := a.cfg.System.BootstrapAnonymousRead
 	return func(r *http.Request) bool {
-		safe := r.Method == http.MethodGet || r.Method == http.MethodHead
-		if bridge && safe && bootstrapPath(r.URL.Path) {
-			return true
-		}
 		if rt.router == nil {
 			return false
 		}

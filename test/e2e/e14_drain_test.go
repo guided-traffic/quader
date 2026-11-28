@@ -403,7 +403,7 @@ func checkRegistryAfterDrain(t *testing.T, drained map[string]string, lostBefore
 	// A row left in the state draining is listed until system.heartbeat_stale_after has passed, so the list is read again
 	// until it settles.
 	waitFor(t, "R-OPS-003 R-UI-038 no drained process listed, no lost row, a ready replica of every main role", 60*time.Second, 2*time.Second, func() bool {
-		reps, err := replicas()
+		reps, err := replicas(adminToken(t))
 		if err != nil {
 			t.Logf("listing the replicas: %v", err)
 			return false
@@ -445,7 +445,7 @@ func dbAwayForTheWholeShutdown(t *testing.T, streams []*podLogStream, pod string
 // A pod restarted in place has older rows under its name, which are lost and not returned.
 func liveRowsOf(t *testing.T, pods []pod) map[string]string {
 	t.Helper()
-	reps, err := replicas()
+	reps, err := replicas(adminToken(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,7 +465,7 @@ func liveRowsOf(t *testing.T, pods []pod) map[string]string {
 // lostReplicas names the instance UIDs of the replicas the registry lists as lost.
 func lostReplicas(t *testing.T) map[string]bool {
 	t.Helper()
-	reps, err := replicas()
+	reps, err := replicas(adminToken(t))
 	if err != nil {
 		t.Fatal(err)
 	}
