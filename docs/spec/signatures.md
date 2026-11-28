@@ -6784,16 +6784,16 @@ and keeps it until its next change.
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 
 Component: the metadata documents under a gate (R-SIG-077, Q-SIG-89). Subject: clients of a gated npm, NuGet or Ansible repository that ask for
-a range or the newest version (`npm install pkg@^1`, a floating NuGet version, `ansible-galaxy collection install ns.name`). Specified for
-stage 3, not built. The documents list every version, the refused ones included, so the client takes the newest that fits and fails with the
+a range or the newest version (`npm install pkg@^1`, a floating NuGet version, `ansible-galaxy collection install ns.name`). Live wherever
+a gate is on. The documents list every version, the refused ones included, so the client takes the newest that fits and fails with the
 gate's `403`, also when an older signed version would fit. The text says why. What makes it real: a publisher that signs only some releases,
 or a release whose signature arrives after its publish.
 
 ### H-1200 · Docker and `ansible-galaxy` fail a first pull through a gated remote when the checks outlast the wait
 
 Component: the bounded wait (R-SIG-067, Q-SIG-85). Subject: the first pull of an image or a collection through a gated remote repository by
-Docker or `ansible-galaxy`, which do not retry a `503` (the malware gate's record of their sources, Q-MAL-3). Specified for stage 3, not
-built. When the fetch of the upstream's signatures and their check take longer than 25 s from the request's arrival, the pull fails with
+Docker or `ansible-galaxy`, which do not retry a `503` (the malware gate's record of their sources, Q-MAL-3). Live wherever a gate is on
+a remote repository. When the fetch of the upstream's signatures and their check take longer than 25 s from the request's arrival, the pull fails with
 the pending answer, which Docker shows as `503 Service Unavailable` alone
 ([H-1540](#h-1540--docker-podman-and-the-kubelet-show-no-text-while-a-signature-is-being-checked)) and `ansible-galaxy` as
 `HTTP Error 503` ([H-1541](#h-1541--ansible-galaxy-shows-only-the-status-of-a-refusal-of-an-archive-that-no-repository-stored-before)),
