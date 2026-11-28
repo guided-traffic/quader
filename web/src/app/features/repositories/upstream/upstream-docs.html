@@ -65,7 +65,9 @@
     <section class="readme-section" aria-labelledby="upstream-readme-title" data-testid="upstream-readme">
       <h3 id="upstream-readme-title" class="readme-title">
         <ng-container i18n="@@upstream.docs.readme">README</ng-container>
-        @if (answer()?.version; as v) {
+        @if (choices().length > 0) {
+          &ngsp;<ng-container *ngTemplateOutlet="picker" />
+        } @else if (answer()?.version; as v) {
           &ngsp;<span class="muted readme-version"><ng-container i18n="@@upstream.docs.readme-of">of</ng-container>&ngsp;<span translate="no">{{ v }}</span></span>
         }
       </h3>
@@ -85,7 +87,42 @@
   </p>
 }
 
+<!-- The switch between the versions' READMEs (R-CUR-028): the version shown names the button, and a menu of the versions the
+     list shows, the newest marked Latest, as the switch of a stored version's page (R-UI-218). NuGet and the Galaxy keep a README per
+     version; npm's registry keeps the latest's only, so npm has none. -->
+<ng-template #picker>
+  <button
+    type="button"
+    class="btn btn-default readme-switch"
+    data-testid="upstream-readme-version"
+    [cdkMenuTriggerFor]="readmeMenu"
+    [attr.aria-label]="pickerLabel()"
+    [attr.title]="readmeVersion()"
+  >
+    <span class="material-icons" aria-hidden="true">history</span>
+    <span class="switch-version" translate="no">{{ readmeVersion() }}</span>
+    <span class="material-icons chevron" aria-hidden="true">keyboard_arrow_down</span>
+  </button>
+  <ng-template #readmeMenu>
+    <div class="menu readme-menu" cdkMenu>
+      <p class="menu-heading" i18n="@@upstream.docs.readme-versions">README of version</p>
+      @for (v of choices(); track v) {
+        <button type="button" class="menu-item" cdkMenuItem [attr.aria-current]="v === readmeVersion() ? 'true' : null" (cdkMenuItemTriggered)="pick(v)">
+          <span class="material-icons check" aria-hidden="true">{{ v === readmeVersion() ? 'check' : '' }}</span>
+          <span class="item-version" translate="no">{{ v }}</span>
+          @if (v === about()?.version) {
+            <span class="badge" i18n="@@pkg.switch.latest">Latest</span>
+          }
+        </button>
+      }
+    </div>
+  </ng-template>
+</ng-template>
+
 <ng-template #body>
+  @if (inRow() && choices().length > 0) {
+    <p class="readme-pick"><ng-container *ngTemplateOutlet="picker" /></p>
+  }
   @if (loading() && !answer()) {
     <quader-loading i18n="@@upstream.docs.loading">Reading the README from the upstream.</quader-loading>
   } @else if (stateSentence(); as s) {

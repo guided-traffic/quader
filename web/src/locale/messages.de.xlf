@@ -35070,7 +35070,7 @@
     <unit id="upstream.docs.readme">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:67,68</note>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:141</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:160</note>
       </notes>
       <segment>
         <source>README</source>
@@ -35079,7 +35079,7 @@
     </unit>
     <unit id="upstream.docs.readme-of">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:69</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:71</note>
       </notes>
       <segment>
         <source>of</source>
@@ -35088,8 +35088,8 @@
     </unit>
     <unit id="pkg.readme.none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:77,78</note>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:125,129</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:79,80</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:162,166</note>
         <note category="location">src/app/views/packages/package-version-view.html:370,372</note>
       </notes>
       <segment>
@@ -35099,7 +35099,7 @@
     </unit>
     <unit id="upstream.docs.oci-none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:80,82</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:82,84</note>
       </notes>
       <segment>
         <source> An image carries no README. Its description, licence and links are read from its manifest once a version is stored. </source>
@@ -35108,16 +35108,35 @@
     </unit>
     <unit id="upstream.docs.deb-later">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:84,89</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:86,90</note>
       </notes>
       <segment>
         <source> A package&apos;s long description, homepage and relations are shown once a version of it is stored. </source>
         <target> Die ausführliche Beschreibung, die Homepage und die Beziehungen eines Pakets werden angezeigt, sobald eine seiner Versionen gespeichert ist. </target>
       </segment>
     </unit>
+    <unit id="upstream.docs.readme-versions">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:108,110</note>
+      </notes>
+      <segment>
+        <source>README of version</source>
+        <target>README der Version</target>
+      </segment>
+    </unit>
+    <unit id="pkg.switch.latest">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:114,116</note>
+        <note category="location">src/app/views/packages/version-switch.ts:53,54</note>
+      </notes>
+      <segment>
+        <source>Latest</source>
+        <target>Neueste</target>
+      </segment>
+    </unit>
     <unit id="upstream.docs.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:90,91</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:127,128</note>
       </notes>
       <segment>
         <source>Reading the README from the upstream.</source>
@@ -35126,7 +35145,7 @@
     </unit>
     <unit id="upstream.docs.show-less">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:106,108</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:143,145</note>
       </notes>
       <segment>
         <source>Show less of the README</source>
@@ -35135,7 +35154,7 @@
     </unit>
     <unit id="upstream.docs.show-all">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:108,110</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.html:145,147</note>
       </notes>
       <segment>
         <source>Show the whole README</source>
@@ -35144,7 +35163,7 @@
     </unit>
     <unit id="pkg.meta.homepage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:27</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:28</note>
         <note category="location">src/app/views/packages/image-facts.ts:295</note>
         <note category="location">src/app/views/packages/version-metadata.ts:462</note>
       </notes>
@@ -35155,7 +35174,7 @@
     </unit>
     <unit id="pkg.meta.docs-site">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:29</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:30</note>
         <note category="location">src/app/views/packages/version-metadata.ts:464</note>
       </notes>
       <segment>
@@ -35165,7 +35184,7 @@
     </unit>
     <unit id="pkg.meta.documentation">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:29</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:30</note>
         <note category="location">src/app/views/packages/image-facts.ts:296</note>
         <note category="location">src/app/views/packages/version-metadata.ts:464</note>
       </notes>
@@ -35176,7 +35195,7 @@
     </unit>
     <unit id="pkg.meta.source">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:31</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:32</note>
         <note category="location">src/app/views/packages/image-facts.ts:297</note>
         <note category="location">src/app/views/packages/version-metadata.ts:465</note>
       </notes>
@@ -35187,7 +35206,7 @@
     </unit>
     <unit id="pkg.meta.bugs">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:33</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:34</note>
         <note category="location">src/app/views/packages/version-metadata.ts:466</note>
       </notes>
       <segment>
@@ -35197,7 +35216,7 @@
     </unit>
     <unit id="pkg.meta.all-frameworks">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:72</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:73</note>
         <note category="location">src/app/views/packages/version-metadata.ts:173</note>
       </notes>
       <segment>
@@ -35205,9 +35224,18 @@
         <target>Alle Frameworks</target>
       </segment>
     </unit>
+    <unit id="upstream.docs.readme-switch">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:149</note>
+      </notes>
+      <segment>
+        <source>README of version <ph id="0" equiv="version" disp="this.readmeVersion() ?? &apos;&apos;"/>, switch the version</source>
+        <target>README der Version <ph id="0" equiv="version" disp="this.readmeVersion() ?? &apos;&apos;"/>, Version wechseln</target>
+      </segment>
+    </unit>
     <unit id="upstream.docs.dependencies-of">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:137</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:156</note>
       </notes>
       <segment>
         <source>Dependencies of <ph id="0" equiv="version" disp="v"/></source>
@@ -35216,7 +35244,7 @@
     </unit>
     <unit id="pkg.meta.dependencies">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:137</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:156</note>
         <note category="location">src/app/views/packages/package-version-view.html:595,596</note>
       </notes>
       <segment>
@@ -35226,7 +35254,7 @@
     </unit>
     <unit id="upstream.docs.unreachable">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:144</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:163</note>
       </notes>
       <segment>
         <source>The upstream keeps this README on <ph id="0" equiv="host" disp="host"/>, a host this repository does not reach; Quader did not ask there.</source>
@@ -35235,7 +35263,7 @@
     </unit>
     <unit id="upstream.docs.limited">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:155</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:174</note>
       </notes>
       <segment>
         <source>The upstream rate-limits this repository until <ph id="0" equiv="time" disp="clockAfter(seconds)"/>; the README is read after that.</source>
@@ -35371,7 +35399,7 @@
     </unit>
     <unit id="upstream.rule.own-line">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:111</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:113</note>
       </notes>
       <segment>
         <source>Rule: this version</source>
@@ -35380,7 +35408,7 @@
     </unit>
     <unit id="upstream.rule.package-range-line">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:116</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:118</note>
       </notes>
       <segment>
         <source>Rule: the package&apos;s range</source>
@@ -35389,7 +35417,7 @@
     </unit>
     <unit id="upstream.rule.package-line">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:117</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:119</note>
       </notes>
       <segment>
         <source>Rule: the package</source>
@@ -35398,7 +35426,7 @@
     </unit>
     <unit id="upstream.versions.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:134</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:136</note>
       </notes>
       <segment>
         <source>The upstream lists no version of this package.</source>
@@ -35407,7 +35435,7 @@
     </unit>
     <unit id="upstream.versions.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:135</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:137</note>
       </notes>
       <segment>
         <source>No version matches.</source>
@@ -35416,7 +35444,7 @@
     </unit>
     <unit id="upstream.col.delivery">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:143</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:145</note>
       </notes>
       <segment>
         <source>Delivery</source>
@@ -35425,7 +35453,7 @@
     </unit>
     <unit id="upstream.col.cache">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:144</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:146</note>
       </notes>
       <segment>
         <source>Cache</source>
@@ -35434,7 +35462,7 @@
     </unit>
     <unit id="upstream.versions.showing">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:278</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:280</note>
       </notes>
       <segment>
         <source>Showing <ph id="0" equiv="shown" disp="groupedCount(n)"/> of <ph id="1" equiv="total" disp="groupedCount(p.total)"/></source>
@@ -35443,7 +35471,7 @@
     </unit>
     <unit id="upstream.act.download">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:313</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:315</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -35452,7 +35480,7 @@
     </unit>
     <unit id="upstream.act.examine">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:315</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:317</note>
       </notes>
       <segment>
         <source>Download for examination</source>
@@ -35461,7 +35489,7 @@
     </unit>
     <unit id="upstream.act.discard">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:317</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:319</note>
       </notes>
       <segment>
         <source>Discard</source>
@@ -35470,7 +35498,7 @@
     </unit>
     <unit id="upstream.rule.this-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:367</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:369</note>
       </notes>
       <segment>
         <source>Rule: this package</source>
@@ -35479,7 +35507,7 @@
     </unit>
     <unit id="upstream.preview.title-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:379</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:381</note>
       </notes>
       <segment>
         <source>Every version of <ph id="0" equiv="name" disp="name"/></source>
@@ -69321,15 +69349,6 @@
       <segment>
         <source>Loading the versions.</source>
         <target>Die Versionen werden geladen.</target>
-      </segment>
-    </unit>
-    <unit id="pkg.switch.latest">
-      <notes>
-        <note category="location">src/app/views/packages/version-switch.ts:53,54</note>
-      </notes>
-      <segment>
-        <source>Latest</source>
-        <target>Neueste</target>
       </segment>
     </unit>
     <unit id="pkg.switch.all">

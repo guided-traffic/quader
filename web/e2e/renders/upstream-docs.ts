@@ -253,6 +253,11 @@ export async function* upstreamReadmeNuGetWalk(p: Page): AsyncGenerator<string> 
   await open(p, '?name=newtonsoft.json');
   await expect(p.locator(`${tab} [data-testid="upstream-readme"] quader-package-readme .readme`)).toBeVisible();
   yield 'readme';
+  // The switch back through the versions' READMEs, its menu open (R-CUR-028): NuGet keeps a README per version.
+  await p.locator(`${tab} [data-testid="upstream-readme-version"]`).click();
+  await expect(p.locator('.readme-menu .menu-item').first()).toBeVisible();
+  yield 'readme-versions';
+  await p.keyboard.press('Escape');
   await p.unrouteAll({ behavior: 'ignoreErrors' });
 }
 

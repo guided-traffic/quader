@@ -69,7 +69,7 @@ the allow rules stay.
 | Levels | A Debian remote's suites and components; type an npm scope or a Docker Hub namespace to open it |
 | A package's row | Newest version, state (**Delivered**, **Allowed**, **Blocked**, **Not allowed**, **Requested**) and **Stored** |
 | An opened package | Its versions, newest first, 100 at a time: published, size, state, the deciding rule, the cache's state and the verdicts |
-| What the registry tells | For npm, NuGet and Ansible Galaxy before a version is stored: deprecation, licence, links, **README** and **Dependencies**, read live and not kept |
+| What the registry tells | For npm, NuGet and Ansible Galaxy before a version is stored: deprecation, licence, links, **README** and **Dependencies**, read live and not kept; NuGet and Galaxy switch to an older version's README with the button beside its heading |
 
 In a repository that delivers only what is allowed, a search shows only what is delivered and says how many hits it leaves out. The
 address keeps the search, so you can share the link. When the registry cannot be asked, the tab says why and until when.

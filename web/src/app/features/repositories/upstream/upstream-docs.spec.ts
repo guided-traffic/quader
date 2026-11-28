@@ -69,6 +69,36 @@ describe('An upstream package before a version is stored (R-CUR-028)', () => {
     await expectAccessible(docs);
   });
 
+  it('R-CUR-028 a NuGet package switches back through the versions\' READMEs, the newest first; npm keeps the latest\'s only', async () => {
+    const { root, fixture, catalogue } = await open(
+      LOOKUP,
+      (c) => {
+        c.packages['lodash'] = upstreamPackage({ readme: true, about: upstreamAbout() });
+        c.readmes['lodash'] = upstreamReadme(README);
+      },
+      'nuget',
+    );
+    const readme = root.querySelector<HTMLElement>('[data-testid="upstream-readme"]')!;
+    const trigger = readme.querySelector<HTMLButtonElement>('h3 [data-testid="upstream-readme-version"]')!;
+    expect(text(trigger)).toContain('4.17.21');
+    expect(trigger.getAttribute('aria-label')).toBe('README of version 4.17.21, switch the version');
+    await expectAccessible(readme);
+    trigger.click();
+    await settle(fixture);
+    const items = [...document.querySelectorAll<HTMLButtonElement>('.readme-menu .menu-item')];
+    expect(items.map((b) => text(b))).toEqual(['check4.17.21Latest', '4.17.20']);
+    items[1]!.click();
+    await settle(fixture);
+    expect(catalogue.calls.filter((call) => call.startsWith('readme'))).toEqual(['readme lodash 4.17.21', 'readme lodash 4.17.20']);
+    expect(text(readme.querySelector('[data-testid="upstream-readme-version"]')!)).toContain('4.17.20');
+
+    const npm = await open(LOOKUP, (c) => {
+      c.packages['lodash'] = upstreamPackage({ readme: true, about: upstreamAbout() });
+      c.readmes['lodash'] = upstreamReadme(README);
+    });
+    expect(npm.root.querySelector('[data-testid="upstream-readme-version"]')).toBeNull();
+  });
+
   it('R-CUR-028 the README is asked once for a package and a version, not with every read of its versions', async () => {
     const { fixture, catalogue } = await open(LOOKUP, (c) => {
       c.packages['lodash'] = upstreamPackage({ readme: true, about: upstreamAbout() });

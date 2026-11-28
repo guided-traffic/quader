@@ -4103,8 +4103,11 @@ Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected 
 | (a) The screen asks the README of `about.version`: npm's `latest`, NuGet's newest registration leaf, the Galaxy's highest version (chosen) | the version is a parameter | One request: NuGet's and the Galaxy's addresses need the version, which the lookup knows; the README and the facts are of one version | A README of an older version is not offered on the tab |
 | (b) The format finds the newest itself | — | No parameter | A second request (the Galaxy's collection document, NuGet's index) |
 
-**Choice:** (a); without a version the format finds its newest (one more request). Browsing back through the versions' READMEs on the
-tab is not built (H-2201). **Applied in the spec:** R-CUR-028.
+**Choice:** (a); without a version the format finds its newest (one more request). **Applied in the spec:** R-CUR-028.
+
+**Revisited 2026-11-28:** NuGet's and the Galaxy's tab switches back through the READMEs of the versions its list shows: the README's
+heading names its version on a button whose menu lists them, the newest marked **Latest**, as a stored version's switch (R-UI-218); a
+pick asks that version's README (one catalogue request, charged to the budget). npm has no switch: its registry keeps the latest's only.
 
 ### Q-CUR-262 · Debian shows the short description the parse keeps, and no more
 
@@ -5001,12 +5004,6 @@ Component: the catalogue of a Debian remote (R-CUR-028, Q-CUR-262). Subject: a r
 keeps the short description and not the long one, the `Homepage` or the relations; `deb_remote_descriptions` is not written (Q-CUR-62).
 The tab says that they are shown once a version is stored. What closes it: the parse keeps them (a migration, and the parse of
 `Translation-en`).
-
-### H-2201 · The tab Upstream shows the README of the newest version only
-
-Component: the tab Upstream (R-CUR-028, Q-CUR-261). Subject: a reader who wants an older version's README before it is stored. Live. NuGet
-and the Galaxy serve a README per version and the API takes the version; the screen asks the version the facts name. npm's registry keeps
-the latest version's README only.
 
 ### H-2202 · A README address the repository does not reach costs a unit of the budget
 

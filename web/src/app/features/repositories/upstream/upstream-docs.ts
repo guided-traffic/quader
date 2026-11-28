@@ -1,3 +1,4 @@
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { ApiError } from '../../../api/problem';
@@ -80,6 +81,10 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
 /** The formats whose upstream serves a README the tab reads (R-CUR-028): npm, NuGet, Ansible Galaxy. */
 const README_FORMATS: ReadonlySet<string> = new Set(['npm', 'nuget', 'ansible']);
 
+/** The formats whose upstream keeps a README per version, so the tab switches back through them: NuGet, Ansible Galaxy. npm's registry
+ * keeps the latest version's only (R-CUR-028, Q-CUR-261). */
+const PER_VERSION_README: ReadonlySet<string> = new Set(['nuget', 'ansible']);
+
 /** The height a README shows before **Show the whole README**: the versions stay within reach (R-UI-215, Q-UI-1340). */
 export const README_CLIP_REM = 24;
 
@@ -94,7 +99,7 @@ export const README_CLIP_REM = 24;
  */
 @Component({
   selector: 'quader-upstream-docs',
-  imports: [DependencyList, Disclosure, ErrorNotice, Loading, NgTemplateOutlet, PackageReadmeView, PackageTags, VersionLinks],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DependencyList, Disclosure, ErrorNotice, Loading, NgTemplateOutlet, PackageReadmeView, PackageTags, VersionLinks],
   templateUrl: './upstream-docs.html',
   styleUrl: './upstream-docs.scss',
 })
@@ -113,6 +118,8 @@ export class UpstreamDocs {
   readonly project = input.required<string>();
   /** The upstream's keywords of the package (R-ANS-047); shown here on the package's own view, in a row by the row's line. */
   readonly keywords = input<readonly string[] | undefined>(undefined);
+  /** The versions the list below shows: the README switches back through them where the upstream keeps one per version. */
+  readonly versions = input<readonly string[]>([]);
 
   protected readonly externalRel = EXTERNAL_REL;
   protected readonly answer = signal<UpstreamReadme | null>(null);
@@ -122,12 +129,24 @@ export class UpstreamDocs {
   protected readonly whole = signal(false);
   /** The README is taller than its first 24 rem, so the button is there. */
   protected readonly clipped = signal(false);
+  /** The version whose README the reader picked; null reads the newest, the version the facts name. */
+  protected readonly picked = signal<string | null>(null);
   private asked = '';
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly format = computed(() => this.actions.format());
   /** The format's upstream serves a README, so a package without one, or a reader without the wiki, is told there is none. */
   protected readonly readmeFormat = computed(() => README_FORMATS.has(this.format()));
+  /** The version whose README is read: the picked one, else the newest. */
+  protected readonly readmeVersion = computed(() => this.picked() ?? this.about()?.version ?? null);
+  /** The versions the README switches through, the newest first: where the upstream keeps a README per version, more than one. */
+  protected readonly choices = computed(() => {
+    if (!PER_VERSION_README.has(this.format())) return [];
+    const newest = this.about()?.version;
+    const all = [...new Set([...(newest ? [newest] : []), ...this.versions()])];
+    return all.length > 1 ? all : [];
+  });
+  protected readonly pickerLabel = computed(() => $localize`:@@upstream.docs.readme-switch:README of version ${this.readmeVersion() ?? ''}:version:, switch the version`);
   protected readonly links = computed(() => aboutLinks(this.about(), this.format()));
   protected readonly licenseHref = computed(() => licenseHref(this.about()));
   protected readonly dependencies = computed(() => aboutDependencies(this.about(), this.format()));
@@ -158,8 +177,12 @@ export class UpstreamDocs {
   constructor() {
     // One read per package and version: the package's answer is read again every few seconds (R-UI-213), the README is not.
     effect(() => {
+      this.name();
+      untracked(() => this.picked.set(null));
+    });
+    effect(() => {
       const name = this.name();
-      const version = this.about()?.version ?? null;
+      const version = this.readmeVersion();
       const may = this.readme();
       untracked(() => {
         const key = may ? JSON.stringify([name, version]) : '';
@@ -216,6 +239,11 @@ export class UpstreamDocs {
   }
 
   protected retry(): void {
-    void this.read(this.name(), this.about()?.version ?? null);
+    void this.read(this.name(), this.readmeVersion());
+  }
+
+  /** The reader picked a version: its README is read once (one catalogue request, charged to the budget); the newest is no pick. */
+  protected pick(version: string): void {
+    this.picked.set(version === this.about()?.version ? null : version);
   }
 }

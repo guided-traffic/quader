@@ -92,7 +92,7 @@
   </div>
 
   <!-- What the package tells before a version is stored (R-CUR-028): the newest version's facts, its README, its dependencies. -->
-  <quader-upstream-docs [name]="name()" [project]="project()" [about]="p.about" [keywords]="p.keywords" [readme]="p.readme === true" [inRow]="inRow()" />
+  <quader-upstream-docs [name]="name()" [project]="project()" [about]="p.about" [keywords]="p.keywords" [readme]="p.readme === true" [inRow]="inRow()" [versions]="versionNames()" />
 
   <div class="versions-head">
     <div class="filter-field">

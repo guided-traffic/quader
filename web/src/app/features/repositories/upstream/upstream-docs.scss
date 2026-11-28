@@ -72,3 +72,42 @@
   font-size: var(--quader-text-size);
   font-weight: 600;
 }
+
+// The switch of the README's version: the stored version page's switch, small enough for the heading's line.
+.readme-switch {
+  gap: var(--quader-space-1);
+  max-inline-size: 100%;
+  padding-inline-end: var(--quader-space-1);
+  font-weight: 400;
+
+  .material-icons {
+    flex: none;
+    font-size: 1rem;
+  }
+}
+
+.switch-version {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.readme-pick {
+  margin: 0 0 var(--quader-space-2);
+}
+
+.readme-menu {
+  max-inline-size: min(24rem, calc(100vw - 2rem));
+
+  .check {
+    flex: none;
+    inline-size: 1rem;
+    font-size: 1rem;
+  }
+
+  .item-version {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}

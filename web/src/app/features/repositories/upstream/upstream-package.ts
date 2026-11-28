@@ -82,6 +82,8 @@ export class UpstreamPackageView {
 
   protected readonly pkg = signal<UpstreamPackage | null>(null);
   protected readonly versions = signal<readonly UpstreamVersion[]>([]);
+  /** The versions the list shows, by name: the README switches back through them (R-CUR-028). */
+  protected readonly versionNames = computed(() => this.versions().map((v) => v.version));
   protected readonly next = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
