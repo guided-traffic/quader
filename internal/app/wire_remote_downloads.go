@@ -59,7 +59,9 @@ func (syncIntervalHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.
 }
 
 // OnDelete implements [repository.Hooks]: the syncs go with the repository's row.
-func (syncIntervalHook) OnDelete(context.Context, meta.Tx, repository.Caller, repository.Repository) error { return nil }
+func (syncIntervalHook) OnDelete(context.Context, meta.Tx, repository.Caller, repository.Repository) error {
+	return nil
+}
 
 // downloads returns the queue's service of the process.
 func (a *App) downloads() (*queue.Service, error) {
