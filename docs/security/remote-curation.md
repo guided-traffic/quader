@@ -149,6 +149,8 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 
 - A probe's background download keeps its charge and bounds (R-REPO-065), as a row of the queue.
 - A download ahead writes no download statistics and no usage download, so the figures of downloads stay the clients'.
+- A client's failed fetch writes a row of origin `client` at most once per download and at most 60 times per repository, replica and
+  minute, whatever the number of files that fail (Q-CUR-19); at most 1,000 such rows stay per repository.
 
 ## What is kept of content no client may get
 
@@ -277,15 +279,6 @@ Live. A replica sums the refusals per subject in memory and writes them every 5 
 loses what it summed since its last write, and a replica that cannot write keeps at most 8,192 subjects. The event
 `remote.delivery.refused` and the metric are not affected. What makes it real: a crash of a replica that answers many refusals; the
 figure is a decider's hint, never a control.
-
-### H-1840 · Clients' failures of many files write as many rows a minute
-
-Component: the rows of clients' failed fetches (R-CUR-011, Q-CUR-19, Q-CUR-84). Subject: the database of the installation. Live since the
-download queue (R4) is built. A failure is written at most once per repository and file per replica and minute, and at most 1,000 such
-rows stay per repository, but the throttle is per file: a client, or several, that asks a failing upstream for many different files
-causes one write per file and replica a minute, each followed by the trim of the repository's client rows. What makes it real: an
-upstream that fails while a build fetches thousands of files through a remote, or a caller who requests made-up paths of a remote whose
-upstream answers them with a 5xx instead of a 404.
 
 ### H-1841 · The usage overview does not name who started a bulk
 

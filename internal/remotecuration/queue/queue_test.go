@@ -221,6 +221,28 @@ func TestR_CUR_011_AClientsFailureIsWrittenOncePerDownloadAndMinute(t *testing.T
 	}
 }
 
+// R-CUR-011: one repository's client failures write at most 60 rows per replica and minute, whatever the number of its downloads that
+// fail (H-1840); another repository writes beside it, and the next minute writes again.
+func TestR_CUR_011_ARepositorysClientFailuresWriteAtMostSixtyRowsAMinute(t *testing.T) {
+	f := newFixture(t, DefaultSettings())
+	fail := remotecuration.Failure{Class: remotecuration.ClassUpstreamError, Step: remotecuration.StepStatus, Status: 502}
+	for i := range 100 {
+		f.svc.ClientFailure(context.Background(), 1, fmt.Sprintf("pkg-%d", i), "1.0.0", "pkg.tgz", fail)
+	}
+	if len(f.store.written) != clientRepoWrites {
+		t.Fatalf("%d writes of one repository in a minute, want %d", len(f.store.written), clientRepoWrites)
+	}
+	f.svc.ClientFailure(context.Background(), 2, "pkg-0", "1.0.0", "pkg.tgz", fail)
+	if len(f.store.written) != clientRepoWrites+1 {
+		t.Fatalf("another repository was held by the first's bound: %d writes", len(f.store.written))
+	}
+	f.now = f.now.Add(time.Minute)
+	f.svc.ClientFailure(context.Background(), 1, "pkg-99", "1.0.0", "pkg.tgz", fail)
+	if len(f.store.written) != clientRepoWrites+2 {
+		t.Errorf("%d writes after a minute, want one more", len(f.store.written))
+	}
+}
+
 // fakePlanner names the versions of every package and the packages of one section. It takes the versions as the planner of a worker
 // does, by a Picker over testOrder: a version with a "-" is a pre-release.
 type fakePlanner struct {

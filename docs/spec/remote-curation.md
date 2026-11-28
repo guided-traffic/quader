@@ -949,7 +949,8 @@ Priority: **P1** · Covers: RMT-027
   ([Q-CUR-81](#q-cur-81--the-step-of-a-failure-is-the-exchanges-where-an-exchange-failed)). A run that reaches the job's 30 minutes ends
   its attempt `bound`, step `body`, code `download_timeout` ([Q-CUR-83](#q-cur-83--a-probe-without-a-version-is-a-row-named-by-its-file-a-run-that-reaches-its-timeout-is-a-bound)).
 - **A client's failed fetch** is recorded in the same table (Q-CUR-19), so the tab answers "why did my pull fail": a fetch of a client
-  that ends with a failure of the classes above writes, at most once per repository and download per replica and minute, one row of
+  that ends with a failure of the classes above writes, at most once per repository and download per replica and minute and at most 60
+  times per repository, replica and minute whatever the number of downloads that fail, one row of
   origin `client` and state `failed` per repository and download, whose `occurrences` and failure (with the file that failed last) the
   next failure updates. A download is what a person asked for ([operations-and-observability.md](operations-and-observability.md)
   R-OPS-049): the file's name and version as the format classified it, so the layers of one image that fail are one row of the image
@@ -4895,7 +4896,6 @@ more expensively than its plan.
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
   [H-1730](../security/remote-curation.md#h-1730--a-catalogue-call-holds-a-whole-document-in-memory),
-  [H-1840](../security/remote-curation.md#h-1840--clients-failures-of-many-files-write-as-many-rows-a-minute) and
   [H-1841](../security/remote-curation.md#h-1841--the-usage-overview-does-not-name-who-started-a-bulk) and
   [H-1842](../security/remote-curation.md#h-1842--a-discard-leaves-what-a-version-shares-by-its-digest),
   [H-1880](../security/remote-curation.md#h-1880--the-queue-and-a-mirror-pass-of-one-repository-meet-an-upstreams-limit-apart) to

@@ -10,7 +10,8 @@ import (
 )
 
 // A client's failed fetch is a row of the queue (R-CUR-011, Q-CUR-19): a fetch of a client that ends with a failure of the classes of
-// R-CUR-011 writes, at most once per repository and download per replica and minute, one row of origin client and state failed per
+// R-CUR-011 writes, at most once per repository and download per replica and minute and at most clientRepoWrites times per repository,
+// replica and minute, one row of origin client and state failed per
 // repository and download, whose occurrences and failure (with the file that failed last) the next failure updates; at most
 // proxy.downloads.client_failures_per_repository such rows per repository, the oldest removed. A 404 of the upstream is not recorded:
 // the negative cache holds it (R-REPO-028). A download is what a person asked for (operations-and-observability.md R-OPS-049): the
@@ -23,12 +24,48 @@ const clientEvery = time.Minute
 // has more starts again empty.
 const clientThrottleMax = 10000
 
+// clientRepoWrites bounds the rows one repository's client failures write per replica and minute, whatever the number of its downloads
+// that fail (H-1840): a client that fails on many files no longer writes, and the retention trims, a row per file and minute.
+const clientRepoWrites = 60
+
 type clientThrottle struct {
 	mu   sync.Mutex
 	last map[string]time.Time
+	// repos counts a repository's writes in its current minute.
+	repos map[int64]repoWrites
 }
 
-func newClientThrottle() *clientThrottle { return &clientThrottle{last: map[string]time.Time{}} }
+type repoWrites struct {
+	since time.Time
+	n     int
+}
+
+func newClientThrottle() *clientThrottle {
+	return &clientThrottle{last: map[string]time.Time{}, repos: map[int64]repoWrites{}}
+}
+
+// takeRepo reports whether the repository may write one more row in its minute, and counts it.
+func (c *clientThrottle) takeRepo(repoID int64, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w, ok := c.repos[repoID]
+	if !ok || now.Sub(w.since) >= clientEvery {
+		if len(c.repos) >= clientThrottleMax {
+			for id, r := range c.repos {
+				if now.Sub(r.since) >= clientEvery {
+					delete(c.repos, id)
+				}
+			}
+		}
+		w = repoWrites{since: now}
+	}
+	if w.n >= clientRepoWrites {
+		return false
+	}
+	w.n++
+	c.repos[repoID] = w
+	return true
+}
 
 // take reports whether the key may be written now, and notes it.
 func (c *clientThrottle) take(key string, now time.Time) bool {
@@ -63,7 +100,7 @@ func (s *Service) ClientFailure(ctx context.Context, repoID int64, name, version
 	if name == "" {
 		name = file
 	}
-	if !s.clients.take(strconv.FormatInt(repoID, 10)+"\x00"+name+"\x00"+version, now) {
+	if !s.clients.take(strconv.FormatInt(repoID, 10)+"\x00"+name+"\x00"+version, now) || !s.clients.takeRepo(repoID, now) {
 		return
 	}
 	f.File, f.Attempt, f.At = file, 1, now
