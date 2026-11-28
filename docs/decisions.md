@@ -3438,6 +3438,31 @@ authorization of every route, so the change would reach far beyond the populate 
 
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/formats/debian.md](spec/formats/debian.md) R-DEB-021.
 
+### ADR-320 · A mirror plan names the versions it leaves out
+
+**Status:** Decided by the development agent — owner review at the walkthrough.
+
+**Context.** An OCI mirror's plan gives a tag whose manifest the registry does not accept (Docker schema 1, a manifest the reader refuses)
+no items, so one old tag does not fail an image every pass; nothing recorded the skip, and an image was quietly less complete than its
+settings said.
+
+**Decision.**
+
+- `discover.Plan` gains `Skipped []Skip` (`Version`, `Reason`). OCI's `MirrorPlan` fills it for each refused tag.
+- The engine logs each skip with its reason and counts them per attempt as `versionsSkipped` in the job's result and in the details of
+  `mirror.pass_completed`. The count is not stored with the pass, and the status screen does not show it.
+- `ContractVersion` stays (R-ARCH-025: an addition); `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** An operator finds a skipped tag in the log and its count in the job and the audit trail. A format that never skips
+leaves the field empty and changes nothing.
+
+**Alternatives considered.** Failing the name on a refused manifest (one schema 1 tag would keep an image from ever being mirrored,
+Q-OCI-182). A line on the status screen (a UI choice, left open in H-713).
+
+**Revisit condition:** a status screen that lists a pass's skipped versions.
+
+**Spec:** [spec/formats/oci.md](spec/formats/oci.md) Q-OCI-182; [spec/operations-and-observability.md](spec/operations-and-observability.md) the event `mirror.pass_completed`.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -12630,7 +12655,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-166](spec/formats/oci.md#q-oci-166--a-write-through-a-virtual-repository-without-a-deploy-target-is-refused-by-the-decision-point-before-the-handler) | A write through a virtual repository without a deploy target is refused by the decision point before the handler | Decided by the development agent | (a); R-OCI-028's criterion now says what a client sees. | [ADR-180](#adr-180--the-oci-write-routes-serve-the-class-virtual-and-the-handler-resolves-the-deployment-target) |
 | [Q-OCI-180](spec/formats/oci.md#q-oci-180--a-tag-is-the-version-of-everything-below-it-and-the-tags-an-exact-pattern-names-are-pinned-and-planned-after-the-wildcard-matches) | A tag is the version of everything below it, and the tags an exact pattern names are pinned and planned after the wildcard matches | Decided by the development agent | (a) Every item of a tag has the tag as its `Version`; the plan lists the wildcard matches newest first, then the exact tags newest first, marked `Pinned` | [ADR-182](#adr-182--the-oci-mirror-stores-through-the-hosts-artifact-fill-and-the-engine-counts-versions) |
 | [Q-OCI-181](spec/formats/oci.md#q-oci-181--a-platform-filter-without-a-variant-matches-every-variant-an-entry-without-one-is-the-architectures-default-and-an-attestation-follows-the-manifest-it-names) | A platform filter without a variant matches every variant, an entry without one is the architecture's default, and an attestation follows the manifest it names | Decided by the development agent | (a) `os/arch` matches every variant of the architecture; `os/arch/variant` matches that variant, and an entry without a variant counts as the default of its architecture (arm64 `v8`, arm `v7`); an attestation entry is selected when the entry it names is | — |
-| [Q-OCI-182](spec/formats/oci.md#q-oci-182--the-plan-reads-only-the-tags-the-engine-keeps-and-a-tag-the-registry-does-not-accept-has-no-items) | The plan reads only the tags the engine keeps, and a tag the registry does not accept has no items | Decided by the development agent | (a) The Upstream the engine lends tells the plan the bounds (`discover.Bounded`, Q-ARCH-415); the plan leaves out the tags the engine would drop; a manifest the registry refuses (`MANIFEST_INVALID`) gives the tag no items | [ADR-182](#adr-182--the-oci-mirror-stores-through-the-hosts-artifact-fill-and-the-engine-counts-versions) |
+| [Q-OCI-182](spec/formats/oci.md#q-oci-182--the-plan-reads-only-the-tags-the-engine-keeps-and-a-tag-the-registry-does-not-accept-has-no-items) | The plan reads only the tags the engine keeps, and a tag the registry does not accept has no items | Decided by the development agent | (a) The Upstream the engine lends tells the plan the bounds (`discover.Bounded`, Q-ARCH-415); the plan leaves out the tags the engine would drop; a manifest the registry refuses (`MANIFEST_INVALID`) gives the tag no items | [ADR-182](#adr-182--the-oci-mirror-stores-through-the-hosts-artifact-fill-and-the-engine-counts-versions), [ADR-320](#adr-320--a-mirror-plan-names-the-versions-it-leaves-out) |
 | [Q-OCI-183](spec/formats/oci.md#q-oci-183--a-name-stays-as-the-pattern-spells-it-through-the-discovery-and-the-plan-maps-it-to-the-docker-hub-name) | A name stays as the pattern spells it through the discovery, and the plan maps it to the Docker Hub name | Decided by the development agent | (a) `names` returns the exact patterns as written; `MirrorPlan` maps the name and every path it lists to `library/<n>` | — |
 | [Q-OCI-184](spec/formats/oci.md#q-oci-184--a-member-the-document-leaves-out-is-read-as-its-defaults-by-the-format-the-stored-document-does-not-carry-it) | A member the document leaves out is read as its defaults by the format; the stored document does not carry it | Decided by the development agent | (a) The format reads the defaults; the criterion says what the mirror does | — |
 | [Q-OCI-200](spec/formats/oci.md#q-oci-200--the-kubernetes-pull-row-reaches-the-registry-through-a-forwarder-on-the-node-and-a-host-configuration-of-the-nodes-containerd) | The Kubernetes pull row reaches the registry through a forwarder on the node and a host configuration of the node's containerd | Decided by the development agent | (a) A forwarder on the control-plane node from `127.0.0.1:<edge port>` to the edge's NodePort, the dev CA and a `hosts.toml` in `/etc/containerd/certs.d/localhost:<edge port>`, and `config_path` set in `deploy/dev/kind.yaml` | [ADR-188](#adr-188--the-oci-e2e-clients-run-privileged-in-a-namespace-of-their-own-and-the-kubelet-row-is-served-by-a-forwarder-on-the-node) |

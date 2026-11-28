@@ -467,6 +467,10 @@ func TestForeignLayersAndInvalidManifestsAreSkipped(t *testing.T) {
 	if got := pathsOf(plan.Items); !reflect.DeepEqual(got, want) {
 		t.Errorf("items %v, want %v", got, want)
 	}
+	// The refused tag is named with its reason, so the engine logs and counts it.
+	if len(plan.Skipped) != 1 || plan.Skipped[0].Version != "old" || plan.Skipped[0].Reason == "" {
+		t.Errorf("skipped %+v", plan.Skipped)
+	}
 }
 
 // R-OCI-026: a name the upstream does not have is an empty plan, and a name with too many tags fails.

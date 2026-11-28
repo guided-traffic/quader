@@ -221,7 +221,8 @@ PostgreSQL through `mirror.Store`.
 - **`state`** of the status: `waiting` is a pass in progress with no running job (a deferred or failed attempt, a release);
   `failing` is `consecutive_failures >= 3`.
 - **The job results**: `{"outcome", "kind", "method", "packages", "packagesFailed", "itemsStored", "bytesStored",
-  "discoveryComplete"}` for an end, `{"deferred": "rate_limited", "until": <RFC 3339>}` for a long wait,
+  "discoveryComplete", "versionsSkipped"}` for an end (`versionsSkipped`: the versions the attempt's plans named in `Plan.Skipped`, each
+  also logged with its reason), `{"deferred": "rate_limited", "until": <RFC 3339>}` for a long wait,
   `{"outcome": "stopped", "reason": "fence_lost"}`, `{"skipped": "repository_gone" | "not_mirror" | "paused"}` for a job that
   started nothing (`invalid_document` and `rate_limited` are new); the dispatch's `{"repositories", "enqueued"}`. A failed attempt ends the job with the error
   `mirror pass failed (<code>): <message>`.

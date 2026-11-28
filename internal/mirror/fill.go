@@ -241,6 +241,12 @@ func (p *pass) plan(ctx context.Context, name string, st *pkgState) (plan discov
 		plan, e = p.lister.MirrorPlan(c, p.up, name)
 		return e
 	})
+	if err == nil && len(plan.Skipped) > 0 {
+		for _, s := range plan.Skipped {
+			p.log.Warn("mirror: a version is skipped", "name", name, "version", s.Version, "reason", s.Reason)
+		}
+		p.add(func(c *counters) { c.skipped += int64(len(plan.Skipped)) })
+	}
 	return plan, err
 }
 

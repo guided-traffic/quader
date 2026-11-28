@@ -32,9 +32,10 @@ const (
 	haltShutdown      // the host says the process is shutting down: the job is released, nothing is written
 )
 
-// counters are the counters of the pass in progress as the row holds them.
+// counters are the counters of the pass in progress as the row holds them; skipped, the versions the plans left out, is the
+// attempt's own and is not stored.
 type counters struct {
-	names, done, failed, items, bytes int64
+	names, done, failed, items, bytes, skipped int64
 }
 
 type pass struct {

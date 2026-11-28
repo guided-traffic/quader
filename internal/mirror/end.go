@@ -117,9 +117,13 @@ func (p *pass) end(ctx context.Context, outcome string, o endOpts) error {
 	if sum.Method != nil {
 		method = *sum.Method
 	}
+	p.mu.Lock()
+	skipped := p.c.skipped
+	p.mu.Unlock()
 	p.record(ctx, audit.EventMirrorPassCompleted, audit.Success, "", map[string]any{
 		"kind": sum.Kind, "method": method, "outcome": outcome, "packages": sum.Packages, "packagesFailed": sum.PackagesFailed,
 		"itemsStored": sum.ItemsStored, "bytesStored": sum.BytesStored, "discoveryComplete": sum.DiscoveryComplete, "job": p.fence.JobID,
+		"versionsSkipped": skipped,
 	})
 	if boundNew && p.bound != nil {
 		p.mu.Lock()
@@ -129,7 +133,7 @@ func (p *pass) end(ctx context.Context, outcome string, o endOpts) error {
 	}
 	return p.res.SetResult(map[string]any{
 		"outcome": outcome, "kind": sum.Kind, "method": method, "packages": sum.Packages, "packagesFailed": sum.PackagesFailed,
-		"itemsStored": sum.ItemsStored, "bytesStored": sum.BytesStored, "discoveryComplete": sum.DiscoveryComplete,
+		"itemsStored": sum.ItemsStored, "bytesStored": sum.BytesStored, "discoveryComplete": sum.DiscoveryComplete, "versionsSkipped": skipped,
 	})
 }
 

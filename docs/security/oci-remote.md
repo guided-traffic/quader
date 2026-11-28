@@ -127,11 +127,11 @@ registry's own `429`. The control is `authMode: basic` with an account of the mi
 the bytes are counted after the fetch, so the next item is refused, but the pass can overshoot the bound by the layers it had in flight. Live for any upstream that lies or is hostile; the
 effect is storage above the bound by at most the concurrency (`remote.mirror.concurrency`) times the largest layer, never a wrong image, because the digest of every blob is verified.
 
-### H-713 · A tag whose manifest the registry does not accept is skipped without a trace
+### H-713 · A skipped tag is not shown on the repository's status
 
-Docker Hub still holds tags with a Docker schema 1 manifest, and a manifest the reader refuses (R-OCI-020) is a 502 on a client's pull. The mirror's plan gives such a tag no items so that one
-old tag does not fail an image every pass; nothing records that it was skipped (no counter, no line in the status). Live for a mirror whose `tags` select such a tag (`*` on an old image);
-the effect is an image that is quietly less complete than the settings say.
+A tag whose manifest the registry does not accept (Docker schema 1, a manifest the reader refuses, R-OCI-020) gets no items, so one old tag
+does not fail an image every pass. The pass logs each skip with its reason and counts them as `versionsSkipped` in the job's result and in
+`mirror.pass_completed`; the status screen does not show them. Live for a mirror whose `tags` select such a tag (`*` on an old image).
 
 ### H-714 · A layer two images share is fetched once per image name
 

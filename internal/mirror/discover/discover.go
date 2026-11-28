@@ -135,6 +135,14 @@ type Plan struct {
 	// Items are the artifacts of the package's versions, newest first by the format's version order; the engine applies
 	// maxVersionsPerPackage and includePrereleases to this order (R-REPO-051).
 	Items []Item
+	// Skipped are the versions the format leaves out because the upstream's artifact cannot be stored (an OCI tag whose
+	// manifest the registry does not accept); the engine logs and counts each. A format that never skips leaves it empty.
+	Skipped []Skip
+}
+
+// Skip is a version of a plan that is left out, and why.
+type Skip struct {
+	Version, Reason string
 }
 
 // Response is an answer of the upstream to [Upstream.Get] that is not a rate limit.

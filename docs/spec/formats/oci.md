@@ -1483,7 +1483,8 @@ named (Q-OCI-16).
   (Q-OCI-182). For each kept tag:
   1. the tag document `<name>/_tags/<tag>` through `discover.Upstream.Document` (stored before the attempt: revalidated by `HEAD`,
      R-OCI-022, so an unchanged tag costs no manifest `GET`); a manifest the registry does not accept (Docker schema 1, a document
-     the reader refuses) gives the tag no items and does not fail the name (Q-OCI-182);
+     the reader refuses) gives the tag no items and does not fail the name; the plan names it in `Skipped` with the refusal, which the
+     engine logs and counts as `versionsSkipped` (Q-OCI-182);
   2. for an index, the child manifests whose platform is in `oci.platforms` (all when empty), plus each attestation entry
      whose `vnd.docker.reference.digest` names a kept child, each read through `discover.Upstream.Artifact` (filled and
      verified like any artifact, then read back within 4 MiB; a stored one costs no request). `os/arch` matches every variant of
@@ -2407,17 +2408,17 @@ has the stub record no manifest request for `1.0` or `2.0`, tags the bound drops
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The Upstream the engine lends tells the plan the bounds (`discover.Bounded`, Q-ARCH-415); the plan leaves out the tags the engine would drop; a manifest the registry refuses (`MANIFEST_INVALID`) gives the tag no items (chosen) | A tag outside the bound costs nothing; one old tag does not fail an image every pass | The plan repeats the arithmetic of `SelectItems` for tags | Silent: the skipped tag leaves no trace in the status |
+| (a) The Upstream the engine lends tells the plan the bounds (`discover.Bounded`, Q-ARCH-415); the plan leaves out the tags the engine would drop; a manifest the registry refuses (`MANIFEST_INVALID`) gives the tag no items (chosen) | A tag outside the bound costs nothing; one old tag does not fail an image every pass | The plan repeats the arithmetic of `SelectItems` for tags | The skipped tag is logged and counted (`versionsSkipped`), not shown on the status screen |
 | (b) Plan every tag and let the engine drop | No duplicate rule | | A first pass costs every selected tag, and Docker Hub counts them |
 | (c) Fail the name on a refused manifest | Visible | | One schema 1 tag keeps an image from ever being mirrored |
 
 **Choice:** (a).
 
-**Rationale:** the bound is the operator's wish to spend less; a plan that reads first defeats it. The skipped tag is listed as a gap on the mechanism's security page (H-713). The development agent would revisit it when the status carries
-per-name counters.
+**Rationale:** the bound is the operator's wish to spend less; a plan that reads first defeats it. Since 2026-11-28 the plan names a skipped tag (`discover.Plan.Skipped`): the pass logs it and counts it in the job's result and
+`mirror.pass_completed`; the status screen does not show it ([H-713](../../security/oci-remote.md#h-713--a-skipped-tag-is-not-shown-on-the-repositorys-status)).
 
 **Applied in the spec:** [Mirror discovery](#mirror-discovery). Code: `MirrorPlan`, `invalidManifest` in [mirror_plan.go](../../../internal/formats/oci/mirror_plan.go). Tests: `TestR_REPO_051_ThePlanOfAnImageReadsOnlyTheTagsTheEngineKeeps`,
-`TestForeignLayersAndInvalidManifestsAreSkipped`, `TestR_OCI_026_ACatalogPassStoresTheSelectedTagsWithTheirBlobsAndSurvivesTheUpstream`.
+`TestForeignLayersAndInvalidManifestsAreSkipped`, `TestR_REPO_053_TheVersionsAPlanSkipsAreCounted`, `TestR_OCI_026_ACatalogPassStoresTheSelectedTagsWithTheirBlobsAndSurvivesTheUpstream`.
 
 ### Q-OCI-183 · A name stays as the pattern spells it through the discovery, and the plan maps it to the Docker Hub name
 

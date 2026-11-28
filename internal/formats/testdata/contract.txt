@@ -1186,6 +1186,7 @@ discover.PageRequest: field Since Cursor
 discover.PassKind: type string
 discover.Plan: field Items []Item
 discover.Plan: field Name string
+discover.Plan: field Skipped []Skip
 discover.Popularity: field Downloads *int64
 discover.Popularity: field Keywords []string
 discover.Popularity: field Signed *bool
@@ -1219,6 +1220,8 @@ discover.SearchQuery: field Level LevelRef
 discover.SearchQuery: field Limit int
 discover.SearchQuery: field NamesOnly bool
 discover.SearchQuery: field Text string
+discover.Skip: field Reason string
+discover.Skip: field Version string
 discover.UnavailableError: field Hint SearchHint
 discover.UnavailableError: field Reason string
 discover.UnavailableError: field Shape bool

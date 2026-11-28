@@ -47,6 +47,32 @@ func (g *rig) paths(names ...string) []string {
 	return out
 }
 
+// R-REPO-053: the versions a plan skips (an OCI tag whose manifest the registry does not accept) are counted in the job's result and
+// the event mirror.pass_completed; the rest of the plan is filled. Unit, milliseconds, two items of 100 bytes.
+func TestR_REPO_053_TheVersionsAPlanSkipsAreCounted(t *testing.T) {
+	g := newRig(t, nil, "")
+	g.names("a", "b")
+	g.plan("a", "1.0.0")
+	g.plan("b", "1.0.0")
+	p := g.lister.plans["a"]
+	p.Skipped = []discover.Skip{{Version: "old", Reason: "MANIFEST_INVALID: schema 1"}, {Version: "older", Reason: "MANIFEST_INVALID: schema 1"}}
+	g.lister.plans["a"] = p
+	res, err := g.run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustEqual(t, "outcome", fmt.Sprint(res.get("outcome")), "complete")
+	mustEqual(t, "result", fmt.Sprint(res.get("versionsSkipped")), "2")
+	mustContain(t, "the rest is stored", g.host.stored(), g.paths("a", "b")...)
+	evs := g.rec.of(audit.EventMirrorPassCompleted)
+	if len(evs) != 1 {
+		t.Fatalf("pass_completed events: %+v", evs)
+	}
+	var d map[string]any
+	_ = json.Unmarshal(evs[0].Details, &d)
+	mustEqual(t, "event", fmt.Sprint(d["versionsSkipped"]), "2")
+}
+
 // R-REPO-053: a pass claims, discovers, fills in name order, ends with the summary, clears the pass and sets the next one to its
 // start plus the interval; the pending table is empty and the counters count what was stored.
 func TestR_REPO_053_APassDiscoversFillsAndEnds(t *testing.T) {
