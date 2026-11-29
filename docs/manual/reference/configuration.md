@@ -625,7 +625,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `proxy`
 
 <details>
-<summary>41 keys</summary>
+<summary>42 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -663,6 +663,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `proxy.negative_l1_entries` `QUADER_PROXY_NEGATIVE_L1_ENTRIES` | integer, 1 to 10000000; default `100000` | Per replica: entries of the in-process copy of the negative cache of remote repositories; about 100 bytes each. |
 | `proxy.outbound.address_policy.allow_cidrs` `QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS` | list; default `[]` |  |
 | `proxy.outbound.address_policy.deny_cidrs` `QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_DENY_CIDRS` | list; default `["127.0.0.0/8","::1/128","0.0.0.0/8","::/128","::/96","169.254.0.0/16","fe80::/10","fd00:ec2::254/128","100.100.100.200/32","168.63.129.16/32","224.0.0.0/4","ff00::/8","255.255.255.255/32"]` |  |
+| `proxy.outbound.address_policy.nat64_prefixes` `QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_NAT64_PREFIXES` | list; default `["64:ff9b::/96"]` |  |
 | `proxy.outbound.proxy_from_environment` `QUADER_PROXY_OUTBOUND_PROXY_FROM_ENVIRONMENT` | boolean; default `false` |  |
 | `proxy.outbound.tls.ca_files` `QUADER_PROXY_OUTBOUND_TLS_CA_FILES` | list; default `[]` |  |
 | `proxy.outbound.tls.min_version` `QUADER_PROXY_OUTBOUND_TLS_MIN_VERSION` | one of `1.2`, `1.3`; default `1.2` |  |
