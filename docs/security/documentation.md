@@ -40,8 +40,8 @@ handler answers `405`.
 
 - **Version.** The header names the binary's version where `GET /api/v1/system/version` would answer the caller: a caller with a
   credential, or anyone with `system.public_version`. An anonymous reader of a public installation without that switch sees no version
-  label; the pages themselves, the reference's operations, keys and codes most of all, differ between releases as
-  `/api/v1/openapi.json` does, which needs no sign-in, so the switch hides the label, not what tells one release from another.
+  label, but the pages still tell one release from another
+  ([H-2458](#h-2458--the-pages-tell-one-release-from-another-without-the-version-switch)).
 - **Theme.** The root element carries the theme stored in the signed-in user's preferences (`light`, `dark` or nothing), read with a 2 s
   bound; a failed read gives the browser's scheme. It is the caller's own preference and is written into the caller's own answer only.
 
@@ -85,3 +85,9 @@ replica serves a hashed name its build lacks from there (R-HA-020): the store, i
   name below `/docs/_/` costs a database read, and `/docs` has no request limit of Quader's either.
 - [H-545](ui-asset-store.md#h-545--the-files-of-a-release-stay-servable-for-a-week-after-its-last-replica-stopped): the docs' files of a
   release stay servable for a week after its last replica stopped.
+
+### H-2458 · The pages tell one release from another without the version switch
+
+Live where anonymous readers may read `/docs` (`publicContent: true`) and `system.public_version` is off: the reference's operations, keys
+and error codes differ between releases, as `/api/v1/openapi.json` does without sign-in. The switch hides the version label only. Closing it
+would put both behind a credential on such an installation.
