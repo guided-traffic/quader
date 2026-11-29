@@ -34,28 +34,52 @@ export function layoutFindings(): LayoutFinding[] {
   // refuses a style without it, and the measurement would see the page unchanged (Q-UI-1447).
   const measureStyle = (): HTMLStyleElement => {
     const style = document.createElement('style');
-    const nonce = document.querySelector('quader-root')?.getAttribute('ngcspnonce') ?? document.querySelector('meta[name="csp-nonce"]')?.getAttribute('content');
+    const nonce =
+      document.querySelector('quader-root')?.getAttribute('ngcspnonce') ??
+      document.querySelector('meta[name="csp-nonce"]')?.getAttribute('content');
     if (nonce) style.nonce = nonce;
     return style;
   };
-  const found = new Map<string, { check: string; what: string; text: string; detail: string; count: number }>();
+  const found = new Map<
+    string,
+    { check: string; what: string; text: string; detail: string; count: number }
+  >();
   const add = (check: string, el: Element, text: string, detail: string): void => {
     const what = pathOf(el);
     const key = `${check} ${what}`;
     const known = found.get(key);
     if (known) known.count++;
-    else found.set(key, { check, what, text: text.replace(/\s+/g, ' ').trim().slice(0, 80), detail, count: 1 });
+    else
+      found.set(key, {
+        check,
+        what,
+        text: text.replace(/\s+/g, ' ').trim().slice(0, 80),
+        detail,
+        count: 1,
+      });
   };
 
   function pathOf(el: Element): string {
     const parts: string[] = [];
-    for (let e: Element | null = el; e && e !== document.body && parts.length < 4; e = e.parentElement) {
-      parts.unshift(e.tagName.toLowerCase() + Array.from(e.classList).filter((c) => !c.startsWith('ng-')).slice(0, 2).map((c) => '.' + c).join(''));
+    for (
+      let e: Element | null = el;
+      e && e !== document.body && parts.length < 4;
+      e = e.parentElement
+    ) {
+      parts.unshift(
+        e.tagName.toLowerCase() +
+          Array.from(e.classList)
+            .filter((c) => !c.startsWith('ng-'))
+            .slice(0, 2)
+            .map((c) => '.' + c)
+            .join(''),
+      );
     }
     return parts.join(' > ');
   }
 
-  const ICON = '.material-icons, quader-format-icon, quader-visibility-icon, quader-project-mark, quader-avatar';
+  const ICON =
+    '.material-icons, quader-format-icon, quader-visibility-icon, quader-project-mark, quader-avatar';
   const inIcon = (el: Element | null): boolean => !!el?.closest(ICON);
 
   /** Shown: has a box, is not hidden, and is not text for assistive technology only. */
@@ -81,7 +105,8 @@ export function layoutFindings(): LayoutFinding[] {
       if (!parent || inIcon(parent) || !shown(parent)) continue;
       if (primary && parent.closest('.secondary')) continue;
       range.selectNodeContents(n);
-      for (const r of Array.from(range.getClientRects())) if (r.width > 0.5 && r.height > 0) rects.push(r);
+      for (const r of Array.from(range.getClientRects()))
+        if (r.width > 0.5 && r.height > 0) rects.push(r);
     }
     return rects;
   }
@@ -90,7 +115,11 @@ export function layoutFindings(): LayoutFinding[] {
   function lineCount(rects: readonly DOMRect[]): number {
     const lines: { top: number; bottom: number }[] = [];
     for (const r of [...rects].sort((a, b) => a.top - b.top)) {
-      const line = lines.find((l) => Math.min(l.bottom, r.bottom) - Math.max(l.top, r.top) >= Math.min(l.bottom - l.top, r.height) / 2);
+      const line = lines.find(
+        (l) =>
+          Math.min(l.bottom, r.bottom) - Math.max(l.top, r.top) >=
+          Math.min(l.bottom - l.top, r.height) / 2,
+      );
       if (line) {
         line.top = Math.min(line.top, r.top);
         line.bottom = Math.max(line.bottom, r.bottom);
@@ -119,6 +148,8 @@ export function layoutFindings(): LayoutFinding[] {
   //   - a flex row: one row, unless a wrapping row put them on two of its lines;
   //   - a flex column, a grid's other row, a block above or below: the unit is laid out above or below its text on purpose, and
   //     the search stops there;
+  //   - a grid's cell that is not next to the unit's, another cell between them: the two are laid out apart on purpose (a top
+  //     bar's name at its start and its actions at its end, the Bastion's name of two lines among them), and the search stops;
   //   - running text (inline boxes in a block): one row, unless the line broke between them;
   //   - a table's cell bounds the search: the row of a table is the check `row-offset`'s.
   // Its middle must be the middle of the text's first line within LINE_TOLERANCE px; a unit after its text may instead stand on
@@ -165,14 +196,21 @@ export function layoutFindings(): LayoutFinding[] {
   /** Shown for the search of a text: a box of `display: contents` has no box of its own, but its children do. */
   const visibleBox = (el: Element): boolean => {
     const s = getComputedStyle(el);
-    if (s.display === 'contents') return s.visibility !== 'hidden' && !el.closest('.visually-hidden, .cdk-visually-hidden, [hidden]');
+    if (s.display === 'contents')
+      return (
+        s.visibility !== 'hidden' && !el.closest('.visually-hidden, .cdk-visually-hidden, [hidden]')
+      );
     return shown(el);
   };
-  const positioned = (el: Element): boolean => /^(absolute|fixed)$/.test(getComputedStyle(el).position);
+  const positioned = (el: Element): boolean =>
+    /^(absolute|fixed)$/.test(getComputedStyle(el).position);
   /** The box of a unit: a host of `display: inline` around a box (a copy button's host) is measured by what it holds. */
   const boxOf = (unit: Element): DOMRect => {
-    if (getComputedStyle(unit).display !== 'inline' || unit.children.length === 0) return unit.getBoundingClientRect();
-    const rects = Array.from(unit.children).filter(shown).map((c) => c.getBoundingClientRect());
+    if (getComputedStyle(unit).display !== 'inline' || unit.children.length === 0)
+      return unit.getBoundingClientRect();
+    const rects = Array.from(unit.children)
+      .filter(shown)
+      .map((c) => c.getBoundingClientRect());
     if (rects.length === 0) return unit.getBoundingClientRect();
     const top = Math.min(...rects.map((r) => r.top));
     const bottom = Math.max(...rects.map((r) => r.bottom));
@@ -187,9 +225,11 @@ export function layoutFindings(): LayoutFinding[] {
       if (!/\S/.test(t.nodeValue ?? '')) return;
       const p = t.parentElement;
       if (!p || p.closest(UNIT) || !shown(p)) return;
-      for (let e: Element | null = p; e && e !== node; e = e.parentElement) if (positioned(e)) return;
+      for (let e: Element | null = p; e && e !== node; e = e.parentElement)
+        if (positioned(e)) return;
       range.selectNodeContents(t);
-      for (const r of Array.from(range.getClientRects())) if (r.width > 0.5 && r.height > 0) rects.push(r);
+      for (const r of Array.from(range.getClientRects()))
+        if (r.width > 0.5 && r.height > 0) rects.push(r);
     };
     if (node.nodeType === Node.TEXT_NODE) take(node);
     else if (node.nodeType === Node.ELEMENT_NODE) {
@@ -200,7 +240,11 @@ export function layoutFindings(): LayoutFinding[] {
     }
     const out: { top: number; bottom: number; rects: DOMRect[] }[] = [];
     for (const r of rects) {
-      const line = out.find((l) => Math.min(l.bottom, r.bottom) - Math.max(l.top, r.top) >= Math.min(l.bottom - l.top, r.height) / 2);
+      const line = out.find(
+        (l) =>
+          Math.min(l.bottom, r.bottom) - Math.max(l.top, r.top) >=
+          Math.min(l.bottom - l.top, r.height) / 2,
+      );
       if (line) {
         line.top = Math.min(line.top, r.top);
         line.bottom = Math.max(line.bottom, r.bottom);
@@ -210,9 +254,11 @@ export function layoutFindings(): LayoutFinding[] {
     return out.sort((a, b) => a.top - b.top).map((l) => l.rects);
   }
   const middle = (r: DOMRect): number => (r.top + r.bottom) / 2;
-  const overlaps = (a: DOMRect, b: DOMRect): boolean => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0;
+  const overlaps = (a: DOMRect, b: DOMRect): boolean =>
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0;
   /** On one line: they share at least half the height of the lower of the two (a badge that wrapped touches the line above). */
-  const sameLine = (a: DOMRect, b: DOMRect): boolean => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) >= Math.min(a.height, b.height) / 2;
+  const sameLine = (a: DOMRect, b: DOMRect): boolean =>
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) >= Math.min(a.height, b.height) / 2;
   /**
    * A framed box: a block with a border or a filled background of its own and padding (a code block, a list of members, a field).
    * A control beside one stands on the box, as two boxes side by side do, not on the first line of the text inside it.
@@ -220,7 +266,10 @@ export function layoutFindings(): LayoutFinding[] {
   const framed = (el: Element): boolean => {
     const s = getComputedStyle(el);
     if (/^inline/.test(s.display) || s.display === 'contents') return false;
-    const fill = s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'transparent' && parseFloat(s.paddingTop) >= 4;
+    const fill =
+      s.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+      s.backgroundColor !== 'transparent' &&
+      parseFloat(s.paddingTop) >= 4;
     return parseFloat(s.borderTopWidth) > 0 || fill;
   };
   /**
@@ -238,7 +287,8 @@ export function layoutFindings(): LayoutFinding[] {
     return false;
   };
   const inline = (n: Node): boolean =>
-    n.nodeType === Node.TEXT_NODE || (n.nodeType === Node.ELEMENT_NODE && /^inline/.test(getComputedStyle(n as Element).display));
+    n.nodeType === Node.TEXT_NODE ||
+    (n.nodeType === Node.ELEMENT_NODE && /^inline/.test(getComputedStyle(n as Element).display));
   /** The box that lays out a box's children: a box of `display: contents` hands them to its parent. */
   const layoutBox = (el: Element): Element => {
     let e: Element = el;
@@ -252,19 +302,33 @@ export function layoutFindings(): LayoutFinding[] {
   };
 
   /** Where a unit's text is, or why there is none to measure it against. */
-  type Text = { node: Node; side: 'after' | 'before'; lines: DOMRect[][]; wrapped: boolean; framed: boolean };
+  type Text = {
+    node: Node;
+    side: 'after' | 'before';
+    lines: DOMRect[][];
+    wrapped: boolean;
+    framed: boolean;
+  };
   function textOfUnit(unit: Element, box: DOMRect): Text | 'stacked' | null {
     let branch: Element = unit;
     for (let depth = 0; depth < 8; depth++) {
       const parent = branch.parentElement;
-      if (!parent || parent === document.body || parent.matches('main, [role="dialog"], tr, tbody, thead, table')) return null;
+      if (
+        !parent ||
+        parent === document.body ||
+        parent.matches('main, [role="dialog"], tr, tbody, thead, table')
+      )
+        return null;
       const lay = layoutBox(parent);
       const ls = getComputedStyle(lay);
       const kids = Array.from(parent.childNodes);
       const at = kids.indexOf(branch);
       const order: [ChildNode, 'after' | 'before'][] = [
         ...kids.slice(at + 1).map((n) => [n, 'after'] as [ChildNode, 'after']),
-        ...kids.slice(0, at).reverse().map((n) => [n, 'before'] as [ChildNode, 'before']),
+        ...kids
+          .slice(0, at)
+          .reverse()
+          .map((n) => [n, 'before'] as [ChildNode, 'before']),
       ];
       let stacked = false;
       for (const [n, side] of order) {
@@ -273,14 +337,32 @@ export function layoutFindings(): LayoutFinding[] {
         // How the box lays the unit's branch and the sibling out, decided before the sibling's text is measured: a block of a
         // whole page beside a header's button is not walked.
         let arrangement: 'row' | 'text' | 'stack';
-        if (/flex/.test(ls.display)) arrangement = ls.flexDirection.startsWith('column') ? 'stack' : 'row';
+        if (/flex/.test(ls.display))
+          arrangement = ls.flexDirection.startsWith('column') ? 'stack' : 'row';
         else if (/grid/.test(ls.display)) {
           const nb = nodeBox(n);
-          arrangement = ls.gridTemplateColumns.trim().split(/\s+/).length < 2 || !nb || !overlaps(nb, box) ? 'stack' : 'row';
+          const between =
+            side === 'after'
+              ? kids.slice(at + 1, kids.indexOf(n))
+              : kids.slice(kids.indexOf(n) + 1, at);
+          const apart = between.some((c) => c.nodeType === Node.ELEMENT_NODE);
+          arrangement =
+            ls.gridTemplateColumns.trim().split(/\s+/).length < 2 ||
+            !nb ||
+            !overlaps(nb, box) ||
+            apart
+              ? 'stack'
+              : 'row';
         } else arrangement = inline(branch) && inline(n) ? 'text' : 'stack';
         if (arrangement === 'stack') {
           // A block above or below the unit, a column, a grid's other row: laid out so on purpose.
-          if (n.nodeType === Node.TEXT_NODE || (n.nodeType === Node.ELEMENT_NODE && !(n as Element).matches(UNIT) && visibleBox(n as Element))) stacked = true;
+          if (
+            n.nodeType === Node.TEXT_NODE ||
+            (n.nodeType === Node.ELEMENT_NODE &&
+              !(n as Element).matches(UNIT) &&
+              visibleBox(n as Element))
+          )
+            stacked = true;
           continue;
         }
         const ls2 = lines(n);
@@ -291,14 +373,27 @@ export function layoutFindings(): LayoutFinding[] {
         // broke between the unit and its text.
         const wrapped =
           arrangement === 'row'
-            ? /flex/.test(ls.display) && ls.flexWrap !== 'nowrap' && !ls2.some((l) => l.some((r) => overlaps(r, box)))
+            ? /flex/.test(ls.display) &&
+              ls.flexWrap !== 'nowrap' &&
+              !ls2.some((l) => l.some((r) => overlaps(r, box)))
             : !sameLine(lineBox, box);
-        return { node: n, side, lines: ls2, wrapped, framed: arrangement === 'row' && inFrame(n, box) };
+        return {
+          node: n,
+          side,
+          lines: ls2,
+          wrapped,
+          framed: arrangement === 'row' && inFrame(n, box),
+        };
       }
       if (stacked) return 'stacked';
       // A column of controls without a text (Add, Remove and Move between two lists): the controls stand above and below each other
       // beside the boxes they act on, as a toolbar of their own, and are not paired with a text further away.
-      if (depth === 0 && /flex/.test(ls.display) && ls.flexDirection.startsWith('column') && Array.from(parent.children).filter((c) => c.matches(UNIT)).length > 1) {
+      if (
+        depth === 0 &&
+        /flex/.test(ls.display) &&
+        ls.flexDirection.startsWith('column') &&
+        Array.from(parent.children).filter((c) => c.matches(UNIT)).length > 1
+      ) {
         return 'stacked';
       }
       // A table's cell is the end of the search: the row is the check row-offset's.
@@ -311,7 +406,9 @@ export function layoutFindings(): LayoutFinding[] {
   const outermost = (el: Element): boolean => !el.parentElement?.closest(UNIT);
   const unitsSeen = new Set<Element>();
   const nameOf = (unit: Element): string =>
-    unit.getAttribute('aria-label') ?? ((unit.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30) || unit.tagName.toLowerCase());
+    unit.getAttribute('aria-label') ??
+    ((unit.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30) ||
+      unit.tagName.toLowerCase());
   for (const unit of Array.from(document.querySelectorAll(UNIT))) {
     if (!outermost(unit) || !shown(unit) || positioned(unit)) continue;
     const box = boxOf(unit);
@@ -327,7 +424,12 @@ export function layoutFindings(): LayoutFinding[] {
     if (found.wrapped) {
       if (unit.matches(ATTACHED)) {
         const near = found.side === 'after' ? firstBox : (last[last.length - 1] ?? firstBox);
-        add('icon-apart', unit, textName, `"${nameOf(unit)}" stands at y ${Math.round(box.top)}, its text's line at y ${Math.round(near.top)}`);
+        add(
+          'icon-apart',
+          unit,
+          textName,
+          `"${nameOf(unit)}" stands at y ${Math.round(box.top)}, its text's line at y ${Math.round(near.top)}`,
+        );
       }
       continue;
     }
@@ -349,15 +451,30 @@ export function layoutFindings(): LayoutFinding[] {
       // The whole text is the boxes beside it, its buttons included (a profile's picture beside a sentence and its buttons).
       const boxes = beside.map(nodeBox).filter((r): r is DOMRect => !!r && r.height > 0);
       if (boxes.length > 0 && (line2 || boxes.some((r) => r.height > 1.5 * firstBox.height))) {
-        targets.push((Math.min(...boxes.map((r) => r.top)) + Math.max(...boxes.map((r) => r.bottom))) / 2);
+        targets.push(
+          (Math.min(...boxes.map((r) => r.top)) + Math.max(...boxes.map((r) => r.bottom))) / 2,
+        );
       }
     }
     const off = targets.map((t) => m - t).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
     if (Math.abs(off) <= LINE_TOLERANCE) continue;
-    if (!overlaps(box, firstBox) && !(found.side === 'before' && last[0] && overlaps(box, last[0]))) {
-      add('icon-apart', unit, textName, `"${nameOf(unit)}" stands at y ${Math.round(box.top)}, its text's line at y ${Math.round(firstBox.top)}`);
+    if (
+      !overlaps(box, firstBox) &&
+      !(found.side === 'before' && last[0] && overlaps(box, last[0]))
+    ) {
+      add(
+        'icon-apart',
+        unit,
+        textName,
+        `"${nameOf(unit)}" stands at y ${Math.round(box.top)}, its text's line at y ${Math.round(firstBox.top)}`,
+      );
     } else {
-      add('off-line', unit, textName, `the middle of "${nameOf(unit)}" (${Math.round(box.height)} px high) is ${Math.abs(off).toFixed(1)} px ${off > 0 ? 'below' : 'above'} the middle of its text's first line`);
+      add(
+        'off-line',
+        unit,
+        textName,
+        `the middle of "${nameOf(unit)}" (${Math.round(box.height)} px high) is ${Math.abs(off).toFixed(1)} px ${off > 0 ? 'below' : 'above'} the middle of its text's first line`,
+      );
     }
   }
 
@@ -379,9 +496,14 @@ export function layoutFindings(): LayoutFinding[] {
   const widerThanItsField = (el: Element): boolean => {
     if (!el.matches('td') || !stackedTable(el)) return false;
     const before = getComputedStyle(el, '::before');
-    const name = before.content !== 'none' && before.display !== 'inline' ? parseFloat(before.width) || 0 : 0;
+    const name =
+      before.content !== 'none' && before.display !== 'inline' ? parseFloat(before.width) || 0 : 0;
     const cs = getComputedStyle(el);
-    const room = el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - name;
+    const room =
+      el.getBoundingClientRect().width -
+      parseFloat(cs.paddingLeft) -
+      parseFloat(cs.paddingRight) -
+      name;
     return textRects(el, true).reduce((sum, r) => sum + r.width, 0) > room;
   };
   const oneLine: readonly [string, string][] = [
@@ -391,17 +513,32 @@ export function layoutFindings(): LayoutFinding[] {
     ['button', 'button:not(.link):not(:is(h1, h2, h3, h4) > .toggle), a.btn, [role="tab"]'],
     ['header', 'table.data thead th:not(.wrap-label)'],
     ['time', 'time'],
-    ['identifier', 'td[translate="no"]:not(.wrap), th[scope="row"][translate="no"]:not(.wrap-name)'],
+    [
+      'identifier',
+      'td[translate="no"]:not(.wrap), th[scope="row"][translate="no"]:not(.wrap-name)',
+    ],
     ['number', 'td.num, th.num'],
     ['format', '.format-name, .class-name, .type-cell, td.level, td.level-cell'],
   ];
   for (const [kind, selector] of oneLine) {
     for (const el of Array.from(document.querySelectorAll(selector))) {
       if (!shown(el)) continue;
-      if (kind === 'identifier' && (el.querySelector('.icon-name, .wrap-name') || (el.matches('th') && stackedTable(el)) || widerThanItsField(el))) continue;
+      if (
+        kind === 'identifier' &&
+        (el.querySelector('.icon-name, .wrap-name') ||
+          (el.matches('th') && stackedTable(el)) ||
+          widerThanItsField(el))
+      )
+        continue;
       if (kind === 'header' && stackedTable(el)) continue;
       const lines = lineCount(textRects(el, true));
-      if (lines > 1) add('broken', el, textOf(el), `a ${kind} in ${lines} lines, ${Math.round(el.getBoundingClientRect().width)} px wide`);
+      if (lines > 1)
+        add(
+          'broken',
+          el,
+          textOf(el),
+          `a ${kind} in ${lines} lines, ${Math.round(el.getBoundingClientRect().width)} px wide`,
+        );
     }
   }
 
@@ -422,24 +559,40 @@ export function layoutFindings(): LayoutFinding[] {
     return a.right <= b.left + 1 && a.bottom > b.top ? el : null;
   };
   // A list's header that may wrap (`th.wrap-label`, Q-UI-1666) is measured as a cell: it breaks between its words, never inside one.
-  for (const cell of Array.from(document.querySelectorAll('table.data > tbody > tr > :is(td, th), table.data > thead > tr > th.wrap-label, dl > dd'))) {
-    if (!shown(cell) || (cell.matches('td, th') && stackedTable(cell)) || lineCount(textRects(cell)) < 2) continue;
+  for (const cell of Array.from(
+    document.querySelectorAll(
+      'table.data > tbody > tr > :is(td, th), table.data > thead > tr > th.wrap-label, dl > dd',
+    ),
+  )) {
+    if (
+      !shown(cell) ||
+      (cell.matches('td, th') && stackedTable(cell)) ||
+      lineCount(textRects(cell)) < 2
+    )
+      continue;
     const term = cell.matches('dd') ? termOf(cell) : null;
-    const squeezed = term !== null && term.getBoundingClientRect().width > cell.getBoundingClientRect().width + 1;
+    const squeezed =
+      term !== null && term.getBoundingClientRect().width > cell.getBoundingClientRect().width + 1;
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     let broken: string | null = null;
     for (let n = walker.nextNode(); n && !broken; n = walker.nextNode()) {
       const text = n.nodeValue ?? '';
       const parent = n.parentElement;
-      if (!/\S/.test(text) || !parent || inIcon(parent) || !shown(parent) || parent.closest('code')) continue;
+      if (!/\S/.test(text) || !parent || inIcon(parent) || !shown(parent) || parent.closest('code'))
+        continue;
       let top: number | null = null;
       for (let i = 0; i < text.length && !broken; i++) {
         range.setStart(n, i);
         range.setEnd(n, i + 1);
         const r = range.getClientRects()[0];
         if (!r) continue;
-        if (top !== null && r.top > top + 2 && /[\p{L}\p{N}]/u.test(text[i - 1] ?? '') && /[\p{L}\p{N}]/u.test(text[i] ?? '')) {
+        if (
+          top !== null &&
+          r.top > top + 2 &&
+          /[\p{L}\p{N}]/u.test(text[i - 1] ?? '') &&
+          /[\p{L}\p{N}]/u.test(text[i] ?? '')
+        ) {
           const before = /\S*$/u.exec(text.slice(0, i))?.[0] ?? '';
           const after = /^\S*/u.exec(text.slice(i))?.[0] ?? '';
           if (before.length + after.length <= 16 || squeezed) broken = `${before}|${after}`;
@@ -449,7 +602,12 @@ export function layoutFindings(): LayoutFinding[] {
     }
     if (broken) {
       const [head, tail] = broken.split('|');
-      add('broken', cell, textOf(cell), `the word "${head}${tail}" broken inside itself ("${head}" / "${tail}"), the cell ${Math.round(cell.getBoundingClientRect().width)} px wide`);
+      add(
+        'broken',
+        cell,
+        textOf(cell),
+        `the word "${head}${tail}" broken inside itself ("${head}" / "${tail}"), the cell ${Math.round(cell.getBoundingClientRect().width)} px wide`,
+      );
     }
   }
 
@@ -472,12 +630,15 @@ export function layoutFindings(): LayoutFinding[] {
         if (!shown(cell)) continue;
         const text = lines(cell)[0]?.[0];
         const units = Array.from(cell.querySelectorAll(UNIT)).filter(
-          (unit) => outermost(unit) && shown(unit) && !positioned(unit) && unit.closest('table') === table,
+          (unit) =>
+            outermost(unit) && shown(unit) && !positioned(unit) && unit.closest('table') === table,
         );
         // A control on a line of its own above the cell's text (a state's badge with the rule that decided it or a link under it,
         // Q-CUR-157) is the cell's first line, and the text under it its second: its middle is above the text's top. A control beside
         // the text shares the text's line and is measured against it (`off-line`).
-        const first = units.map((unit) => ({ unit, rect: boxOf(unit) })).sort((a, b) => a.rect.top - b.rect.top)[0];
+        const first = units
+          .map((unit) => ({ unit, rect: boxOf(unit) }))
+          .sort((a, b) => a.rect.top - b.rect.top)[0];
         if (text && !(first && middle(first.rect) < text.top)) {
           anchors.push({ cell, rect: text, what: '' });
           continue;
@@ -487,9 +648,13 @@ export function layoutFindings(): LayoutFinding[] {
           continue;
         }
         // A cell without text: its controls, each once (one measured against a text of its row already is named there).
-        for (const unit of units) if (!unitsSeen.has(unit)) anchors.push({ cell, rect: boxOf(unit), what: nameOf(unit) });
+        for (const unit of units)
+          if (!unitsSeen.has(unit)) anchors.push({ cell, rect: boxOf(unit), what: nameOf(unit) });
       }
-      const ref = anchors.find((a) => a.what === '' && a.cell.matches('th[scope="row"]')) ?? anchors.find((a) => a.what === '') ?? anchors[0];
+      const ref =
+        anchors.find((a) => a.what === '' && a.cell.matches('th[scope="row"]')) ??
+        anchors.find((a) => a.what === '') ??
+        anchors[0];
       if (ref && anchors.length > 1) {
         const refText = (ref.cell.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
         const stackedRow = getComputedStyle(row).display !== 'table-row';
@@ -498,7 +663,12 @@ export function layoutFindings(): LayoutFinding[] {
           if (a === ref || (stackedRow && a.rect.top >= ref.rect.bottom)) continue;
           const off = middle(a.rect) - middle(ref.rect);
           if (Math.abs(off) > LINE_TOLERANCE) {
-            add('row-offset', a.cell, a.what || (a.cell.textContent ?? ''), `${a.what ? `the middle of "${a.what}"` : "the middle of the cell's first line"} is ${Math.abs(off).toFixed(1)} px ${off > 0 ? 'below' : 'above'} that of "${refText}" of its row`);
+            add(
+              'row-offset',
+              a.cell,
+              a.what || (a.cell.textContent ?? ''),
+              `${a.what ? `the middle of "${a.what}"` : "the middle of the cell's first line"} is ${Math.abs(off).toFixed(1)} px ${off > 0 ? 'below' : 'above'} that of "${refText}" of its row`,
+            );
           }
         }
       }
@@ -518,7 +688,12 @@ export function layoutFindings(): LayoutFinding[] {
       example ??= actions;
     }
     if (signatures.size > 1 && example) {
-      add('row-actions', example, '', `the action cells of one table are built ${signatures.size} ways: ${[...signatures].map(([k, n]) => `${k} (${n})`).join(', ')}`);
+      add(
+        'row-actions',
+        example,
+        '',
+        `the action cells of one table are built ${signatures.size} ways: ${[...signatures].map(([k, n]) => `${k} (${n})`).join(', ')}`,
+      );
     }
   }
 
@@ -548,7 +723,8 @@ export function layoutFindings(): LayoutFinding[] {
       if (n.nodeType !== Node.ELEMENT_NODE) continue;
       const e = n as Element;
       const d = getComputedStyle(e).display;
-      if (d === 'none' || positioned(e) || e.closest('.visually-hidden, .cdk-visually-hidden')) continue;
+      if (d === 'none' || positioned(e) || e.closest('.visually-hidden, .cdk-visually-hidden'))
+        continue;
       if (ATOMIC.test(d) || e.matches('img, svg, input, select, textarea') || e.matches(UNIT)) {
         const r = e.getBoundingClientRect();
         if (r.width > 0) return r.width;
@@ -572,9 +748,18 @@ export function layoutFindings(): LayoutFinding[] {
       }
       if (n.nodeType !== Node.ELEMENT_NODE) continue;
       const e = n as Element;
-      if (getComputedStyle(e).display === 'none' || positioned(e) || e.closest('.visually-hidden, .cdk-visually-hidden')) continue;
+      if (
+        getComputedStyle(e).display === 'none' ||
+        positioned(e) ||
+        e.closest('.visually-hidden, .cdk-visually-hidden')
+      )
+        continue;
       const r = e.getBoundingClientRect();
-      if (e.matches(UNIT) || e.matches('img, svg, input, select, textarea, button') || (!/\S/.test(e.textContent ?? '') && r.width > 0.5 && r.height > 0.5)) {
+      if (
+        e.matches(UNIT) ||
+        e.matches('img, svg, input, select, textarea, button') ||
+        (!/\S/.test(e.textContent ?? '') && r.width > 0.5 && r.height > 0.5)
+      ) {
         if (r.width > 0.5) return r.left;
         continue;
       }
@@ -594,11 +779,23 @@ export function layoutFindings(): LayoutFinding[] {
   // the list's column of names (Q-UI-1050), and the value stands beside that column, not beside the name's last letter. It takes the
   // name's `white-space` too: a name inherits it from its cell, and a number's cell (`td.num`) is nowrap, so a name there stood on one
   // line over its figure at 390 px (2026-11-26) where the span, which wraps, would have measured it in its column.
-  const NAME_BOX = ['display', 'inline-size', 'box-sizing', 'padding-inline-end', 'vertical-align', 'flex', 'overflow-wrap', 'white-space', 'color'] as const;
+  const NAME_BOX = [
+    'display',
+    'inline-size',
+    'box-sizing',
+    'padding-inline-end',
+    'vertical-align',
+    'flex',
+    'overflow-wrap',
+    'white-space',
+    'color',
+  ] as const;
   // The name's text is measured as it stands, letter by letter: a name wraps between its words where its column is narrower than it,
   // never inside a word (Q-UI-1068). "Veröffentlicht" stood as "Veröffentli" / "cht" in the column of names of the list around it
   // (a Debian repository's versions opened in its packages at 390 px in German, 2026-11-24): `broken` is the word and where it broke.
-  function nameBox(cell: Element): { text: DOMRect; column: DOMRect; broken: string | null } | null {
+  function nameBox(
+    cell: Element,
+  ): { text: DOMRect; column: DOMRect; broken: string | null } | null {
     const label = cell.getAttribute('data-label') ?? '';
     if (label === '') return null;
     const before = getComputedStyle(cell, '::before');
@@ -623,7 +820,12 @@ export function layoutFindings(): LayoutFinding[] {
       range.setEnd(node, i + 1);
       const r = range.getClientRects()[0];
       if (!r) continue;
-      if (top !== null && r.top > top + 2 && /[\p{L}\p{N}]/u.test(label[i - 1] ?? '') && /[\p{L}\p{N}]/u.test(label[i] ?? '')) {
+      if (
+        top !== null &&
+        r.top > top + 2 &&
+        /[\p{L}\p{N}]/u.test(label[i - 1] ?? '') &&
+        /[\p{L}\p{N}]/u.test(label[i] ?? '')
+      ) {
         broken = `${/\S*$/u.exec(label.slice(0, i))?.[0] ?? ''}|${/^\S*/u.exec(label.slice(i))?.[0] ?? ''}`;
       }
       top = r.top;
@@ -638,14 +840,33 @@ export function layoutFindings(): LayoutFinding[] {
   // px, and no two fields of a block share a line. Side by side, as many to a line as fit, "Format" stood beside "Project" in one
   // block and beside "Class" in the next (T-25's renders, 2026-11-23).
   const places = new Map<Element, { name: number; value: number; label: string }>();
-  for (const row of Array.from(document.querySelectorAll<HTMLTableRowElement>('.quader-data-table.stacked table.data > tbody > tr'))) {
+  for (const row of Array.from(
+    document.querySelectorAll<HTMLTableRowElement>(
+      '.quader-data-table.stacked table.data > tbody > tr',
+    ),
+  )) {
     if (!shown(row)) continue;
-    const facts: { cell: Element; box: DOMRect; value: DOMRect | null; name: DOMRect; piece: number | null; room: number }[] = [];
+    const facts: {
+      cell: Element;
+      box: DOMRect;
+      value: DOMRect | null;
+      name: DOMRect;
+      piece: number | null;
+      room: number;
+    }[] = [];
     for (const cell of Array.from(row.cells)) {
-      if (!cell.matches('td[data-label]:not(.actions)') || !shown(cell) || getComputedStyle(cell, '::before').content === 'none') continue;
+      if (
+        !cell.matches('td[data-label]:not(.actions)') ||
+        !shown(cell) ||
+        getComputedStyle(cell, '::before').content === 'none'
+      )
+        continue;
       const parts = [lines(cell)[0]?.reduce((a, b) => (a.top <= b.top ? a : b)) ?? null];
-      for (const unit of Array.from(cell.querySelectorAll(UNIT))) if (outermost(unit) && shown(unit) && !positioned(unit)) parts.push(boxOf(unit));
-      const value = parts.filter((r): r is DOMRect => r !== null).reduce<DOMRect | null>((a, b) => (a && a.top <= b.top ? a : b), null);
+      for (const unit of Array.from(cell.querySelectorAll(UNIT)))
+        if (outermost(unit) && shown(unit) && !positioned(unit)) parts.push(boxOf(unit));
+      const value = parts
+        .filter((r): r is DOMRect => r !== null)
+        .reduce<DOMRect | null>((a, b) => (a && a.top <= b.top ? a : b), null);
       const piece = firstPiece(cell);
       const measured = nameBox(cell);
       if (!measured) continue;
@@ -663,8 +884,15 @@ export function layoutFindings(): LayoutFinding[] {
       // name's box (its column, in the shared table's blocks).
       const cs = getComputedStyle(cell);
       const rs = getComputedStyle(row);
-      const rowWidth = row.getBoundingClientRect().width - parseFloat(rs.paddingLeft) - parseFloat(rs.paddingRight);
-      const nameWidth = measured.column.right - (cell.getBoundingClientRect().left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth));
+      const rowWidth =
+        row.getBoundingClientRect().width -
+        parseFloat(rs.paddingLeft) -
+        parseFloat(rs.paddingRight);
+      const nameWidth =
+        measured.column.right -
+        (cell.getBoundingClientRect().left +
+          parseFloat(cs.paddingLeft) +
+          parseFloat(cs.borderLeftWidth));
       const room = rowWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - nameWidth;
       facts.push({ cell, box: cell.getBoundingClientRect(), value, name, piece, room });
       // Where the value starts: the left of its first piece in reading order.
@@ -673,7 +901,12 @@ export function layoutFindings(): LayoutFinding[] {
       // The name's text ends before its value starts when the two share a line: a name that cannot wrap (it inherited `nowrap` from a
       // number's cell) runs past its column and under the figure beside it ("From the upstream in the last hour" of a place's usage
       // at 390 px, 2026-11-26).
-      if (start !== null && value && name.right > start + LINE_TOLERANCE && Math.min(name.bottom, value.bottom) - Math.max(name.top, value.top) > 0) {
+      if (
+        start !== null &&
+        value &&
+        name.right > start + LINE_TOLERANCE &&
+        Math.min(name.bottom, value.bottom) - Math.max(name.top, value.top) > 0
+      ) {
         add(
           'name-over',
           cell,
@@ -684,10 +917,17 @@ export function layoutFindings(): LayoutFinding[] {
       if (start !== null) {
         const table = cell.closest('.quader-data-table');
         if (table) {
-          const place = { name: name.left, value: start, label: cell.getAttribute('data-label') ?? '' };
+          const place = {
+            name: name.left,
+            value: start,
+            label: cell.getAttribute('data-label') ?? '',
+          };
           const known = places.get(table);
           if (!known) places.set(table, place);
-          else if (Math.abs(place.name - known.name) > LINE_TOLERANCE || Math.abs(place.value - known.value) > LINE_TOLERANCE) {
+          else if (
+            Math.abs(place.name - known.name) > LINE_TOLERANCE ||
+            Math.abs(place.value - known.value) > LINE_TOLERANCE
+          ) {
             add(
               'stacked-place',
               cell,
@@ -704,7 +944,11 @@ export function layoutFindings(): LayoutFinding[] {
       // "Under the name" is the value's middle below the name's bottom, not its top against that bottom: the box of a line of text is
       // its font's content area, which outgrows a line of 1rem by a pixel or two and by a different amount in each engine (Firefox
       // measured the name 18 px high where Chromium measured 17, so a value on the next line started 2 px above the name's bottom).
-      if (f.value && (f.value.top + f.value.bottom) / 2 >= f.name.bottom && (f.piece === null || f.piece <= f.room)) {
+      if (
+        f.value &&
+        (f.value.top + f.value.bottom) / 2 >= f.name.bottom &&
+        (f.piece === null || f.piece <= f.room)
+      ) {
         add(
           'label-apart',
           f.cell,
@@ -723,12 +967,22 @@ export function layoutFindings(): LayoutFinding[] {
       for (const f of rest) {
         // A field beside another on one line of the block has its place by the widths of the values before it (Q-UI-1050).
         if (f.cell.closest('.quader-data-table')) {
-          add('stacked-place', f.cell, f.cell.textContent ?? '', `"${f.cell.getAttribute('data-label') ?? ''}" stands beside "${first.cell.getAttribute('data-label') ?? ''}" on one line of the block`);
+          add(
+            'stacked-place',
+            f.cell,
+            f.cell.textContent ?? '',
+            `"${f.cell.getAttribute('data-label') ?? ''}" stands beside "${first.cell.getAttribute('data-label') ?? ''}" on one line of the block`,
+          );
         }
         const off = middle(f.name) - middle(first.name);
         if (Math.abs(off) > LINE_TOLERANCE) {
           const firstName = first.cell.getAttribute('data-label') ?? '';
-          add('stacked-offset', f.cell, f.cell.textContent ?? '', `the column's name "${f.cell.getAttribute('data-label') ?? ''}" is ${Math.abs(off).toFixed(1)} px ${off > 0 ? 'below' : 'above'} "${firstName}" on its line of the block`);
+          add(
+            'stacked-offset',
+            f.cell,
+            f.cell.textContent ?? '',
+            `the column's name "${f.cell.getAttribute('data-label') ?? ''}" is ${Math.abs(off).toFixed(1)} px ${off > 0 ? 'below' : 'above'} "${firstName}" on its line of the block`,
+          );
         }
       }
     };
@@ -749,12 +1003,21 @@ export function layoutFindings(): LayoutFinding[] {
   // flex item of min-inline-size 0) lets the table make its column narrower than its longest word, and the word runs under the
   // value of the next column (the System page's replicas at 1,280 px, 2026-11-23). A table that stands as blocks and content
   // that a box inside the cell clips or scrolls are left out: what is cut is the check clipped's.
-  for (const cell of Array.from(document.querySelectorAll<HTMLElement>('main table td, main table th, [role="dialog"] table td, [role="dialog"] table th'))) {
+  for (const cell of Array.from(
+    document.querySelectorAll<HTMLElement>(
+      'main table td, main table th, [role="dialog"] table td, [role="dialog"] table th',
+    ),
+  )) {
     if (cell.closest('.quader-data-table.stacked') || !shown(cell)) continue;
     const edge = cell.getBoundingClientRect().right + 1;
     const clips = (el: Element | null): boolean => {
       for (let e = el; e && e !== cell; e = e.parentElement) {
-        if (getComputedStyle(e).overflowX !== 'visible' || getComputedStyle(e).position === 'absolute' || getComputedStyle(e).position === 'fixed') return true;
+        if (
+          getComputedStyle(e).overflowX !== 'visible' ||
+          getComputedStyle(e).position === 'absolute' ||
+          getComputedStyle(e).position === 'fixed'
+        )
+          return true;
       }
       return false;
     };
@@ -767,9 +1030,16 @@ export function layoutFindings(): LayoutFinding[] {
       const range = document.createRange();
       range.selectNodeContents(n);
       const past = Math.max(...Array.from(range.getClientRects()).map((r) => r.right)) - edge;
-      if (past > 0 && (!worst || past > worst.past)) worst = { el: inIcon(el) ? el.closest(ICON)! : el, past, text };
+      if (past > 0 && (!worst || past > worst.past))
+        worst = { el: inIcon(el) ? el.closest(ICON)! : el, past, text };
     }
-    if (worst) add('cell-overflow', worst.el, worst.text, `${Math.round(worst.past + 1)} px past the right edge of its cell`);
+    if (worst)
+      add(
+        'cell-overflow',
+        worst.el,
+        worst.text,
+        `${Math.round(worst.past + 1)} px past the right edge of its cell`,
+      );
   }
 
   // ---- clipped: a text cut although there is room beside it (R-UI-173) ----------------------------------------------------
@@ -781,7 +1051,10 @@ export function layoutFindings(): LayoutFinding[] {
     const box = el.parentElement?.closest('td, th, li, p, div, dd, label, section, form');
     if (!box) return 0;
     const s = getComputedStyle(box);
-    let right = box.getBoundingClientRect().right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth);
+    let right =
+      box.getBoundingClientRect().right -
+      parseFloat(s.paddingRight) -
+      parseFloat(s.borderRightWidth);
     // A control after it on its line (a copy button beside a cut digest) holds its room: the room ends where it starts.
     const own = el.getBoundingClientRect();
     for (let next = el.nextElementSibling; next; next = next.nextElementSibling) {
@@ -793,13 +1066,25 @@ export function layoutFindings(): LayoutFinding[] {
     }
     return right - own.right;
   };
-  for (const el of Array.from(document.querySelectorAll<HTMLElement>('main *, [role="dialog"] *'))) {
-    const isField = el instanceof HTMLInputElement && el.readOnly && /^(text|url|search|email|)$/.test(el.type) && el.value !== '';
+  for (const el of Array.from(
+    document.querySelectorAll<HTMLElement>('main *, [role="dialog"] *'),
+  )) {
+    const isField =
+      el instanceof HTMLInputElement &&
+      el.readOnly &&
+      /^(text|url|search|email|)$/.test(el.type) &&
+      el.value !== '';
     if (!isField && getComputedStyle(el).textOverflow !== 'ellipsis') continue;
     const cut = el.scrollWidth - el.clientWidth;
     if (cut <= 1 || !shown(el)) continue;
     const free = room(el.closest('quader-address-field') ?? el);
-    if (free >= cut) add('clipped', el, isField ? (el as HTMLInputElement).value : (el.textContent ?? ''), `${cut} px of it cut, ${Math.round(free)} px free beside it`);
+    if (free >= cut)
+      add(
+        'clipped',
+        el,
+        isField ? (el as HTMLInputElement).value : (el.textContent ?? ''),
+        `${cut} px of it cut, ${Math.round(free)} px free beside it`,
+      );
   }
 
   // ---- joined: a button joined to a field is as high as the field (R-UI-175) ---------------------------------------------------
@@ -812,7 +1097,12 @@ export function layoutFindings(): LayoutFinding[] {
     const f = field.getBoundingClientRect();
     const b = button.getBoundingClientRect();
     if (Math.abs(f.top - b.top) > 1 || Math.abs(f.bottom - b.bottom) > 1) {
-      add('joined', host, field.value, `the joined button is ${Math.round(b.height)} px high (y ${Math.round(b.top)} to ${Math.round(b.bottom)}), its field ${Math.round(f.height)} px (y ${Math.round(f.top)} to ${Math.round(f.bottom)})`);
+      add(
+        'joined',
+        host,
+        field.value,
+        `the joined button is ${Math.round(b.height)} px high (y ${Math.round(b.top)} to ${Math.round(b.bottom)}), its field ${Math.round(f.height)} px (y ${Math.round(f.top)} to ${Math.round(f.bottom)})`,
+      );
     }
   }
 
@@ -829,9 +1119,24 @@ export function layoutFindings(): LayoutFinding[] {
       Array.from(row.cells).forEach((cell, i) => {
         if (cell.tagName !== 'TD' || cell.colSpan > 1 || cell.matches('.actions')) return;
         const head = heads[i];
-        if (!head || head.querySelector(':scope > .th-inner > .visually-hidden, :scope > .th-inner > .th-sort > .visually-hidden')) return;
-        if ((cell.textContent ?? '').trim() !== '' || cell.querySelector('*:not(:empty), input, img, svg')) return;
-        add('empty-cell', cell, head.textContent ?? '', `the cell of "${(head.textContent ?? '').trim()}" shows nothing; a cell without a value is the dash`);
+        if (
+          !head ||
+          head.querySelector(
+            ':scope > .th-inner > .visually-hidden, :scope > .th-inner > .th-sort > .visually-hidden',
+          )
+        )
+          return;
+        if (
+          (cell.textContent ?? '').trim() !== '' ||
+          cell.querySelector('*:not(:empty), input, img, svg')
+        )
+          return;
+        add(
+          'empty-cell',
+          cell,
+          head.textContent ?? '',
+          `the cell of "${(head.textContent ?? '').trim()}" shows nothing; a cell without a value is the dash`,
+        );
       });
     }
   }
@@ -853,7 +1158,10 @@ export function layoutFindings(): LayoutFinding[] {
     const r = cell.getBoundingClientRect();
     const cs = getComputedStyle(cell);
     const left = r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
-    return { left, width: r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) - left };
+    return {
+      left,
+      width: r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) - left,
+    };
   };
   /** The visible text of a cell, without an icon's glyph name, a `.secondary` line and text for assistive technology only. */
   const primaryText = (cell: Element): string => {
@@ -875,27 +1183,46 @@ export function layoutFindings(): LayoutFinding[] {
     let right = left;
     for (const r of textRects(cell)) right = Math.max(right, r.right);
     for (const el of Array.from(cell.querySelectorAll('*'))) {
-      if (!el.matches(UNIT) && (el.children.length > 0 || /\S/.test(el.textContent ?? ''))) continue;
+      if (!el.matches(UNIT) && (el.children.length > 0 || /\S/.test(el.textContent ?? '')))
+        continue;
       if (!shown(el) || positioned(el)) continue;
       right = Math.max(right, el.getBoundingClientRect().right);
     }
     return right - left;
   };
-  for (const table of Array.from(document.querySelectorAll<HTMLTableElement>('main table, [role="dialog"] table'))) {
-    if (!shown(table) || table.closest('.readme') || getComputedStyle(table).display !== 'table') continue;
-    const rows = Array.from(table.rows).filter((row) => row.closest('table') === table && shown(row) && Array.from(row.cells).every((c) => c.colSpan === 1));
-    const columns = new Map<number, { width: number; used: number; wraps: boolean; long: boolean; name: string }>();
+  for (const table of Array.from(
+    document.querySelectorAll<HTMLTableElement>('main table, [role="dialog"] table'),
+  )) {
+    if (!shown(table) || table.closest('.readme') || getComputedStyle(table).display !== 'table')
+      continue;
+    const rows = Array.from(table.rows).filter(
+      (row) =>
+        row.closest('table') === table &&
+        shown(row) &&
+        Array.from(row.cells).every((c) => c.colSpan === 1),
+    );
+    const columns = new Map<
+      number,
+      { width: number; used: number; wraps: boolean; long: boolean; name: string }
+    >();
     const candidates: { cell: Element; column: number; text: string }[] = [];
     for (const row of rows) {
       Array.from(row.cells).forEach((cell, i) => {
         if (!shown(cell)) return;
         const box = contentBox(cell);
-        const col = columns.get(i) ?? { width: box.width, used: 0, wraps: false, long: false, name: '' };
+        const col = columns.get(i) ?? {
+          width: box.width,
+          used: 0,
+          wraps: false,
+          long: false,
+          name: '',
+        };
         col.width = Math.max(col.width, box.width);
         col.used = Math.max(col.used, reach(cell, box.left));
         // A column of relative times keeps the width of the widest one of the language (Q-UI-1069): what its rows' ages leave of it is
         // held for the ages of another day, not room to give.
-        if (cell.matches('th.time-column')) col.used = Math.max(col.used, parseFloat(getComputedStyle(cell).minInlineSize) || 0);
+        if (cell.matches('th.time-column'))
+          col.used = Math.max(col.used, parseFloat(getComputedStyle(cell).minInlineSize) || 0);
         if (row.parentElement?.tagName === 'THEAD') col.name ||= primaryText(cell);
         const lines = lineCount(textRects(cell, true));
         if (lines > 1) {
@@ -904,7 +1231,8 @@ export function layoutFindings(): LayoutFinding[] {
           // A column of long values that wrap (an owner's path, a description) is as wide as the list gives it, and a short value of it
           // wraps at that width as the long ones do: nothing of it is cramped.
           if (short.length > CRAMPED_CHARS) col.long = true;
-          else if (row.parentElement?.tagName === 'TBODY' && short.length > 0) candidates.push({ cell, column: i, text: short });
+          else if (row.parentElement?.tagName === 'TBODY' && short.length > 0)
+            candidates.push({ cell, column: i, text: short });
         }
         columns.set(i, col);
       });
@@ -926,7 +1254,8 @@ export function layoutFindings(): LayoutFinding[] {
       const need = lineCount(textRects(c.cell, true)) > 1 ? 0 : reach(c.cell, box.left) - before;
       c.cell.removeAttribute(CRAMPED);
       const known = measured.get(c.column);
-      if (need > 0 && !columns.get(c.column)?.long && (!known || need > known.need)) measured.set(c.column, { cell: c.cell, text: c.text, need });
+      if (need > 0 && !columns.get(c.column)?.long && (!known || need > known.need))
+        measured.set(c.column, { cell: c.cell, text: c.text, need });
     }
     crampedStyle.remove();
     for (const [column, m] of measured) {
@@ -934,7 +1263,12 @@ export function layoutFindings(): LayoutFinding[] {
       const room = from.reduce((sum, g) => sum + g.px, 0);
       if (room >= m.need) {
         const where = from.map((g) => `"${g.name}" ${Math.round(g.px)}`).join(', ');
-        add('cramped', m.cell, m.text, `a short text in ${lineCount(textRects(m.cell, true))} lines needs ${Math.round(m.need)} px more for one line, and the other columns have ${Math.round(room)} px that no row uses (${where})`);
+        add(
+          'cramped',
+          m.cell,
+          m.text,
+          `a short text in ${lineCount(textRects(m.cell, true))} lines needs ${Math.round(m.need)} px more for one line, and the other columns have ${Math.round(room)} px that no row uses (${where})`,
+        );
       }
     }
   }
@@ -943,11 +1277,23 @@ export function layoutFindings(): LayoutFinding[] {
   // A strip wider than its place scrolls without one, with a fade at the edge; a scrollbar stood under the last tab of a version's
   // strip at 390 px in German. Measured as the room a scrollbar takes below the strip's content, so an overlay scrollbar, which
   // takes none, is not one.
-  for (const strip of Array.from(document.querySelectorAll<HTMLElement>('.tab-nav, [role="tablist"]'))) {
+  for (const strip of Array.from(
+    document.querySelectorAll<HTMLElement>('.tab-nav, [role="tablist"]'),
+  )) {
     if (!shown(strip)) continue;
     const style = getComputedStyle(strip);
-    const bar = strip.offsetHeight - strip.clientHeight - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
-    if (bar >= 1) add('tab-scrollbar', strip, strip.getAttribute('aria-label') ?? '', `a scrollbar of ${Math.round(bar)} px under the tabs`);
+    const bar =
+      strip.offsetHeight -
+      strip.clientHeight -
+      parseFloat(style.borderTopWidth) -
+      parseFloat(style.borderBottomWidth);
+    if (bar >= 1)
+      add(
+        'tab-scrollbar',
+        strip,
+        strip.getAttribute('aria-label') ?? '',
+        `a scrollbar of ${Math.round(bar)} px under the tabs`,
+      );
   }
 
   // ---- heading-broken: a heading broken inside a word (R-UI-171, Q-UI-1091) ------------------------------------------------
@@ -955,7 +1301,9 @@ export function layoutFindings(): LayoutFinding[] {
   // words, after a hyphen, and at a soft hyphen, where the browser draws the hyphen (a German compound longer than a line carries
   // them, web/src/locale/GLOSSARY.md); never between two letters or digits. A name (`translate="no"`) or `code` longer than 16
   // characters is a token that breaks where it must, as in a list's cell (Q-UI-425).
-  for (const heading of Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]'))) {
+  for (const heading of Array.from(
+    document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]'),
+  )) {
     if (!shown(heading) || lineCount(textRects(heading)) < 2) continue;
     const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
@@ -973,7 +1321,12 @@ export function layoutFindings(): LayoutFinding[] {
         const rects = range.getClientRects();
         const r = rects[rects.length - 1];
         if (!r) continue;
-        if (top !== null && r.top > top + 2 && /[\p{L}\p{N}]/u.test(text[i - 1] ?? '') && /[\p{L}\p{N}]/u.test(text[i] ?? '')) {
+        if (
+          top !== null &&
+          r.top > top + 2 &&
+          /[\p{L}\p{N}]/u.test(text[i - 1] ?? '') &&
+          /[\p{L}\p{N}]/u.test(text[i] ?? '')
+        ) {
           const before = /\S*$/u.exec(text.slice(0, i))?.[0] ?? '';
           const after = /^\S*/u.exec(text.slice(i))?.[0] ?? '';
           if (!token || before.length + after.length <= 16) broken = `${before}|${after}`;
@@ -1016,14 +1369,27 @@ export function layoutFindings(): LayoutFinding[] {
     // ---- sideways in an overlay: a region of a dialog, a drawer or a menu that scrolls sideways (R-UI-173) -------------------
     // From 1,024 px, as a region of the page: a table wider than its dialog scrolled in the dialog's body (the states of 2026-11-25).
     // Named as `sideways` names a region of the page (its tag, its classes, its label), so a code block is allowed by the same entry.
-    if (winWidth >= 1024 && (ox === 'auto' || ox === 'scroll') && el.clientWidth > 0 && el.scrollWidth - el.clientWidth > 1 && el.closest(OVERLAY)) {
+    if (
+      winWidth >= 1024 &&
+      (ox === 'auto' || ox === 'scroll') &&
+      el.clientWidth > 0 &&
+      el.scrollWidth - el.clientWidth > 1 &&
+      el.closest(OVERLAY)
+    ) {
       const label = el.getAttribute('aria-label') ?? el.getAttribute('aria-labelledby') ?? '';
       const what = `${el.tagName.toLowerCase()}.${Array.from(el.classList).join('.')}${label ? ` [${label}]` : ''}`;
-      found.set(`sideways ${what}`, { check: 'sideways', what, text: '', detail: `the region scrolls ${el.scrollWidth - el.clientWidth} px sideways in an overlay`, count: 1 });
+      found.set(`sideways ${what}`, {
+        check: 'sideways',
+        what,
+        text: '',
+        detail: `the region scrolls ${el.scrollWidth - el.clientWidth} px sideways in an overlay`,
+        count: 1,
+      });
     }
   }
   /** Whether an element holds something to see: a text or a unit. */
-  const holds = (el: Element): boolean => /\S/.test(el.textContent ?? '') || el.matches(UNIT) || el.querySelector(UNIT) !== null;
+  const holds = (el: Element): boolean =>
+    /\S/.test(el.textContent ?? '') || el.matches(UNIT) || el.querySelector(UNIT) !== null;
   /**
    * The box an element shows its content in, horizontally: its padding box where it clips its overflow, and the inset of its
    * `clip-path` from its border box (`inset(t r b l)` in px or %, without its rounding).
@@ -1041,9 +1407,13 @@ export function layoutFindings(): LayoutFinding[] {
     }
     const inset = /^inset\(([^)]*)\)/.exec(s.clipPath);
     if (inset) {
-      const parts = inset[1]!.split(/\s+round\s+/)[0]!.trim().split(/\s+/);
+      const parts = inset[1]!
+        .split(/\s+round\s+/)[0]!
+        .trim()
+        .split(/\s+/);
       const [t, rr = t, b = t, l = rr] = parts;
-      const len = (v: string | undefined, of: number): number => (!v ? 0 : v.endsWith('%') ? (parseFloat(v) / 100) * of : parseFloat(v) || 0);
+      const len = (v: string | undefined, of: number): number =>
+        !v ? 0 : v.endsWith('%') ? (parseFloat(v) / 100) * of : parseFloat(v) || 0;
       left = Math.max(left, r.left + len(l, r.width));
       right = Math.min(right, r.right - len(rr, r.width));
       top = Math.max(top, r.top + len(t, r.height));
@@ -1051,7 +1421,8 @@ export function layoutFindings(): LayoutFinding[] {
     }
     return { left, right, top, bottom };
   }
-  const clipsOrScrolls = (s: CSSStyleDeclaration): boolean => s.overflowX !== 'visible' || s.overflowY !== 'visible' || s.clipPath.startsWith('inset(');
+  const clipsOrScrolls = (s: CSSStyleDeclaration): boolean =>
+    s.overflowX !== 'visible' || s.overflowY !== 'visible' || s.clipPath.startsWith('inset(');
 
   // ---- overlay-out: an overlay outside the window, or its content outside the overlay (R-UI-173) ----------------------------------
   // Measured in the window's first size: the render does not grow the window while an overlay holds content (render.spec.ts). A box
@@ -1061,7 +1432,12 @@ export function layoutFindings(): LayoutFinding[] {
   // dialog's last field, as a list opens): W-12's person-search list, 24 rem wide in a drawer of 21 (2026-11-18), stood past the
   // drawer's edge. What a region inside it scrolls or cuts is that region's (`sideways`, `inner-scroll`, `cut`), unless the element
   // is placed over the page, which no region cuts. The outermost element that reaches past is named, not each one inside it.
-  const overBoxes = new Set<Element>([...fixedBoxes, ...Array.from(document.querySelectorAll(`.cdk-overlay-pane${topLayer ? ', :popover-open' : ''}`))]);
+  const overBoxes = new Set<Element>([
+    ...fixedBoxes,
+    ...Array.from(
+      document.querySelectorAll(`.cdk-overlay-pane${topLayer ? ', :popover-open' : ''}`),
+    ),
+  ]);
   for (const box of overBoxes) {
     if (!shown(box) || !holds(box)) continue;
     const r = box.getBoundingClientRect();
@@ -1072,11 +1448,19 @@ export function layoutFindings(): LayoutFinding[] {
       ['bottom', r.bottom - winHeight],
     ].filter(([, px]) => (px as number) > 1) as [string, number][];
     if (past.length > 0) {
-      add('overlay-out', box, textOf(box), `${past.map(([side, px]) => `${Math.round(px)} px past the window's ${side} edge`).join(', ')} (the window ${winWidth} x ${winHeight} px)`);
+      add(
+        'overlay-out',
+        box,
+        textOf(box),
+        `${past.map(([side, px]) => `${Math.round(px)} px past the window's ${side} edge`).join(', ')} (the window ${winWidth} x ${winHeight} px)`,
+      );
     }
   }
-  const over = (el: Element): boolean => overBoxes.has(el) || getComputedStyle(el).position === 'fixed';
-  const panes = Array.from(document.querySelectorAll(OVERLAY)).filter((p) => !p.parentElement?.closest(OVERLAY) && shown(p));
+  const over = (el: Element): boolean =>
+    overBoxes.has(el) || getComputedStyle(el).position === 'fixed';
+  const panes = Array.from(document.querySelectorAll(OVERLAY)).filter(
+    (p) => !p.parentElement?.closest(OVERLAY) && shown(p),
+  );
   for (const pane of panes) {
     const pr = pane.getBoundingClientRect();
     /** How far an element reaches past the pane, or null where a region between them cuts or scrolls it. */
@@ -1104,7 +1488,12 @@ export function layoutFindings(): LayoutFinding[] {
       if (!out) continue;
       const parent = el.parentElement;
       if (parent && parent !== pane && !over(el) && shown(parent) && reachPast(parent)) continue;
-      add('overlay-out', el, textOf(el), `${Math.round(out.px)} px past the ${out.side} edge of the ${pathOf(pane).split(' > ').at(-1)} it stands in`);
+      add(
+        'overlay-out',
+        el,
+        textOf(el),
+        `${Math.round(out.px)} px past the ${out.side} edge of the ${pathOf(pane).split(' > ').at(-1)} it stands in`,
+      );
     }
   }
 
@@ -1127,7 +1516,12 @@ export function layoutFindings(): LayoutFinding[] {
       let mine = true;
       for (let e: Element | null = parent; e && e !== clipper; e = e.parentElement) {
         const s = getComputedStyle(e);
-        if (clipsOrScrolls(s) || s.textOverflow === 'ellipsis' || s.position === 'absolute' || s.position === 'fixed') {
+        if (
+          clipsOrScrolls(s) ||
+          s.textOverflow === 'ellipsis' ||
+          s.position === 'absolute' ||
+          s.position === 'fixed'
+        ) {
           mine = false;
           break;
         }
@@ -1135,7 +1529,8 @@ export function layoutFindings(): LayoutFinding[] {
       if (!mine) continue;
       range.selectNodeContents(n);
       for (const r of Array.from(range.getClientRects())) {
-        if (r.width <= 0.5 || Math.min(r.bottom, v.bottom) - Math.max(r.top, v.top) < r.height / 2) continue;
+        if (r.width <= 0.5 || Math.min(r.bottom, v.bottom) - Math.max(r.top, v.top) < r.height / 2)
+          continue;
         const left = v.left - r.left;
         const right = r.right - v.right;
         if (left <= 1 && right <= 1) continue;
@@ -1173,7 +1568,14 @@ export function layoutFindings(): LayoutFinding[] {
       const span = document.createElement('span');
       span.setAttribute(STAND_IN, '');
       span.textContent = before.content.slice(1, -1);
-      for (const p of ['display', 'inline-size', 'margin-inline-start', 'margin-inline-end', 'text-indent', 'text-align']) {
+      for (const p of [
+        'display',
+        'inline-size',
+        'margin-inline-start',
+        'margin-inline-end',
+        'text-indent',
+        'text-align',
+      ]) {
         if (p === 'inline-size' && before.display === 'inline') continue;
         span.style.setProperty(p, before.getPropertyValue(p));
       }
@@ -1193,7 +1595,8 @@ export function layoutFindings(): LayoutFinding[] {
     let hidden = false;
     for (let e: Element | null = el; e && e !== document.body; e = e.parentElement) {
       const s = getComputedStyle(e);
-      if (s.overflowX !== 'hidden' && s.overflowX !== 'clip' && !s.clipPath.startsWith('inset(')) continue;
+      if (s.overflowX !== 'hidden' && s.overflowX !== 'clip' && !s.clipPath.startsWith('inset('))
+        continue;
       const v = clipBox(e);
       const mid = (sep.left + sep.right) / 2;
       if (mid < v.left || mid > v.right) {
@@ -1204,7 +1607,8 @@ export function layoutFindings(): LayoutFinding[] {
     if (hidden) continue;
     // The box whose lines hold it: the nearest ancestor that is not an inline box.
     let lineBox: Element | null = el.parentElement;
-    while (lineBox && /^(inline|contents)$/.test(getComputedStyle(lineBox).display)) lineBox = lineBox.parentElement;
+    while (lineBox && /^(inline|contents)$/.test(getComputedStyle(lineBox).display))
+      lineBox = lineBox.parentElement;
     if (!lineBox) continue;
     // The last line of visible text before it in that box, the other separators' spans left out.
     let last: DOMRect | null = null;
@@ -1246,19 +1650,55 @@ export function layoutFindings(): LayoutFinding[] {
   // short English phrase is not seen, and a server's sentence wrongly marked `translate="no"` is the lint rule's to find.
   if ((document.documentElement.lang || '').toLowerCase().startsWith('de')) {
     const ENGLISH = new Set([
-      'the', 'and', 'of', 'is', 'are', 'to', 'with', 'which', 'its', 'until', 'that', 'this', 'be', 'has', 'have', 'for', 'when',
-      'from', 'your', 'you', 'not', 'been', 'does', 'there', 'their', 'than', 'would', 'should', 'could', 'it',
+      'the',
+      'and',
+      'of',
+      'is',
+      'are',
+      'to',
+      'with',
+      'which',
+      'its',
+      'until',
+      'that',
+      'this',
+      'be',
+      'has',
+      'have',
+      'for',
+      'when',
+      'from',
+      'your',
+      'you',
+      'not',
+      'been',
+      'does',
+      'there',
+      'their',
+      'than',
+      'would',
+      'should',
+      'could',
+      'it',
     ]);
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const parent = n.parentElement;
       if (!parent || !shown(parent)) continue;
-      if (parent.closest('code, pre, kbd, samp, script, style, textarea, [translate="no"]')) continue;
-      if (!(parent.closest('[lang]')?.getAttribute('lang') ?? '').toLowerCase().startsWith('de')) continue;
+      if (parent.closest('code, pre, kbd, samp, script, style, textarea, [translate="no"]'))
+        continue;
+      if (!(parent.closest('[lang]')?.getAttribute('lang') ?? '').toLowerCase().startsWith('de'))
+        continue;
       const words = (n.nodeValue ?? '').toLowerCase().match(/[a-zäöüß']+/g) ?? [];
       if (words.length < 6) continue;
       const english = words.filter((w) => ENGLISH.has(w)).length;
-      if (english >= 3) add('english', parent, n.nodeValue ?? '', `an English sentence in a German page: ${english} of its ${words.length} words are English function words`);
+      if (english >= 3)
+        add(
+          'english',
+          parent,
+          n.nodeValue ?? '',
+          `an English sentence in a German page: ${english} of its ${words.length} words are English function words`,
+        );
     }
   }
 
@@ -1279,11 +1719,18 @@ export function emptyScroll(): { window: number; panel: number } {
   let bottom = 0;
   for (const el of Array.from(main.querySelectorAll('*'))) {
     const r = el.getBoundingClientRect();
-    if (r.height < 1 || r.width < 2 || el.closest('.visually-hidden, .cdk-visually-hidden')) continue;
+    if (r.height < 1 || r.width < 2 || el.closest('.visually-hidden, .cdk-visually-hidden'))
+      continue;
     bottom = Math.max(bottom, r.bottom - top);
   }
-  const panel = main.scrollHeight > main.clientHeight + 1 ? main.scrollHeight - bottom - parseFloat(getComputedStyle(main).paddingBottom) : 0;
-  return { window: Math.max(0, doc.scrollHeight - doc.clientHeight), panel: Math.max(0, Math.round(panel)) };
+  const panel =
+    main.scrollHeight > main.clientHeight + 1
+      ? main.scrollHeight - bottom - parseFloat(getComputedStyle(main).paddingBottom)
+      : 0;
+  return {
+    window: Math.max(0, doc.scrollHeight - doc.clientHeight),
+    panel: Math.max(0, Math.round(panel)),
+  };
 }
 
 /**
@@ -1298,8 +1745,19 @@ export function emptyScroll(): { window: number; panel: number } {
 export function innerScroll(): LayoutFinding[] {
   function pathOf(el: Element): string {
     const parts: string[] = [];
-    for (let e: Element | null = el; e && e !== document.body && parts.length < 4; e = e.parentElement) {
-      parts.unshift(e.tagName.toLowerCase() + Array.from(e.classList).filter((c) => !c.startsWith('ng-')).slice(0, 2).map((c) => '.' + c).join(''));
+    for (
+      let e: Element | null = el;
+      e && e !== document.body && parts.length < 4;
+      e = e.parentElement
+    ) {
+      parts.unshift(
+        e.tagName.toLowerCase() +
+          Array.from(e.classList)
+            .filter((c) => !c.startsWith('ng-'))
+            .slice(0, 2)
+            .map((c) => '.' + c)
+            .join(''),
+      );
     }
     return parts.join(' > ');
   }
@@ -1311,7 +1769,12 @@ export function innerScroll(): LayoutFinding[] {
   }
   /** How far it scrolls up and down, or null where it does not; a box built to scroll (capped) counts with 0 px. */
   function scrolls(el: Element): number | null {
-    if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement) return null;
+    if (
+      el instanceof HTMLTextAreaElement ||
+      el instanceof HTMLSelectElement ||
+      el instanceof HTMLInputElement
+    )
+      return null;
     const style = getComputedStyle(el);
     if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') return null;
     const over = el.scrollHeight - el.clientHeight;
@@ -1325,11 +1788,21 @@ export function innerScroll(): LayoutFinding[] {
     const what = pathOf(el);
     const known = found.get(what);
     if (known) known.count++;
-    else found.set(what, { check: 'inner-scroll', what, text: (el.getAttribute('aria-label') ?? '').slice(0, 80), detail, count: 1 });
+    else
+      found.set(what, {
+        check: 'inner-scroll',
+        what,
+        text: (el.getAttribute('aria-label') ?? '').slice(0, 80),
+        detail,
+        count: 1,
+      });
   };
   const main = document.querySelector('main.content');
   const overlays = Array.from(document.querySelectorAll('.cdk-overlay-container'));
-  const elements = [...(main ? Array.from(main.querySelectorAll('*')) : []), ...overlays.flatMap((o) => Array.from(o.querySelectorAll('*')))];
+  const elements = [
+    ...(main ? Array.from(main.querySelectorAll('*')) : []),
+    ...overlays.flatMap((o) => Array.from(o.querySelectorAll('*'))),
+  ];
   for (const el of elements) {
     const over = scrolls(el);
     if (over === null || !shown(el)) continue;
@@ -1345,18 +1818,30 @@ export function innerScroll(): LayoutFinding[] {
       if (e !== el && outer === null && scrolls(e) !== null) outer = e;
     }
     if (outer) {
-      add(el, `scrolls ${px(over)} px inside ${pathOf(outer).split(' > ').at(-1)}, which scrolls too`);
+      add(
+        el,
+        `scrolls ${px(over)} px inside ${pathOf(outer).split(' > ').at(-1)}, which scrolls too`,
+      );
       continue;
     }
     // An overlay's, or a popup's, one scroll.
     if (overlay || popup) continue;
     // A navigation column that sticks beside the page.
-    if (sticky && (el.matches('nav, [role="navigation"], [role="tree"]') || el.querySelector('nav, [role="navigation"], [role="tree"]'))) continue;
+    if (
+      sticky &&
+      (el.matches('nav, [role="navigation"], [role="tree"]') ||
+        el.querySelector('nav, [role="navigation"], [role="tree"]'))
+    )
+      continue;
     const style = getComputedStyle(el);
-    const framed = parseFloat(style.borderTopWidth) >= 1 && parseFloat(style.borderBottomWidth) >= 1;
+    const framed =
+      parseFloat(style.borderTopWidth) >= 1 && parseFloat(style.borderBottomWidth) >= 1;
     if (framed && el.clientHeight <= box) continue;
     const why = framed ? `framed, above the ${px(box)} px of a boxed list` : 'no frame';
-    add(el, `scrolls ${px(over)} px of its own in the page (${px(el.clientHeight)} px high, ${why}); the page scrolls instead`);
+    add(
+      el,
+      `scrolls ${px(over)} px of its own in the page (${px(el.clientHeight)} px high, ${why}); the page scrolls instead`,
+    );
   }
   return [...found.values()];
 }
@@ -1373,17 +1858,38 @@ export function innerScroll(): LayoutFinding[] {
 export function stackedFits(): LayoutFinding[] {
   function pathOf(el: Element): string {
     const parts: string[] = [];
-    for (let e: Element | null = el; e && e !== document.body && parts.length < 4; e = e.parentElement) {
-      parts.unshift(e.tagName.toLowerCase() + Array.from(e.classList).filter((c) => !c.startsWith('ng-')).slice(0, 2).map((c) => '.' + c).join(''));
+    for (
+      let e: Element | null = el;
+      e && e !== document.body && parts.length < 4;
+      e = e.parentElement
+    ) {
+      parts.unshift(
+        e.tagName.toLowerCase() +
+          Array.from(e.classList)
+            .filter((c) => !c.startsWith('ng-'))
+            .slice(0, 2)
+            .map((c) => '.' + c)
+            .join(''),
+      );
     }
     return parts.join(' > ');
   }
   const found = new Map<string, LayoutFinding & { count: number }>();
-  for (const host of Array.from(document.querySelectorAll<HTMLElement>('.quader-data-table.stacked'))) {
+  for (const host of Array.from(
+    document.querySelectorAll<HTMLElement>('.quader-data-table.stacked'),
+  )) {
     const table = host.querySelector<HTMLElement>('table.data');
     const region = host.querySelector<HTMLElement>('.table-scroll');
     const box = host.getBoundingClientRect();
-    if (!table || !region || box.width <= 1 || box.height <= 1 || host.closest('.visually-hidden, .cdk-visually-hidden, [hidden]') || getComputedStyle(host).visibility === 'hidden') continue;
+    if (
+      !table ||
+      !region ||
+      box.width <= 1 ||
+      box.height <= 1 ||
+      host.closest('.visually-hidden, .cdk-visually-hidden, [hidden]') ||
+      getComputedStyle(host).visibility === 'hidden'
+    )
+      continue;
     host.classList.remove('stacked');
     const width = table.style.inlineSize;
     table.style.inlineSize = '0px';
@@ -1396,8 +1902,17 @@ export function stackedFits(): LayoutFinding[] {
     const known = found.get(what);
     if (known) known.count++;
     else {
-      const text = (host.querySelector('caption')?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
-      found.set(what, { check: 'stacked-fits', what, text, detail: `stacked, but its columns need ${Math.round(need)} px and have ${has}`, count: 1 });
+      const text = (host.querySelector('caption')?.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+      found.set(what, {
+        check: 'stacked-fits',
+        what,
+        text,
+        detail: `stacked, but its columns need ${Math.round(need)} px and have ${has}`,
+        count: 1,
+      });
     }
   }
   return [...found.values()];
@@ -1418,10 +1933,17 @@ export function loadingPlace(): LayoutFinding[] {
   const px = (n: number): string => String(Math.round(n));
   const shown = (el: Element): boolean => {
     const r = el.getBoundingClientRect();
-    return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]');
+    return (
+      r.width > 1 &&
+      r.height > 1 &&
+      getComputedStyle(el).visibility !== 'hidden' &&
+      !el.closest('[hidden]')
+    );
   };
   /** The box of what the load shows: its spinner and its sentence together. */
-  const content = (el: Element): { left: number; right: number; top: number; bottom: number } | null => {
+  const content = (
+    el: Element,
+  ): { left: number; right: number; top: number; bottom: number } | null => {
     const parts = Array.from(el.querySelectorAll('.quader-spinner, .quader-loading-text'))
       .filter(shown)
       .map((p) => p.getBoundingClientRect());
@@ -1439,14 +1961,24 @@ export function loadingPlace(): LayoutFinding[] {
   // Whether what the page holds besides its load fits the panel: a page whose content above its load (a long error at 390 px) is taller
   // than the panel scrolls for that content, not for its load.
   let fits = true;
-  const measure = (el: Element, area: { left: number; right: number; top: number; bottom: number }, where: string): void => {
+  const measure = (
+    el: Element,
+    area: { left: number; right: number; top: number; bottom: number },
+    where: string,
+  ): void => {
     const c = content(el);
     if (!c) return;
     loading = true;
     const dx = (c.left + c.right) / 2 - (area.left + area.right) / 2;
     const dy = (c.top + c.bottom) / 2 - (area.top + area.bottom) / 2;
     if (Math.abs(dx) > LOADING_TOLERANCE || Math.abs(dy) > LOADING_TOLERANCE) {
-      const what = el.tagName.toLowerCase() + Array.from(el.classList).filter((k) => !k.startsWith('ng-')).slice(0, 2).map((k) => '.' + k).join('');
+      const what =
+        el.tagName.toLowerCase() +
+        Array.from(el.classList)
+          .filter((k) => !k.startsWith('ng-'))
+          .slice(0, 2)
+          .map((k) => '.' + k)
+          .join('');
       found.push({
         check: 'loading-place',
         what,
@@ -1458,7 +1990,11 @@ export function loadingPlace(): LayoutFinding[] {
   };
   for (const el of Array.from(document.querySelectorAll('.quader-boot'))) {
     if (!shown(el)) continue;
-    measure(el, { left: 0, right: window.innerWidth, top: 0, bottom: window.innerHeight }, 'the window');
+    measure(
+      el,
+      { left: 0, right: window.innerWidth, top: 0, bottom: window.innerHeight },
+      'the window',
+    );
   }
   if (main?.classList.contains('content')) {
     const m = main.getBoundingClientRect();
@@ -1467,8 +2003,13 @@ export function loadingPlace(): LayoutFinding[] {
     const right = m.left + main.clientLeft + main.clientWidth - parseFloat(style.paddingRight);
     // The page's area ends where the legal line starts, else at the panel's padding.
     const footer = main.querySelector(':scope > quader-legal-footer');
-    const end = footer && shown(footer) ? footer.getBoundingClientRect().top : m.top + main.clientTop + main.clientHeight - parseFloat(style.paddingBottom);
-    for (const el of Array.from(main.querySelectorAll('.quader-loading-page:not(.table-status, .quader-boot)'))) {
+    const end =
+      footer && shown(footer)
+        ? footer.getBoundingClientRect().top
+        : m.top + main.clientTop + main.clientHeight - parseFloat(style.paddingBottom);
+    for (const el of Array.from(
+      main.querySelectorAll('.quader-loading-page:not(.table-status, .quader-boot)'),
+    )) {
       // Inside a dialog or a list: another check's.
       if (!shown(el) || el.closest('.cdk-overlay-container, quader-data-table')) continue;
       // The area starts below what stands before the load in the page (the title, the tabs, an error), with its margin.
@@ -1476,17 +2017,26 @@ export function loadingPlace(): LayoutFinding[] {
       for (let e: Element | null = el; e && e !== main; e = e.parentElement) {
         for (let s = e.previousElementSibling; s; s = s.previousElementSibling) {
           if (!shown(s)) continue;
-          start = Math.max(start, s.getBoundingClientRect().bottom + parseFloat(getComputedStyle(s).marginBottom));
+          start = Math.max(
+            start,
+            s.getBoundingClientRect().bottom + parseFloat(getComputedStyle(s).marginBottom),
+          );
         }
       }
       measure(el, { left, right, top: start, bottom: end }, 'the panel below what stands above it');
       const c = content(el);
       const legal = footer && shown(footer) ? footer.getBoundingClientRect().height : 0;
-      if (c && start - m.top + (c.bottom - c.top) + legal + parseFloat(style.paddingBottom) > main.clientHeight + 1) fits = false;
+      if (
+        c &&
+        start - m.top + (c.bottom - c.top) + legal + parseFloat(style.paddingBottom) >
+          main.clientHeight + 1
+      )
+        fits = false;
     }
   }
   if (loading) {
-    const panel = main && main.classList.contains('content') ? main.scrollHeight - main.clientHeight : 0;
+    const panel =
+      main && main.classList.contains('content') ? main.scrollHeight - main.clientHeight : 0;
     const win = doc ? doc.scrollHeight - doc.clientHeight : 0;
     if ((panel > 1 && fits) || win > 1) {
       found.push({
@@ -1531,14 +2081,16 @@ export const allowed: readonly {
     check: 'row-actions',
     screen: /^all-repositories/,
     what: /td\.actions/,
-    detail: /^the action cells of one table are built 2 ways: (menu\+word \(\d+\), menu \(\d+\)|menu \(\d+\), menu\+word \(\d+\))$/,
+    detail:
+      /^the action cells of one table are built 2 ways: (menu\+word \(\d+\), menu \(\d+\)|menu \(\d+\), menu\+word \(\d+\))$/,
     why: 'on the list of every project a system repository of upstream answers no client, so its row keeps the menu alone beside the Set up client and menu of every other row (Q-UI-896, Q-UI-1042)',
   },
   {
     check: 'row-actions',
     screen: /^repositories-upstream/,
     what: /td\.actions/,
-    detail: /^the action cells of one table are built 2 ways: (menu\+word \(1\), menu \(1\)|menu \(1\), menu\+word \(1\))$/,
+    detail:
+      /^the action cells of one table are built 2 ways: (menu\+word \(1\), menu \(1\)|menu \(1\), menu\+word \(1\))$/,
     why: 'in the section of the system repositories, upstream/clamav has Set up client while ClamAV definition updates is on, and scanner-trivy, which answers no client, has the menu alone (Q-UI-908)',
   },
   {
@@ -1583,14 +2135,14 @@ export const allowed: readonly {
     check: 'sideways',
     screen: /^docs-/,
     what: /^div\.table-wrap$/,
-    why: "a table of the documentation keeps its columns and scrolls in its own region where the text column is narrower",
+    why: 'a table of the documentation keeps its columns and scrolls in its own region where the text column is narrower',
   },
   {
     check: 'sideways',
     screen: /^docs-/,
     what: /^pre\.$/,
     atMost: CODE_BLOCK_SCROLL,
-    why: "a code block of the documentation keeps a command as it is copied and scrolls a long line in its own region, up to a few screens",
+    why: 'a code block of the documentation keeps a command as it is copied and scrolls a long line in its own region, up to a few screens',
   },
 ];
 
@@ -1601,7 +2153,10 @@ function measuredPx(detail: string): number {
 }
 
 /** Splits a picture's findings into the defects and the allowed ones. */
-export function judge(screen: string, findings: readonly LayoutFinding[]): { defects: LayoutFinding[]; allowed: (LayoutFinding & { why: string })[] } {
+export function judge(
+  screen: string,
+  findings: readonly LayoutFinding[],
+): { defects: LayoutFinding[]; allowed: (LayoutFinding & { why: string })[] } {
   const defects: LayoutFinding[] = [];
   const kept: (LayoutFinding & { why: string })[] = [];
   for (const f of findings) {
