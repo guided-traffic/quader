@@ -441,11 +441,31 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   (Q-AUTH-230 (a), his groups marked "not what the owner asked") and added `newUsersExternal` on its own (Q-AUTH-231): both wrong.
   Built now: external = the person's own flag OR membership in a group marked "Members are external"; `newUsersExternal` removed
   (`.dev/briefs/external-by-groups.md`, one builder).
-  **Landed at 12:2x** (gate: the thirteen, chart, archtest, ui-states, the users, groups and settings screens, integration `identity`,
+  **Landed at 13:3x** (gate: the thirteen, chart, archtest, ui-states, the users, groups and settings screens, integration `identity`,
   `authz`, `login`, `postgres`, `backup` ok): migration 00166, `externalOf`, the group switch with its audit event; H-882 closed, the
   restore gap H-2460 named. **D2 (H-281), the owner: "Option A klingt gut"** — a secret reference names `<domain>/<file>` and goes only
   to that domain (`.dev/briefs/d2-secret-domains.md`, building). **D3 (H-48), the owner: "Option A, ein Backup muss nicht verschlüsselt
   sein."** — R-BAK-027 built as specified, optional, no switch that refuses plaintext (`.dev/briefs/d3-backup-encryption.md`, building).
+  **D4 (H-655, H-656), the owner: "Option d, ich will dann keine weiteren Fragen beantworten. Reicht mir erstmal"** — path patterns act on
+  whole packages and folders only, Q-AUTHZ-255 reversed (`.dev/briefs/d4-patterns-package-level.md`, building). The decision series
+  pauses after D4 by his word; D5 onward wait until he asks for them.
+- **Built, stacked for the next landing:** D3 (`a1ee76407`: age recipients for the table files, `--identity-file` for restore and verify,
+  the chart's recipients and restore identity; the blob list stays plain because the keyless backup pod reads earlier lists, written into
+  R-BAK-027 and ADR-109; H-48 narrowed per case), D2 (`564169a18`: Q-REPO-493, `secretRef` `{"file": "<domain>/<name>"}`, refused at the
+  save and at every hop, `QUADER_CAC_*` gone, H-281 closed; the owner's Flux values need nothing), D4 (`9d6657fc6`: Q-AUTHZ-255 reversed,
+  `VersionPather` and every per-caller version filter removed, a pattern inside a package refused at the save by a rule derived from each
+  format's `Classify`, contract version 16, H-655 and H-656 closed). **Left for the owner when he asks:** Debian and ClamAV have no
+  package document, so any path pattern hides their packages from the package screens (fail closed, H-720 rewritten): whether they get a
+  package path to decide on.
+- **Landed at 16:3x, 13 commits:** D3, D2, D4 and the findings package (`.dev/briefs/findings-1129.md`: docs table code breaks at its
+  separators, the freshclam check as a sentence, the font-timed clamp, the Backups tab in the shared table with a seeded week, R-BAS-014 to
+  the code, the Bastion's role link, the narrowed lines of H-389/H-2286/H-2356/H-2360, Q-HA-11 to the workflow; four causes of shots that
+  went stale only in long runs: the trust job's epoch after a backend restart, the NuGet upload screen's real push, the instance's ports,
+  an unmasked "last week"), and the `vulnerabilities-version` shot masking advisory numbers (their order within a severity follows the scan
+  job). Gates: D3 (`backup`, `postgres`), D2+D3 (`repository`, `projects`, `upstream`, `proxy`, `ociremote`, `ansibleremote`, `mirror`,
+  `testenv`, 54 renders), D4 (`authz`, `endpoints`, `npm`, `nuget`, `files`, `querybudget`, `ci`, `ocilocal`, `ansiblelocal`, `deblocal`),
+  the tip (78 renders of the changed screens and shots, `uiassets`); the thirteen, chart, archtest, ui-states each time. Not reproduced by
+  the findings builder: the `new-npm-virtual` walk (unchanged) and `tokens-list` (no cause found).
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
