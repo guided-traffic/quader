@@ -11,8 +11,8 @@ import (
 // The upstream rules of an Owner's write (R-AUTHZ-026, Q-REPO-127,
 // Q-REPO-128). An Owner configures the upstream of its project's
 // remote repositories, but three things are not its to send to a host it picks: the
-// secrets of the installation (the files of config_as_code.secrets_dir and the
-// QUADER_CAC_ variables a secretRef names), a credential an administrator of quader
+// secrets of the installation (the files of config_as_code.secrets_dir a secretRef
+// names), a credential an administrator of quader
 // stored for the repository, and the outbound path an administrator chose:
 //
 //   - a secret it gives is a value; a secretRef is refused, except the reference the

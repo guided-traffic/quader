@@ -142,7 +142,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         offline: true,
         downloadOnProbe: true,
       });
-      const reference = { ...repo, remote: { ...repo.remote, password: { secretRef: { file: 'npm-token' } } } } as unknown as Repository;
+      const reference = { ...repo, remote: { ...repo.remote, password: { secretRef: { file: 'registry.npmjs.org/npm-token' } } } } as unknown as Repository;
       expect(formOf(reference).upstream.passwordStored).toBe('reference');
     });
 

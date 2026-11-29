@@ -306,6 +306,7 @@ func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 			break
 		}
 		ref := *f.Ref
+		r.bound(s, ref)
 		s.Password = &SecretField{Ref: &ref}
 		r.pending = append(r.pending, pendingSecret{field: fieldRemotePassword, op: secretReference, ref: ref})
 	case f.Set:
@@ -313,6 +314,22 @@ func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 		r.pending = append(r.pending, pendingSecret{field: fieldRemotePassword, op: secretKeep})
 	default:
 		r.v.add(fieldRemotePassword, codeInvalidSecret, `must hold "value" or "secretRef"`)
+	}
+}
+
+// bound refuses a reference whose folder does not bind every host the credential goes to by the hop policy (Q-REPO-493): the
+// upstream's host and the extraHosts entries with sendCredentials. A redirect target is checked at the hop, where it is known.
+func (r *remoteResolver) bound(s *RemoteSettings, ref SecretRef) {
+	const pointer = fieldRemotePassword + "/secretRef"
+	rule := "is bound to the domain " + ref.Domain() + " by its folder and goes only to that host or one below it"
+	if u, err := url.Parse(s.URL); err == nil && s.URL != "" && !ref.BindsHost(u.Hostname()) {
+		r.v.add(pointer, codeInvalidSecret, "the reference "+ref.File+" "+rule+"; the upstream host "+u.Hostname()+" is neither")
+	}
+	for _, h := range s.ExtraHosts {
+		if h.SendCredentials && !ref.BindsPattern(h.Pattern) {
+			r.v.add(pointer, codeInvalidSecret, "the reference "+ref.File+" "+rule+"; the extra host "+h.Pattern+
+				" receives credentials and can match a host outside it")
+		}
 	}
 }
 

@@ -50,7 +50,7 @@ the only place that builds an HTTP client, R-ARCH-002), `internal/repository` (t
 |---|---|
 | [clients.go](../../internal/proxy/upstream/clients.go) | `Clients`, `New`, `For` (cached per repository and `config_version`), `Ephemeral` (uncached, for the unsaved test), the build of an outbound client from the settings, `buildConfigured` (an account of `repositories.upstream_accounts` for a repository of the project `upstream`, `Options.Accounts`, R-REPO-077: the declaration's `authMode` in the client's settings, the username and the password from their files), the registered cache `proxy_upstream_clients` |
 | [client.go](../../internal/proxy/upstream/client.go) | `Client` (`HTTP`, `Settings`, `Origin`, `Allowed`, `Close`), the `guard` transport that fails a request whose credential cannot be resolved |
-| [secret.go](../../internal/proxy/upstream/secret.go) | the credential: `secretValue` (fixed, or a value read again after `RefreshInterval`: a reference, or a declared account's file, `newFileSecret`), `resolver` (file under `config_as_code.secrets_dir`, `QUADER_CAC_` variable), the `Authorization` header (a username from a file where the account is declared), `secretUnavailable` |
+| [secret.go](../../internal/proxy/upstream/secret.go) | the credential: `secretValue` (fixed, or a value read again after `RefreshInterval`: a reference, or a declared account's file, `newFileSecret`), `resolver` (the file `<domain>/<name>` under `config_as_code.secrets_dir`), `credential.binding` (the hop policy's `Bound`: a reference goes only to its domain), the `Authorization` header (a username from a file where the account is declared), `secretUnavailable` |
 | [probe.go](../../internal/proxy/upstream/probe.go) | `TestSaved`, `TestUnsaved`, the probe request, `Classify` and the codes of the result |
 
 ### How a client is built
@@ -82,8 +82,10 @@ answers with 401.
   the ring lacks or damaged fails;
 - a reference is read again by `secretValue.get` when its last read is `RefreshInterval` (10 s) old, `RetryInterval` (1 s) after a failure,
   so a rotated file reaches the next request on every replica without a new client (Q-REPO-89). The rules of R-OPS-029 are checked again when
-  the reference is read, so a row written around the API cannot make the client read a file outside `secrets_dir` or a variable outside
-  `QUADER_CAC_`.
+  the reference is read, so a row written around the API cannot make the client read a file outside a domain folder of `secrets_dir`;
+- a reference's folder binds it (Q-REPO-493): `credential.binding` is the hop policy's `Bound`, so a hop the policy would credential
+  to a host outside the domain (the origin, a `sendCredentials` host, a redirect with `forwardAuthOnRedirect`) is refused before
+  `Decorate` and the request fails with the 502 below, naming the host.
 
 A failure is `502 upstream_secret_unavailable` (`errs.CodeUpstreamSecretUnavailable`), logged once when the build fails with the cause (the log
 line names the repository and the field, never the value); the text for the client names the repository only. `Clients` remembers the refusal

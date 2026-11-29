@@ -189,8 +189,6 @@ type fixture struct {
 	ring    *secrets.KeyRing
 	caches  *cache.Registry
 	dir     string
-	env     map[string]string
-	envMu   sync.Mutex
 }
 
 type fixtureOpts struct {
@@ -207,7 +205,7 @@ type fixtureOpts struct {
 
 func newFixture(t *testing.T, o fixtureOpts) *fixture {
 	t.Helper()
-	f := &fixture{t: t, store: &store{}, ring: keyRing(t, "2026-10", "2026-10"), dir: t.TempDir(), env: map[string]string{}}
+	f := &fixture{t: t, store: &store{}, ring: keyRing(t, "2026-10", "2026-10"), dir: t.TempDir()}
 	var err error
 	f.caches, err = cache.NewRegistry(nil, prometheus.NewRegistry())
 	if err != nil {
@@ -224,12 +222,6 @@ func newFixture(t *testing.T, o fixtureOpts) *fixture {
 		Factory: factory, Store: f.store, Ring: f.ring, Caches: f.caches, Catalog: testCatalog(),
 		Proxy: o.proxy, SecretsDir: f.dir, SafetyTTL: time.Minute, Interfaces: o.interfaces, Now: o.now,
 		Accounts: o.accounts, Log: o.log,
-		LookupEnv: func(k string) (string, bool) {
-			f.envMu.Lock()
-			defer f.envMu.Unlock()
-			v, ok := f.env[k]
-			return v, ok
-		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -237,14 +229,12 @@ func newFixture(t *testing.T, o fixtureOpts) *fixture {
 	return f
 }
 
-func (f *fixture) setEnv(k, v string) {
-	f.envMu.Lock()
-	defer f.envMu.Unlock()
-	f.env[k] = v
-}
-
+// writeSecretFile writes name (<domain>/<file>) under secrets_dir.
 func (f *fixture) writeSecretFile(name, content string) {
 	f.t.Helper()
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(f.dir, name)), 0o700); err != nil {
+		f.t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(f.dir, name), []byte(content), 0o600); err != nil {
 		f.t.Fatal(err)
 	}
@@ -389,8 +379,8 @@ func TestSecretRefs(t *testing.T) {
 	s := settings(srv.URL+"/", repository.AuthBearer)
 
 	t.Run("R-REPO-033 a file reference is read under secrets_dir and a trailing line break is dropped", func(t *testing.T) {
-		f.writeSecretFile("npm-token", "file-token\n")
-		ref(repository.SecretRef{File: "npm-token"})
+		f.writeSecretFile("127.0.0.1/npm-token", "file-token\n")
+		ref(repository.SecretRef{File: "127.0.0.1/npm-token"})
 		cl, err := f.clients.For(t.Context(), repo(21, "npm-ref", 1), s)
 		if err != nil {
 			t.Fatal(err)
@@ -406,7 +396,7 @@ func TestSecretRefs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.writeSecretFile("npm-token", "rotated-token\n")
+		f.writeSecretFile("127.0.0.1/npm-token", "rotated-token\n")
 		mustGet(t, cl, srv.URL+"/-/ping")
 		if r := got.last(t); r.auth != "Bearer file-token" {
 			t.Fatalf("the file was read again before the interval: %q", r.auth)
@@ -426,7 +416,7 @@ func TestSecretRefs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Remove(filepath.Join(f.dir, "npm-token")); err != nil {
+		if err := os.Remove(filepath.Join(f.dir, "127.0.0.1/npm-token")); err != nil {
 			t.Fatal(err)
 		}
 		advance(RefreshInterval + time.Second)
@@ -442,30 +432,11 @@ func TestSecretRefs(t *testing.T) {
 		if strings.Contains(e.Detail, f.dir) || strings.Contains(e.Detail, "npm-token") {
 			t.Fatalf("the detail names the file: %s", e.Detail)
 		}
-		f.writeSecretFile("npm-token", "back\n")
+		f.writeSecretFile("127.0.0.1/npm-token", "back\n")
 		advance(RetryInterval + time.Second)
 		mustGet(t, cl, srv.URL+"/-/ping")
 		if r := got.last(t); r.auth != "Bearer back" {
 			t.Fatalf("Authorization = %q", r.auth)
-		}
-	})
-
-	t.Run("R-REPO-033 a QUADER_CAC_ variable is read; any other name is refused even in a stored row", func(t *testing.T) {
-		f.setEnv("QUADER_CAC_NPM_TOKEN", "env-token")
-		f.setEnv("QUADER_DATABASE_PASSWORD", "db-secret")
-		ref(repository.SecretRef{Env: "QUADER_CAC_NPM_TOKEN"})
-		cl, err := f.clients.For(t.Context(), repo(21, "npm-env", 2), s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		mustGet(t, cl, srv.URL+"/-/ping")
-		if r := got.last(t); r.auth != "Bearer env-token" {
-			t.Fatalf("Authorization = %q", r.auth)
-		}
-		ref(repository.SecretRef{Env: "QUADER_DATABASE_PASSWORD"})
-		_, err = f.clients.For(t.Context(), repo(21, "npm-env", 3), s)
-		if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamSecretUnavailable {
-			t.Fatalf("err = %v", err)
 		}
 	})
 
@@ -474,7 +445,7 @@ func TestSecretRefs(t *testing.T) {
 		if err := os.WriteFile(outside, []byte("nope"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		for i, name := range []string{"../outside-secret", filepath.Join(f.dir, "npm-token"), "a/b"} {
+		for i, name := range []string{"../outside-secret", "127.0.0.1/../outside-secret", filepath.Join(f.dir, "127.0.0.1/npm-token"), "npm-token", "127.0.0.1/a/b"} {
 			ref(repository.SecretRef{File: name})
 			_, err := f.clients.For(t.Context(), repo(21, "npm-path", int64(10+i)), s)
 			if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamSecretUnavailable {
@@ -630,6 +601,87 @@ func TestHopPolicy(t *testing.T) {
 		if r := atOther.last(t); r.auth != "" {
 			t.Fatalf("the extra host got %q", r.auth)
 		}
+	})
+}
+
+// The folder of a reference binds its value at every hop the header is built for: the upstream, an extra host with
+// sendCredentials (a row written around the API's check), a redirect with forwardAuthOnRedirect (Q-REPO-493).
+func TestR_REPO_033_ReferenceBoundToItsDomain(t *testing.T) {
+	other, atOther := stubRegistry(t)
+	origin, atOrigin := func() (*httptest.Server, *seen) {
+		got := &seen{}
+		s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got.add(r)
+			if r.URL.Path == "/redirect" {
+				http.Redirect(w, r, other.URL+"/tarball", http.StatusFound)
+				return
+			}
+			_, _ = io.WriteString(w, "{}")
+		}))
+		t.Cleanup(s.Close)
+		return s, got
+	}()
+	// example.com is a name of httptest's certificate; the dialer connects it to the origin's listener.
+	f := newFixture(t, fixtureOpts{factory: factoryWith(t, map[string]string{"example.com:443": origin.Listener.Addr().String()}, origin, other)})
+	f.writeSecretFile("example.com/token", "partner-value\n")
+	f.store.set(71, repository.StoredSecret{Field: "/remote/password", Ref: &repository.SecretRef{File: "example.com/token"}})
+	build := func(s repository.RemoteSettings, version int64) *Client {
+		cl, err := f.clients.For(t.Context(), repo(71, "npm-bound", version), s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cl
+	}
+	refused := func(t *testing.T, err error, host string) {
+		t.Helper()
+		e, ok := errs.As(err)
+		if !ok || e.Code != errs.CodeUpstreamSecretUnavailable || e.Status() != 502 || !strings.Contains(e.Detail, host) {
+			t.Fatalf("err = %v", err)
+		}
+		if strings.Contains(e.Detail, "example.com/token") || strings.Contains(e.Detail, "partner-value") {
+			t.Fatalf("the detail names the reference or the value: %s", e.Detail)
+		}
+	}
+
+	t.Run("the upstream inside the domain receives the value, a redirect elsewhere goes without it", func(t *testing.T) {
+		cl := build(settings("https://example.com/", repository.AuthBearer), 1)
+		mustGet(t, cl, "https://example.com/redirect")
+		if r := atOrigin.last(t); r.auth != "Bearer partner-value" {
+			t.Fatalf("the origin got %q", r.auth)
+		}
+		if r := atOther.last(t); r.path != "/tarball" || r.auth != "" {
+			t.Fatalf("the redirect target got %+v", r)
+		}
+	})
+
+	t.Run("a redirect with forwardAuthOnRedirect to a host outside the domain is not sent", func(t *testing.T) {
+		s := settings("https://example.com/", repository.AuthBearer)
+		s.ForwardAuthOnRedirect = true
+		cl := build(s, 2)
+		before := len(atOther.all())
+		refused(t, getErr(t, cl, "https://example.com/redirect"), "127.0.0.1")
+		if len(atOther.all()) != before {
+			t.Fatal("the redirect target was asked")
+		}
+	})
+
+	t.Run("an extra host with sendCredentials outside the domain is not sent", func(t *testing.T) {
+		s := settings("https://example.com/", repository.AuthBearer)
+		s.ExtraHosts = []repository.ExtraHost{{Pattern: "127.0.0.1", SendCredentials: true}}
+		cl := build(s, 3)
+		before := len(atOther.all())
+		refused(t, getErr(t, cl, other.URL+"/tarball"), "127.0.0.1")
+		if len(atOther.all()) != before {
+			t.Fatal("the extra host was asked")
+		}
+		if cl.CredentialHost(&url.URL{Scheme: "https", Host: "127.0.0.1"}) {
+			t.Fatal("CredentialHost admits a host outside the binding")
+		}
+	})
+
+	t.Run("an upstream that only looks like the domain is not sent", func(t *testing.T) {
+		cl := build(settings("https://evilexample.com/", repository.AuthBearer), 4)
+		refused(t, getErr(t, cl, "https://evilexample.com/-/ping"), "evilexample.com")
 	})
 }
 
@@ -1159,9 +1211,9 @@ func TestUpstreamTest(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 an unsaved test resolves a reference like a saved one", func(t *testing.T) {
-		f.writeSecretFile("probe-token", "from-file\n")
+		f.writeSecretFile("127.0.0.1/probe-token", "from-file\n")
 		s := settings(srv.URL+"/", repository.AuthBearer)
-		s.Password = &repository.SecretField{Ref: &repository.SecretRef{File: "probe-token"}}
+		s.Password = &repository.SecretField{Ref: &repository.SecretRef{File: "127.0.0.1/probe-token"}}
 		res := f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{Format: "npmlike", Settings: s})
 		if !res.Reachable {
 			t.Fatalf("result = %+v", res)
@@ -1169,8 +1221,7 @@ func TestUpstreamTest(t *testing.T) {
 		if r := got.last(t); r.auth != "Bearer from-file" {
 			t.Fatalf("Authorization = %q", r.auth)
 		}
-		f.setEnv("HOME", "x")
-		s.Password = &repository.SecretField{Ref: &repository.SecretRef{File: "missing"}}
+		s.Password = &repository.SecretField{Ref: &repository.SecretRef{File: "127.0.0.1/missing"}}
 		res = f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{Format: "npmlike", Settings: s})
 		if res.Error == nil || res.Error.Code != "upstream_secret_unavailable" {
 			t.Fatalf("result = %+v", res)

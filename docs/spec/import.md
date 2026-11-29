@@ -456,7 +456,7 @@ Status: **Decided by the development agent — selected from the options below; 
 **Choice:** (a).
 
 **Rationale:** the existing handling of an upstream credential that a client can reach without Quader's keys is the hop policy and the
-file/environment form of `secretRef`; the importer uses both. Revisit when the import becomes a server job (Q-IMP-1).
+file form of `secretRef`; the importer uses the policy and a file or a variable of its own. Revisit when the import becomes a server job (Q-IMP-1).
 
 **Applied in the spec:** R-IMP-002.
 

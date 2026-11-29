@@ -3601,12 +3601,20 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
   proxy passwords) take one of:
   - `{"value": "…"}`: accepted through the API only, never in startup files
     ([R-OPS-029](operations-and-observability.md)); sealed at once;
-  - `{"secretRef": {"file": "<name>"}}` or `{"secretRef": {"env": "QUADER_CAC_<NAME>"}}`: resolved
-    on every replica at use time under the rules of R-OPS-029 (a file directly under
-    `config_as_code.secrets_dir`, only variables with the `QUADER_CAC_` prefix), so Quader's own
-    secrets can never be routed to an upstream. A changed file takes effect on each replica within
-    10 s of the change, which keeps R-REPO-033's bound of 60 s (Q-REPO-89). The file content has its
-    trailing line break removed and holds at most 8 KiB.
+  - `{"secretRef": {"file": "<domain>/<name>"}}`: the file `<name>` in the folder `<domain>` under
+    `config_as_code.secrets_dir`, resolved on every replica at use time under the rules of R-OPS-029, so
+    Quader's own secrets can never be routed to an upstream. The folder binds the value ([Q-REPO-493](#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it)):
+    it goes only to a host equal to `<domain>` or below it on a label boundary (`partner.example` holds
+    `registry.partner.example`, never `evilpartner.example`; an IP address as the folder holds only
+    itself). The save and the unsaved test refuse a reference whose domain does not hold the upstream's
+    host or every host an `extraHosts` pattern with `sendCredentials` can match (422 `invalid_secret` at
+    `/remote/password/secretRef`, naming the reference, the host and the rule); every hop that would carry
+    it to another host, a redirect included, is not sent (502 `upstream_secret_unavailable`, naming the
+    host). A sensitive header value and a client certificate's key go where the password goes and are bound
+    the same way; an outbound proxy's password goes to the proxy only and is bound to the proxy's host. A
+    changed file takes effect on each replica within 10 s of the change, which keeps R-REPO-033's
+    bound of 60 s (Q-REPO-89). The file content has its trailing line break removed and holds at most
+    8 KiB.
 - The write and the unsaved upstream test of an Owner without `repositories:write-config` ([authorization.md](authorization.md)
   R-AUTHZ-026) give a secret as a value:
   a `secretRef` is refused (422 `secret_value_required`), except the reference the repository holds,
@@ -3615,8 +3623,7 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
   `sendCredentials: true` or turns `forwardAuthOnRedirect` on carries a new value or no credential
   (422 `secret_value_required` otherwise,
   [Q-REPO-127](#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts)).
-  A holder of `repositories:write-config` is not bound by it
-  ([H-281](../security/data-and-secret-flow.md#h-281--a-holder-of-repositorieswrite-config-can-send-any-file-of-secrets_dir-to-an-upstream-of-their-choice)).
+  A holder of `repositories:write-config` is not bound by it, only by the reference's domain.
 - **An account the configuration declares** (R-REPO-077, [Q-REPO-484](#q-repo-484--the-replicas-configuration-decides-at-use-the-row-is-the-migrations-bookkeeping)): for a repository of the project `upstream` whose
   key `repositories.upstream_accounts` names, the replica sends the account read from the declaration's files, whatever the document
   stores, with the declaration's `authMode` for every rule above; each file is read again as a reference is (10 s, 1 s after a failure)
@@ -3652,7 +3659,7 @@ CREATE TABLE repository_secrets (
   repo_id    bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
   field      text NOT NULL CHECK (field ~ '^/[A-Za-z0-9/._~-]{1,255}$'),  -- JSON pointer, e.g. '/remote/password', '/remote/headers/X-Api-Key'
   sealed     text,               -- inline value, sealed (R-ARCH-021 format v1:<key id>:<base64>)
-  secret_ref jsonb,              -- {"file": …} or {"env": …}
+  secret_ref jsonb,              -- {"file": "<domain>/<name>"}
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (repo_id, field),
   CHECK ((sealed IS NULL) <> (secret_ref IS NULL))
@@ -3667,7 +3674,11 @@ Acceptance criteria:
 - A `pg_dump` of the database contains no plaintext of the configured token.
 - Copying the `sealed` value of `npm-partner`'s `/remote/password` row into the row of another
   repository makes that repository's fetches fail with 502 `upstream_secret_unavailable`.
-- `{"secretRef": {"env": "QUADER_DATABASE_PASSWORD"}}` is refused with 422 `invalid_secret`.
+- `{"secretRef": {"file": "../db-password"}}` and `{"secretRef": {"file": "partner-token"}}` are refused with 422 `invalid_secret`.
+- With the upstream `https://evilpartner.example/`, `{"secretRef": {"file": "partner.example/token"}}` is refused with 422
+  `invalid_secret` naming the reference, the host and the rule; with `https://registry.partner.example/` it is saved, and a redirect
+  with `forwardAuthOnRedirect` to a host outside `partner.example` fails with 502 `upstream_secret_unavailable` and that host receives
+  nothing.
 - With `authMode: bearer`, the stub records `Authorization: Bearer <token>` and no Basic header.
 - `PATCH` with `{"remote": {"password": {"value": "new"}}}` moves `config_version` and the next
   request, on every replica, carries the new token; `{"remote": {"password": null}}` removes the
@@ -3675,7 +3686,7 @@ Acceptance criteria:
 - An Owner of project `web` without `repositories:write-config` patching the `url` of `partner`, whose sealed token an
   administrator of Quader stored, gets 422 `secret_value_required` at `/remote/password` and the new
   host receives nothing; the same patch with `{"password": {"value": "own"}}` succeeds and the saved
-  upstream test sends `own`. Its unsaved test with `{"secretRef": {"file": "partner-token"}}` answers
+  upstream test sends `own`. Its unsaved test with `{"secretRef": {"file": "partner.example/token"}}` answers
   422 `secret_value_required` and sends nothing.
 - A `secretRef` file that disappears after the client was built fails the repository's next fetches
   with 502 `upstream_secret_unavailable` and sends no request; it works again within the refresh
@@ -3836,7 +3847,7 @@ API:
   "name": "corp-egress",
   "proxyUrl": "http://egress.corp.example:3128",
   "username": "quader",
-  "password": { "secretRef": { "file": "corp-egress-password" } },
+  "password": { "secretRef": { "file": "egress.corp.example/password" } },
   "bypassHosts": ["*.corp.example"],
   "defaultScopes": ["repositories", "system"]
 }
@@ -6861,7 +6872,8 @@ new origin, as an `extraHosts` entry with `sendCredentials` or `forwardAuthOnRed
 included, because a reverse proxy can route paths to different operators), a `sendCredentials` pattern counts unless the same
 pattern was stored with `sendCredentials`, and `forwardAuthOnRedirect` counts when it turns on; narrowing never needs a value.
 A kept credential is refused whatever `authMode` says, so a later change of the mode cannot send it either. The rule binds the
-project administrator only (`Write.Delegate`); a holder of `repositories:write-config` keeps references (H-281).
+project administrator only (`Write.Delegate`); a holder of `repositories:write-config` keeps references, bound to their domain since
+[Q-REPO-493](#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it).
 
 **Rationale:** a reference and a stored credential are the installation's, given to one upstream by an administrator; a
 delegate may use them there and nowhere else. The development agent revisits (b) when installations ask for mounted secrets
@@ -10741,7 +10753,7 @@ reference lets any holder of `repositories:write-config` send a mounted file to 
 **Choice:** (a). The plan named the refusal `invalid_secret`; it is `secret_value_required`, the code of the same refusal for an Owner, so
 a client reads one code for one meaning.
 
-**Applied in the spec:** R-REPO-069, R-REPO-073; [security/data-and-secret-flow.md](../security/data-and-secret-flow.md) H-281.
+**Applied in the spec:** R-REPO-069, R-REPO-073; [security/data-and-secret-flow.md](../security/data-and-secret-flow.md#an-account-on-a-well-known-repository).
 
 ### Q-REPO-488 · The upstream test's answer carries its verdict
 
@@ -10880,6 +10892,36 @@ one ended, `full` included, and so keep an upstream busy.
 
 **Choice:** (a). The end is the later of `lastCompletePass.finishedAt` and the last failure. **Applied in the spec:** R-REPO-056 (the run
 operation); code: `mirrorRunRefusal` in [mirror_api.go](../../internal/api/v1/mirror_api.go).
+
+### Q-REPO-493 · A mounted secret goes only to the domain whose folder holds it
+
+Status: **Decided by the owner on 2026-11-29** — "Option A klingt gut".
+
+Context: whoever may configure a remote repository chose both the upstream address and which mounted file to send, so one directory
+holding several partners' tokens let a holder of `repositories:write-config` send partner A's token to a host of their own (the gap
+H-281 of [data-and-secret-flow.md](../security/data-and-secret-flow.md), closed by this decision).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A folder per domain: a reference names `<domain>/<file>`, the value goes only to a host equal to the domain or below it on a label boundary, checked at the save (422) and at every hop, redirects included (502); `QUADER_CAC_*` references go (chosen) | The operator mounts each partner's Secret under its domain | The mount layout is the binding: no second list, no new key | A partner whose token service lives under another domain needs the common parent as the folder; a subdomain taken over is inside the binding |
+| (b) A map in the configuration from file to hosts; a file without an entry is refused | One token for unrelated hosts | Flexible | One more list to keep in step with the mounts |
+| (c) No references for project remotes: values only, files only through the operator's declarations (R-REPO-077) | Closes it entirely | No binding to get wrong | Partner tokens kept in Git and rotated by Secret are gone for project remotes |
+| (d) Keep the operational mitigation ("mount only what the holders may use") | Nothing changes | No work | Live wherever one directory holds several partners' tokens |
+
+**Choice:** (a). The operator who mounts a file knows where it belongs, and the folder says so where nothing can drift from it. The
+binding is checked where the header is built (`CredentialPolicy.Bound` of [hop.go](../../internal/outbound/hop.go), refused before
+`Decorate`), so no recipient escapes it: the origin, an `extraHosts` entry with `sendCredentials`, a redirect with
+`forwardAuthOnRedirect`; a hop that would get no credential anyway (a redirect to a host the repository does not send it to) goes out
+without one, as before. The save names the reference, the host and the rule; the hop's 502 names the host, the log the reference's
+domain. A variable cannot carry a domain in its name, so references to variables are gone with their reserved prefix. Per field: a
+sensitive header value (R-REPO-036) and a client certificate's key (R-REPO-034) go where the password goes and are bound the same way
+when they are built; a named outbound proxy's password (R-REPO-037) goes to the proxy only and is bound to the proxy's host. A declared
+account of the project `upstream` (R-REPO-077) is read from paths no reference names and is unchanged.
+
+**Applied in the spec:** R-REPO-033, [operations-and-observability.md](operations-and-observability.md) R-OPS-029 and R-OPS-028's
+reserved names. Code: [secret_ref.go](../../internal/repository/secret_ref.go) (`SecretRef.Valid`, `BindsHost`, `BindsPattern`),
+`remoteResolver.bound` in [validate_remote.go](../../internal/repository/validate_remote.go), `credential.binding` in
+[upstream/secret.go](../../internal/proxy/upstream/secret.go).
 
 ## What this does not cover
 

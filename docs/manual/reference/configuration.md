@@ -314,7 +314,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 | Key and variable | Type and default | Description |
 |---|---|---|
-| `config_as_code.secrets_dir` `QUADER_CONFIG_AS_CODE_SECRETS_DIR` | string; default `/etc/quader/cac-secrets` | Directory of the files that a secretRef {"file": name} names; a name is a file directly under it. |
+| `config_as_code.secrets_dir` `QUADER_CONFIG_AS_CODE_SECRETS_DIR` | string; default `/etc/quader/cac-secrets` | Directory of the files that a secretRef {"file": "\<domain\>/\<name\>"} names: one folder per domain, and a file's value goes only to that domain and the hosts below it. |
 
 </details>
 

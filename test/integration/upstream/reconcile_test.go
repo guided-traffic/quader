@@ -94,8 +94,8 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 
 	// An account on npmjs (a reference, which needs no key ring) and an administrator's address on quay, as the operations store them.
 	f.e.Exec(`UPDATE repositories SET config = jsonb_set(jsonb_set(jsonb_set(config, '{remote,authMode}', '"basic"'), '{remote,username}', '"pull"'),
-	          '{remote,password}', '{"secretRef":{"env":"QUADER_CAC_NPM"}}') WHERE id = $1`, f.id("npmjs"))
-	f.e.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) VALUES ($1, '/remote/password', '{"env":"QUADER_CAC_NPM"}')`, f.id("npmjs"))
+	          '{remote,password}', '{"secretRef":{"file":"npmjs.org/npm"}}') WHERE id = $1`, f.id("npmjs"))
+	f.e.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) VALUES ($1, '/remote/password', '{"file":"npmjs.org/npm"}')`, f.id("npmjs"))
 	f.e.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,url}', '"https://mirror.example.com/"') WHERE id = $1`, f.id("quay"))
 	f.e.Exec("UPDATE upstream_repository SET address_overridden = true WHERE repository_id = $1", f.id("quay"))
 

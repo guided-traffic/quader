@@ -43,6 +43,11 @@ cache periods start at the format's values, which the format pages name.
 it, or tick **Remove the stored password**. A change of the URL, the hosts or the credential discards the cached metadata and the
 remembered misses; stored files stay.
 
+**A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a file the operator mounted,
+`{"secretRef": {"file": "partner.example/token"}}` *(example)*, instead of a value ([Configure](../operate/configuration.md#mounted-secrets-of-remote-repositories)).
+It goes only to `partner.example` and the hosts below it: an upstream or a further host receiving the credential outside it is refused
+when saved, and a redirect there fails with `502 upstream_secret_unavailable`.
+
 ## Test connection
 
 **Test connection** sends the section as it stands, saved or not, with the password you typed, never the stored one. The answer says

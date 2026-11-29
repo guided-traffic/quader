@@ -163,10 +163,10 @@ func TestR_ANS_021_ARateLimitedIndexSlowsThePassAndItCompletes(t *testing.T) {
 
 func TestR_ANS_019_AMirrorOfAHubListsItsIndexWithTheExchangedToken(t *testing.T) {
 	const offline = "offline-token-for-the-mirror"
-	// The Galaxy is the stub under 127.0.0.1, the realm the same listener under the name localhost, which the repository may send its
-	// credential to.
+	// The Galaxy is the stub under the name galaxy.localhost, the realm the same listener under the name localhost, which the repository
+	// may send its credential to; the token's folder localhost holds both (Q-REPO-493).
 	r, stub := newAnsibleRig(t, ansiblestub.Config{RealmHost: "localhost"}, rigOptions{
-		include: []string{"acme.*"}, token: offline,
+		include: []string{"acme.*"}, token: offline, upstreamHost: "galaxy.localhost", secretDomain: "localhost",
 		remote: map[string]any{"extraHosts": []any{map[string]any{"pattern": "localhost", "sendCredentials": true}}},
 		member: map[string]any{"authUrl": "@LOCALHOST@" + ansiblestub.DefaultRealmPath},
 	})

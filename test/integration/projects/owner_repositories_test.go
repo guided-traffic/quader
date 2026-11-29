@@ -95,7 +95,7 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 	patch := func(who stack.Person, key string, body map[string]any) stack.Response {
 		return f.do(who, "PATCH", repos+"/"+key, body, "Content-Type", "application/merge-patch+json", "If-Match", "*")
 	}
-	reference := map[string]any{"url": upstream, "authMode": "bearer", "password": map[string]any{"secretRef": map[string]any{"file": "partner"}}}
+	reference := map[string]any{"url": upstream, "authMode": "bearer", "password": map[string]any{"secretRef": map[string]any{"file": "example.test/partner"}}}
 
 	t.Run("R-REPO-033 an Owner creates a remote with a secret as a value, never with a reference of the installation", func(t *testing.T) {
 		value := map[string]any{"url": upstream, "authMode": "bearer", "password": map[string]any{"value": "mine"}}

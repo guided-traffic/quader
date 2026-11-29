@@ -26,6 +26,12 @@ type ClientCertPolicy interface {
 	AllowClientCertificate(req *http.Request, hop int) bool
 }
 
+// HopRefuser is implemented by a HopPolicy that may refuse a hop outright: the client calls Refuse before Decorate, and a non-nil
+// error fails the request with it, unsent (a credential bound to a domain, R-REPO-033, Q-REPO-493).
+type HopRefuser interface {
+	Refuse(req *http.Request, hop int) error
+}
+
 // WithHopPolicy makes p decide the credentials and headers of every hop. A
 // client certificate is presented to every host unless p is a
 // ClientCertPolicy.
@@ -86,6 +92,9 @@ type CredentialPolicy struct {
 	// send, read for every request so a rotated secret applies at once. Its keys
 	// are also what Decorate removes from a host that must not have them.
 	Headers func() http.Header
+	// Bound, when set, says why the credential must not go to the host of u although the rules above would send it there: a
+	// secret whose folder binds it to a domain the host is not in (Q-REPO-493). Such a hop gets no credential, and Refuse fails it.
+	Bound func(u *url.URL) error
 }
 
 // Allows reports whether a request to u may carry the repository's credential on its first hop: the upstream's origin and the extraHosts
@@ -93,8 +102,13 @@ type CredentialPolicy struct {
 // where the hop policy cannot strip it, asks first.
 func (p *CredentialPolicy) Allows(u *url.URL) bool { return p.allowed(u, 0) }
 
-// allowed reports whether the host of u may receive credentials at hop.
+// allowed reports whether the host of u may receive credentials at hop: by the rules of the hosts, and inside the secret's binding.
 func (p *CredentialPolicy) allowed(u *url.URL, hop int) bool {
+	return p.hostAllowed(u, hop) && (p.Bound == nil || p.Bound(u) == nil)
+}
+
+// hostAllowed is allowed without the binding.
+func (p *CredentialPolicy) hostAllowed(u *url.URL, hop int) bool {
 	if !isHTTPS(u) && (p.Origin == nil || isHTTPS(p.Origin)) {
 		return false
 	}
@@ -133,6 +147,16 @@ func (p *CredentialPolicy) Decorate(req *http.Request, hop int) {
 	if v, ok := req.Context().Value(authorizationKey{}).(string); ok && p.Origin != nil && sameOrigin(p.Origin, req.URL) {
 		req.Header.Set("Authorization", v)
 	}
+}
+
+// Refuse implements HopRefuser: a hop that the rules of the hosts would give the credential, to a host outside the secret's binding,
+// is not sent. A hop that would get no credential anyway (a redirect to a host the policy does not trust, a request marked without
+// credentials) is not refused: it goes out without one, as it would for any secret.
+func (p *CredentialPolicy) Refuse(req *http.Request, hop int) error {
+	if p.Bound == nil || withoutCredentials(req) || (hop > 0 && firstHopOnly(req)) || !p.hostAllowed(req.URL, hop) {
+		return nil
+	}
+	return p.Bound(req.URL)
 }
 
 // AllowClientCertificate implements ClientCertPolicy.

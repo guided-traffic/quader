@@ -272,6 +272,58 @@ func TestR_REPO_033_CredentialsTravelEncrypted(t *testing.T) {
 	}
 }
 
+// TestR_REPO_033_BoundCredentialIsRefusedOutsideItsDomain: a hop the rules of the hosts would give the credential, to a host
+// the secret's binding does not cover, is refused and decorated with nothing; a hop that would get no credential anyway is not
+// refused (Q-REPO-493).
+func TestR_REPO_033_BoundCredentialIsRefusedOutsideItsDomain(t *testing.T) {
+	origin, _ := url.Parse("https://registry.partner.example/")
+	errOutside := errors.New("outside")
+	bound := func(u *url.URL) error {
+		if h := u.Hostname(); h == "partner.example" || strings.HasSuffix(h, ".partner.example") {
+			return nil
+		}
+		return errOutside
+	}
+	for _, tc := range []struct {
+		name    string
+		target  string
+		hop     int
+		forward bool
+		ctx     func(context.Context) context.Context
+		refused bool
+		sent    bool
+	}{
+		{"the origin inside the domain", "https://registry.partner.example/x", 0, false, nil, false, true},
+		{"a sendCredentials host outside the domain", "https://evilpartner.example/x", 0, false, nil, true, false},
+		{"a redirect without forwardAuthOnRedirect to a host outside", "https://cdn.other.example/x", 1, false, nil, false, false},
+		{"a redirect with forwardAuthOnRedirect to a host outside", "https://cdn.other.example/x", 1, true, nil, true, false},
+		{"a redirect with forwardAuthOnRedirect to a host below", "https://cdn.partner.example/x", 1, true, nil, false, true},
+		{"a request marked without credentials", "https://evilpartner.example/x", 0, false, WithoutCredentials, false, false},
+	} {
+		t.Run("R-REPO-033 "+tc.name, func(t *testing.T) {
+			p := &CredentialPolicy{
+				Origin: origin, SendCredentials: []string{"evilpartner.example"}, ForwardOnRedirect: tc.forward,
+				Headers: creds, Bound: bound,
+			}
+			ctx := context.Background()
+			if tc.ctx != nil {
+				ctx = tc.ctx(ctx)
+			}
+			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, tc.target, nil)
+			if err := p.Refuse(req, tc.hop); (err != nil) != tc.refused {
+				t.Fatalf("refused = %v, want %v", err, tc.refused)
+			}
+			p.Decorate(req, tc.hop)
+			if got := req.Header.Get("Authorization") != ""; got != tc.sent {
+				t.Fatalf("credentials sent %v, want %v", got, tc.sent)
+			}
+			if got := p.AllowClientCertificate(req, tc.hop); got != tc.sent {
+				t.Fatalf("client certificate %v, want %v", got, tc.sent)
+			}
+		})
+	}
+}
+
 func TestHopPolicyClientCertificate(t *testing.T) {
 	var mu sync.Mutex
 	certs := map[string]int{}

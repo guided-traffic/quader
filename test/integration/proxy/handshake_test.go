@@ -30,11 +30,8 @@ import (
 var robotBasic = "Basic " + base64.StdEncoding.EncodeToString([]byte("robot:s3cret"))
 
 // hsReplicaOpts gives a replica the credential of the repositories: user robot, the password of bearerSource.
-func hsReplicaOpts(ups ...*proxytest.Upstream) replicaOpts {
-	return replicaOpts{
-		ups: ups, secrets: bearerSource{},
-		env: func(k string) (string, bool) { return "s3cret", k == "QUADER_CAC_IT_QUERY_TOKEN" },
-	}
+func hsReplicaOpts(t testing.TB, ups ...*proxytest.Upstream) replicaOpts {
+	return replicaOpts{ups: ups, secrets: newBearer(t)}
 }
 
 // basic is the credential of a repository: authMode basic with the stored password.
@@ -85,7 +82,7 @@ func TestHandshake(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	opts := hsReplicaOpts()
+	opts := hsReplicaOpts(t)
 	opts.accounts = repository.ConfiguredAccounts{"hs-declared": {
 		AuthMode: repository.AuthBasic, UsernameFile: filepath.Join(accountDir, "username"), PasswordFile: filepath.Join(accountDir, "password"),
 	}}
@@ -211,7 +208,7 @@ func TestHandshake(t *testing.T) {
 		if n := realm.Total(); n != 1 {
 			t.Fatalf("two requests of one scope made %d token requests", n)
 		}
-		r2 := e.newReplica("b", hsReplicaOpts())
+		r2 := e.newReplica("b", hsReplicaOpts(t))
 		challenge("/pkg/three", doc)
 		if s := r2.metadata(rem, "pkg/three", withAdapter(a)); s.status != 200 {
 			t.Fatalf("%d %s", s.status, s.body)

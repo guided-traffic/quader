@@ -7,8 +7,6 @@ import (
 	"net/netip"
 	"net/url"
 	"reflect"
-	"regexp"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -240,14 +238,6 @@ type RemoteLimits struct {
 	MaxConcurrentFetches int    `json:"maxConcurrentFetches"`
 }
 
-// SecretRef points at a secret that lives outside the database (R-REPO-033,
-// R-OPS-029): a file directly under config_as_code.secrets_dir, or an
-// environment variable named QUADER_CAC_<NAME>. Exactly one member is set.
-type SecretRef struct {
-	File string `json:"file,omitempty"`
-	Env  string `json:"env,omitempty"`
-}
-
 // SecretField is a secret member of the document (R-REPO-033). A request carries
 // either {"value": …}, which is sealed at once, or {"secretRef": …}; a read shows
 // {"set": true} for a sealed value and the reference itself. A client that sends
@@ -299,35 +289,6 @@ func (f *SecretField) UnmarshalJSON(b []byte) error {
 		f.Set = *w.Set
 	}
 	return nil
-}
-
-var (
-	secretFileName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$`)
-	secretEnvName  = regexp.MustCompile(`^QUADER_CAC_[A-Z0-9_]{1,200}$`)
-)
-
-// SecretEnvPrefix is the prefix of the only environment variables a secretRef may
-// name, so that quader's own secrets can never be routed to an upstream
-// (R-REPO-033, R-OPS-029).
-const SecretEnvPrefix = "QUADER_CAC_" //nolint:gosec // G101: the prefix of a variable name, not a credential
-
-// Valid reports whether the reference follows the rules of R-OPS-029: exactly one
-// of a file name without path separators and without "..", and a variable with the
-// QUADER_CAC_ prefix. The reason is empty when it does.
-func (r SecretRef) Valid() (reason string) {
-	switch {
-	case r.File != "" && r.Env != "":
-		return "name either file or env, not both"
-	case r.File == "" && r.Env == "":
-		return "name a file or an env variable"
-	case r.File != "":
-		if !secretFileName.MatchString(r.File) || strings.Contains(r.File, "..") {
-			return "file must be a plain name directly under config_as_code.secrets_dir: no path separators, no \"..\""
-		}
-	case !secretEnvName.MatchString(r.Env):
-		return "env must be a variable named " + SecretEnvPrefix + "<NAME>; Quader's own variables cannot be referenced"
-	}
-	return ""
 }
 
 // remoteInput is the request form of the `remote` section: every member a

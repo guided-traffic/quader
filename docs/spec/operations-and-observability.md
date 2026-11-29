@@ -3745,8 +3745,7 @@ upper-cased, with path segments joined by `_`. Example: `log.request.enabled` ma
 **Strict validation.** An unknown key in the file or an unknown `QUADER_` variable stops startup
 with an error that names it and the closest valid key. So does a type or range error. Every error
 is reported in one pass. A mistyped override therefore fails loudly instead of being dropped. The
-only exempt variables are the reserved ones: `QUADER_CONFIG_FILE`; `QUADER_CAC_*` for
-configuration-as-code secret references (R-OPS-029); `QUADER_POD_NAME`, `QUADER_POD_NAMESPACE`
+only exempt variables are the reserved ones: `QUADER_CONFIG_FILE`; `QUADER_POD_NAME`, `QUADER_POD_NAMESPACE`
 and `QUADER_NODE_NAME`, which the chart sets in every Quader pod from the downward API
 (`metadata.name`, `metadata.namespace`, `spec.nodeName`) for the replica registry, the `replica`
 field of every log record and the trace resource (R-OPS-003, R-OPS-009, R-OPS-018); and
@@ -4000,14 +3999,13 @@ document that declares them answers 422 `managed_by_product`, while a virtual re
 - **Content is unaffected.** Publishing into a managed repository is not a configuration change and
   is not affected.
 
-**Secrets.** A secret field takes `{"secretRef": {"file": "<name>"}}` or
-`{"secretRef": {"env": "QUADER_CAC_<NAME>"}}`, resolved on the server.
+**Secrets.** A secret field takes `{"secretRef": {"file": "<domain>/<name>"}}`, resolved on the server.
 
-- **Where files may live.** A file must lie directly under `config_as_code.secrets_dir`. No path
-  separators and no `..`.
-- **Which variables may be read.** Only those with the `QUADER_CAC_` prefix. Quader's own secrets
-  (database password, object-store key) can therefore never be routed into, say, a remote
-  repository's upstream credentials and sent to a host of the author's choice.
+- **Where files may live.** In a folder named after a domain (a host name in lower case or an IP address) directly under
+  `config_as_code.secrets_dir`, and directly in it: no other path separator and no `..`. Quader's own secrets (database password,
+  object-store key) live elsewhere and can never be routed into a remote repository's upstream credentials.
+- **Where a value may go.** Only to the folder's domain and the hosts below it on a label boundary ([Q-REPO-493](repositories-and-proxy.md#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it)).
+  Environment variables are not references: a variable's name cannot carry that binding.
 - **Inline values.** A literal `{"value": "…"}` is accepted only through the API (R-OPS-030) and
   rejected in startup files.
 
@@ -4142,7 +4140,7 @@ ready:
    while the old replicas keep serving and keep claiming jobs. The operator resolves the problem
    with the CLI or API (R-OPS-030).
 
-Documents come from a ConfigMap and secret references from a Secret mounted at `secrets_dir`
+Documents come from a ConfigMap and secret references from Secrets mounted under `secrets_dir`, each in the folder of its domain
 ([ha-and-helm.md](ha-and-helm.md)). The break-glass administrator (INV-7) is not part of a
 document. Its credential comes from its own Kubernetes Secret
 ([identity-and-authentication.md](identity-and-authentication.md)).
@@ -5227,9 +5225,9 @@ MVP and P1 features of the catalog pages above that this page does not specify:
   the runtime role can only insert and read audit rows, and retention is owner data, so a
   compromised replica cannot erase its traces. The records are still not tamper-evident against
   the schema owner or a superuser (H-39).
-- **Configuration documents can name secrets only inside an allow-list.** Files under
-  `secrets_dir`, variables prefixed `QUADER_CAC_`. Without that limit, an administrator's document
-  could copy the database password into a remote repository's credentials and send it to any host.
+- **Configuration documents can name secrets only inside an allow-list.** Files in the domain folders of
+  `secrets_dir`, each sent only to its domain. Without that limit, an administrator's document could copy the database password, or
+  one partner's token, into a remote repository's credentials and send it to any host.
 - **Webhooks:**
   - they are bounded by the owner's current read permission (R-OPS-039);
   - they refuse private and metadata addresses at connection time (R-OPS-042);
@@ -5827,7 +5825,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Required keys per command (chosen) | `config.Command` names the keys each command requires. `migrate` needs the database only. `admin config validate` applies the `serve` checks except that the role may be unset. | Each command fails for what it uses | A rule per command to keep in step |
 | (c) No command-dependent checks | Each command loads what it is given | Simple | A bad configuration reaches the first use |
 
-Reserved names (chosen with (b)): environment variables with the prefixes `QUADER_CAC_` and `QUADER_TEST_`,
+Reserved names (chosen with (b)): environment variables with the prefix `QUADER_TEST_`,
 and `QUADER_CONFIG_FILE`, `QUADER_POD_NAME`, `QUADER_POD_NAMESPACE`, `QUADER_NODE_NAME` and `QUADER_POOL_NAME`,
 are not configuration keys, so the strict environment validation ignores them. Source labels that
 `admin config validate` prints for each value: `default`, `file`, `env`, `flag:--role` (or the flag

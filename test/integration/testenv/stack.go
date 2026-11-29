@@ -96,6 +96,23 @@ func WriteFile(tb testing.TB, dir, name, content string) string {
 	return p
 }
 
+// SecretsDir writes each file of files (a reference "<domain>/<name>" and its value) under a new directory and returns the setting
+// that makes config_as_code.secrets_dir that directory, for the environment of the replicas (R-REPO-033, R-OPS-029).
+func SecretsDir(tb testing.TB, files map[string]string) string {
+	tb.Helper()
+	dir := tb.TempDir()
+	for ref, v := range files {
+		p := filepath.Join(dir, filepath.FromSlash(ref))
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			tb.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(v), 0o600); err != nil {
+			tb.Fatal(err)
+		}
+	}
+	return "QUADER_CONFIG_AS_CODE_SECRETS_DIR=" + dir
+}
+
 // NewStack creates the database quader_<Name>_<random> as a clone of the migrated
 // template of the test process (template.go, Q-ARCH-581), gives it identity rows
 // of its own and drops it when the test ends. No replica runs yet: seed the rows

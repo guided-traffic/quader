@@ -470,25 +470,36 @@ func TestRemoteSecrets(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-033 a reference to a quader variable is refused with 422 invalid_secret", func(t *testing.T) {
-		for _, ref := range []string{`{"env":"QUADER_DATABASE_PASSWORD"}`, `{"file":"../db-password"}`, `{"file":"/etc/quader/database-password"}`} {
+	t.Run("R-REPO-033 a reference outside a domain folder, or to a domain the upstream is not in, is refused with 422 invalid_secret", func(t *testing.T) {
+		for _, ref := range []string{`{"file":"../db-password"}`, `{"file":"/etc/quader/database-password"}`, `{"file":"partner-token"}`, `{"file":"partner.example/token"}`} {
 			_, err := r.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(`{"key":"npm-ref","class":"remote","format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"secretRef":%s}}}`, stub.srv.URL, ref)))
 			wantCode(t, err, 422, errs.CodeValidation)
 			if got := fieldCodes(t, err); got["/remote/password/secretRef"] != "invalid_secret" {
 				t.Fatalf("%s: fields = %v", ref, got)
 			}
 		}
+		// A variable is no reference: the document does not read.
+		_, err := r.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(`{"key":"npm-ref","class":"remote","format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"secretRef":{"env":"QUADER_DATABASE_PASSWORD"}}}}`, stub.srv.URL)))
+		if e, ok := errs.As(err); !ok || e.Status() != 400 {
+			t.Fatalf("err = %v", err)
+		}
+		// The unsaved test applies the same binding before anything is read or sent.
+		_, err = r.svc.UpstreamTestUnsaved(ctx, caller, []byte(fmt.Sprintf(`{"format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"secretRef":{"file":"partner.example/token"}}}}`, stub.srv.URL)))
+		wantCode(t, err, 422, errs.CodeValidation)
 	})
 
-	t.Run("R-REPO-033 a file reference is stored as the reference and read from secrets_dir by the replica that uses it", func(t *testing.T) {
-		if err := os.WriteFile(filepath.Join(r.dir, "partner-token"), []byte("file-token\n"), 0o600); err != nil {
+	t.Run("R-REPO-033 a file reference is stored as the reference and read from its domain folder by the replica that uses it", func(t *testing.T) {
+		if err := os.MkdirAll(filepath.Join(r.dir, "127.0.0.1"), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		st := r.create(t, "npm-file", fmt.Sprintf(`{"url":%q,"authMode":"bearer","password":{"secretRef":{"file":"partner-token"}}}`, stub.srv.URL))
-		if !strings.Contains(string(st.Document.Remote), `"password":{"secretRef":{"file":"partner-token"}}`) {
+		if err := os.WriteFile(filepath.Join(r.dir, "127.0.0.1", "partner-token"), []byte("file-token\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		st := r.create(t, "npm-file", fmt.Sprintf(`{"url":%q,"authMode":"bearer","password":{"secretRef":{"file":"127.0.0.1/partner-token"}}}`, stub.srv.URL))
+		if !strings.Contains(string(st.Document.Remote), `"password":{"secretRef":{"file":"127.0.0.1/partner-token"}}`) {
 			t.Fatalf("remote = %s", st.Document.Remote)
 		}
-		if e.scalar(`SELECT count(*) FROM repository_secrets WHERE repo_id = $1 AND sealed IS NULL AND secret_ref = '{"file":"partner-token"}'::jsonb`, r.repoID(t, e, "npm-file")) != 1 {
+		if e.scalar(`SELECT count(*) FROM repository_secrets WHERE repo_id = $1 AND sealed IS NULL AND secret_ref = '{"file":"127.0.0.1/partner-token"}'::jsonb`, r.repoID(t, e, "npm-file")) != 1 {
 			t.Fatal("the reference is not stored")
 		}
 		if res, err := r.svc.UpstreamTest(ctx, qr("npm-file")); err != nil || !res.Reachable || stub.last(t) != "Bearer file-token" {

@@ -1841,7 +1841,7 @@
       "properties": {
         "secrets_dir": {
           "default": "/etc/quader/cac-secrets",
-          "description": "Directory of the files that a secretRef {\"file\": name} names; a name is a file directly under it (R-REPO-033, R-OPS-029).",
+          "description": "Directory of the files that a secretRef {\"file\": \"\u003cdomain\u003e/\u003cname\u003e\"} names: one folder per domain, and a file's value goes only to that domain and the hosts below it (R-REPO-033, R-OPS-029).",
           "type": "string",
           "x-quader-env": "QUADER_CONFIG_AS_CODE_SECRETS_DIR"
         }

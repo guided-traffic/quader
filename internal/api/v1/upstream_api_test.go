@@ -124,6 +124,24 @@ func TestUpstreamTestOperation(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-033 an unsaved test refuses a reference whose domain folder does not hold the upstream, naming both and the rule", func(t *testing.T) {
+		p := &recordingProber{}
+		s := upstreamServer(t, p)
+		w := post(s, func(w http.ResponseWriter, r *http.Request) { s.TestUpstream(w, r, "it") },
+			`{"format":"npmlike","remote":{"url":"https://evilpartner.example/","authMode":"bearer","password":{"secretRef":{"file":"partner.example/token"}}}}`, "application/json")
+		if w.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		for _, want := range []string{`"/remote/password/secretRef"`, "invalid_secret", "partner.example/token", "evilpartner.example", "bound to the domain partner.example"} {
+			if !strings.Contains(w.Body.String(), want) {
+				t.Fatalf("%q missing: %s", want, w.Body)
+			}
+		}
+		if p.got.Format != "" {
+			t.Fatal("the refused test reached the prober")
+		}
+	})
+
 	t.Run("R-REPO-008 an unknown format, a format without remote and a misspelt member are refused", func(t *testing.T) {
 		s := upstreamServer(t, &recordingProber{})
 		for body, want := range map[string]int{

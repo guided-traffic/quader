@@ -111,7 +111,9 @@ would do with them:
 
 The last row is checked first (`CredentialPolicy.allowed`, Q-ARCH-224): an `https` upstream's credential never travels in cleartext,
 not to its own host over `http`, not to a `sendCredentials` host, not along a forwarded redirect. An `http` upstream is the operator's
-choice of cleartext, and its hops keep the rows above.
+choice of cleartext, and its hops keep the rows above. A credential read from a mounted file is narrower still: a row that says "sent"
+to a host outside the file's domain folder fails the request with `502 upstream_secret_unavailable` and sends nothing
+(`CredentialPolicy.Refuse`, [data-and-secret-flow.md](data-and-secret-flow.md#a-reference-goes-only-to-its-domain)).
 
 `net/http` copies the headers of the first request to every redirect and strips only a few of them on a change of domain; the
 policy removes `Authorization` and every credential or custom header it knows on every hop and sets them again only where the

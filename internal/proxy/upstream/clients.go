@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/netip"
 	"net/url"
-	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -67,10 +66,9 @@ type Options struct {
 	SafetyTTL time.Duration
 	Log       *slog.Logger
 
-	// The seams of the tests: the clock, the environment, the file reader, the
-	// interface lister of the source network.
+	// The seams of the tests: the clock, the file reader, the interface lister of
+	// the source network.
 	Now        func() time.Time
-	LookupEnv  func(string) (string, bool)
 	ReadFile   func(string) ([]byte, error)
 	Interfaces func() ([]netip.Addr, error)
 }
@@ -125,9 +123,6 @@ func New(o Options) (*Clients, error) {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	if o.LookupEnv == nil {
-		o.LookupEnv = os.LookupEnv
-	}
 	if o.ReadFile == nil {
 		o.ReadFile = repository.ReadSecretFile
 	}
@@ -136,7 +131,7 @@ func New(o Options) (*Clients, error) {
 	}
 	c := &Clients{
 		o: o, cat: catalog.Or(o.Catalog),
-		res:   resolver{dir: o.SecretsDir, lookup: o.LookupEnv, readFile: o.ReadFile},
+		res:   resolver{dir: o.SecretsDir, readFile: o.ReadFile},
 		calls: map[clientKey]*call{}, failed: map[clientKey]failure{}, latest: map[int64]latestClient{},
 	}
 	c.cache = cache.Register(o.Caches, CacheClients, cache.Options[clientKey, *Client]{
@@ -401,7 +396,10 @@ func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secr
 		return nil, fmt.Errorf("upstream: the url of repository %q has no host", key)
 	}
 	cred := &credential{mode: s.AuthMode, username: s.Username, user: user, secret: sec}
-	policy := &outbound.CredentialPolicy{Origin: origin, ForwardOnRedirect: s.ForwardAuthOnRedirect, Headers: cred.headers}
+	policy := &outbound.CredentialPolicy{
+		Origin: origin, ForwardOnRedirect: s.ForwardAuthOnRedirect, Headers: cred.headers,
+		Bound: cred.binding(key),
+	}
 	for _, h := range s.ExtraHosts {
 		if h.SendCredentials {
 			policy.SendCredentials = append(policy.SendCredentials, h.Pattern)

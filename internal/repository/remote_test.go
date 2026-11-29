@@ -433,14 +433,14 @@ func TestRemoteSecrets(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-033 a reference is stored as written and read back as itself", func(t *testing.T) {
-		d, v := validateRemoteDoc(t, `{"authMode":"basic","username":"ci","password":{"secretRef":{"file":"npm-partner-token"}}}`)
+		d, v := validateRemoteDoc(t, `{"authMode":"basic","username":"ci","password":{"secretRef":{"file":"example.org/npm-partner-token"}}}`)
 		if err := v.err(); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(d.Remote), `"password":{"secretRef":{"file":"npm-partner-token"}}`) {
+		if !strings.Contains(string(d.Remote), `"password":{"secretRef":{"file":"example.org/npm-partner-token"}}`) {
 			t.Fatalf("remote = %s", d.Remote)
 		}
-		if s := settingsOf(t, d); s.Password == nil || s.Password.Ref == nil || s.Password.Ref.File != "npm-partner-token" || s.Password.Set {
+		if s := settingsOf(t, d); s.Password == nil || s.Password.Ref == nil || s.Password.Ref.File != "example.org/npm-partner-token" || s.Password.Set {
 			t.Fatalf("password = %+v", s.Password)
 		}
 		if len(d.pending) != 1 || d.pending[0].op != secretReference {
@@ -455,21 +455,24 @@ func TestRemoteSecrets(t *testing.T) {
 	})
 
 	invalid := map[string]string{
-		"both value and secretRef":      `{"authMode":"bearer","password":{"value":"x","secretRef":{"file":"t"}}}`,
-		"a quader variable":             `{"authMode":"bearer","password":{"secretRef":{"env":"QUADER_DATABASE_PASSWORD"}}}`,
-		"a variable without the prefix": `{"authMode":"bearer","password":{"secretRef":{"env":"HOME"}}}`,
-		"a path in the file name":       `{"authMode":"bearer","password":{"secretRef":{"file":"../db-password"}}}`,
-		"a nested path":                 `{"authMode":"bearer","password":{"secretRef":{"file":"a/b"}}}`,
-		"an absolute path":              `{"authMode":"bearer","password":{"secretRef":{"file":"/etc/passwd"}}}`,
-		"a hidden file":                 `{"authMode":"bearer","password":{"secretRef":{"file":".data"}}}`,
-		"a reference naming both":       `{"authMode":"bearer","password":{"secretRef":{"file":"a","env":"QUADER_CAC_A"}}}`,
-		"a reference naming neither":    `{"authMode":"bearer","password":{"secretRef":{}}}`,
-		"an empty value":                `{"authMode":"bearer","password":{"value":""}}`,
-		"a value with a line break":     `{"authMode":"bearer","password":{"value":"a\nb"}}`,
-		"set false":                     `{"authMode":"bearer","password":{"set":false}}`,
-		"an empty object":               `{"authMode":"bearer","password":{}}`,
-		"bearer without a password":     `{"authMode":"bearer"}`,
-		"basic without anything":        `{"authMode":"basic"}`,
+		"both value and secretRef":         `{"authMode":"bearer","password":{"value":"x","secretRef":{"file":"example.org/t"}}}`,
+		"a file without a domain folder":   `{"authMode":"bearer","password":{"secretRef":{"file":"partner-token"}}}`,
+		"a path in the file name":          `{"authMode":"bearer","password":{"secretRef":{"file":"example.org/../db-password"}}}`,
+		"a parent as the folder":           `{"authMode":"bearer","password":{"secretRef":{"file":"../db-password"}}}`,
+		"a nested path":                    `{"authMode":"bearer","password":{"secretRef":{"file":"example.org/a/b"}}}`,
+		"an absolute path":                 `{"authMode":"bearer","password":{"secretRef":{"file":"/etc/passwd"}}}`,
+		"a hidden file":                    `{"authMode":"bearer","password":{"secretRef":{"file":"example.org/.data"}}}`,
+		"a folder in upper case":           `{"authMode":"bearer","password":{"secretRef":{"file":"Example.org/t"}}}`,
+		"a reference naming neither":       `{"authMode":"bearer","password":{"secretRef":{"file":""}}}`,
+		"an upstream outside the folder":   `{"authMode":"bearer","password":{"secretRef":{"file":"partner.example/t"}}}`,
+		"a look-alike of the folder":       `{"url":"https://evilexample.org/","authMode":"bearer","password":{"secretRef":{"file":"example.org/t"}}}`,
+		"an extra host outside the folder": `{"authMode":"bearer","password":{"secretRef":{"file":"example.org/t"}},"extraHosts":[{"pattern":"*.cdn.example.net","sendCredentials":true}]}`,
+		"an empty value":                   `{"authMode":"bearer","password":{"value":""}}`,
+		"a value with a line break":        `{"authMode":"bearer","password":{"value":"a\nb"}}`,
+		"set false":                        `{"authMode":"bearer","password":{"set":false}}`,
+		"an empty object":                  `{"authMode":"bearer","password":{}}`,
+		"bearer without a password":        `{"authMode":"bearer"}`,
+		"basic without anything":           `{"authMode":"basic"}`,
 	}
 	for name, remote := range invalid {
 		t.Run("R-REPO-033 R-REPO-008 "+name+" answers invalid_secret", func(t *testing.T) {
@@ -482,10 +485,30 @@ func TestRemoteSecrets(t *testing.T) {
 			t.Fatalf("fields = %v", fieldsOf(v.err()))
 		})
 	}
-	t.Run("R-REPO-033 a QUADER_CAC_ variable and a plain file name are accepted", func(t *testing.T) {
-		for _, ref := range []string{`{"env":"QUADER_CAC_NPM_TOKEN"}`, `{"file":"npm-partner-token"}`, `{"file":"token.v2"}`} {
-			if _, v := validateRemoteDoc(t, `{"authMode":"bearer","password":{"secretRef":`+ref+`}}`); v.err() != nil {
-				t.Errorf("%s: %v", ref, v.err())
+	t.Run("R-REPO-033 a file in the folder of the upstream's domain or of a parent of it is accepted", func(t *testing.T) {
+		for _, remote := range []string{
+			`{"authMode":"bearer","password":{"secretRef":{"file":"registry.example.org/npm-partner-token"}}}`,
+			`{"authMode":"bearer","password":{"secretRef":{"file":"example.org/token.v2"}},"extraHosts":[{"pattern":"*.cdn.example.org","sendCredentials":true}]}`,
+		} {
+			if _, v := validateRemoteDoc(t, remote); v.err() != nil {
+				t.Errorf("%s: %v", remote, v.err())
+			}
+		}
+	})
+	t.Run("R-REPO-033 a variable is no reference", func(t *testing.T) {
+		if _, err := DecodeDocument([]byte(`{"key":"npm-remote","class":"remote","format":"npmlike","remote":{"authMode":"bearer","password":{"secretRef":{"env":"QUADER_CAC_NPM"}}}}`)); err == nil {
+			t.Fatal("a secretRef naming a variable was decoded")
+		}
+	})
+	t.Run("R-REPO-033 the refusal names the reference, the host and the rule", func(t *testing.T) {
+		_, v := validateRemoteDoc(t, `{"url":"https://evilpartner.example/","authMode":"bearer","password":{"secretRef":{"file":"partner.example/t"}}}`)
+		e, ok := errs.As(v.err())
+		if !ok || len(e.Fields) != 1 || e.Fields[0].Pointer != "/remote/password/secretRef" || e.Fields[0].Code != "invalid_secret" {
+			t.Fatalf("err = %v", v.err())
+		}
+		for _, want := range []string{"partner.example/t", "evilpartner.example", "bound to the domain partner.example"} {
+			if !strings.Contains(e.Fields[0].Detail, want) {
+				t.Fatalf("%q missing: %s", want, e.Fields[0].Detail)
 			}
 		}
 	})
@@ -519,7 +542,7 @@ func TestRemoteSecrets(t *testing.T) {
 
 func TestRepositoryRemote(t *testing.T) {
 	t.Run("R-REPO-024 the snapshot entry carries the parsed settings of a remote repository", func(t *testing.T) {
-		d, v := validateRemoteDoc(t, `{"url":"https://registry.example.com/","authMode":"bearer","password":{"secretRef":{"env":"QUADER_CAC_T"}},"sourceNetwork":"10.99.0.0/24","extraHosts":[{"pattern":"*.cdn.example.com","sendCredentials":true}]}`)
+		d, v := validateRemoteDoc(t, `{"url":"https://registry.example.com/","authMode":"bearer","password":{"secretRef":{"file":"example.com/t"}},"sourceNetwork":"10.99.0.0/24","extraHosts":[{"pattern":"*.cdn.example.com","sendCredentials":true}]}`)
 		if err := v.err(); err != nil {
 			t.Fatal(err)
 		}
@@ -532,7 +555,7 @@ func TestRepositoryRemote(t *testing.T) {
 			t.Fatal(err)
 		}
 		s, ok := repo.Remote()
-		if !ok || s.URL != "https://registry.example.com/" || s.AuthMode != "bearer" || s.Password == nil || s.Password.Ref.Env != "QUADER_CAC_T" ||
+		if !ok || s.URL != "https://registry.example.com/" || s.AuthMode != "bearer" || s.Password == nil || s.Password.Ref.File != "example.com/t" ||
 			s.SourceNetwork == nil || s.SourceNetwork.String() != "10.99.0.0/24" || !s.ExtraHosts[0].SendCredentials {
 			t.Fatalf("settings = %+v", s)
 		}

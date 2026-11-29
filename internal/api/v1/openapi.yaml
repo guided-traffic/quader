@@ -32113,8 +32113,9 @@ components:
         `secretRef`, or `set: true`, which keeps the stored value; a document that was read can therefore
         be sent back without blanking or leaking the secret. A read shows `{"set": true}` for a sealed
         value and the reference itself for a reference. The value is never returned. `value` and
-        `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file directly
-        under `config_as_code.secrets_dir`; a variable named `QUADER_CAC_<NAME>`) and `set: false` are
+        `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
+        `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
+        upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
         `422 invalid_secret`.
       properties:
         value:
@@ -32130,14 +32131,15 @@ components:
     SecretReference:
       type: object
       additionalProperties: false
-      description: Exactly one of `file` and `env`.
+      required: [file]
+      description: |
+        A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
+        IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
       properties:
         file:
           type: string
-          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$"
-        env:
-          type: string
-          pattern: "^QUADER_CAC_[A-Z0-9_]{1,200}$"
+          example: partner.example/token
+          pattern: "^[^/]{1,253}/[A-Za-z0-9][A-Za-z0-9._-]{0,254}$"
     UpstreamTestRequest:
       type: object
       additionalProperties: false

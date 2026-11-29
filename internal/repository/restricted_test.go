@@ -34,7 +34,7 @@ func restrictedFields(t *testing.T, stored, next string) map[string]string {
 func TestR_AUTHZ_026_RestrictedRemoteRules(t *testing.T) {
 	const (
 		sealed  = `{"url":"https://partner.example.test/","authMode":"bearer","password":{"set":true}}`
-		ref     = `{"url":"https://partner.example.test/","authMode":"bearer","password":{"secretRef":{"file":"partner"}}}`
+		ref     = `{"url":"https://partner.example.test/","authMode":"bearer","password":{"secretRef":{"file":"example.test/partner"}}}`
 		routed  = `{"url":"https://partner.example.test/","sourceNetwork":"10.99.0.0/24","outboundProxy":{"mode":"direct"},"extraHosts":[{"pattern":"cdn.example.test"}]}`
 		elsewhr = `"url":"https://evil.example.test/"`
 	)
@@ -46,11 +46,11 @@ func TestR_AUTHZ_026_RestrictedRemoteRules(t *testing.T) {
 		{"R-REPO-033 a create names no reference", "", ref, map[string]string{"/remote/password/secretRef": "secret_value_required"}},
 		{"R-REPO-033 the stored reference sent back is kept", ref, ref, nil},
 		{
-			"R-REPO-033 another reference is refused", ref, `{"url":"https://partner.example.test/","authMode":"bearer","password":{"secretRef":{"env":"QUADER_CAC_OTHER"}}}`,
+			"R-REPO-033 another reference is refused", ref, `{"url":"https://partner.example.test/","authMode":"bearer","password":{"secretRef":{"file":"example.test/other"}}}`,
 			map[string]string{"/remote/password/secretRef": "secret_value_required"},
 		},
 		{"R-REPO-033 a kept value with another url", sealed, `{` + elsewhr + `,"authMode":"bearer","password":{"set":true}}`, map[string]string{"/remote/password": "secret_value_required"}},
-		{"R-REPO-033 the kept reference with another url", ref, `{` + elsewhr + `,"authMode":"bearer","password":{"secretRef":{"file":"partner"}}}`, map[string]string{"/remote/password": "secret_value_required"}},
+		{"R-REPO-033 the kept reference with another url", ref, `{` + elsewhr + `,"authMode":"bearer","password":{"secretRef":{"file":"example.test/partner"}}}`, map[string]string{"/remote/password": "secret_value_required"}},
 		{"R-REPO-033 a kept value whatever the auth mode says", sealed, `{` + elsewhr + `,"authMode":"none","password":{"set":true}}`, map[string]string{"/remote/password": "secret_value_required"}},
 		{"R-REPO-033 a new value with another url", sealed, `{` + elsewhr + `,"authMode":"bearer","password":{"value":"new"}}`, nil},
 		{"R-REPO-033 no credential with another url", sealed, `{` + elsewhr + `}`, nil},

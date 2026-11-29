@@ -14889,8 +14889,9 @@ export interface components {
          *     `secretRef`, or `set: true`, which keeps the stored value; a document that was read can therefore
          *     be sent back without blanking or leaking the secret. A read shows `{"set": true}` for a sealed
          *     value and the reference itself for a reference. The value is never returned. `value` and
-         *     `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file directly
-         *     under `config_as_code.secrets_dir`; a variable named `QUADER_CAC_<NAME>`) and `set: false` are
+         *     `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
+         *     `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
+         *     upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
          *     `422 invalid_secret`.
          */
         SecretField: {
@@ -14899,10 +14900,13 @@ export interface components {
             /** @enum {boolean} */
             set?: true;
         };
-        /** @description Exactly one of `file` and `env`. */
+        /**
+         * @description A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
+         *     IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
+         */
         SecretReference: {
-            file?: string;
-            env?: string;
+            /** @example partner.example/token */
+            file: string;
         };
         UpstreamTestRequest: {
             /** @description The format of the repository the section is for; its defaults and probe resource apply. */

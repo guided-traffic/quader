@@ -12881,10 +12881,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-247 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+248 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 247 questions</summary>
+<summary>Q-REPO: 248 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13135,6 +13135,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-490](spec/repositories-and-proxy.md#q-repo-490--a-system-repository-the-product-no-longer-declares-is-removed-not-retired) | A system repository the product no longer declares is removed, not retired | Decided by the development agent | (a) The reconcile removes it by the deletion of every repository (R-REPO-013): lifecycle `deleting` and `repository.deleted` in its transaction, the job removes the items and then its `upstream_repository` row and its repository row | — |
 | [Q-REPO-491](spec/repositories-and-proxy.md#q-repo-491--the-projects-owner-chooses-per-repository-the-bastions-that-distribute-it) | The project's Owner chooses per repository the Bastions that distribute it | Decided by the development agent on 2026-11-27 (W-41's plan, D13) | (a) The project's Owner, or a holder of `repositories:write-config`: the people who set the repository's levels; the document's member `bastions`, written with the document; `422 bastion_not_allowed` for a Bastion that does not allow the project | — |
 | [Q-REPO-492](spec/repositories-and-proxy.md#q-repo-492--a-maintainer-requests-a-mirror-pass-at-most-10-minutes-after-the-last-one-ended) | A Maintainer requests a mirror pass at most 10 minutes after the last one ended | Decided by the development agent on 2026-11-28 | (a) A fixed 10 minutes after the end of the last pass, complete or failed; holders of `repositories:write-config` exempt | — |
+| [Q-REPO-493](spec/repositories-and-proxy.md#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it) | A mounted secret goes only to the domain whose folder holds it | Decided by the owner on 2026-11-29 | (a) A folder per domain: a reference names `<domain>/<file>`, the value goes only to a host equal to the domain or below it on a label boundary, checked at the save (422) and at every hop, redirects included (502); `QUADER_CAC_*` references go | — |
 
 </details>
 

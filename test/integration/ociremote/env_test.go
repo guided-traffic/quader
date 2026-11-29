@@ -37,8 +37,9 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 const (
 	manifestTypes = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, " +
 		"application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
-	// secretEnv holds the password of the repositories that authenticate to the stub.
-	secretEnv = "QUADER_CAC_OCIREMOTE_IT_PASSWORD"
+	// secretRef names the password of the repositories that authenticate to the stub: a file of the folder localhost, which
+	// holds the stub's registry and realm hosts (Q-REPO-493).
+	secretRef = "localhost/ocistub-password"
 	// The hosts of the stub as Docker Hub names them.
 	hubRegistry, hubRealm, hubCDN = "registry-1.docker.io", "auth.docker.io", "production.cloudfront.docker.com"
 	// hubAPIHost is the catalogue host of the Docker Hub preset (R-CUR-008): its API answers an image's tags with their sizes.
@@ -119,8 +120,8 @@ func newEnv(t *testing.T, o options) *renv {
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
+		testenv.SecretsDir(t, map[string]string{secretRef: ocistub.DefaultPassword}),
 	}, o.env...)})
-	t.Setenv(secretEnv, ocistub.DefaultPassword)
 
 	host := func(h string, credentials bool) map[string]any {
 		return map[string]any{"pattern": h, "sendCredentials": credentials}
@@ -165,7 +166,7 @@ func (e *renv) repo(key, upstream, authMode string, ttl int, extra ...map[string
 	}
 	if authMode == "basic" {
 		remote["username"] = ocistub.DefaultUsername
-		remote["password"] = map[string]any{"secretRef": map[string]any{"env": secretEnv}}
+		remote["password"] = map[string]any{"secretRef": map[string]any{"file": secretRef}}
 	}
 	doc, err := json.Marshal(map[string]any{"remote": remote})
 	if err != nil {
@@ -174,7 +175,7 @@ func (e *renv) repo(key, upstream, authMode string, ttl int, extra ...map[string
 	e.st.Repository(key, "remote", "oci", string(doc))
 	if authMode == "basic" {
 		e.st.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) SELECT id, '/remote/password', $2::text::jsonb FROM repositories WHERE key = $1`,
-			key, `{"env":"`+secretEnv+`"}`)
+			key, `{"file":"`+secretRef+`"}`)
 	}
 }
 

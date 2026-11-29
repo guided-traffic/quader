@@ -18572,11 +18572,13 @@ type SearchSuggestions struct {
 // `secretRef`, or `set: true`, which keeps the stored value; a document that was read can therefore
 // be sent back without blanking or leaking the secret. A read shows `{"set": true}` for a sealed
 // value and the reference itself for a reference. The value is never returned. `value` and
-// `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file directly
-// under `config_as_code.secrets_dir`; a variable named `QUADER_CAC_<NAME>`) and `set: false` are
+// `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
+// `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
+// upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
 // `422 invalid_secret`.
 type SecretField struct {
-	// SecretRef Exactly one of `file` and `env`.
+	// SecretRef A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
+	// IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
 	SecretRef *SecretReference `json:"secretRef,omitempty"`
 	Set       *SecretFieldSet  `json:"set,omitempty"`
 	Value     *string          `json:"value,omitempty"`
@@ -18585,10 +18587,10 @@ type SecretField struct {
 // SecretFieldSet defines model for SecretField.Set.
 type SecretFieldSet bool
 
-// SecretReference Exactly one of `file` and `env`.
+// SecretReference A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
+// IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
 type SecretReference struct {
-	Env  *string `json:"env,omitempty"`
-	File *string `json:"file,omitempty"`
+	File string `json:"file"`
 }
 
 // ServiceAccount A service account (R-AUTH-020, R-AUTH-046) of the instance, a project or a repository. `name` is the name within its place:
@@ -21442,8 +21444,9 @@ type UpstreamRepositoryAccount struct {
 	// `secretRef`, or `set: true`, which keeps the stored value; a document that was read can therefore
 	// be sent back without blanking or leaking the secret. A read shows `{"set": true}` for a sealed
 	// value and the reference itself for a reference. The value is never returned. `value` and
-	// `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file directly
-	// under `config_as_code.secrets_dir`; a variable named `QUADER_CAC_<NAME>`) and `set: false` are
+	// `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
+	// `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
+	// upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
 	// `422 invalid_secret`.
 	Password *SecretField `json:"password,omitempty"`
 

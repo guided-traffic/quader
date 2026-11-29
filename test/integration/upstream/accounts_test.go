@@ -34,8 +34,8 @@ func TestR_REPO_077_AnAccountTheConfigurationDeclares(t *testing.T) {
 	}}
 	// An administrator's account, stored before the declaration as the operations store it.
 	f.e.Exec(`UPDATE repositories SET config = jsonb_set(jsonb_set(jsonb_set(config, '{remote,authMode}', '"basic"'), '{remote,username}', '"robot"'),
-	          '{remote,password}', '{"secretRef":{"env":"QUADER_CAC_HUB"}}') WHERE id = $1`, f.id("docker-hub"))
-	f.e.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) VALUES ($1, '/remote/password', '{"env":"QUADER_CAC_HUB"}')`, f.id("docker-hub"))
+	          '{remote,password}', '{"secretRef":{"file":"docker.io/hub"}}') WHERE id = $1`, f.id("docker-hub"))
+	f.e.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) VALUES ($1, '/remote/password', '{"file":"docker.io/hub"}')`, f.id("docker-hub"))
 	updated := func() int64 { return f.events("repository.updated", "docker-hub") }
 	marked := func() int64 {
 		return f.e.Number("SELECT count(*) FROM upstream_repository WHERE repository_id = $1 AND account_configured_at IS NOT NULL", f.id("docker-hub"))

@@ -354,9 +354,9 @@ func TestR_NPM_038_TheForwardHoldsNoConnectionAndEndsByItsDeadline(t *testing.T)
 }
 
 func TestR_NPM_038_CredentialsReachOnlyTheUpstreamOrigin(t *testing.T) {
-	const env = "QUADER_CAC_NPM_AUDIT_UPSTREAM"
-	t.Setenv(env, "secret")
-	r := newRemoteEnv(t, remoteOptions{})
+	// The stub listens on 127.0.0.1: the reference's folder (Q-REPO-493).
+	const ref = "127.0.0.1/npm-audit-upstream"
+	r := newRemoteEnv(t, remoteOptions{Env: []string{testenv.SecretsDir(t, map[string]string{ref: "secret"})}})
 	// A second provider on another origin of the same CA.
 	other, err := npmstub.New(npmstub.Config{})
 	if err != nil {
@@ -367,12 +367,12 @@ func TestR_NPM_038_CredentialsReachOnlyTheUpstreamOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = otherRun.Close() })
-	auth := map[string]any{"authMode": "bearer", "password": map[string]any{"secretRef": map[string]any{"env": env}}}
+	auth := map[string]any{"authMode": "bearer", "password": map[string]any{"secretRef": map[string]any{"file": ref}}}
 	r.st.Repository("npm-cred", "remote", "npm", r.remoteConfig(3600, auth, nil))
 	r.st.Repository("npm-cred-other", "remote", "npm", r.remoteConfig(3600, auth, map[string]any{"audit": map[string]any{"providerURL": otherRun.URL + "/"}}))
 	for _, key := range []string{"npm-cred", "npm-cred-other"} {
 		r.st.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) SELECT id, '/remote/password', $2::text::jsonb FROM repositories WHERE key = $1`,
-			key, `{"env":"`+env+`"}`)
+			key, `{"file":"`+ref+`"}`)
 	}
 	r.st.Policy("audit-readers", []string{"read"}, []string{"npm-cred", "npm-cred-other"}, r.alice)
 	if err := r.stub.SetMode(npmstub.Mode{RequireAuthorization: "Bearer secret"}); err != nil {

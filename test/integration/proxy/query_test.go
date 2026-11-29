@@ -3,11 +3,15 @@
 package proxy
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -18,9 +22,11 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/proxy/proxytest"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/secrets"
 )
 
 // The pass-through of a Volatile request (R-ARCH-013 step 6, Q-ARCH-270): a package search that the
@@ -365,11 +371,30 @@ func TestR_ARCH_013_QueryMeetsTheCircuitAndClassifiesLikeAFetch(t *testing.T) {
 	})
 }
 
-// bearerSource gives every repository the same environment reference as its password.
-type bearerSource struct{}
+// bearerSource gives every repository the same password, "s3cret", sealed under its ring: the credential rules these tests
+// exercise are those of the hosts, which a sealed value follows without the domain a reference's folder binds it to (Q-REPO-493).
+type bearerSource struct{ ring *secrets.KeyRing }
 
-func (bearerSource) Secrets(context.Context, int64) ([]repository.StoredSecret, error) {
-	return []repository.StoredSecret{{Field: "/remote/password", Ref: &repository.SecretRef{Env: "QUADER_CAC_IT_QUERY_TOKEN"}}}, nil
+// newBearer is a bearerSource with a key ring of its own.
+func newBearer(t testing.TB) bearerSource {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "k1.key")
+	if err := os.WriteFile(p, []byte(base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ring, err := secrets.Load(config.Secrets{EncryptionKeyFiles: []string{p}, ActiveKeyID: "k1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bearerSource{ring: ring}
+}
+
+func (b bearerSource) Secrets(_ context.Context, id int64) ([]repository.StoredSecret, error) {
+	sealed, err := repository.SealSecret(b.ring, id, "/remote/password", observability.Secret("s3cret"))
+	if err != nil {
+		return nil, err
+	}
+	return []repository.StoredSecret{{Field: "/remote/password", Sealed: sealed}}, nil
 }
 
 func TestR_REPO_033_QueryNeverSendsTheCredentialToAHostTheRemoteDoesNotSendItTo(t *testing.T) {
@@ -378,8 +403,7 @@ func TestR_REPO_033_QueryNeverSendsTheCredentialToAHostTheRemoteDoesNotSendItTo(
 	serveSearch(up, `{"from":"upstream"}`, 0)
 	serveSearch(other, `{"from":"other"}`, 0)
 	opts := replicaOpts{
-		valkey: vkUnreachable, ups: []*proxytest.Upstream{other}, secrets: bearerSource{},
-		env: func(k string) (string, bool) { return "s3cret", k == "QUADER_CAC_IT_QUERY_TOKEN" },
+		valkey: vkUnreachable, ups: []*proxytest.Upstream{other}, secrets: newBearer(t),
 	}
 	r := e.newReplica("a", opts)
 	towards := func(target *proxytest.Upstream) func(*proxy.QueryRequest) {

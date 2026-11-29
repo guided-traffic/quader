@@ -34,6 +34,12 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	out := req.Clone(ctx)
 	if rt.hop != nil {
 		hop := hopOf(req)
+		if r, ok := rt.hop.(HopRefuser); ok {
+			if err := r.Refuse(out, hop); err != nil {
+				(&record{rt: rt, req: req, start: start, endSpan: func(int, error) {}, call: callFrom(ctx)}).finish(0, 0, err)
+				return nil, err
+			}
+		}
 		rt.hop.Decorate(out, hop)
 		if cp, ok := rt.hop.(ClientCertPolicy); ok {
 			out = out.WithContext(withCertAllowed(ctx, cp.AllowClientCertificate(out, hop)))

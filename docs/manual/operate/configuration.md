@@ -26,6 +26,33 @@ takes JSON: `QUADER_SERVER_TRUSTED_PROXIES='["10.244.3.17"]'` *(example)*. A `QU
 names the closest one; the chart's own (`QUADER_POD_NAME`, `QUADER_POOL_NAME` and a few more) are reserved. A key that holds a secret
 ends in `_file` and takes a path, never the value; the chart fills it from the Secret named under `secrets`.
 
+## Mounted secrets of remote repositories
+
+A remote repository's password can be a file the operator mounts instead of a value typed in: `{"secretRef": {"file":
+"<domain>/<name>"}}` reads `<domain>/<name>` below `config_as_code.secrets_dir` (default `/etc/quader/cac-secrets`). The folder decides
+where the value may go: to that domain and the hosts below it, nowhere else, whoever configures the repository. Put each partner's
+Secret in the folder of its domain, with one projected volume in `extraVolumes`:
+
+```yaml
+extraVolumes:                                   # example
+  - name: cac-secrets
+    projected:
+      sources:
+        - secret:
+            name: partner-registry-token        # example: the Secret holding partner.example's token
+            items: [{key: token, path: partner.example/token}]
+        - secret:
+            name: vendor-feed-token             # example
+            items: [{key: token, path: feed.vendor.example/token}]
+extraVolumeMounts:
+  - {name: cac-secrets, mountPath: /etc/quader/cac-secrets, readOnly: true}
+```
+
+A repository at `https://registry.partner.example/` then names `partner.example/token`; the same reference on any other host is
+refused when saved. A token whose service lives on a second domain needs the common parent as the folder. A rotated Secret applies
+within the kubelet's sync and 10 s. The accounts of the well-known registries come from `secrets.upstreamAccounts` and are no references
+([Upstream registries](../administer/upstream-registries.md)).
+
 ## Validation at start-up
 
 Every command validates the file and the environment first and reports every problem at once: an unknown key with its line and the

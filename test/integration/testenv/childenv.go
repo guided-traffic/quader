@@ -14,7 +14,7 @@ func ChildEnv(extra ...string) []string {
 	var out []string
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, "QUADER_") && !strings.HasPrefix(name, "QUADER_TEST_") && !strings.HasPrefix(name, "QUADER_CAC_") {
+		if strings.HasPrefix(name, "QUADER_") && !strings.HasPrefix(name, "QUADER_TEST_") {
 			continue
 		}
 		out = append(out, kv)

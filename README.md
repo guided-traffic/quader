@@ -435,7 +435,7 @@ What an `ansible-galaxy` client, a token and the storage see of an Ansible Galax
 |---|---|---|
 | Configuration override | `QUADER_<SECTION>_<KEY>`, e.g. `QUADER_AUDIT_RETENTION_DAYS` (the `x-quader-env` of [schema.json](internal/config/schema.json)) | yes |
 | Configuration file | `/etc/quader/quader.yaml`, or `--config`, or `QUADER_CONFIG_FILE` (an explicit path must exist) | yes (`internal/config/load.go`) |
-| Reserved names | `QUADER_CAC_*` and `QUADER_TEST_*` (ignored by the strict check), `QUADER_CONFIG_FILE`, `QUADER_POD_NAME`, `QUADER_JOB_NAME`, `QUADER_POD_NAMESPACE`, `QUADER_NODE_NAME`, `QUADER_POOL_NAME` (`internal/config/load.go`) | yes |
+| Reserved names | `QUADER_TEST_*` (ignored by the strict check), `QUADER_CONFIG_FILE`, `QUADER_POD_NAME`, `QUADER_JOB_NAME`, `QUADER_POD_NAMESPACE`, `QUADER_NODE_NAME`, `QUADER_POOL_NAME` (`internal/config/load.go`) | yes |
 | Tokens of the import command | `QUADER_IMPORT_TOKEN` (the Quader token of the target) and `QUADER_IMPORT_SOURCE_PASSWORD` (the source's password or token), read when no file is given; the command has no flag that takes a secret ([R-IMP-002](docs/spec/import.md)) | yes (`cmd/quader/admin_import.go`) |
 | Instance name | `QUADER_POD_NAME`, then `POD_NAME`, then `HOSTNAME` inside Kubernetes, otherwise `<hostname>-<pid>` | yes (`internal/app/identity.go`) |
 | Pool name | `QUADER_POOL_NAME`, set by the chart on every pool Deployment (the pool's name, `ep-<name>` for an endpoint pool; unset on the main Deployments) | yes (`deploy/helm/quader/templates/_deployment.tpl`) |

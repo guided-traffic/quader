@@ -989,7 +989,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 |---|---|
 | `extraEnv` | `[]`; example: \[{name: QUADER\_LOG\_LEVEL, value: debug}\] |
 | `extraEnvFrom` | `[]` |
-| `extraVolumes` | `[]`; the operator's, for the Deployments only (the Jobs take backup.extraVolumes and restore.extraVolumes); the chart's volume check cannot see a claim's access mode |
+| `extraVolumes` | `[]`; the operator's, for the Deployments only (the Jobs take backup.extraVolumes and restore.extraVolumes); the chart's volume check cannot see a claim's access mode; a remote's mounted secrets go here as one projected volume with an items path \<domain\>/\<file\> per Secret |
 | `extraVolumeMounts` | `[]` |
 | `extraObjects` | `[]`; extra manifests rendered with tpl |
 

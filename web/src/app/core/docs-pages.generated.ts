@@ -325,6 +325,7 @@ export interface DocPages {
     | 'behind-a-transaction-mode-pooler'
     | 'environment-variables'
     | 'imprint-and-privacy-notice'
+    | 'mounted-secrets-of-remote-repositories'
     | 'settings-in-the-ui-versus-the-configuration-file'
     | 'validation-at-start-up'
     | 'what-needs-a-restart-and-what-applies-live'

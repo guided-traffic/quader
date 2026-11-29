@@ -173,9 +173,9 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		}
 	})
 
-	f.e.Exec(`UPDATE repositories SET config = jsonb_set(jsonb_set(config, '{remote,authMode}', '"basic"'), '{remote,password}', '{"secretRef":{"env":"QUADER_CAC_HUB"}}')
+	f.e.Exec(`UPDATE repositories SET config = jsonb_set(jsonb_set(config, '{remote,authMode}', '"basic"'), '{remote,password}', '{"secretRef":{"file":"docker.io/hub"}}')
 	          WHERE id = $1`, f.id("docker-hub"))
-	f.e.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) VALUES ($1, '/remote/password', '{"env":"QUADER_CAC_HUB"}')`, f.id("docker-hub"))
+	f.e.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) VALUES ($1, '/remote/password', '{"file":"docker.io/hub"}')`, f.id("docker-hub"))
 	f.e.Exec("UPDATE repositories SET config_version = config_version + 1 WHERE id = $1", f.id("docker-hub"))
 	t.Run("R-REPO-069 an address that moves the account's host needs the account; the reset brings the product's back", func(t *testing.T) {
 		cur := f.do(f.admin, "GET", items+"/docker-hub", nil)
@@ -203,7 +203,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 	})
 	t.Run("R-REPO-069 an account is stored without its secret and removed; a reference is refused", func(t *testing.T) {
 		// Q-REPO-487: an account from a file is the configuration's (R-REPO-077), so the operation takes a value only.
-		ref := f.do(f.admin, "PUT", items+"/quay/account", map[string]any{"authMode": "basic", "username": "robot", "password": map[string]any{"secretRef": map[string]any{"env": "QUADER_CAC_QUAY"}}}, "If-Match", "*")
+		ref := f.do(f.admin, "PUT", items+"/quay/account", map[string]any{"authMode": "basic", "username": "robot", "password": map[string]any{"secretRef": map[string]any{"file": "quay.io/robot"}}}, "If-Match", "*")
 		if !hasField(t, ref, "/password/secretRef", "secret_value_required") {
 			t.Fatalf("a reference: %d %s", ref.Status, ref.Body)
 		}
@@ -223,7 +223,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 	t.Run("R-REPO-075 clamav has no state, no address and no account", func(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/state", map[string]any{"state": "on"}), 409, "managed_by_product")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/address", map[string]any{"url": "https://db.example.org/"}, "If-Match", "*"), 409, "managed_by_product")
-		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/account", map[string]any{"authMode": "basic", "username": "u", "password": map[string]any{"secretRef": map[string]any{"env": "QUADER_CAC_QUAY"}}}, "If-Match", "*"), 409, "managed_by_product")
+		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/account", map[string]any{"authMode": "basic", "username": "u", "password": map[string]any{"secretRef": map[string]any{"file": "quay.io/robot"}}}, "If-Match", "*"), 409, "managed_by_product")
 		wantStatus(t, f.do(f.admin, "DELETE", items+"/clamav/account", nil, "If-Match", "*"), 409, "managed_by_product")
 		if f.config("clamav", "{remote}") != "<none>" || f.config("clamav", "{disabled}") != "false" {
 			t.Fatalf("clamav: remote %q, disabled %q", f.config("clamav", "{remote}"), f.config("clamav", "{disabled}"))

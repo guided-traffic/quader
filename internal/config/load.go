@@ -78,7 +78,7 @@ func reservedEnv(name string) bool {
 	case EnvConfigFile, "QUADER_POD_NAME", "QUADER_JOB_NAME", "QUADER_POD_NAMESPACE", "QUADER_NODE_NAME", "QUADER_POOL_NAME":
 		return true
 	}
-	return strings.HasPrefix(name, "QUADER_CAC_") || strings.HasPrefix(name, "QUADER_TEST_")
+	return strings.HasPrefix(name, "QUADER_TEST_")
 }
 
 type loader struct {

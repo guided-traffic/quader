@@ -60,7 +60,7 @@ when two keys derive the same name (for example `a.b_c` and `a_b.c`) or a field 
 unit tests (R-ARCH-020).
 
 Reserved, not keys: `QUADER_CONFIG_FILE`, `QUADER_POD_NAME`, `QUADER_POD_NAMESPACE`, `QUADER_NODE_NAME`,
-`QUADER_POOL_NAME`, `QUADER_CAC_*`, and `QUADER_TEST_*` (the integration environment, see
+`QUADER_POOL_NAME`, and `QUADER_TEST_*` (the integration environment, see
 [build-and-test.md](build-and-test.md)). Any other `QUADER_` variable that is not a key stops the load and
 names the closest valid one.
 
@@ -385,7 +385,7 @@ ui:
     token_env_var: QUADER_TOKEN       # default; the variable the credentials=env snippets read the token from (R-API-030)
     token_ttl: 720h                  # default; the lifetime the setup dialog asks for, at most auth.tokens.pat.max_ttl
 config_as_code:
-  secrets_dir: /etc/quader/cac-secrets  # default; where a secretRef {"file": name} is read (R-REPO-033, R-OPS-029)
+  secrets_dir: /etc/quader/cac-secrets  # default; a secretRef {"file": "<domain>/<name>"} reads <domain>/<name> below it (R-REPO-033, Q-REPO-493)
 ```
 
 The three keys that carry a unit in their name (`lock_poll_interval_ms`, `fetch_wait_timeout_seconds`,

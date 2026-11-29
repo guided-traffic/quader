@@ -446,8 +446,7 @@ func TestR_REPO_051_AMirrorsDiscoveryRequestsKeepToTheHostsAFormatMayReachAndNev
 	other.Set("/limited", proxytest.Route{Status: 429, Header: map[string]string{"Retry-After": "3"}})
 	other.Set("/big", proxytest.Route{Body: bytes.Repeat([]byte("x"), 4096), Type: "application/json"})
 	opts := replicaOpts{
-		ups: []*proxytest.Upstream{other}, secrets: bearerSource{},
-		env: func(k string) (string, bool) { return "s3cret", k == "QUADER_CAC_IT_QUERY_TOKEN" },
+		ups: []*proxytest.Upstream{other}, secrets: newBearer(t),
 	}
 	r := e.newReplica("a", opts)
 	bearer := func(st *repository.RemoteSettings) {

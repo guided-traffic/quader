@@ -269,7 +269,7 @@ func TestStrictValidation(t *testing.T) {
 		containsAll(t, issuesOf(t, err), `unknown key "logg"`, `"log"`)
 	})
 	t.Run("R-OPS-028 reserved variables are exempt", func(t *testing.T) {
-		mustLoad(t, base("", "QUADER_POD_NAME=p", "QUADER_POD_NAMESPACE=n", "QUADER_NODE_NAME=x", "QUADER_POOL_NAME=y", "QUADER_CAC_ORG_TOKEN=z", "QUADER_TEST_PG_DSN=q"))
+		mustLoad(t, base("", "QUADER_POD_NAME=p", "QUADER_POD_NAMESPACE=n", "QUADER_NODE_NAME=x", "QUADER_POOL_NAME=y", "QUADER_TEST_PG_DSN=q"))
 	})
 	t.Run("R-OPS-028 every error is reported in one pass", func(t *testing.T) {
 		_, err := Load(base("log:\n  level: loud\n  levl: x\nserver:\n  max_in_flight: many\n", "QUADER_LOG_FORMA=json", "QUADER_JOBS_POLL_INTERVAL=soon"))

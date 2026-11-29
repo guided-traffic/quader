@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -16,10 +17,9 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// RefreshInterval is how long a resolved secretRef is used before the file or the
-// variable is read again, so that a changed file takes effect within it (R-REPO-033
-// names 60 s as the bound; Q-REPO-89). A reference that failed is tried again
-// after RetryInterval.
+// RefreshInterval is how long a resolved secretRef is used before the file is read
+// again, so that a changed file takes effect within it (R-REPO-033 names 60 s as the
+// bound; Q-REPO-89). A reference that failed is tried again after RetryInterval.
 const (
 	RefreshInterval = 10 * time.Second
 	RetryInterval   = time.Second
@@ -35,39 +35,26 @@ var errNotConfigured = errors.New("config_as_code.secrets_dir is not set")
 // resolver reads what a reference points at.
 type resolver struct {
 	dir      string
-	lookup   func(string) (string, bool)
 	readFile func(string) ([]byte, error)
 }
 
 // resolve reads a reference. The rules of R-OPS-029 are checked again here, so a
-// row that was written around the API cannot route a quader file or variable to an
-// upstream.
+// row that was written around the API cannot route a quader file to an upstream.
 func (r resolver) resolve(ref repository.SecretRef) (observability.Secret, error) {
 	if why := ref.Valid(); why != "" {
 		return "", errors.New("the reference is invalid: " + why)
 	}
-	var val string
-	switch {
-	case ref.Env != "":
-		v, ok := r.lookup(ref.Env)
-		if !ok {
-			return "", fmt.Errorf("the variable %s is not set", ref.Env)
-		}
-		val = v
-	default:
-		if r.dir == "" {
-			return "", errNotConfigured
-		}
-		b, err := r.readFile(filepath.Join(r.dir, ref.File))
-		if err != nil {
-			return "", fmt.Errorf("the file %s cannot be read: %w", ref.File, err)
-		}
-		if len(b) >= maxSecretBytes {
-			return "", fmt.Errorf("the file %s is larger than 8 KiB", ref.File)
-		}
-		val = string(b)
+	if r.dir == "" {
+		return "", errNotConfigured
 	}
-	val = strings.TrimRight(val, "\r\n")
+	b, err := r.readFile(filepath.Join(r.dir, filepath.FromSlash(ref.File)))
+	if err != nil {
+		return "", fmt.Errorf("the file %s cannot be read: %w", ref.File, err)
+	}
+	if len(b) >= maxSecretBytes {
+		return "", fmt.Errorf("the file %s is larger than 8 KiB", ref.File)
+	}
+	val := strings.TrimRight(string(b), "\r\n")
 	switch {
 	case val == "":
 		return "", errors.New("the value is empty")
@@ -83,6 +70,8 @@ func (r resolver) resolve(ref repository.SecretRef) (observability.Secret, error
 type secretValue struct {
 	read func() (observability.Secret, error) // nil for a fixed value
 	now  func() time.Time
+	// ref is the reference the value is read from, nil for any other secret: its folder binds the value to a domain (Q-REPO-493).
+	ref *repository.SecretRef
 
 	mu  sync.Mutex
 	val observability.Secret
@@ -93,7 +82,28 @@ type secretValue struct {
 func newFixedSecret(v observability.Secret) *secretValue { return &secretValue{val: v} }
 
 func newRefSecret(ref repository.SecretRef, res resolver, now func() time.Time) *secretValue {
-	return newReadSecret(func() (observability.Secret, error) { return res.resolve(ref) }, now)
+	s := newReadSecret(func() (observability.Secret, error) { return res.resolve(ref) }, now)
+	s.ref = &ref
+	return s
+}
+
+// binding is the CredentialPolicy.Bound of a credential: nil unless its password is read from a reference, whose folder binds it
+// to a domain (Q-REPO-493). A host outside the domain is a 502 upstream_secret_unavailable that names the host; the domain and the
+// reference are for the log.
+func (c *credential) binding(repo string) func(u *url.URL) error {
+	if c == nil || c.mode == repository.AuthNone || c.secret == nil || c.secret.ref == nil {
+		return nil
+	}
+	ref := *c.secret.ref
+	return func(u *url.URL) error {
+		if ref.BindsHost(u.Hostname()) {
+			return nil
+		}
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamSecretUnavailable,
+			"The upstream credential of the repository "+repo+" is bound to a domain the host "+u.Hostname()+
+				" is not in, so Quader did not send the request there.",
+			errs.WithCause(fmt.Errorf("the reference %s goes only to %s and the hosts below it", ref.File, ref.Domain())))
+	}
 }
 
 // newFileSecret is a file of an account the configuration declares (R-REPO-077): an absolute path of the configuration, outside

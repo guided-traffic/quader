@@ -6,9 +6,10 @@
 // the proxy mode and a hop policy that sends the credentials only to the upstream
 // origin and the extraHosts entries that take them. The credentials are resolved
 // here, on the replica that uses them: a sealed value is unsealed with the key
-// ring under the row key (repository id, field), a secretRef is read from a file
-// directly under config_as_code.secrets_dir or from a QUADER_CAC_ variable, and a
-// value that cannot be resolved fails the request with 502
+// ring under the row key (repository id, field), a secretRef is read from the file
+// <domain>/<name> under config_as_code.secrets_dir and goes only to that domain and
+// the hosts below it, at every hop (Q-REPO-493), and a value that cannot be
+// resolved, or a hop outside the domain, fails the request with 502
 // upstream_secret_unavailable while other repositories go on.
 //
 // [Clients] keeps the built clients per (repository id, config_version) in a

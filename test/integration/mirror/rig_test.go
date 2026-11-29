@@ -39,8 +39,9 @@ const (
 	publicRegistry = "https://registry.npmjs.org/"
 	publicHost     = "registry.npmjs.org"
 	replicationSvc = "replicate.npmjs.com"
-	// upstreamSecretEnv holds the bearer credential of a remote that has one (rigOptions.token).
-	upstreamSecretEnv = "QUADER_CAC_MIRROR_IT_UPSTREAM_TOKEN"
+	// upstreamSecretFile is the file of the bearer credential of a remote that has one (rigOptions.token), in the folder of the
+	// upstream's host (Q-REPO-493).
+	upstreamSecretFile = "mirror-upstream-token"
 )
 
 // hit is one request the stub's listener received.
@@ -232,6 +233,10 @@ type rigOptions struct {
 	// member is the format's member of the repository document (the ansible settings of a hub); a string value holding @LOCALHOST@ is
 	// completed with "https://localhost:<port>" of the stub, a second name for it that the certificate carries.
 	member map[string]any
+	// upstreamHost, when set, is the host name the remote's url names the stub by (the replicas connect it to the stub's listener),
+	// and secretDomain the folder of the token's reference; empty takes the upstream's host. A hub whose realm is another name of the
+	// stub needs a folder that holds both (Q-REPO-493).
+	upstreamHost, secretDomain string
 }
 
 // rig is one installation: the stack, the stub with its recorder, the remote repository npm-mirror and its people.
@@ -265,7 +270,11 @@ func newRig(t *testing.T, o rigOptions) *rig {
 		}
 		r.stub, handler = stub, stub
 	}
-	ss, err := npmstub.NewSelfSigned("localhost", "127.0.0.1", publicHost, replicationSvc)
+	names := []string{"localhost", "127.0.0.1", publicHost, replicationSvc}
+	if o.upstreamHost != "" {
+		names = append(names, o.upstreamHost)
+	}
+	ss, err := npmstub.NewSelfSigned(names...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,18 +289,38 @@ func newRig(t *testing.T, o rigOptions) *rig {
 		addr := srv.Listener.Addr().String()
 		r.dial = map[string]string{publicHost + ":443": addr, replicationSvc + ":443": addr}
 	}
+	if o.upstreamHost != "" {
+		addr := srv.Listener.Addr().String()
+		port := addr[strings.LastIndex(addr, ":")+1:]
+		r.upstream = "https://" + o.upstreamHost + ":" + port + "/" + o.indexPath
+		r.dial = map[string]string{o.upstreamHost + ":" + port: addr}
+	}
 	if o.clock != nil {
 		r.override = &app.MirrorOverride{Clock: o.clock}
 	}
 
 	ca := testenv.WriteFile(t, t.TempDir(), "stub-ca.pem", string(ss.CAPEM))
+	var secretRef string
+	stackEnv := o.env
+	if o.token != "" {
+		u, err := url.Parse(r.upstream)
+		if err != nil {
+			t.Fatal(err)
+		}
+		domain := u.Hostname()
+		if o.secretDomain != "" {
+			domain = o.secretDomain
+		}
+		secretRef = domain + "/" + upstreamSecretFile
+		stackEnv = append([]string{testenv.SecretsDir(t, map[string]string{secretRef: o.token})}, stackEnv...)
+	}
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "mirrorit", Valkey: o.valkey, Env: append(append([]string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
-	}, fastJobs...), o.env...)})
+	}, fastJobs...), stackEnv...)})
 
 	mode := o.mode
 	if mode == "" {
@@ -302,9 +331,8 @@ func newRig(t *testing.T, o rigOptions) *rig {
 		remote[k] = v
 	}
 	if o.token != "" {
-		t.Setenv(upstreamSecretEnv, o.token)
 		remote["authMode"] = "bearer"
-		remote["password"] = map[string]any{"secretRef": map[string]any{"env": upstreamSecretEnv}}
+		remote["password"] = map[string]any{"secretRef": map[string]any{"file": secretRef}}
 	}
 	doc := remoteDocAt(r.upstream, mode, o.include, o.mirror, remote)
 	if o.member != nil {
@@ -329,7 +357,7 @@ func newRig(t *testing.T, o rigOptions) *rig {
 	st.Repository(repoKey, "remote", format, doc)
 	if o.token != "" {
 		st.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) SELECT id, '/remote/password', $2::text::jsonb FROM repositories WHERE key = $1`,
-			repoKey, `{"env":"`+upstreamSecretEnv+`"}`)
+			repoKey, `{"file":"`+secretRef+`"}`)
 	}
 	// The first pass starts when the test says so: until then the state row holds the next pass an hour away, so that the
 	// dispatch that the scheduler runs at the start of a replica starts nothing (pass makes it due).

@@ -245,8 +245,8 @@ references and outbound path an administrator configured for such a repository, 
 
 - **Live, by design of the move and of the roles.** While `url` and the credential hosts stay, an Owner or a Maintainer causes fetches
   with the stored credential, the stored reference and the stored outbound path, and reads the status of the answer; an Owner reads the
-  full document, which names a reference by name (`{"secretRef": {"file": "partner-token"}}`), so it learns the file names under
-  `secrets_dir` and the `QUADER_CAC_` variable names its repositories use, not their content. What makes it real: an administrator who
+  full document, which names a reference by name (`{"secretRef": {"file": "partner.example/token"}}`), so it learns the file names
+  under `secrets_dir` its repositories use, not their content. What makes it real: an administrator who
   puts a repository into a project whose members are not meant to use its upstream credential; keep it in another project, or move the
   credential to a repository outside the project.
 

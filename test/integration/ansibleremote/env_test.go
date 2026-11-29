@@ -52,8 +52,9 @@ const (
 	// The hub repositories: authMode bearer with the offline token as the secret and ansible.authUrl at the stub's realm. The realm
 	// host is an extraHosts entry with sendCredentials in rHub1 to rHub3 and without in rHubNoHost.
 	rHub1, rHub2, rHub3, rHubNoHost = "ans-hub1", "ans-hub2", "ans-hub3", "ans-hubnohost"
-	// hubSecretEnv holds the offline token of the hub repositories.
-	hubSecretEnv = "QUADER_CAC_ANSIBLEREMOTE_IT_OFFLINE_TOKEN"
+	// hubSecretRef names the offline token of the hub repositories: a file of the folder localhost, which holds the stub's API and
+	// realm hosts (Q-REPO-493).
+	hubSecretRef = "localhost/offline-token"
 	// offlineToken is that token; the stub's realm takes it once SetRealm lists it.
 	offlineToken = "offline-token-1"
 )
@@ -102,6 +103,7 @@ func newEnv(t *testing.T, o options) *aenv {
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
+		testenv.SecretsDir(t, map[string]string{hubSecretRef: offlineToken}),
 	}, o.env...)})
 
 	roleHosts := []string{ansiblestub.DefaultGitHubHost, ansiblestub.DefaultCodeloadHost}
@@ -111,7 +113,6 @@ func newEnv(t *testing.T, o options) *aenv {
 	e.repo(rRequire, "require", roleHosts...)
 	e.repo(rNoRoles, "verify-if-available")
 	e.repoAt(rNotGalaxy, e.run.URL+"/api/v3/collections/acme/tools/", "verify-if-available", 300)
-	t.Setenv(hubSecretEnv, offlineToken)
 	for _, k := range []string{rHub1, rHub2, rHub3} {
 		e.hub(k, true)
 	}
@@ -178,7 +179,7 @@ func (e *aenv) hub(key string, credentialHost bool) {
 	realm := ansiblestub.DefaultRealmHost
 	remote := map[string]any{
 		"url": e.run.APIRoot(), "extraHosts": []any{map[string]any{"pattern": realm, "sendCredentials": credentialHost}}, "authMode": "bearer", "username": "",
-		"password":          map[string]any{"secretRef": map[string]any{"env": hubSecretEnv}},
+		"password":          map[string]any{"secretRef": map[string]any{"file": hubSecretRef}},
 		"clientCertificate": nil, "headers": []any{}, "forwardAuthOnRedirect": false, "outboundProxy": map[string]any{"mode": "direct"},
 		"connectTimeoutMs": 5000, "readTimeoutMs": 15000, "sourceNetwork": nil, "cacheFillAction": "read",
 		"cache": map[string]any{
@@ -195,7 +196,7 @@ func (e *aenv) hub(key string, credentialHost bool) {
 	}
 	e.st.Repository(key, "remote", "ansible", string(doc))
 	e.st.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) SELECT id, '/remote/password', $2::text::jsonb FROM repositories WHERE key = $1`,
-		key, `{"env":"`+hubSecretEnv+`"}`)
+		key, `{"file":"`+hubSecretRef+`"}`)
 }
 
 // fresh returns a scratch repository of the installation that nothing has been fetched through.

@@ -58,6 +58,7 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy/proxytest"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/secrets"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -403,14 +404,20 @@ type replicaOpts struct {
 	ups []*proxytest.Upstream
 	// hooks are the storage hooks of the item store; nil runs none.
 	hooks items.Hooks
-	// secrets and env give the clients the credential of a repository: the stored references
-	// and the environment they name.
+	// secrets gives the clients the credential of a repository; a bearerSource brings the ring it seals under.
 	secrets upstream.SecretSource
-	env     func(string) (string, bool)
 	// accounts are the accounts the replica's configuration declares for the project upstream (R-REPO-077).
 	accounts repository.ConfiguredAccounts
 	// downloads sees the replica's downloads from the upstream (R-OPS-049); nil sees none.
 	downloads proxy.DownloadTracker
+}
+
+// ringOf is the key ring a secret source seals under: a bearerSource's, nil for any other.
+func ringOf(s upstream.SecretSource) *secrets.KeyRing {
+	if b, ok := s.(bearerSource); ok {
+		return b.ring
+	}
+	return nil
 }
 
 // replica is one in-process web replica.
@@ -510,7 +517,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}
 	clients, err := upstream.New(upstream.Options{
 		Factory: factory, Caches: r.caches, Proxy: pcfg, SafetyTTL: time.Minute, Log: quiet,
-		Store: o.secrets, LookupEnv: o.env, Accounts: o.accounts,
+		Store: o.secrets, Ring: ringOf(o.secrets), Accounts: o.accounts,
 	})
 	if err != nil {
 		t.Fatal(err)
