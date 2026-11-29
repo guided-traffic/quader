@@ -293,7 +293,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   [limit-mode.ts](../../web/src/app/features/limits/limit-mode.ts) for a Bastion; the page `/admin/bastions/{name}/limits`
   ([bastion-limits-page.ts](../../web/src/app/features/bastions/bastion-limits-page.ts)) with `orderBastionRules` of `limit-rules.ts`; the
   overview's **Place** and **By place** of a caller's page and of the profile's own usage ([usage-places.ts](../../web/src/app/features/usage/usage-places.ts)). Decisions
-  Q-UI-1485 to Q-UI-1489 and Q-UI-1593; gap H-2364 (api-and-ui.md); the mode's dialog previews the Bastion's place (`modePreview('bastion:<name>')`). With E9b's report the state line takes the cache's fill,
+  Q-UI-1485 to Q-UI-1489 and Q-UI-1593; the mode's dialog previews the Bastion's place (`modePreview('bastion:<name>')`). With E9b's report the state line takes the cache's fill,
   capacity and protected bytes from one replica (the bucket backend reports the whole Bastion's cache in each; *since E19* it adds up the
   replicas whose `cache.shared` is false and takes the shared one once) and names the block reasons
   of its closed list (`refusals`, `failed_auth`, `refused_requests`) in words, on the card and on **Blocks** (`blockReasonText`). A
@@ -438,8 +438,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
 
 - **Builds** the two gaps of E18 and E12 that needed a member of the interface, in one raise from 8 to 9
   ([the wire](../spec/bastion.md#the-interface-version-9-a-head-is-no-download-and-a-replica-says-whose-cache-it-reports)): the request header `Quader-Bastion-For-Head` of every `GET` a Bastion sends for a `HEAD`, which the
-  main installation answers as the `GET` but records and charges as the `HEAD` on a document's route (H-2375 closed), and the status's
-  `cache.shared`, with which the card adds up the caches of their own and takes the shared bucket once (H-2364 closed).
+  main installation answers as the `GET` but records and charges as the `HEAD` on a document's route, and the status's
+  `cache.shared`, with which the card adds up the caches of their own and takes the shared bucket once.
 - **Files**: `iface` (`headers.go`, `usage.go`, `version.go`, the surface file), `mainclient` (`Forward.ForHead`), `engine/forward.go`,
   `server/status.go` and `server.go`; at the main installation `bastionmain` (`Recognition.ForHead`, `ForHead`, `StatesForHead`,
   `Absence.NoteRoute`), `api/bastionmark/mark.go`, `items` (`Options.NoDownload`), `limits` (`Charge.NoDownload`), `api/v1/ratelimit.go`,

@@ -6394,8 +6394,7 @@ Acceptance criteria:
 
 Package W34-E19 (2026-11-26) raises `iface.InterfaceVersion` from 8 to 9 for two gaps of the day's packages
 ([Q-BAS-479](#q-bas-479--a-get-a-bastion-sends-for-a-head-says-so-in-a-header-of-the-request), [Q-BAS-480](#q-bas-480--a-replicas-status-says-whether-its-cache-is-the-bastions-and-the-card-adds-up-only-caches-of-their-own)): the `GET` a Bastion sends to answer a `HEAD` was counted at the main
-installation as a download (H-2375), and the card could not tell a replica's own cache from the Bastion's shared one (H-2364 of
-[api-and-ui.md](api-and-ui.md)). Before the first stable release a raise costs nothing but the lockstep upgrade every raise needs.
+installation as a download, and the card could not tell a replica's own cache from the Bastion's shared one. Before the first stable release a raise costs nothing but the lockstep upgrade every raise needs.
 
 **The request header `Quader-Bastion-For-Head: true`** (`iface.HeaderForHead`, `iface.ForHeadValue`, `iface.ForHead`) on a forwarded
 `GET`: the Bastion sends it on the `GET` that fills a `HEAD` miss of a document and on the conditional `GET` that revalidates a kept
@@ -7642,7 +7641,7 @@ The priority is the one of R-BAS-116 to R-BAS-126, whose pages these complete.
   handshake; it is the installation's, no member of the registration, and changes without the registration's revision: a replica applies a
   configuration that differs in any member (`settings.Holder.Apply`). A change (`system.time_format_changed`) is an entry of the feed of the
   kind `settings`, so every Bastion handshakes again within the feed's seconds. The data path's `state` answers it (R-BAS-118), and the
-  application writes every time in it (api-and-ui.md R-UI-250, closing [H-2390](api-and-ui.md#h-2390--the-bastions-pages-write-the-factory-form-of-a-time-not-the-installations-default)).
+  application writes every time in it (api-and-ui.md R-UI-250).
 - **What a main installation and a Bastion of different versions do** (R-BAS-009's rule): they do not talk; the handshake answers
   `400 bastion_interface_mismatch` with `"interfaceVersion": 10`.
 - **Nothing of the main installation** (R-BAS-120): the new document is the builder's, through the strip and the link rewrite; a
@@ -15070,7 +15069,7 @@ is answered `404` with `noindex`, and a person who opens the page by its address
 Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 4) — selected from the options below; the owner reviews
 it at the walkthrough.
 
-Context: R-BAS-128, R-BAS-093, api-and-ui.md R-UI-251 and H-2390. The Bastion's application wrote the factory form, since the interface
+Context: R-BAS-128, R-BAS-093 and api-and-ui.md R-UI-251. The Bastion's application wrote the factory form, since the interface
 carried no display setting. The configuration is "what the main installation decides for a Bastion", delivered whole with the registration's
 revision, and a replica applies one that differs from the one it applies (`settings.Holder.Apply` compares the whole member).
 
@@ -15947,7 +15946,7 @@ is the caller's request passed on, with its credential and the interface's heade
 Status: **Decided by the development agent on 2026-11-26** (the brief of package W34-E19), the form chosen by its builder from the options
 below; the owner reviews it at the walkthrough.
 
-Context: H-2364 of [api-and-ui.md](api-and-ui.md). The card's state line took the cache's bytes, capacity and protected bytes from the
+Context: [api-and-ui.md](api-and-ui.md) R-UI-240, Q-UI-1489. The card's state line took the cache's bytes, capacity and protected bytes from the
 largest replica, right for the bucket backend, where every replica reports the whole Bastion's cache, and too low for the volume backend,
 where each replica has its own. The status said neither.
 

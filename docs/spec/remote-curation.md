@@ -2123,7 +2123,7 @@ Made in the same change as this page, each named in a decision block below or on
 - [operations-and-observability.md](operations-and-observability.md) R-OPS-049 (2026-11-24, T-26): a row's run hands its id, origin,
   version and starter to the engine, so that the overview of downloads from upstreams names the row and its starter.
 - R-CUR-028 (2026-11-26, W-30 G2): the catalogue tables of R-NPM-049, R-NUGET-035, R-ANS-047 and R-DEB-036 gain the row
-  Documentation and R-OCI-038 a paragraph; [api-and-ui.md](api-and-ui.md) closes H-2080 and records Q-UI-1340; ADR-291 in
+  Documentation and R-OCI-038 a paragraph; [api-and-ui.md](api-and-ui.md) records Q-UI-1340; ADR-291 in
   [decisions.md](../decisions.md); [architecture.md](architecture.md) R-ARCH-008 names `discover.Documented` and `formats.UnreachedHost`.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become

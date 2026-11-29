@@ -11283,7 +11283,7 @@ a slip for 2026: his example is that minute.)
 - **The Bastion's pages** write the installation's default ([Q-UI-1467](#q-ui-1467--the-bastions-pages-write-the-installations-default-form-of-a-time),
   revising Q-UI-1565): the configuration the main installation sends carries it ([bastion.md](bastion.md) R-BAS-128), the data path's
   `state` answers it, and `BastionStateStore` sets the form in force at every read of the state, so a change reaches an open page at its
-  next read (60 s while seen); a visitor has no own choice. Closes [H-2390](#h-2390--the-bastions-pages-write-the-factory-form-of-a-time-not-the-installations-default).
+  next read (60 s while seen); a visitor has no own choice.
 
 *Built on 2026-11-26 (UI-1126):* the formatter and the pipe, the call sites of both applications (the pipes of 42 components and 13
 functions), the field in **Preferences**, `TimeFormatStore` ([time-format-store.ts](../../web/src/app/core/time-format-store.ts)) that
@@ -31806,7 +31806,7 @@ no page of it.
 Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 4) — selected from the options below; the owner
 reviews it at the walkthrough.
 
-Context: R-UI-250, Q-UI-1565, H-2390; [bastion.md](bastion.md) R-BAS-128 carries the installation's default in the configuration. The
+Context: R-UI-250, Q-UI-1565; [bastion.md](bastion.md) R-BAS-128 carries the installation's default in the configuration. The
 Bastion's application has no session, so no reader's own choice.
 
 | Option | What it means | For | Against |
@@ -32167,14 +32167,14 @@ rate and the callers limited are each replica's own.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Of the reports of the last five minutes, the cache's fill, capacity and protected bytes of one replica, the largest; the hits and misses (for the ratio), the read rate and the callers limited added up; an address blocked at several replicas once, or the largest reported count where that is larger (chosen) | One line for the Bastion | Right for the bucket backend, whose cache every replica reports whole | With a cache per replica (the volume backend) the line shows the largest replica's cache, not the Bastion's (H-2364) |
+| (a) Of the reports of the last five minutes, the cache's fill, capacity and protected bytes of one replica, the largest; the hits and misses (for the ratio), the read rate and the callers limited added up; an address blocked at several replicas once, or the largest reported count where that is larger (chosen) | One line for the Bastion | Right for the bucket backend, whose cache every replica reports whole | With a cache per replica (the volume backend) the line shows the largest replica's cache, not the Bastion's |
 | (b) A line per replica | | Exact per replica | A card of many lines for a plain administrator |
 | (c) The newest report alone | | Simple | Half the Bastion's traffic unseen |
 
 **Choice:** (a). **Applied in the spec:** R-UI-240. *Revised on 2026-11-26 by W34-E19 ([Q-BAS-480](bastion.md#q-bas-480--a-replicas-status-says-whether-its-cache-is-the-bastions-and-the-card-adds-up-only-caches-of-their-own), interface
 version 9):* each report says whether its cache is the Bastion's shared bucket (`cache.shared`); the line adds the fill, capacity and
 protected bytes of the replicas whose cache is their own (the volume backend) and takes the largest shared value once (the bucket
-backend), so option (a)'s "Against" is gone (H-2364, closed).
+backend), so option (a)'s "Against" is gone.
 
 ### Q-UI-1510 · One word per state: Checked, Malware, Not checkable, Unchecked, Released
 
@@ -32736,11 +32736,11 @@ part stops and the Bastion uses the factory default.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The factory default, `26.11.2026 21:39:22 (Thu.)`, until the interface carries the installation's default (chosen) | | No change of the interface between Bastion and main installation (W-35's configuration holds no display setting) | An installation with another default shows two forms, H-2390 |
+| (a) The factory default, `26.11.2026 21:39:22 (Thu.)`, until the interface carries the installation's default (chosen) | | No change of the interface between Bastion and main installation (W-35's configuration holds no display setting) | An installation with another default shows two forms |
 | (b) A member of the Bastion's configuration that the main installation sends | | The same form at both | A change of the interface, its version and `interface.txt`, outside this package |
 | (c) The Bastion reads `GET /api/v1/system/time-format` of the main installation | | — | The Bastion's application talks to its Bastion only (R-UI-228) |
 
-**Choice:** (a). **Applied in the spec:** R-UI-250, H-2390. *Revised on 2026-11-27 by [Q-UI-1467](#q-ui-1467--the-bastions-pages-write-the-installations-default-form-of-a-time):*
+**Choice:** (a). **Applied in the spec:** R-UI-250. *Revised on 2026-11-27 by [Q-UI-1467](#q-ui-1467--the-bastions-pages-write-the-installations-default-form-of-a-time):*
 the interface carries the installation's default since version 10 (option (b)).
 
 ### Q-UI-1566 · A page's load fills its screen's host down to the legal line
@@ -34618,15 +34618,6 @@ Stage: the list of **Admin area › CI** ([issuer-list.ts](../../web/src/app/fea
 key fetch failed. Live: the row says the failure in words (Q-UI-1227); its status and host are on the issuer's **Keys** tab, one click
 away. A compact place, as R-UI-216's toast is; the row has no **Details** of its own.
 
-### H-2080 · A remote package's README is shown only once a version is stored
-
-Closed on 2026-11-26 by [R-CUR-028](remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored):
-a package of the tab **Upstream** that no client fetched yet shows its upstream's README read through and not stored (npm's package
-document's `readme`, NuGet's README of `ReadmeUriTemplate`, the Galaxy's docs-blob and a role's content), with the facts of its newest
-version. Its version page still comes with the first stored version; what remains of the gap is
-[H-2200](remote-curation.md#h-2200--a-debian-package-of-the-upstream-shows-no-long-description-homepage-or-relations) to
-[H-2203](remote-curation.md#h-2203--a-collections-readme-reads-its-whole-docs-blob) of remote-curation.md.
-
 ### H-2081 · Documentation that belongs to OCI, Debian and generic files is not shown as documentation
 
 R-UI-218 turns on a format whose documentation is regularly present; OCI, Debian and generic files keep their table. Documentation some
@@ -34645,32 +34636,6 @@ Stage: R-API-085, the tab Upstream of an OCI remote. A chart's deprecation is in
 GitHub or GitLab does not carry: a tag the remote has not cached is listed there without the mark, though `helm install` of it will warn.
 A cached tag is marked in every other list. Live for every deprecated chart a remote has not pulled yet; what makes it real is a reader who
 chooses a chart version from the tab Upstream alone.
-
-### H-2364 · A Bastion's state line shows the largest replica's cache, not the sum of caches per replica
-
-Closed on 2026-11-26 by W34-E19 ([Q-BAS-480](bastion.md#q-bas-480--a-replicas-status-says-whether-its-cache-is-the-bastions-and-the-card-adds-up-only-caches-of-their-own), interface version 9): a replica's status says whether its cache is the
-Bastion's (`cache.shared`), and the line adds up the caches of their own and takes the shared one once
-(`cacheFigure` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts); Vitest, the card's two cases in
-[bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts)). What it was:
-
-Stage: R-UI-240, Q-UI-1489, the card's state line. The line takes the cache's fill, capacity and protected bytes from one report, the
-largest, which is right for the bucket backend, where every replica reports the whole Bastion's cache; with the volume backend each replica
-has a cache of its own, and the line shows the largest of them, not what the Bastion holds in all. With Valkey the callers limited are each
-replica's count and are added. Live once E9b's sender reports, for a Bastion with the volume backend and more than one replica; what makes it
-real is an administrator who sizes the caches from the line. The report says no backend, so the screen cannot tell the two apart.
-
-### H-2390 · The Bastion's pages write the factory form of a time, not the installation's default
-
-Closed on 2026-11-27 by W35-P9e ([Q-UI-1467](#q-ui-1467--the-bastions-pages-write-the-installations-default-form-of-a-time),
-[bastion.md](bastion.md) R-BAS-128, interface version 10): the configuration the main installation sends carries the installation's
-default (`display.timeFormat`), the Bastion's state answers it and its application writes every time in it (Vitest of
-[visitor.spec.ts](../../web/src/bastion/visitor.spec.ts); the integration step `namesGradesAndTheFormOfATime` of the area `bastion`).
-What it was:
-
-Stage: R-UI-250, R-UI-251, Q-UI-1565. The Bastion's application writes every time as `26.11.2026 21:39:22 (Thu.)`, whatever an
-administrator set under **Settings › General**: the interface between the Bastion and the main installation carries no display setting.
-Live for every installation whose default is another form; what makes it real is a reader who compares a time of the Bastion's page with
-the main installation's. It ends with a member of the Bastion's configuration (W-35) that the Bastion's application reads.
 
 ### H-2391 · A screen's first load is measured only where a walk holds it
 
