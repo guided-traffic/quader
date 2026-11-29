@@ -37,6 +37,8 @@ describe('Table groups', () => {
   it("R-UI-277 a group whose columns do not fit its narrowest table's room at their least widths has no shared widths", () => {
     expect(groupWidths([table(1000, [300, 400], [300, 400]), table(500, [200, 300], [200, 300])])).toBeNull();
     expect(groupWidths([])).toBeNull();
+    // Least widths that fit only by their fractions are kept exact: rounded up they needed 873 px of 872, and the table stacked.
+    expect(groupWidths([table(872, [300.4, 300.4], [571.8, 571.8])])).toEqual([300.4, 571.8]);
   });
 
   it('R-UI-277 a table stacks by its own columns and shares nothing; tables that cannot share in the narrowest room lay out their own', () => {

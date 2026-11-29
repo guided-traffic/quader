@@ -48,11 +48,15 @@ export function groupWidths(given: readonly TableExtents[], prefer = -1): number
   const count = tables[0]!.columns.length;
   // Whole px up: a width rounded down below a column's least (157 for 157.89) let the browser take the fraction from the preferring
   // column, by another amount in each table, and the lines stood a pixel apart.
-  const largest = (i: number, of: keyof ColumnExtent): number => Math.ceil(Math.max(...tables.map((t) => t.columns[i]?.[of] ?? 0)));
-  const min = Array.from({ length: count }, (_, i) => largest(i, 'min'));
-  const max = Array.from({ length: count }, (_, i) => Math.max(min[i]!, largest(i, 'max')));
+  const largest = (i: number, of: keyof ColumnExtent): number => Math.max(...tables.map((t) => t.columns[i]?.[of] ?? 0));
+  const exact = Array.from({ length: count }, (_, i) => largest(i, 'min'));
+  const min = exact.map((m) => Math.ceil(m));
+  const max = Array.from({ length: count }, (_, i) => Math.max(min[i]!, Math.ceil(largest(i, 'max'))));
   const room = Math.floor(Math.min(...tables.map((t) => t.room)));
-  if (sum(min) > room + 0.5) return null;
+  if (sum(exact) > room + 0.5) return null;
+  // The least widths fit only by their fractions (872.4 px in 872): each column keeps its exact least and the rest is shared unrounded,
+  // the same fractions in every table; rounded up they no longer fit, and the table stacked though its columns fit.
+  if (sum(min) > room) return share(exact, exact, room);
   let widths: number[];
   if (prefer >= 0 && prefer < count) {
     const left = room - (sum(max) - max[prefer]!);
