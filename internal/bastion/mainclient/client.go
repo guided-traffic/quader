@@ -97,8 +97,8 @@ func (c *HTTPClient) factoryClient() (*http.Client, error) {
 	if c.o.Tracer != nil {
 		opts = append(opts, outbound.WithTracer(c.o.Tracer))
 	}
-	if c.o.Obs != nil {
-		opts = append(opts, outbound.WithMetrics(c.o.Obs))
+	if c.o.Outbound != nil {
+		opts = append(opts, outbound.WithMetrics(c.o.Outbound))
 	}
 	if c.o.Log != nil {
 		opts = append(opts, outbound.WithLogger(c.o.Log))

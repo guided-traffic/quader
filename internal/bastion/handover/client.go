@@ -46,6 +46,9 @@ type Options struct {
 	RefusedHosts []string
 	// TrustCheckEvery is how often the CA file is looked at again at most; zero means the outbound factory's default.
 	TrustCheckEvery time.Duration
+	// Metrics are the outbound families the Bastion's clients share: the link client counts under Purpose (R-BAS-075). Nil
+	// counts nothing.
+	Metrics *outbound.Metrics
 	// WrapTransport wraps the transport; tests use it. Production leaves it nil.
 	WrapTransport func(http.RoundTripper) http.RoundTripper
 	// OnKeyDestroyed is called once for every data key the client destroyed; a test counts with it (R-BAS-076).
@@ -68,10 +71,9 @@ func New(o Options) (*Client, error) {
 		cfg.TLS.CAFiles = []string{o.CAFile}
 	}
 	// No tracer and no upstream log: the store receives no trace context of Quader's, and a log record would carry the
-	// link's path. No outbound metrics either: they are registered once per process, by the client of the main
-	// installation, and the Bastion's own metrics count what a handover did (R-BAS-075). The address policy is empty: the
+	// link's path. The outbound families count the store's answers by code under Purpose. The address policy is empty: the
 	// host comes from the main installation, as the main installation's own does from the operator (H-446).
-	opts := []outbound.Option{outbound.WithVersion(o.Release)}
+	opts := []outbound.Option{outbound.WithVersion(o.Release), outbound.WithMetrics(o.Metrics)}
 	if o.TrustCheckEvery > 0 {
 		opts = append(opts, outbound.WithTrustCheckEvery(o.TrustCheckEvery))
 	}

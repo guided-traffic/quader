@@ -450,7 +450,7 @@ func TestOutboundClient(t *testing.T) {
 	t.Run("R-ARCH-022 requests leave through the outbound factory and count as purpose objectstore", func(t *testing.T) {
 		e := newEnv(t, nil)
 		m := observability.NewMetrics("web")
-		c, err := s3.NewFromFactory(context.Background(), e.cfg, outbound.New(config.Outbound{TLS: config.OutboundTLS{UseSystemRoots: true}}, outbound.WithMetrics(m)))
+		c, err := s3.NewFromFactory(context.Background(), e.cfg, outbound.New(config.Outbound{TLS: config.OutboundTLS{UseSystemRoots: true}}, outbound.WithMetrics(outbound.NewMetrics(m))))
 		if err != nil {
 			t.Fatal(err)
 		}

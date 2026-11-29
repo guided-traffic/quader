@@ -55,8 +55,33 @@ func WithUpstreamLog(l *slog.Logger) Option {
 	return func(f *Factory) { f.upstreamLog = l.With("log", observability.StreamUpstream) }
 }
 
-// WithMetrics registers the outbound families on m.
-func WithMetrics(m *observability.Metrics) Option { return func(f *Factory) { f.metrics = m } }
+// Metrics are the outbound families: quader_outbound_requests_total, quader_outbound_request_duration_seconds and
+// quader_outbound_egress_denied_total, each by purpose. A registry holds them once, so every factory of a process shares one
+// value built by NewMetrics.
+type Metrics struct {
+	requests *prometheus.CounterVec
+	duration *prometheus.HistogramVec
+	denied   *prometheus.CounterVec
+}
+
+// NewMetrics registers the outbound families on m; call it once per registry.
+func NewMetrics(m *observability.Metrics) *Metrics {
+	return &Metrics{
+		requests: m.NewCounterVec("quader_outbound_requests_total", "Requests sent to other systems by purpose.", "kind", "code"),
+		duration: m.NewHistogramVec("quader_outbound_request_duration_seconds",
+			"Time of an outbound request including the body, by purpose.", observability.HTTPBuckets(), "kind"),
+		denied: m.NewCounterVec("quader_outbound_egress_denied_total", "Connections refused by the egress address policy, by purpose.", "kind"),
+	}
+}
+
+// WithMetrics counts the factory's requests in m; nil counts nothing.
+func WithMetrics(m *Metrics) Option {
+	return func(f *Factory) {
+		if m != nil {
+			f.requests, f.duration, f.denied = m.requests, m.duration, m.denied
+		}
+	}
+}
 
 // WithVersion sets the version in the User-Agent; the default is the build version.
 func WithVersion(v string) Option { return func(f *Factory) { f.version = v } }
@@ -87,7 +112,6 @@ type Factory struct {
 	tracer      *observability.Tracer
 	upstreamLog *slog.Logger
 	log         *slog.Logger
-	metrics     *observability.Metrics
 	tlsMetrics  *tlsfiles.Metrics
 	version     string
 	scrub       *observability.Scrubber
@@ -130,12 +154,6 @@ func New(cfg config.Outbound, opts ...Option) *Factory {
 		errs = append(errs, fmt.Errorf("proxy.outbound.address_policy.allow_cidrs: %w", err))
 	}
 	f.setupErr = errors.Join(errs...)
-	if f.metrics != nil {
-		f.requests = f.metrics.NewCounterVec("quader_outbound_requests_total", "Requests sent to other systems by purpose.", "kind", "code")
-		f.duration = f.metrics.NewHistogramVec("quader_outbound_request_duration_seconds",
-			"Time of an outbound request including the body, by purpose.", observability.HTTPBuckets(), "kind")
-		f.denied = f.metrics.NewCounterVec("quader_outbound_egress_denied_total", "Connections refused by the egress address policy, by purpose.", "kind")
-	}
 	return f
 }
 

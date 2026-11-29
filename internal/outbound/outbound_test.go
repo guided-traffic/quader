@@ -324,7 +324,7 @@ func TestEgressPolicy(t *testing.T) {
 
 	t.Run("R-ARCH-022 a denied connection counts in quader_outbound_egress_denied_total", func(t *testing.T) {
 		m := observability.NewMetrics("web")
-		_ = getErr(t, New(defaultCfg(), WithMetrics(m)).Client(PurposeRemote), srv.URL)
+		_ = getErr(t, New(defaultCfg(), WithMetrics(NewMetrics(m))).Client(PurposeRemote), srv.URL)
 		body := scrape(t, m)
 		if !strings.Contains(body, `quader_outbound_egress_denied_total{kind="remote"} 1`) {
 			t.Errorf("metrics:\n%s", body)

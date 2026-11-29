@@ -21,7 +21,7 @@ func (a *App) wireKeys(context.Context) (keysArea, error) {
 		return keysArea{}, err
 	}
 	opts := []outbound.Option{
-		outbound.WithTracer(a.tele.tracer), outbound.WithMetrics(a.tele.metrics),
+		outbound.WithTracer(a.tele.tracer), outbound.WithMetrics(outbound.NewMetrics(a.tele.metrics)),
 		outbound.WithUpstreamLog(a.log), outbound.WithVersion(a.versionString()),
 		outbound.WithLogger(a.log), outbound.WithTLSMetrics(a.tele.tls),
 	}

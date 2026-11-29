@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/tlsfiles"
 )
 
@@ -317,11 +318,11 @@ type Options struct {
 	CAFile string
 	// Metrics counts quader_bastion_main_requests_total, the duration and quader_bastion_main_token_refused.
 	Metrics *metrics.Metrics
-	// Log, Tracer, Obs and TLSMetrics wire the shared outbound factory (upstream log, client spans with
-	// traceparent, outbound and trust-store metrics); all may be nil.
+	// Log, Tracer, Outbound and TLSMetrics wire the outbound factory (upstream log, client spans with traceparent, the
+	// outbound families the Bastion's clients share, trust-store metrics); all may be nil.
 	Log        *slog.Logger
 	Tracer     *observability.Tracer
-	Obs        *observability.Metrics
+	Outbound   *outbound.Metrics
 	TLSMetrics *tlsfiles.Metrics
 	// TrustCheckEvery is how often the CA file is looked at again at most; zero means the outbound factory's
 	// default (10 s). Tests shorten it.

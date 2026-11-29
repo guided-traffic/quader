@@ -4608,7 +4608,9 @@ Every failure of the direct read ends in the bytes through the main installation
   with `read` (read from the store and committed), `fallback` (failed before the first byte), `continued` (finished through the main
   installation), `refused` (the bytes failed verification); `quader_bastion_fill_bytes_total{source}` with `main` and `store`; the gauges
   `quader_bastion_handover_enabled` (the handshake's member) and `quader_bastion_handover_cooldown` (1 while the replica sends no offer).
-  The request log of the Bastion names the outcome in `bastion_handover`, never the link.
+  The store's answers count in `quader_outbound_requests_total{kind="bastion_handover",code}`: the link client and the client of the main
+  installation share the outbound families, registered once per replica, so a `403`, a `5xx` and a network error (`code="error"`) are told
+  apart. The request log of the Bastion names the outcome in `bastion_handover`, never the link.
 - **The alert** `QuaderBastionHandoverFailing` (warning, `for: 15m`): fallbacks, continuations or refusals within 15 minutes and no `read`,
   that is the Bastion's network does not reach the store or the store's answers fail (the builder adds the row to R-BAS-041's table and the
   name to the chart test's list).
@@ -17870,20 +17872,6 @@ it: a `401` to a request without a credential marked with the anonymous subject 
 keeps for `answers.period` and answers the challenge from (H-442's own closing); or a check for the anonymous caller instead of the
 forward, which keeps the same answer.
 
-### H-1445 · The store's answers to a Bastion's direct reads are counted only as outcomes
-
-Stage: the link client of R-BAS-074 and the metrics of R-BAS-075. Subject: an operator's view of why handovers fail, not a confidentiality or
-integrity property.
-
-Dormant until a main installation hands over (package 2 of [the build plan](../developer/bastion-handover.md)) and a registration's handover
-is on. The link client counts no request in the shared outbound metrics (`quader_outbound_requests_total` by purpose and code), because the
-outbound factory registers them once per process and the client of the main installation does so first; a second factory on the same registry
-would collide. So a store that refuses the links with `403`, one that answers `5xx`, a wrong length and a network that does not reach the store
-all show as `quader_bastion_handovers_total{outcome="fallback"}` and the cooldown's gauge; the cause is in the Bastion's log line "a handover is
-replaced by the forward without the offer" (level info, field `reason`, never the link). What makes it real: an operator who reads the metrics
-and not the logs when `QuaderBastionHandoverFailing` fires. What would close it: one outbound factory shared by the two clients of the Bastion,
-so that both count by their purpose.
-
 ### H-1480 · The Bastions screen shows what the main installation can sign, not what a Bastion can read
 
 Stage: the card's lines of R-BAS-071 (package 5 of [the build plan](../developer/bastion-handover.md)). Subject: an administrator's view of
@@ -17894,7 +17882,7 @@ Dormant until a registration's handover is on. The card names a connection only 
 address the main installation reaches but a Bastion's network does not, whose certificate a Bastion does not trust, or whose host name is
 the one a Bastion knows as the main installation's (Q-BAS-281: the main installation does not know a Bastion's `bastion.main.url`) shows
 nothing on the card, and every large file of it goes through the main installation after a fallback. What a Bastion met is on the Bastion:
-`quader_bastion_handovers_total{outcome}`, the alert `QuaderBastionHandoverFailing` and its log line (R-BAS-075, H-1445), which the main
+`quader_bastion_handovers_total{outcome}`, the store's codes under `quader_outbound_requests_total{kind="bastion_handover"}`, the alert `QuaderBastionHandoverFailing` and its log line (R-BAS-075), which the main
 installation does not receive. What makes it real: an administrator who switches the handover on, sees no line on the card and reads that as
 working. The manual says how to see that it works ([admin/bastion.md](../manual/bastion/bastion.md#direct-reads-from-the-object-store)), and
 the test link is run from the Bastion's network. What would close it: the Bastion's report (R-BAS-059) carrying its outcomes per

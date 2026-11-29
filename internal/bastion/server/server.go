@@ -56,6 +56,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/observability/health"
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/tlsfiles"
 )
 
@@ -300,11 +301,13 @@ func (s *Server) buildDeps() (engine.Deps, error) {
 	}
 	// The public catalogue survives a restart where the cache does: in a bucket or on a persistent volume (R-BAS-111).
 	kept := b.Cache.Backend == "bucket" || b.Cache.Volume.Persistent
+	// The outbound families, registered once and shared by the client of the main installation and the link client.
+	out := outbound.NewMetrics(s.metrics)
 	client, err := mainclient.New(mainclient.Options{
 		URL: b.Main.URL, PackagesURL: b.Main.PackagesURL, BaseURL: s.cfg.Server.BaseURL, Replica: s.instance, Release: buildinfo.Get().Version, Tokens: s.holder,
 		Budget: budget, Throughput: pacer, EdgeLimit: &edge, CatalogueKept: &kept,
 		ConnectTimeout: b.Main.ConnectTimeout, ResponseHeaderTimeout: b.Main.ResponseHeaderTimeout, CAFile: b.Main.CAFile,
-		Metrics: s.bm, Log: s.log, Tracer: s.tracer, Obs: s.metrics, TLSMetrics: s.tlsm,
+		Metrics: s.bm, Log: s.log, Tracer: s.tracer, Outbound: out, TLSMetrics: s.tlsm,
 	})
 	if err != nil {
 		return engine.Deps{}, fmt.Errorf("bastion.main: %w", err)
@@ -315,6 +318,7 @@ func (s *Server) buildDeps() (engine.Deps, error) {
 		Release: buildinfo.Get().Version, CAFile: b.Main.CAFile, ConnectTimeout: b.Main.ConnectTimeout,
 		ResponseHeaderTimeout: b.Main.ResponseHeaderTimeout,
 		RefusedHosts:          []string{s.cfg.Server.BaseURL, b.Main.URL, b.Main.PackagesURL},
+		Metrics:               out,
 	})
 	if err != nil {
 		return engine.Deps{}, fmt.Errorf("bastion.main: %w", err)
