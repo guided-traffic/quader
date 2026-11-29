@@ -167,7 +167,7 @@ func (s *shapes) Shapes(_ context.Context, idx *authz.Index, sub authz.Subject, 
 // Request headers of the test chain: they stand in for the recognition and the authentication, which are other
 // stages.
 const (
-	hRecognize = "X-Test-Recognize" // "forward", "forward-offer" or "route"
+	hRecognize = "X-Test-Recognize" // "forward", "forward-listed", "forward-offer" or "route"
 	hCred      = "X-Test-Cred"      // "token", "token-no-expiry", "anon", "session", "bad", "registry", "registry-anon"
 )
 
@@ -228,6 +228,10 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 			case "":
 			case "forward":
 				req = req.WithContext(bastionmain.WithRecognition(req.Context(), bastionmain.Recognition{Bastion: "edge-1", Interface: iface.InterfaceVersion}))
+			case "forward-listed": // a forward from a network its registration lists (R-BAS-017)
+				req = req.WithContext(bastionmain.WithRecognition(req.Context(), bastionmain.Recognition{
+					Bastion: "edge-1", Interface: iface.InterfaceVersion, FromEgress: true,
+				}))
 			case "forward-offer": // a forward that offered to take a handover per blob (R-BAS-072)
 				req = req.WithContext(bastionmain.WithRecognition(req.Context(), bastionmain.Recognition{
 					Bastion: "edge-1", Interface: iface.InterfaceVersion, Offer: iface.HandoverOffer{MaxSize: 1 << 20}, Offered: true,
@@ -597,10 +601,15 @@ func TestR_BAS_013_ForwardedRequestsAreCountedByClass(t *testing.T) {
 	r.do("GET", "/api/mk/web/mk-local/d/left-pad", hRecognize, "forward", hCred, "token")
 	r.do("PUT", "/api/mk/web/mk-local/f/x.bin", hRecognize, "forward", hCred, "token") // the backstop's refusal is pass
 	r.do("GET", "/api/mk/web/mk-local/f/x.bin", hCred, "token")                        // an ordinary caller is not counted
+	r.do("GET", "/api/mk/web/mk-local/f/x.bin", hRecognize, "forward-listed", hCred, "token")
 	for class, want := range map[string]float64{"artifact": 2, "shared": 1, "pass": 1} {
-		if got := counter(t, r.metrics, class); got != want {
+		if got := counter(t, r.metrics, class, bastionmain.EgressUnlisted); got != want {
 			t.Errorf("%s: %v, want %v", class, got, want)
 		}
+	}
+	// R-BAS-017: a forward from a network the registration lists counts as listed, every other as unlisted.
+	if got := counter(t, r.metrics, "artifact", bastionmain.EgressListed); got != 1 {
+		t.Errorf("artifact from a listed network: %v, want 1", got)
 	}
 }
 
@@ -779,10 +788,10 @@ func TestR_BAS_095_TheBackstopInRealFormats(t *testing.T) {
 	})
 }
 
-func counter(t *testing.T, m *bastionmain.Metrics, class string) float64 {
+func counter(t *testing.T, m *bastionmain.Metrics, class, egress string) float64 {
 	t.Helper()
 	var out dto.Metric
-	if err := m.Forwarded.WithLabelValues("edge-1", class).Write(&out); err != nil {
+	if err := m.Forwarded.WithLabelValues("edge-1", class, egress).Write(&out); err != nil {
 		t.Fatal(err)
 	}
 	return out.GetCounter().GetValue()

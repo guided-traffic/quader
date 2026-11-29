@@ -192,7 +192,7 @@ Two proofs, held apart (built with package E13 on 2026-11-26,
 | A holder of `endpoints:write` | change X's networks on its card or by `PATCH` (`bastion.updated` records the lists before and after) |
 
 A token of X used from Y's network is X's request and speaks for no caller: one registration's network never lends its trust to another
-registration's token. What stays open is a network listed too widely ([H-2291](#h-2291--an-egress-list-that-no-longer-names-a-bastions-address-pools-its-callers-silently)),
+registration's token. What stays open is a network listed too widely ([H-2291](#h-2291--an-egress-list-that-no-longer-names-a-bastions-address-pools-its-callers)),
 a network brought back by a restore ([H-2348](#h-2348--a-restore-brings-back-a-registrations-networks-as-they-were-at-its-point-in-time)) and a
 network also in `server.trusted_proxies` ([H-2349](#h-2349--a-bastions-network-that-servertrusted_proxies-covers-is-trusted-for-every-request-and-only-logged)).
 
@@ -1053,18 +1053,17 @@ route the statement is ignored. What makes it real: a stolen Bastion token, used
 reports; a Bastion itself already decides which of its own serves it reports ([H-2282](#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)), so a taken-over Bastion gains nothing new. What
 would close it: none planned; the request log is the record of what was asked.
 
-### H-2291 · An egress list that no longer names a Bastion's address pools its callers silently
+### H-2291 · An egress list that no longer names a Bastion's address pools its callers
 
-Stage: R-BAS-017, R-UI-243 (package E13, built on 2026-11-26). Subject: the callers of one Bastion at the main installation. Live on every
-main installation with a Bastion whose registration lists no network, or none that holds the address it connects from now. When a
-Bastion's egress address changes (a cloud NAT, a new node) or the list is empty - the default of a new registration - every caller
-through it counts at the main installation as the Bastion's address: one anonymous budget, one failed-credential throttle, one block for
-all of them, and the audit log names the Bastion's address. The card warns with the address of each replica's last contact and offers to
-add it (Q-UI-1482); nothing tells an administrator who does not open the card. Narrowed by E13: the list is each registration's, so an
-address trusted for one Bastion no longer speaks for another, and a token used from outside its registration's networks chooses no
-address. What remains of a list that is too wide: a network shared by two Bastions' pods (one node range listed in two registrations)
-lets either token forward any client address from any pod of the range, and a wide prefix in one registration's list lets its token do
-so from any address in the prefix, which is H-386's power within the prefix.
+Stage: R-BAS-017, R-UI-243 (package E13). Subject: the callers of one Bastion at the main installation. Live on every main installation
+with a Bastion whose registration lists no network (a new registration's default), or none that holds the address it connects from now (a
+cloud NAT, a new node). Every caller through it then counts as the Bastion's address: one anonymous budget, one failed-credential
+throttle, one block, and the audit log names the Bastion's address. Narrowed: the card warns and offers to add the address (Q-UI-1482),
+and the main chart's alert `QuaderBastionCallersPooled` fires after 15 minutes of forwards counted
+`quader_bastion_forwarded_requests_total{egress="unlisted"}`; the list is each registration's, so an address trusted for one Bastion never
+speaks for another. What is left: the pooling lasts until an administrator adds the address, and a list that is too wide - one node range
+in two registrations, or a wide prefix in one - lets the token forward any client address from anywhere in it, which is H-386's power
+within the range.
 
 ### H-2348 · A restore brings back a registration's networks as they were at its point in time
 

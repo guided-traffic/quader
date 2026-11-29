@@ -21,6 +21,14 @@ const (
 	CallerAuthenticated = "authenticated"
 )
 
+// The egress label of quader_bastion_forwarded_requests_total: whether the Bastion connected from a network its registration lists
+// (Recognition.FromEgress). An unlisted forward pools its callers under the Bastion's address (R-BAS-017), which the alert
+// QuaderBastionCallersPooled reports.
+const (
+	EgressListed   = "listed"
+	EgressUnlisted = "unlisted"
+)
+
 // The outcome label of quader_bastion_interface_requests_total.
 const (
 	OutcomeOK        = "ok"
@@ -32,13 +40,13 @@ const (
 )
 
 // Metrics are the counters of the main installation's side of the Bastion. Work package 2 increments
-// Interface for every operation of the interface; work package 3 increments Forwarded for every recognized
-// forwarded request with the class of the marking (iface.Class, or "probe" for a write probe), and the marking stage adds
+// Interface for every operation of the interface; the marking stage increments Forwarded for every recognized forwarded request
+// with the class of the marking (iface.Class) and whether it came from a listed network (EgressListed, EgressUnlisted), and adds
 // the body bytes of every recognized forward to ForwardedBytes (R-BAS-090).
 type Metrics struct {
 	// Interface counts the interface requests by registration, operation (iface.Operation*) and outcome.
 	Interface *prometheus.CounterVec
-	// Forwarded counts the forwarded requests by registration and class.
+	// Forwarded counts the forwarded requests by registration, class and egress.
 	Forwarded *prometheus.CounterVec
 	// ForwardedBytes counts the body bytes written to forwarded requests by registration and the caller's class
 	// (CallerAnonymous, CallerAuthenticated).
@@ -54,8 +62,8 @@ func NewMetrics(reg prometheus.Registerer) (*Metrics, error) {
 		}, []string{"bastion", "operation", "outcome"}),
 		Forwarded: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: MetricForwardedRequests,
-			Help: "Forwarded requests of Bastions by registration and class of the marking (R-BAS-008, R-BAS-013).",
-		}, []string{"bastion", "class"}),
+			Help: "Forwarded requests of Bastions by registration, class of the marking and whether the Bastion connected from a network its registration lists (egress listed, unlisted) (R-BAS-008, R-BAS-013, R-BAS-017).",
+		}, []string{"bastion", "class", "egress"}),
 		ForwardedBytes: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: MetricForwardedBytes,
 			Help: "Body bytes the main installation wrote to forwarded requests of Bastions, by registration and the caller's class (anonymous, authenticated) (R-BAS-090).",

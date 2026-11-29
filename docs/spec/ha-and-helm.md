@@ -6251,10 +6251,10 @@ Priority: **MVP** · Covers: HA-055
 which it stays silent per alert. It carries the eight alerts of the vulnerability scanning ([vulnerability-scanning.md](vulnerability-scanning.md)
 R-VULN-024, Q-VULN-55, Q-VULN-122): `QuaderVulnerabilityDataStale`, `QuaderVulnerabilitySyncFailing`, `QuaderVulnerabilityRecordsRejected` (warning), `QuaderVulnerabilityRecordsInvalid` (warning), `QuaderVulnerabilityMaliciousRecordRejected` (critical), `QuaderVulnerabilityClaimedNameMalicious`, `QuaderVulnerabilityImageScansFailing` and `QuaderVulnerabilityImageScannerUnavailable` (warning, R-VULN-041); the two of the
 mirror mode (R-OPS-046); `QuaderBlobMissing` (severity `critical`, summed over the replicas, [storage.md](storage.md)
-Q-STOR-152); and these eighteen rows of the table below: `QuaderReplicasNotReady`, `QuaderDatabaseUnreachable`, `QuaderObjectStoreUnreachable`,
+Q-STOR-152); and these nineteen rows of the table below: `QuaderReplicasNotReady`, `QuaderDatabaseUnreachable`, `QuaderObjectStoreUnreachable`,
 `QuaderObjectStoreUnreachableSingleReplica`, `QuaderDatabasePoolSaturated`, `QuaderControlConnectionWaits`, `QuaderJobsStuck`, `QuaderLeaseLost`,
 `QuaderMixedVersions`, `QuaderSpoolNearlyFull`, `QuaderTLSCertificateExpiring`, `QuaderTLSCertificateExpired`, `QuaderGCStale`, `QuaderValkeyUnavailable`, `QuaderValkeyUnavailableSingleReplica`,
-`QuaderValkeySentinelsDegraded`, `QuaderValkeyFailoverFlapping` and `QuaderValkeyPrimaryDisagreement`. The object-store alerts are per
+`QuaderValkeySentinelsDegraded`, `QuaderValkeyFailoverFlapping`, `QuaderValkeyPrimaryDisagreement` and `QuaderBastionCallersPooled`. The object-store alerts are per
 connection ([storage.md](storage.md) R-STOR-060, R-HA-072): `QuaderObjectStoreUnreachable` for every connection down on every replica,
 `QuaderObjectStoreConnectionUnreachable` for one of several (Q-HA-391), `QuaderObjectStoreUnreachableSingleReplica` per connection,
 `QuaderStorageReplicationBacklog`, `QuaderStorageCopyDamaged`, `QuaderStorageScrubBehind`, `QuaderStorageConnectionDetached` and
@@ -6349,6 +6349,7 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderValkeySentinelsDegraded` | `min(quader_valkey_sentinels_reachable) < 2` (no majority of three, R-HA-056; the gauge counts the answers to a probe of every configured Sentinel, R-HA-057) | 5m | warning |
 | `QuaderValkeyFailoverFlapping` | `max(max_over_time(quader_valkey_primary_changes_total[1h]) - min_over_time(quader_valkey_primary_changes_total[1h])) > 2` (failovers repeating, [operations-and-observability.md](operations-and-observability.md) Q-OPS-15) | 0m | warning |
 | `QuaderValkeyPrimaryDisagreement` | `max(quader_valkey_primary_views) > 1`: replicas name different primaries, for example one still bound to a demoted primary (Q-OPS-15, R-ARCH-031) | 5m | critical |
+| `QuaderBastionCallersPooled` | `sum by (bastion) (increase(quader_bastion_forwarded_requests_total{egress="unlisted"}[15m])) > 0`: a Bastion forwards from an address its registration does not list, so all its callers count as its address ([bastion.md](bastion.md) R-BAS-017). A new registration fires it until its address is listed, by intent: Q-BAS-334 calls the empty list a fault | 15m | warning |
 | `QuaderBackupStale` | `time() - max(quader_backup_last_success_timestamp_seconds) > 1.5 * max(quader_backup_expected_interval_seconds)`, or `quader_backup_last_success_timestamp_seconds` absent for longer than `backup.expected_interval` ([backup-and-restore.md](backup-and-restore.md) R-BAK-014). Renamed from `QuaderBackupTooOld` | 0m | critical |
 | `QuaderBackupFailed` | `max(quader_backup_last_failure_timestamp_seconds) > max(quader_backup_last_success_timestamp_seconds)` (R-BAK-014). Not `kube_job_status_failed > 0`, which keeps firing for as long as `failedJobsHistoryLimit` keeps a failed Job, also after later runs succeeded; an `interrupted` run does not count | 0m | critical |
 | `QuaderBackupRunningLong` | `max(quader_backup_running_seconds) > 0.5 * max(quader_backup_expected_interval_seconds)` (R-BAK-014) | 0m | warning |

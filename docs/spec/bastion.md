@@ -580,7 +580,7 @@ installation's ingress or its Service.
   ([Q-BAS-52](#q-bas-52--recognition-and-marking-are-one-chain-stage-before-authentication-the-dispatcher-tells-an-observer-about-the-route));
   they are not part of the management API's v1 promise but of the interface version (R-ARCH-025).
 - Main side metrics: `quader_bastion_interface_requests_total{bastion, operation, outcome}`,
-  `quader_bastion_forwarded_requests_total{bastion, class}` (`class` of R-BAS-013) and `quader_bastion_forwarded_bytes_total{bastion, class}`
+  `quader_bastion_forwarded_requests_total{bastion, class, egress}` (`class` of R-BAS-013, `egress` `listed` or `unlisted` of R-BAS-017) and `quader_bastion_forwarded_bytes_total{bastion, class}`
   (the caller's class, `anonymous` or `authenticated`, R-BAS-090); `bastion` is the registration name, bounded by
   `bastions.max_registrations`.
 - **Recognition in detail** ([Q-BAS-65](#q-bas-65--the-recognition-admits-an-interface-route-on-its-own-proof-throttles-tokens-it-cannot-place-and-counts-the-bastion-in-the-read-class)).
@@ -1164,7 +1164,9 @@ The main installation counts the real client and renders documents for the Basti
   `server.forwarded_header` selects; the rate limits, the failed-credential throttle and the audit then apply to the client, not to the
   Bastion ([Q-BAS-430](#q-bas-430--a-bastion-is-recognized-by-its-token-its-reports-about-its-callers-count-only-from-its-own-registrations-networks)). A recognized request from any other address - another registration's network
   included - and every request of a registration whose list is empty forwards nothing: it is served as the Bastion's own request, its
-  client address is the address it came from, and its request line carries `bastion_egress: "unlisted"`. A request from the same address
+  client address is the address it came from, its request line carries `bastion_egress: "unlisted"`, and it counts in
+  `quader_bastion_forwarded_requests_total{egress="unlisted"}`, on which the main chart's alert `QuaderBastionCallersPooled` fires
+  after 15 minutes. A request from the same address
   without a valid Bastion token - any workload that shares the Bastion's egress - forwards nothing either: its client address stays the
   egress address. The replica reads the networks from its snapshot of the registrations, which the change area `bastion_egress`
   refreshes within R-ARCH-018's bound ([Q-BAS-433](#q-bas-433--the-networks-live-in-the-replicas-snapshot-of-the-registrations-with-a-change-area-of-their-own)), never per request.
@@ -1200,7 +1202,8 @@ Acceptance criteria:
   `TestR_BAS_017_TheBastionsForwardedHeadersCountOnlyForARecognizedBastionRequest`).
 - Unit (`internal/bastionmain`, `internal/app`, `internal/api/v1`, milliseconds): a request with one registration's token from another
   registration's network is that registration's request and forwards nothing; a registration without networks forwards nothing, and the
-  request line says `bastion_egress: "unlisted"`; a check from an unlisted address is decided for the Bastion's own address; the list's
+  request line says `bastion_egress: "unlisted"`; a forward counts `egress="unlisted"` or `"listed"`
+  (`TestR_BAS_013_ForwardedRequestsAreCountedByClass`); a check from an unlisted address is decided for the Bastion's own address; the list's
   rules (`TestR_BAS_017_ARequestCountsAsComingFromItsBastionOnlyFromItsOwnRegistrationsNetworks`,
   `TestR_BAS_017_TheNetworksABastionConnectsFromAreValidated`, `TestR_BAS_017_ACheckFromAnUnlistedAddressIsDecidedForTheBastionsOwnAddress`).
 - Integration (area `bastionreg`, about 3 s): two registrations with disjoint networks; a `PATCH` of one list raises the revision, records

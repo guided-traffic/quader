@@ -46,7 +46,7 @@ func TestR_BAS_073_OnlyARecognizedForwardThatOfferedGetsAHandover(t *testing.T) 
 			m.Package != "left-pad" || m.PackageRead != iface.ReadFull || m.Repository != "web/mk-local" || m.Read != iface.ReadFull {
 			t.Fatalf("noted %v, marking %+v, header %q", noted, m, rec.Header().Get(iface.HeaderHandover))
 		}
-		if got := counter(t, r.metrics, string(iface.ClassHandover)); got != 1 {
+		if got := counter(t, r.metrics, string(iface.ClassHandover), bastionmain.EgressUnlisted); got != 1 {
 			t.Fatalf("forwarded requests of the class handover: %v", got)
 		}
 	})

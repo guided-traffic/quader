@@ -337,7 +337,11 @@ func (w *markWriter) mark(code int) {
 		h.Set(iface.HeaderHandover, w.st.handover())
 	}
 	if mt := w.st.m.o.Metrics; mt != nil && mt.Forwarded != nil {
-		mt.Forwarded.WithLabelValues(w.st.rec.Bastion, string(mk.Class)).Inc()
+		egress := bastionmain.EgressUnlisted
+		if w.st.rec.FromEgress {
+			egress = bastionmain.EgressListed
+		}
+		mt.Forwarded.WithLabelValues(w.st.rec.Bastion, string(mk.Class), egress).Inc()
 		if mt.ForwardedBytes != nil {
 			w.bytes = mt.ForwardedBytes.WithLabelValues(w.st.rec.Bastion, w.st.callerClass())
 		}

@@ -338,6 +338,7 @@ The chart's PrometheusRule holds the alerts below when `metrics.prometheusRule.e
 | `QuaderValkeySentinelsDegraded` | warning | A replica reaches fewer than two Sentinels | The Sentinel pods and the path to them |
 | `QuaderValkeyFailoverFlapping` | warning | The primary changed more than twice within an hour | Valkey pods (restarts, memory, node); `down-after-milliseconds` against the network latency |
 | `QuaderValkeyPrimaryDisagreement` | critical | Replicas name different primaries | `GET /api/v1/system/replicas`; restart the one on the old primary |
+| `QuaderBastionCallersPooled` | warning | A Bastion's callers count as one address | The Bastion's card: add the address of its last contact ([The addresses a Bastion connects from](../bastion/bastion.md#the-addresses-a-bastion-connects-from)) |
 | `QuaderBackupCheckFailed` | critical | A platform protection you declared does not hold | `quader admin backup check`; the label `check` names it ([Prepare the platform](backup-and-restore.md#prepare-the-platform)) |
 | `QuaderRevocationJournalBacklog` | warning | Journal entries have waited 15 minutes to ship | Worker pods, the object-store alerts, write access of the credential to `_journal/`; a restore now would miss those entries |
 | `QuaderRevocationJournalQuarantined` | critical | A change could not be written to the journal and was set aside | The shipper's log; repair the change and take a new backup |
