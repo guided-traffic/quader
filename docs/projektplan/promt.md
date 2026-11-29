@@ -476,6 +476,18 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   zueinander korrekt ausgerichtet sind? … 3 Tabellen mit ähnlichem Inhalt, unter einander, und trotzdem hast du sie unterschiedlich
   ausgerichtet. Das finde ich schade, einfach verschenkt" — a column group in the shared table and a layout check, every page with
   stacked tables of one kind (`.dev/briefs/aligned-tables.md`, building).
+- **Landed 20:3x: stacked tables share their column lines (R-UI-277).** `<quader-data-table>` takes a `group`; tables of one group with
+  the same column ids measure their columns, and a registry (`web/src/app/shared/ui/table-group.ts`) gives each the same whole-pixel
+  widths, counted from the leftmost table, so an indented table's later columns still line up; each table stacks on its own (R-UI-174),
+  and where the shared lines do not fit the narrowest room each keeps its own (`data-lines-own`). Grouped: System status (replicas per
+  role and pool, scanner replicas per kind), System roles, the Bastion card's replicas and tokens, a project's repositories and system
+  repositories, an image's platforms, environment, labels, layers and history, an Ansible doc entry's parameters and return values,
+  vulnerability findings per repository and opened versions, trust anchors, technical tokens. The render check `column-lines` flags two
+  tables with the same headers whose columns start more than 1 px apart (fixture in `layout-checks.spec.ts`). Gate: the thirteen, chart,
+  archtest, ui-states, 25 renders of the changed screens. Not shown by any render: the three role tables `api`, `packages`, `worker` (the
+  seed has one role). Left, built next (`.dev/briefs/aligned-tables-2.md`): the role tables and the scanner tables on System status agree
+  on Name, Node, Version, State but are two groups, about 10 px apart — tables that agree on their leading columns line those up, and a
+  render of System status with three roles.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
