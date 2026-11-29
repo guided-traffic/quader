@@ -214,6 +214,9 @@ export async function staleDocsShots(page: Page, screen: string, kind: Kind, sta
       out.push(`docs shot ${shot.id} has no ${shot.id}.aria: run make docs-shots GREP=${shot.id}`);
       continue;
     }
+    // A region that shows only once an answer is in (a version's findings: the tab opens when the report arrives) is waited for, not
+    // counted at once after the settle.
+    await expect(region).toHaveCount(1, { timeout: SETTLE_TIMEOUT }).catch(() => undefined);
     if ((await region.count()) !== 1) {
       out.push(`docs shot ${shot.id}: its region ${shot.region} is not one element on the screen: fix docs-shots.ts`);
       continue;
