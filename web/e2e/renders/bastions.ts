@@ -434,6 +434,25 @@ async function answerLimits(page: Page): Promise<void> {
   await page.route('**/api/v1/bastions/partners/limits/assignments**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(partnersRules()) }),
   );
+  // The preview of the mode's dialog for `dmz-frankfurt-edge` (R-UI-240): what its place would have limited in the last 24 hours.
+  await page.route('**/api/v1/limits/mode-preview?place=bastion*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        period: { from: at(-1), to: at(0) },
+        subjects: 7,
+        refusedRequests: 1840,
+        slowedDownloads: 3,
+        blockedSubjects: 1,
+        byFigure: [
+          { figure: 'requestsPerSecond', subjects: 5, events: 1720 },
+          { figure: 'cachedBytesPerHour', subjects: 2, events: 118 },
+        ],
+        byKind: [{ kind: 'anonymous', subjects: 7 }],
+      }),
+    }),
+  );
   await answerProjects(page);
   await page.reload();
   await page.waitForLoadState('networkidle');
@@ -480,6 +499,7 @@ export async function* bastionLimits(page: Page): AsyncGenerator<string> {
     await frankfurt.locator('.modes button[aria-pressed="false"]').click();
     const mode = page.locator('quader-limit-mode-dialog');
     await expect(mode).toBeVisible();
+    await expect(mode.locator('ul.facts')).toBeVisible();
     yield 'mode';
     await mode.locator('.dialog-actions button').first().click();
     await expect(mode).toHaveCount(0);
