@@ -227,11 +227,15 @@ func TestEndpoints(t *testing.T) {
 				t.Errorf("%s: body %s differs from the unknown path's %s", p, b, want)
 			}
 		}
-		// The default endpoint serves them all.
-		for p, wantCode := range map[string]int{"/api/v1/system/ping": 200, "/api/v1/system/info": 200} {
-			if code, _, _ := web.get(t, p); code != wantCode {
-				t.Errorf("default %s: %d", p, code)
-			}
+		// The default endpoint serves them all: ping to anyone, the system information to a credential only (R-API-038).
+		if code, _, _ := web.get(t, "/api/v1/system/ping"); code != 200 {
+			t.Errorf("default ping: %d", code)
+		}
+		if code, _, _ := web.getAdmin(t, "/api/v1/system/info"); code != 200 {
+			t.Errorf("default info with a credential: %d", code)
+		}
+		if code, _, _ := web.get(t, "/api/v1/system/info"); code != refused {
+			t.Errorf("default info without a credential: %d, want %d", code, refused)
 		}
 		if code, _, _ := web.get(t, "/", "Accept", "text/html"); code != 302 && code != 200 {
 			t.Errorf("default root: %d", code)

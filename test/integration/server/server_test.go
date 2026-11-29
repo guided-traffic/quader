@@ -77,7 +77,7 @@ func TestReplicas(t *testing.T) {
 		if code, _, body := web.get(t, "/api/v1/system/ping"); code != 200 || body != "OK" {
 			t.Fatalf("ping %d %q", code, body)
 		}
-		code, _, body := web.get(t, "/api/v1/system/info")
+		code, _, body := web.getAdmin(t, "/api/v1/system/info")
 		if code != 200 {
 			t.Fatalf("info %d %s", code, body)
 		}
@@ -510,7 +510,7 @@ type replicaItem struct {
 // listReplicas reads GET /api/v1/system/replicas from a client-serving replica.
 func listReplicas(t *testing.T, r *replica) []replicaItem {
 	t.Helper()
-	code, _, body := r.get(t, "/api/v1/system/replicas")
+	code, _, body := r.getAdmin(t, "/api/v1/system/replicas")
 	if code != 200 {
 		t.Fatalf("replicas %d %s", code, body)
 	}

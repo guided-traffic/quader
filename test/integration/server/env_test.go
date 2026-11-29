@@ -24,15 +24,18 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/valkey-io/valkey-go"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // install is one quader installation on the stack: its own database, its own
 // Valkey key prefix and key ring files.
 type install struct {
-	env  []string // QUADER_* settings shared by every replica
-	db   string
-	conn *pgx.Conn // admin connection to the installation's database
+	env   []string // QUADER_* settings shared by every replica
+	db    string
+	conn  *pgx.Conn // admin connection to the installation's database
+	admin string    // a PAT (settings:read) of a user bound to the role admin, seeded before the first replica starts
 }
 
 func write(t testing.TB, dir, name, content string) string {
@@ -101,7 +104,6 @@ func newInstall(t *testing.T) *install {
 		"QUADER_STORAGE_CONNECTIONS=" + testenv.ConnectionsJSON(t, dir, prefix),
 		"QUADER_SECRETS_ENCRYPTION_KEY_FILES=[" + strconv.Quote(key) + "]", "QUADER_SECRETS_ACTIVE_KEY_ID=2026-10",
 		"QUADER_SERVER_TRUSTED_PROXIES=[\"127.0.0.0/8\"]", "QUADER_TRACING_TRUSTED_PEERS=[\"127.0.0.0/8\"]", "QUADER_SERVER_BASE_URL=http://quader.test",
-		"QUADER_SYSTEM_BOOTSTRAP_ANONYMOUS_READ=true",
 		"QUADER_HEALTH_CHECK_INTERVAL=" + checkInterval.String(), "QUADER_HEALTH_CHECK_TIMEOUT=" + checkTimeout.String(), "QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY=1500ms",
 		"QUADER_SERVER_SHUTDOWN_TIMEOUT=10s", "QUADER_STORAGE_SPOOL_DIR=" + filepath.Join(dir, "spool"),
 		"QUADER_SYSTEM_HEARTBEAT_INTERVAL=1s", "QUADER_SYSTEM_HEARTBEAT_STALE_AFTER=3s",
@@ -156,6 +158,7 @@ type replica struct {
 	name        string
 	role        string
 	client, ops string
+	admin       string // the installation's admin PAT, for the system information and the replica list (R-API-038)
 	cmd         *exec.Cmd
 	logs        *syncBuffer
 	exited      chan error
@@ -177,7 +180,8 @@ func (in *install) environ(r *replica) []string {
 // start launches a replica and waits until /readyz answers 200.
 func (in *install) start(t *testing.T, role, name string, extra ...string) *replica {
 	t.Helper()
-	r := &replica{name: name, role: role, client: freeAddr(t), ops: freeAddr(t), logs: &syncBuffer{}, exited: make(chan error, 1)}
+	in.seedAdmin(t)
+	r := &replica{name: name, role: role, client: freeAddr(t), ops: freeAddr(t), admin: in.admin, logs: &syncBuffer{}, exited: make(chan error, 1)}
 	r.cmd = exec.Command(binary, "serve", "--role", role)
 	r.cmd.Env = append(in.environ(r), extra...)
 	r.cmd.Stdout, r.cmd.Stderr = r.logs, r.logs
@@ -228,6 +232,45 @@ func (r *replica) get(t testing.TB, path string, hdr ...string) (int, http.Heade
 	var b bytes.Buffer
 	_, _ = b.ReadFrom(resp.Body)
 	return resp.StatusCode, resp.Header, b.String()
+}
+
+// getAdmin is get with the installation's admin PAT: the system information and the replica list need a credential (R-API-038).
+func (r *replica) getAdmin(t testing.TB, path string) (int, http.Header, string) {
+	t.Helper()
+	return r.get(t, path, "Authorization", "Bearer "+r.admin)
+}
+
+// seedAdmin writes a user bound to the role admin and a PAT of it, scoped to settings:read, into the installation's database, once, before the first
+// replica starts, so that every replica builds its grants with them (the way testenv's seed writes, a token as its SHA-256).
+func (in *install) seedAdmin(t *testing.T) {
+	t.Helper()
+	if in.admin != "" {
+		return
+	}
+	ctx := context.Background()
+	raw, err := token.Generate(token.TypePAT)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := token.Hash(raw)
+	var id string
+	if err := in.conn.QueryRow(ctx, "INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'user', 'srv-admin') RETURNING id::text").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		"INSERT INTO app_user (principal_id, origin) VALUES ($1::uuid, 'admin')",
+		"INSERT INTO authz_role_binding (role, principal_id) VALUES ('admin', $1::uuid)",
+	} {
+		if _, err := in.conn.Exec(ctx, q, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := in.conn.Exec(ctx, `INSERT INTO api_token (id, type, secret_sha256, hint, principal_id, description, scope, created_via, expires_at)
+		VALUES (gen_random_uuid(), $1, $2, $3, $4::uuid, 'test', $5::text::jsonb, 'admin-cli', now() + interval '1 day')`,
+		string(token.TypePAT), h[:], token.Hint(raw), id, string(scope.Scope{Inherit: true, System: []string{"settings:read"}}.Marshal())); err != nil {
+		t.Fatal(err)
+	}
+	in.admin = raw
 }
 
 // term sends SIGTERM and waits for the exit.
