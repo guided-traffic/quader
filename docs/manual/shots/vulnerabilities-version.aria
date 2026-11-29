@@ -43,7 +43,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00091 Demonstration advisory 91 of the renders for image-convert-tools":
           - link "DEMO-2026-00091":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-383f-7c46-b46b-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 91 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -51,7 +51,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00090 Demonstration advisory 90 of the renders for image-convert-tools":
           - link "DEMO-2026-00090":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-383d-7ba3-8af6-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 90 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -59,7 +59,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00089 Demonstration advisory 89 of the renders for image-convert-tools":
           - link "DEMO-2026-00089":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-383c-7ecf-a1c9-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 89 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -67,7 +67,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00088 Demonstration advisory 88 of the renders for image-convert-tools":
           - link "DEMO-2026-00088":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-383a-7135-9bf9-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 88 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -75,7 +75,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00087 Demonstration advisory 87 of the renders for image-convert-tools":
           - link "DEMO-2026-00087":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3839-76e5-bc5e-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 87 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -83,7 +83,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00086 Demonstration advisory 86 of the renders for image-convert-tools":
           - link "DEMO-2026-00086":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3837-7f2a-8ec5-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 86 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -91,7 +91,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00085 Demonstration advisory 85 of the renders for image-convert-tools":
           - link "DEMO-2026-00085":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3835-7ad0-9c14-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 85 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -99,7 +99,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00084 Demonstration advisory 84 of the renders for image-convert-tools":
           - link "DEMO-2026-00084":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3834-7d51-95d2-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 84 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -107,7 +107,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00083 Demonstration advisory 83 of the renders for image-convert-tools":
           - link "DEMO-2026-00083":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3832-7f18-bbf1-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 83 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -115,7 +115,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00082 Demonstration advisory 82 of the renders for image-convert-tools":
           - link "DEMO-2026-00082":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3831-72c7-906c-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 82 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -123,7 +123,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00081 Demonstration advisory 81 of the renders for image-convert-tools":
           - link "DEMO-2026-00081":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-382f-7090-8ce8-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 81 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -131,7 +131,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00080 Demonstration advisory 80 of the renders for image-convert-tools":
           - link "DEMO-2026-00080":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-382e-7ae9-a6f9-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 80 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -139,7 +139,7 @@
         - cell "Critical"
         - rowheader "DEMO-2026-00079 Demonstration advisory 79 of the renders for image-convert-tools":
           - link "DEMO-2026-00079":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-382b-7e85-8971-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 79 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "4.0.2"
@@ -147,7 +147,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00251 Demonstration advisory 251 of the renders for image-convert-tools":
           - link "DEMO-2026-00251":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3940-7b5a-90bd-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 251 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -155,7 +155,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00250 Demonstration advisory 250 of the renders for image-convert-tools":
           - link "DEMO-2026-00250":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-393f-7416-a2cd-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 250 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -163,7 +163,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00249 Demonstration advisory 249 of the renders for image-convert-tools":
           - link "DEMO-2026-00249":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-393d-71fb-b2b5-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 249 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -171,7 +171,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00248 Demonstration advisory 248 of the renders for image-convert-tools":
           - link "DEMO-2026-00248":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-393c-72a0-9f77-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 248 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -179,7 +179,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00247 Demonstration advisory 247 of the renders for image-convert-tools":
           - link "DEMO-2026-00247":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-393a-76c1-a487-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 247 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -187,7 +187,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00246 Demonstration advisory 246 of the renders for image-convert-tools":
           - link "DEMO-2026-00246":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3939-70fe-816f-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 246 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -195,7 +195,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00245 Demonstration advisory 245 of the renders for image-convert-tools":
           - link "DEMO-2026-00245":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3937-79a4-bdd0-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 245 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -203,7 +203,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00244 Demonstration advisory 244 of the renders for image-convert-tools":
           - link "DEMO-2026-00244":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3936-71b5-ab2c-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 244 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -211,7 +211,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00243 Demonstration advisory 243 of the renders for image-convert-tools":
           - link "DEMO-2026-00243":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3934-7193-b724-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 243 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -219,7 +219,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00242 Demonstration advisory 242 of the renders for image-convert-tools":
           - link "DEMO-2026-00242":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3933-7b59-bf20-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 242 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -227,7 +227,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00241 Demonstration advisory 241 of the renders for image-convert-tools":
           - link "DEMO-2026-00241":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3931-7862-be09-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 241 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"
@@ -235,7 +235,7 @@
         - cell "High"
         - rowheader "DEMO-2026-00240 Demonstration advisory 240 of the renders for image-convert-tools":
           - link "DEMO-2026-00240":
-            - /url: /ui/projects/web-frontend/vulnerabilities/findings/01a2253d-3930-7f7a-8023-<digest>
+            - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
           - text: Demonstration advisory 240 of the renders for image-convert-tools
         - cell "Needs triage"
         - cell "–"

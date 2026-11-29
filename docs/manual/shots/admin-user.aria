@@ -10,7 +10,7 @@
 - button "About External user"
 - button "Save changes (external user)" [disabled]
 - text: ID
-- textbox "ID": 01a2253b-c4db-7ca7-8bf8-<digest>
+- textbox "ID": <id>
 - text: Origin
 - textbox "Origin": Identity provider
 - heading "Details" [level=2]:

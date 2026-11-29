@@ -156,7 +156,8 @@ export const shotDir = join(root, 'docs', 'manual', 'shots');
 
 /**
  * The accessibility snapshot of a region with what changes from run to run masked: clock times and dates (also URL-encoded in a
- * link), Unix seconds, relative times (a bare "now" too, which turns into "1 minute ago" while a run goes on), digests, the public hints of the seed's tokens (a new random token every run), and with
+ * link), Unix seconds, relative times (a bare "now" too, which turns into "1 minute ago" while a run goes on), UUIDs (time-based: a
+ * finding's link, a user's ID), digests, the public hints of the seed's tokens (a new random token every run), and with
  * `maskNumbers` every number.
  */
 export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers'>): Promise<string> {
@@ -165,6 +166,8 @@ export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers
     .replace(/\bqdr_([a-z]{2,8})_[0-9A-Za-z]{4}\b/g, 'qdr_$1_<hint>')
     .replace(/\b\d{4}-\d{2}-\d{2}T\d{2}%3A\d{2}%3A\d{2}(?:\.\d+)?Z/g, '<time>')
     .replace(/\b1\d{9}\b/g, '<epoch>')
+    // A UUID is time-based (version 7: a finding, a user), so a seed of another hour writes other ones.
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '<id>')
     .replace(/\b(sha256|sha512|sha1):[0-9a-f]{8,}\b/gi, '<digest>')
     .replace(/\b[0-9a-f]{12,}\b/gi, '<digest>')
     .replace(/\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g, '<time>')

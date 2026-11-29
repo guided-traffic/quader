@@ -14,7 +14,7 @@
       - 'row "The downloads of the bulk: The sub-section @acme · Started by Priya Raman · <time> State Finding versions Cancel @acme"':
         - 'rowheader "The downloads of the bulk: The sub-section @acme · Started by Priya Raman · <time>"':
           - 'link "The downloads of the bulk: The sub-section @acme"':
-            - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+            - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
             - text: The sub-section @acme
           - text: · Started by Priya Raman ·
           - time: <time>
@@ -24,7 +24,7 @@
       - 'row "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time> State Failed Failure npm public registry''s version list could not be read Unexpected answer of the upstream: The upstream points to replicate.registry.example.com , which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts. Start again @customer-portal/release-candidates-for-the-frontend-design-system-components"':
         - 'rowheader "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time>"':
           - 'link "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components"':
-            - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+            - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
             - text: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components
           - text: · Below 3.0.0 ·
           - time: <time>
@@ -38,7 +38,7 @@
       - 'row "The downloads of the bulk: Every version of @acme/design-tokens · From 5.0.0 up to 5.4.7 · Started by you · <time> State Queued Versions 38 of 38 queued Running 2 · Waiting 10 · Done 26 Cancel @acme/design-tokens"':
         - 'rowheader "The downloads of the bulk: Every version of @acme/design-tokens · From 5.0.0 up to 5.4.7 · Started by you · <time>"':
           - 'link "The downloads of the bulk: Every version of @acme/design-tokens"':
-            - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+            - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
             - text: Every version of @acme/design-tokens
           - text: · From 5.0.0 up to 5.4.7 · Started by you ·
           - time: <time>
@@ -91,7 +91,7 @@
       - cell "Origin Bulk":
         - text: Origin
         - link "Bulk":
-          - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+          - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
       - cell "State Running"
       - 'cell "Progress Files: 0 of 1 Attempt 1 of 5"'
       - cell "Cancel @acme/design-tokens 5.4.2":
@@ -105,7 +105,7 @@
       - cell "Origin Bulk":
         - text: Origin
         - link "Bulk":
-          - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+          - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
       - cell "State Running"
       - 'cell "Progress Files: 2 of 3 · 46.0 MiB Attempt 2 of 5"'
       - cell "Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842":
@@ -170,7 +170,7 @@
       - cell "Origin Bulk":
         - text: Origin
         - link "Bulk":
-          - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+          - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
       - cell "State Done"
       - 'cell "Progress Files: 1 of 1 · 22.0 MiB Attempt 1 of 5"'
     - row:
