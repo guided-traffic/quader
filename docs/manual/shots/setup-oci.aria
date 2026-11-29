@@ -4,7 +4,7 @@
   - /url: /ui/projects/web-frontend/repositories/images
 - img "Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)": fort
 - text: OCI (Docker) Local
-- textbox "Client address": https://localhost:4700/v2/web-frontend/images/
+- textbox "Client address": https://localhost:<port>/v2/web-frontend/images/
 - button "Copy client address"
 - text: Client
 - combobox "Client":
@@ -14,7 +14,7 @@
 - text: Install from
 - button "About Install from"
 - combobox "Install from":
-  - option "This installation (localhost:4700)" [selected]
+  - option "This installation (localhost:<port>)" [selected]
   - option "Bastion dmz-berlin · packages.dmz-berlin.example.com"
 - paragraph:
   - strong: Token
@@ -31,26 +31,26 @@
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: "$ printf '%s' \"${QUADER_TOKEN}\" | docker login localhost:4700/web-frontend/images --username quader --password-stdin"
+    - text: "$ printf '%s' \"${QUADER_TOKEN}\" | docker login localhost:<port>/web-frontend/images --username quader --password-stdin"
   - button "For a Kubernetes cluster"
 - region "Install":
   - heading "Install" [level=2]
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: $ docker pull localhost:4700/web-frontend/images/myapp:1.0
+    - text: $ docker pull localhost:<port>/web-frontend/images/myapp:1.0
 - region "Publish":
   - heading "Publish" [level=2]
   - paragraph: Name a local image below this repository, then push it.
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: $ docker tag myapp:1.0 localhost:4700/web-frontend/images/myapp:1.0 $ docker push localhost:4700/web-frontend/images/myapp:1.0
+    - text: $ docker tag myapp:1.0 localhost:<port>/web-frontend/images/myapp:1.0 $ docker push localhost:<port>/web-frontend/images/myapp:1.0
   - paragraph: Or build for two platforms and push in one go.
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: $ docker buildx build --platform linux/amd64,linux/arm64 --tag localhost:4700/web-frontend/images/myapp:1.0 --push .
+    - text: $ docker buildx build --platform linux/amd64,linux/arm64 --tag localhost:<port>/web-frontend/images/myapp:1.0 --push .
 - region "Guide":
   - heading "Guide" [level=2]
   - heading "What a local repository is" [level=3]:

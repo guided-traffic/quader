@@ -66,10 +66,10 @@
                 - text: Stored
                 - link "Open the version":
                   - /url: /ui/projects/web-frontend/packages/npm/gitlab-ai-provider@4.98.1
-            - row "4.97.2 v4-lts last week · 179.1 KiB unpacked Deliver gitlab-ai-provider 4.97.2 Not allowed Stored for examination Discard gitlab-ai-provider 4.97.2 Open the version":
-              - rowheader "4.97.2 v4-lts last week · 179.1 KiB unpacked":
+            - row "4.97.2 v4-lts <time> · 179.1 KiB unpacked Deliver gitlab-ai-provider 4.97.2 Not allowed Stored for examination Discard gitlab-ai-provider 4.97.2 Open the version":
+              - rowheader "4.97.2 v4-lts <time> · 179.1 KiB unpacked":
                 - text: 4.97.2 v4-lts
-                - time: last week
+                - time: <time>
                 - text: · 179.1 KiB unpacked
               - cell "Deliver gitlab-ai-provider 4.97.2 Not allowed":
                 - switch "Deliver gitlab-ai-provider 4.97.2"
@@ -79,10 +79,10 @@
                 - button "Discard gitlab-ai-provider 4.97.2"
                 - link "Open the version":
                   - /url: /ui/projects/web-frontend/packages/npm/gitlab-ai-provider@4.97.2
-            - row "4.96.0 last week · 179.6 KiB unpacked Deliver gitlab-ai-provider 4.96.0 Not allowed Running No known vulnerability":
-              - rowheader "4.96.0 last week · 179.6 KiB unpacked":
+            - row "4.96.0 <time> · 179.6 KiB unpacked Deliver gitlab-ai-provider 4.96.0 Not allowed Running No known vulnerability":
+              - rowheader "4.96.0 <time> · 179.6 KiB unpacked":
                 - text: 4.96.0
-                - time: last week
+                - time: <time>
                 - text: · 179.6 KiB unpacked
               - cell "Deliver gitlab-ai-provider 4.96.0 Not allowed":
                 - switch "Deliver gitlab-ai-provider 4.96.0"
@@ -133,10 +133,10 @@
                 - text: Not stored
                 - button "Download for examination gitlab-ai-provider 4.92.1"
                 - text: Known as malicious
-            - row "4.91.0-canary.bfb9accdc Pre-release last month · 2.3 MiB Deliver gitlab-ai-provider 4.91.0-canary.bfb9accdc Not allowed Not stored Download for examination gitlab-ai-provider 4.91.0-canary.bfb9accdc No known vulnerability":
-              - rowheader "4.91.0-canary.bfb9accdc Pre-release last month · 2.3 MiB":
+            - row "4.91.0-canary.bfb9accdc Pre-release <time> · 2.3 MiB Deliver gitlab-ai-provider 4.91.0-canary.bfb9accdc Not allowed Not stored Download for examination gitlab-ai-provider 4.91.0-canary.bfb9accdc No known vulnerability":
+              - rowheader "4.91.0-canary.bfb9accdc Pre-release <time> · 2.3 MiB":
                 - text: 4.91.0-canary.bfb9accdc Pre-release
-                - time: last month
+                - time: <time>
                 - text: · 2.3 MiB
               - cell "Deliver gitlab-ai-provider 4.91.0-canary.bfb9accdc Not allowed":
                 - switch "Deliver gitlab-ai-provider 4.91.0-canary.bfb9accdc"
@@ -145,10 +145,10 @@
                 - text: Not stored
                 - button "Download for examination gitlab-ai-provider 4.91.0-canary.bfb9accdc"
                 - text: No known vulnerability
-            - row "4.90.0 last month · 182.6 KiB unpacked Deliver gitlab-ai-provider 4.90.0 Not allowed Not stored Download for examination gitlab-ai-provider 4.90.0 No known vulnerability":
-              - rowheader "4.90.0 last month · 182.6 KiB unpacked":
+            - row "4.90.0 <time> · 182.6 KiB unpacked Deliver gitlab-ai-provider 4.90.0 Not allowed Not stored Download for examination gitlab-ai-provider 4.90.0 No known vulnerability":
+              - rowheader "4.90.0 <time> · 182.6 KiB unpacked":
                 - text: 4.90.0
-                - time: last month
+                - time: <time>
                 - text: · 182.6 KiB unpacked
               - cell "Deliver gitlab-ai-provider 4.90.0 Not allowed":
                 - switch "Deliver gitlab-ai-provider 4.90.0"
@@ -157,10 +157,10 @@
                 - text: Not stored
                 - button "Download for examination gitlab-ai-provider 4.90.0"
                 - text: No known vulnerability
-            - row "4.89.1 last month · 183.1 KiB unpacked Deliver gitlab-ai-provider 4.89.1 Not allowed Not stored Download for examination gitlab-ai-provider 4.89.1 No known vulnerability":
-              - rowheader "4.89.1 last month · 183.1 KiB unpacked":
+            - row "4.89.1 <time> · 183.1 KiB unpacked Deliver gitlab-ai-provider 4.89.1 Not allowed Not stored Download for examination gitlab-ai-provider 4.89.1 No known vulnerability":
+              - rowheader "4.89.1 <time> · 183.1 KiB unpacked":
                 - text: 4.89.1
-                - time: last month
+                - time: <time>
                 - text: · 183.1 KiB unpacked
               - cell "Deliver gitlab-ai-provider 4.89.1 Not allowed":
                 - switch "Deliver gitlab-ai-provider 4.89.1"
@@ -169,10 +169,10 @@
                 - text: Not stored
                 - button "Download for examination gitlab-ai-provider 4.89.1"
                 - text: No known vulnerability
-            - row "4.88.2 last month · 183.6 KiB unpacked Deliver gitlab-ai-provider 4.88.2 Not allowed Not stored Download for examination gitlab-ai-provider 4.88.2 No known vulnerability":
-              - rowheader "4.88.2 last month · 183.6 KiB unpacked":
+            - row "4.88.2 <time> · 183.6 KiB unpacked Deliver gitlab-ai-provider 4.88.2 Not allowed Not stored Download for examination gitlab-ai-provider 4.88.2 No known vulnerability":
+              - rowheader "4.88.2 <time> · 183.6 KiB unpacked":
                 - text: 4.88.2
-                - time: last month
+                - time: <time>
                 - text: · 183.6 KiB unpacked
               - cell "Deliver gitlab-ai-provider 4.88.2 Not allowed":
                 - switch "Deliver gitlab-ai-provider 4.88.2"
@@ -181,10 +181,10 @@
                 - text: Not stored
                 - button "Download for examination gitlab-ai-provider 4.88.2"
                 - text: No known vulnerability
-            - row "4.87.0 last month · 2.3 MiB Deliver gitlab-ai-provider 4.87.0 Not allowed Not stored Download for examination gitlab-ai-provider 4.87.0 No known vulnerability":
-              - rowheader "4.87.0 last month · 2.3 MiB":
+            - row "4.87.0 <time> · 2.3 MiB Deliver gitlab-ai-provider 4.87.0 Not allowed Not stored Download for examination gitlab-ai-provider 4.87.0 No known vulnerability":
+              - rowheader "4.87.0 <time> · 2.3 MiB":
                 - text: 4.87.0
-                - time: last month
+                - time: <time>
                 - text: · 2.3 MiB
               - cell "Deliver gitlab-ai-provider 4.87.0 Not allowed":
                 - switch "Deliver gitlab-ai-provider 4.87.0"
@@ -193,10 +193,10 @@
                 - text: Not stored
                 - button "Download for examination gitlab-ai-provider 4.87.0"
                 - text: No known vulnerability
-            - row "4.86.1 last month · 184.6 KiB unpacked Deliver gitlab-ai-provider 4.86.1 Not allowed Not stored Download for examination gitlab-ai-provider 4.86.1 No known vulnerability":
-              - rowheader "4.86.1 last month · 184.6 KiB unpacked":
+            - row "4.86.1 <time> · 184.6 KiB unpacked Deliver gitlab-ai-provider 4.86.1 Not allowed Not stored Download for examination gitlab-ai-provider 4.86.1 No known vulnerability":
+              - rowheader "4.86.1 <time> · 184.6 KiB unpacked":
                 - text: 4.86.1
-                - time: last month
+                - time: <time>
                 - text: · 184.6 KiB unpacked
               - cell "Deliver gitlab-ai-provider 4.86.1 Not allowed":
                 - switch "Deliver gitlab-ai-provider 4.86.1"
@@ -205,10 +205,10 @@
                 - text: Not stored
                 - button "Download for examination gitlab-ai-provider 4.86.1"
                 - text: No known vulnerability
-            - row "4.85.2 last month · 185.1 KiB unpacked Deliver gitlab-ai-provider 4.85.2 Not allowed Not stored Download for examination gitlab-ai-provider 4.85.2 No known vulnerability":
-              - rowheader "4.85.2 last month · 185.1 KiB unpacked":
+            - row "4.85.2 <time> · 185.1 KiB unpacked Deliver gitlab-ai-provider 4.85.2 Not allowed Not stored Download for examination gitlab-ai-provider 4.85.2 No known vulnerability":
+              - rowheader "4.85.2 <time> · 185.1 KiB unpacked":
                 - text: 4.85.2
-                - time: last month
+                - time: <time>
                 - text: · 185.1 KiB unpacked
               - cell "Deliver gitlab-ai-provider 4.85.2 Not allowed":
                 - switch "Deliver gitlab-ai-provider 4.85.2"

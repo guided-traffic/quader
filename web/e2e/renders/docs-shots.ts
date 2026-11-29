@@ -49,7 +49,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'vulnerabilities-version', screen: 'package-version-npm-graded', kind: 'plain', state: '', region: 'main quader-package-vulnerabilities' },
   { id: 'security-dashboard', screen: 'security', kind: 'auditor', state: '', region: 'main quader-vulnerability-report' },
   { id: 'signatures-version', screen: 'package-version-signatures', kind: 'plain', state: '', region: 'main quader-version-signatures' },
-  { id: 'malware-settings', screen: 'admin-settings-malware', kind: 'admin', state: '', region: 'main quader-malware-settings' },
+  // Its figures count every artifact of the instance and its scans, which grow with whatever the instance has stored before the run.
+  { id: 'malware-settings', screen: 'admin-settings-malware', kind: 'admin', state: '', region: 'main quader-malware-settings', maskNumbers: true },
   { id: 'advisory-sources', screen: 'admin-advisory-sources', kind: 'admin', state: '', region: 'main quader-vulnerability-sources' },
   // Get started and Use (docs/manual/get-started/, docs/manual/use/).
   { id: 'sign-in', screen: 'login', kind: 'anonymous', state: '', region: 'main', height: 548 },
@@ -157,14 +158,16 @@ export const shotDir = join(root, 'docs', 'manual', 'shots');
 
 /**
  * The accessibility snapshot of a region with what changes from run to run masked: clock times and dates (also URL-encoded in a
- * link), Unix seconds, relative times (a bare "now" too, which turns into "1 minute ago" while a run goes on), UUIDs (time-based: a
- * finding's link, a user's ID), digests, the public hints of the seed's tokens (a new random token every run), and with
- * `maskNumbers` every number.
+ * link, and in a backup's ID), Unix seconds, relative times (a bare "now" too, which turns into "1 minute ago" while a run goes on,
+ * "last week", an age in the short units), UUIDs (time-based: a finding's link, a user's ID), digests, the public hints of the seed's
+ * tokens (a new random token every run), the ports of the profile's instance, and with `maskNumbers` every number.
  */
 export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers'>): Promise<string> {
   const raw = await region.ariaSnapshot();
   const masked = raw
     .replace(/\bqdr_([a-z]{2,8})_[0-9A-Za-z]{4}\b/g, 'qdr_$1_<hint>')
+    // The profile's instance: its ports are another number in each checkout (deploy/ui-dev/instance.sh).
+    .replace(/\b(localhost|127\.0\.0\.1):\d{2,5}\b/g, '$1:<port>')
     .replace(/\b\d{4}-\d{2}-\d{2}T\d{2}%3A\d{2}%3A\d{2}(?:\.\d+)?Z/g, '<time>')
     .replace(/\b1\d{9}\b/g, '<epoch>')
     // A UUID is time-based (version 7: a finding, a user), so a seed of another hour writes other ones.
@@ -175,12 +178,13 @@ export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers
     .replace(/\b\d{1,2}\.\d{1,2}\.\d{4}(?: \d{1,2}:\d{2}(?::\d{2})?)?(?: \([A-Z][a-z]{1,2}\.\))?/g, '<time>')
     .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, '<time>')
     .replace(/\b(?:in )?(?:an?|\d+) (?:second|minute|hour|day|week|month|year)s?(?: ago| from now)?\b/g, '<time>')
-    .replace(/\b(?:yesterday|today|tomorrow|just now)\b/gi, '<time>')
-    .replace(/\bnow\b/g, '<time>');
-  return (shot?.maskNumbers ? masked.replace(/\d[\d,.]*/g, '<n>').replace(/<n> (?:[KMGT]i?)?B\b/g, '<n> <unit>') : masked).trimEnd() + '\n';
     // An age in the short units (durationText: "3 h 12 min ago") and a backup's ID, which is its snapshot's time (20261129T020000Z-1c9e).
     .replace(/\b\d+ (?:d|h|min|s)(?: \d+ (?:h|min|s))? ago\b/g, '<time>')
     .replace(/\b\d{8}T\d{6}Z\b/g, '<time>')
+    .replace(/\b(?:yesterday|today|tomorrow|just now)\b/gi, '<time>')
+    .replace(/\b(?:last|next|this) (?:week|month|quarter|year)\b/g, '<time>')
+    .replace(/\bnow\b/g, '<time>');
+  return (shot?.maskNumbers ? masked.replace(/\d[\d,.]*/g, '<n>').replace(/<n> (?:[KMGT]i?)?B\b/g, '<n> <unit>') : masked).trimEnd() + '\n';
 }
 
 /**
@@ -201,9 +205,24 @@ export async function staleDocsShots(page: Page, screen: string, kind: Kind, sta
       out.push(`docs shot ${shot.id}: its region ${shot.region} is not one element on the screen: fix docs-shots.ts`);
       continue;
     }
-    if ((await ariaOf(region, shot)) !== readFileSync(file, 'utf8')) {
-      out.push(`docs shot ${shot.id} is stale: run make docs-shots GREP=${shot.id}`);
+    const now = await ariaOf(region, shot);
+    const committed = readFileSync(file, 'utf8');
+    if (now !== committed) {
+      out.push(`docs shot ${shot.id} is stale: run make docs-shots GREP=${shot.id}; ${firstDifference(committed, now)}`);
     }
   }
   return out;
+}
+
+/**
+ * The first line where the committed snapshot and the screen's differ, both sides: a stale shot says what changed, so that a shot
+ * that turns stale only in a long run names the state an earlier screen left behind.
+ */
+export function firstDifference(committed: string, now: string): string {
+  const a = committed.split('\n');
+  const b = now.split('\n');
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] !== b[i]) return `line ${i + 1}: committed ${JSON.stringify(a[i] ?? '')}, now ${JSON.stringify(b[i] ?? '')}`;
+  }
+  return 'the same lines';
 }

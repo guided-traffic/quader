@@ -2,15 +2,15 @@
 - img "Public": public
 - link "platform/debian-internal-packages-for-bookworm-and-trixie":
   - /url: /ui/projects/platform/repositories/debian-internal-packages-for-bookworm-and-trixie
-- img "Also distributed through the Bastion ui-dev (localhost:19591)": fort
+- img "Also distributed through the Bastion ui-dev (localhost:<port>)": fort
 - text: Debian (APT) Local
-- textbox "Client address": https://localhost:4700/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/
+- textbox "Client address": https://localhost:<port>/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/
 - button "Copy client address"
 - text: Install from
 - button "About Install from"
 - combobox "Install from":
-  - option "This installation (localhost:4700)" [selected]
-  - option "Bastion ui-dev · localhost:19591"
+  - option "This installation (localhost:<port>)" [selected]
+  - option "Bastion ui-dev · localhost:<port>"
 - paragraph:
   - strong: Token
   - text: The snippets read it from
@@ -26,7 +26,7 @@
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: "$ sudo install -d -m 0755 /etc/apt/keyrings $ curl -fsSL https://localhost:4700/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/signing-key.asc | sudo tee /etc/apt/keyrings/quader-platform-debian-internal-packages-for-bookworm-and-trixie.asc >/dev/null $ sudo tee /etc/apt/sources.list.d/quader-platform-debian-internal-packages-for-bookworm-and-trixie.sources >/dev/null <<'SOURCES' Types: deb URIs: https://localhost:4700/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/ Suites: stable Components: main Signed-By: /etc/apt/keyrings/quader-platform-debian-internal-packages-for-bookworm-and-trixie.asc SOURCES"
+    - text: "$ sudo install -d -m 0755 /etc/apt/keyrings $ curl -fsSL https://localhost:<port>/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/signing-key.asc | sudo tee /etc/apt/keyrings/quader-platform-debian-internal-packages-for-bookworm-and-trixie.asc >/dev/null $ sudo tee /etc/apt/sources.list.d/quader-platform-debian-internal-packages-for-bookworm-and-trixie.sources >/dev/null <<'SOURCES' Types: deb URIs: https://localhost:<port>/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/ Suites: stable Components: main Signed-By: /etc/apt/keyrings/quader-platform-debian-internal-packages-for-bookworm-and-trixie.asc SOURCES"
   - button "As a one-line .list file"
   - button "Remote without upstream keys"
 - region "Install":
@@ -41,7 +41,7 @@
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: "$ printf 'user = \"%s:%s\"\\n' quader \"${QUADER_TOKEN}\" | curl -fsS --config - --upload-file ./hello_1.0_amd64.deb \\ 'https://localhost:4700/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/upload/hello_1.0_amd64.deb?distribution=stable&component=main'"
+    - text: "$ printf 'user = \"%s:%s\"\\n' quader \"${QUADER_TOKEN}\" | curl -fsS --config - --upload-file ./hello_1.0_amd64.deb \\ 'https://localhost:<port>/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/upload/hello_1.0_amd64.deb?distribution=stable&component=main'"
 - region "Guide":
   - heading "Guide" [level=2]
   - heading "What a local repository is" [level=3]:

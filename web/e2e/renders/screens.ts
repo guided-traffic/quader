@@ -36,7 +36,8 @@ import {
 } from './seed';
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
 import { descriptionOpened, repositoryItems } from './descriptions';
-import { gradedPackage, manyVersionsPackage, publicGradedPackage, zipArchive } from './advisories';
+import { gradedPackage, manyVersionsPackage, publicGradedPackage } from './advisories';
+import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 import { anonymousCard, anonymousEndOfLife, anonymousFindings } from './anonymous-vulnerabilities';
 import { bastionScreens } from './bastion-gui';
 import { malwarePackage, quarantine } from './malware';
@@ -439,8 +440,8 @@ const userChips = async (drawer: Locator): Promise<void> => {
  */
 /**
  * Upload package on a local NuGet repository (R-NUGET-006, Q-UI-1364), against the profile's own server: the dialog with a package and its
- * symbol package chosen, then the result of the real push with the upload token (the same bytes each run, which a second run's push
- * answers as a replay), and the version's link.
+ * symbol package chosen, then the result of the real push with the upload token (the bytes the seed pushed first, screen-upload.ts,
+ * so the push replays in every run), and the version's link.
  */
 async function* nugetUpload(page: Page): AsyncGenerator<string> {
   const act = page.locator('quader-repository-items .files-actions button');
@@ -449,25 +450,10 @@ async function* nugetUpload(page: Page): AsyncGenerator<string> {
   await act.click();
   const dialog = page.locator('quader-nuget-upload-dialog');
   await expect(dialog.locator('.target')).toBeVisible();
-  const id = 'Acme.Platform.ScreenUpload';
-  const nuspec = (types: string) =>
-    Buffer.from(
-      `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>${id}</id><version>1.0.0</version><authors>Platform engineering</authors><description>Uploaded on the screen.</description>${types}</metadata></package>`,
-    );
+  const id = screenUpload.id;
   await dialog.locator('input[type=file]').setInputFiles([
-    {
-      name: `${id}.1.0.0.nupkg`,
-      mimeType: 'application/octet-stream',
-      buffer: zipArchive([{ name: `${id}.nuspec`, data: nuspec('') }, { name: `lib/net8.0/${id}.dll`, data: Buffer.from('MZ screen upload') }]),
-    },
-    {
-      name: `${id}.1.0.0.snupkg`,
-      mimeType: 'application/octet-stream',
-      buffer: zipArchive([
-        { name: `${id}.nuspec`, data: nuspec('<packageTypes><packageType name="SymbolsPackage" /></packageTypes>') },
-        { name: `lib/net8.0/${id}.pdb`, data: Buffer.concat([Buffer.from('BSJB'), Buffer.alloc(60)]) },
-      ]),
-    },
+    { name: `${id}.${screenUpload.version}.nupkg`, mimeType: 'application/octet-stream', buffer: screenUploadPackage() },
+    { name: `${id}.${screenUpload.version}.snupkg`, mimeType: 'application/octet-stream', buffer: screenUploadSymbols() },
   ]);
   yield 'upload';
   await dialog.locator('.dialog-actions .btn-confirm').click();

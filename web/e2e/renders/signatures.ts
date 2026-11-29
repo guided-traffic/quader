@@ -526,6 +526,17 @@ ON CONFLICT (signature_id, project_id) DO UPDATE SET state = EXCLUDED.state, anc
        anchor_epoch = EXCLUDED.anchor_epoch, computed_at = EXCLUDED.computed_at;`;
 }
 
+/**
+ * Removes the trust rows of a project the seed does not write for the signature: the trust job's own, written when it judged the row
+ * again by the anchors' real material (trustSettled), under which the seed's signers are untrusted. A project's row is what a reader
+ * in the project sees, so one left by the job made chart-render-kit 3.9.0 read "Signed · signer not trusted" on an instance whose
+ * backend had started again, while its installation row said public.
+ */
+function projectRowsGone(sig: string, keep: string | null): string {
+  const kept = keep === null ? '' : ` AND project_id <> (SELECT id FROM project WHERE key = ${lit(keep)})`;
+  return `DELETE FROM signature_trust WHERE signature_id = ${sig} AND project_id IS NOT NULL${kept};`;
+}
+
 /** The package or image name an attachment is under; none for a generic file. */
 function attachmentName(s: Seeded): string {
   if (s.subjectPath.includes('/_tags/')) return lit(s.subjectPath.split('/_tags/')[0]!);
@@ -570,7 +581,28 @@ SELECT ${repoId(s.project, s.repo)}, ${sig}, ${lit(s.location)},
  WHERE ${sig} IS NOT NULL
 ON CONFLICT (repo_id, signature_id, location) DO NOTHING;
 ${s.trust ? trustSql(sig, s.trust, null) : ''}
-${s.projectTrust ? trustSql(sig, s.projectTrust, s.projectTrust.project) : ''}`;
+${s.projectTrust ? trustSql(sig, s.projectTrust, s.projectTrust.project) : ''}
+${projectRowsGone(sig, s.projectTrust?.project ?? null)}`;
+}
+
+/**
+ * Waits until the trust job has no trust row of an older anchor epoch left. A backend that starts on the profile's database raises the
+ * epoch (its configuration declares no anchor, so it removes the seed's anchor of the Helm values, R-SIG-018) and the job judges every
+ * row again by the anchors' real material, under which the seed's signers are untrusted, and writes rows for the projects with anchors
+ * as well (seen on 2026-11-29: the provenance of chart-render-kit 3.9.0 went from public to untrusted at the start, and its project's
+ * row, which the seed does not write, stayed untrusted after the seed). The version's tab Signatures (the documentation's shot
+ * `signatures-version`) read "Signed · signer not trusted" on an instance whose backend had started again and "Verified · public" on a
+ * fresh one. Called before {@link seedSignatures}, which then writes its rows at the current epoch and removes the job's project rows
+ * (projectRowsGone), and the job has nothing left to judge.
+ */
+export async function trustSettled(admin: Api): Promise<void> {
+  for (let i = 0; i < 120; i++) {
+    const res = await admin.get('/api/v1/signatures/settings');
+    await expectStatus(res, [200], 'signature settings');
+    if (((await res.json()) as { backlog: { stale: number } }).backlog.stale === 0) return;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error('the trust job still judged rows of an older anchor epoch after two minutes');
 }
 
 /**

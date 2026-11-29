@@ -3,7 +3,7 @@
 - link "platform/nuget":
   - /url: /ui/projects/platform/repositories/nuget
 - text: NuGet Virtual
-- textbox "Client address": https://localhost:4700/api/nuget/platform/nuget/
+- textbox "Client address": https://localhost:<port>/api/nuget/platform/nuget/
 - button "Copy client address"
 - text: Client
 - combobox "Client":
@@ -25,7 +25,7 @@
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: "$ dotnet nuget add source https://localhost:4700/api/nuget/platform/nuget/v3/index.json --name quader \\ --username quader --password \"${QUADER_TOKEN}\" --store-password-in-clear-text"
+    - text: "$ dotnet nuget add source https://localhost:<port>/api/nuget/platform/nuget/v3/index.json --name quader \\ --username quader --password \"${QUADER_TOKEN}\" --store-password-in-clear-text"
   - button "In PowerShell"
   - button "As a nuget.config file"
   - button "In paket.dependencies"
@@ -46,7 +46,7 @@
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: "$ dotnet nuget push bin/Release/Acme.Widgets.1.2.3.nupkg --source https://localhost:4700/api/nuget/platform/nuget/v3/index.json --api-key \"${QUADER_TOKEN}\""
+    - text: "$ dotnet nuget push bin/Release/Acme.Widgets.1.2.3.nupkg --source https://localhost:<port>/api/nuget/platform/nuget/v3/index.json --api-key \"${QUADER_TOKEN}\""
   - button "In PowerShell"
 - region "Guide":
   - heading "Guide" [level=2]

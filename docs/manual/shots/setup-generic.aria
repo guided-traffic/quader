@@ -3,7 +3,7 @@
 - link "web-frontend/assets":
   - /url: /ui/projects/web-frontend/repositories/assets
 - text: Generic Local
-- textbox "Client address": https://localhost:4700/files/web-frontend/assets/
+- textbox "Client address": https://localhost:<port>/files/web-frontend/assets/
 - button "Copy client address"
 - text: Client
 - combobox "Client":
@@ -31,7 +31,7 @@
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: $ quader_curl --fail --location --output <name> "https://localhost:4700/files/web-frontend/assets/<path>"
+    - text: $ quader_curl --fail --location --output <name> "https://localhost:<port>/files/web-frontend/assets/<path>"
   - paragraph: Checks the download against the SHA-256 on the file's page.
   - figure "Command, shell":
     - text: shell
@@ -43,7 +43,7 @@
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: $ quader_curl --fail --upload-file <file> "https://localhost:4700/files/web-frontend/assets/<path>"
+    - text: $ quader_curl --fail --upload-file <file> "https://localhost:<port>/files/web-frontend/assets/<path>"
 - region "Guide":
   - heading "Guide" [level=2]
   - heading "What a generic local repository is" [level=3]:

@@ -83,5 +83,5 @@
     - code: vulnerabilities.sources.kev.repository
     - text: for the catalog). Whoever may deploy to that repository decides the advisory data of this installation.
   - heading "OSV npm" [level=3]
-  - text: "curl -fsSLO https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip printf 'header = \"Authorization: Bearer %s\"\\n' \"${QUADER_TOKEN}\" | curl -fsS --config - -T all.zip https://localhost:4700/files/platform/advisory-mirror/osv/npm/all.zip"
+  - text: "curl -fsSLO https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip printf 'header = \"Authorization: Bearer %s\"\\n' \"${QUADER_TOKEN}\" | curl -fsS --config - -T all.zip https://localhost:<port>/files/platform/advisory-mirror/osv/npm/all.zip"
   - button "Copy the commands"

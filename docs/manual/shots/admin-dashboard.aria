@@ -6,7 +6,7 @@
   - text: Degraded Version
   - strong: dev
   - text: Base URL
-  - strong: https://localhost:<n>
+  - strong: https://localhost:<port>
   - text: Replicas
   - strong: <n> of <n> ready
   - link "System status":
@@ -120,7 +120,8 @@
   - term: Jobs failed <time>
   - definition: "<n>"
   - term: Last backup
-  - definition: No backup yet
+  - definition:
+    - time: <time>
   - term: Active key
   - definition: dev
   - link "View jobs":

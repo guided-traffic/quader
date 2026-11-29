@@ -3,7 +3,7 @@
 - link "platform/ansible":
   - /url: /ui/projects/platform/repositories/ansible
 - text: Ansible Galaxy Virtual
-- textbox "Client address": https://localhost:4700/api/ansible/platform/ansible/
+- textbox "Client address": https://localhost:<port>/api/ansible/platform/ansible/
 - button "Copy client address"
 - paragraph:
   - strong: Token
@@ -24,7 +24,7 @@
     - text: ansible.cfg
     - button "Download ansible.cfg": Download
     - button "Copy snippet"
-    - text: "[galaxy] server_list = quader [galaxy_server.quader] url=https://localhost:4700/api/ansible/platform/ansible/"
+    - text: "[galaxy] server_list = quader [galaxy_server.quader] url=https://localhost:<port>/api/ansible/platform/ansible/"
   - paragraph:
     - code: ansible.cfg
     - text: does not expand variables, so the token comes from this one.

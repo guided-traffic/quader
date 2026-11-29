@@ -130,8 +130,11 @@ flowchart LR
 kind of user and walk state, and the region (one element); `height` bounds the picture (560 px by default). Write
 `![what the picture shows](../shots/<id>.light.png)` as a paragraph of its own, run `make docs-shots GREP=<id>` (the profile, the
 seed, about 3 s a shot) and commit the three files. A picture is at most 120 KiB, all together at most 6 MiB. A change of a screen that
-moves its region's text or structure fails the leg of `ui-layout` that renders it ("docs shot `<id>` is stale"): take the shot again in
-the same change. A change of `_tokens.scss` takes them all again (`make docs-shots`).
+moves its region's text or structure fails the leg of `ui-layout` that renders it ("docs shot `<id>` is stale", with the first line
+that differs): take the shot again in the same change. A change of `_tokens.scss` takes them all again (`make docs-shots`).
+What honestly changes from run to run is masked in the snapshot (`ariaOf`: times and ages, IDs, digests, token hints, the instance's
+ports); what a shot shows must not depend on the screens rendered before it, so a state it needs is the seed's own, written by the
+global setup (the backup runs of `backups.ts`, for example), never left by another screen's walk.
 
 ## The generated reference
 

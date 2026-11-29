@@ -17,6 +17,7 @@ import {
   zipArchive,
 } from './advisories';
 import { edge, stateDir } from './paths';
+import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 
 /**
  * The data of `make ui-renders` (docs/developer/web-ui.md#renders-of-every-screen): four projects (one with a long name and key), repositories of every
@@ -911,6 +912,13 @@ async function publishNuget(ctx: APIRequestContext, auth: Record<string, string>
     }),
     );
     await expectStatus(res, [200, 201, 202, 409], `nuget push ${nugetPackage.name} ${version}`);
+  }
+  // The package the screen's upload pushes (screen-upload.ts), with the same bytes: there from the start of every run.
+  for (const [resource, data] of [['package', screenUploadPackage()], ['symbolpackage', screenUploadSymbols()]] as const) {
+    const res = await patient(() =>
+      ctx.put(`/api/nuget/${otherProject}/nuget-internal/v3/${resource}`, { data, headers: { ...auth, 'Content-Type': 'application/octet-stream' } }),
+    );
+    await expectStatus(res, [200, 201, 202, 409], `nuget push ${screenUpload.id} ${resource}`);
   }
 }
 

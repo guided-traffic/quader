@@ -291,7 +291,7 @@
       - cell "Details Image scanning database":
         - link "Details Image scanning database":
           - /url: /ui/admin/upstream/scanner-trivy
-    - row "ClamAV definitions upstream/clamav Use In use by the malware scan Clients ClamAV definition updates Serves the definitions to your ClamAV installations. Visibility Public Public Also distributed through the Bastion ui-dev (localhost:19591) Details ClamAV definitions":
+    - row "ClamAV definitions upstream/clamav Use In use by the malware scan Clients ClamAV definition updates Serves the definitions to your ClamAV installations. Visibility Public Public Also distributed through the Bastion ui-dev (localhost:<port>) Details ClamAV definitions":
       - rowheader "ClamAV definitions upstream/clamav":
         - link "ClamAV definitions":
           - /url: /ui/admin/upstream/clamav
@@ -301,11 +301,11 @@
         - text: Clients
         - switch "ClamAV definition updates" [checked]
         - text: Serves the definitions to your ClamAV installations.
-      - cell "Visibility Public Public Also distributed through the Bastion ui-dev (localhost:19591)":
+      - cell "Visibility Public Public Also distributed through the Bastion ui-dev (localhost:<port>)":
         - text: Visibility
         - img "Public": public
         - text: Public
-        - img "Also distributed through the Bastion ui-dev (localhost:19591)": fort
+        - img "Also distributed through the Bastion ui-dev (localhost:<port>)": fort
       - cell "Details ClamAV definitions":
         - link "Details ClamAV definitions":
           - /url: /ui/admin/upstream/clamav
