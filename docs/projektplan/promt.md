@@ -362,6 +362,12 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   `deploy/helm/quader-docs`; the imprint and the privacy notice come from the chart's values (his Flux repository), never into the
   white-label repository. His imprint cites § 5 TMG and § 55 Abs. 2 RStV, replaced by § 5 DDG (2024) and § 18 Abs. 2 MStV (2020); his
   site has no privacy notice, so the docs site's is written to what the container does. Brief `.dev/briefs/docs-d5.md`; started 07:10.
+- **Landed at 07:2x, 31 commits:** LHF-2 (the last of the ten), Docs C2 to C8, the leftovers package (H-404 closed by migration
+  00165, H-2459, three doc sweeps), the `annotate` hint, the re-taken shots with their masks, the NG0955 fixture. Gates on the stack: the
+  thirteen, chart, archtest, ui-states, the shots' freshness check over every screen behind a shot (83 passed), and **every integration
+  area** (70 areas, 69 ok; the 70th fixed and green alone). The one red, `ansiblevirtual` `TestR_ANS_022_ARoleIdNamesItsMember…`, was red on main too: `a25e89f17`
+  (LHF-3) made a served role ID a member tag (8 hex digits of a hash of the row id) and left the area's test expecting the member's
+  key; the test now expects the tag. `cmd`, `idapi` and `stack` under `test/integration/` are helpers, no areas.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
