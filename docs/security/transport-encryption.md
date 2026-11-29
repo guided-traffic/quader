@@ -20,7 +20,7 @@ rotation reaches a running process. The configuration keys are listed in the ref
 | every role to Sentinels | `valkey.sentinel.tls` (follows `valkey.tls`) | `true` | as the data nodes | on each handshake |
 | every role and the Jobs of the backup lane to the object store | `storage.connections[].endpoint`, `storage.connections[].ca_file` | an endpoint without a scheme is `https` ([Q-STOR-15](../spec/storage.md#q-stor-15--object-store-endpoint-without-a-scheme)) | `ca_file` only when it is set; else the outbound factory's trust store (the system roots while `proxy.outbound.tls.use_system_roots`, plus `proxy.outbound.tls.ca_files`) | on each check of the outbound transport |
 | outbound HTTP clients | `proxy.outbound.tls` | system roots, `min_version` `1.2` | chain and host name | at most every 10 s on use |
-| OTLP span export | `tracing.ca_file`, `tracing.protocol` | off until `tracing.enabled` | the system roots, or `ca_file` (refused with an `http://` endpoint) | **once, at start** ([H-69](#h-69--tracingca_file-is-read-once-at-start)) |
+| OTLP span export | `tracing.ca_file`, `tracing.protocol` | off until `tracing.enabled` | the system roots, or `ca_file` (refused with an `http://` endpoint) | at the next handshake, at most once a second |
 | worker to the scanner's listener, scanner to the scan listener of `packages` ([link_tls.go](../../internal/httpserver/link_tls.go), [outbound/link.go](../../internal/outbound/link.go)) | `server.internal_tls.ca_file`, `vulnerabilities.images.scanner`, `vulnerabilities.images.registry` ([R-ARCH-038](../spec/architecture.md#r-arch-038--tls-between-quaders-pods)) | each end's own kind's pair, mutual TLS; plain HTTP with the chart's `tls.enabled: false` ([H-1043](image-scanning.md#h-1043--with-tlsenabled-false-the-scanners-links-are-not-authenticated)) | both ends: the chain against the internal CA, and the other kind's name listed exactly among the certificate's DNS names (`<fullname>-vuln-scanner-trivy`, `-malware-scanner-clamav`, `-worker`, `-packages`, `.<namespace>.svc`; [Q-ARCH-552](../spec/architecture.md#q-arch-552--each-end-of-a-link-requires-one-name-listed-exactly-in-the-other-ends-certificate), [H-1072](#h-1072--the-name-check-is-as-strong-as-the-issuers-rule-of-who-may-request-a-name)) | every `reload_interval`, for the next handshake; the worker opens a connection per call |
 
 Plaintext needs an explicit switch on each of these: `database.allow_insecure` for `disable`, `allow` and `prefer`,
@@ -257,16 +257,6 @@ verify (the kubelet does not) cannot tell it from the real one. Subject: what `:
 probe answers and, with `metrics.auth: none`, the metrics; both are readable by an on-path attacker who impersonates the
 listener. What makes it real: a late or broken Secret together with an attacker on the path to `:8081`, which the ops
 NetworkPolicy ([H-41](../spec/operations-and-observability.md#h-41--ingress-enforcement-is-verified-on-one-cni-only)) is meant to prevent.
-
-### H-69 · `tracing.ca_file` is read once at start
-
-Stage: the OTLP exporter's trust store ([observability/otlp.go](../../internal/observability/otlp.go), `newOTLPExporter`).
-
-Dormant: live only with `tracing.enabled` and a `tracing.ca_file` whose CA rotates. The file is read when the exporter is
-built, and the exporter keeps that pool. A rotated collector CA is not trusted until the process restarts, and the export fails
-in the meantime. The span export itself has no egress policy ([H-53](../spec/operations-and-observability.md#h-53--span-export-bypasses-the-egress-address-policy)).
-
-What makes it real: a collector certificate issued by a new CA while the process keeps the old one.
 
 ### H-584 · Behind a transaction-mode pooler Quader verifies the pooler, and the pooler's leg to PostgreSQL is the pooler's own setting
 

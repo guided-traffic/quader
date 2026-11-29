@@ -697,8 +697,8 @@ Acceptance criteria:
 `internal/tlsfiles` is a leaf layer, like the table registry of `internal/backup/tables`: every layer may
 use it, it imports only the standard library and the Prometheus client, and it never dials. The packages that present
 or trust TLS material import it: `httpserver` (listeners), `meta/postgres`, `cluster` (Valkey), `outbound` (the trust
-stores, which the object-store client uses), and `app` for its metric families. The OTLP trace exporter reads its CA file
-directly, once ([H-69](../security/transport-encryption.md#h-69--tracingca_file-is-read-once-at-start)). The rules of
+stores, which the object-store client uses), and `app` for its metric families, and `observability` for the OTLP trace exporter's CA file, verified at each handshake against the
+pool it holds then. The rules of
 [R-ARCH-035](#r-arch-035--tls-on-quaders-listeners-and-reloadable-tls-material) apply to every importer.
 
 ### R-ARCH-003 · Go module and package layout

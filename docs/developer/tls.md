@@ -142,5 +142,5 @@ Certificates for Quader's own listeners come from `tlstest.NewCA` in the test; n
 - Client certificates against the real servers: the integration stack's PostgreSQL, PgBouncer and Valkey do not
   request client certificates (`tls-auth-clients no`, no `ssl_ca_file`), so the per-connection reload of a client
   pair is proven only against the fake servers of the unit tests.
-- `tracing.ca_file` is read once at start (`internal/observability`); it is the one outbound CA outside this mechanism.
+- `tracing.ca_file` is a reloader of its own (`collectorTLS` in `internal/observability`): the exporter verifies the chain and the host name by hand against its pool at each handshake, because the standard library reads `RootCAs` once per configuration.
 - No OCSP stapling, no CRL or OCSP check of client certificates on the listeners.

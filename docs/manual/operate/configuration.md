@@ -66,7 +66,7 @@ Quader reads the configuration file and the environment once, at start. A change
 | OIDC client secret file | Live: read again when the file changes |
 | Break-glass password file | Live: checked every `auth.break_glass.check_interval` (10 s); a rotation refuses the local sign-in for `auth.break_glass.rotation_hold` (2 min) and ends the break-glass sessions |
 | Metrics bearer token file (`metrics.bearer_token_file`) | Live: read on each scrape |
-| Tracing CA file (`tracing.ca_file`) | At the next start; read once |
+| Tracing CA file (`tracing.ca_file`) | At the next connection to the collector |
 | Settings changed in **Admin area › Settings › Authentication** | Live on every replica within `auth.revocation_bound` (2 s) |
 
 ## Settings in the UI versus the configuration file

@@ -15,7 +15,7 @@ Every connection Quader accepts or makes can be encrypted. The listeners serve p
 | `api`, `packages` and `worker` to Valkey and the Sentinels | `valkey.tls`, `valkey.sentinel.tls` | `verify-full`, system roots without a CA file | on each handshake |
 | `api`, `packages` and `worker` to each object-store connection | `endpoint` and `ca_file` of the connection's element in `storage.connections` | `https`, the outbound trust store | on use, at most every 10 s |
 | Remote repositories to their upstreams | `proxy.outbound.tls` | system roots, TLS 1.2 or later | on use, at most every 10 s |
-| Span export (tracing) | `tracing.ca_file` | off | once, at start |
+| Span export (tracing) | `tracing.ca_file` | off | at the next connection, at most once a second |
 
 ## TLS on Quader's own listeners
 
@@ -245,7 +245,6 @@ Quader reads every certificate, key and CA file again and compares the content, 
 - PostgreSQL files apply to the next new connection, Valkey files to the next handshake. Pooled connections are replaced after `database.pool.max_conn_lifetime` and `valkey.max_conn_lifetime` (30 minutes each by default).
 - Object-store and upstream CA files apply to the next connection after a check, at most every 10 s.
 - A file that does not load (half-written, key and certificate not matching, expired, garbage) leaves the previous material in service, adds one to `quader_tls_reload_errors_total` and logs an error that names the file. A pair whose validity starts in the future waits and is checked again on every pass.
-- `tracing.ca_file` is the exception: it is read once at start, so a new collector CA needs a restart.
 
 At start the behaviour is stricter: a listener pair that does not load keeps the replica unready until it loads, and a PostgreSQL, Valkey or object-store `ca_file` that does not load ends the process.
 

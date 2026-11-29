@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -20,6 +21,7 @@ import (
 	"google.golang.org/grpc/credentials"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/tlsfiles"
 )
 
 // newOTLPExporter builds the span exporter of tracing.protocol. Unset quader keys
@@ -28,15 +30,11 @@ import (
 func newOTLPExporter(ctx context.Context, cfg config.Tracing) (sdktrace.SpanExporter, error) {
 	var tlsCfg *tls.Config
 	if cfg.CAFile != "" {
-		pem, err := os.ReadFile(cfg.CAFile)
-		if err != nil {
-			return nil, fmt.Errorf("tracing: read ca_file: %w", err)
+		roots := tlsfiles.New(tlsfiles.Spec{CAFiles: []string{cfg.CAFile}}, tlsfiles.Labels{Kind: tlsfiles.KindTracing})
+		if err := roots.Loaded(); err != nil {
+			return nil, fmt.Errorf("tracing: ca_file: %w", err)
 		}
-		pool := x509.NewCertPool()
-		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("tracing: ca_file %s holds no PEM certificate", cfg.CAFile)
-		}
-		tlsCfg = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+		tlsCfg = collectorTLS(roots)
 	}
 	var headers map[string]string
 	if cfg.HeadersFile != "" {
@@ -78,6 +76,31 @@ func newOTLPExporter(ctx context.Context, cfg config.Tracing) (sdktrace.SpanExpo
 		return nil, fmt.Errorf("tracing: otlp http exporter: %w", err)
 	}
 	return exp, nil
+}
+
+// collectorTLS verifies the collector against the CA file as it is now, so a rotated CA is trusted from the next handshake without a
+// restart (R-ARCH-035). The standard library reads RootCAs once per configuration, so the chain and the host name are verified by hand
+// against the pool the reloader holds at the handshake; a file that does not load keeps the previous pool.
+func collectorTLS(roots *tlsfiles.Reloader) *tls.Config {
+	return &tls.Config{
+		MinVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: true, //nolint:gosec // G402: VerifyConnection below verifies the chain and the host name
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			if len(cs.PeerCertificates) == 0 {
+				return errors.New("the trace collector presented no certificate")
+			}
+			if cs.ServerName == "" {
+				return errors.New("no host name to verify the trace collector's certificate against")
+			}
+			roots.Refresh(time.Second)
+			inter := x509.NewCertPool()
+			for _, c := range cs.PeerCertificates[1:] {
+				inter.AddCert(c)
+			}
+			_, err := cs.PeerCertificates[0].Verify(x509.VerifyOptions{Roots: roots.Pool(), Intermediates: inter, DNSName: cs.ServerName})
+			return err
+		},
+	}
 }
 
 // readHeadersFile reads "Name: value" lines. The values are secrets and never

@@ -87,10 +87,10 @@ This page lists what this version of Quader does not do, and the known weak spot
 
 ## TLS and network
 
-- A loaded certificate keeps being served after it expires; only the expiry metric warns. Alert on it as shown in [TLS and certificates](tls-and-certificates.md).
+- A loaded certificate keeps being served after it expires; the chart's alerts `QuaderTLSCertificateExpiring` and `QuaderTLSCertificateExpired` warn ([TLS and certificates](tls-and-certificates.md)).
 - Client certificates are not checked for revocation (no CRL, no OCSP).
 - Connections that are open during a certificate rotation keep the old certificate until they close.
-- `tracing.ca_file` and the stored-secret key files are read only at start; a change needs a restart.
+- The stored-secret key files are read only at start; a change needs a restart.
 - The ops listener has no sign-in of its own; the metrics token (`metrics.auth: static`) is optional. The chart's NetworkPolicy is what keeps others out.
 - The client address in logs, audit events and rate limits follows the forwarded header of the proxies in `server.trusted_proxies`. List only proxies that append the real client address.
 

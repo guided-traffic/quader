@@ -34,6 +34,8 @@ const (
 	KindValkey      = "valkey"
 	KindObjectStore = "objectstore"
 	KindOutbound    = "outbound"
+	// KindTracing is the CA file the trace exporter verifies its collector against (tracing.ca_file).
+	KindTracing = "tracing"
 	// KindClient is the pair a process presents and the CA it verifies against on a link between quader's pods (R-ARCH-038);
 	// the listener label names the link's far end: vuln-scanner-trivy, malware-scanner-clamav or scan.
 	KindClient = "client"

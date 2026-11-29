@@ -224,7 +224,7 @@ The image scanning works in the scanner pods. Their spool holds the analyses and
 1. Follow [Rotate a listener certificate](tls-and-certificates.md#rotate-a-listener-certificate), and check `quader_tls_reloads_total` and `quader_tls_certificate_expiry_timestamp_seconds`.
 2. `quader_tls_reload_errors_total` rising: the error log record names the file. Compare the key and the certificate, and check that a Secret was not written half way. The old material stays in service meanwhile.
 3. A pod whose `/readyz?verbose=1` shows `tls` failing, or that serves a temporary certificate (`quader_tls_temporary_certificate`): the listener's Secret is missing or wrong at start ([Common failures](tls-and-certificates.md#common-failures)).
-4. `tracing.ca_file` and the stored-secret key files are read only at start: those need a restart.
+4. The stored-secret key files are read only at start: those need a restart.
 5. A connection already open keeps the certificate it negotiated until it closes.
 
 **When to escalate.** To whoever runs the certificate issuer when the Secret does not change at all. To the maintainers when the new file loads (`quader_tls_reloads_total` rises) and clients still get the old one after a reconnect.
