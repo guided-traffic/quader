@@ -6,8 +6,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"net/http"
 	"strings"
@@ -165,11 +163,6 @@ func random(n int) []byte {
 	return b
 }
 
-func digestOf(b []byte) string {
-	s := sha256.Sum256(b)
-	return "sha256:" + hex.EncodeToString(s[:])
-}
-
 // do sends a request to replica i as the user.
 func (f *uploadFixture) do(i int, user, method, path string, body []byte, hdr ...string) response {
 	f.e.t.Helper()
@@ -220,7 +213,7 @@ func (f *uploadFixture) seed(repoKey, name string, data []byte) string {
 		f.e.t.Fatal(err)
 	}
 	defer sp.Close()
-	d := digestOf(data)
+	d := shaOf(data)
 	if _, err := r.items.Commit(ctx, items.CommitSpec{
 		Repo: repo, Path: repository.Cleaned{Path: oci.BlobPath(name, d)}, Spooled: sp, MediaType: "application/octet-stream", Origin: items.OriginUpload,
 	}); err != nil {
@@ -243,7 +236,7 @@ func openMultiparts(t *testing.T, f *uploadFixture) int {
 func TestR_OCI_011_AChunkedUploadAcrossThreeReplicasYieldsTheBlob(t *testing.T) {
 	f := newUploadFixture(t)
 	data := random(2*partSize + partSize/2)
-	d := digestOf(data)
+	d := shaOf(data)
 	c1, c2, last := data[:partSize+1024], data[partSize+1024:2*partSize+2048], data[2*partSize+2048:]
 	path, id := f.start(1, "writer", "oci-local", "team/app")
 
@@ -269,7 +262,7 @@ func TestR_OCI_011_AChunkedUploadAcrossThreeReplicasYieldsTheBlob(t *testing.T) 
 	}
 	for i := range f.replicas {
 		got := f.do(i, "reader", http.MethodGet, "oci-local/team/app/blobs/"+d, nil)
-		if got.status != http.StatusOK || digestOf(got.body) != d {
+		if got.status != http.StatusOK || shaOf(got.body) != d {
 			t.Fatalf("replica %d serves %d, %d bytes", i, got.status, len(got.body))
 		}
 	}
@@ -302,7 +295,7 @@ func TestR_OCI_011_AnOutOfOrderChunkIs416WithTheRangeOnAnyReplica(t *testing.T) 
 		t.Fatalf("Range = %q", res.header.Get("Range"))
 	}
 	// the last bytes of a finalize are held to the same rule
-	d := digestOf([]byte("0123456789ab"))
+	d := shaOf([]byte("0123456789ab"))
 	res = f.do(1, "writer", http.MethodPut, path+"?digest="+d, []byte("ab"), "Content-Range", "9-10")
 	wantOCI(t, res, http.StatusRequestedRangeNotSatisfiable, "BLOB_UPLOAD_INVALID")
 	wantOCI(t, f.do(1, "writer", http.MethodPut, path+"?digest="+d, []byte("ab"), "Content-Range", "10-11"), http.StatusCreated, "")
@@ -312,7 +305,7 @@ func TestR_OCI_011_AnOutOfOrderChunkIs416WithTheRangeOnAnyReplica(t *testing.T) 
 func TestR_OCI_011_AWrongDigestIsRefusedAndTheSessionIsKept(t *testing.T) {
 	f := newUploadFixture(t)
 	data := []byte("a small blob")
-	good, wrong := digestOf(data), digestOf([]byte("another"))
+	good, wrong := shaOf(data), shaOf([]byte("another"))
 	path, _ := f.start(0, "writer", "oci-local", "app")
 	wantOCI(t, f.do(1, "writer", http.MethodPatch, path, data), http.StatusAccepted, "")
 	wantOCI(t, f.do(2, "writer", http.MethodPut, path+"?digest="+wrong, nil), http.StatusBadRequest, "DIGEST_INVALID")
@@ -364,7 +357,7 @@ func TestR_OCI_011_AnAbortedSessionLeavesNoUpload(t *testing.T) {
 		t.Fatalf("%d multipart uploads after the abort", m)
 	}
 	for _, method := range []string{http.MethodGet, http.MethodPatch, http.MethodPut, http.MethodDelete} {
-		wantOCI(t, f.do(0, "writer", method, path+"?digest="+digestOf(nil), nil), http.StatusNotFound, "BLOB_UPLOAD_UNKNOWN")
+		wantOCI(t, f.do(0, "writer", method, path+"?digest="+shaOf(nil), nil), http.StatusNotFound, "BLOB_UPLOAD_UNKNOWN")
 	}
 }
 
@@ -377,7 +370,7 @@ func TestR_OCI_011_ASessionOfAnotherPrincipalOrNameIs404(t *testing.T) {
 	probe := func(who, p string) {
 		t.Helper()
 		for _, method := range []string{http.MethodGet, http.MethodPatch, http.MethodPut, http.MethodDelete} {
-			res := f.do(2, who, method, p+"?digest="+digestOf([]byte("mine")), []byte("x"))
+			res := f.do(2, who, method, p+"?digest="+shaOf([]byte("mine")), []byte("x"))
 			if res.status != http.StatusNotFound || !strings.Contains(string(res.body), `"BLOB_UPLOAD_UNKNOWN"`) {
 				t.Errorf("%s %s as %s: %d %s", method, p, who, res.status, res.body)
 			}
@@ -394,7 +387,7 @@ func TestR_OCI_011_ASessionOfAnotherPrincipalOrNameIs404(t *testing.T) {
 	if st.status != http.StatusNoContent || st.header.Get("Range") != "0-3" {
 		t.Fatalf("the owner's session: %d %v", st.status, st.header)
 	}
-	wantOCI(t, f.do(0, "writer", http.MethodPut, path+"?digest="+digestOf([]byte("mine")), nil), http.StatusCreated, "")
+	wantOCI(t, f.do(0, "writer", http.MethodPut, path+"?digest="+shaOf([]byte("mine")), nil), http.StatusCreated, "")
 }
 
 // A caller without deploy starts nothing.
@@ -406,7 +399,7 @@ func TestR_OCI_011_ACallerWithoutDeployStartsNoUpload(t *testing.T) {
 		if res.status != http.StatusForbidden && res.status != http.StatusNotFound {
 			t.Errorf("%s: %d %s", who, res.status, res.body)
 		}
-		d := digestOf([]byte("x"))
+		d := shaOf([]byte("x"))
 		res = f.do(0, who, http.MethodPost, "oci-local/app/blobs/uploads/?digest="+d, []byte("x"))
 		if res.status != http.StatusForbidden && res.status != http.StatusNotFound {
 			t.Errorf("%s monolithic: %d %s", who, res.status, res.body)
@@ -475,7 +468,7 @@ func TestR_OCI_012_AMountFromAnUnreadableRepositoryOpensASessionAndSaysNothingMo
 	for name, q := range map[string]string{
 		"a repository that does not exist": query(secret, "it/oci-nowhere/vault"),
 		"a name the repository lacks":      query(secret, "it/oci-secret/none"),
-		"a blob the name lacks":            query(digestOf([]byte("never stored")), "it/oci-secret/vault"),
+		"a blob the name lacks":            query(shaOf([]byte("never stored")), "it/oci-secret/vault"),
 		"a repository without a grant":     query(other, "it/oci-source/base"),
 		"no from":                          "oci-local/team/app/blobs/uploads/?mount=" + secret,
 		"a from that is no name":           query(secret, "it/oci-secret/Vault"),
@@ -520,7 +513,7 @@ func TestR_OCI_012_AManifestDigestIsNoBlobSource(t *testing.T) {
 	f := newUploadFixture(t)
 	cfg := f.seed("oci-source", "base", []byte("{}"))
 	m := ociManifest(cfg)
-	d := digestOf(m)
+	d := shaOf(m)
 	res := f.replicas[0].do("pusher", http.MethodPut, apiPrefix+"oci-source/base/manifests/"+d, bytes.NewReader(m), "Content-Type", ociCT)
 	wantOCI(t, res, http.StatusCreated, "")
 	res = f.do(1, "mover", http.MethodPost, "oci-local/team/app/blobs/uploads/?mount="+d+"&from=it/oci-source/base", nil)

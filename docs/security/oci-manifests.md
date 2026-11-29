@@ -41,8 +41,9 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 5. The digest is the SHA-256 of the received bytes; a push by digest whose digest differs answers `DIGEST_INVALID`. A digest the journal
    replay withheld under the name answers 409 until an administrator reinstates it ([oci-content.md](oci-content.md#after-a-restore)).
 6. Every config, layer and index entry must be stored under the same name (`MANIFEST_BLOB_UNKNOWN` otherwise): bytes that another name or
-   repository holds do not count. A foreign layer (one with `urls` or a non-distributable media type) and the `subject` are not required.
-   An index entry the replay withheld is refused the same way.
+   repository holds do not count, and each must have the size its descriptor declares (`MANIFEST_INVALID` otherwise), so a screen never
+   sums a claimed size of a stored blob. A foreign layer (one with `urls` or a non-distributable media type) and the `subject` are not
+   required. An index entry the replay withheld is refused the same way.
 7. The shadowing check of R-REPO-048 runs while the name has no live version.
 8. The commit (below).
 
@@ -87,8 +88,8 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 
 ## What this does not cover
 
-- [H-600](../spec/formats/oci.md#h-600--the-sizes-a-manifest-declares-are-not-compared-with-the-stored-blobs): the sizes a manifest
-  declares are the pusher's claims, not compared with the stored blobs, and the package screen sums them.
+- [H-600](../spec/formats/oci.md#h-600--a-foreign-layers-size-is-the-pushers-claim): a foreign layer's declared size is not checked
+  and counts in the size the package screen shows.
 - [H-602](../spec/formats/oci.md#h-602--the-first-push-of-a-name-by-digest-can-claim-the-name-for-a-caller-that-never-pushes-a-tag): a
   push by digest claims an unclaimed name for a holder of `deploy` that never pushes a tag.
 - [H-604](../spec/formats/oci.md#h-604--the-shadowing-check-is-asked-once-per-push-until-the-name-has-a-tag): each child push of a fresh

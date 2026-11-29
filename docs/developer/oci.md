@@ -209,7 +209,7 @@ A blob is `application/octet-stream` and is found only under the name that holds
 
 1. names, tag or digest, the query (`?tag=` and a `digest-algorithm` other than sha256 are `UNSUPPORTED`), the `Content-Type` (`manifest.MediaTypeOf`);
 2. `Authorize` deploy for the name and tag and the ownership pre-check, before the body is read;
-3. `Spool` (4 MiB), `manifest.Parse`, the digest against the URL, the withheld mark (`409 DENIED`), `checkReferences` (all outside a transaction);
+3. `Spool` (4 MiB), `manifest.Parse`, the digest against the URL, the withheld mark (`409 DENIED`), `checkReferences` (each required target stored under the name at the size its descriptor declares), all outside a transaction;
 4. the shadowing check while the name has no live version;
 5. the commit: by digest the manifest item is the lead; by tag `commitTag` reads the tag, authorizes `deploy` (and `overwrite` when the tag
    points at another digest), then either links the tag to a stored manifest or commits the tag item (lead) with the manifest item (companion).

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -150,9 +151,25 @@ func newOCIFixture(t *testing.T) *ociFixture {
 	return f
 }
 
+// shaOf is the digest of the bytes. It notes their length, so that a manifest ociManifest builds declares the size its config and
+// layers are stored with, as a push demands (R-OCI-013 step 4).
 func shaOf(b []byte) string {
 	s := sha256.Sum256(b)
-	return "sha256:" + hex.EncodeToString(s[:])
+	d := "sha256:" + hex.EncodeToString(s[:])
+	lengths.Store(d, len(b))
+	return d
+}
+
+// lengths are the lengths of the bytes shaOf named, by digest.
+var lengths sync.Map
+
+// sizeOf is the length of the bytes of a digest shaOf named.
+func sizeOf(digest string) int {
+	n, ok := lengths.Load(digest)
+	if !ok {
+		panic("a manifest names " + digest + ", whose bytes no test named")
+	}
+	return n.(int)
 }
 
 // blob stores a blob item of the name through the item store, as the finalize of an upload does.
@@ -179,12 +196,12 @@ func (f *ociFixture) blob(name string, data []byte) string {
 
 func ociManifest(cfg string, layers ...string) []byte {
 	var b strings.Builder
-	fmt.Fprintf(&b, `{"schemaVersion":2,"mediaType":%q,"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":2},"layers":[`, ociCT, cfg)
+	fmt.Fprintf(&b, `{"schemaVersion":2,"mediaType":%q,"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},"layers":[`, ociCT, cfg, sizeOf(cfg))
 	for i, l := range layers {
 		if i > 0 {
 			b.WriteByte(',')
 		}
-		fmt.Fprintf(&b, `{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":5}`, l)
+		fmt.Fprintf(&b, `{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":%d}`, l, sizeOf(l))
 	}
 	b.WriteString("]}")
 	return []byte(b.String())

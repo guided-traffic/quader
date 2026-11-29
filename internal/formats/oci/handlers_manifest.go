@@ -391,16 +391,18 @@ func (f *Format) commitTag(ctx context.Context, rq *formats.Request, st Store, s
 	return last
 }
 
-// checkReferences is R-OCI-013 step 4: everything the manifest names must be stored under the name, a layer that is foreign and the
-// subject excepted, and a child of an index must not be a manifest the journal replay withheld. With a transaction the rows are held
-// against a removal until it ends.
+// checkReferences is R-OCI-013 step 4: everything the manifest names must be stored under the name at the size its descriptor
+// declares, a layer that is foreign and the subject excepted, and a child of an index must not be a manifest the journal replay
+// withheld. With a transaction the rows are held against a removal until it ends.
 func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64, name string, m *manifest.Manifest) error {
 	var paths []string
+	var required []manifest.Reference
 	var children [][32]byte
 	for _, r := range m.References() {
 		if !r.Required {
 			continue
 		}
+		required = append(required, r)
 		if r.Kind == manifest.KindManifest {
 			sum, _ := manifest.ParseDigest(r.Digest)
 			children = append(children, sum)
@@ -409,13 +411,9 @@ func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64,
 			paths = append(paths, BlobPath(name, r.Digest))
 		}
 	}
-	have, err := st.ExistingItems(ctx, tx, repoID, paths)
+	stored, err := st.ExistingItems(ctx, tx, repoID, paths)
 	if err != nil {
 		return err
-	}
-	stored := make(map[string]struct{}, len(have))
-	for _, p := range have {
-		stored[p] = struct{}{}
 	}
 	missing := 0
 	first := ""
@@ -430,6 +428,13 @@ func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64,
 	if missing > 0 {
 		return errs.E(errs.Invalid, errs.CodeOCIManifestBlobUnknown,
 			"The manifest names "+strconv.Itoa(missing)+" blob or manifest that the repository does not hold under this image name; the first is "+first+".")
+	}
+	// The sizes the screens sum are the stored ones, never only the pusher's claim (R-OCI-013).
+	for i, r := range required {
+		if size := stored[paths[i]]; size != r.Size {
+			return errs.E(errs.Invalid, errs.CodeOCIManifestInvalid,
+				"The manifest declares "+strconv.FormatInt(r.Size, 10)+" bytes for "+r.Digest+", which is stored with "+strconv.FormatInt(size, 10)+" bytes.")
+		}
 	}
 	withheld, err := st.WithheldAmong(ctx, tx, repoID, name, children)
 	if err != nil {

@@ -232,18 +232,24 @@ func (s *Store) Tombstone(ctx context.Context, repoID int64, name string, digest
 	return out, found, err
 }
 
-// ExistingItems returns the paths among the given ones that are live files of the repository. In a transaction the rows are held
-// against a concurrent removal until it ends.
-func (s *Store) ExistingItems(ctx context.Context, tx meta.Tx, repoID int64, paths []string) ([]string, error) {
+// ExistingItems returns the paths among the given ones that are live files of the repository, with their sizes. In a transaction
+// the rows are held against a concurrent removal until it ends.
+func (s *Store) ExistingItems(ctx context.Context, tx meta.Tx, repoID int64, paths []string) (map[string]int64, error) {
+	out := map[string]int64{}
 	if len(paths) == 0 {
-		return nil, nil
+		return out, nil
 	}
-	var out []string
-	err := s.read(ctx, tx, func(qs *q.Queries) (err error) {
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
 		if tx != nil {
-			out, err = qs.OCILockExistingItems(ctx, q.OCILockExistingItemsParams{RepoID: repoID, Paths: paths})
-		} else {
-			out, err = qs.OCIExistingItems(ctx, q.OCIExistingItemsParams{RepoID: repoID, Paths: paths})
+			rs, err := qs.OCILockExistingItems(ctx, q.OCILockExistingItemsParams{RepoID: repoID, Paths: paths})
+			for _, r := range rs {
+				out[r.Path] = r.Size.Int64
+			}
+			return err
+		}
+		rs, err := qs.OCIExistingItems(ctx, q.OCIExistingItemsParams{RepoID: repoID, Paths: paths})
+		for _, r := range rs {
+			out[r.Path] = r.Size.Int64
 		}
 		return err
 	})

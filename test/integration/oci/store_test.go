@@ -234,19 +234,21 @@ func TestExistingItemsAreTheLiveFilesOfTheRepository(t *testing.T) {
 	e.st.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size) SELECT $1, 'app/_blobs/elsewhere', 'app/_blobs', 'file', blob_sha256, size FROM items LIMIT 1`, otherRepo)
 
 	paths := []string{"app/_blobs/" + dg("live"), "app/_blobs/" + dg("trashed"), "app/_blobs/folder", "app/_blobs/elsewhere", "app/_blobs/" + dg("never")}
+	// The live file alone, with its stored size, which the push compares with the size a descriptor declares.
+	want := int64(len("live"))
 	got, err := e.store.ExistingItems(ctx, nil, e.repoID, paths)
-	if err != nil || len(got) != 1 || got[0] != paths[0] {
-		t.Fatalf("ExistingItems = %v, %v", got, err)
+	if err != nil || len(got) != 1 || got[paths[0]] != want {
+		t.Fatalf("ExistingItems = %v, %v; want %s of %d bytes", got, err, paths[0], want)
 	}
 	if got, err := e.store.ExistingItems(ctx, nil, e.repoID, nil); err != nil || len(got) != 0 {
 		t.Fatalf("no paths: %v %v", got, err)
 	}
-	var inTx []string
+	var inTx map[string]int64
 	err = e.db.InTx(ctx, func(tx meta.Tx) (err error) {
 		inTx, err = e.store.ExistingItems(ctx, tx, e.repoID, paths)
 		return err
 	})
-	if err != nil || len(inTx) != 1 || inTx[0] != paths[0] {
+	if err != nil || len(inTx) != 1 || inTx[paths[0]] != want {
 		t.Fatalf("in a transaction: %v, %v", inTx, err)
 	}
 }

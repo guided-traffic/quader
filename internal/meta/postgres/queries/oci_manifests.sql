@@ -159,14 +159,15 @@ FROM jsonb_array_elements(sqlc.arg(refs)::jsonb) AS e
 ON CONFLICT (repo_id, name, manifest, target) DO NOTHING;
 
 -- name: OCIExistingItems :many
--- The live files among the paths (R-OCI-013 step 4: what a manifest names must be stored under the name).
-SELECT path::text AS path
+-- The live files among the paths and their sizes (R-OCI-013 step 4: what a manifest names must be stored under the name, at the size
+-- its descriptor declares).
+SELECT path::text AS path, size
 FROM items
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[]) AND kind = 'file' AND trashed_at IS NULL;
 
 -- name: OCILockExistingItems :many
 -- The same inside the commit transaction, with the rows held against a concurrent removal until the manifest's rows are written.
-SELECT path::text AS path
+SELECT path::text AS path, size
 FROM items
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[]) AND kind = 'file' AND trashed_at IS NULL
 ORDER BY path

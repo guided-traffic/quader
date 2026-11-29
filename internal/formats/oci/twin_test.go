@@ -142,9 +142,9 @@ func (t *twin) Tombstone(_ context.Context, repo int64, name string, d [32]byte)
 	return rows.Tombstone{RepoID: repo, Name: name, Digest: d}, t.withheld[mkey{repo, name, d}], nil
 }
 
-func (t *twin) ExistingItems(ctx context.Context, tx formats.Tx, repo int64, paths []string) ([]string, error) {
+func (t *twin) ExistingItems(ctx context.Context, tx formats.Tx, repo int64, paths []string) (map[string]int64, error) {
 	t.note("ExistingItems")
-	var out []string
+	out := map[string]int64{}
 	for _, p := range paths {
 		if tx != nil && t.hideInTx[p] {
 			continue
@@ -154,7 +154,7 @@ func (t *twin) ExistingItems(ctx context.Context, tx formats.Tx, repo int64, pat
 			return nil, err
 		}
 		if ok && !it.Folder {
-			out = append(out, p)
+			out[p] = it.Size
 		}
 	}
 	return out, nil
@@ -313,7 +313,21 @@ func newFixture(t *testing.T, o formattest.HostOptions) *fixture {
 
 func sha(b []byte) string {
 	s := sha256.Sum256(b)
-	return "sha256:" + hex.EncodeToString(s[:])
+	d := "sha256:" + hex.EncodeToString(s[:])
+	sizes.Store(d, len(b))
+	return d
+}
+
+// sizes are the lengths of the bytes sha was asked for, by digest, so that a manifest a test builds declares the sizes the items are
+// stored with, as the push check demands (R-OCI-013).
+var sizes sync.Map
+
+// sizeOf is the length of the bytes of a digest sha computed, or otherwise for a digest of bytes no test made.
+func sizeOf(digest string, otherwise int) int {
+	if v, ok := sizes.Load(digest); ok {
+		return v.(int)
+	}
+	return otherwise
 }
 
 // blob stores a blob item of an image name and returns its digest.
@@ -379,12 +393,12 @@ func (fx *fixture) wantStatus(resp *formattest.Response, status int, code string
 // imageManifest builds an OCI image manifest over a config and layers (digest, size) and returns its bytes.
 func imageManifestBytes(cfg string, layers ...string) []byte {
 	var b strings.Builder
-	fmt.Fprintf(&b, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":2},"layers":[`, cfg)
+	fmt.Fprintf(&b, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},"layers":[`, cfg, sizeOf(cfg, 2))
 	for i, l := range layers {
 		if i > 0 {
 			b.WriteByte(',')
 		}
-		fmt.Fprintf(&b, `{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":3}`, l)
+		fmt.Fprintf(&b, `{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":%d}`, l, sizeOf(l, 3))
 	}
 	b.WriteString(`]}`)
 	return []byte(b.String())

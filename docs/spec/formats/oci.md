@@ -632,7 +632,8 @@ Priority: **P1** · Covers: PKG-DOCKER-020, PKG-DOCKER-021, PKG-DOCKER-026, PKG-
    two exceptions: a layer with `urls` or a non-distributable media type is not required (foreign layers, Q-OCI-10), and the
    `subject` may name a manifest that does not exist (yet). An index entry whose manifest the journal replay withheld is refused
    the same way. The check runs before anything is stored and again in the commit transaction, on rows held against a removal
-   (Q-OCI-61); the sizes of the descriptors are the pusher's claims and are not compared with the stored blobs (H-600).
+   (Q-OCI-61). A stored target must have the size its descriptor declares (`MANIFEST_INVALID` naming the digest otherwise), so the
+   sizes the screens sum are the stored ones; a foreign layer's size stays the pusher's claim (H-600).
 5. **Digest.** The digest is the SHA-256 of the received bytes. A `PUT` by digest whose digest differs answers 400
    `DIGEST_INVALID`. A manifest whose digest the journal replay withheld under this name answers 409 `DENIED` until it is reinstated (R-OCI-033).
 6. **Tag.** A `PUT` by tag points the tag at the manifest: a new tag or one that points at the same digest needs `deploy`,
@@ -660,6 +661,7 @@ Acceptance criteria:
   is accepted.
 - A manifest whose layer was never uploaded answers 400 `MANIFEST_BLOB_UNKNOWN`; the same manifest with that layer carrying
   `urls` and the media type `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` is accepted.
+- A manifest that declares a stored layer at another size than the stored one answers 400 `MANIFEST_INVALID`.
 - A manifest whose `mediaType` field says `…index.v1+json` sent with `Content-Type: …manifest.v1+json` answers 400
   `MANIFEST_INVALID`.
 - An artifact manifest with `artifactType: application/vnd.example+json` and the empty config descriptor is accepted and pulled
@@ -3438,8 +3440,8 @@ size of the image, not of the repository's storage. The manifest documents are n
 
 
 **Rationale:** the format already holds the image's facts in rows made for the screens, and R-API-029 gives the format the part of the view
-the generic rows cannot answer. Nothing about ownership or the sweep is touched. The sizes are the pusher's declaration (H-600). The
-development agent would revisit it for a layer-level deduplication across the children of an index (a child that shares a layer with
+the generic rows cannot answer. Nothing about ownership or the sweep is touched. The sizes are the stored ones (R-OCI-013 step 4), a
+foreign layer's excepted (H-600). The development agent would revisit it for a layer-level deduplication across the children of an index (a child that shares a layer with
 another counts it twice today) once the layer references are read for the screens. The
 version rows and the sizes of a page are read in separate transactions: a tag that is deleted between the two reads, or re-pushed so that its
 version row is replaced (the purge), is absent from the sizes and shows the sum of its files (the manifest document) in that one answer; a tag
@@ -3448,7 +3450,7 @@ pushed after the first read is not on the page at all.
 **Applied in the spec:** [R-OCI-031](#r-oci-031--package-screens) (text and the acceptance criterion on the size), `sizeBytes` in R-API-029
 ([api-and-ui.md](../api-and-ui.md)), the OpenAPI description of the field, R-ARCH-008 and R-ARCH-025 ([architecture.md](../architecture.md): the
 contract block, the list of capabilities), [ADR-177](../../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)
-and [H-600](#h-600--the-sizes-a-manifest-declares-are-not-compared-with-the-stored-blobs). Code: `ViewSizes` in
+and [H-600](#h-600--a-foreign-layers-size-is-the-pushers-claim). Code: `ViewSizes` in
 [view.go](../../../internal/formats/oci/view.go), `PutManifest` and `TagSizes` in [store_manifests.go](../../../internal/formatdata/oci/store_manifests.go) with `OCISetIndexContentSize` and `OCITagSizes` in [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql), `formats.ViewSizer` and `Capabilities.ViewSizer`, `view.Sizer`, `Service.Versions` and
 `Service.Version` in [service.go](../../../internal/packages/view/service.go), the bridge in [view.go](../../../internal/formathost/view.go), the check of the
 conformance kit in [checks_view.go](../../../internal/formats/formattest/checks_view.go). Tests: `TestR_OCI_031_AVersionOfATagIsTheSizeOfTheImage` (the
@@ -4583,14 +4585,12 @@ A tag moved by a push leaves the earlier manifest stored (R-OCI-018), which keep
 removes such manifests until the retention policies of R-STOR-037 to R-STOR-039 exist for the format. Live once the format is built;
 real for repositories that CI pushes the same tag to many times a day, whose storage grows by every build.
 
-### H-600 · The sizes a manifest declares are not compared with the stored blobs
+### H-600 · A foreign layer's size is the pusher's claim
 
-A descriptor's `size` is the pusher's claim. The registry checks that the blob of the digest exists under the name (R-OCI-013 step 4) and
-not that the stored blob has the declared size, so a manifest can name a layer with a size that is not its own. Pulls are unaffected (a
-client verifies the digest it asked for, and the response carries the real `Content-Length`); the summed size of the package screen
-(R-OCI-031, `oci_manifests.content_size`) is the sum of the declared sizes. Live today; real for a pusher that wants a misleading size on
-the screen, who can already name any tag and annotation. The `sizeBytes` of the version list and the details is the same declaration
-(Q-OCI-130) and saturates at the largest `int64`.
+A push refuses a manifest whose stored targets have other sizes than its descriptors declare (R-OCI-013 step 4). A foreign layer (`urls`
+or a non-distributable media type) is not stored, so its declared size goes unchecked into the summed size of the screens (R-OCI-031,
+Q-OCI-130), saturating at the largest `int64`. Live; real for a pusher who wants a misleading size on the screen and names a foreign layer
+for it. Pulls are unaffected.
 
 ### H-672 · An index of indexes leaves out a foreign grandchild pushed after the inner index
 

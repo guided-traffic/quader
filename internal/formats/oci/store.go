@@ -53,10 +53,11 @@ type Store interface {
 	// grace period, for the sweep (R-OCI-019).
 	UnreferencedBlobs(ctx context.Context, repoID int64, before time.Time, limit int) ([]rows.Blob, error)
 
-	// ExistingItems returns those of the canonical item paths that are live files of the repository: the check of a push that
-	// everything a manifest names is stored under the name (R-OCI-013 step 4). With a transaction it reads in it and holds the
-	// rows against a concurrent removal until the transaction ends, so a blob cannot go between the check and the manifest's rows.
-	ExistingItems(ctx context.Context, tx formats.Tx, repoID int64, paths []string) ([]string, error)
+	// ExistingItems returns those of the canonical item paths that are live files of the repository, with their stored sizes: the
+	// check of a push that everything a manifest names is stored under the name at the size its descriptor declares (R-OCI-013 step
+	// 4). With a transaction it reads in it and holds the rows against a concurrent removal until the transaction ends, so a blob
+	// cannot go between the check and the manifest's rows.
+	ExistingItems(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string]int64, error)
 	// WithheldAmong returns those of the digests that carry a withheld mark under the image name (R-OCI-033). With a transaction it
 	// reads in it: the commit transaction takes no second connection of the pool.
 	WithheldAmong(ctx context.Context, tx formats.Tx, repoID int64, name string, digests [][32]byte) ([][32]byte, error)

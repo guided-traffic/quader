@@ -29,7 +29,7 @@ func indexOf(entries ...string) []byte {
 			b.WriteByte(',')
 		}
 		digest, platform, _ := strings.Cut(e, " ")
-		fmt.Fprintf(&b, `{"mediaType":%q,"digest":%q,"size":3`, ctImage, digest)
+		fmt.Fprintf(&b, `{"mediaType":%q,"digest":%q,"size":%d`, ctImage, digest, sizeOf(digest, 3))
 		if platform != "" {
 			parts := strings.Split(platform, "/")
 			fmt.Fprintf(&b, `,"platform":{"os":%q,"architecture":%q`, parts[0], parts[1])
@@ -218,7 +218,7 @@ func TestPushByTagCommitsTheTagItemTheManifestItemAndTheRows(t *testing.T) {
 		t.Fatalf("versions = %+v", vs)
 	}
 	row, ok, _ := fx.twin.Manifest(ctx, fx.h.Ref().ID, "team/app", hexOf(d))
-	if !ok || row.MediaType != ctImage || row.Size != int64(len(m)) || row.ContentSize != 5 || row.ArtifactType != "application/vnd.oci.image.config.v1+json" {
+	if !ok || row.MediaType != ctImage || row.Size != int64(len(m)) || row.ContentSize != 4 || row.ArtifactType != "application/vnd.oci.image.config.v1+json" {
 		t.Fatalf("row = %+v %v", row, ok)
 	}
 	refs, _ := fx.twin.References(ctx, fx.h.Ref().ID, "team/app", hexOf(d))
@@ -279,6 +279,8 @@ func TestR_OCI_013_PushRefusals(t *testing.T) {
 	lonely := sha([]byte("never uploaded"))
 	foreign := []byte(fmt.Sprintf(`{"schemaVersion":2,"config":{"mediaType":"a/b","digest":%q,"size":2},"layers":[`+
 		`{"mediaType":"application/vnd.docker.image.rootfs.foreign.diff.tar.gzip","digest":%q,"size":9,"urls":["https://example.com/l.tar.gz"]}]}`, cfg, lonely))
+	wrongSize := []byte(fmt.Sprintf(`{"schemaVersion":2,"config":{"mediaType":"a/b","digest":%q,"size":2},"layers":[`+
+		`{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":%q,"size":4096}]}`, cfg, layer))
 	pad := func(n int) []byte {
 		head, tail := `{"schemaVersion":2,"manifests":[],"annotations":{"k":"`, `"}}`
 		return []byte(head + strings.Repeat("a", n-len(head)-len(tail)) + tail)
@@ -297,6 +299,7 @@ func TestR_OCI_013_PushRefusals(t *testing.T) {
 		{"a layer that was never uploaded", "app/manifests/1", ctImage, imageManifestBytes(cfg, lonely), 400, "MANIFEST_BLOB_UNKNOWN"},
 		{"a config that was never uploaded", "app/manifests/1", ctImage, imageManifestBytes(lonely, layer), 400, "MANIFEST_BLOB_UNKNOWN"},
 		{"a foreign layer needs no upload", "app/manifests/foreign", ctImage, foreign, 201, ""},
+		{"a layer declared at another size than stored", "app/manifests/1", ctImage, wrongSize, 400, "MANIFEST_INVALID"},
 		{"4 MiB is accepted", "app/manifests/big", ctIndex, pad(4 << 20), 201, ""},
 		{"4 MiB and a byte is refused", "app/manifests/big2", ctIndex, pad(4<<20 + 1), 413, "SIZE_INVALID"},
 		{"a tag outside the grammar", "app/manifests/-x", ctImage, good, 400, "TAG_INVALID"},
@@ -438,7 +441,7 @@ func TestADockerManifestListIsAcceptedAsItIs(t *testing.T) {
 	child := imageManifestBytes(cfg)
 	fx.wantStatus(fx.put("app/manifests/"+sha(child), child, ctImage), http.StatusCreated, "")
 	list := []byte(fmt.Sprintf(`{"schemaVersion":2,"mediaType":"application/vnd.docker.distribution.manifest.list.v2+json","manifests":[`+
-		`{"mediaType":%q,"digest":%q,"size":3,"platform":{"architecture":"amd64","os":"linux"}}]}`, ctImage, sha(child)))
+		`{"mediaType":%q,"digest":%q,"size":%d,"platform":{"architecture":"amd64","os":"linux"}}]}`, ctImage, sha(child), len(child)))
 	fx.wantStatus(fx.put("app/manifests/1", list, "application/vnd.docker.distribution.manifest.list.v2+json"), http.StatusCreated, "")
 	resp := fx.get("app/manifests/1")
 	if resp.Header().Get("Content-Type") != "application/vnd.docker.distribution.manifest.list.v2+json" || !bytes.Equal(resp.Body.Bytes(), list) {
@@ -822,11 +825,12 @@ func TestR_OCI_031_ThePackageViewShowsTheDigestTheSizeAndThePlatformsOfATag(t *t
 		t.Fatalf("metadata = %v", md)
 	}
 	platforms, _ := md["platforms"].([]map[string]any)
-	if len(platforms) != 2 || platforms[0]["platform"] != "linux/amd64" || platforms[0]["digest"] != sha(amd) || platforms[0]["size"] != int64(5) ||
-		platforms[1]["platform"] != "linux/arm64" || platforms[1]["size"] != int64(5) {
+	// The sizes are the stored ones the push check holds: the config of 2 bytes and a layer of 11 and of 12 bytes.
+	if len(platforms) != 2 || platforms[0]["platform"] != "linux/amd64" || platforms[0]["digest"] != sha(amd) || platforms[0]["size"] != int64(13) ||
+		platforms[1]["platform"] != "linux/arm64" || platforms[1]["size"] != int64(14) {
 		t.Fatalf("platforms = %v", md["platforms"])
 	}
-	if md["size"] != int64(10) {
+	if md["size"] != int64(27) {
 		t.Fatalf("size = %v, want the summed size of the children", md["size"])
 	}
 	// Newest first, and a tag whose manifest was withheld is listed by Withheld and not by Stored.

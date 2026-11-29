@@ -77,9 +77,8 @@ func (f *ociFixture) versionsOf(t *testing.T, name string) map[string]view.Versi
 // counted in each.
 func TestR_OCI_031_AVersionOfATagIsTheSizeOfTheImage(t *testing.T) {
 	f := newOCIFixture(t)
-	cfg := f.blob("web/app", []byte("{}"))
-	shared := f.blob("web/app", []byte("layer"))
-	extra := f.blob("web/app", []byte("another layer"))
+	cfgBytes, sharedBytes, extraBytes := []byte("{}"), []byte("layer"), []byte("another layer")
+	cfg, shared, extra := f.blob("web/app", cfgBytes), f.blob("web/app", sharedBytes), f.blob("web/app", extraBytes)
 
 	one := ociManifest(cfg, shared)
 	two := ociManifest(cfg, shared, extra)
@@ -90,33 +89,38 @@ func TestR_OCI_031_AVersionOfATagIsTheSizeOfTheImage(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("versions = %+v", got)
 	}
-	// The manifests declare 2 bytes for the config and 5 for each layer.
-	if deref(got["1"].SizeBytes) != 7 || deref(got["2"].SizeBytes) != 12 {
-		t.Fatalf("sizes: tag 1 = %d (want 7), tag 2 = %d (want 12); the manifests are %d and %d bytes", deref(got["1"].SizeBytes), deref(got["2"].SizeBytes), len(one), len(two))
+	// The manifests declare the stored sizes of the config and the layers, which a push holds them to.
+	size1 := int64(len(cfgBytes) + len(sharedBytes))
+	size2 := size1 + int64(len(extraBytes))
+	if deref(got["1"].SizeBytes) != size1 || deref(got["2"].SizeBytes) != size2 {
+		t.Fatalf("sizes: tag 1 = %d (want %d), tag 2 = %d (want %d); the manifests are %d and %d bytes",
+			deref(got["1"].SizeBytes), size1, deref(got["2"].SizeBytes), size2, len(one), len(two))
 	}
 
-	if d := f.versionOf(t, "web/app", "1"); deref(d.SizeBytes) != 7 || len(d.Files) != 1 {
-		t.Fatalf("the details of tag 1: size %d (want 7), files %+v", deref(d.SizeBytes), d.Files)
+	if d := f.versionOf(t, "web/app", "1"); deref(d.SizeBytes) != size1 || len(d.Files) != 1 {
+		t.Fatalf("the details of tag 1: size %d (want %d), files %+v", deref(d.SizeBytes), size1, d.Files)
 	}
 
 	// An index: the sum over its children.
 	var kids []string
+	var multi int64
 	for _, seed := range []string{"amd64", "arm64"} {
 		m := ociManifest(cfg, f.blob("web/app", []byte(seed)))
 		wantOCI(t, f.push("writer", "web/app", shaOf(m), m, ociCT), 201, "")
 		kids = append(kids, shaOf(m))
+		multi += int64(len(cfgBytes) + len(seed))
 	}
 	idx := []byte(fmt.Sprintf(`{"schemaVersion":2,"mediaType":%q,"manifests":[`+
-		`{"mediaType":%q,"digest":%q,"size":3,"platform":{"os":"linux","architecture":"amd64"}},`+
-		`{"mediaType":%q,"digest":%q,"size":3,"platform":{"os":"linux","architecture":"arm64"}},`+
-		`{"mediaType":%q,"digest":%q,"size":3,"platform":{"os":"linux","architecture":"arm","variant":"v7"}}]}`,
-		ociIndexCT, ociCT, kids[0], ociCT, kids[1], ociCT, kids[0]))
+		`{"mediaType":%q,"digest":%q,"size":%d,"platform":{"os":"linux","architecture":"amd64"}},`+
+		`{"mediaType":%q,"digest":%q,"size":%d,"platform":{"os":"linux","architecture":"arm64"}},`+
+		`{"mediaType":%q,"digest":%q,"size":%d,"platform":{"os":"linux","architecture":"arm","variant":"v7"}}]}`,
+		ociIndexCT, ociCT, kids[0], sizeOf(kids[0]), ociCT, kids[1], sizeOf(kids[1]), ociCT, kids[0], sizeOf(kids[0])))
 	wantOCI(t, f.push("writer", "web/app", "multi", idx, ociIndexCT), 201, "")
-	if got := deref(f.versionsOf(t, "web/app")["multi"].SizeBytes); got != 14 {
-		t.Fatalf("the index is %d bytes, want 14 (two children of 7)", got)
+	if got := deref(f.versionsOf(t, "web/app")["multi"].SizeBytes); got != multi {
+		t.Fatalf("the index is %d bytes, want %d (its two distinct children)", got, multi)
 	}
-	if d := f.versionOf(t, "web/app", "multi"); deref(d.SizeBytes) != 14 {
-		t.Fatalf("the details of the index: size %d, want 14", deref(d.SizeBytes))
+	if d := f.versionOf(t, "web/app", "multi"); deref(d.SizeBytes) != multi {
+		t.Fatalf("the details of the index: size %d, want %d", deref(d.SizeBytes), multi)
 	}
 
 	// An index of indexes: the sum at any depth, however deep the nesting, and an index that names an image besides.
@@ -143,11 +147,11 @@ func TestR_OCI_031_AVersionOfATagIsTheSizeOfTheImage(t *testing.T) {
 	wantOCI(t, f.push("writer", "web/app", "outer", outer, ociIndexCT), 201, "")
 	wantOCI(t, f.push("writer", "web/app", "outermost", outermost, ociIndexCT), 201, "")
 	got = f.versionsOf(t, "web/app")
-	if deref(got["outer"].SizeBytes) != 14 || deref(got["outermost"].SizeBytes) != 21 {
-		t.Fatalf("index of indexes: outer %d (want 14), outermost %d (want 14 + 7 = 21)", deref(got["outer"].SizeBytes), deref(got["outermost"].SizeBytes))
+	if deref(got["outer"].SizeBytes) != multi || deref(got["outermost"].SizeBytes) != multi+size1 {
+		t.Fatalf("index of indexes: outer %d (want %d), outermost %d (want %d + %d)", deref(got["outer"].SizeBytes), multi, deref(got["outermost"].SizeBytes), multi, size1)
 	}
-	if d := f.versionOf(t, "web/app", "outermost"); deref(d.SizeBytes) != 21 || d.Metadata["size"] != int64(21) {
-		t.Fatalf("the details of the outermost index: size %d, metadata size %v", deref(d.SizeBytes), d.Metadata["size"])
+	if d := f.versionOf(t, "web/app", "outermost"); deref(d.SizeBytes) != multi+size1 || d.Metadata["size"] != multi+size1 {
+		t.Fatalf("the details of the outermost index: size %d, metadata size %v, want %d", deref(d.SizeBytes), d.Metadata["size"], multi+size1)
 	}
 }
 

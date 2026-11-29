@@ -8,6 +8,8 @@ package q
 import (
 	"context"
 	"encoding/json"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const oCIChildPlatforms = `-- name: OCIChildPlatforms :many
@@ -237,7 +239,7 @@ func (q *Queries) OCIDownloadVersions(ctx context.Context, queries string) ([]OC
 }
 
 const oCIExistingItems = `-- name: OCIExistingItems :many
-SELECT path::text AS path
+SELECT path::text AS path, size
 FROM items
 WHERE repo_id = $1::bigint AND path = ANY($2::text[]) AND kind = 'file' AND trashed_at IS NULL
 `
@@ -247,20 +249,26 @@ type OCIExistingItemsParams struct {
 	Paths  []string
 }
 
-// The live files among the paths (R-OCI-013 step 4: what a manifest names must be stored under the name).
-func (q *Queries) OCIExistingItems(ctx context.Context, arg OCIExistingItemsParams) ([]string, error) {
+type OCIExistingItemsRow struct {
+	Path string
+	Size pgtype.Int8
+}
+
+// The live files among the paths and their sizes (R-OCI-013 step 4: what a manifest names must be stored under the name, at the size
+// its descriptor declares).
+func (q *Queries) OCIExistingItems(ctx context.Context, arg OCIExistingItemsParams) ([]OCIExistingItemsRow, error) {
 	rows, err := q.db.Query(ctx, oCIExistingItems, arg.RepoID, arg.Paths)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []OCIExistingItemsRow{}
 	for rows.Next() {
-		var path string
-		if err := rows.Scan(&path); err != nil {
+		var i OCIExistingItemsRow
+		if err := rows.Scan(&i.Path, &i.Size); err != nil {
 			return nil, err
 		}
-		items = append(items, path)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -376,7 +384,7 @@ func (q *Queries) OCIGateFacts(ctx context.Context, arg OCIGateFactsParams) ([]O
 }
 
 const oCILockExistingItems = `-- name: OCILockExistingItems :many
-SELECT path::text AS path
+SELECT path::text AS path, size
 FROM items
 WHERE repo_id = $1::bigint AND path = ANY($2::text[]) AND kind = 'file' AND trashed_at IS NULL
 ORDER BY path
@@ -388,20 +396,25 @@ type OCILockExistingItemsParams struct {
 	Paths  []string
 }
 
+type OCILockExistingItemsRow struct {
+	Path string
+	Size pgtype.Int8
+}
+
 // The same inside the commit transaction, with the rows held against a concurrent removal until the manifest's rows are written.
-func (q *Queries) OCILockExistingItems(ctx context.Context, arg OCILockExistingItemsParams) ([]string, error) {
+func (q *Queries) OCILockExistingItems(ctx context.Context, arg OCILockExistingItemsParams) ([]OCILockExistingItemsRow, error) {
 	rows, err := q.db.Query(ctx, oCILockExistingItems, arg.RepoID, arg.Paths)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []OCILockExistingItemsRow{}
 	for rows.Next() {
-		var path string
-		if err := rows.Scan(&path); err != nil {
+		var i OCILockExistingItemsRow
+		if err := rows.Scan(&i.Path, &i.Size); err != nil {
 			return nil, err
 		}
-		items = append(items, path)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

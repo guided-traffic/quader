@@ -13,9 +13,9 @@ func (f *uploadFixture) ociPush(replica int, user, repo, name, tag string, layer
 	f.e.t.Helper()
 	cfg := []byte("{}")
 	for _, blob := range [][]byte{cfg, layer} {
-		wantOCI(f.e.t, f.do(replica, user, http.MethodPost, repo+"/"+name+"/blobs/uploads/?digest="+digestOf(blob), blob), http.StatusCreated, "")
+		wantOCI(f.e.t, f.do(replica, user, http.MethodPost, repo+"/"+name+"/blobs/uploads/?digest="+shaOf(blob), blob), http.StatusCreated, "")
 	}
-	m := ociManifest(digestOf(cfg), digestOf(layer))
+	m := ociManifest(shaOf(cfg), shaOf(layer))
 	return f.do(replica, user, http.MethodPut, repo+"/"+name+"/manifests/"+tag, m, "Content-Type", ociCT)
 }
 
@@ -28,7 +28,7 @@ func TestR_OCI_006_ADeployerPushesANewImageAndIsRefusedOnAnOwnedName(t *testing.
 	// a fresh name: every start is allowed to a plain deployer
 	f.start(0, "writer2", "oci-local", "fresh/session")
 	layer := []byte("a layer of a new image")
-	wantOCI(t, f.do(1, "writer2", http.MethodPost, "oci-local/fresh/mono/blobs/uploads/?digest="+digestOf(layer), layer), http.StatusCreated, "")
+	wantOCI(t, f.do(1, "writer2", http.MethodPost, "oci-local/fresh/mono/blobs/uploads/?digest="+shaOf(layer), layer), http.StatusCreated, "")
 	src := f.seed("oci-source", "base", []byte("a mounted layer"))
 	wantOCI(t, f.do(2, "mover", http.MethodPost, "oci-local/fresh/mount/blobs/uploads/?mount="+src+"&from=it/oci-source/base", nil), http.StatusCreated, "")
 	wantOCI(t, f.ociPush(0, "writer2", "oci-local", "fresh/image", "1", layer), http.StatusCreated, "")
@@ -39,15 +39,15 @@ func TestR_OCI_006_ADeployerPushesANewImageAndIsRefusedOnAnOwnedName(t *testing.
 	wantOCI(t, f.ociPush(2, "writer", "oci-local", "late/app", "1", layer), http.StatusCreated, "")
 	for i := range f.replicas {
 		wantOCI(t, f.do(i, "writer2", http.MethodPost, "oci-local/owned/app/blobs/uploads/", nil), http.StatusForbidden, "DENIED")
-		wantOCI(t, f.do(i, "writer2", http.MethodPost, "oci-local/owned/app/blobs/uploads/?digest="+digestOf(layer), layer), http.StatusForbidden, "DENIED")
+		wantOCI(t, f.do(i, "writer2", http.MethodPost, "oci-local/owned/app/blobs/uploads/?digest="+shaOf(layer), layer), http.StatusForbidden, "DENIED")
 		wantOCI(t, f.do(i, "mover", http.MethodPost, "oci-local/owned/app/blobs/uploads/?mount="+src+"&from=it/oci-source/base", nil), http.StatusForbidden, "DENIED")
 	}
 	if f.blobItems("owned/app/_blobs/"+src) != 0 {
 		t.Fatal("a mount into an owned name was linked")
 	}
 	// the finish of the session that began before the name was owned asks the rule again, with the body unread
-	wantOCI(t, f.do(1, "writer2", http.MethodPut, late+"?digest="+digestOf([]byte("late bytes")), []byte("late bytes")), http.StatusNotFound, "BLOB_UPLOAD_UNKNOWN")
-	if f.blobItems("late/app/_blobs/"+digestOf([]byte("late bytes"))) != 0 {
+	wantOCI(t, f.do(1, "writer2", http.MethodPut, late+"?digest="+shaOf([]byte("late bytes")), []byte("late bytes")), http.StatusNotFound, "BLOB_UPLOAD_UNKNOWN")
+	if f.blobItems("late/app/_blobs/"+shaOf([]byte("late bytes"))) != 0 {
 		t.Fatal("a blob was stored")
 	}
 	// the owner is not refused

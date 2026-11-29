@@ -127,13 +127,9 @@ func (f *Format) linkFromMembers(ctx context.Context, orq, trq *formats.Request,
 			paths = append(paths, BlobPath(name, r.Digest))
 		}
 	}
-	have, err := st.ExistingItems(ctx, nil, trq.RepoRef().ID, paths)
+	stored, err := st.ExistingItems(ctx, nil, trq.RepoRef().ID, paths)
 	if err != nil {
 		return err
-	}
-	stored := make(map[string]struct{}, len(have))
-	for _, p := range have {
-		stored[p] = struct{}{}
 	}
 	for i, r := range missing {
 		if _, ok := stored[paths[i]]; ok {

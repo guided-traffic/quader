@@ -74,7 +74,7 @@ func TestR_OCI_012_TheHookRefusesABlobItemThatIsNotItsDigestsContent(t *testing.
 		})
 		return err
 	}
-	if err := commit(oci.BlobPath("app", digestOf([]byte("what the digest names"))), []byte("something else")); err == nil {
+	if err := commit(oci.BlobPath("app", shaOf([]byte("what the digest names"))), []byte("something else")); err == nil {
 		t.Fatal("a blob item of other content was committed")
 	}
 	if err := commit("app/_blobs/not-a-digest", []byte("x")); err == nil {
@@ -83,7 +83,7 @@ func TestR_OCI_012_TheHookRefusesABlobItemThatIsNotItsDigestsContent(t *testing.
 	if n := f.count(`SELECT count(*) FROM items WHERE path LIKE 'app/_blobs/%' AND trashed_at IS NULL`); n != 0 {
 		t.Fatalf("%d blob items", n)
 	}
-	if err := commit(oci.BlobPath("app", digestOf([]byte("ok"))), []byte("ok")); err != nil {
+	if err := commit(oci.BlobPath("app", shaOf([]byte("ok"))), []byte("ok")); err != nil {
 		t.Fatalf("the blob of its digest: %v", err)
 	}
 }
@@ -101,7 +101,7 @@ func TestR_OCI_011_AChunkBeyondTheUploadLimitIs413AndEndsTheSession(t *testing.T
 	}
 	// a monolithic upload beyond the limit stores nothing
 	big := random(smallLimit + 1)
-	d := digestOf(big)
+	d := shaOf(big)
 	wantOCI(t, f.do(1, "writer", http.MethodPost, "oci-small/mono/blobs/uploads/?digest="+d, big), http.StatusRequestEntityTooLarge, "SIZE_INVALID")
 	if f.blobItems("mono/_blobs/"+d) != 0 {
 		t.Fatal("a blob beyond the limit was stored")
@@ -112,7 +112,7 @@ func TestR_OCI_011_AChunkBeyondTheUploadLimitIs413AndEndsTheSession(t *testing.T
 func TestR_OCI_011_ADockerStyleStreamedChunkIsAppendedAtTheEnd(t *testing.T) {
 	f := newUploadFixture(t)
 	data := random(partSize + 4096)
-	d := digestOf(data)
+	d := shaOf(data)
 	path, _ := f.start(0, "writer", "oci-local", "app")
 	// a reader that hides its length makes the client send the body chunked
 	res := f.replicas[1].do("writer", http.MethodPatch, apiPrefix+path, io.NopCloser(bytes.NewReader(data)), "Content-Type", "application/octet-stream")
@@ -122,7 +122,7 @@ func TestR_OCI_011_ADockerStyleStreamedChunkIsAppendedAtTheEnd(t *testing.T) {
 	}
 	wantOCI(t, f.do(2, "writer", http.MethodPut, path+"?digest="+d, nil), http.StatusCreated, "")
 	got := f.do(0, "reader", http.MethodGet, "oci-local/app/blobs/"+d, nil)
-	if got.status != http.StatusOK || digestOf(got.body) != d {
+	if got.status != http.StatusOK || shaOf(got.body) != d {
 		t.Fatalf("pull: %d", got.status)
 	}
 }
