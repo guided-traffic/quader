@@ -185,6 +185,43 @@ func TestR_API_054_DefectsAreRefused(t *testing.T) {
 // section open and the current page marked, the table of contents twice (the column and the disclosure of a narrow window), the
 // neighbours, and the page's conventions: the availability box, the alerts, code with its language, tables in their container
 // and <details>.
+// TestR_UI_050_InlineCodeBreaksAtItsSeparators: inline code offers a line break only at its own separators, after a /, _ or - and
+// before a . that starts a word, so that a narrow table column breaks a key or a path there and never inside a word; a flag's
+// leading -- and a version's dots stay whole, and the code is escaped.
+func TestR_UI_050_InlineCodeBreaksAtItsSeparators(t *testing.T) {
+	for in, want := range map[string]string{
+		"auth.tokens.last_used_granularity": "auth<wbr>.tokens<wbr>.last_<wbr>used_<wbr>granularity",
+		"/api/v1/system/backups":            "/api/<wbr>v1/<wbr>system/<wbr>backups",
+		"vuln-scanner-trivy":                "vuln-<wbr>scanner-<wbr>trivy",
+		"--no-prune":                        "--no-<wbr>prune",
+		"1.27.4":                            "1.27.4",
+		"registry.npmjs.org":                "registry<wbr>.npmjs<wbr>.org",
+		"malwareUpdaterFreshclam":           "malwareUpdaterFreshclam",
+		"a<b>&\"c\"":                        "a&lt;b&gt;&amp;&quot;c&quot;",
+		".npmrc":                            ".npmrc",
+	} {
+		if got := breakAtSeparators(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+	f := small()
+	f["use/tokens.md"] = page("Tokens", "## Create a token\n\n| Key | Meaning |\n|---|---|\n| `server.base_url` | The `a/b`\naddress. |\n")
+	m, err := Load(f, "/docs/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewSite(m, Assets{Stylesheet: "docs-ABCDEFGH.css", Script: "main-ABCDEFGH.js"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := s.Document("use/tokens")
+	for _, want := range []string{"<td><code>server<wbr>.base_<wbr>url</code></td>", "<td>The <code>a/<wbr>b</code>"} {
+		if !strings.Contains(string(d.Body), want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}
+
 func TestR_UI_050_PageLayout(t *testing.T) {
 	f := small()
 	f["use/tokens.md"] = page("Tokens", "## Create a token\n\n**Who:** every signed-in user\n**Where:** the main installation\n\n"+

@@ -434,13 +434,13 @@ a {
   }
 }
 
-// The text. A long word or address breaks rather than push the page sideways; inline code in running text and in a table cell too
-// (but the first column's, below), so a path or a default of the generated reference wraps in its column instead of pressing the
-// description into a sliver; a table still scrolls in its container when its words alone are wider.
+// The text. A long word or address breaks rather than push the page sideways. Inline code breaks first at the separators the renderer
+// marks (a <wbr> after a /, _ or - and before a ., render.go); in running text a part still wider than the line breaks anywhere, in a
+// table cell never (below).
 .docs-article {
   overflow-wrap: break-word;
 
-  :is(p, li, dd, blockquote, summary, td) > code {
+  :is(p, li, dd, blockquote, summary) > code {
     overflow-wrap: anywhere;
   }
 
@@ -543,13 +543,22 @@ a {
     vertical-align: top;
   }
 
-  // Code in the first column names the row (a key, a value, a code) and stays whole, the column as wide as its longest name; on a
-  // phone it breaks too, or the name alone would fill the screen and push every other column out of sight.
-  td:first-child > code {
-    overflow-wrap: break-word;
+  // Code in a cell breaks only at its separators, never inside a word: a path or a default of the generated reference wraps in its
+  // column, and a part wider than the room widens the table, which scrolls in this box (R-UI-215). Code in the first column names the
+  // row (a key, a value, a code) and stays whole, the column as wide as its longest name; on a phone it breaks at its separators too,
+  // or the name alone would fill the screen and push every other column out of sight.
+  td > code {
+    overflow-wrap: normal;
+  }
 
-    @media (max-width: 599.98px) {
-      overflow-wrap: anywhere;
+  // A <wbr> breaks a line even under nowrap in Chromium: above a phone's width the first column's are taken out of the layout.
+  @media (min-width: 600px) {
+    td:first-child > code {
+      white-space: nowrap;
+
+      wbr {
+        display: none;
+      }
     }
   }
 

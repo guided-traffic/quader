@@ -4898,7 +4898,8 @@ werden und damit auch das Menü bekommen". The site of R-API-054, opened in a br
   the search field, the version, the theme toggle, **Open Quader**); the navigation of every section (its icon, its pages, the current section open, the
   current page `aria-current`), 16 rem, sticky, a scroll of its own as a navigation column (R-UI-215, Q-UI-1112), a drawer below
   1,024 px; breadcrumbs; the title as the one `h1`, the summary as the lead; the text column at most 52 rem with body text of 16 px on
-  1.6, tables (in a container that scrolls sideways when wider; inline code in a cell wraps, in the first column only on a phone),
+  1.6, tables (in a container that scrolls sideways when wider; inline code breaks only at its separators, after a `/`, `_` or `-` and before a
+  `.`, never inside a word, in a cell's first column only on a phone),
   code (its language and a copy button), alerts and the availability box the full column; "On this page" from the `h2` and `h3`, beside the text with scroll-spy from 1,200 px and a closed disclosure under
   the title below; the previous and the next page.
 - **Home and index.** The home page shows a card per section (icon, title, its line, its first three pages); a section's index lists

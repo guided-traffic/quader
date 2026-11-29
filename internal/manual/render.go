@@ -443,7 +443,7 @@ func plainText(n ast.Node, src []byte) string {
 	return b.String()
 }
 
-// nodeRenderers write the site's own forms of a node: the alerts, the availability box and the code blocks.
+// nodeRenderers write the site's own forms of a node: the alerts, the availability box, the code blocks and the inline code.
 type nodeRenderers struct{}
 
 func (nodeRenderers) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
@@ -452,6 +452,7 @@ func (nodeRenderers) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(kindAvailabilityItem, renderAvailabilityItem)
 	reg.Register(ast.KindFencedCodeBlock, renderCode)
 	reg.Register(ast.KindCodeBlock, renderCode)
+	reg.Register(ast.KindCodeSpan, renderCodeSpan)
 	reg.Register(kindDiagram, renderDiagram)
 	reg.Register(kindShot, renderShot)
 }
@@ -507,4 +508,54 @@ func renderCode(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast
 	}
 	_, _ = w.WriteString("</code></pre></div>\n")
 	return ast.WalkSkipChildren, nil
+}
+
+// renderCodeSpan writes inline code with a line-break opportunity (<wbr>) at each of its own separators: after a /, _ or - and
+// before a ., where a word of the code ends and the next begins. A narrow column breaks a key or a path there and never inside a
+// word (R-UI-050); a code span that is still wider widens its table, which scrolls in its box. A line end inside the span is a
+// space, as GitHub renders it.
+func renderCodeSpan(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		_, _ = w.WriteString("</code>")
+		return ast.WalkContinue, nil
+	}
+	var code []byte
+	for c := node.FirstChild(); c != nil; c = c.NextSibling() {
+		if t, ok := c.(*ast.Text); ok {
+			v := t.Segment.Value(src)
+			if bytes.HasSuffix(v, []byte("\n")) {
+				code = append(append(code, v[:len(v)-1]...), ' ')
+				continue
+			}
+			code = append(code, v...)
+		}
+	}
+	_, _ = w.WriteString("<code>")
+	_, _ = w.WriteString(breakAtSeparators(string(code)))
+	return ast.WalkSkipChildren, nil
+}
+
+// breakAtSeparators escapes inline code and puts a <wbr> after each run of /, _ or - that follows a word and precedes one (no break
+// after a flag's leading --), and before each . between a word and a letter (a host's or a key's parts, not a version's 1.27.4).
+func breakAtSeparators(code string) string {
+	var b strings.Builder
+	letter := func(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+	word := func(c byte) bool { return letter(c) || c >= '0' && c <= '9' }
+	seenWord := false
+	for i := 0; i < len(code); i++ {
+		c := code[i]
+		if i > 0 && seenWord && word(c) && strings.IndexByte("/_-", code[i-1]) >= 0 {
+			b.WriteString("<wbr>")
+		}
+		if c == '.' && i > 0 && word(code[i-1]) && i+1 < len(code) && letter(code[i+1]) {
+			b.WriteString("<wbr>")
+		}
+		if esc := util.EscapeHTMLByte(c); esc != nil {
+			b.Write(esc)
+		} else {
+			b.WriteByte(c)
+		}
+		seenWord = seenWord || word(c)
+	}
+	return b.String()
 }
