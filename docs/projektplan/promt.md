@@ -420,6 +420,10 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   in the long render run and fresh when re-taken alone (`tokens-list` twice now, `signatures-version`, `vulnerabilities-version` before its
   mask): a state that an earlier screen of the same run changes; to be chased. Running: the version and file pages follow a rescan
   (`.dev/briefs/overview-newest-3.md`, H-2310, H-2329).
+- **Landed at 10:5x:** a Bastion's version page and generic file page follow a rescan as their rows do (catalogue/4: the version states
+  and the moved files' descriptions are rewritten with the lists; a new signature set still writes nothing). H-2329 closed, H-2310
+  narrowed to the other kinds' times. Its builder ran every gate and `bastion`, `bastionreg` on a tree equal to main's but for the plan.
+  Left: a package with very many versions reads each version's document on a rescan (a per-version digest if a measurement shows it).
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
