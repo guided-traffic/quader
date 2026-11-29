@@ -514,6 +514,11 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   damaged copies', neither table marked as falling back — a timing of the two tables' measurements, cause not found. `UI layout checks
   (part 4)`: the boot spinner of `package-version-npm-used-by-none` 21 px above the middle, once. `e2e (push)` `TestE14Drain`: R-HA-059
   rule 4 found no request after a drained pod's readiness flip, so nothing to measure (17,681 requests all 200, no failed transfer).
+- **CI read 00:1x:** `815f2277a` green in every test job (the five layout parts, the four integration shards, the e2e legs), `v0.180.1`
+  released. The ten packages and the documentation's refactor are done; the design decisions wait for the owner (paused after D4). Started
+  00:2x, a findings package (`.dev/briefs/render-flakes-1130.md`): the storage `column-lines` timing, the search results' package tab
+  stacking at 1,440 px, the docs shots stale only in the long run (`tokens-list`, `signatures-version`), the boot spinner's
+  `loading-place`. `TestE14Drain`'s rule 4 stays a recurrence read.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
