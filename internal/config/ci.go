@@ -92,26 +92,26 @@ type CIJobTokenFallback struct {
 // pointer fields tell "false" and "0" from "not set"; the defaults of R-CI-001 are applied by quader
 // migrate when it stores the issuer.
 type CIIssuer struct {
-	Name                   string   `yaml:"name" json:"name"`
-	Kind                   string   `yaml:"kind" json:"kind"`
-	Issuer                 string   `yaml:"issuer" json:"issuer"`
-	Description            string   `yaml:"description" json:"description,omitempty"`
-	Enabled                *bool    `yaml:"enabled" json:"enabled,omitempty"`
-	DiscoveryURL           *string  `yaml:"discovery_url" json:"discovery_url,omitempty"`
-	JWKSURI                *string  `yaml:"jwks_uri" json:"jwks_uri,omitempty"`
-	AllowedAudiences       []string `yaml:"allowed_audiences" json:"allowed_audiences,omitempty"`
-	ExclusiveAudience      *bool    `yaml:"exclusive_audience" json:"exclusive_audience,omitempty"`
-	AllowedAlgorithms      []string `yaml:"allowed_algorithms" json:"allowed_algorithms,omitempty"`
-	AllowedTyp             []string `yaml:"allowed_typ" json:"allowed_typ,omitempty"`
-	AllowMissingTyp        *bool    `yaml:"allow_missing_typ" json:"allow_missing_typ,omitempty"`
-	ClockSkewSeconds       *int     `yaml:"clock_skew_seconds" json:"clock_skew_seconds,omitempty"`
-	RequiredClaims         []string `yaml:"required_claims" json:"required_claims,omitempty"`
-	PublicIssuer           *bool    `yaml:"public_issuer" json:"public_issuer,omitempty"`
-	PinClaims              []string `yaml:"pin_claims" json:"pin_claims,omitempty"`
-	SingleUseSubjectTokens *bool    `yaml:"single_use_subject_tokens" json:"single_use_subject_tokens,omitempty"`
-	MaxTTLSeconds          *int64   `yaml:"max_ttl_seconds" json:"max_ttl_seconds,omitempty"`
-	CABundleRef            *string  `yaml:"ca_bundle_ref" json:"ca_bundle_ref,omitempty"`
-	UseOutboundProxy       *bool    `yaml:"use_outbound_proxy" json:"use_outbound_proxy,omitempty"`
+	Name                   string   `yaml:"name" json:"name" doc:"The issuer's handle in the API, the audit trail and the metrics: ^[a-z0-9][a-z0-9._-]{1,63}$, unique; required, never changes."`
+	Kind                   string   `yaml:"kind" json:"kind" doc:"gitlab, the only kind; required, never changes."`
+	Issuer                 string   `yaml:"issuer" json:"issuer" doc:"The iss of the instance's ID tokens, compared exactly, without trailing-slash or case normalization; an https URL, unique; required, never changes. For GitLab the instance's base URL."`
+	Description            string   `yaml:"description" json:"description,omitempty" doc:"Free text, at most 1024 characters."`
+	Enabled                *bool    `yaml:"enabled" json:"enabled,omitempty" doc:"Default true. A disabled issuer refuses every exchange; disabling revokes the unexpired tokens issued through it."`
+	DiscoveryURL           *string  `yaml:"discovery_url" json:"discovery_url,omitempty" doc:"Default <issuer>/.well-known/openid-configuration. The document's issuer must equal issuer exactly."`
+	JWKSURI                *string  `yaml:"jwks_uri" json:"jwks_uri,omitempty" doc:"Default the jwks_uri of the discovery document: where the signing keys are fetched; https only."`
+	AllowedAudiences       []string `yaml:"allowed_audiences" json:"allowed_audiences,omitempty" doc:"Default server.base_url and npm:<its host name>: the aud values accepted, exact strings, at least one. Add a further origin a pipeline uses as its audience."`
+	ExclusiveAudience      *bool    `yaml:"exclusive_audience" json:"exclusive_audience,omitempty" doc:"Default true: every element of aud must be an allowed audience, so a token also addressed to another service is refused."`
+	AllowedAlgorithms      []string `yaml:"allowed_algorithms" json:"allowed_algorithms,omitempty" doc:"Default [RS256]; of RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 and EdDSA, never none or an HMAC algorithm."`
+	AllowedTyp             []string `yaml:"allowed_typ" json:"allowed_typ,omitempty" doc:"Default [JWT]: the typ header values accepted, compared case-insensitively."`
+	AllowMissingTyp        *bool    `yaml:"allow_missing_typ" json:"allow_missing_typ,omitempty" doc:"Default true: a token without a typ header is accepted."`
+	ClockSkewSeconds       *int     `yaml:"clock_skew_seconds" json:"clock_skew_seconds,omitempty" doc:"Default 60, 0 to 300: the leeway for exp, nbf and iat."`
+	RequiredClaims         []string `yaml:"required_claims" json:"required_claims,omitempty" doc:"Default the GitLab preset: iss, aud, exp, iat, jti, sub, project_id, namespace_id, project_path, namespace_path, ref, ref_type, ref_protected, pipeline_source, pipeline_id, job_id, user_id, user_login. Each must be present and not null."`
+	PublicIssuer           *bool    `yaml:"public_issuer" json:"public_issuer,omitempty" doc:"Default true: anyone can get ID tokens from the instance, so every mapping must pin an ID claim. False only for an instance without open sign-up; never for https://gitlab.com."`
+	PinClaims              []string `yaml:"pin_claims" json:"pin_claims,omitempty" doc:"Default project_id, namespace_id, job_project_id, job_namespace_id: the immutable ID claims a pin may use; only a subset of the default."`
+	SingleUseSubjectTokens *bool    `yaml:"single_use_subject_tokens" json:"single_use_subject_tokens,omitempty" doc:"Default false: true refuses a second exchange of the same ID token. Off for GitLab, whose job has one ID token for its whole run."`
+	MaxTTLSeconds          *int64   `yaml:"max_ttl_seconds" json:"max_ttl_seconds,omitempty" doc:"Default none: an upper bound of this issuer's CI tokens in seconds, from ci.token.min_ttl to ci.token.max_ttl."`
+	CABundleRef            *string  `yaml:"ca_bundle_ref" json:"ca_bundle_ref,omitempty" doc:"A PEM bundle for an instance behind a private CA, beside the system roots: file:/path or env:NAME; never key material."`
+	UseOutboundProxy       *bool    `yaml:"use_outbound_proxy" json:"use_outbound_proxy,omitempty" doc:"Default false: fetch the discovery document and the keys through the installation's outbound proxy."`
 }
 
 var ciNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,63}$`)

@@ -1477,78 +1477,98 @@
             "additionalProperties": false,
             "properties": {
               "allow_missing_typ": {
+                "description": "Default true: a token without a typ header is accepted.",
                 "type": "boolean"
               },
               "allowed_algorithms": {
+                "description": "Default [RS256]; of RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 and EdDSA, never none or an HMAC algorithm.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "allowed_audiences": {
+                "description": "Default server.base_url and npm:\u003cits host name\u003e: the aud values accepted, exact strings, at least one. Add a further origin a pipeline uses as its audience.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "allowed_typ": {
+                "description": "Default [JWT]: the typ header values accepted, compared case-insensitively.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "ca_bundle_ref": {
+                "description": "A PEM bundle for an instance behind a private CA, beside the system roots: file:/path or env:NAME; never key material.",
                 "type": "string"
               },
               "clock_skew_seconds": {
+                "description": "Default 60, 0 to 300: the leeway for exp, nbf and iat.",
                 "type": "integer"
               },
               "description": {
+                "description": "Free text, at most 1024 characters.",
                 "type": "string"
               },
               "discovery_url": {
+                "description": "Default \u003cissuer\u003e/.well-known/openid-configuration. The document's issuer must equal issuer exactly.",
                 "type": "string"
               },
               "enabled": {
+                "description": "Default true. A disabled issuer refuses every exchange; disabling revokes the unexpired tokens issued through it.",
                 "type": "boolean"
               },
               "exclusive_audience": {
+                "description": "Default true: every element of aud must be an allowed audience, so a token also addressed to another service is refused.",
                 "type": "boolean"
               },
               "issuer": {
+                "description": "The iss of the instance's ID tokens, compared exactly, without trailing-slash or case normalization; an https URL, unique; required, never changes. For GitLab the instance's base URL.",
                 "type": "string"
               },
               "jwks_uri": {
+                "description": "Default the jwks_uri of the discovery document: where the signing keys are fetched; https only.",
                 "type": "string"
               },
               "kind": {
+                "description": "gitlab, the only kind; required, never changes.",
                 "type": "string"
               },
               "max_ttl_seconds": {
+                "description": "Default none: an upper bound of this issuer's CI tokens in seconds, from ci.token.min_ttl to ci.token.max_ttl.",
                 "type": "integer"
               },
               "name": {
+                "description": "The issuer's handle in the API, the audit trail and the metrics: ^[a-z0-9][a-z0-9._-]{1,63}$, unique; required, never changes.",
                 "type": "string"
               },
               "pin_claims": {
+                "description": "Default project_id, namespace_id, job_project_id, job_namespace_id: the immutable ID claims a pin may use; only a subset of the default.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "public_issuer": {
+                "description": "Default true: anyone can get ID tokens from the instance, so every mapping must pin an ID claim. False only for an instance without open sign-up; never for https://gitlab.com.",
                 "type": "boolean"
               },
               "required_claims": {
+                "description": "Default the GitLab preset: iss, aud, exp, iat, jti, sub, project_id, namespace_id, project_path, namespace_path, ref, ref_type, ref_protected, pipeline_source, pipeline_id, job_id, user_id, user_login. Each must be present and not null.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "single_use_subject_tokens": {
+                "description": "Default false: true refuses a second exchange of the same ID token. Off for GitLab, whose job has one ID token for its whole run.",
                 "type": "boolean"
               },
               "use_outbound_proxy": {
+                "description": "Default false: fetch the discovery document and the keys through the installation's outbound proxy.",
                 "type": "boolean"
               }
             },

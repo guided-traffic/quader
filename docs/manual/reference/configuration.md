@@ -250,26 +250,26 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `ci.exchange.rate_limit.per_subject_per_minute` `QUADER_CI_EXCHANGE_RATE_LIMIT_PER_SUBJECT_PER_MINUTE` | integer, at least 1; default `300` | Limiter ci\_exchange\_subject: exchanges per CI issuer and subject (the first pin claim, usually project\_id) and minute, cluster-wide. |
 | `ci.issuances.retention` `QUADER_CI_ISSUANCES_RETENTION` | duration, 24h to 87600h; default `8760h` | Issuance records whose token expired longer ago than this are deleted by the task ci-issuance-retention. Go durations have no day unit. |
 | `ci.issuers` `QUADER_CI_ISSUERS` | list of objects; default `[]` | CI issuers declared here: quader migrate applies them by name with source configuration, in one transaction, and disables the configuration issuers no longer listed; the API and the UI show them read-only. Each entry carries the fields of the issuer API in snake\_case with the same validation and defaults; name, kind and issuer are required. |
-| `ci.issuers[].allow_missing_typ` | boolean |  |
-| `ci.issuers[].allowed_algorithms` | list |  |
-| `ci.issuers[].allowed_audiences` | list |  |
-| `ci.issuers[].allowed_typ` | list |  |
-| `ci.issuers[].ca_bundle_ref` | string |  |
-| `ci.issuers[].clock_skew_seconds` | integer |  |
-| `ci.issuers[].description` | string |  |
-| `ci.issuers[].discovery_url` | string |  |
-| `ci.issuers[].enabled` | boolean |  |
-| `ci.issuers[].exclusive_audience` | boolean |  |
-| `ci.issuers[].issuer` | string |  |
-| `ci.issuers[].jwks_uri` | string |  |
-| `ci.issuers[].kind` | string |  |
-| `ci.issuers[].max_ttl_seconds` | integer |  |
-| `ci.issuers[].name` | string |  |
-| `ci.issuers[].pin_claims` | list |  |
-| `ci.issuers[].public_issuer` | boolean |  |
-| `ci.issuers[].required_claims` | list |  |
-| `ci.issuers[].single_use_subject_tokens` | boolean |  |
-| `ci.issuers[].use_outbound_proxy` | boolean |  |
+| `ci.issuers[].allow_missing_typ` | boolean | Default true: a token without a typ header is accepted. |
+| `ci.issuers[].allowed_algorithms` | list | Default \[RS256\]; of RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 and EdDSA, never none or an HMAC algorithm. |
+| `ci.issuers[].allowed_audiences` | list | Default server.base\_url and npm:\<its host name\>: the aud values accepted, exact strings, at least one. Add a further origin a pipeline uses as its audience. |
+| `ci.issuers[].allowed_typ` | list | Default \[JWT\]: the typ header values accepted, compared case-insensitively. |
+| `ci.issuers[].ca_bundle_ref` | string | A PEM bundle for an instance behind a private CA, beside the system roots: file:/path or env:NAME; never key material. |
+| `ci.issuers[].clock_skew_seconds` | integer | Default 60, 0 to 300: the leeway for exp, nbf and iat. |
+| `ci.issuers[].description` | string | Free text, at most 1024 characters. |
+| `ci.issuers[].discovery_url` | string | Default \<issuer\>/.well-known/openid-configuration. The document's issuer must equal issuer exactly. |
+| `ci.issuers[].enabled` | boolean | Default true. A disabled issuer refuses every exchange; disabling revokes the unexpired tokens issued through it. |
+| `ci.issuers[].exclusive_audience` | boolean | Default true: every element of aud must be an allowed audience, so a token also addressed to another service is refused. |
+| `ci.issuers[].issuer` | string | The iss of the instance's ID tokens, compared exactly, without trailing-slash or case normalization; an https URL, unique; required, never changes. For GitLab the instance's base URL. |
+| `ci.issuers[].jwks_uri` | string | Default the jwks\_uri of the discovery document: where the signing keys are fetched; https only. |
+| `ci.issuers[].kind` | string | gitlab, the only kind; required, never changes. |
+| `ci.issuers[].max_ttl_seconds` | integer | Default none: an upper bound of this issuer's CI tokens in seconds, from ci.token.min\_ttl to ci.token.max\_ttl. |
+| `ci.issuers[].name` | string | The issuer's handle in the API, the audit trail and the metrics: ^\[a-z0-9\]\[a-z0-9.\_-\]{1,63}$, unique; required, never changes. |
+| `ci.issuers[].pin_claims` | list | Default project\_id, namespace\_id, job\_project\_id, job\_namespace\_id: the immutable ID claims a pin may use; only a subset of the default. |
+| `ci.issuers[].public_issuer` | boolean | Default true: anyone can get ID tokens from the instance, so every mapping must pin an ID claim. False only for an instance without open sign-up; never for https://gitlab.com. |
+| `ci.issuers[].required_claims` | list | Default the GitLab preset: iss, aud, exp, iat, jti, sub, project\_id, namespace\_id, project\_path, namespace\_path, ref, ref\_type, ref\_protected, pipeline\_source, pipeline\_id, job\_id, user\_id, user\_login. Each must be present and not null. |
+| `ci.issuers[].single_use_subject_tokens` | boolean | Default false: true refuses a second exchange of the same ID token. Off for GitLab, whose job has one ID token for its whole run. |
+| `ci.issuers[].use_outbound_proxy` | boolean | Default false: fetch the discovery document and the keys through the installation's outbound proxy. |
 | `ci.job_token_fallback.enabled` `QUADER_CI_JOB_TOKEN_FALLBACK_ENABLED` | boolean; default `false` | The CI\_JOB\_TOKEN fallback is not built; true stops the start. |
 | `ci.mappings.cache_safety_ttl` `QUADER_CI_MAPPINGS_CACHE_SAFETY_TTL` | duration, 10s to 24h; default `10m` | SafetyTTL of the in-process copy of the issuers and their mappings. |
 | `ci.mappings.max_per_issuer` `QUADER_CI_MAPPINGS_MAX_PER_ISSUER` | integer, 1 to 100000; default `1000` | Most mappings of one CI issuer. |
