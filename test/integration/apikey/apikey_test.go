@@ -113,8 +113,9 @@ func TestR_AUTH_033_TheAPIKeyOnARunningReplica(t *testing.T) {
 		if !strings.Contains(logs, `"auth_method":"nuget_apikey"`) {
 			t.Fatalf("no request log line with auth_method nuget_apikey:\n%s", testenv.Tail(logs, 20))
 		}
+		// A token's public hint, its prefix and four characters (tok[:12], R-AUTH-022), may stand in the log; one character more may not.
 		for _, tok := range []string{e.alicePAT, e.doomPAT, e.bobPAT} {
-			if strings.Contains(logs, tok[:12]) {
+			if strings.Contains(logs, tok[:13]) {
 				t.Fatal("a token value reached the log")
 			}
 		}
