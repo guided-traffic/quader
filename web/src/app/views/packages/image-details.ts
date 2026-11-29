@@ -44,7 +44,7 @@ export const HISTORY_SHOWN = 50;
           @if (c.env.length === 0) {
             <p class="empty" i18n="@@pkg.config.env-none">No environment variables.</p>
           } @else {
-            <quader-data-table class="vars" [caption]="envCaption" [columns]="varColumns" [empty]="false">
+            <quader-data-table class="vars" [caption]="envCaption" [columns]="varColumns" [empty]="false" group="image-vars">
               @for (v of c.env; track $index) {
                 <tr>
                   <th scope="row" class="wrap-name" translate="no"><code class="wrap">{{ v.name }}</code></th>
@@ -65,7 +65,7 @@ export const HISTORY_SHOWN = 50;
           @if (c.labels.length === 0) {
             <p class="empty" i18n="@@pkg.config.labels-none">No labels.</p>
           } @else {
-            <quader-data-table class="vars" [caption]="labelsCaption" [columns]="varColumns" [empty]="false">
+            <quader-data-table class="vars" [caption]="labelsCaption" [columns]="varColumns" [empty]="false" group="image-vars">
               @for (v of c.labels; track $index) {
                 <tr>
                   <th scope="row" class="wrap-name" translate="no"><code class="wrap">{{ v.name }}</code></th>
@@ -108,7 +108,7 @@ export const HISTORY_SHOWN = 50;
     @if (part().layers.length === 0) {
       <p class="empty" i18n="@@pkg.layers.none">No layers.</p>
     } @else {
-      <quader-data-table class="layers" [caption]="layersCaption" [columns]="layerColumns" [empty]="false">
+      <quader-data-table class="layers" [caption]="layersCaption" [columns]="layerColumns" [empty]="false" group="image-layers">
         @for (l of part().layers; track $index; let i = $index) {
           <tr>
             <td class="num">{{ i + 1 }}</td>
@@ -142,7 +142,7 @@ export const HISTORY_SHOWN = 50;
       @if (history().length === 0) {
         <p class="empty" i18n="@@pkg.history.none">No build history.</p>
       } @else {
-        <quader-data-table class="history" [caption]="historyCaption" [columns]="historyColumns" [empty]="false">
+        <quader-data-table class="history" [caption]="historyCaption" [columns]="historyColumns" [empty]="false" group="image-history">
           @for (h of shownHistory(); track $index) {
             <tr>
               <td class="num">{{ $index + 1 }}</td>

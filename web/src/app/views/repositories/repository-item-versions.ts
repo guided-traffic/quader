@@ -51,6 +51,7 @@ export const OPENED_OTHER_TAGS = 4;
     <quader-data-table
       [caption]="caption()"
       [columns]="columns()"
+      group="item-versions"
       [loaded]="versions.loaded()"
       [loading]="versions.loading()"
       loadingText="Loading the versions."

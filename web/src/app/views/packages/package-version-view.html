@@ -452,7 +452,7 @@
                 } @else {
                   <h2 class="image-files-heading" i18n="@@pkg.file.image-content">Content of the image</h2>
                 }
-                <quader-data-table class="image-files" [caption]="imageFilesCaption(part.platform)" [columns]="imageFileColumns()" [empty]="false">
+                <quader-data-table class="image-files" [caption]="imageFilesCaption(part.platform)" [columns]="imageFileColumns()" [empty]="false" group="image-files">
                   @if (part.platform !== null) {
                     <tr>
                       <th scope="row" i18n="@@pkg.file.manifest">Manifest</th>

@@ -42,7 +42,8 @@ export function scannerReasonText(reason: string): string | null {
  * settings, under the tool on the System page (R-VULN-049, Q-OPS-225, Q-UI-915). A malware scanner's rows say in the settings' column
  * **Working on** what each of its calls checks now and since when, from its own report (R-MAL-041, Q-UI-1527): the file where the page
  * knows it (`callItems`, the controller's queue for a reader with `content:metadata-read`), else the blob's digest. A kind without a replica says why in a sentence:
- * none reported, the scan listener cannot tell the kind, or no scanner is configured. Every value is the scanner's own statement,
+ * none reported, the scan listener cannot tell the kind, or no scanner is configured. The kinds' tables on one page share their column
+ * lines where their columns are the same (R-UI-277). Every value is the scanner's own statement,
  * bounded by the server (H-1161), and is bound as text.
  */
 @Component({
@@ -52,7 +53,7 @@ export function scannerReasonText(reason: string): string | null {
     @if (group(); as g) {
       @if (g.rows.length > 0) {
         @if (view() === 'system') {
-          <quader-data-table [caption]="caption()" [columns]="systemColumns()">
+          <quader-data-table [caption]="caption()" [columns]="systemColumns()" group="scanner-replicas">
             @for (r of g.rows; track r.instanceUid) {
               <tr>
                 <th scope="row" class="wrap-name" translate="no">{{ r.name }}</th>
@@ -127,7 +128,7 @@ export function scannerReasonText(reason: string): string | null {
     }
 
     <ng-template #settingsTable let-g>
-      <quader-data-table [caption]="caption()" [columns]="settingsColumns()">
+      <quader-data-table [caption]="caption()" [columns]="settingsColumns()" group="scanner-replicas">
         @for (r of g.rows; track r.instanceUid) {
           <tr>
             <th scope="row" class="wrap-name" translate="no">{{ r.name }}</th>

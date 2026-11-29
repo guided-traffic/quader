@@ -999,6 +999,62 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(narrow, describe(narrow)).toEqual([]);
   });
 
+  // The owner's page (2026-11-29, System status › Replicas by role): a table per role, the same columns, other values.
+  const roleTable = (role: string, node: string, widths: readonly string[] = [], heads = ['Name', 'Node', 'State']): string =>
+    `<div class="quader-data-table" data-table-group="replicas"><div class="table-frame"><div class="table-scroll"><table class="data">
+      <caption class="visually-hidden">Replicas of ${role}</caption>
+      <thead><tr>${heads.map((h, i) => `<th scope="col" style="inline-size:${widths[i] ?? 'auto'}"><span class="th-inner"><span>${h}</span></span></th>`).join('')}</tr></thead>
+      <tbody><tr><th scope="row" translate="no">quader-${role}-7f9c</th><td translate="no">${node}</td><td>Ready</td></tr></tbody>
+    </table></div></div></div>`;
+
+  test("R-UI-277 the owner's three tables of the same columns, each laid out by its own values, are found; with shared widths they pass", async ({
+    page,
+  }) => {
+    const apart = await check(
+      page,
+      `<div style="inline-size:1000px">${roleTable('api', 'node-a')}${roleTable('packages', 'worker-node-with-a-long-name-03')}${roleTable('worker', 'n1')}</div>`,
+      '',
+      true,
+    );
+    expect(
+      only(apart, 'column-lines').map((f) => `${f.text} ${f.count}`),
+      describe(apart),
+    ).toEqual(['Replicas of packages 2']);
+    // The widths the group gives each of its tables: the same lines in all three.
+    const shared = ['200px', '400px', '200px'];
+    const together = await check(
+      page,
+      `<div style="inline-size:1000px">${roleTable('api', 'node-a', shared)}${roleTable('packages', 'worker-node-with-a-long-name-03', shared)}${roleTable('worker', 'n1', shared)}</div>`,
+      '',
+      true,
+    );
+    expect(only(together, 'column-lines'), describe(together)).toEqual([]);
+    // A table of a section indented by 24 px (a disclosure's body) whose first column is narrower by the indent: its later columns
+    // start where the others' do, and its first column starts where it stands.
+    const indented = await check(
+      page,
+      `<div style="inline-size:1000px">${roleTable('api', 'node-a', ['200px', '400px', '304px'])}` +
+        `<div style="padding-inline-start:24px">${roleTable('system', 'n1', ['176px', '400px', '304px'])}</div></div>`,
+      '',
+      true,
+    );
+    expect(only(indented, 'column-lines'), describe(indented)).toEqual([]);
+  });
+
+  test('R-UI-277 tables whose headers differ are not compared, and a sort arrow does not make a column another', async ({ page }) => {
+    const found = await check(
+      page,
+      `<div style="inline-size:1000px">${roleTable('api', 'node-a')}${roleTable('keys', 'n1', [], ['Key ID', 'Sealed values', 'Status'])}</div>`,
+      '',
+      true,
+    );
+    expect(only(found, 'column-lines'), describe(found)).toEqual([]);
+    const sorted = (arrow: string, node: string): string =>
+      roleTable('api', node).replace('<span>Name</span>', `<button type="button" class="th-sort"><span>Name</span><span class="material-icons th-arrow">${arrow}</span></button>`);
+    const arrows = await check(page, `<div style="inline-size:1000px">${sorted('arrow_upward', 'node-a')}${sorted('unfold_more', 'a-much-longer-node-name-of-the-cluster')}</div>`, '', true);
+    expect(only(arrows, 'column-lines').length, describe(arrows)).toBe(1);
+  });
+
   test("R-UI-174 the guard can fail: the stacked row's facts side by side and centred, and the meter as a box after its name", async ({
     page,
   }) => {

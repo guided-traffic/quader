@@ -46,7 +46,7 @@ export interface TokenLimitsView {
   selector: 'quader-technical-token-table',
   imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DataTable, RowDescription, TimeAgo, TokenLastDayCell, TokenLimitCell, Tooltip],
   template: `
-    <quader-data-table [caption]="caption()" [columns]="columns()" [empty]="tokens().length === 0" [emptyText]="emptyText()">
+    <quader-data-table [caption]="caption()" [columns]="columns()" [empty]="tokens().length === 0" [emptyText]="emptyText()" group="technical-tokens">
       @for (t of tokens(); track t.id) {
         <tr>
           <th scope="row" class="wrap-name">

@@ -94,7 +94,7 @@
           }
         }
         @if (table.rows.length > 0) {
-        <quader-data-table [caption]="optionsCaption" [columns]="optionColumns" [empty]="false">
+        <quader-data-table [caption]="optionsCaption" [columns]="optionColumns" [empty]="false" group="doc-parameters">
           @for (row of table.rows; track row.id) {
             <tr [id]="row.anchor" [attr.data-depth]="row.depth" [class.is-target]="target() === row.anchor || row.aliasAnchors.includes(target() ?? '')">
               <th scope="row" class="param-name" [style.padding-inline-start]="indent(row)">
@@ -261,7 +261,7 @@
     @if (returns().length > 0) {
       <section id="doc-returns" aria-labelledby="doc-returns-heading">
         <h3 id="doc-returns-heading" i18n="@@docs.returns">Return values</h3>
-        <quader-data-table [caption]="returnsCaption" [columns]="returnColumns" [empty]="false">
+        <quader-data-table [caption]="returnsCaption" [columns]="returnColumns" [empty]="false" group="doc-parameters">
           @for (row of returns(); track row.id) {
             <tr [id]="row.anchor" [attr.data-depth]="row.depth" [class.is-target]="target() === row.anchor">
               <th scope="row" class="param-name" [style.padding-inline-start]="indent(row)">

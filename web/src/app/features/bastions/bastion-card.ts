@@ -229,7 +229,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
               [noteTone]="contactsWarn() ? 'warn' : 'muted'"
               [(expanded)]="replicasOpen"
             >
-              <quader-data-table [caption]="contactsCaption()" [columns]="contactColumns" [empty]="false">
+              <quader-data-table [caption]="contactsCaption()" [columns]="contactColumns" [empty]="false" group="bastion-replicas">
                 @for (d of groups(); track d.baseUrl) {
                   <!-- A pair of deployments under one registration (Q-UI-1643): the replicas grouped by the base URL they report. -->
                   @if (groups().length > 1) {
@@ -307,7 +307,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
                   </button>
                 </div>
               }
-              <quader-data-table [caption]="tokensCaption()" [columns]="tokenColumns" [empty]="false">
+              <quader-data-table [caption]="tokensCaption()" [columns]="tokenColumns" [empty]="false" group="bastion-tokens">
                 @for (t of bastion().tokens; track t.id) {
                   <tr>
                     <!-- The name, and under it the hint, the Secret of the declared token and when the token was created (Q-UI-959). -->

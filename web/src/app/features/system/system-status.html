@@ -221,7 +221,8 @@
                 </p>
               }
               @if (p.replicas.length > 0) {
-                <quader-data-table [caption]="replicasCaption(g.role, p.pool)" [columns]="replicaColumns">
+                <!-- One table per role and pool, the same columns: they share their column lines (R-UI-277). -->
+                <quader-data-table [caption]="replicasCaption(g.role, p.pool)" [columns]="replicaColumns" group="replicas">
                   @for (r of p.replicas; track r.instanceUid) {
                     <tr>
                       <th scope="row" translate="no">{{ r.name }}</th>

@@ -187,7 +187,9 @@ the confirm button, the default button with its grey fill, the quiet one in the 
 with the label at weight 400; a tab's label is in the text colour at 14 px, the current one at weight 600 over a 2 px line
 in `--quader-tab-indicator` (`#1f75cb`, `#428fdc`), the strip on a hairline. The shared data table has the reference's shape: no frame, on the
 page's fill, 16 px in every cell, the head in the heading colour at weight 600 between two hairlines, a hairline under
-every row.
+every row. Tables of the same columns on one page (one per role, pool, kind or part) name one `group` and share their column
+lines, a column starting at the same x in each ([R-UI-277](../spec/api-and-ui.md#r-ui-277--tables-of-the-same-columns-on-one-page-share-their-column-lines);
+the render check `column-lines` finds two that do not).
 
 | Control | Markup | Look |
 |---|---|---|

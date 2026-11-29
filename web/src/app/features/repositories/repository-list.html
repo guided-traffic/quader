@@ -89,6 +89,7 @@
 <quader-data-table
   [caption]="tableCaption"
   [columns]="columns()"
+  group="repositories"
   [loaded]="list.loaded()"
   [loading]="list.loading() || (serverFiltersWait() && !list.loaded())"
   loadingText="Loading the repositories."
@@ -119,6 +120,7 @@
     <quader-data-table
       [caption]="systemHeading"
       [columns]="columns()"
+      group="repositories"
       [loaded]="systemLoad.hasValue() || systemFailure() !== null"
       [loading]="systemLoad.isLoading()"
       loadingText="Loading the system repositories."

@@ -5214,7 +5214,7 @@
     <unit id="audit.filter.category">
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:81,82</note>
-        <note category="location">src/app/features/audit/audit-log.html:371,372</note>
+        <note category="location">src/app/features/audit/audit-log.html:372,373</note>
         <note category="location">src/app/features/audit/audit-log.ts:224</note>
       </notes>
       <segment>
@@ -5236,7 +5236,7 @@
     <unit id="audit.filter.repository">
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:90,91</note>
-        <note category="location">src/app/features/audit/audit-log.html:399,400</note>
+        <note category="location">src/app/features/audit/audit-log.html:400,401</note>
         <note category="location">src/app/features/audit/audit-log.ts:226</note>
       </notes>
       <segment>
@@ -5303,7 +5303,7 @@
     </unit>
     <unit id="audit.download.items-loading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:282,283</note>
+        <note category="location">src/app/features/audit/audit-log.html:283,284</note>
       </notes>
       <segment>
         <source>Loading the items.</source>
@@ -5311,7 +5311,7 @@
     </unit>
     <unit id="audit.group.all-more">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:325,326</note>
+        <note category="location">src/app/features/audit/audit-log.html:326,327</note>
       </notes>
       <segment>
         <source>All items of the row</source>
@@ -5319,7 +5319,7 @@
     </unit>
     <unit id="audit.download.all">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:327,328</note>
+        <note category="location">src/app/features/audit/audit-log.html:328,329</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="INTERPOLATION" disp="{{ gr.group.items }}"/> items</source>
@@ -5327,7 +5327,7 @@
     </unit>
     <unit id="audit.detail.heading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:345,346</note>
+        <note category="location">src/app/features/audit/audit-log.html:346,347</note>
       </notes>
       <segment>
         <source>Event</source>
@@ -5335,7 +5335,7 @@
     </unit>
     <unit id="audit.detail.close">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:347,349</note>
+        <note category="location">src/app/features/audit/audit-log.html:348,350</note>
       </notes>
       <segment>
         <source> Close </source>
@@ -5343,7 +5343,7 @@
     </unit>
     <unit id="audit.col.time">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:354,356</note>
+        <note category="location">src/app/features/audit/audit-log.html:355,357</note>
         <note category="location">src/app/features/audit/audit-log.ts:156</note>
         <note category="location">src/app/features/audit/audit-log.ts:331</note>
       </notes>
@@ -5353,7 +5353,7 @@
     </unit>
     <unit id="audit.col.action">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:360,361</note>
+        <note category="location">src/app/features/audit/audit-log.html:361,362</note>
         <note category="location">src/app/features/audit/audit-log.ts:161</note>
         <note category="location">src/app/features/audit/audit-log.ts:222</note>
       </notes>
@@ -5363,7 +5363,7 @@
     </unit>
     <unit id="audit.col.outcome">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:373,375</note>
+        <note category="location">src/app/features/audit/audit-log.html:374,376</note>
         <note category="location">src/app/features/audit/audit-log.ts:165</note>
         <note category="location">src/app/features/audit/audit-log.ts:232</note>
       </notes>
@@ -5373,7 +5373,7 @@
     </unit>
     <unit id="audit.col.actor">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:381,383</note>
+        <note category="location">src/app/features/audit/audit-log.html:382,384</note>
         <note category="location">src/app/features/audit/audit-log.ts:159</note>
         <note category="location">src/app/features/audit/audit-log.ts:220</note>
       </notes>
@@ -5383,7 +5383,7 @@
     </unit>
     <unit id="audit.detail.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:395,396</note>
+        <note category="location">src/app/features/audit/audit-log.html:396,397</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -5391,7 +5391,7 @@
     </unit>
     <unit id="audit.detail.resource">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:409,411</note>
+        <note category="location">src/app/features/audit/audit-log.html:410,412</note>
       </notes>
       <segment>
         <source>Resource</source>
@@ -5399,7 +5399,7 @@
     </unit>
     <unit id="audit.col.source">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:417,418</note>
+        <note category="location">src/app/features/audit/audit-log.html:418,419</note>
       </notes>
       <segment>
         <source>Source address</source>
@@ -5407,7 +5407,7 @@
     </unit>
     <unit id="audit.detail.endpoint">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:422,424</note>
+        <note category="location">src/app/features/audit/audit-log.html:423,425</note>
       </notes>
       <segment>
         <source>Endpoint</source>
@@ -5415,7 +5415,7 @@
     </unit>
     <unit id="audit.detail.replica">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:428,429</note>
+        <note category="location">src/app/features/audit/audit-log.html:429,430</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -5423,7 +5423,7 @@
     </unit>
     <unit id="audit.detail.event-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:431,433</note>
+        <note category="location">src/app/features/audit/audit-log.html:432,434</note>
       </notes>
       <segment>
         <source>Event ID</source>
@@ -5431,7 +5431,7 @@
     </unit>
     <unit id="audit.detail.trace">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:437,439</note>
+        <note category="location">src/app/features/audit/audit-log.html:438,440</note>
       </notes>
       <segment>
         <source>Trace ID</source>
@@ -5439,7 +5439,7 @@
     </unit>
     <unit id="audit.detail.details">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:444,445</note>
+        <note category="location">src/app/features/audit/audit-log.html:445,446</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -5447,7 +5447,7 @@
     </unit>
     <unit id="audit.detail.loading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:447,449</note>
+        <note category="location">src/app/features/audit/audit-log.html:448,450</note>
       </notes>
       <segment>
         <source>Loading the event.</source>
@@ -12007,7 +12007,7 @@
     <unit id="repo.action.delete">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:164,165</note>
-        <note category="location">src/app/features/repositories/repository-list.html:255,256</note>
+        <note category="location">src/app/features/repositories/repository-list.html:257,258</note>
       </notes>
       <segment>
         <source> Delete </source>
@@ -12090,7 +12090,7 @@
         <note category="location">src/app/views/files/folder-view.ts:190</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:263</note>
         <note category="location">src/app/views/packages/package-table.ts:169</note>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:250</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:251</note>
         <note category="location">src/app/views/repositories/repository-items.ts:241</note>
       </notes>
       <segment>
@@ -13711,7 +13711,7 @@
     <unit id="repo.list.loading">
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:42,43</note>
-        <note category="location">src/app/features/repositories/repository-list.html:94,95</note>
+        <note category="location">src/app/features/repositories/repository-list.html:95,96</note>
       </notes>
       <segment>
         <source>Loading the repositories.</source>
@@ -13730,7 +13730,7 @@
         <note category="location">src/app/features/guides/guide-format.ts:78,79</note>
         <note category="location">src/app/features/packages/package-list.html:2,5</note>
         <note category="location">src/app/features/repositories/content/repository-content.html:26,28</note>
-        <note category="location">src/app/features/repositories/repository-list.html:212,213</note>
+        <note category="location">src/app/features/repositories/repository-list.html:214,215</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:149,150</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:204,205</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:220,221</note>
@@ -17229,7 +17229,7 @@
         <note category="location">src/app/features/packages/ansible-import-log.ts:37,38</note>
         <note category="location">src/app/features/system/backups/backups-page.html:208,209</note>
         <note category="location">src/app/features/system/jobs-page.ts:106,107</note>
-        <note category="location">src/app/shared/ui/data-table.ts:160,161</note>
+        <note category="location">src/app/shared/ui/data-table.ts:170,171</note>
       </notes>
       <segment>
         <source> Load more </source>
@@ -22110,7 +22110,7 @@
     <unit id="repo.badge.disabled">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:18,21</note>
-        <note category="location">src/app/features/repositories/repository-list.html:164,166</note>
+        <note category="location">src/app/features/repositories/repository-list.html:166,168</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -22127,7 +22127,7 @@
     <unit id="repo.content.files-menu">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:38,40</note>
-        <note category="location">src/app/features/repositories/repository-list.html:239,240</note>
+        <note category="location">src/app/features/repositories/repository-list.html:241,242</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -22137,7 +22137,7 @@
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:41,44</note>
         <note category="location">src/app/features/repositories/repository-detail.html:15,19</note>
-        <note category="location">src/app/features/repositories/repository-list.html:249,252</note>
+        <note category="location">src/app/features/repositories/repository-list.html:251,254</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -22212,7 +22212,7 @@
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:200,201</note>
         <note category="location">src/app/features/repositories/repository-detail.html:608,609</note>
-        <note category="location">src/app/features/repositories/repository-list.html:262,263</note>
+        <note category="location">src/app/features/repositories/repository-list.html:264,265</note>
       </notes>
       <segment>
         <source>Deleting</source>
@@ -28481,7 +28481,7 @@
     </unit>
     <unit id="repo.system.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:124,125</note>
+        <note category="location">src/app/features/repositories/repository-list.html:126,127</note>
       </notes>
       <segment>
         <source>Loading the system repositories.</source>
@@ -28489,7 +28489,7 @@
     </unit>
     <unit id="repo.badge.deleting">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:167,169</note>
+        <note category="location">src/app/features/repositories/repository-list.html:169,171</note>
       </notes>
       <segment>
         <source>Being deleted</source>
@@ -28497,7 +28497,7 @@
     </unit>
     <unit id="repo.system.clamav-offer">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:175,178</note>
+        <note category="location">src/app/features/repositories/repository-list.html:177,180</note>
       </notes>
       <segment>
         <source>An administrator can offer it to your ClamAV installations.</source>
@@ -28505,7 +28505,7 @@
     </unit>
     <unit id="repo.action.settings">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:233,236</note>
+        <note category="location">src/app/features/repositories/repository-list.html:235,238</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -28513,7 +28513,7 @@
     </unit>
     <unit id="clamav.versions">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:244,247</note>
+        <note category="location">src/app/features/repositories/repository-list.html:246,249</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:167,169</note>
       </notes>
       <segment>
@@ -44647,7 +44647,7 @@
     </unit>
     <unit id="system.state.lost">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:243,244</note>
+        <note category="location">src/app/features/system/system-status.html:244,245</note>
       </notes>
       <segment>
         <source>Lost</source>
@@ -44655,7 +44655,7 @@
     </unit>
     <unit id="system.state.ready">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:250,251</note>
+        <note category="location">src/app/features/system/system-status.html:251,252</note>
       </notes>
       <segment>
         <source>Ready</source>
@@ -44663,7 +44663,7 @@
     </unit>
     <unit id="system.state.starting">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:256,257</note>
+        <note category="location">src/app/features/system/system-status.html:257,258</note>
       </notes>
       <segment>
         <source>Starting</source>
@@ -44671,7 +44671,7 @@
     </unit>
     <unit id="system.state.draining">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:262,263</note>
+        <note category="location">src/app/features/system/system-status.html:263,264</note>
       </notes>
       <segment>
         <source>Draining</source>
@@ -44679,7 +44679,7 @@
     </unit>
     <unit id="system.state.unready">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:268,269</note>
+        <note category="location">src/app/features/system/system-status.html:269,270</note>
       </notes>
       <segment>
         <source>Unready</source>
@@ -44687,7 +44687,7 @@
     </unit>
     <unit id="system.checks.failing">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:277</note>
+        <note category="location">src/app/features/system/system-status.html:278</note>
       </notes>
       <segment>
         <source>Failing checks:</source>
@@ -44695,7 +44695,7 @@
     </unit>
     <unit id="system.valkey.available">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:300,301</note>
+        <note category="location">src/app/features/system/system-status.html:301,302</note>
       </notes>
       <segment>
         <source>Available</source>
@@ -44703,7 +44703,7 @@
     </unit>
     <unit id="system.valkey.degraded">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:305,306</note>
+        <note category="location">src/app/features/system/system-status.html:306,307</note>
       </notes>
       <segment>
         <source>Degraded</source>
@@ -44711,7 +44711,7 @@
     </unit>
     <unit id="system.valkey.circuit-open">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:316,318</note>
+        <note category="location">src/app/features/system/system-status.html:317,319</note>
       </notes>
       <segment>
         <source>, circuit open</source>
@@ -44719,8 +44719,8 @@
     </unit>
     <unit id="system.scanner.counts">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:340,341</note>
-        <note category="location">src/app/features/system/system-status.html:346,347</note>
+        <note category="location">src/app/features/system/system-status.html:341,342</note>
+        <note category="location">src/app/features/system/system-status.html:347,348</note>
       </notes>
       <segment>
         <source>live <ph id="0" equiv="INTERPOLATION" disp="{{ scannerCounts().live }}"/>, ready <ph id="1" equiv="INTERPOLATION_1" disp="{{ scannerCounts().ready }}"/></source>
@@ -44728,7 +44728,7 @@
     </unit>
     <unit id="system.scanner.database-lag">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:356,358</note>
+        <note category="location">src/app/features/system/system-status.html:357,359</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 of <ph id="0" equiv="INTERPOLATION"/> ready replicas does not hold the database in use yet: the detections it is asked for wait until it has loaded it.} other {<ph id="1" equiv="INTERPOLATION_1"/> of <ph id="2" equiv="INTERPOLATION"/> ready replicas do not hold the database in use yet: the detections they are asked for wait until they have loaded it.}}</source>
@@ -44736,7 +44736,7 @@
     </unit>
     <unit id="system.replicas.limits">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:368,374</note>
+        <note category="location">src/app/features/system/system-status.html:369,375</note>
       </notes>
       <segment>
         <source> This screen cannot see disruption budgets, free capacity on other nodes, or whether the remaining replicas carry the peak load, because Quader holds no Kubernetes permissions. </source>
@@ -44744,7 +44744,7 @@
     </unit>
     <unit id="system.valkey.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:376,377</note>
+        <note category="location">src/app/features/system/system-status.html:377,378</note>
       </notes>
       <segment>
         <source>Valkey</source>
@@ -44752,7 +44752,7 @@
     </unit>
     <unit id="system.valkey.summary.ok">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:380,383</note>
+        <note category="location">src/app/features/system/system-status.html:381,384</note>
       </notes>
       <segment>
         <source>Available on every replica</source>
@@ -44760,7 +44760,7 @@
     </unit>
     <unit id="system.valkey.summary.degraded">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:386,388</note>
+        <note category="location">src/app/features/system/system-status.html:387,389</note>
       </notes>
       <segment>
         <source>Degraded on <ph id="0" equiv="INTERPOLATION" disp="{{ v.degradedReplicas }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ v.liveReplicas }}"/> replicas</source>
@@ -44768,7 +44768,7 @@
     </unit>
     <unit id="system.valkey.disagree">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:396,399</note>
+        <note category="location">src/app/features/system/system-status.html:397,400</note>
       </notes>
       <segment>
         <source>Replicas disagree about the primary</source>
@@ -44776,7 +44776,7 @@
     </unit>
     <unit id="system.valkey.sentinels">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:403,407</note>
+        <note category="location">src/app/features/system/system-status.html:404,408</note>
       </notes>
       <segment>
         <source>Sentinels unreachable: no failover can happen while this lasts.</source>
@@ -44784,7 +44784,7 @@
     </unit>
     <unit id="system.valkey.mode">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:409,410</note>
+        <note category="location">src/app/features/system/system-status.html:410,411</note>
       </notes>
       <segment>
         <source>Mode</source>
@@ -44792,7 +44792,7 @@
     </unit>
     <unit id="system.valkey.primary-name">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:411,412</note>
+        <note category="location">src/app/features/system/system-status.html:412,413</note>
       </notes>
       <segment>
         <source>Primary name</source>
@@ -44800,7 +44800,7 @@
     </unit>
     <unit id="system.valkey.sentinels-configured">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:413,414</note>
+        <note category="location">src/app/features/system/system-status.html:414,415</note>
       </notes>
       <segment>
         <source>Configured Sentinels</source>
@@ -44808,7 +44808,7 @@
     </unit>
     <unit id="system.valkey.tls">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:415,416</note>
+        <note category="location">src/app/features/system/system-status.html:416,417</note>
       </notes>
       <segment>
         <source>TLS verification</source>
@@ -44816,7 +44816,7 @@
     </unit>
     <unit id="system.valkey.last-change">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:418,420</note>
+        <note category="location">src/app/features/system/system-status.html:419,421</note>
       </notes>
       <segment>
         <source>Last primary change</source>
@@ -44824,7 +44824,7 @@
     </unit>
     <unit id="system.valkey.server-version">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:424,425</note>
+        <note category="location">src/app/features/system/system-status.html:425,426</note>
       </notes>
       <segment>
         <source>Server version</source>
@@ -44832,7 +44832,7 @@
     </unit>
     <unit id="system.keys.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:433,434</note>
+        <note category="location">src/app/features/system/system-status.html:434,435</note>
       </notes>
       <segment>
         <source>Stored-secret keys</source>
@@ -44840,7 +44840,7 @@
     </unit>
     <unit id="system.keys.active">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:438,439</note>
+        <note category="location">src/app/features/system/system-status.html:439,440</note>
         <note category="location">src/app/features/system/system-status.ts:102</note>
       </notes>
       <segment>
@@ -44849,7 +44849,7 @@
     </unit>
     <unit id="system.keys.answered-by">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:441,443</note>
+        <note category="location">src/app/features/system/system-status.html:442,444</note>
       </notes>
       <segment>
         <source>(answered by <ph id="0" equiv="INTERPOLATION" disp="{{ e.answeredBy }}"/>)</source>
@@ -44857,7 +44857,7 @@
     </unit>
     <unit id="system.keys.compatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:447,449</note>
+        <note category="location">src/app/features/system/system-status.html:448,450</note>
       </notes>
       <segment>
         <source>Key rings are compatible.</source>
@@ -44865,7 +44865,7 @@
     </unit>
     <unit id="system.keys.incompatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:451,455</note>
+        <note category="location">src/app/features/system/system-status.html:452,456</note>
       </notes>
       <segment>
         <source>Key rings are not compatible: a value sealed by one replica cannot be opened by another.</source>
@@ -44873,7 +44873,7 @@
     </unit>
     <unit id="system.keys.canary.ok">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:466,467</note>
+        <note category="location">src/app/features/system/system-status.html:467,468</note>
       </notes>
       <segment>
         <source>OK</source>
@@ -44881,7 +44881,7 @@
     </unit>
     <unit id="system.keys.canary.failed">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:472,474</note>
+        <note category="location">src/app/features/system/system-status.html:473,475</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -44889,7 +44889,7 @@
     </unit>
     <unit id="system.keys.canary.absent">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:478,480</note>
+        <note category="location">src/app/features/system/system-status.html:479,481</note>
       </notes>
       <segment>
         <source>Absent</source>
@@ -44897,7 +44897,7 @@
     </unit>
     <unit id="system.keys.status.active">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:488,490</note>
+        <note category="location">src/app/features/system/system-status.html:489,491</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -44905,7 +44905,7 @@
     </unit>
     <unit id="system.keys.status.pending">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:494,496</note>
+        <note category="location">src/app/features/system/system-status.html:495,497</note>
       </notes>
       <segment>
         <source>Re-encryption pending</source>
@@ -44913,7 +44913,7 @@
     </unit>
     <unit id="system.keys.status.unused">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:499,501</note>
+        <note category="location">src/app/features/system/system-status.html:500,502</note>
       </notes>
       <segment>
         <source>No values left under this key: its key file can be removed.</source>
@@ -44921,7 +44921,7 @@
     </unit>
     <unit id="system.keys.replicas.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:508,509</note>
+        <note category="location">src/app/features/system/system-status.html:509,510</note>
       </notes>
       <segment>
         <source>Key IDs per replica</source>
@@ -44929,7 +44929,7 @@
     </unit>
     <unit id="system.keys.replicas.missing">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:520</note>
+        <note category="location">src/app/features/system/system-status.html:521</note>
       </notes>
       <segment>
         <source>Lacks</source>
@@ -44937,7 +44937,7 @@
     </unit>
     <unit id="system.keys.replicas.complete">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:527,529</note>
+        <note category="location">src/app/features/system/system-status.html:528,530</note>
       </notes>
       <segment>
         <source>Complete</source>
@@ -44945,7 +44945,7 @@
     </unit>
     <unit id="system.keys.step.incompatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:540,544</note>
+        <note category="location">src/app/features/system/system-status.html:541,545</note>
       </notes>
       <segment>
         <source>Next step: give every replica the key files it lacks. Re-encryption stays disabled until all rings hold the same key IDs.</source>
@@ -44953,7 +44953,7 @@
     </unit>
     <unit id="system.keys.step.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:549,553</note>
+        <note category="location">src/app/features/system/system-status.html:550,554</note>
       </notes>
       <segment>
         <source>Next step: re-encrypt the values that are still sealed under an old key ID.</source>
@@ -44961,7 +44961,7 @@
     </unit>
     <unit id="system.keys.step.remove">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:557,560</note>
+        <note category="location">src/app/features/system/system-status.html:558,561</note>
       </notes>
       <segment>
         <source>Next step: no values are left under an old key ID, so its key file can be removed from every replica.</source>
@@ -44969,7 +44969,7 @@
     </unit>
     <unit id="system.keys.last">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:566,567</note>
+        <note category="location">src/app/features/system/system-status.html:567,568</note>
       </notes>
       <segment>
         <source>Last re-encryption</source>
@@ -44977,7 +44977,7 @@
     </unit>
     <unit id="system.keys.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:587,589</note>
+        <note category="location">src/app/features/system/system-status.html:588,590</note>
       </notes>
       <segment>
         <source> Re-encrypt now </source>
@@ -44985,7 +44985,7 @@
     </unit>
     <unit id="system.keys.reencrypt-reason">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:591,595</note>
+        <note category="location">src/app/features/system/system-status.html:592,596</note>
       </notes>
       <segment>
         <source> Disabled while the key rings are not compatible. </source>
@@ -44993,7 +44993,7 @@
     </unit>
     <unit id="system.keys.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:596,600</note>
+        <note category="location">src/app/features/system/system-status.html:597,601</note>
       </notes>
       <segment>
         <source>Loading the key rings.</source>
@@ -45001,7 +45001,7 @@
     </unit>
     <unit id="system.jobs.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:603,604</note>
+        <note category="location">src/app/features/system/system-status.html:604,605</note>
       </notes>
       <segment>
         <source>Recent jobs</source>
@@ -45009,7 +45009,7 @@
     </unit>
     <unit id="jobs.empty-recent">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:608,610</note>
+        <note category="location">src/app/features/system/system-status.html:609,611</note>
       </notes>
       <segment>
         <source>No job has run yet.</source>
@@ -45017,7 +45017,7 @@
     </unit>
     <unit id="system.jobs.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:617,620</note>
+        <note category="location">src/app/features/system/system-status.html:618,621</note>
       </notes>
       <segment>
         <source>Loading the recent jobs.</source>
@@ -51315,7 +51315,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-advisory.ts:105</note>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:305</note>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:135</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:136</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -51324,7 +51324,7 @@
     <unit id="vuln.col.status">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-advisory.ts:106</note>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:137</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:138</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -51949,7 +51949,7 @@
     <unit id="vuln.findings.loading">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:192,193</note>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:66,67</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:67,68</note>
       </notes>
       <segment>
         <source>Loading the findings.</source>
@@ -51958,7 +51958,7 @@
     <unit id="vuln.marker.malicious">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:217,219</note>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:86,87</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:87,88</note>
       </notes>
       <segment>
         <source>Malicious</source>
@@ -51967,7 +51967,7 @@
     <unit id="vuln.marker.exploited">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:220,222</note>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:89,90</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:90,91</note>
       </notes>
       <segment>
         <source>Known exploited</source>
@@ -52040,7 +52040,7 @@
     <unit id="vuln.col.identifier">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:306</note>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:136</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:137</note>
       </notes>
       <segment>
         <source>Identifier</source>
@@ -54782,7 +54782,7 @@
     </unit>
     <unit id="scanners.none.reporting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:103,104</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:104,105</note>
       </notes>
       <segment>
         <source>No replica of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> has reported itself, so no <ph id="2" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> scanner is known to run.</source>
@@ -54790,7 +54790,7 @@
     </unit>
     <unit id="scanners.none.unverified">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:107,108</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:108,109</note>
       </notes>
       <segment>
         <source>The replicas of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> are not listed: without TLS, or without the name of their certificate, the scan listener cannot tell their kind.</source>
@@ -54798,7 +54798,7 @@
     </unit>
     <unit id="scanners.none.updater">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:115,116</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:116,117</note>
       </notes>
       <segment>
         <source>This installation runs no <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc></pc> pod: no <ph id="3" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> updater is configured (<pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="5" equiv="INTERPOLATION_2" disp="{{ urlKey() }}"/></pc> is empty).</source>
@@ -54806,7 +54806,7 @@
     </unit>
     <unit id="scanners.none.none">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:117,118</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:118,119</note>
       </notes>
       <segment>
         <source>This installation runs no <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc></pc> pod: no <ph id="3" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> scanner is configured (<pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="5" equiv="INTERPOLATION_2" disp="{{ urlKey() }}"/></pc> is empty).</source>
@@ -54814,7 +54814,7 @@
     </unit>
     <unit id="scanners.none.off">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:122,123</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:123,124</note>
       </notes>
       <segment>
         <source>No replica of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> is listed.</source>
@@ -54822,7 +54822,7 @@
     </unit>
     <unit id="scanners.updater.daily">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:158</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:159</note>
       </notes>
       <segment>
         <source>daily built</source>
@@ -54830,7 +54830,7 @@
     </unit>
     <unit id="scanners.slots-value">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:171,172</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:172,173</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.slots.inUse }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ r.slots.total }}"/></source>
@@ -54838,7 +54838,7 @@
     </unit>
     <unit id="scanners.db.current">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:206,207</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:207,208</note>
       </notes>
       <segment>
         <source>Database in use</source>
@@ -54846,7 +54846,7 @@
     </unit>
     <unit id="scanners.db.built">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:208</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:209</note>
       </notes>
       <segment>
         <source>built</source>
@@ -54854,7 +54854,7 @@
     </unit>
     <unit id="scanners.db.older">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:212,213</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:213,214</note>
       </notes>
       <segment>
         <source>Older database</source>
@@ -54862,7 +54862,7 @@
     </unit>
     <unit id="scanners.db.none">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:215,216</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:216,217</note>
       </notes>
       <segment>
         <source>No database yet</source>
@@ -54870,7 +54870,7 @@
     </unit>
     <unit id="scanners.state.lost">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:224,225</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:225,226</note>
       </notes>
       <segment>
         <source>Lost</source>
@@ -54878,7 +54878,7 @@
     </unit>
     <unit id="scanners.state.ready">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:228,229</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:229,230</note>
       </notes>
       <segment>
         <source>Ready</source>
@@ -54886,7 +54886,7 @@
     </unit>
     <unit id="scanners.state.starting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:231,233</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:232,234</note>
       </notes>
       <segment>
         <source>Starting</source>
@@ -54894,7 +54894,7 @@
     </unit>
     <unit id="scanners.state.draining">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:234,236</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:235,237</note>
       </notes>
       <segment>
         <source>Draining</source>
@@ -54902,7 +54902,7 @@
     </unit>
     <unit id="scanners.state.unready">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:237,239</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:238,240</note>
       </notes>
       <segment>
         <source>Unready</source>
@@ -54910,7 +54910,7 @@
     </unit>
     <unit id="scanners.col.pod-database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:378</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:379</note>
       </notes>
       <segment>
         <source>Database</source>
@@ -54918,7 +54918,7 @@
     </unit>
     <unit id="scanners.col.pod-database-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:379</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:380</note>
       </notes>
       <segment>
         <source>The advisory database the pod detects with. Database in use: the one Quader uses now, with how long ago it was built. Older database: the pod is still loading the one in use, which takes under a minute, or its container database cannot load it; that container&apos;s log says why. No database yet: the pod&apos;s first load has not finished.</source>
@@ -54926,7 +54926,7 @@
     </unit>
     <unit id="scanners.caption">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:383</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:384</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="deployment" disp="d"/></source>
@@ -54934,7 +54934,7 @@
     </unit>
     <unit id="scanners.fold">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:389</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:390</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="deployment" disp="d"/> (<ph id="1" equiv="count" disp="n"/>)</source>
@@ -54942,8 +54942,8 @@
     </unit>
     <unit id="scanners.col.name">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:401</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:418</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:402</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:419</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -54951,7 +54951,7 @@
     </unit>
     <unit id="scanners.col.node">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:402</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:403</note>
       </notes>
       <segment>
         <source>Node</source>
@@ -54959,7 +54959,7 @@
     </unit>
     <unit id="scanners.col.version">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:403</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:404</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -54967,8 +54967,8 @@
     </unit>
     <unit id="scanners.col.state">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:404</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:419</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:405</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:420</note>
       </notes>
       <segment>
         <source>State</source>
@@ -54976,7 +54976,7 @@
     </unit>
     <unit id="scanners.col.since">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:407</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:408</note>
       </notes>
       <segment>
         <source>State changed</source>
@@ -54984,7 +54984,7 @@
     </unit>
     <unit id="scanners.col.since-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:408</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:409</note>
       </notes>
       <segment>
         <source>When the replica entered the state it shows, or the reason beside it changed.</source>
@@ -54992,7 +54992,7 @@
     </unit>
     <unit id="scanners.col.heartbeat">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:410</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:411</note>
       </notes>
       <segment>
         <source>Heartbeat</source>
@@ -55000,9 +55000,9 @@
     </unit>
     <unit id="scanners.col.tool">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:412</note>
         <note category="location">src/app/shared/scanner/scanner-replicas.ts:413</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:420</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:414</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:421</note>
       </notes>
       <segment>
         <source>Tool</source>
@@ -55010,7 +55010,7 @@
     </unit>
     <unit id="scanners.col.updater-database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:426</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:427</note>
       </notes>
       <segment>
         <source>Definitions it holds</source>
@@ -55018,7 +55018,7 @@
     </unit>
     <unit id="scanners.col.database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:427</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:428</note>
       </notes>
       <segment>
         <source>Signature database</source>
@@ -55026,7 +55026,7 @@
     </unit>
     <unit id="scanners.col.slots">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:434</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:435</note>
       </notes>
       <segment>
         <source>Slots</source>
@@ -55034,7 +55034,7 @@
     </unit>
     <unit id="scanners.col.slots-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:436</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:437</note>
       </notes>
       <segment>
         <source>The scans the replica runs now, of the scans it runs at a time.</source>
@@ -55042,7 +55042,7 @@
     </unit>
     <unit id="scanners.col.calls">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:444</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:445</note>
       </notes>
       <segment>
         <source>Working on</source>
@@ -55050,7 +55050,7 @@
     </unit>
     <unit id="scanners.col.calls-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:445</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:446</note>
       </notes>
       <segment>
         <source>What the replica checks now, by its own report, and for how long.</source>
@@ -55891,7 +55891,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:188</note>
+        <note category="location">src/app/shared/ui/data-table.ts:199</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -55899,7 +55899,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:191</note>
+        <note category="location">src/app/shared/ui/data-table.ts:202</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>
@@ -57511,7 +57511,7 @@
     <unit id="repo.content.col.vulnerabilities">
       <notes>
         <note category="location">src/app/shared/vulnerability/grade-words.ts:336</note>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:248</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:249</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -57963,7 +57963,7 @@
     <unit id="repo.content.col.size">
       <notes>
         <note category="location">src/app/views/files/folder-view.ts:185</note>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:243</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:244</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -62353,7 +62353,7 @@
     </unit>
     <unit id="repo.versions.loading">
       <notes>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:56,57</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:57,58</note>
       </notes>
       <segment>
         <source>Loading the versions.</source>
@@ -62361,7 +62361,7 @@
     </unit>
     <unit id="repo.content.prerelease">
       <notes>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:81,83</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:82,84</note>
       </notes>
       <segment>
         <source>Pre-release</source>
@@ -62369,7 +62369,7 @@
     </unit>
     <unit id="repo.content.copy-digest">
       <notes>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:216</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:217</note>
       </notes>
       <segment>
         <source>Copy digest</source>
@@ -62377,7 +62377,7 @@
     </unit>
     <unit id="repo.content.col.digest">
       <notes>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:241</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:242</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -64134,7 +64134,7 @@
     </unit>
     <unit id="pkg.vuln.components">
       <notes>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:97</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:98</note>
       </notes>
       <segment>
         <source>In</source>
@@ -64142,7 +64142,7 @@
     </unit>
     <unit id="pkg.vuln.col-fixed">
       <notes>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:138</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:139</note>
       </notes>
       <segment>
         <source>Fixed in</source>
@@ -64150,7 +64150,7 @@
     </unit>
     <unit id="pkg.vuln.findings-none">
       <notes>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:140</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:141</note>
       </notes>
       <segment>
         <source>No open finding of this severity.</source>
@@ -64158,7 +64158,7 @@
     </unit>
     <unit id="pkg.vuln.caption-in">
       <notes>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:145</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:146</note>
       </notes>
       <segment>
         <source>Open findings of this version in <ph id="0" equiv="repository" disp="this.repository()"/></source>
@@ -64166,7 +64166,7 @@
     </unit>
     <unit id="pkg.vuln.caption">
       <notes>
-        <note category="location">src/app/views/vulnerabilities/version-findings.ts:146</note>
+        <note category="location">src/app/views/vulnerabilities/version-findings.ts:147</note>
       </notes>
       <segment>
         <source>Open findings of this version</source>

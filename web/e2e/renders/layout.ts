@@ -11,7 +11,8 @@ export interface LayoutFinding {
   /**
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
-   * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `loading-place`, `loading-scroll`, `name-over`.
+   * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `loading-place`, `loading-scroll`, `name-over`,
+   * `column-lines`.
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */
@@ -1195,12 +1196,31 @@ export function layoutFindings(): LayoutFinding[] {
   )) {
     if (!shown(table) || table.closest('.readme') || getComputedStyle(table).display !== 'table')
       continue;
-    const rows = Array.from(table.rows).filter(
-      (row) =>
-        row.closest('table') === table &&
-        shown(row) &&
-        Array.from(row.cells).every((c) => c.colSpan === 1),
-    );
+    const rowsOf = (t: HTMLTableElement): HTMLTableRowElement[] =>
+      Array.from(t.rows).filter(
+        (row) =>
+          row.closest('table') === t &&
+          shown(row) &&
+          Array.from(row.cells).every((c) => c.colSpan === 1),
+      );
+    // A table of a group shares its column widths with the group's other tables of the same columns (R-UI-277): room a column of this
+    // table leaves is used by a row of another, and is no room to give.
+    const host = table.closest('.quader-data-table[data-table-group]');
+    const heads = table.tHead?.rows[0]?.cells.length ?? 0;
+    const mates = host
+      ? Array.from(
+          document.querySelectorAll<HTMLTableElement>(
+            `.quader-data-table[data-table-group="${CSS.escape(host.getAttribute('data-table-group') ?? '')}"] table.data`,
+          ),
+        ).filter(
+          (t) =>
+            t !== table &&
+            shown(t) &&
+            getComputedStyle(t).display === 'table' &&
+            (t.tHead?.rows[0]?.cells.length ?? -1) === heads,
+        )
+      : [];
+    const rows = [...rowsOf(table), ...mates.flatMap(rowsOf)];
     const columns = new Map<
       number,
       { width: number; used: number; wraps: boolean; long: boolean; name: string }
@@ -1231,7 +1251,7 @@ export function layoutFindings(): LayoutFinding[] {
           // A column of long values that wrap (an owner's path, a description) is as wide as the list gives it, and a short value of it
           // wraps at that width as the long ones do: nothing of it is cramped.
           if (short.length > CRAMPED_CHARS) col.long = true;
-          else if (row.parentElement?.tagName === 'TBODY' && short.length > 0)
+          else if (row.parentElement?.tagName === 'TBODY' && short.length > 0 && row.closest('table') === table)
             candidates.push({ cell, column: i, text: short });
         }
         columns.set(i, col);
@@ -1699,6 +1719,54 @@ export function layoutFindings(): LayoutFinding[] {
           n.nodeValue ?? '',
           `an English sentence in a German page: ${english} of its ${words.length} words are English function words`,
         );
+    }
+  }
+
+  // Tables of the same columns on one page share their column lines (R-UI-277, the owner on 2026-11-29: "3 Tabellen mit ähnlichem
+  // Inhalt, unter einander, und trotzdem hast du sie unterschiedlich ausgerichtet"): two data tables shown as tables whose headers
+  // read the same, in the page or in one overlay, start each column but the first within a pixel of the same x. The headers' words
+  // are compared without their icons (a sort arrow says the sort, not the column), so a table that forgot its group is found as one
+  // whose group failed. A table in a block of a stacked list stands by that list's rules and is not compared, nor is one its group
+  // marks as laid out alone (`data-lines-own`: the group's tables do not fit their shared lines into the narrowest room).
+  const lineSets = new Map<string, { host: Element; starts: number[]; labels: string[] }[]>();
+  const headWords = (th: Element): string => {
+    const words: string[] = [];
+    const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode())
+      if (!n.parentElement?.closest('.material-icons')) words.push(n.nodeValue ?? '');
+    return words.join(' ').replace(/\s+/g, ' ').trim();
+  };
+  for (const host of Array.from(document.querySelectorAll('.quader-data-table:not(.stacked)'))) {
+    if (
+      !shown(host) ||
+      host.parentElement?.closest('.quader-data-table.stacked') ||
+      host.hasAttribute('data-lines-own')
+    )
+      continue;
+    const heads = Array.from(
+      host.querySelectorAll(':scope > .table-frame > .table-scroll > table.data > thead > tr > th'),
+    ).filter((th) => th.getBoundingClientRect().width > 1);
+    if (heads.length < 2) continue;
+    const labels = heads.map(headWords);
+    const overlay = host.closest('.cdk-overlay-pane');
+    const key = `${overlay ? pathOf(overlay) : 'page'}\n${labels.join('\n')}`;
+    const set = lineSets.get(key) ?? [];
+    set.push({ host, labels, starts: heads.map((th) => th.getBoundingClientRect().left) });
+    lineSets.set(key, set);
+  }
+  for (const set of lineSets.values()) {
+    const first = set[0]!;
+    for (const other of set.slice(1)) {
+      // The first column starts where its table does: a table in an indented section starts further right by design.
+      const at = other.starts.findIndex((x, i) => i > 0 && Math.abs(x - first.starts[i]!) > 1);
+      if (at < 0) continue;
+      add(
+        'column-lines',
+        other.host,
+        other.host.querySelector('caption')?.textContent ?? '',
+        `column ${at + 1} (${other.labels[at] || 'unnamed'}) starts at ${Math.round(other.starts[at]!)} px, in the table of the same ` +
+          `columns above at ${Math.round(first.starts[at]!)} px: the tables share no column lines (group them, R-UI-277)`,
+      );
     }
   }
 

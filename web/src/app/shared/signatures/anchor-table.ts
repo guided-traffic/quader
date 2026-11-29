@@ -36,7 +36,7 @@ export interface AnchorRowControls {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Busy, DataTable, DecimalPipe, NoValue, Switch, TimeAgo, Unavailable],
   template: `
-    <quader-data-table [caption]="caption()" [columns]="columns()" [empty]="anchors().length === 0" [emptyText]="emptyText()">
+    <quader-data-table [caption]="caption()" [columns]="columns()" [empty]="anchors().length === 0" [emptyText]="emptyText()" group="trust-anchors">
       @for (a of anchors(); track a.id) {
         @let c = controls()(a);
         <tr [class.off]="!a.applied">

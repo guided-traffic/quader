@@ -662,3 +662,81 @@ describe('Data table', () => {
     }
   });
 });
+
+describe('Data tables in a group', () => {
+  it('R-UI-277 tables of one group and the same columns share their column widths; a table of other columns keeps its own', async () => {
+    @Component({
+      imports: [DataTable],
+      template: `
+        @for (t of tables(); track t) {
+          <quader-data-table [class]="t" [caption]="t" [columns]="columns" group="replicas">
+            <tr><th scope="row">{{ t }}-1</th><td>node</td></tr>
+          </quader-data-table>
+        }
+        <quader-data-table class="keys" caption="keys" [columns]="other" group="replicas">
+          <tr><th scope="row">k</th><td>1</td></tr>
+        </quader-data-table>
+      `,
+    })
+    class Grouped {
+      readonly tables = signal(['api', 'worker']);
+      readonly columns: readonly TableColumn[] = [
+        { id: 'name', label: 'Name' },
+        { id: 'node', label: 'Node' },
+      ];
+      readonly other: readonly TableColumn[] = [
+        { id: 'id', label: 'Key ID' },
+        { id: 'sealed', label: 'Sealed values' },
+      ];
+    }
+    // jsdom lays nothing out: the header cells' widths are what the browser would measure, at the table's least width and at its
+    // widest. Alone, api would lay out 160 + 120 and worker 200 + 90; together each column is as wide as its widest table needs.
+    const sizes: Record<string, [number, number][]> = {
+      api: [
+        [100, 160],
+        [80, 120],
+      ],
+      worker: [
+        [120, 200],
+        [80, 90],
+      ],
+      keys: [
+        [50, 50],
+        [50, 50],
+      ],
+    };
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const row = this.parentElement;
+      const head = this.tagName === 'TH' && row?.parentElement?.tagName === 'THEAD' ? Array.from(row.children).indexOf(this) : -1;
+      const which = Object.keys(sizes).find((k) => this.closest('quader-data-table')?.classList.contains(k));
+      const least = this.closest('table')?.style.inlineSize === '0px';
+      const width = head >= 0 && which ? sizes[which]![head]![least ? 0 : 1] : 1000;
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 1000);
+    try {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({ imports: [Grouped] }).compileComponents();
+      const fixture = TestBed.createComponent(Grouped);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const widths = (t: string): string[] =>
+        [...root.querySelectorAll<HTMLElement>(`quader-data-table.${t} thead th`)].map((h) => h.style.inlineSize);
+      // The natural widths 200 and 120 in 1,000 px, the rest in proportion: the same lines in both.
+      expect(widths('api')).toEqual(['625px', '375px']);
+      expect(widths('worker')).toEqual(['625px', '375px']);
+      expect(root.querySelector('quader-data-table.api')!.getAttribute('data-table-group')).toBe('replicas');
+      // The key table names the group, but its columns are others: it shares nothing with the replicas' tables.
+      expect(widths('keys')).toEqual(['500px', '500px']);
+      // A table that goes leaves the group: the one left lays out by its own widths (160 and 120, the rest in proportion).
+      fixture.componentInstance.tables.set(['api']);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(widths('api')).toEqual(['572px', '428px']);
+    } finally {
+      rect.mockRestore();
+      client.mockRestore();
+    }
+  });
+});

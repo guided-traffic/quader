@@ -12478,6 +12478,52 @@ Acceptance criteria:
 - Rendered: `docs-illustrated` (the pilot page) in both schemes at the three widths, and its lightbox open; every leg of `ui-layout`
   checks the fingerprints of the shots of its screens.
 
+### R-UI-277 · Tables of the same columns on one page share their column lines
+Priority: **P1** · Covers: quader-only
+
+The owner on 2026-11-29, at System status › Replicas by role (a table each for `api`, `packages` and `worker`, one under the other, each
+with its own column widths): "Kannst du bitte ein Auge darauf haben, dass Tabellen-Columns wenn möglich zueinander korrekt ausgerichtet
+sind? Ich meine, 3 Tabellen mit ähnlichem Inhalt, unter einander, und trotzdem hast du sie unterschiedlich ausgerichtet. Das finde ich
+schade, einfach verschenkt". A rule for every page.
+
+- **One group, one set of column lines.** Data tables of the same columns stacked on one page (one per role, pool, kind, part or
+  section) name one `group` of `<quader-data-table>`, and each column has the same width in every table of the group, so it starts at
+  the same x in each. Tables of the group whose columns differ (their ids) share nothing.
+- **Measured, not set by the page.** Each table measures its columns at its least width and at its widest and reports them; the group
+  takes for each column the largest of both and shares the narrowest table's room as a single table shares it: the column that
+  `prefer`s the room (R-UI-275) takes what the others leave, else each column gains in proportion to its natural width; where the natural
+  widths do not fit, each column keeps its least and the rest goes by what it lacks. A table in an indented section (a disclosure's
+  body) counts from the group's leftmost table and has its first column narrower by its indent; a table with more room gives the rest to
+  its last column. So every column but the first starts at the same x on the page. No page sets a width in pixels for this.
+- **Stacking stays each table's.** A table stacks its rows where its own columns do not fit (R-UI-174) and then shares nothing; the
+  others share. Where those cannot fit their shared lines into the narrowest room (at 1,024 px a project's repositories just fit, its
+  system repositories 24 px further right in their section do not), each lays out its own columns as a table rather than stacking one
+  whose columns fit, and is marked so (`data-lines-own`).
+- **Where.** System status: the replicas of every role and pool, and the scanner replicas of every kind; the Bastions' cards (their
+  replicas, their tokens); the repositories of a project and its system repositories; a package version's image content per platform,
+  and an image's environment and labels, layers and history per platform; an Ansible entry's parameters and return values; a version's
+  vulnerabilities per repository; a package's versions opened in several rows; the items of the downloads opened in the audit log;
+  the trust anchors of the installation and of the projects; a service account's active and ended technical tokens; the holders of each
+  system role.
+
+*Built on 2026-11-29 (aligned tables):* [table-group.ts](../../web/src/app/shared/ui/table-group.ts), `group`, `measureGrouped` and
+`take` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), and `group` on the tables of the places above; the check
+`column-lines` of [layout.ts](../../web/e2e/renders/layout.ts).
+
+Acceptance criteria:
+
+- Unit ([table-group.spec.ts](../../web/src/app/shared/ui/table-group.spec.ts), milliseconds, no layout): the shared widths with and
+  without room for the natural widths, the preferring column, a group that stacks, a hidden column, and the groups' reports and leaving
+  (`R-UI-277 …`, six tests); ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts), jsdom with the browser's widths
+  given): `R-UI-277 tables of one group and the same columns share their column widths; a table of other columns keeps its own`.
+- Layout fixture ([layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts), `make ui-layout-test`, under a second each in
+  three engines): `R-UI-277 the owner's three tables of the same columns, each laid out by its own values, are found; with shared widths
+  they pass` and `R-UI-277 tables whose headers differ are not compared, and a sort arrow does not make a column another`.
+- Rendered (rule 11): every screen of `make ui-renders`; the check `column-lines` fails a screen where two tables shown as tables, in the
+  page or one overlay, whose headers read the same start a column but the first more than a pixel apart, whether they forgot their group
+  or their group failed (it found the system roles' tables of holders, one per role, which had no group). `cramped` counts the room a
+  column leaves in one table of a group as used where a row of another uses it.
+
 ## Deferred
 
 P2, Later and Out-of-scope entries of the three catalog pages this page draws on, plus P1 entries

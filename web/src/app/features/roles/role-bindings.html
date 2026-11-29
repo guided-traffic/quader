@@ -26,7 +26,7 @@
       @if (holders(r.name).length === 0) {
         <p i18n="@@roles.no-holders">Nobody holds this role.</p>
       } @else {
-        <quader-data-table [caption]="holdersCaption(r.name)" [columns]="bindingColumns()">
+        <quader-data-table [caption]="holdersCaption(r.name)" [columns]="bindingColumns()" group="role-holders">
           @for (b of holders(r.name); track b.principal) {
             <tr>
               <th scope="row" translate="no" [attr.title]="b.principal">{{ person(b.principal) }}</th>

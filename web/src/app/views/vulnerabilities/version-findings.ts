@@ -61,6 +61,7 @@ export function componentsText(f: Pick<VulnerabilityFinding, 'components'>): str
     <quader-data-table
       [caption]="caption()"
       [columns]="columns()"
+      group="version-findings"
       [loaded]="given() ? true : list.loaded()"
       [loading]="given() ? false : list.loading()"
       loadingText="Loading the findings."
