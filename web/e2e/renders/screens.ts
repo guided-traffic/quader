@@ -785,16 +785,37 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   yield 'scanners-all';
   await page.unroute(url);
   // Two replicas lost without draining (G4-08): the header's statement with their names and the moment of the last heartbeat, which
-  // the profile's one replica never shows.
+  // the profile's one replica never shows. Each is a process of its own, so each has its instance UID: copies of the profile's replica
+  // that kept its UID gave the replicas' table one key three times, NG0955 on the page's next read.
   const replicas = '**/api/v1/system/replicas';
   const lostAt = new Date(Date.now() - 47 * 60_000).toISOString();
   await answerWith(page, replicas, (b) => {
     const items = (b['items'] as Record<string, unknown>[]) ?? [];
     const first = items[0] ?? {};
-    const lost = (name: string): Record<string, unknown> => ({ ...first, name, lost: true, state: 'ready', heartbeatAt: lostAt });
-    return { ...b, items: [...items, lost('quader-worker-7f9c6d5b8-x2v4q'), lost('quader-api-6d8b9c7f5-k3m8n')] };
+    const lost = (name: string, instanceUid: string): Record<string, unknown> => ({
+      ...first,
+      name,
+      instanceUid,
+      lost: true,
+      state: 'ready',
+      heartbeatAt: lostAt,
+    });
+    return {
+      ...b,
+      items: [
+        ...items,
+        lost('quader-worker-7f9c6d5b8-x2v4q', '3b8e2f41-6c0d-4a9e-8f17-5d2c9a0b7e61'),
+        lost('quader-api-6d8b9c7f5-k3m8n', '9d4a7c13-2e5f-4b80-a6c9-1f3e8b2d0c47'),
+      ],
+    };
   });
   await expect(page.locator('main .condition').filter({ hasText: 'quader-worker-7f9c6d5b8-x2v4q' })).toBeVisible();
+  // Angular checks the keys of a list only where it compares the list with the one before, never on its first render after the reload:
+  // one read more, as the page's timer makes every 15 s, so that a key given twice fails this step on every run, not once in three.
+  const reread = page.waitForResponse(replicas);
+  await page.getByRole('button', { name: 'Refresh now', exact: true }).click();
+  await reread;
+  await page.waitForLoadState('networkidle');
   yield 'replicas-lost';
   await page.unroute(replicas);
 }
