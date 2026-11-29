@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { MAX_SHOT_HEIGHT, SHOT_WIDTH, ariaOf, docsShots, settledRegion, shootRegion, shotDir } from './docs-shots';
+import { MAX_SHOT_HEIGHT, SHOT_WIDTH, ariaOf, docsShots, shootRegion, shotDir } from './docs-shots';
 import { trackRequests } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
 import { KEEP_OPEN, screens } from './screens';
@@ -45,7 +45,6 @@ for (const shot of docsShots) {
     }
     const region = page.locator(shot.region);
     await expect(region).toHaveCount(1);
-    await settledRegion(region, shot);
     mkdirSync(shotDir, { recursive: true });
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });

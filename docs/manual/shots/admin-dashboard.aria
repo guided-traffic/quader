@@ -62,7 +62,7 @@
       - link "Encryption Off <n> of <n> connections":
         - /url: /ui/admin/settings/storage#encryption
     - listitem:
-      - link "Integrity Verified Scrub <n> %":
+      - link "Integrity <scrub> Scrub <n> %":
         - /url: /ui/admin/settings/storage#integrity
     - listitem:
       - link "Problems · <n> h None":

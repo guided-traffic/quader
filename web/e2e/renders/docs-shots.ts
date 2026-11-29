@@ -27,18 +27,17 @@ export interface DocsShot {
   readonly height?: number;
   /** Whether the snapshot masks numbers and their size units too: for a screen whose figures the seed derives from the time it runs. */
   readonly maskNumbers?: boolean;
-  /** A text the region shows only while a background job of the screen runs (a scrub, a scan): the shot and its check wait until the
-   *  region no longer shows it, so the committed snapshot is the settled screen and not the moment a job happened to run. */
-  readonly settled?: RegExp;
+  /** Texts of the snapshot that the time of the run decides and no other mask covers, each replaced by a word. */
+  readonly masks?: readonly (readonly [RegExp, string])[];
 }
 
-/** How long a shot waits for its region to settle; the screens refresh themselves (R-UI-213), so no reload is needed. */
-export const SETTLE_TIMEOUT = 90_000;
+/** The integrity tile of the storage summary: "Checking" while the hourly scrub has not yet read every blob of its window, "Verified"
+ *  once it has, so which of the two a run sees depends on the blobs the seed wrote since the last scrub. A finding (damaged, missing)
+ *  is not masked. */
+const SCRUB_STATE: readonly [RegExp, string] = [/\bIntegrity (?:Checking|Verified)\b/g, 'Integrity <scrub>'];
 
-/** Waits until the shot's region no longer shows the text of a running job, if the shot names one. */
-export async function settledRegion(region: Locator, shot: Pick<DocsShot, 'settled'>): Promise<void> {
-  if (shot.settled) await expect(region).not.toContainText(shot.settled, { timeout: SETTLE_TIMEOUT });
-}
+/** How long the check waits for a shot's region to show; the screens refresh themselves (R-UI-213), so no reload is needed. */
+export const REGION_TIMEOUT = 90_000;
 
 /** The default bound of a shot's height: a picture stays a part of a screen, and within the docs' 120 KiB. */
 export const MAX_SHOT_HEIGHT = 560;
@@ -103,7 +102,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'upstream-registries', screen: 'admin-upstream', kind: 'admin', state: '', region: 'main quader-upstream-registries' },
   { id: 'download-limits-rules', screen: 'admin-limits', kind: 'admin', state: '', region: 'main quader-limits-frame' },
   { id: 'download-links', screen: 'admin-settings-storage-links', kind: 'admin', state: '', region: 'main quader-storage-download-links' },
-  { id: 'admin-dashboard', screen: 'admin-dashboard', kind: 'admin', state: '', region: 'main quader-dashboard', maskNumbers: true, settled: /Integrity\s*Checking/ },
+  { id: 'admin-dashboard', screen: 'admin-dashboard', kind: 'admin', state: '', region: 'main quader-dashboard', maskNumbers: true, masks: [SCRUB_STATE] },
   // Bastion (docs/manual/bastion/): the card of a healthy registration opened, the section Limits of one that warns, the row of the
   // direct reads with the connections a Bastion cannot read, and a project's packages on a Bastion's web interface.
   { id: 'bastion-card', screen: 'admin-bastions-states', kind: 'admin', state: 'open', region: 'main quader-bastion-card >> nth=0', height: 540 },
@@ -122,7 +121,7 @@ export const docsShots: readonly DocsShot[] = [
   // default endpoint's page, the storage page's summary tiles (its figures and the last scrub's time come from the run).
   { id: 'auth-settings', screen: 'admin-settings-auth', kind: 'admin', state: '', region: 'main quader-auth-settings' },
   { id: 'endpoint-detail', screen: 'admin-endpoint', kind: 'admin', state: '', region: 'main quader-endpoint-detail' },
-  { id: 'storage-summary', screen: 'admin-settings-storage', kind: 'admin', state: '', region: 'main quader-storage-summary', maskNumbers: true, settled: /Integrity\s*Checking/ },
+  { id: 'storage-summary', screen: 'admin-settings-storage', kind: 'admin', state: '', region: 'main quader-storage-summary', maskNumbers: true, masks: [SCRUB_STATE] },
   // Operate (docs/manual/operate/): the seeded scanner pods of System status (the replicas of the profile name its machine), the audit
   // log's rows, the section Maintenance mode opened, the Backups tab.
   {
@@ -173,10 +172,10 @@ export const shotDir = join(root, 'docs', 'manual', 'shots');
  * The accessibility snapshot of a region with what changes from run to run masked: clock times and dates (also URL-encoded in a
  * link, and in a backup's ID), Unix seconds, relative times (a bare "now" too, which turns into "1 minute ago" while a run goes on,
  * "last week", an age in the short units), UUIDs (time-based: a finding's link, a user's ID), digests, the public hints of the seed's
- * tokens (a new random token every run), the ports of the profile's instance, and with `maskNumbers` every number.
+ * tokens (a new random token every run), the ports of the profile's instance, with `maskNumbers` every number, and the shot's own `masks`.
  */
-export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers'>): Promise<string> {
-  const raw = await region.ariaSnapshot();
+export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers' | 'masks'>): Promise<string> {
+  const raw = (shot?.masks ?? []).reduce((text, [pattern, word]) => text.replace(pattern, word), await region.ariaSnapshot());
   const masked = raw
     .replace(/\bqdr_([a-z]{2,8})_[0-9A-Za-z]{4}\b/g, 'qdr_$1_<hint>')
     // The profile's instance: its ports are another number in each checkout (deploy/ui-dev/instance.sh).
@@ -216,12 +215,11 @@ export async function staleDocsShots(page: Page, screen: string, kind: Kind, sta
     }
     // A region that shows only once an answer is in (a version's findings: the tab opens when the report arrives) is waited for, not
     // counted at once after the settle.
-    await expect(region).toHaveCount(1, { timeout: SETTLE_TIMEOUT }).catch(() => undefined);
+    await expect(region).toHaveCount(1, { timeout: REGION_TIMEOUT }).catch(() => undefined);
     if ((await region.count()) !== 1) {
       out.push(`docs shot ${shot.id}: its region ${shot.region} is not one element on the screen: fix docs-shots.ts`);
       continue;
     }
-    await settledRegion(region, shot);
     const now = await ariaOf(region, shot);
     const committed = readFileSync(file, 'utf8');
     if (now !== committed) {
