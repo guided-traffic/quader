@@ -393,6 +393,7 @@ export interface DocPages {
     | 'access-removed-after-the-restore-point'
     | 'after-the-restore'
     | 'check-that-a-backup-restores'
+    | 'encrypt-the-database-files'
     | 'read-an-encrypted-bucket-without-quader'
     | 'restore-a-backup'
     | 'restore-to-a-point-in-time'

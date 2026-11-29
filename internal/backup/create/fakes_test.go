@@ -388,6 +388,8 @@ type env struct {
 	now    time.Time
 	// noSecondary leaves the connection secondary out of the configuration: a connection that is gone (R-BAK-032).
 	noSecondary bool
+	// recipients encrypt the table files client-side (R-BAK-027); nil leaves them as they are.
+	recipients *format.Recipients
 }
 
 type fakePrune struct {
@@ -451,7 +453,7 @@ func (e *env) build() *Pipeline {
 	e.deps = Deps{
 		Cfg: e.cfg, SourceConnections: e.sources(), Staying: e.staying(), Instance: "pod-1", Version: "0.1.0", Revision: "abc",
 		BackupRole: "quader_backup", Store: e.runs, Facts: e.facts, Grants: e.facts, Pins: e.runs, Snapshot: e.snap, Source: e.src,
-		BlobState: e.facts, Target: e.mem, Prune: e.prune, Events: e.events, Metrics: nil, Registry: tables.New(),
+		BlobState: e.facts, Target: e.mem, Prune: e.prune, Events: e.events, Metrics: nil, Registry: tables.New(), Recipients: e.recipients,
 		Now:   func() time.Time { return e.now },
 		Sleep: func(context.Context, time.Duration) error { return nil },
 	}

@@ -45,9 +45,10 @@ type SealedKeys map[string]SealedKey
 // maxKeyRows bounds the rows read from a backup's storage_keys: a key per connection and generation, at most eight connections.
 const maxKeyRows = 1 << 16
 
-// ReadBackupKeys reads the rows of storage_keys from the table file of the backup m (R-BAK-031). A backup whose manifest lists no
-// such table (a database without the table) holds no key. The file is checked against the manifest's size and SHA-256.
-func ReadBackupKeys(ctx context.Context, st target.Store, l format.Layout, m *format.Manifest) (SealedKeys, error) {
+// ReadBackupKeys reads the rows of storage_keys from the table file of the backup m (R-BAK-031), decrypted with ids when the backup
+// is encrypted client-side (R-BAK-027). A backup whose manifest lists no such table (a database without the table) holds no key.
+// The file is checked against the manifest's size and SHA-256.
+func ReadBackupKeys(ctx context.Context, st target.Store, l format.Layout, m *format.Manifest, ids *format.Identities) (SealedKeys, error) {
 	t, ok := m.Table(StorageKeysTable)
 	if !ok {
 		return SealedKeys{}, nil
@@ -67,7 +68,11 @@ func ReadBackupKeys(ctx context.Context, st target.Store, l format.Layout, m *fo
 	}
 	defer func() { _ = rc.Close() }()
 	sum := format.NewSumWriter(io.Discard)
-	zr, err := zstd.NewReader(io.TeeReader(rc, sum), zstd.WithDecoderConcurrency(1))
+	plain, err := ids.Open(m, io.TeeReader(rc, sum))
+	if err != nil {
+		return nil, fmt.Errorf("the storage keys of backup %s: %w", m.BackupID, err)
+	}
+	zr, err := zstd.NewReader(plain, zstd.WithDecoderConcurrency(1))
 	if err != nil {
 		return nil, err
 	}

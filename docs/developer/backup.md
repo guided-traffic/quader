@@ -3,7 +3,7 @@
 Status: the contracts of the lane are built (phase 7, first step): the schema, the on-target format, the ports, the run record with
 its lease, the configuration, the command tree, the API operations, the metric families, the audit events and the registries.
 `create`, `list`, `verify`, `delete`, `prune`, `restore` and `admin post-restore` are built, and no constructor returns `backup.NotBuilt`
-any more; the P1 parts the specification's status names (R-BAK-025, R-BAK-027) are not. The
+any more; the P1 part the specification's status names (R-BAK-025) is not. The
 specification is [backup-and-restore.md](../spec/backup-and-restore.md); the decisions behind the cut are
 [ADR-157](../decisions.md#adr-157--the-backup-lane-is-cut-into-ports-formats-and-registries-that-its-work-packages-fill-in-files-of-their-own)
 and [ADR-158](../decisions.md#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers).
@@ -41,7 +41,8 @@ internal/backup/
   runstoretest/           in-memory `RunStore` for the tests of the operations that write run rows
   doc.go exit.go state.go ports.go runner.go metrics.go      the contracts
   runstore.go handle.go slot.go                              the run record, the lease, the one-active rule
-  format/                 backup ID, layout, marker, manifest (+ JSON Schema), blob list and its merge
+  format/                 backup ID, layout, marker, manifest (+ JSON Schema), blob list and its merge, the age recipients and identities
+  clientside.go           RequireIdentity (exit 6 naming the recipients), LoadIdentities of --identity-file (R-BAK-027)
   target/                 the port of the S3 target, a leaf package (standard library only) so that internal/blob/s3 implements it; targettest/ is an in-memory implementation for tests
   fixup/                  the registry of restore fix-ups and remote-cache purgers
   tables/                 the table registry (R-BAK-004)
@@ -67,6 +68,7 @@ internal/app/wire_backup_gauges.go  registers the lane's families, the gauge sou
 | [format/marker.go](../../internal/backup/format/marker.go) | the target marker, `Check` (exit 4), the adoption compare-and-swap |
 | [format/manifest.go](../../internal/backup/format/manifest.go) | `Manifest` and its types, `Encode`, `DecodeManifest` (refuses a higher format: exit 6), `Validate` |
 | [format/manifest.schema.json](../../internal/backup/format/manifest.schema.json) | the JSON Schema a test validates every manifest against |
+| [format/clientside.go](../../internal/backup/format/clientside.go) | `Recipients` (`backup.encryption.recipients_file`, `Encrypt`), `Identities` (`--identity-file`, `Opens`, `Open`): the one place that imports age (R-BAK-027) |
 | [format/bloblist.go](../../internal/backup/format/bloblist.go) | `BlobListWriter`/`Reader` (zstd text), `Diff` (referenced vs known: new list and to-copy set), `Union` (the keep set), `SumWriter` |
 | [target/store.go](../../internal/backup/target/store.go) | `target.Store`: Head, Get, Put, Writer, List (ordered), Delete, Copy, Probe; the errors |
 | [target/targettest/conformance.go](../../internal/backup/target/targettest/conformance.go) | `Conformance`: the contract suite the in-memory target and the S3 adapter both run |
@@ -303,7 +305,13 @@ delete through the real adapter against the stack's S3 store (encryption mode `n
 
 The delete runs of [backup_targetops.go](../../cmd/quader/backup_targetops.go) read their facts through the create pipeline's
 `backup.PGFacts` ([pgfacts.go](../../internal/backup/pgfacts.go), `SystemFacts`), the schema step included.
-R-BAK-027 (client-side encryption) is P1 and left: `quader backup list` prints the field when a manifest carries it.
+**Client-side encryption (R-BAK-027).** A table file is `COPY` text → zstd → age (with `Deps.Recipients`) → `SumWriter` → the
+upload ([export.go](../../internal/backup/create/export.go)), so the manifest's `sha256` and `compressedBytes` describe the stored
+object and every size check stays keyless. Every reader of a table file goes through `Identities.Open` after hashing the stored bytes:
+the load and the canaries of the restore ([source.go](../../internal/backup/restore/source.go)) and `backup.ReadBackupKeys`
+(restore check 3 and verify). `backup.RequireIdentity` runs before the first of them: in check 3 and in verify's `checkFiles`. The blob
+list stays plain, because the next run's diff and the sweep read it in the backup pod, which holds no identity. `quader backup list`
+prints `AES256+age`. A test of a new reader encrypts with `fixture.Spec.Recipients` or `format.ParseRecipients`.
 
 ## The read side: API, info block and gauges
 

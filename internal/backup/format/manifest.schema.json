@@ -149,7 +149,7 @@
       "properties": {
         "sse": {"enum": ["AES256", "aws:kms", "none"]},
         "clientSide": {"enum": ["age", null]},
-        "recipients": {"type": "array", "items": {"type": "string"}}
+        "recipients": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^age1[02-9ac-hj-np-z]{58}$"}}
       }
     }
   }

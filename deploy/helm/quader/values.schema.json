@@ -5038,6 +5038,26 @@
         "adoptTarget": {
           "type": "boolean"
         },
+        "encryption": {
+          "type": "object",
+          "properties": {
+            "recipients": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^age1[02-9ac-hj-np-z]{58}$"
+              },
+              "uniqueItems": true
+            },
+            "existingConfigMap": {
+              "type": "string"
+            },
+            "existingSecret": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "startingDeadlineSeconds": {
           "type": "integer",
           "minimum": 0
@@ -5181,6 +5201,15 @@
           "items": {
             "type": "string"
           }
+        },
+        "identity": {
+          "type": "object",
+          "properties": {
+            "existingSecret": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         },
         "backoffLimit": {
           "type": "integer",

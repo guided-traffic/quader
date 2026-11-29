@@ -3,10 +3,17 @@
 package backup
 
 import (
+	"bytes"
 	"context"
+	"io"
+	"strings"
 	"testing"
 
+	"filippo.io/age"
+	"github.com/klauspost/compress/zstd"
+
 	"github.com/guided-traffic/quader/internal/backup"
+	"github.com/guided-traffic/quader/internal/backup/create"
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
@@ -18,7 +25,85 @@ import (
 // tests (seeded files, packages, jobs, sealed secrets) is backed up by `create` - not by the restore fixtures' hand-made exporter
 // - and the backup is restored into an empty database and blob prefix. The data, the blobs and the sequences come back.
 func TestR_BAK_021_ABackupOfTheCreatePipelineRestoresIntoAFreshInstallation(t *testing.T) {
-	src := newSource(t, 25)
+	src, sourcePrint := createdBackup(t, 25, nil)
+	m := src.m
+	dst := src.destination()
+	rep, err := dst.restore(backup.RestoreOptions{SkipRevocationJournal: true})
+	if err != nil {
+		t.Fatalf("restore of a backup written by create: %v", err)
+	}
+	for _, tf := range m.Tables {
+		if rep.Tables[tf.Name] != tf.Rows {
+			t.Errorf("table %s: the restore loaded %d rows, the manifest says %d", tf.Name, rep.Tables[tf.Name], tf.Rows)
+		}
+	}
+	restored := fingerprint(dst.stack, nil)
+	for _, part := range []string{"itemsHash=", "blobsHash=", "pvHash="} {
+		if pick(restored, part) != pick(sourcePrint, part) || pick(restored, part) == "" {
+			t.Errorf("%s differs: restored %s, source %s", part, pick(restored, part), pick(sourcePrint, part))
+		}
+	}
+	for d, content := range src.seed.blobs {
+		if got := dst.blobObject(d); string(got) != string(content) {
+			t.Fatalf("object %s = %q, want %q", d.Hex(), got, content)
+		}
+	}
+}
+
+// TestR_BAK_027_AnEncryptedBackupRestoresWithItsIdentityOnly backs a small installation up with its table files encrypted to one
+// age recipient, and restores it into an empty installation: refused without the identity (exit 6, naming the recipient), loaded
+// with it.
+func TestR_BAK_027_AnEncryptedBackupRestoresWithItsIdentityOnly(t *testing.T) {
+	id, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := format.ParseRecipients(strings.NewReader(id.Recipient().String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, sourcePrint := createdBackup(t, 2, func(d *create.Deps) { d.Recipients = rec })
+	if cs := src.m.Encryption.ClientSide; cs == nil || *cs != format.ClientSideAge {
+		t.Fatalf("encryption = %+v", src.m.Encryption)
+	}
+	items, _ := src.m.Table("items")
+	rc, _, err := src.target.Get(context.Background(), src.layout.Dir(src.id)+items.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, _ := io.ReadAll(rc)
+	_ = rc.Close()
+	if zr, err := zstd.NewReader(bytes.NewReader(stored)); err == nil {
+		if _, err := io.ReadAll(zr); err == nil {
+			t.Fatal("the stored items file decompresses without the identity")
+		}
+	}
+
+	dst := src.destination()
+	_, err = dst.restore(backup.RestoreOptions{SkipRevocationJournal: true})
+	if backup.ExitCode(err) != backup.ExitPrecondition || !strings.Contains(err.Error(), id.Recipient().String()) {
+		t.Fatalf("restore without the identity: %v, want exit 6 naming the recipient", err)
+	}
+	ids, err := format.ParseIdentities(strings.NewReader(id.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dst.restore(backup.RestoreOptions{SkipRevocationJournal: true, Identities: ids}); err != nil {
+		t.Fatalf("restore with the identity: %v", err)
+	}
+	restored := fingerprint(dst.stack, nil)
+	for _, part := range []string{"itemsHash=", "blobsHash="} {
+		if pick(restored, part) != pick(sourcePrint, part) || pick(restored, part) == "" {
+			t.Errorf("%s differs: restored %s, source %s", part, pick(restored, part), pick(sourcePrint, part))
+		}
+	}
+}
+
+// createdBackup seeds a source installation with files, backs it up with the create pipeline (mutate changes its dependencies)
+// into a target of its own, and points the source at that backup. It returns the source and its fingerprint before the backup.
+func createdBackup(t *testing.T, files int, mutate func(*create.Deps)) (*source, string) {
+	t.Helper()
+	src := newSource(t, files)
 	loaded, err := config.Load(config.Options{Environ: append(src.stack.Environ(), "QUADER_BACKUP_TARGET_BUCKET="+testenv.Get(t, "QUADER_TEST_S3_BUCKET_BACKUPS")), Command: config.CommandBackup})
 	if err != nil {
 		t.Fatal(err)
@@ -50,6 +135,7 @@ func TestR_BAK_021_ABackupOfTheCreatePipelineRestoresIntoAFreshInstallation(t *t
 	}
 	sourcePrint := fingerprint(src.stack, exportedTables(src))
 
+	r.mutate = mutate
 	res, err := in.run(context.Background(), r, backup.CreateOptions{NoPrune: true})
 	if err != nil {
 		t.Fatalf("create: %v", err)
@@ -57,26 +143,5 @@ func TestR_BAK_021_ABackupOfTheCreatePipelineRestoresIntoAFreshInstallation(t *t
 	m := manifestOf(t, tgt, r.cfg, res.BackupID)
 	validateManifest(t, mustEncode(t, m))
 	src.layout, src.tgtCfg, src.target, src.id, src.m = format.Layout{Prefix: tc.Target.Prefix}, tc, tgt, m.BackupID, m
-
-	dst := src.destination()
-	rep, err := dst.restore(backup.RestoreOptions{SkipRevocationJournal: true})
-	if err != nil {
-		t.Fatalf("restore of a backup written by create: %v", err)
-	}
-	for _, tf := range m.Tables {
-		if rep.Tables[tf.Name] != tf.Rows {
-			t.Errorf("table %s: the restore loaded %d rows, the manifest says %d", tf.Name, rep.Tables[tf.Name], tf.Rows)
-		}
-	}
-	restored := fingerprint(dst.stack, nil)
-	for _, part := range []string{"itemsHash=", "blobsHash=", "pvHash="} {
-		if pick(restored, part) != pick(sourcePrint, part) || pick(restored, part) == "" {
-			t.Errorf("%s differs: restored %s, source %s", part, pick(restored, part), pick(sourcePrint, part))
-		}
-	}
-	for d, content := range src.seed.blobs {
-		if got := dst.blobObject(d); string(got) != string(content) {
-			t.Fatalf("object %s = %q, want %q", d.Hex(), got, content)
-		}
-	}
+	return src, sourcePrint
 }

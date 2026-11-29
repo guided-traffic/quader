@@ -73,6 +73,14 @@ type commandCreator struct{ env *backupEnv }
 func (c *commandCreator) Create(ctx context.Context, opts backup.CreateOptions) (*backup.Result, error) {
 	e := c.env
 	cfg := e.cfg
+	var recipients *format.Recipients
+	if path := cfg.Backup.Encryption.RecipientsFile; path != "" {
+		r, err := format.LoadRecipients(path)
+		if err != nil {
+			return nil, backup.Failf(backup.ExitUsage, backup.CodeConfig, "backup.encryption.recipients_file (%s): %w (R-BAK-027)", path, err)
+		}
+		recipients = r
+	}
 	db, err := postgres.Open(ctx, cfg.Database, e.instance, meta.RoleBackup, e.log)
 	if err != nil {
 		return nil, mapOpenError(err)
@@ -115,7 +123,7 @@ func (c *commandCreator) Create(ctx context.Context, opts backup.CreateOptions) 
 		Snapshot: backup.NewPGSnapshotter(db),
 		Source:   backup.NewStoreSource(facts, sources),
 		Target:   tgt, Events: events,
-		Metrics: backup.NewMetrics(metrics), Log: e.log,
+		Metrics: backup.NewMetrics(metrics), Log: e.log, Recipients: recipients,
 	})
 	if err != nil {
 		return nil, err

@@ -22,6 +22,7 @@ func backupVerifyCmd(args []string, s streams) error {
 	all := c.fs.Bool("all", false, "verify every complete backup")
 	deep := c.fs.Bool("deep", false, "download every pool object and recompute its SHA-256")
 	bps := c.fs.Int64("bytes-per-second", 0, "throttle the downloads of --deep; 0 is unlimited")
+	identity := c.fs.String("identity-file", "", "a file of age identities (age-keygen's output), one of which opens a backup encrypted client-side; such a backup is not verified without it (R-BAK-027)")
 	ring := c.fs.String("key-ring", "", "with --deep: a directory of the key ring's *.key files, which opens the storage keys the backup holds, so that every encrypted pool object is read and authenticated (R-BAK-031)")
 	pos, flags, names, err := parseBackup(c, args, 1)
 	if err != nil {
@@ -37,6 +38,9 @@ func backupVerifyCmd(args []string, s streams) error {
 		return usageError{backupUsage}
 	}
 	opts := backup.VerifyOptions{Latest: *latest, All: *all, Deep: *deep, BytesPerSecond: *bps}
+	if opts.Identities, err = backup.LoadIdentities(*identity); err != nil {
+		return err
+	}
 	if *ring != "" {
 		if !*deep {
 			return usageError{backupUsage}

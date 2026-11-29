@@ -16,6 +16,9 @@ backup account nor the replicas' account holds the rights of a restore (R-BAK-01
 {{- if and (not $r.skipRevocationJournal) (ne $r.journalCredentials.source "runtime") }}
 {{- $args = concat $args (list "--journal-credentials-file" "/etc/quader/restore/credentials.yaml") }}
 {{- end }}
+{{- if $r.identity.existingSecret }}
+{{- $args = concat $args (list "--identity-file" "/var/run/secrets/quader/backup-identity/identity.txt") }}
+{{- end }}
 {{- $args = concat $args $r.extraArgs }}
 {{- if $r.serviceAccount.create }}
 ---

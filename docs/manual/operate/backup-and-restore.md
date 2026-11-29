@@ -16,12 +16,12 @@ flowchart TD
 
 | Layer | Protects | At worst you lose |
 |---|---|---|
-| Quader's backup | Every row of one database snapshot and every blob it references | What happened since the last backup, by default a day |
-| Your platform's recovery | PostgreSQL up to a time you choose, through archiving; deleted blobs, through bucket versioning | Minutes |
-| What you keep yourself | The stored-secret keys (`secrets.encryption`), the export of the storage keys, your Helm values and Secrets | Every sealed secret, and every encrypted blob, if the keys are lost |
+| Quader's backup | One database snapshot and every blob it references | Everything since the last backup, by default a day |
+| Your platform's recovery | PostgreSQL to a chosen time (archiving); deleted blobs (bucket versioning) | Minutes |
+| What you keep yourself | The stored-secret keys (`secrets.encryption`), the export of the storage keys, the backups' age identity, your Helm values and Secrets | Every sealed secret, encrypted blob or encrypted backup whose key is lost |
 
-Both restores bring back the whole installation, never one repository or package. A backup holds no Valkey data, no keys or Secrets, no
-sessions or uploads in progress, and no audit events after its snapshot (those are in the log stream `audit`).
+A restore brings back the whole installation, never one package. A backup holds no Valkey data, keys, Secrets, sessions or uploads in
+progress, nor audit events after its snapshot (they are in the log stream `audit`).
 
 ## Set up the backup
 
@@ -38,9 +38,8 @@ config:
     expected_interval: 24h     # default: for Overdue and QuaderBackupStale
 ```
 
-The target must not be the bucket of an object-store connection on the same endpoint: the orphan sweep would delete the backups. The
-chart and every backup command refuse it. Prefer a bucket in another account, with Object Lock retention of at least `keep_last` times
-`expected_interval`.
+The target needs a bucket of its own, since the orphan sweep would delete backups in a connection's bucket; the chart and the commands
+refuse one. Prefer another account, with Object Lock of at least `keep_last` times `expected_interval`.
 
 | The backup pod reaches | With |
 |---|---|
@@ -54,6 +53,26 @@ chart and every backup command refuse it. Prefer a bucket in another account, wi
 
 Every value: [`backup` keys](../reference/configuration.md#backup), [Helm values](../reference/helm-values.md#chart-quader).
 
+### Encrypt the database files
+
+Without age recipients, whoever reads the target reads the database. With them, every later table file is encrypted; the backup pod
+holds only the public keys. The manifest, the blob digests, the blobs and older backups stay readable.
+
+```shell
+# example: the key pair, once, on a machine of yours
+age-keygen -o quader-backup-identity.txt
+# prints: Public key: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+```
+
+```yaml
+backup:
+  encryption:
+    recipients:   # example; or existingConfigMap or existingSecret with the key recipients.txt
+      - age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+```
+
+Escrow the identity beside the key ring, never in the cluster or the target: without it these backups are lost.
+
 ## The Backups tab
 
 **Who:** holders of `settings:read`
@@ -61,9 +80,8 @@ Every value: [`backup` keys](../reference/configuration.md#backup), [Helm values
 
 ![The Backups tab: the last success, the runs and the stored backups](../shots/backups.light.png)
 
-The tab changes nothing. It shows the last success, marked **Overdue** past 1.5 times the expected interval, or **No backup yet**. Below
-are the **Last failure** with its reason, the **Run in progress** with its phase and copied bytes, the **Runs**, and the **Stored
-backups** the newest run found. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as
+The tab changes nothing. It shows the last success, **Overdue** past 1.5 times the expected interval, or **No backup yet**; then the
+**Last failure**, the **Run in progress** with its phase, the **Runs**, and the **Stored backups** the newest run found. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as
 **Interrupted**, and the Job retries it.
 
 ## Check that a backup restores
@@ -80,30 +98,32 @@ kubectl -n quader create job quader-backup-verify \
 kubectl -n quader logs -f job/quader-backup-verify
 ```
 
-`verify` checks the manifest, the table files and every blob object; `--deep` downloads and hashes each. Findings exit `5` and fire
+`verify` checks the manifest, the table files and every blob object; `--deep` downloads and hashes each. An encrypted backup needs
+`--identity-file`, which the backup pod lacks: mount your identity Secret into that Job. Findings exit `5` and fire
 `QuaderBackupVerifyFindings`. Encrypted blobs are checked by size and record, unless `--key-ring <dir>` decrypts them. Nothing verifies
 on a schedule, and only a restore into a second namespace proves the installation comes back. `backup list` and `backup delete <id>`
-run the same way. Without an installation, a backup is complete when `<prefix>/backups/<id>/manifest.json` exists in the target; the
-directory's name is the backup ID, such as `20261028T020000Z-7f3a`.
+run the same way. A backup is complete when `<prefix>/backups/<id>/manifest.json` exists.
 
 ## Restore a backup
 
-A restore goes into a new installation with an empty schema and empty connection prefixes. It applies the migrations and replays the
-revocation journal itself. `quader backup restore` checks first, and exits `6` naming the first that fails:
+A restore goes into a new installation with an empty schema and empty prefixes, and applies the migrations and the revocation journal
+itself. It checks first and exits `6` naming the first check that fails:
 
 | Check | Holds when |
 |---|---|
 | Backup | The manifest and every file it names are in the target |
 | Version | The image embeds the backup's migrations unchanged: restore with the version `quader backup list` shows |
-| Keys | `secrets.encryption` opens every key and storage key the backup needs |
+| Keys | `secrets.encryption` opens every key and storage key the backup needs; `restore.identity.existingSecret` holds an encrypted backup's identity |
 | Database | The schema exists, is empty and owned by the login; PostgreSQL is supported |
 | Object store | Every connection's prefix is empty and reachable; the blobs go to the first connection without `drain: true` |
 | Journal | A source connection's journal can be listed, or `restore.skipRevocationJournal: true` |
 
-If the old installation still runs, suspend its backup (`backup.suspend: true`) and stop it before clients switch over.
+If the old installation still runs, suspend its backup (`backup.suspend: true`) and stop it before the switch.
 
 ```shell
-# example: the backup ID; every role at zero
+# example: the backup ID; every role at zero; the identity only for an encrypted backup
+kubectl -n quader create secret generic quader-backup-identity \
+  --from-file=identity.txt=quader-backup-identity.txt
 helm install quader quader/quader -n quader -f values.yaml \
   --version <version> \
   --set api.replicaCount=0 --set api.autoscaling.enabled=false \
@@ -111,7 +131,8 @@ helm install quader quader/quader -n quader -f values.yaml \
   --set packages.autoscaling.enabled=false \
   --set worker.replicaCount=0 --set worker.autoscaling.enabled=false \
   --set restore.enabled=true \
-  --set restore.backupId=20261028T020000Z-7f3a
+  --set restore.backupId=20261028T020000Z-7f3a \
+  --set restore.identity.existingSecret=quader-backup-identity
 kubectl -n quader wait --for=condition=complete job/quader-restore \
   --timeout=24h
 # the normal values start the roles
@@ -119,9 +140,8 @@ helm upgrade quader quader/quader -n quader -f values.yaml \
   --version <version>
 ```
 
-Set the same zero on every pool. A restore that is interrupted resumes in the Job's next pod; `restore.extraArgs: [--check]` only checks.
-After an exit that is not retried, fix the cause, delete the Job `quader-restore` and run the `helm install` again as `helm upgrade`; it
-resumes where it stopped.
+Set the same zero on every pool. An interrupted restore resumes in the Job's next pod; `restore.extraArgs: [--check]` only checks.
+After an exit that is not retried, fix the cause, delete the Job and repeat the install as `helm upgrade`: it resumes.
 
 | Exit | Means |
 |---|---|
@@ -143,7 +163,7 @@ resumes where it stopped.
 
 This needs PostgreSQL archived to a bucket other than the connections', and each connection's bucket versioned (or a
 `storage.gc.grace_period` that covers the window). Declare the window as `config.backup.recovery_window` and `object_versioning`: a
-window longer than the grace period without versioning stops the start. The daily task `backup-check` (`quader admin backup check`) then reports the archive, its last outcome and the versioning, and a failure fires
+window longer than the grace period without versioning stops the start. The daily task `backup-check` (`quader admin backup check`) reports the archive and the versioning; a failure fires
 `QuaderBackupCheckFailed`.
 
 1. Upgrade with `postRestore.hold=true` and every role and pool at zero, delete running backup Jobs, and wait 30 seconds.
@@ -163,9 +183,8 @@ kubectl -n quader exec deploy/quader-worker -- \
 
 ## Access removed after the restore point
 
-A restored database holds access as it was at the restore point. Both restores therefore replay the **revocation journal**, written to
-`_journal/revocations/` in the connections' buckets: revoked tokens, disabled accounts, removed memberships, bindings and narrowed
-policies stay removed. The replay never grants access and deletes nothing.
+Both restores replay the **revocation journal** (`_journal/revocations/` in the connections' buckets), so revoked tokens, disabled
+accounts, removed memberships, bindings and narrowed policies stay removed. The replay never grants access and deletes nothing.
 
 | Line | Means | Do |
 |---|---|---|

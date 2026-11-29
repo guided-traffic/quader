@@ -30,7 +30,7 @@ func backupRestoreCmd(args []string, s streams) error {
 	check := c.fs.Bool("check", false, "run the preconditions of R-BAK-020 and change nothing")
 	skip := c.fs.Bool("skip-revocation-journal", false, "restore without replaying the revocation journal (R-BAK-024)")
 	journalCreds := c.fs.String("journal-credentials-file", "", "credentials that read the source's revocation journal when the blob-store credentials cannot")
-	identity := c.fs.String("identity-file", "", "age identity of a client-side encrypted backup (R-BAK-027)")
+	identity := c.fs.String("identity-file", "", "a file of age identities (age-keygen's output), one of which opens a backup encrypted client-side (R-BAK-027)")
 	pos, flags, names, err := parseBackup(c, args, 1)
 	if err != nil {
 		return err
@@ -41,6 +41,10 @@ func backupRestoreCmd(args []string, s streams) error {
 	id, err := format.ParseID(pos[0])
 	if err != nil {
 		return usageError{err.Error()}
+	}
+	ids, err := backup.LoadIdentities(*identity)
+	if err != nil {
+		return err
 	}
 	env, err := openBackupEnv(c, s, flags, names)
 	if err != nil {
@@ -54,7 +58,7 @@ func backupRestoreCmd(args []string, s streams) error {
 	ctx, stop := env.context()
 	defer stop()
 	rep, err := restorer.Restore(ctx, backup.RestoreOptions{
-		ID: id, Check: *check, SkipRevocationJournal: *skip, JournalCredentialsFile: *journalCreds, IdentityFile: *identity,
+		ID: id, Check: *check, SkipRevocationJournal: *skip, JournalCredentialsFile: *journalCreds, Identities: ids,
 	})
 	if err != nil {
 		return err

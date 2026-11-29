@@ -7124,19 +7124,21 @@ decided: [Q-API-10](spec/api-and-ui.md#q-api-10--starting-a-backup-from-the-api-
 
 ### ADR-109 · Backup encryption: server-side at MVP, client-side for the database files at P1
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the owner on 2026-11-29 (option (b) of Q-BAK-6, built now and optional: "Option A, ein Backup muss nicht
+verschlüsselt sein.")
 
 **Context.** The database part of a backup holds personal data, token hashes and permissions; the
 blobs are mostly content a registry serves to many readers anyway. Encrypting the pool client-side
 would cost server-side copy and deduplication.
 
-**Decision.** At MVP the target uses server-side encryption, `s3` by default. At P1, the database
-files and the blob list can be encrypted client-side with age to configured recipients, while pool
-objects stay server-side encrypted ([Q-BAK-6](spec/backup-and-restore.md#q-bak-6--encryption-of-backup-contents), option (b)). The backup role needs only the
-recipients' public keys; the stored-secret key ring is escrowed separately ([R-BAK-028](spec/backup-and-restore.md#r-bak-028--stored-secret-key-ring-and-key-escrow)).
+**Decision.** The target uses server-side encryption, `s3` by default. With `backup.encryption.recipients_file` set, the table
+files are also encrypted client-side with age to those recipients, while the blob list and the pool objects stay as they are
+([Q-BAK-6](spec/backup-and-restore.md#q-bak-6--encryption-of-backup-contents), option (b)): the backup pod reads blob lists for its
+diff and its sweep and holds no private key. Nothing refuses a backup without recipients. The backup role needs only the recipients'
+public keys; the stored-secret key ring is escrowed separately ([R-BAK-028](spec/backup-and-restore.md#r-bak-028--stored-secret-key-ring-and-key-escrow)).
 
-**Consequences.** Blobs stay deduplicated and copyable server-side. Until P1, anyone with read access
-to the target reads the database files ([H-48](spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-until-p1)); a separate target account is the MVP protection.
+**Consequences.** Blobs stay deduplicated and copyable server-side. Without recipients, anyone with read access
+to the target reads the database files ([H-48](spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-without-recipients)); a separate target account is the protection then.
 Backup integrity is not authenticated ([H-46](spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)). The age identity is one more secret to escrow.
 
 **Alternatives considered.** Server-side encryption only, for good: every reader of the target
@@ -10835,7 +10837,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-3](spec/backup-and-restore.md#q-bak-3--blob-layout-in-the-target-and-incremental-backups) | Blob layout in the target and incremental backups | Decided by the development agent | (b) — a shared content-addressed pool in the target, one sorted blob list per backup, incremental by digest, mark-and-sweep retention. | [ADR-106](#adr-106--backup-format-a-quader-native-snapshot-export-a-shared-blob-pool-and-a-garbage-collection-hold) |
 | [Q-BAK-4](spec/backup-and-restore.md#q-bak-4--where-run-state-and-the-one-at-a-time-rule-live) | Where run state and the one-at-a-time rule live | Decided by the development agent | (b), with (d) as the first line — a `backup_run` row guarded by a partial unique index and a lease; the CronJob still uses `Forbid`. | [ADR-107](#adr-107--backup-runs-one-at-a-time-in-a-leased-row-cancelled-when-they-stall) |
 | [Q-BAK-5](spec/backup-and-restore.md#q-bak-5--derived-state-that-outlives-the-old-database) | Derived state that outlives the old database | Decided by the development agent | (c) — a new Valkey keyspace ID and an offset of 2^32 on every registered revision column. | [ADR-111](#adr-111--a-restore-moves-valkey-to-a-new-keyspace-and-offsets-every-revision) |
-| [Q-BAK-6](spec/backup-and-restore.md#q-bak-6--encryption-of-backup-contents) | Encryption of backup contents | Decided by the development agent | (b) — server-side encryption with default `s3` at MVP; client-side encryption of the database files to age recipients at P1. | [ADR-109](#adr-109--backup-encryption-server-side-at-mvp-client-side-for-the-database-files-at-p1) |
+| [Q-BAK-6](spec/backup-and-restore.md#q-bak-6--encryption-of-backup-contents) | Encryption of backup contents | Decided by the owner on 2026-11-29 | (b) — server-side encryption with default `s3` at MVP; client-side encryption of the database files to age recipients at P1. | [ADR-109](#adr-109--backup-encryption-server-side-at-mvp-client-side-for-the-database-files-at-p1) |
 | [Q-BAK-7](spec/backup-and-restore.md#q-bak-7--restore-target-empty-installation-only-or-reuse-of-an-existing-blob-store) | Restore target: empty installation only, or reuse of an existing blob store | Decided by the development agent | (a) at MVP; (b) at P1 as `--existing-blobs reuse` (R-BAK-025). | [ADR-110](#adr-110--restore-an-empty-installation-any-later-release-resumable-as-an-ordinary-job) |
 | [Q-BAK-8](spec/backup-and-restore.md#q-bak-8--restore-with-a-newer-quader-release) | Restore with a newer Quader release | Decided by the development agent | (b) — any release whose embedded migrations contain every step of the backup with the same checksums. | [ADR-110](#adr-110--restore-an-empty-installation-any-later-release-resumable-as-an-ordinary-job) |
 | [Q-BAK-9](spec/backup-and-restore.md#q-bak-9--backup-cronjob-off-by-default) | Backup CronJob off by default | Decided by the owner on 2026-11-07 | (a) — the CronJob is off by default. | [ADR-112](#adr-112--the-backup-cronjob-is-off-by-default-and-needs-its-own-target-when-turned-on) |

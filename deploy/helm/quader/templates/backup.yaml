@@ -26,6 +26,25 @@ metadata:
   {{- end }}
 automountServiceAccountToken: false
 {{- end }}
+{{- with $b.encryption.recipients }}
+---
+{{- /* The age recipients of the table files (R-BAK-027): public keys, so the backup pod holds nothing that decrypts a backup (R-BAK-028). */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullname }}-backup-recipients
+  labels:
+    {{- include "quader.labels" (dict "root" $ "component" "backup") | nindent 4 }}
+  {{- with (include "quader.commonAnnotations" $) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+data:
+  recipients.txt: |
+    {{- range . }}
+    {{ . }}
+    {{- end }}
+{{- end }}
 ---
 apiVersion: batch/v1
 kind: CronJob

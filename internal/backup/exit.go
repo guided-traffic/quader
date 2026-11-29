@@ -52,6 +52,7 @@ const (
 	CodeInternal           = "internal"
 	CodeDeletionNotAllowed = "deletion_not_allowed"
 	CodeKeyRingMismatch    = "key_ring_mismatch"
+	CodeIdentityMismatch   = "identity_mismatch"
 	CodeJournalUnavailable = "journal_unavailable"
 	CodeFormatUnknown      = "format_unknown"
 	CodeSchemaStepMismatch = "schema_step_mismatch"

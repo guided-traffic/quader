@@ -221,7 +221,7 @@ export interface EncryptsRow {
 }
 
 /**
- * What Quader encrypts, family by family (the plan's A.4; storage.md R-STOR-075, R-STOR-081, R-ARCH-021, R-BAK-031, R-BAS-061;
+ * What Quader encrypts, family by family (the plan's A.4; storage.md R-STOR-075, R-STOR-081, R-ARCH-021, R-BAK-027, R-BAK-031, R-BAS-061;
  * Q-UI-1588): product knowledge in words, with the connections from the list. The artifacts and the upload parts stand once for the
  * encrypted and once for the plain connections that hold content; the rest is the same for every installation. A change of what
  * Quader encrypts changes this list (H-2432), and its Vitest holds it.
@@ -240,7 +240,7 @@ export function whatQuaderEncrypts(list: readonly StorageConnection[]): readonly
     { family: 'database-secrets', mark: 'yes', connections: [], gap: null },
     { family: 'database-other', mark: 'no', connections: [], gap: null },
     { family: 'backup-artifacts', mark: 'partly', connections: [], gap: null },
-    { family: 'backup-database', mark: 'no', connections: [], gap: 'H-48' },
+    { family: 'backup-database', mark: 'partly', connections: [], gap: 'H-48' },
     { family: 'journal', mark: 'plain', connections: [], gap: 'H-1316' },
     { family: 'bastion-caches', mark: 'partly', connections: [], gap: null },
   );

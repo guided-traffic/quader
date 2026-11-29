@@ -155,6 +155,16 @@ endpoint comes from a provisioner's Secret is the binary's to compare. */ -}}
 {{- end -}}
 {{- end -}}
 
+{{- /* The age recipients of the table files come from one place (R-BAK-027). */ -}}
+{{- $enc := $b.encryption -}}
+{{- $from := list -}}
+{{- if $enc.recipients }}{{ $from = append $from "backup.encryption.recipients" }}{{ end -}}
+{{- if $enc.existingConfigMap }}{{ $from = append $from "backup.encryption.existingConfigMap" }}{{ end -}}
+{{- if $enc.existingSecret }}{{ $from = append $from "backup.encryption.existingSecret" }}{{ end -}}
+{{- if gt (len $from) 1 -}}
+{{- fail (printf "quader: %s are set; the age recipients come from one of them (R-BAK-027)" (join " and " $from)) -}}
+{{- end -}}
+
 {{- /* The backup reads every connection whose credential is static with a login of its own (M5, Q-HA-160, R-BAK-030, Q-BAK-64). */ -}}
 {{- if $b.enabled -}}
 {{- range $i, $el := include "quader.connectionElements" $ | fromYamlArray -}}

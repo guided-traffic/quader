@@ -3935,7 +3935,7 @@ commonAnnotations: {}                   # default
 The three are Jobs of the binary's commands, not roles ([backup.yaml](deploy/helm/quader/templates/backup.yaml),
 [restore.yaml](deploy/helm/quader/templates/restore.yaml), [post-restore.yaml](deploy/helm/quader/templates/post-restore.yaml),
 [_backup.tpl](deploy/helm/quader/templates/_backup.tpl)): they serve nothing, have no probe, mount no volume but `/tmp`, the extra volumes of their own values and their
-Secrets, take neither the global `extraEnv` nor `extraVolumes`, and run as a ServiceAccount of their own without a token. Their pod
+Secrets (the age recipients in the backup pod, the age identity in the restore Job), take neither the global `extraEnv` nor `extraVolumes`, and run as a ServiceAccount of their own without a token. Their pod
 failure policy ignores a disruption (a drain, a preemption) first, then fails the Job on exit `2`, `3`, `4` and `6`; `1` and `75`
 are retried within `backoffLimit`.
 
@@ -3946,6 +3946,10 @@ backup:
   timeZone: Etc/UTC                     # default; the zone of schedule
   suspend: false                        # default; rendered true while restore.enabled
   adoptTarget: false                    # default; true adds --adopt-target: a restored installation takes over the target of the installation it came from, once its marker names that lineage
+  encryption:                           # one of the three: the age recipients every table file is encrypted to before upload; restore and verify then need the identity
+    recipients: []                      # default; example: [age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p], rendered into the ConfigMap <fullname>-backup-recipients
+    existingConfigMap: ""               # default; example: quader-backup-recipients, a ConfigMap with the key recipients.txt
+    existingSecret: ""                  # default; example: quader-backup-recipients, a Secret with the key recipients.txt
   startingDeadlineSeconds: 3600         # default: a run missed by more than this is skipped, not started late
   successfulJobsHistoryLimit: 3         # default
   failedJobsHistoryLimit: 3             # default
@@ -3974,6 +3978,8 @@ restore:
   backupId: ""                          # default; required with enabled; example: 20261028T020000Z-7f3a
   skipRevocationJournal: false          # default; true only when the source's blob bucket is gone: revocations after the snapshot then come back
   extraArgs: []                         # default; appended to quader backup restore; example: [--check], a run of the preconditions only
+  identity:
+    existingSecret: ""                  # default; example: quader-backup-identity, a Secret whose key identity.txt opens an encrypted backup; adds --identity-file, mounted in this Job only
   journalCredentials:
     source: runtime                     # default: runtime (the blob store's credential, a plain listing) | default (the Job's workload identity lists object versions) | static (the journalReader of each entry of secrets.storageConnections, required for every connection without drain)
   backoffLimit: 2                       # default; a drain or an eviction does not count, and every retry resumes the restore

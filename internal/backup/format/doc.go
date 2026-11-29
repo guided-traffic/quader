@@ -4,8 +4,8 @@
 //
 // Every command of the backup lane reads or writes these shapes, so they are fixed here once and the packages that move
 // bytes (internal/backup/target, the create pipeline, the sweep, verify, restore) never spell a key or a field
-// themselves. The package imports only the standard library and the zstd codec; it does no I/O of its own beyond the
-// readers and writers it is handed.
+// themselves. The package imports only the standard library, the zstd codec and age (the client-side encryption of the table
+// files, R-BAK-027); it does no I/O of its own beyond the readers and writers it is handed and the key files it is pointed at.
 //
 // Layout (R-BAK-002):
 //

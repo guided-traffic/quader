@@ -137,7 +137,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `backup`
 
 <details>
-<summary>56 keys</summary>
+<summary>57 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -151,6 +151,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `backup.database.migration_wait` `QUADER_BACKUP_DATABASE_MIGRATION_WAIT` | duration, at least 1s; default `15m` | Wait for a running migration's lock. |
 | `backup.database.parallel` `QUADER_BACKUP_DATABASE_PARALLEL` | integer, at least 1; default `2` | Export connections besides the snapshot connection. |
 | `backup.database.part_size` `QUADER_BACKUP_DATABASE_PART_SIZE` | size, at least 5MiB; default `16MiB` | Multipart part size of table files. |
+| `backup.encryption.recipients_file` `QUADER_BACKUP_ENCRYPTION_RECIPIENTS_FILE` | string; default `""` | A file of age X25519 recipients (age1…), one per line, # for comments. With it set, every table file is encrypted to them after compression and the manifest names them; restore and verify then need --identity-file. Empty: the target's server-side encryption only. |
 | `backup.exclude.remote_caches` `QUADER_BACKUP_EXCLUDE_REMOTE_CACHES` | boolean; default `false` | Leave out blobs that only remote-repository caches reference. |
 | `backup.expected_interval` `QUADER_BACKUP_EXPECTED_INTERVAL` | duration, at least 1m; default `24h` | How often a backup is expected. QuaderBackupStale and the overdue mark of the API and the UI fire after 1.5 times this value. |
 | `backup.finalize_timeout` `QUADER_BACKUP_FINALIZE_TIMEOUT` | duration, at least 1s; default `30s` | Request deadline of the manifest write; twice this value must stay below lease\_duration. |

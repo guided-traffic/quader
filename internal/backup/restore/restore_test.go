@@ -803,7 +803,7 @@ func TestFileReaderVerifies(t *testing.T) {
 	z := zstdBytes(t, []byte("a\nb\n"))
 	mem.Set("k", z)
 	read := func(size int64, digest string) error {
-		f, err := openFile(context.Background(), mem, "k", "k", size, digest, nil)
+		f, err := openFile(context.Background(), mem, &format.Manifest{}, nil, "k", "k", size, digest, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -821,7 +821,7 @@ func TestFileReaderVerifies(t *testing.T) {
 	if err := read(int64(len(z)), strings.Repeat("0", 64)); err == nil || !strings.Contains(err.Error(), "SHA-256") {
 		t.Fatalf("digest: %v", err)
 	}
-	if _, err := openFile(context.Background(), mem, "missing", "missing", 0, "", nil); backup.ExitCode(err) != backup.ExitPrecondition {
+	if _, err := openFile(context.Background(), mem, &format.Manifest{}, nil, "missing", "missing", 0, "", nil); backup.ExitCode(err) != backup.ExitPrecondition {
 		t.Fatalf("missing: %v", err)
 	}
 	_ = fmt.Sprint

@@ -36,7 +36,7 @@ import (
 // (the restored database could not open its objects); and no connection of the restoring configuration, plain or encrypted, may have an
 // id the backup holds destroyed keys of (storage.md R-STOR-102): the restored installation's start would refuse it.
 func (r *Restorer) checkStorageKeys(ctx context.Context, st *state) error {
-	rows, err := backup.ReadBackupKeys(ctx, r.d.Target, r.d.Layout, st.m)
+	rows, err := backup.ReadBackupKeys(ctx, r.d.Target, r.d.Layout, st.m, st.ids)
 	if err != nil {
 		return err
 	}

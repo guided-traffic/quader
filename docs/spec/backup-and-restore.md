@@ -1,7 +1,6 @@
 # Backup and restore
 
-Status: implemented (phase 7); P1 parts not built: client-side encryption of the database files (R-BAK-027) and restore onto
-an existing blob store (R-BAK-025)
+Status: implemented (phase 7); the P1 part not built: restore onto an existing blob store (R-BAK-025)
 
 This page specifies Quader's own backup (INV-19): the commands of the `backup` role
 (`quader backup create`, `list`, `verify`, `delete` and `restore`), what a backup contains and how it
@@ -242,8 +241,8 @@ Priority: **MVP** · Covers: OPS-032, OPS-034
 - `format` is an integer. A reader MUST refuse a manifest with a higher `format` than it knows
   (exit `6`) and MUST ignore unknown fields.
 - `sha256`, `bytes` and `compressedBytes` of each file are computed by Quader while the file
-  streams; `rows` counts the rows `COPY` produced. `verify` and `restore` check them (R-BAK-019,
-  R-BAK-020).
+  streams; `sha256` and `compressedBytes` are those of the object as stored (encrypted, with R-BAK-027), `bytes` those of the
+  `COPY` text; `rows` counts the rows `COPY` produced. `verify` and `restore` check them (R-BAK-019, R-BAK-020).
 - `schema.steps` lists every applied migration step with its file SHA-256 from
   `schema_migration`, read inside the snapshot (R-BAK-023).
 - `secrets.keyIds` is the set of key IDs referenced by sealed values and by `secret_key_canary`
@@ -883,6 +882,8 @@ backup:
     check_existing: auto            # default (proposed): auto | always | never
     bytes_per_second: 0             # default (proposed): 0 = unlimited
   compression_level: 3              # default (proposed); zstd level 1–19
+  encryption:
+    recipients_file: ""             # default: empty, no client-side encryption; example: /etc/quader/backup-recipients/recipients.txt (R-BAK-027)
   exclude:
     remote_caches: false            # default (proposed); R-BAK-008
   retention:
@@ -1302,8 +1303,8 @@ Acceptance criteria:
 ### R-BAK-019 · Verifying backups
 Priority: **MVP** · Covers: OPS-033
 
-`quader backup verify <id> | --latest | --all [--deep] [--bytes-per-second N]` checks backups
-without changing them:
+`quader backup verify <id> | --latest | --all [--deep] [--identity-file <path>] [--bytes-per-second N]` checks backups
+without changing them (a backup encrypted client-side only with `--identity-file`, R-BAK-027):
 
 - the manifest parses, has a known `format` and names the target's installation;
 - every table file and the blob list exist, and their SHA-256 and sizes match the manifest
@@ -1332,7 +1333,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: OPS-035
 
 `quader backup restore <backup-id> [--check] [--skip-revocation-journal]
-[--journal-credentials-file <path>]` restores into an empty installation (Q-BAK-7), and it resumes
+[--journal-credentials-file <path>] [--identity-file <path>]` restores into an empty installation (Q-BAK-7), and it resumes
 an interrupted restore of the same backup on its own (Q-BAK-10). It first takes the migration lock
 `pg_advisory_lock(3, 0)` on its session connection (R-BAK-021) and then, before writing anything
 but check 7's probe object, MUST check, and exit `6` naming the first failed check:
@@ -1342,7 +1343,9 @@ but check 7's probe object, MUST check, and exit `6` naming the first failed che
 2. The binary embeds every migration step of `manifest.schema.steps` with the same SHA-256
    (R-BAK-023). Otherwise the message names `manifest.quader.version` as a release that can
    restore it.
-3. The configured key ring holds every key ID of `manifest.secrets.keyIds`, and it opens every
+3. A backup encrypted client-side is opened by an identity of `--identity-file`: one of them is one of
+   `manifest.encryption.recipients` (R-BAK-027); otherwise the message names those recipients' public keys.
+   The configured key ring holds every key ID of `manifest.secrets.keyIds`, and it opens every
    canary row of the backup's `secret_key_canary` file (read and decrypted before any load). The
    message is `key ring does not match backup: missing key <id>`, as R-ARCH-021's start-up check
    words it. It opens every storage key of the backup's `storage_keys` file that is not destroyed, and
@@ -1387,14 +1390,16 @@ Operator steps (Helm; the restore Job is the ordinary Job of [ha-and-helm.md](ha
 R-HA-060, Q-HA-18):
 
 ```shell
-# new, empty database (R-HA-014 provisioning) and an empty blob prefix; Secrets in place (R-BAK-028)
+# new, empty database (R-HA-014 provisioning) and an empty blob prefix; Secrets in place (R-BAK-028), for a backup
+# encrypted client-side also the age identity: kubectl -n quader create secret generic quader-backup-identity --from-file=identity.txt=key.txt
 helm repo add quader https://guided-traffic.github.io/quader/
 # <v>: the chart version to install; example 0.1.0
 helm install quader quader/quader -n quader -f values.yaml --version <v> \
   --set api.replicaCount=0 --set api.autoscaling.enabled=false \
   --set packages.replicaCount=0 --set packages.autoscaling.enabled=false \
   --set worker.replicaCount=0 --set worker.autoscaling.enabled=false \
-  --set restore.enabled=true --set restore.backupId=20261028T020000Z-7f3a   # example ID
+  --set restore.enabled=true --set restore.backupId=20261028T020000Z-7f3a \
+  --set restore.identity.existingSecret=quader-backup-identity   # example ID; the identity only for an encrypted backup (R-BAK-027)
 kubectl -n quader wait --for=condition=complete job/quader-restore --timeout=24h
 helm repo update quader
 helm upgrade quader quader/quader -n quader -f values.yaml --version <v>   # normal values
@@ -1971,21 +1976,39 @@ Acceptance criteria:
 ### R-BAK-027 · Client-side encryption of the database files
 Priority: **P1** · Covers: quader-only
 
-- With `backup.encryption.recipients_file` set, every table file and the blob list are encrypted
-  to the listed [age](https://age-encryption.org/v1) X25519 recipients before upload, after
-  compression. The manifest records `encryption.clientSide: "age"` and the recipients' public
-  keys; it stays unencrypted so that `list` works.
-- The backup role needs only the public recipients. `restore` and `verify` take
-  `--identity-file`; without it they exit `6`.
+**Built** on 2026-11-29, optional by the owner's decision of the same day ([Q-BAK-6](#q-bak-6--encryption-of-backup-contents)):
+[clientside.go](../../internal/backup/format/clientside.go) (the recipients, the identities, age), the table export
+([export.go](../../internal/backup/create/export.go)), the check of restore and verify
+([clientside.go](../../internal/backup/clientside.go)), the chart's `backup.encryption` and `restore.identity`
+([ha-and-helm.md](ha-and-helm.md) R-HA-060). One age library, `filippo.io/age` (BSD-3-Clause), pinned in `go.mod`.
+
+| Object in the target | Without recipients | With `backup.encryption.recipients_file` |
+|---|---|---|
+| Table files `db/<table>.copy.zst` | zstd | zstd, then age to every recipient |
+| Blob list `blobs.idx.zst` | zstd | zstd (plain, below) |
+| Manifest | JSON | JSON, `encryption.clientSide: "age"` and the recipients' public keys |
+| Pool objects | as copied (R-BAK-006, R-BAK-031) | as copied |
+
+- With `backup.encryption.recipients_file` set, every table file is encrypted to the listed [age](https://age-encryption.org/v1)
+  X25519 recipients before upload, after compression. The manifest stays unencrypted so that `list` works. Without the key a backup
+  is written as before; nothing refuses a backup without encryption.
+- **The blob list stays plain.** The backup pod reads the previous backup's list for its diff (R-BAK-006) and every retained list for
+  the sweep (R-BAK-017), and it holds no private key (R-BAK-028). The list names only pool objects and their sizes, which a lister of
+  the pool reads anyway while the pool names blobs by digest (Q-BAK-65 (a), H-1314); it adds which backup held which blob.
+- The backup role needs only the public recipients. `restore` and `verify` take `--identity-file`; when none of its identities is one
+  of the backup's recipients they exit `6` (`identity_mismatch`) and name the recipients' public keys. The chart mounts the recipients
+  in the backup pod only and the identity (`restore.identity.existingSecret`) in the restore Job only.
 - Pool objects stay unencrypted client-side: they are package content, deduplication across
   backups needs stable bytes, and server-side encryption covers them.
 - The identity is escrowed like the key ring (R-BAK-028); a lost identity makes every backup
-  encrypted to it unrestorable.
+  encrypted to it unrestorable. Each manifest names its own recipients, so a change of recipients applies from the next backup.
 
 Acceptance criteria:
 
 - With a recipients file, `aws s3 cp …/db/items.copy.zst - | zstd -d` fails, `age -d -i key.txt |
-  zstd -d` prints `COPY` rows, and a restore with `--identity-file` succeeds.
+  zstd -d` prints `COPY` rows, and a restore with `--identity-file` succeeds; without it, or with another identity, the restore exits
+  `6` and names the recipient (`TestR_BAK_027_*`: unit in `format`, `create`, `restore`, `verify`; integration
+  `TestR_BAK_027_AnEncryptedBackupRestoresWithItsIdentityOnly`; chart `TestR_BAK_027_ChartKeys`).
 
 ### R-BAK-028 · Stored-secret key ring and key escrow
 Priority: **MVP** · Covers: OPS-033
@@ -2001,7 +2024,7 @@ Priority: **MVP** · Covers: OPS-033
 - **Every key a retained backup needs.** The manifest lists `secrets.keyIds`; `quader backup list
   --json | jq -r '.[].keyIds[]' | sort -u` prints every key ID that retained backups need.
   After a rotation (R-HA-027) a retired key stays in escrow until no retained backup lists it.
-- The same rule covers the age identity of R-BAK-027 (P1) and the database and S3 credentials the
+- The same rule covers the age identity of R-BAK-027 and the database and S3 credentials the
   restore needs; the restore itself needs no secret that the release does not already have.
 - `quader backup create` warns once per run when a retained backup lists a key ID that its own
   snapshot no longer uses: a reminder that escrow must still hold that retired key. The check
@@ -2085,8 +2108,8 @@ Acceptance criteria:
   writer to the target from forging a consistent backup (H-46). Object Lock on the target and
   restricted writers are the mitigation until manifests are signed.
 - **Keys are never in the backup** (R-BAK-028), so a stolen backup does not reveal upstream
-  credentials or webhook secrets; it does reveal everything else listed above (H-48 until
-  client-side encryption, P1).
+  credentials or webhook secrets; it does reveal everything else listed above unless the table files are
+  encrypted to age recipients (R-BAK-027, H-48).
 - **Valkey is not backed up**, so nothing cached there (including authorization decisions) can
   leak through a backup or be revived by a restore (R-BAK-022).
 
@@ -2235,7 +2258,12 @@ R-HA-042 give the restore Job no Valkey credentials or egress. Cross-page: R-HA-
 
 ### Q-BAK-6 · Encryption of backup contents
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the owner on 2026-11-29** — option (b), with R-BAK-027 built now and optional: "Option A, ein Backup muss nicht
+verschlüsselt sein." He chose it from four options (D3 of the decisions queue, H-48 and H-1314): (a) R-BAK-027 as specified, optional;
+(b) mandatory, a backup without recipients refused unless `backup.encryption.allow_plaintext: true`, with the pool named by the
+copies' keyed names (Q-BAK-65 (b); the development agent's recommendation); (c) (b) and every pool object encrypted under a naming key
+the backup pod would hold; (d) R-BAK-027 left at P1. There is no `allow_plaintext` switch, and nothing refuses a backup without
+encryption.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2253,7 +2281,7 @@ and a separate target account (R-BAK-015) are the protection, and H-48 records w
 development agent would revisit the P1 ranking if an installation must keep backups with a
 provider that the owner does not trust with personal data.
 
-**Applied in the spec:** R-BAK-026 (MVP), R-BAK-027 (P1), H-48.
+**Applied in the spec:** R-BAK-026 (MVP), R-BAK-027 (built 2026-11-29), H-48.
 
 ### Q-BAK-7 · Restore target: empty installation only, or reuse of an existing blob store
 
@@ -3093,8 +3121,9 @@ connections each has its own provider and its own credential.
 
 ### Q-BAK-65 · The pool keeps an encrypted copy as stored, with its record, under the digest's name
 
-Status: **Decided by the planner in the owner's absence** — selected from the options below; the owner reviews it. **An open question for the
-owner** (the names in the pool), specified meanwhile with (a).
+Status: **Decided by the planner in the owner's absence** — selected from the options below; the owner reviews it. Its open question
+(the names in the pool) is answered by the owner's choice of 2026-11-29 for R-BAK-027 ([Q-BAK-6](#q-bak-6--encryption-of-backup-contents)):
+no keyed names now, so (a) stands.
 
 Context: the backup pod holds no key ring and no key (R-BAK-012, R-BAK-028), and a backup reads one copy per blob, a server-side copy first
 (R-BAK-030). On an encrypted connection with keyed names the provider cannot tell which file an object is; the pool names objects
@@ -3371,15 +3400,19 @@ only) and Object Lock on the target so deletions only add delete markers. The re
 (owner decision of 2026-10-29), so no signature check stands behind the backup pod's image; see
 [H-79](ha-and-helm.md#h-79--artifacts-are-unsigned-and-nothing-checks-their-origin).
 
-### H-48 · Database files are readable to every reader of the target until P1
+### H-48 · Database files are readable to every reader of the target without recipients
 
-Component: table files in the target (R-BAK-026). Subject: personal data, audit records, token
-hashes and the permission model. Server-side encryption is transparent to any principal with
-`s3:GetObject` on the target (and `kms:Decrypt` with SSE-KMS), so whoever can read the target reads
-the database. Live in the MVP; dormant once R-BAK-027 (P1) is configured, after which reading
-needs the escrowed age identity. Mitigation in the MVP: a target in a separate account or project,
-readers limited to the backup and restore identities, and SSE-KMS with a key policy that names
-only those identities.
+Component: table files in the target (R-BAK-026, R-BAK-027). Subject: personal data, audit records, token hashes and the permission
+model. Server-side encryption is transparent to any principal with `s3:GetObject` on the target (and `kms:Decrypt` with SSE-KMS).
+
+| Installation | State |
+|---|---|
+| `backup.encryption.recipients_file` set | Closed for the table files of every backup written since: reading them needs the escrowed age identity |
+| Not set (the default, by the owner's choice, Q-BAK-6) | Live: whoever reads the target reads the database |
+| Either | Backups written before the recipients were set stay readable until retention deletes them; the blob list and the pool's names stay readable (R-BAK-027, [H-1314](../security/stored-content-visibility.md#h-1314--the-backups-pool-names-blobs-by-their-digest)) |
+
+Mitigation where it is live: set recipients, or a target in a separate account or project, readers limited to the backup and restore
+identities, and SSE-KMS with a key policy that names only those identities.
 
 ### H-558 · A server-side copy into the blob store is checked by size, not by content
 

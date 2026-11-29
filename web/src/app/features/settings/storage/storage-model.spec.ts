@@ -85,7 +85,7 @@ describe('The words of Settings › Storage (R-UI-262 to R-UI-264)', () => {
       ['database-secrets', 'yes', '', null],
       ['database-other', 'no', '', null],
       ['backup-artifacts', 'partly', '', null],
-      ['backup-database', 'no', '', 'H-48'],
+      ['backup-database', 'partly', '', 'H-48'],
       ['journal', 'plain', '', 'H-1316'],
       ['bastion-caches', 'partly', '', null],
     ]);

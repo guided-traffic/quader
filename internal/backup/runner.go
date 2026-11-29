@@ -62,6 +62,9 @@ type VerifyOptions struct {
 	// KeyRing is the key ring of --key-ring, which opens the storage keys a backup holds, so that --deep reads every encrypted pool
 	// object as the scrub reads a copy; nil checks their records' form only (R-BAK-031, Q-BAK-66).
 	KeyRing storagekeys.Sealer
+	// Identities are the age identities of --identity-file; a backup encrypted client-side is verified only with one of its
+	// recipients' identities (R-BAK-027).
+	Identities *format.Identities
 }
 
 // FindingKind is what verify found wrong (R-BAK-019).
@@ -129,8 +132,9 @@ type RestoreOptions struct {
 	Check                  bool
 	SkipRevocationJournal  bool
 	JournalCredentialsFile string
-	// IdentityFile is the age identity of client-side encrypted backups (R-BAK-027, P1).
-	IdentityFile string
+	// Identities are the age identities of --identity-file, which open a backup encrypted client-side (R-BAK-027); nil restores
+	// only a backup that is not.
+	Identities *format.Identities
 }
 
 // RestoreReport is the summary a finished restore prints (R-BAK-021 step 9).

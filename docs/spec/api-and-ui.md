@@ -11828,7 +11828,7 @@ The owner, 2026-11-26: whether and where Quader encrypts, and what. Configured a
   stored content, each with a mark (encrypted, depends, not encrypted, plain on purpose) and a help where a gap or a condition stands
   behind it: the artifacts and the upload parts on the encrypted and on the plain connections (H-1317), the upload spool on the pod's disk
   (H-2), the secrets in the database (sealed under the root key), the rest of the database, a backup's artifacts as stored, a backup's
-  database files (H-48), the journal, the marker and the probes (plain on purpose, H-1316), the Bastions' caches (per Bastion).
+  database files (as `backup.encryption` names age recipients or not, R-BAK-027, H-48), the journal, the marker and the probes (plain on purpose, H-1316), the Bastions' caches (per Bastion).
 - **Root key**: the active key ring's identifier, the number of keys, **Rings agree** (or **Rings differ** in the error tone), **Active
   since** (the key's `activatedAt`, the first start of a replica that held it as its active key) and the last re-sealing's time.
 

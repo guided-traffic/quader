@@ -3443,7 +3443,9 @@ its NetworkPolicy. While it is off, `NOTES.txt` says so and names the two values
   the security contexts of R-HA-033, `backup.resources` and
   `terminationGracePeriodSeconds: backup.terminationGracePeriodSeconds` (60). The backup streams
   table files and blobs, so the pod mounts no volume but `/tmp`, an `emptyDir` with
-  `backup.tmpSizeLimit` (R-HA-061), and the operator's `backup.extraVolumes` (Q-HA-149). It has no listener for clients and no probes.
+  `backup.tmpSizeLimit` (R-HA-061), the operator's `backup.extraVolumes` (Q-HA-149) and, with `backup.encryption` set, the age
+  recipients at `/etc/quader/backup-recipients/recipients.txt`, named by `QUADER_BACKUP_ENCRYPTION_RECIPIENTS_FILE` in this pod only
+  ([backup-and-restore.md](backup-and-restore.md) R-BAK-027). It has no listener for clients and no probes.
 - **Identity.** The pod runs as ServiceAccount `<fullname>-backup` (`backup.serviceAccount.*`),
   separate from the replicas' account, so workload identity maps the backup to a cloud role of its
   own (R-BAK-015). `automountServiceAccountToken: false`.
@@ -3495,7 +3497,8 @@ its NetworkPolicy. While it is off, `NOTES.txt` says so and names the two values
 renders the Job `<fullname>-restore` and changes two other things while the value is set:
 
 - The Job runs `quader backup restore <restore.backupId>`, plus `--skip-revocation-journal` while
-  `restore.skipRevocationJournal` is set (R-BAK-024) and `restore.extraArgs`. It is an ordinary
+  `restore.skipRevocationJournal` is set (R-BAK-024), `--identity-file` with the Secret `restore.identity.existingSecret` mounted at
+  `/var/run/secrets/quader/backup-identity/` (R-BAK-027; no other pod mounts it) and `restore.extraArgs`. It is an ordinary
   resource, not a Helm hook, so Helm does not wait for it; the operator waits with
   `kubectl wait --for=condition=complete job/<fullname>-restore`, and a restore that takes many
   hours meets no Helm or GitOps timeout.
@@ -5437,6 +5440,10 @@ backup:
   timeZone: Etc/UTC
   suspend: false                        # rendered true while restore.enabled
   adoptTarget: false                    # adds --adopt-target after a restore (R-BAK-002)
+  encryption:                           # table files encrypted to age recipients (backup-and-restore.md R-BAK-027); at most one of the three
+    recipients: []                      # rendered into the ConfigMap <fullname>-backup-recipients; example: [age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p]
+    existingConfigMap: ""               # key recipients.txt; example: quader-backup-recipients
+    existingSecret: ""                  # key recipients.txt; example: quader-backup-recipients
   startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
@@ -5470,6 +5477,8 @@ restore:
   backupId: ""                          # required with enabled; example: 20261028T020000Z-7f3a
   skipRevocationJournal: false          # only when the source bucket is gone (R-BAK-024, H-37)
   extraArgs: []                         # example: [--check] for a dry run of the preconditions (R-BAK-020)
+  identity:
+    existingSecret: ""                  # key identity.txt, mounted in the restore Job only, adds --identity-file (R-BAK-027); example: quader-backup-identity
   journalCredentials:
     source: runtime                     # runtime (the blob store's credential, a plain listing) | default (the identity of the Job's ServiceAccount lists object versions) | static (the `journalReader` of each entry of secrets.storageConnections, R-HA-072); anything but runtime keeps a deletion with the runtime credential from hiding a journal entry (R-BAK-015, Q-HA-159)
   backoffLimit: 2                       # evictions are not counted, every retry resumes (R-BAK-021)

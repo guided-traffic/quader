@@ -1,7 +1,8 @@
 {{/*
 The Jobs of `quader backup` (R-HA-060, R-BAK-012): the CronJob <fullname>-backup and the restore Job <fullname>-restore.
-They are not roles (Q-ARCH-342): they serve nothing, open no port, have no probe and mount no volume but /tmp and the operator's own
-extra volumes of their values. A Job runs
+They are not roles (Q-ARCH-342): they serve nothing, open no port, have no probe and mount no volume but /tmp, the operator's own
+extra volumes of their values and the keys of R-BAK-027 (the backup pod the age recipients, public keys only; the restore Job the age
+identity of restore.identity). A Job runs
 as a ServiceAccount of its own, so a workload identity maps it to a cloud role of its own (R-BAK-015), and mounts the
 Secrets of its scope only (templates/_secrets.tpl): the backup pod the database login of the backup (or the runtime
 login), the blob store's read credential and the target; the restore Job the login of the migration Job, the blob
@@ -42,6 +43,20 @@ renders for the journal replay (templates/restore.yaml, templates/post-restore.y
 {{- /* the volumes of the Job's own values (backup., restore. or postRestore.), never the global ones (Q-HA-149) */ -}}
 {{- $vols := $r -}}
 {{- $labels := include "quader.labels" (dict "root" $ "component" $kind) -}}
+{{- /* the age recipients in the backup pod only (chart, configMap or secret), the age identity in the restore Job only (R-BAK-027) */ -}}
+{{- $enc := $.Values.backup.encryption -}}
+{{- $recipients := "" -}}
+{{- if and (eq $kind "backup") $enc.recipients -}}
+{{- $recipients = "chart" -}}
+{{- else if and (eq $kind "backup") $enc.existingConfigMap -}}
+{{- $recipients = "configMap" -}}
+{{- else if and (eq $kind "backup") $enc.existingSecret -}}
+{{- $recipients = "secret" -}}
+{{- end -}}
+{{- $identity := "" -}}
+{{- if eq $kind "restore" -}}
+{{- $identity = $.Values.restore.identity.existingSecret -}}
+{{- end -}}
 metadata:
   labels:
     {{- $labels | nindent 4 }}
@@ -98,6 +113,10 @@ spec:
         {{- end }}
         - name: TMPDIR
           value: /tmp
+        {{- if $recipients }}
+        - name: QUADER_BACKUP_ENCRYPTION_RECIPIENTS_FILE
+          value: /etc/quader/backup-recipients/recipients.txt
+        {{- end }}
         {{- with $r.extraEnv }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -115,6 +134,16 @@ spec:
           mountPath: /etc/quader/{{ $kind }}
           readOnly: true
         {{- end }}
+        {{- if $recipients }}
+        - name: backup-recipients
+          mountPath: /etc/quader/backup-recipients
+          readOnly: true
+        {{- end }}
+        {{- if $identity }}
+        - name: backup-identity
+          mountPath: /var/run/secrets/quader/backup-identity
+          readOnly: true
+        {{- end }}
         {{- include "quader.secretVolumeMounts" (dict "root" $ "scope" $kind) | nindent 8 }}
         {{- with $vols.extraVolumeMounts }}
         {{- toYaml . | nindent 8 }}
@@ -130,6 +159,32 @@ spec:
     - name: journal-credentials
       configMap:
         name: {{ include "quader.fullname" $ }}-{{ $kind }}
+    {{- end }}
+    {{- if $recipients }}
+    - name: backup-recipients
+      {{- if eq $recipients "secret" }}
+      secret:
+        secretName: {{ $enc.existingSecret }}
+        defaultMode: 0440
+        items:
+          - key: recipients.txt
+            path: recipients.txt
+      {{- else }}
+      configMap:
+        name: {{ if eq $recipients "chart" }}{{ include "quader.fullname" $ }}-backup-recipients{{ else }}{{ $enc.existingConfigMap }}{{ end }}
+        items:
+          - key: recipients.txt
+            path: recipients.txt
+      {{- end }}
+    {{- end }}
+    {{- if $identity }}
+    - name: backup-identity
+      secret:
+        secretName: {{ $identity }}
+        defaultMode: 0400
+        items:
+          - key: identity.txt
+            path: identity.txt
     {{- end }}
     {{- include "quader.secretVolumes" (dict "root" $ "scope" $kind) | nindent 4 }}
     {{- with $vols.extraVolumes }}

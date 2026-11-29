@@ -1,7 +1,6 @@
 # Backup, restore and the revocation journal
 
-Status: built ([backup.md](../developer/backup.md)); of the P1 parts, client-side encryption of the table files (R-BAK-027) and
-the restore onto an existing blob store (R-BAK-025) are not. The chart runs the backup only with `backup.enabled: true` (off by
+Status: built ([backup.md](../developer/backup.md)); of the P1 parts, the restore onto an existing blob store (R-BAK-025) is not. The chart runs the backup only with `backup.enabled: true` (off by
 default). The specification is
 [backup-and-restore.md](../spec/backup-and-restore.md) and R-HA-054 in [ha-and-helm.md](../spec/ha-and-helm.md).
 
@@ -9,8 +8,8 @@ default). The specification is
 
 | Principal | Holds | Never holds |
 |---|---|---|
-| `backup` pod | the target writer credential, a read-only login of its own per connection (the `backupSource` of the connection's entry of `secrets.storageConnections`, or the backup ServiceAccount's workload identity), the `backup` database role (`SELECT` everywhere, writes on `backup_run` and `backup_blob_pin`) | Valkey credentials, the key ring, the runtime credential of a connection, any right to write or delete there |
-| restore Job | the target reader, a blob writer (the runtime credential), the journal reader (`restore.journalCredentials`: a credential that lists object versions), the owner database credential, the key ring | Valkey credentials |
+| `backup` pod | the target writer credential, a read-only login of its own per connection (the `backupSource` of the connection's entry of `secrets.storageConnections`, or the backup ServiceAccount's workload identity), the `backup` database role (`SELECT` everywhere, writes on `backup_run` and `backup_blob_pin`) | Valkey credentials, the key ring, the age identity (it holds the recipients' public keys only, R-BAK-027), the runtime credential of a connection, any right to write or delete there |
+| restore Job | the target reader, a blob writer (the runtime credential), the journal reader (`restore.journalCredentials`: a credential that lists object versions), the owner database credential, the key ring, the age identity of `restore.identity` | Valkey credentials |
 | post-restore Job | the owner database credential, the blob store's keys, the journal reader (`postRestore.journalCredentials`) | Valkey credentials, the key ring, any target credential |
 | `api`, `packages` and `worker` replicas | `backup.expected_interval` and `backup.manual_run`, read access to `backup_run` through the API | any target credential |
 
@@ -38,6 +37,7 @@ The chart gives each Job its own pod template and the Secrets of its scope only 
 | `restore.journalCredentials` and `postRestore.journalCredentials` render the credentials file that turns the listing of object versions on | a deletion or delete marker set with the runtime credential cannot hide a journal entry from a restore | `TestR_HA_060_RestoreJob`, `TestR_HA_025_PostRestoreJob` |
 | the replica rule of `restore.enabled` also holds for `postRestore.enabled` | no replica serves the restored database before the clean-up has replayed the journal | `TestR_HA_025_PostRestoreJob` |
 | Valkey Secrets mount in neither Job; the key ring only in the restore Job | a compromised backup pod holds no Valkey credential and no key ring (R-BAK-012) | `TestR_HA_030_BackupSecrets` |
+| `backup.encryption` (public keys) only in the backup pod, `restore.identity` only in the restore Job | the pod that writes encrypted table files cannot read them back; a compromised backup pod learns no identity (R-BAK-027, R-BAK-028) | `TestR_BAK_027_ChartKeys` |
 | `secrets.databaseBackup` for the backup pod, the migration login for the restore Job | the backup pod can use the `backup` role (`database.backup_role`) and the owner credential reaches only the Job that needs it | `TestR_HA_030_BackupSecrets` |
 | a ServiceAccount per Job, no token mounted | a workload identity maps each Job to a cloud role of its own; neither Job can call the Kubernetes API | `TestR_HA_060_BackupCronJob`, `TestR_HA_060_RestoreJob` |
 | a NetworkPolicy per Job with `ingress: []` | no pod reaches a Job's pod | `TestR_HA_042_JobsAdmitNothing` |
@@ -389,7 +389,9 @@ The gaps of the backup itself:
 
 - [H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated): backup integrity is not authenticated.
 - [H-47](../spec/backup-and-restore.md#h-47--the-backup-role-can-read-everything-and-delete-backups): the backup role can read everything and delete backups.
-- [H-48](../spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-until-p1): database files are readable to every reader of the target.
+- [H-48](../spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-without-recipients): database files
+  are readable to every reader of the target where `backup.encryption.recipients_file` is not set (the default), and in backups written
+  before it was; closed for the table files of every backup written with recipients.
 
 The mechanisms of this page add:
 

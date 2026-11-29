@@ -17,6 +17,7 @@ import (
 type state struct {
 	id       format.ID
 	m        *format.Manifest
+	ids      *format.Identities // of --identity-file, which open a backup encrypted client-side (R-BAK-027)
 	inspect  postgres.RestoreInspection
 	anchored bool
 	journal  Journal
@@ -57,9 +58,6 @@ func (r *Restorer) loadManifest(ctx context.Context, id format.ID) (*format.Mani
 	}
 	if m.BackupID != id {
 		return nil, checkFailure(1, "manifest", backup.CodePrecondition, fmt.Errorf("the manifest under %s names backup %s", id, m.BackupID))
-	}
-	if m.Encryption.ClientSide != nil {
-		return nil, backup.Failf(backup.ExitUsage, backup.CodeConfig, "backup %s is client-side encrypted (%s); restoring one is not built yet (R-BAK-027)", id, *m.Encryption.ClientSide)
 	}
 	return m, nil
 }
@@ -152,12 +150,16 @@ func short(h string) string {
 	return h
 }
 
-// checkKeys is check 3: the key ring holds every key ID of the backup and opens every canary row of the backup.
+// checkKeys is check 3: an identity of --identity-file opens a backup encrypted client-side (R-BAK-027), and the key ring holds
+// every key ID of the backup and opens every canary row of the backup.
 func (r *Restorer) checkKeys(ctx context.Context, st *state) error {
+	if err := backup.RequireIdentity(st.m, st.ids); err != nil {
+		return checkFailure(3, "age identity", backup.CodeIdentityMismatch, err)
+	}
 	if err := r.d.Keys.RequireKeys("backup", st.m.Secrets.KeyIDs); err != nil {
 		return checkFailure(3, "key ring", backup.CodeKeyRingMismatch, err)
 	}
-	canaries, err := readCanaries(ctx, r.d.Target, r.d.Layout, st.id, st.m)
+	canaries, err := readCanaries(ctx, r.d.Target, r.d.Layout, st.id, st.m, st.ids)
 	if err != nil {
 		return err
 	}

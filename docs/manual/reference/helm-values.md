@@ -923,9 +923,9 @@ The clean-up after a platform (point-in-time) restore: a post-install and post-u
 </details>
 
 <details>
-<summary>Backup CronJob and restore Job · 45 values</summary>
+<summary>Backup CronJob and restore Job · 50 values</summary>
 
-Both are Jobs of the binary's command `quader backup`, not roles. They serve nothing, open no port and mount no volume but /tmp and the extra volumes of their own values.
+Both are Jobs of the binary's command `quader backup`, not roles. They serve nothing, open no port and mount no volume but /tmp, the extra volumes of their own values and their age key (the recipients in the backup pod, the identity in the restore Job).
 
 | Value | Default and description |
 |---|---|
@@ -934,6 +934,10 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `backup.timeZone` | `Etc/UTC` |
 | `backup.suspend` | `false`; rendered true while restore.enabled |
 | `backup.adoptTarget` | `false`; adds --adopt-target, to adopt the target of the installation this one was restored from |
+| `backup.encryption` | every table file encrypted to age recipients before upload; without recipients only the target's server-side encryption protects them |
+| `backup.encryption.recipients` | `[]`; age X25519 public keys, rendered into the ConfigMap \<fullname\>-backup-recipients; example: \[age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p\] |
+| `backup.encryption.existingConfigMap` | `""`; instead of recipients: your ConfigMap whose key recipients.txt lists them, one per line; example: quader-backup-recipients |
+| `backup.encryption.existingSecret` | `""`; instead of recipients: your Secret with the key recipients.txt; example: quader-backup-recipients |
 | `backup.startingDeadlineSeconds` | `3600`; a run missed by more than this is skipped, not started late |
 | `backup.successfulJobsHistoryLimit` | `3` |
 | `backup.failedJobsHistoryLimit` | `3` |
@@ -960,6 +964,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `restore.backupId` | `""`; required with enabled; example: 20261028T020000Z-7f3a |
 | `restore.skipRevocationJournal` | `false`; only when the source's bucket is gone |
 | `restore.extraArgs` | `[]`; appended to quader backup restore; example: \[--check\] for a run of the preconditions only |
+| `restore.identity.existingSecret` | `""`; your Secret whose key identity.txt (age-keygen's output) opens a backup encrypted to backup.encryption's recipients; mounted in the restore Job only; example: quader-backup-identity |
 | `restore.journalCredentials.source` | `runtime`; runtime (the blob store's credential, a plain listing) \| default (the identity of the Job's ServiceAccount lists object versions) \| static (the journalReader of each entry of secrets.storageConnections); anything but runtime keeps a deletion with the runtime credential from hiding a journal entry |
 | `restore.backoffLimit` | `2`; a drain or an eviction is not counted; every retry resumes from the anchor |
 | `restore.activeDeadlineSeconds` | `0`; 0 = not rendered |

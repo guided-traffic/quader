@@ -903,6 +903,18 @@
           },
           "type": "object"
         },
+        "encryption": {
+          "additionalProperties": false,
+          "properties": {
+            "recipients_file": {
+              "default": "",
+              "description": "A file of age X25519 recipients (age1…), one per line, # for comments. With it set, every table file is encrypted to them after compression and the manifest names them; restore and verify then need --identity-file. Empty: the target's server-side encryption only (R-BAK-027).",
+              "type": "string",
+              "x-quader-env": "QUADER_BACKUP_ENCRYPTION_RECIPIENTS_FILE"
+            }
+          },
+          "type": "object"
+        },
         "exclude": {
           "additionalProperties": false,
           "properties": {

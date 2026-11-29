@@ -129,7 +129,7 @@ export class EncryptionSection {
       case 'backup-artifacts':
         return $localize`:@@storage.encrypts.backup-artifacts.help:A backup's pool keeps each blob as its connection stores it.`;
       case 'backup-database':
-        return $localize`:@@storage.encrypts.backup-database.help:A backup's database files are not encrypted by Quader.`;
+        return $localize`:@@storage.encrypts.backup-database.help:Encrypted to age recipients when backup.encryption names them; otherwise readable to the target's readers.`;
       case 'journal':
         return $localize`:@@storage.encrypts.journal.help:The revocation journal, the marker and the probes hold no content.`;
       case 'bastion-caches':

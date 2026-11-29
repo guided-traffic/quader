@@ -64,6 +64,9 @@ type Deps struct {
 	JobName string
 	// BackupRole is database.backup_role; empty means the run uses the runtime credential and warns.
 	BackupRole string
+	// Recipients are the age recipients of backup.encryption.recipients_file: every table file is encrypted to them after
+	// compression (R-BAK-027). Nil writes the table files as they are.
+	Recipients *format.Recipients
 
 	Store     backup.RunStore
 	Facts     backup.Facts

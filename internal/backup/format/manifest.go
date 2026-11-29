@@ -164,11 +164,26 @@ type SecretsInfo struct {
 }
 
 // Encryption records the protection of the files on the target (R-BAK-026, R-BAK-027). SSE is the mode actually applied:
-// "AES256", "aws:kms" or "none". ClientSide is nil or "age"; Recipients are the age public keys.
+// "AES256", "aws:kms" or "none". ClientSide is nil or "age"; Recipients are the public keys the table files are encrypted to.
 type Encryption struct {
 	SSE        string   `json:"sse"`
 	ClientSide *string  `json:"clientSide"`
 	Recipients []string `json:"recipients,omitempty"`
+}
+
+// validate checks the client-side record (R-BAK-027): "age" names at least one recipient, and only "age" names any.
+func (e Encryption) validate() []error {
+	switch {
+	case e.ClientSide == nil && len(e.Recipients) > 0:
+		return []error{errors.New("encryption.recipients without encryption.clientSide")}
+	case e.ClientSide == nil:
+		return nil
+	case *e.ClientSide != ClientSideAge:
+		return []error{fmt.Errorf("encryption.clientSide %q is not age", *e.ClientSide)}
+	case len(e.Recipients) == 0:
+		return []error{errors.New("encryption.clientSide age names no recipient")}
+	}
+	return nil
 }
 
 // Encode is the JSON form of the manifest, indented, newline-terminated.
@@ -261,6 +276,7 @@ func (m *Manifest) Validate() error {
 		}
 		ids[c.ID] = true
 	}
+	errs = append(errs, m.Encryption.validate()...)
 	if len(m.Secrets.KeyIDs) == 0 {
 		// A snapshot always holds at least the canary rows of the key ring (R-ARCH-021).
 		errs = append(errs, errors.New("secrets.keyIds is empty"))

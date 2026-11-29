@@ -39419,7 +39419,7 @@
         <note category="location">src/app/features/settings/storage/encryption-section.ts:132</note>
       </notes>
       <segment>
-        <source>A backup&apos;s database files are not encrypted by Quader.</source>
+        <source>Encrypted to age recipients when backup.encryption names them; otherwise readable to the target&apos;s readers.</source>
       </segment>
     </unit>
     <unit id="storage.encrypts.journal.help">

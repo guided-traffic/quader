@@ -15,6 +15,7 @@ type Backup struct {
 	Database          BackupDatabase          `yaml:"database"`
 	Copy              BackupCopy              `yaml:"copy"`
 	CompressionLevel  int                     `yaml:"compression_level" default:"3" validate:"min=1,max=19" doc:"zstd level of table files and the blob list."`
+	Encryption        BackupEncryption        `yaml:"encryption"`
 	Exclude           BackupExclude           `yaml:"exclude"`
 	Retention         BackupRetention         `yaml:"retention"`
 	ExpectedInterval  time.Duration           `yaml:"expected_interval" default:"24h" validate:"min=1m" doc:"How often a backup is expected. QuaderBackupStale and the overdue mark of the API and the UI fire after 1.5 times this value (R-BAK-014)."`
@@ -118,6 +119,12 @@ type BackupSSE struct {
 	Mode      string `yaml:"mode" default:"s3" validate:"oneof=s3|kms|none"`
 	KMSKeyID  string `yaml:"kms_key_id" default:""`
 	BucketKey bool   `yaml:"bucket_key" default:"true"`
+}
+
+// BackupEncryption is the optional client-side encryption of a backup's table files (R-BAK-027). Only quader backup create reads
+// it; the file holds public keys, so the backup pod holds nothing that decrypts a backup (R-BAK-028).
+type BackupEncryption struct {
+	RecipientsFile string `yaml:"recipients_file" default:"" doc:"A file of age X25519 recipients (age1…), one per line, # for comments. With it set, every table file is encrypted to them after compression and the manifest names them; restore and verify then need --identity-file. Empty: the target's server-side encryption only (R-BAK-027)."`
 }
 
 // BackupDatabase tunes the table export (R-BAK-005).

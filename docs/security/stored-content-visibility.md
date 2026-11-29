@@ -27,7 +27,7 @@ A copy row in Quader's database names the object; the provider does not see the 
 
 | Where | What a party without a key learns |
 |---|---|
-| A backup's target | the pool names blobs by digest, the encrypted ones included, beside the database files, which are readable until R-BAK-027 encrypts them (backup-and-restore.md Q-BAK-65) |
+| A backup's target | the pool names blobs by digest, the encrypted ones included, and the blob list which backup held which; the table files only where no age recipients are set (backup-and-restore.md R-BAK-027, Q-BAK-65) |
 | A plain connection of the same installation | every blob in the clear: encryption is per connection, and a plain connection also serves signed links (R-STOR-088) |
 | A Bastion's cache store with a cache key | object sizes, counts, times, the access markers' times, the key's identifier, the replica's name and time in the name of each file of the audit spool (R-BAS-061) |
 | A Bastion's cache store without a key | everything it holds, as today (the default) |
@@ -37,8 +37,8 @@ A copy row in Quader's database names the object; the provider does not see the 
 - [H-13](../spec/storage.md#h-13--deduplication-reveals-the-existence-of-known-content-through-upload-timing) and
   [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): the timing of a deduplication hit tells
   a client that content exists; encryption at the store changes nothing there.
-- [H-48](../spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-until-p1): the database files of a
-  backup are readable to the target's readers.
+- [H-48](../spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-without-recipients): the database files of a
+  backup without age recipients are readable to the target's readers.
 
 ### H-1312 · The stored size gives away the exact plaintext size
 
@@ -60,8 +60,8 @@ connections in a backup. A pool object keeps the ciphertext and the record but i
 (R-BAK-032, built with package 4: a name that carries the storage key's identifier so that a retired connection's keys can be destroyed), so a
 reader of the backup's
 target confirms known files by name, which the keyed names hide at the connection. Live for every backup of an installation with an encrypted
-connection; it adds nothing while the database files beside it are readable (H-48), and becomes the leak once R-BAK-027 encrypts them. Naming
-the pool by the copies' keyed names is the owner's open question (Q-BAK-65 (b)).
+connection; it adds nothing while the database files beside it are readable (H-48), and is the leak where R-BAK-027 encrypts them. The
+owner chose no keyed names for the pool for now (2026-11-29, Q-BAK-6 and Q-BAK-65).
 
 ### H-1315 · An encrypted connection without keyed names lets a lister confirm stored files
 
@@ -91,7 +91,7 @@ Live in every installation with both kinds; it is the owner's choice per connect
 Component: the list **What Quader encrypts** of Settings › Storage ([api-and-ui.md](../spec/api-and-ui.md) R-UI-264, Q-UI-1588). Subject: an
 administrator's or an auditor's judgement of what a provider, a backup's reader or a holder of a pod's disk can read. The families and
 their marks are the product's knowledge in the page's model, with the connections taken from the list; nothing reads them from the running
-code. A change of what Quader encrypts (an encrypted spool, R-BAK-027's encrypted database files) leaves the page wrong until the page is
+code. A change of what Quader encrypts (an encrypted spool, for example) leaves the page wrong until the page is
 changed with it; the model's Vitest holds the list as built. Live with every release that changes an encryption without the page.
 
 ### H-1318 · The Bastion's cache shows sizes, counts and times, and stays plain without a key

@@ -160,9 +160,6 @@ func (r *Restorer) whileTicking(f func() error) error {
 
 // Restore runs the restore, or with opts.Check only its checks.
 func (r *Restorer) Restore(parent context.Context, opts backup.RestoreOptions) (*backup.RestoreReport, error) {
-	if opts.IdentityFile != "" {
-		return nil, backup.Failf(backup.ExitUsage, backup.CodeConfig, "--identity-file: client-side encrypted backups are not built yet (R-BAK-027)")
-	}
 	ctx, cancel := context.WithCancelCause(parent)
 	defer cancel(nil)
 	r.progress()
@@ -235,7 +232,7 @@ func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup
 	if err != nil {
 		return nil, err
 	}
-	st := &state{id: opts.ID, m: m}
+	st := &state{id: opts.ID, m: m, ids: opts.Identities}
 	defer func() {
 		st.opened.Close()
 		for _, k := range r.drawn {
@@ -363,7 +360,7 @@ func (r *Restorer) stepLoad(ctx context.Context, st *state, marker *postgres.Res
 	for _, sq := range m.Sequences {
 		plan.Sequences = append(plan.Sequences, postgres.LoadSequence{Name: sq.Name, LastValue: sq.LastValue, IsCalled: sq.IsCalled})
 	}
-	res, err := r.d.Session.Load(ctx, plan, &tableSource{st: r.d.Target, layout: r.d.Layout, id: st.id, m: m, progress: r.progress, hook: r.hook})
+	res, err := r.d.Session.Load(ctx, plan, &tableSource{st: r.d.Target, layout: r.d.Layout, id: st.id, m: m, ids: st.ids, progress: r.progress, hook: r.hook})
 	if err != nil {
 		return err
 	}

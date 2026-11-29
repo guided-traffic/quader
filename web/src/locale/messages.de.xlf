@@ -44255,8 +44255,8 @@
         <note category="location">src/app/features/settings/storage/encryption-section.ts:132</note>
       </notes>
       <segment>
-        <source>A backup&apos;s database files are not encrypted by Quader.</source>
-        <target>Die Datenbankdateien einer Sicherung verschlüsselt Quader nicht.</target>
+        <source>Encrypted to age recipients when backup.encryption names them; otherwise readable to the target&apos;s readers.</source>
+        <target>Für age-Empfänger verschlüsselt, wenn backup.encryption welche nennt; sonst für die Leser des Ziels lesbar.</target>
       </segment>
     </unit>
     <unit id="storage.encrypts.journal.help">

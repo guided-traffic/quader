@@ -141,6 +141,10 @@ func (r *runState) buildManifest() (*format.Manifest, error) {
 		StorageKeys: r.storageKeys(),
 		Encryption:  format.Encryption{SSE: r.sse},
 	}
+	if d.Recipients != nil {
+		age := format.ClientSideAge
+		m.Encryption.ClientSide, m.Encryption.Recipients = &age, d.Recipients.Keys()
+	}
 	if r.prev != nil {
 		id := r.prev.id
 		m.PreviousBackupID = &id

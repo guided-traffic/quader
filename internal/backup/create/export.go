@@ -30,6 +30,11 @@ func (t *tickWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// nopWriteCloser is the layer of a table file without client-side encryption.
+type nopWriteCloser struct{ io.Writer }
+
+func (nopWriteCloser) Close() error { return nil }
+
 // exportAll exports every table of the snapshot with backup.database.parallel workers, largest first, then reads the
 // sequences, lets go of the migration lock and closes the snapshot: it stays open until the last table is exported, and no
 // longer (R-BAK-005).
@@ -96,8 +101,9 @@ func (r *runState) exportAll(ctx context.Context) error {
 	return nil
 }
 
-// exportTable streams one table through the zstd encoder into a multipart upload while SHA-256, byte and row counts are
-// computed (R-BAK-005 step 5). Nothing touches the local disk.
+// exportTable streams one table through the zstd encoder, and with recipients through age (R-BAK-027), into a multipart upload
+// while SHA-256, byte and row counts are computed (R-BAK-005 step 5). The SHA-256 and the compressed size are those of the object
+// as stored. Nothing touches the local disk.
 func (r *runState) exportTable(ctx context.Context, t backup.TableInfo) (format.TableFile, error) {
 	key := r.layout.Table(r.id, t.Name)
 	w, err := r.newWriter(ctx, key)
@@ -110,7 +116,13 @@ func (r *runState) exportTable(ctx context.Context, t backup.TableInfo) (format.
 		return format.TableFile{}, err
 	}
 	sum := format.NewSumWriter(w)
-	enc, err := zstd.NewWriter(sum, zstd.WithEncoderLevel(zstd.EncoderLevelFromZstd(r.d.Cfg.CompressionLevel)), zstd.WithEncoderConcurrency(1))
+	var sealed io.WriteCloser = nopWriteCloser{sum}
+	if r.d.Recipients != nil {
+		if sealed, err = r.d.Recipients.Encrypt(sum); err != nil {
+			return fail(err)
+		}
+	}
+	enc, err := zstd.NewWriter(sealed, zstd.WithEncoderLevel(zstd.EncoderLevelFromZstd(r.d.Cfg.CompressionLevel)), zstd.WithEncoderConcurrency(1))
 	if err != nil {
 		return fail(err)
 	}
@@ -121,6 +133,9 @@ func (r *runState) exportTable(ctx context.Context, t backup.TableInfo) (format.
 		return fail(classify(err))
 	}
 	if err := enc.Close(); err != nil {
+		return fail(err)
+	}
+	if err := sealed.Close(); err != nil {
 		return fail(err)
 	}
 	obj, err := w.Close(ctx)

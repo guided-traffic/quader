@@ -131,7 +131,7 @@ func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, h *bac
 
 	var usable []*format.Manifest
 	for _, id := range ids {
-		m, findings, err := v.checkFiles(ctx, id, marker, haveMarker, h)
+		m, findings, err := v.checkFiles(ctx, id, marker, haveMarker, opts.Identities, h)
 		if err != nil {
 			return rep, err
 		}
@@ -141,7 +141,7 @@ func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, h *bac
 			usable = append(usable, m)
 		}
 	}
-	keys := &backupKeys{v: v, ring: opts.KeyRing, read: map[format.ID]backup.SealedKeys{}, opened: map[format.ID]*backup.OpenedKeys{}}
+	keys := &backupKeys{v: v, ring: opts.KeyRing, ids: opts.Identities, read: map[format.ID]backup.SealedKeys{}, opened: map[format.ID]*backup.OpenedKeys{}}
 	defer keys.close()
 	pool, err := v.checkPool(ctx, usable, opts, h, keys)
 	rep.Findings = append(rep.Findings, pool...)
@@ -154,6 +154,7 @@ func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, h *bac
 type backupKeys struct {
 	v               *Verifier
 	ring            storagekeys.Sealer
+	ids             *format.Identities
 	mu              sync.Mutex
 	manifests       map[format.ID]*format.Manifest
 	read            map[format.ID]backup.SealedKeys
@@ -167,7 +168,7 @@ func (k *backupKeys) rows(ctx context.Context, id format.ID) (backup.SealedKeys,
 	if r, ok := k.read[id]; ok {
 		return r, nil
 	}
-	r, err := backup.ReadBackupKeys(ctx, k.v.Store, k.v.Layout, k.manifests[id])
+	r, err := backup.ReadBackupKeys(ctx, k.v.Store, k.v.Layout, k.manifests[id], k.ids)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +255,7 @@ func (v *Verifier) marker(ctx context.Context) (format.Marker, bool, error) {
 
 // checkFiles verifies the manifest and the files it lists. It returns the manifest when the blob list is intact, so that the
 // pool check reads it, and a nil manifest when it is not (its entries are not trusted).
-func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.Marker, haveMarker bool, h *backup.Handle) (*format.Manifest, []backup.Finding, error) {
+func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.Marker, haveMarker bool, idents *format.Identities, h *backup.Handle) (*format.Manifest, []backup.Finding, error) {
 	var out []backup.Finding
 	add := func(kind backup.FindingKind, object, detail string) {
 		out = append(out, backup.Finding{Kind: kind, BackupID: string(id), Object: object, Detail: detail})
@@ -271,6 +272,9 @@ func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.M
 		}
 		add(kind, v.Layout.Manifest(id), err.Error())
 		return nil, out, nil
+	}
+	if err := backup.RequireIdentity(m, idents); err != nil {
+		return nil, nil, err
 	}
 	v.tick(h)
 	if haveMarker && marker.AdoptedAt == nil && m.InstallationID != marker.InstallationID {

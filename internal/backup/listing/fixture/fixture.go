@@ -38,6 +38,8 @@ type Spec struct {
 	// StorageKeys is the COPY text of the backup's storage_keys (key_id, connection_id, kind, generation, sealed_key, state), written
 	// zstd-compressed as its table file; empty writes none.
 	StorageKeys string
+	// Recipients encrypt every table file client-side, the manifest naming them (R-BAK-027); nil writes them as they are.
+	Recipients *format.Recipients
 }
 
 // Sealed is a blob as an encrypted connection stored it: its plaintext, the storage key its record names, its stored bytes and its
@@ -131,7 +133,7 @@ func Put(tb testing.TB, m *targettest.Mem, l format.Layout, s Spec) Backup {
 	}
 	slices.Sort(names)
 	for _, n := range names {
-		body := []byte(s.Tables[n])
+		body := seal(tb, s.Recipients, []byte(s.Tables[n]))
 		m.Set(l.Table(s.ID, n), body)
 		man.Tables = append(man.Tables, format.TableFile{
 			Name: n, Class: "data", File: format.TablesDir + "/" + n + format.TableSuffix,
@@ -146,12 +148,19 @@ func Put(tb testing.TB, m *targettest.Mem, l format.Layout, s Spec) Backup {
 		}
 		_, _ = zw.Write([]byte(s.StorageKeys))
 		_ = zw.Close()
+		stored := seal(tb, s.Recipients, buf.Bytes())
+		buf.Reset()
+		buf.Write(stored)
 		m.Set(l.Table(s.ID, "storage_keys"), buf.Bytes())
 		man.Tables = append(man.Tables, format.TableFile{
 			Name: "storage_keys", Class: "data", File: format.TablesDir + "/storage_keys" + format.TableSuffix,
 			Columns: [][2]string{{"key_id", "text"}, {"connection_id", "text"}, {"kind", "text"}, {"generation", "integer"}, {"sealed_key", "text"}, {"state", "text"}},
 			Rows:    int64(strings.Count(s.StorageKeys, "\n")), Bytes: int64(len(s.StorageKeys)), CompressedBytes: int64(buf.Len()), SHA256: sum(buf.Bytes()),
 		})
+	}
+	if s.Recipients != nil {
+		age := format.ClientSideAge
+		man.Encryption.ClientSide, man.Encryption.Recipients = &age, s.Recipients.Keys()
 	}
 	if !s.Incomplete {
 		raw, err := man.Encode()
@@ -161,6 +170,26 @@ func Put(tb testing.TB, m *targettest.Mem, l format.Layout, s Spec) Backup {
 		m.Set(l.Manifest(s.ID), raw)
 	}
 	return Backup{Manifest: man, Entries: entries}
+}
+
+// seal encrypts a table file's bytes to the recipients; without recipients it returns them unchanged.
+func seal(tb testing.TB, r *format.Recipients, b []byte) []byte {
+	tb.Helper()
+	if r == nil {
+		return b
+	}
+	var buf bytes.Buffer
+	w, err := r.Encrypt(&buf)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	if _, err := w.Write(b); err != nil {
+		tb.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		tb.Fatal(err)
+	}
+	return buf.Bytes()
 }
 
 func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
