@@ -1,0 +1,62 @@
+- heading "Set up client" [level=1]
+- img "Internal": shield
+- link "web-frontend/assets":
+  - /url: /ui/projects/web-frontend/repositories/assets
+- text: Generic Local
+- textbox "Client address": https://localhost:4600/files/web-frontend/assets/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "curl" [selected]
+  - option "wget"
+  - option "PowerShell (Invoke-WebRequest)"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: Paste into the shell or the CI script that runs curl. The token stays off curl's command line.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ quader_curl() { curl --silent --show-error --config - \"$@\" <<EOF header = \"Authorization: Bearer ${QUADER_TOKEN}\" EOF }"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ quader_curl --fail --location --output <name> "https://localhost:4600/files/web-frontend/assets/<path>"
+  - paragraph: Checks the download against the SHA-256 on the file's page.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ printf '%s %s\n' <sha256> <name> | sha256sum -c -
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: Replacing a file also needs the overwrite permission.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ quader_curl --fail --upload-file <file> "https://localhost:4600/files/web-frontend/assets/<path>"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a generic local repository is" [level=3]:
+    - button "What a generic local repository is"
+  - heading "Point curl at the repository" [level=3]:
+    - button "Point curl at the repository"
+  - heading "Sign curl in" [level=3]:
+    - button "Sign curl in"
+  - heading "Download files" [level=3]:
+    - button "Download files"
+  - heading "Upload files" [level=3]:
+    - button "Upload files"
+  - heading "Replace and delete files" [level=3]:
+    - button "Replace and delete files"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

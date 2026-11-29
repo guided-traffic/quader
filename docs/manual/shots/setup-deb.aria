@@ -1,0 +1,60 @@
+- heading "Set up client" [level=1]
+- img "Public": public
+- link "platform/debian-internal-packages-for-bookworm-and-trixie":
+  - /url: /ui/projects/platform/repositories/debian-internal-packages-for-bookworm-and-trixie
+- img "Also distributed through the Bastion ui-dev (localhost:19491)": fort
+- text: Debian (APT) Local
+- textbox "Client address": https://localhost:4600/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/
+- button "Copy client address"
+- text: Install from
+- button "About Install from"
+- combobox "Install from":
+  - option "This installation (localhost:4600)" [selected]
+  - option "Bastion ui-dev · localhost:19491"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: Installs the signing key and adds the repository as a verified source. Run it again after a key rotation.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ sudo install -d -m 0755 /etc/apt/keyrings $ curl -fsSL https://localhost:4600/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/signing-key.asc | sudo tee /etc/apt/keyrings/quader-platform-debian-internal-packages-for-bookworm-and-trixie.asc >/dev/null $ sudo tee /etc/apt/sources.list.d/quader-platform-debian-internal-packages-for-bookworm-and-trixie.sources >/dev/null <<'SOURCES' Types: deb URIs: https://localhost:4600/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/ Suites: stable Components: main Signed-By: /etc/apt/keyrings/quader-platform-debian-internal-packages-for-bookworm-and-trixie.asc SOURCES"
+  - button "As a one-line .list file"
+  - button "Remote without upstream keys"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ sudo apt-get update && sudo apt-get install <package>
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: The package is in the index within moments.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ printf 'user = \"%s:%s\"\\n' quader \"${QUADER_TOKEN}\" | curl -fsS --config - --upload-file ./hello_1.0_amd64.deb \\ 'https://localhost:4600/api/deb/platform/debian-internal-packages-for-bookworm-and-trixie/upload/hello_1.0_amd64.deb?distribution=stable&component=main'"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a local repository is" [level=3]:
+    - button "What a local repository is"
+  - heading "Add the repository as a source" [level=3]:
+    - button "Add the repository as a source"
+  - heading "Which credential APT sends" [level=3]:
+    - button "Which credential APT sends"
+  - heading "Install a package" [level=3]:
+    - button "Install a package"
+  - heading "Upload a package" [level=3]:
+    - button "Upload a package"
+  - heading "Move, delete and re-sign" [level=3]:
+    - button "Move, delete and re-sign"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

@@ -1,0 +1,68 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/nuget":
+  - /url: /ui/projects/platform/repositories/nuget
+- text: NuGet Virtual
+- textbox "Client address": https://localhost:4600/api/nuget/platform/nuget/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option ".NET CLI (dotnet)" [selected]
+  - option "NuGet CLI (nuget.exe)"
+  - option "Visual Studio"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: The client takes the token only as an argument, which the process list shows; nuget.config keeps it in the variable.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ dotnet nuget add source https://localhost:4600/api/nuget/platform/nuget/v3/index.json --name quader \\ --username quader --password \"${QUADER_TOKEN}\" --store-password-in-clear-text"
+  - button "In PowerShell"
+  - button "As a nuget.config file"
+  - button "In paket.dependencies"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ dotnet add package <package>
+  - button "With Paket"
+  - button "In a script or a notebook"
+  - button "In a file-based app"
+  - button "As a Cake add-in"
+  - button "As a Cake tool"
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: "The API key is only an argument, which the process list shows: push where nobody else is logged in."
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ dotnet nuget push bin/Release/Acme.Widgets.1.2.3.nupkg --source https://localhost:4600/api/nuget/platform/nuget/v3/index.json --api-key \"${QUADER_TOKEN}\""
+  - button "In PowerShell"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a virtual repository is" [level=3]:
+    - button "What a virtual repository is"
+  - heading "Point the client at the repository" [level=3]:
+    - button "Point the client at the repository"
+  - heading "Sign the client in" [level=3]:
+    - button "Sign the client in"
+  - heading "Restore and install packages" [level=3]:
+    - button "Restore and install packages"
+  - heading "Push a package" [level=3]:
+    - button "Push a package"
+  - heading "Unlist, relist and delete" [level=3]:
+    - button "Unlist, relist and delete"
+  - heading "Lock files" [level=3]:
+    - button "Lock files"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

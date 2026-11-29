@@ -23670,7 +23670,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Name Docker Hub's pull counting in the hint | Explicit | The cost of one upstream in the field | One upstream's rule in a field of every format |
 
 **Choice:** (a). **Applied in the spec:** R-UI-082, R-UI-083; the manual ([repositories.md](../manual/administer/repositories.md),
-[container-repositories.md](../manual/formats/container-repositories.md)) names Docker Hub's counting.
+[container-images.md](../manual/formats/container-images.md)) names Docker Hub's counting.
 
 ### Q-UI-240 · An Ansible package has a Documentation tab and a Contents tab; the README tab is its first page
 

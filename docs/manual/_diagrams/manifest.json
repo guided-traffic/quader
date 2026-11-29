@@ -3,6 +3,8 @@
   "diagrams": {
     "54d8e1b2b2f1": "get-started/quader-in-five-minutes.md",
     "9b4b86abacd2": "use/gitlab-ci-pipelines.md",
+    "897b9663ab55": "formats/client-setup.md",
+    "b8e91e6bbaaa": "formats/apt-packages.md",
     "bebfd010b12c": "security/remote-curation.md"
   }
 }

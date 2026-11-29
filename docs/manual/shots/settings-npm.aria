@@ -1,0 +1,30 @@
+- text: Latest tag strategy
+- combobox "Latest tag strategy":
+  - option "Highest version" [selected]
+  - option "Most recently published"
+- paragraph: Which latest tag this virtual repository offers when the latest tags of its members differ.
+- text: Dist-tag strategy
+- combobox "Dist-tag strategy":
+  - option "First member in order" [selected]
+  - option "Highest version"
+  - option "Most recently published"
+- paragraph: Which value the other dist-tags, such as next or beta, take when the values of the members differ.
+- group "Security audit":
+  - heading "Security audit" [level=3]
+  - paragraph: How npm audit, pnpm audit and yarn npm audit are answered for this repository.
+  - text: Mode
+  - combobox "Mode":
+    - option "Automatic" [selected]
+    - option "From Quader's advisory data"
+    - option "Forward to an advisory service"
+    - option "Off"
+  - paragraph: Automatic answers from Quader's advisory data while vulnerability scanning is on, and otherwise forwards on a remote or virtual repository and is off on a local one. Forwarding sends only the names of public packages a remote has already fetched, never internal ones.
+  - text: Provider URL
+  - textbox "Provider URL"
+  - paragraph: "Only when forwarding: the registry that answers the audits; leave it empty to ask the upstream. It receives the upstream credential only if its host is the upstream's or a further host that receives the credential."
+  - text: Timeout
+  - textbox "Timeout": 30s
+  - paragraph: "Only when forwarding: how long to wait for the answer, 1 to <time>, written like 30s."
+  - text: Largest audit request
+  - textbox "Largest audit request": 1MiB
+  - paragraph: The largest audit request Quader accepts, 1 KiB to 10 MiB, written like 1MiB. Raise it if the audits of very large projects are refused.

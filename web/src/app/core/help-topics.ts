@@ -48,6 +48,13 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/guides', 'formats/client-setup'],
   // The profile's preferences, avatar and sessions (R-UI-029).
   ['/profile', 'get-started/sign-in-and-find-your-way'],
+  // The tile of one format under Guides (`/guides/<format>`, R-UI-124) opens that format's page; a new format adds its line here.
+  ['/guides/npm', 'formats/npm'],
+  ['/guides/nuget', 'formats/nuget'],
+  ['/guides/oci', 'formats/container-images'],
+  ['/guides/deb', 'formats/apt-packages'],
+  ['/guides/ansible', 'formats/ansible-collections'],
+  ['/guides/generic', 'formats/files'],
   ['/profile/tokens', 'use/access-tokens'],
   // >>> W-26 limits
   ['/profile/usage', 'use/usage-and-limits'],

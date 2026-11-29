@@ -1,0 +1,70 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/ansible":
+  - /url: /ui/projects/platform/repositories/ansible
+- text: Ansible Galaxy Virtual
+- textbox "Client address": https://localhost:4600/api/ansible/platform/ansible/
+- button "Copy client address"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph:
+    - text: Save next to your playbooks, or as
+    - code: ~/.ansible.cfg
+    - text: .
+  - figure "File ansible.cfg":
+    - text: ansible.cfg
+    - button "Download ansible.cfg": Download
+    - button "Copy snippet"
+    - text: "[galaxy] server_list = quader [galaxy_server.quader] url=https://localhost:4600/api/ansible/platform/ansible/"
+  - paragraph:
+    - code: ansible.cfg
+    - text: does not expand variables, so the token comes from this one.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ export ANSIBLE_GALAXY_SERVER_QUADER_TOKEN=\"${QUADER_TOKEN}\""
+  - button "In PowerShell"
+  - button "In cmd"
+  - button "To install roles"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ ansible-galaxy collection install <package>
+  - button "With a requirements.yml"
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph:
+    - text: Publishes an archive built with
+    - code: ansible-galaxy collection build
+    - text: to the server of
+    - code: ansible.cfg
+    - text: ", with the token in its variable."
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ ANSIBLE_GALAXY_SERVER_QUADER_TOKEN=\"${QUADER_TOKEN}\" \\ ansible-galaxy collection publish ./acme-tools-1.0.0.tar.gz --server quader"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a virtual repository is" [level=3]:
+    - button "What a virtual repository is"
+  - heading "Point ansible-galaxy at the repository" [level=3]:
+    - button "Point ansible-galaxy at the repository"
+  - heading "Which credential ansible-galaxy sends" [level=3]:
+    - button "Which credential ansible-galaxy sends"
+  - heading "Install collections and roles" [level=3]:
+    - button "Install collections and roles"
+  - heading "Publish a collection" [level=3]:
+    - button "Publish a collection"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

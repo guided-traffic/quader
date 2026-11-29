@@ -29,12 +29,11 @@ sections:
     summary: Connect a client and work with each kind of package.
     pages:
       - { id: client-setup, kind: concept }
+      - { id: npm, kind: format }
+      - { id: nuget, kind: format }
       - { id: container-images, kind: format }
-      - { id: container-repositories, kind: format }
       - { id: apt-packages, kind: format }
-      - { id: apt-repositories, kind: format }
       - { id: ansible-collections, kind: format }
-      - { id: ansible-repositories, kind: format }
       - { id: files, kind: format }
 
   - id: security
@@ -46,6 +45,7 @@ sections:
       - { id: security-dashboard, kind: task }
       - { id: signatures, kind: task }
       - { id: signature-settings, kind: task }
+      - { id: malware-scanning, kind: task }
       - { id: remote-curation, kind: task }
       - { id: vulnerability-sources, kind: task }
 

@@ -154,7 +154,7 @@ Cached packages are served while the upstream is down. Content that is no NuGet 
 
 ### Debian: apt-get update, upload and install
 
-APT prints the status line of a failed request and no body; a signature that cannot be verified, a client clock that trails Quader's, a `Hash Sum mismatch` and the answers of an upload are explained in [Debian packages with APT](../formats/apt-packages.md#when-something-goes-wrong). The upload's answers carry a code in the body, which `curl -fsS` hides: drop `-f` to read it.
+APT prints the status line of a failed request and no body; a signature that cannot be verified, a client clock that trails Quader's, a `Hash Sum mismatch` and the answers of an upload are explained in the troubleshooting table of the repository's **Set up client** guide, keys and clocks in [Debian (APT)](../formats/apt-packages.md#keys-and-clocks). The upload's answers carry a code in the body, which `curl -fsS` hides: drop `-f` to read it.
 
 ## A download is refused for malware
 
@@ -170,7 +170,7 @@ way of a download, every client gets an answer of its own kind with the same tex
 | `malware_check_pending` | 503 | Only checked artifacts can be downloaded here, and the file is being scanned for the first time; the answer carries `Retry-After` | Run the command again in a minute. npm, NuGet and APT retry by themselves; Docker and `ansible-galaxy` do not, so their first pull of a large new file can fail once and work when you repeat it |
 
 The page of the file and the **Files** tab of a version show the state of the scan
-([the malware scan's states](../formats/files.md#the-malware-scans-states)). The same bytes have the same state in every repository, and through a
+([the malware scan's states](../security/malware-scanning.md#the-malware-scans-states)). The same bytes have the same state in every repository, and through a
 virtual repository the member that holds the file decides: Quader does not serve the same file from another member. An answer of the
 scan is never cached.
 

@@ -60,118 +60,51 @@ export interface DocPages {
     | 'use-the-token'
     | 'when-the-exchange-is-refused';
   'formats/client-setup':
-    | 'a-token-in-the-snippets'
-    | 'configure-a-nuget-client'
-    | 'configure-an-npm-client'
-    | 'configure-ansible-galaxy'
-    | 'configure-apt'
-    | 'download-and-upload-files-with-curl-wget-or-powershell'
-    | 'guides-without-a-repository'
-    | 'install-publish-and-maintain-npm-packages'
+    | 'addresses'
     | 'install-through-a-bastion'
+    | 'one-address-for-a-client'
+    | 'open-set-up-client'
+    | 'the-token';
+  'formats/npm':
+    | 'audit-and-signatures'
+    | 'configure-the-client'
+    | 'install-publish-and-maintain'
     | 'lockfiles'
-    | 'repository-addresses'
-    | 'restore-push-and-maintain-nuget-packages'
-    | 'sign-in-container-clients'
-    | 'sign-the-client-in'
-    | 'the-token'
-    | 'update-clamav-from-quader'
-    | 'use-the-page-set-up-client'
-    | 'what-the-guide-on-the-page-adds'
-    | 'where-the-instructions-are';
+    | 'settings';
+  'formats/nuget':
+    | 'configure-the-client'
+    | 'not-available'
+    | 'restore-push-and-maintain'
+    | 'settings';
   'formats/container-images':
-    | 'delete-tags-and-images'
+    | 'a-docker-engine-mirror-on-a-bound-host'
+    | 'delete'
     | 'image-references'
     | 'kubernetes'
-    | 'multi-platform-images'
-    | 'pull-an-image'
-    | 'push-an-image'
-    | 'sign-an-image'
-    | 'sign-in'
-    | 'signatures-of-images-from-a-remote-repository'
-    | 'through-a-remote-repository'
-    | 'through-a-virtual-repository'
-    | 'what-is-not-available'
-    | 'when-something-goes-wrong'
-    | 'your-own-certificate-authority';
-  'formats/container-repositories':
-    | 'a-remote-repository-for-docker-hub'
-    | 'a-remote-repository-for-github-container-registry-and-other-registries'
-    | 'a-virtual-repository'
-    | 'after-a-restore'
-    | 'configuration'
-    | 'create-a-repository'
-    | 'not-supported-in-this-version'
-    | 'the-docker-engine-mirror-on-a-bound-host'
-    | 'the-mirror-mode'
-    | 'what-the-format-serves';
+    | 'not-available'
+    | 'push-and-pull'
+    | 'settings'
+    | 'sign-in';
   'formats/apt-packages':
     | 'configure-apt'
-    | 'delete-a-package'
-    | 'install'
-    | 'suites-and-components'
-    | 'the-address-and-what-apt-reads'
-    | 'through-a-bastion'
-    | 'through-a-remote-repository'
-    | 'through-a-virtual-repository'
-    | 'upload-a-package'
-    | 'wait-until-the-index-lists-it'
-    | 'what-is-not-available'
-    | 'when-something-goes-wrong'
-    | 'when-the-key-changes'
-    | 'your-own-certificate-authority';
-  'formats/apt-repositories':
-    | 'a-local-repository'
-    | 'a-remote-repository-for-debian-or-ubuntu'
-    | 'a-virtual-repository'
-    | 'after-a-restore'
-    | 'configuration'
-    | 'create-a-repository'
-    | 'import-a-key'
-    | 'not-supported-in-this-version'
-    | 'rotate-the-key'
-    | 'signing-keys'
-    | 'the-index-state-and-the-rebuild'
-    | 'the-mirror-mode'
-    | 'upstream-keys'
-    | 'what-the-format-serves';
+    | 'keys-and-clocks'
+    | 'not-available'
+    | 'settings'
+    | 'upload-and-install';
   'formats/ansible-collections':
     | 'configure-ansible-galaxy'
-    | 'errors-and-what-to-do'
-    | 'install'
-    | 'on-the-repositorys-page'
-    | 'publish-a-collection'
+    | 'install-and-publish'
+    | 'not-available'
     | 'publish-a-role-put-it-into-a-collection'
-    | 'read-the-documentation-of-a-collection'
+    | 'read-a-collections-documentation'
     | 'roles-from-a-galaxy'
-    | 'sign-a-collection'
-    | 'the-address-and-what-ansible-galaxy-reads'
-    | 'which-credential-ansible-galaxy-sends';
-  'formats/ansible-repositories':
-    | 'classes'
-    | 'copying-the-collections-of-an-existing-galaxy'
-    | 'import-tasks-and-tombstones'
-    | 'limits-and-retention'
-    | 'mirror'
-    | 'recalculate'
-    | 'settings';
+    | 'settings'
+    | 'sign-a-collection';
   'formats/files':
-    | 'authenticate'
-    | 'common-answers'
-    | 'create-a-folder'
-    | 'delete-files-and-folders'
-    | 'download-a-file'
-    | 'download-and-check'
-    | 'download-with-a-client'
-    | 'list-and-delete'
-    | 'on-an-endpoint-for-customers-or-partners'
-    | 'the-malware-scans-states'
-    | 'the-page-of-a-file'
-    | 'transfer-files-with-curl'
-    | 'upload'
-    | 'upload-files'
-    | 'what-you-can-do'
-    | 'where-the-files-are';
+    | 'browse'
+    | 'settings'
+    | 'upload-create-and-delete-in-the-browser'
+    | 'with-curl-wget-or-powershell';
   'security/vulnerabilities':
     | 'a-finding'
     | 'advisory-sources'
@@ -209,6 +142,7 @@ export interface DocPages {
     | 'signatures-of-remote-repositories'
     | 'signing-identity'
     | 'trust-anchors';
+  'security/malware-scanning': 'the-malware-scans-states';
   'security/remote-curation':
     | 'allow-and-block'
     | 'ask-for-a-package'

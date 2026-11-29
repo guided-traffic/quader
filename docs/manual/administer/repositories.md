@@ -1,6 +1,6 @@
 # Managing repositories
 
-This page explains how administrators create, configure, edit and delete repositories. It covers the Repositories screen, the creation form, the settings page, the settings every repository shares, the settings of generic, npm, NuGet, OCI and Debian repositories, how remote and virtual repositories are wired to their upstream and members, the protection against dependency confusion, and the file operations an administrator has.
+This page explains how administrators create, configure, edit and delete repositories. It covers the Repositories screen, the creation form, the settings page, the settings every repository shares, how remote and virtual repositories are wired to their upstream and members, the protection against dependency confusion, and the file operations an administrator has.
 
 ## Formats and classes
 
@@ -9,8 +9,8 @@ This page explains how administrators create, configure, edit and delete reposit
 | Generic | local | `https://quader.example.com/files/<projectKey>/<key>/` |
 | npm | local, remote, virtual | `https://quader.example.com/api/npm/<projectKey>/<key>/` |
 | NuGet | local, remote, virtual | `https://quader.example.com/api/nuget/<projectKey>/<key>/v3/index.json` |
-| OCI (Docker) | local, remote, virtual | `quader.example.com/<projectKey>/<key>` as the start of an image reference; the protocol is below `https://quader.example.com/v2/` ([Container image repositories](../formats/container-repositories.md)) |
-| Debian (APT) | local, remote, virtual | `https://quader.example.com/api/deb/<projectKey>/<key>/` ([Debian (APT) repositories](../formats/apt-repositories.md)) |
+| OCI (Docker) | local, remote, virtual | `quader.example.com/<projectKey>/<key>` as the start of an image reference; the protocol is below `https://quader.example.com/v2/` ([Container images (OCI)](../formats/container-images.md)) |
+| Debian (APT) | local, remote, virtual | `https://quader.example.com/api/deb/<projectKey>/<key>/` ([Debian (APT)](../formats/apt-packages.md)) |
 
 A **local** repository holds what is uploaded or published to it. A **remote** repository fetches from an upstream registry and caches what it fetched. A **virtual** repository combines local and remote repositories behind one address. How users see the classes is described in [Repositories](../use/repositories.md).
 
@@ -93,27 +93,16 @@ Saving a **Public** remote repository shows the warning that anyone can fill its
 
 The settings of a format are drawn from the schema the format publishes, so the form shows exactly the settings that apply to the repository's class. Each setting is labelled with its title and a sentence or two on what it does and when to change it, each choice by a label of its own, and each shows its default as its value; a setting left at its default is not written into the repository. A choice whose default depends on other settings offers **Automatic** first. A group of settings, such as npm's **Security audit**, stands under its own heading. The settings are in **Advanced settings** of the creation form and in the closed section **\<Format\> settings** of the settings page; the `mirror` settings of OCI and Debian are in the **Mirror** group or section. The table names each setting as the form does, with its key in the repository document for the API.
 
-| Format and class | Setting | Default | Meaning |
-|---|---|---|---|
-| Generic local | none | | |
-| NuGet local | **Delete mode** (`deleteMode`) | **Unlist** | What `dotnet nuget delete` and `nuget delete` do: **Unlist** (`unlist`) hides the version from search and keeps it downloadable; **Delete for good** (`delete`) removes the version and keeps its number blocked. A delete through the API, the UI or `/files/` always removes |
-| NuGet remote | **Forward search** (`forwardSearch`) | on | Pass the searches of this remote on to its upstream, so that clients also find packages nobody has fetched yet; a query that names a package Quader keeps away from the remote is answered from the cache. Off answers every search from the packages the remote has cached, and no search term leaves your network |
-| NuGet, every class | **Vulnerability information** (`vulnerabilityInfo`) | **Automatic**: from Quader's advisory data while vulnerability scanning is on and the OSV source is not off, else off | **From Quader's advisory data** (`local`) lists the vulnerability information in the service index and serves Quader's own NuGet advisory data once it has been imported, so `dotnet restore` reports known vulnerabilities (NU1901 to NU1904); **Off** (`off`) lists nothing. Passing the upstream's information through (`upstream`) is not built |
-| npm local | **Guard the latest tag** (`latestGuard`) | on | A publish of a version below `latest`, or of a pre-release while `latest` is a release, is stored without moving `latest` |
-| npm remote | **Serve removed versions** (`serveRemovedVersions`) | off | Keep serving cached tarballs of versions and packages the upstream removed, to exact downloads such as a lockfile's; the package documents never list them |
-| npm, every class | **Security audit** › **Mode** (`audit.mode`) | **Automatic**: from Quader's advisory data while vulnerability scanning is on and the OSV source is not off; else forward on remote and virtual repositories and off on local ones | **From Quader's advisory data** (`local`) answers `npm audit` from Quader's own advisory data and sends nothing out; the answer is `503 vulnerability_data_unavailable` until the npm advisory data has been imported. **Forward to an advisory service** (`forward`) answers through the first remote that forwards, with only the names of public packages it has fetched (remote and virtual repositories only). **Off** (`disabled`) answers 501 `npm_audit_unavailable` |
-| npm, remote and virtual | **Security audit** › **Provider URL** (`audit.providerURL`) | the upstream | Forwarding only: an `https` URL of another advisory provider. It receives the remote's credential only when its host is the upstream's or a further host that receives the credential. A local repository, which has nothing to forward to, is not offered it, nor **Timeout**, nor the mode **Forward to an advisory service** |
-| npm, every class | **Security audit** › **Timeout**, **Largest audit request** (`audit.timeout`, `audit.maxBodySize`) | `30s`, `1MiB` | Limits of one audit request: the wait for the provider, 1 to 300 seconds, when forwarding; the size of the request, 1 KiB to 10 MiB, in every mode |
-| npm virtual | **Latest tag strategy** (`latestStrategy`) | **Highest version** | Which `latest` the virtual repository offers when its members differ: the highest version (`highest-member-latest`) or the most recently published (`newest-published`) |
-| npm virtual | **Dist-tag strategy** (`distTagStrategy`) | **First member in order** | Which value the other dist-tags take when the members differ: the first member in order (`member-order`), the highest version (`highest-semver`) or the most recently published (`newest-published`) |
-| OCI remote | **Platforms** (`platforms`) | `linux/amd64`, `linux/arm64` | The platforms of a multi-platform image the repository downloads ahead, one per line: what a background download stores of a tag a client asked about, and what a mirror copies. Empty is every platform ([Downloads a client only asked about](#downloads-a-client-only-asked-about)) |
-| OCI remote | **Tags to mirror**, **Tags never mirrored** (`mirror.tags`, `mirror.excludeTags`) | `latest`, none | Which tags a mirror copies; read in mode **Mirror** only ([The mirror mode](../formats/container-repositories.md#the-mirror-mode)). OCI local and virtual repositories have no settings of the format |
-| Debian local | **Architectures**, **Compression**, **Origin**, **Label** (`architectures`, `compression`, `origin`, `label`) | `amd64` and `arm64`, none, `quader`, the repository key | The architectures every suite's indexes are built for, `xz` beside gzip, and the `Origin` and `Label` of every `Release` ([A local repository](../formats/apt-repositories.md#a-local-repository)) |
-| Debian virtual | **Suites**, **Components** (`suites`, `components`), and the four settings of a local repository | none, `main` | The suites served besides those of the local members and the components merged ([A virtual repository](../formats/apt-repositories.md#a-virtual-repository)) |
-| Debian remote | **Upstream keys** (`upstreamKeys`) | none | The archive's ASCII-armored public keys; with them Quader checks every release before it stores it, and a mirror needs them ([Upstream keys](../formats/apt-repositories.md#upstream-keys)). The fingerprints are shown read-only below the settings |
-| Debian remote | **Suites**, **Components**, **Architectures**, **Translations**, **Source packages** (`mirror.suites`, `mirror.components`, `mirror.architectures`, `mirror.translations`, `mirror.sources`) | none, `main`, `amd64`, `en`, off | What a mirror copies; read in mode **Mirror** only, where **Suites** is required ([The mirror mode](../formats/apt-repositories.md#the-mirror-mode)) |
-| Ansible Galaxy remote | **Token endpoint URL**, **Client ID** (`authUrl`, `clientId`) | none, `cloud-services` | For a hub behind single sign-on: where Quader exchanges the stored offline token for a short-lived access token, and the client ID it presents ([Ansible Galaxy repositories](../formats/ansible-repositories.md)) |
-| Ansible Galaxy remote | **Fetch documentation** (`fetchDocumentation`) | on | Fetch and keep each version's documentation from the upstream, so that the package page shows its documentation and contents; off makes no such request |
+Each format's settings, with their defaults and what they do, are on its page:
+
+| Format | Its settings |
+|---|---|
+| Generic | none |
+| npm | [npm](../formats/npm.md#settings) |
+| NuGet | [NuGet](../formats/nuget.md#settings) |
+| OCI (Docker) | [Container images (OCI)](../formats/container-images.md#settings) |
+| Debian (APT) | [Debian (APT)](../formats/apt-packages.md#settings) |
+| Ansible Galaxy | [Ansible collections and roles](../formats/ansible-collections.md#settings) |
 
 ## The upstream of a remote repository
 
@@ -336,7 +325,6 @@ The `remote` section of an npm remote repository:
 
 - **Credentials.** `password` is write-only. Send `{"value": "…"}` to store it encrypted, or `{"set": true}` to keep the stored value; a read shows only `{"set": true}`. Omitting `password` from a replaced document deletes it.
 - **When the upstream fails.** Quader retries once only when the connection failed before anything was sent. Expired metadata that is stored is served within `maxStaleSeconds`; otherwise clients get 502 or 504, and 503 `upstream_assumed_offline` while the upstream is treated as down. In offline mode cached content is served whatever its age and uncached content answers 404 `not_cached_offline`.
-- **Versions removed upstream.** A version the upstream no longer lists, and every version of a package the upstream withdrew, answer 404 even when cached, unless **serveRemovedVersions** is on. Each case is recorded as `npm.remote.version_removed`.
 - **Changing the upstream.** A change of the URL, the hosts or the credentials discards all cached metadata and remembered misses at once; cached tarballs stay.
 - **Testing the connection.** `POST /api/v1/projects/<projectKey>/repositories/<key>/upstream-test` checks the saved settings; `POST /api/v1/projects/<projectKey>/upstream-tests` checks settings that are not saved.
 - **The mirror's status and a pass now.** `GET /api/v1/projects/<projectKey>/repositories/<key>/mirror` shows the state of the mirror (`off`, `paused`, `scheduled`, `running`, `waiting`, `bound_reached` or `failing`), the pass in progress with its counts and job, the last complete pass, the next pass, the last error, the rate-limit waits and the byte bound; it needs `repositories:read-config`, `manage` on the repository or the role Owner of its project. `POST /api/v1/projects/<projectKey>/repositories/<key>/mirror/run` asks for a pass now (`{"full": true}` for a full one) and answers `202` with its job; it answers `409` while a pass is queued or running (`mirror_pass_running`, naming the job), for a remote in mode `pullThrough` (`mirror_off`) and for a paused mirror (`mirror_paused`). Pause and resume are `remote.mirror.paused`, set with `PATCH` and `If-Match`.

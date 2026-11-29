@@ -230,6 +230,12 @@ lists the pods of `malware-updater-freshclam` with their state, freshclam's vers
 newest `daily`, or says why there is none; **Versions** leads to the repository's databases. Switched
 off again, the level is Private and every request answers `404`.
 
+On the ClamAV side: with a token, `freshclam` writes the whole address, token included, into its log. A client certificate needs
+`freshclam` 1.2 or later; a missing, expired or foreign one ends in a curl error such as `SSL certificate problem` or
+`alert certificate required`. The script without `freshclam` downloads from fixed addresses that always serve the set in use and then
+reloads `clamd`. A ClamAV inside the cluster names the guide's address too: an endpoint answers `421` for a host it does not list, so
+another name, such as a Service's, must be added to the endpoint's hosts ([Endpoints](../operate/endpoints.md#host-check-and-421)).
+
 The repository's own page lists its databases, each with the version in use, its build time and its age; a `daily` older than 7 days
 carries **Outdated**, because ClamAV warns about it. `main` and `bytecode` are rebuilt rarely and ClamAV does not warn about their age,
 so they carry no badge. Above them stand the set in use and, where it differs, the set before it. A

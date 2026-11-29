@@ -1,0 +1,71 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "web-frontend/images":
+  - /url: /ui/projects/web-frontend/repositories/images
+- img "Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)": fort
+- text: OCI (Docker) Local
+- textbox "Client address": https://localhost:4600/v2/web-frontend/images/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "Docker CLI (with Buildx)" [selected]
+  - option "Podman"
+  - option "Helm"
+- text: Install from
+- button "About Install from"
+- combobox "Install from":
+  - option "This installation (localhost:4600)" [selected]
+  - option "Bastion dmz-berlin · packages.dmz-berlin.example.com"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: Sign in once on each machine.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ printf '%s' \"${QUADER_TOKEN}\" | docker login localhost:4600/web-frontend/images --username quader --password-stdin"
+  - button "For a Kubernetes cluster"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ docker pull localhost:4600/web-frontend/images/myapp:1.0
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: Name a local image below this repository, then push it.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ docker tag myapp:1.0 localhost:4600/web-frontend/images/myapp:1.0 $ docker push localhost:4600/web-frontend/images/myapp:1.0
+  - paragraph: Or build for two platforms and push in one go.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ docker buildx build --platform linux/amd64,linux/arm64 --tag localhost:4600/web-frontend/images/myapp:1.0 --push .
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a local repository is" [level=3]:
+    - button "What a local repository is"
+  - heading "Sign the client in" [level=3]:
+    - button "Sign the client in"
+  - heading "Which credential the client sends" [level=3]:
+    - button "Which credential the client sends"
+  - heading "Pull an image" [level=3]:
+    - button "Pull an image"
+  - heading "Push an image" [level=3]:
+    - button "Push an image"
+  - heading "Delete tags, images and layers" [level=3]:
+    - button "Delete tags, images and layers"
+  - heading "On this endpoint" [level=3]:
+    - button "On this endpoint"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

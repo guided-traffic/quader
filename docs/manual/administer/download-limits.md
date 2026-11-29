@@ -44,7 +44,7 @@ install of 475 packages: 0.43 GB and 950 upstream requests the first time throug
 The profiles cannot give what a public registry refuses. Docker Hub allows an address without an account 100 pulls in six hours and a
 Personal account 200; each first pull of an image through a remote is one of them (a check of a tag that did not move is not). When the
 registry refuses, every caller of the remote gets what is stored and `503` for the rest until the registry allows pulls again, whatever
-its own limits ([When Docker Hub refuses](../formats/container-repositories.md#a-remote-repository-for-docker-hub)). For a remote of Docker Hub
+its own limits ([When Docker Hub refuses](../formats/container-images.md#settings)). For a remote of Docker Hub
 that many people use, set its **Authentication** to a paid Docker Hub account, or set its ceilings for all anonymous and all signed-in
 callers to what the account allows. An installation that serves anonymous callers from the internet lowers the figures of
 **Anonymous**, so that strangers cannot spend its bandwidth and its standing with a registry.

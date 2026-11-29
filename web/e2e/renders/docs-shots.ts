@@ -53,6 +53,22 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'package-version', screen: 'package-version-npm', kind: 'plain', state: '', region: 'main' },
   { id: 'tokens-list', screen: 'profile-tokens', kind: 'plain', state: '', region: 'main quader-profile-tokens' },
   { id: 'usage-page', screen: 'profile-usage', kind: 'plain', state: '', region: 'main section[aria-labelledby="own-limits"]', maskNumbers: true },
+  // The format pages (docs/manual/formats/): each shows Set up client of one of its repositories as it opens, the client, the token
+  // and the first step. A new format adds its own entry here and at most one more.
+  { id: 'setup-npm', screen: 'setup-npm-virtual', kind: 'power', state: '', region: 'main quader-client-setup' },
+  { id: 'setup-nuget', screen: 'setup-nuget', kind: 'power', state: '', region: 'main quader-client-setup' },
+  { id: 'setup-oci', screen: 'setup-oci-local', kind: 'power', state: '', region: 'main quader-client-setup' },
+  { id: 'setup-deb', screen: 'setup-deb', kind: 'power', state: '', region: 'main quader-client-setup' },
+  { id: 'setup-ansible', screen: 'setup-ansible-virtual', kind: 'power', state: '', region: 'main quader-client-setup' },
+  { id: 'setup-generic', screen: 'setup-generic', kind: 'power', state: '', region: 'main quader-client-setup' },
+  // npm (docs/manual/formats/npm.md): the section npm settings of a virtual repository with every section open.
+  {
+    id: 'settings-npm',
+    screen: 'repository-settings-npm-virtual',
+    kind: 'admin',
+    state: 'sections',
+    region: 'main quader-format-settings >> nth=0',
+  },
 ];
 
 /**

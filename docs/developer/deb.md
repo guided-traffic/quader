@@ -10,8 +10,8 @@ client, the remote class, the mirror, the virtual class, a restore, the screens,
 [ADR-171](../decisions.md#adr-171--every-debian-local-and-virtual-repository-has-its-own-eddsalegacy-signing-key-generated-by-quader-and-sealed-with-the-stored-secret-key-ring-rotation-by-a-co-signing-next-key-the-journal-withholds-keys-and-never-erases-them)
 and [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote).
 The security views are [deb-signing.md](../security/deb-signing.md), [deb-index.md](../security/deb-index.md),
-[deb-remote.md](../security/deb-remote.md), [deb-mirror.md](../security/deb-mirror.md) and [deb-contents.md](../security/deb-contents.md); the manual pages are
-[apt-packages.md](../manual/formats/apt-packages.md) and [apt-repositories.md](../manual/formats/apt-repositories.md).
+[deb-remote.md](../security/deb-remote.md), [deb-mirror.md](../security/deb-mirror.md) and [deb-contents.md](../security/deb-contents.md); the manual page is
+[apt-packages.md](../manual/formats/apt-packages.md).
 
 ## What has to be in your head first
 
