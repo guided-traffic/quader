@@ -1,0 +1,11 @@
+- heading "Authentication settings" [level=1]
+- checkbox "New users are external"
+- text: New users are external
+- button "About New users are external"
+- button "Save changes (new users are external)" [disabled]
+- heading "Token lifetimes" [level=2]:
+  - button "Token lifetimes"
+- paragraph: In days; fractions are allowed, at least <time>.
+- heading "Status" [level=2]:
+  - button "Status"
+- paragraph: "Read only: these values come from the Helm configuration."

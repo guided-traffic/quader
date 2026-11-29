@@ -1,0 +1,42 @@
+- heading "default" [level=1]
+- text: Endpoint
+- link "New rule":
+  - /url: /ui/admin/endpoints/default/rules/new
+- note: "This endpoint is in mode \"all\": it exposes everything the caller may read, so its exposure rules have no effect here."
+- text: Base URL
+- textbox "Base URL": https://localhost:4800
+- text: Exposure
+- textbox "Exposure": all
+- text: Surface
+- textbox "Surface": ui, api, ci_exchange, packages, files
+- heading "Helm configuration" [level=2]:
+  - button "Helm configuration"
+- paragraph: "Read-only: from endpoints of the Helm configuration."
+- region "Exposure rules":
+  - heading "Exposure rules" [level=2]
+  - table "Exposure rules":
+    - caption: Exposure rules
+    - rowgroup:
+      - row "Rule Repository Packages and paths Enabled Actions":
+        - columnheader "Rule"
+        - columnheader "Repository"
+        - columnheader "Packages and paths"
+        - columnheader "Enabled"
+        - columnheader "Actions"
+    - rowgroup:
+      - 'row "customer-releases Released files for customers. Repository web-frontend/assets Pre-releases No Enabled: customer-releases disabled Copy client address https://localhost:4800/files/web-frontend/assets/ Actions for customer-releases"':
+        - rowheader "customer-releases Released files for customers.":
+          - link "customer-releases":
+            - /url: /ui/admin/endpoints/default/rules/customer-releases
+          - text: Released files for customers.
+        - cell "Repository web-frontend/assets":
+          - text: Repository
+          - link "web-frontend/assets":
+            - /url: /ui/projects/web-frontend/repositories/assets
+        - cell "Pre-releases No"
+        - 'cell "Enabled: customer-releases disabled"':
+          - 'switch "Enabled: customer-releases"'
+          - text: disabled
+        - cell "Copy client address https://localhost:4800/files/web-frontend/assets/ Actions for customer-releases":
+          - button "Copy client address https://localhost:4800/files/web-frontend/assets/"
+          - button "Actions for customer-releases"

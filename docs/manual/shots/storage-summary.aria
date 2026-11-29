@@ -1,0 +1,17 @@
+- list:
+  - listitem:
+    - link "Connections Healthy <n> of <n> reachable":
+      - /url: /ui/admin/settings/storage#connections
+  - listitem:
+    - link "Availability One store No copy elsewhere":
+      - /url: /ui/admin/settings/storage#availability
+  - listitem:
+    - link "Encryption Off <n> of <n> connections":
+      - /url: /ui/admin/settings/storage#encryption
+  - listitem:
+    - link "Integrity Verified Scrub <n> % Last scrub <time>":
+      - /url: /ui/admin/settings/storage#integrity
+  - listitem:
+    - link "Problems · <n> d None":
+      - /url: /ui/admin/settings/storage#problems
+  - listitem: Stored <n> <unit> in <n> blobs

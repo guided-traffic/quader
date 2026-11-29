@@ -34155,7 +34155,8 @@ R-UI-050.
 | (b) Everything | One place | Millions of words of contributor material with requirement IDs and paths |
 | (c) The security pages too | Operators find them | The open gaps one click from the home page of a public site; they stay public on GitHub |
 
-**Choice:** (a).
+**Choice:** (a). The page [Security overview](../manual/operate/security-overview.md) of the section Install and operate draws the trust
+boundaries, says what each part of an installation holds and exposes, and links the security pages on GitHub instead of repeating them.
 
 ### Q-UI-1680 · The site is English, its frame too
 

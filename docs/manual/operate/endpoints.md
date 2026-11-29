@@ -1,252 +1,160 @@
-# Endpoints and exposure rules
+# Endpoints and exposure
 
-An endpoint is a separate client listener of Quader with its own port, host names, certificates and rules, for example a listener that customers reach on the internet while employees use the main one. This page explains what an endpoint decides, how to configure one with the Helm chart, how exposure rules limit what an endpoint serves, how to manage those rules on the Endpoints screen, and what npm clients see through a customer endpoint.
+Open a further listener with its own hosts, certificates and credentials, and limit with exposure rules what an outside audience can read there.
 
 ## What an endpoint is
 
-Every installation has the default endpoint: the client listener on port 8080 with the web UI, the management API, package clients and file transfer. Each further endpoint is another listener in the same `api` and `packages` processes, each opening it with the route families of its role. A request belongs to the endpoint whose port it arrived on; no header, host name or path can move it to another endpoint.
+Every installation has the default endpoint: the client listener on port 8080 with the UI, the management API, the package clients and
+`/files/`. A further endpoint is another listener of the same `api` and `packages` processes, or of a pool of its own. A request belongs
+to the endpoint whose port it arrived on; no header, host or path moves it elsewhere.
 
-| Property | What it decides | Default for a further endpoint |
+| Property | Decides | A further endpoint by default |
 |---|---|---|
-| Port | the listener's own port; not 8080, 8081 or another endpoint's | required |
-| Base URL | the origin Quader writes into URLs it returns, such as npm tarball links | required |
-| Hosts | the exact host names it answers; one wildcard host such as `*.packages.example.com` (matches one label) | the host of the base URL |
-| Certificates | its own pairs, chosen by SNI | the pair of the client listener |
-| Surface | which route families it serves: `ui`, `api`, `ci_exchange`, `packages`, `files` | `packages`; `ui` is refused |
-| Accepted credentials | token types, whether tokens must be bound to it, anonymous access | service-account tokens bound to it, no anonymous access |
-| Exposure | `rules` (only what its exposure rules select) or `all` | `rules` |
-| Cache fill | whether a request may make remote repositories contact their upstream | off |
-| Rate limit class | a class of `server.endpoint_rate_limits` | `external` |
-| Replica header | when `X-Quader-Replica` names the answering replica: `authenticated`, `always`, `never` | `never` |
-| Concurrent requests | per replica and endpoint; over it the endpoint answers `503 server_busy` while other endpoints are unaffected | 1024 |
+| Port, base URL | Its listener; the origin of the URLs it writes, such as npm tarball links | Required |
+| Hosts | The exact hosts it answers, or one wildcard such as `*.packages.example.com`; any other answers `421 misdirected_request` | The base URL's host |
+| Certificates | Its own pairs, chosen by SNI | The pair of the pods that serve it |
+| Surface | The route families: `ui`, `api`, `ci_exchange`, `packages`, `files`; a path of another family answers `404` | `packages` (`ui` is refused) |
+| Accepted credentials | Token types, tokens bound to it, anonymous reads | Service-account tokens bound to it |
+| Exposure | `rules`: only what its rules expose; `all`: no ceiling | `rules` |
+| Cache fill | Whether a request may make a remote repository contact its upstream | Off |
+| Rate limit, replica header, concurrency | A class of `server.endpoint_rate_limits`, `X-Quader-Replica`, requests in flight | `external`, `never`, 1,024 |
 
-A path of a family outside the surface answers `404`, the same as an unknown path. Generic repositories are served under `/files/`, so an endpoint that should serve them needs `files` in its surface; every package format is in `packages`. The `ci_exchange` family holds the token exchange of GitLab CI jobs, `POST /api/v1/auth/oidc/token` ([GitLab CI federation](../administer/gitlab-ci.md)).
-
-### Host check and 421
-
-A further endpoint answers only its own hosts. A request for any other host, an IP address or no host answers `421` with the problem code `misdirected_request` before authentication, and is counted in `quader_endpoint_misdirected_total`. Behind a trusted proxy (`server.trusted_proxies` or the endpoint's `trustedProxies`) a forwarded host is used when it is one of the endpoint's hosts and ignored otherwise.
-
-The default endpoint checks hosts only when hosts are configured for it. The chart does that as soon as a further endpoint exists: it lists the hosts of `config.server.base_url` and `additional_base_urls`, so a request for a customer host that reaches port 8080 by mistake answers `421`. If clients reach the default endpoint by another name, for example the in-cluster Service name, add it to `endpoints.default.hosts`.
+The default endpoint serves every family, accepts `pat`, `sat` and `cit` tokens unbound and anonymous reads, exposes `all` and fills
+caches; `endpoints.default` tunes it. Once a further endpoint exists, the chart makes the default endpoint answer only the hosts of
+`config.server.base_url` and `additional_base_urls`; add other names it is reached by, such as the in-cluster Service, to
+`endpoints.default.hosts`.
 
 ## Configure endpoints with the Helm chart
 
-Endpoints come from the configuration; there is no API or screen that creates one. With the chart, use the `endpoints` values (the chart renders `server.endpoints`; setting that key under `config` fails the render). Up to 16 further endpoints are allowed. An endpoint name matches `^[a-z][a-z0-9-]{0,19}$`.
+Endpoints are configuration, never created on a screen: up to 16, named `^[a-z][a-z0-9-]{0,19}$`.
 
 ```yaml
 endpoints:
   customers:                            # example: the endpoint name
     port: 8443                          # example; required
     baseUrl: https://packages.example.com   # example; required
-    hosts: []                           # default: the host of baseUrl only
-    wildcardHost: ""                    # default: none; example "*.packages.example.com"
     surface: [packages]                 # default
     auth:
       tokenTypes: [sat]                 # default: pat | sat | cit
       boundTokensOnly: true             # default
       anonymous: false                  # default
-      clientCertificates: false         # default: see "Client certificates for ClamAV installations" below
     exposure: rules                     # default: rules | all
     cacheFill: false                    # default
-    rateLimitClass: external            # default
-    replicaHeader: never                # default
-    maxInFlight: 1024                   # default
     tls:
-      existingSecret: quader-packages-tls    # example; default "" = the pair of the kind of the pods that serve it
-      extraSecrets: []                  # default; further pairs chosen by SNI, example [quader-packages-wildcard-tls]
-      clientCaSecret: ""                # default: no client certificates
+      existingSecret: quader-packages-tls    # example; default: the pair of the pods that serve it
     pool:
-      enabled: true                     # example; default false = served by the main web pods
-      replicaCount: 2                   # default when enabled
+      enabled: true                     # example; default false: served by the main pods
     ingress:
       enabled: true                     # example; default false
-      className: haproxy                # example; default "" = the cluster's default class
+      className: haproxy                # example
       tls:
         - secretName: packages-edge-tls # example
           hosts: [packages.example.com] # example
-      tlsPassthrough: false             # default: the controller ends TLS
     networkPolicy:
-      from: []                          # default: empty = from anywhere
-tls:
-  ops:
-    secretName: quader-ops-tls           # example; keeps the main listener's key out of pool pods
-config:
-  server:
-    endpoint_rate_limits:
-      external: {requests_per_second: 50, burst: 200, key: principal}   # default; key: principal | address
+      from: []                          # default: from anywhere
 ```
 
-The key `hostRoots` maps an exact host of the endpoint to a repository's qualified name, `<projectKey>/<repoKey>` (for example `{pkgs.example.org: web/docker-hub}`); for an OCI repository the host's `/v2/` then is the registry of that one repository, which a Docker Engine can use as its `registry-mirrors` entry ([Container image repositories](../formats/container-images.md#a-docker-engine-mirror-on-a-bound-host)); a binding to a repository of another format, or to one that does not exist, has no effect. The host must be one of the endpoint's `hosts`, and a value that is no qualified name fails the start. The complete list, including the Service and Ingress keys, is the example of `endpoints` in [Helm values](../reference/helm-values.md#chart-quader).
-
-### What the chart creates
-
-| Object | Name | Notes |
-|---|---|---|
-| Service | `<fullname>-ep-<name>` | the endpoint's port; selects the main pods of the roles whose families the endpoint serves, or the pool's |
-| Deployment and PodDisruptionBudget | `<fullname>-packages-ep-<name>`, `<fullname>-api-ep-<name>` | with `pool.enabled`; only these pods open the endpoint's port |
-| Ingress | `<fullname>-ep-<name>` | with `ingress.enabled`; one rule per host; HTTPS to Quader as for the main Ingress |
-| NetworkPolicy | `<fullname>-ep-<name>` | the endpoint's port from `networkPolicy.from` |
-
-A pool keeps external load off the internal pods, but its pods hold the same database, Valkey and object-store credentials as every `api` and `packages` pod. The installation notes printed by `helm install` warn about an endpoint in mode `rules` without a pool and about an empty `networkPolicy.from`.
-
-### The default endpoint
-
-The entry `endpoints.default` tunes the default endpoint and may set only `hosts`, `wildcardHost`, `hostRoots`, `surface`, `auth`, `exposure`, `cacheFill`, `rateLimitClass` and `replicaHeader`. Its own defaults are all five route families, token types `pat`, `sat` and `cit`, unbound tokens, anonymous access allowed, exposure `all` and cache fill on. Its port, certificate and concurrency come from `server.listen`, `tls.*` and `server.max_in_flight`.
-
+The chart renders the Service and NetworkPolicy `<fullname>-ep-<name>`, an Ingress with `ingress.enabled`, and with `pool.enabled` the
+Deployments `<fullname>-packages-ep-<name>` and `<fullname>-api-ep-<name>`. A pool keeps external load off the internal pods, but holds
+the same database, Valkey and object-store credentials. `hostRoots` binds a host to one repository, `<projectKey>/<repoKey>`: for an OCI
+repository that host's `/v2/` is then a Docker Engine mirror
+([Container images](../formats/container-images.md#a-docker-engine-mirror-on-a-bound-host)). Every value:
+[Helm values](../reference/helm-values.md#chart-quader), group **Endpoints**.
 
 ## Client certificates for ClamAV installations
 
-The ClamAV installations of your company can update their signatures from Quader with a client certificate instead of a token in their
-address, when an administrator has switched **ClamAV definition updates** on at the level Internal or Public (the page of `clamav` among
-the upstream registries). The certificate is checked by Quader itself, so the endpoint needs TLS that ends at Quader: a host of its own
-whose Ingress passes the connection through, or a Service of its own. Quader never reads a certificate from a header.
+The ClamAV installations of your company can fetch signatures from Quader with a client certificate instead of a token, while
+**ClamAV definition updates** is on at Internal or Public ([Upstream registries](../administer/upstream-registries.md#clamavs-definitions)).
+Quader checks the certificate itself, so TLS must end at Quader: an Ingress with passthrough, or a Service of its own.
 
 ```yaml
 endpoints:
   clamav:
     port: 8444                                   # example
-    baseUrl: https://clamav.quader.example.com   # example: the host the ClamAV installations name
-    exposure: all                                # example; with rules, a rule that names upstream/clamav
+    baseUrl: https://clamav.quader.example.com   # example
+    exposure: all                                # example; with rules, one that names upstream/clamav
     auth:
       clientCertificates: true                   # default false
     tls:
-      existingSecret: quader-clamav-tls          # example: the pair the clients see, for clamav.quader.example.com, of a CA they trust
-      clientCaSecret: company-device-ca          # example: key ca.crt, the CAs whose certificates are admitted
+      existingSecret: quader-clamav-tls          # example: the pair the clients see
+      clientCaSecret: company-device-ca          # example: ca.crt, the CAs whose certificates are admitted
     ingress:
       enabled: true
-      className: haproxy                         # example
       tlsPassthrough: true                       # default false
-    networkPolicy:
-      from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-haproxy}}}]   # example
 ```
 
-- **HAProxy Ingress** gets `haproxy-ingress.github.io/ssl-passthrough: "true"`; **ingress-nginx** gets
-  `nginx.ingress.kubernetes.io/ssl-passthrough: "true"`, which works only where the controller runs with `--enable-ssl-passthrough`;
-  **Traefik** is refused (it passes TLS through only with a TCP route of its own: write one, or use `service.type: LoadBalancer`);
-  with the controller `manual` you set the controller's key in `ingress.annotations`. Without an Ingress, `service.type: LoadBalancer`
-  gives the endpoint an address of its own, which also keeps the clients' addresses in the request log.
-- The render fails, naming the value, for `clientCertificates` without `clientCaSecret` or on the entry `default`, and for
-  `tlsPassthrough` without `tls.enabled`, without `existingSecret`, with `ingress.tls` entries, with a surface of both roles, or with
-  Traefik.
-- **Who is admitted:** every certificate that chains to a CA of `clientCaSecret` and is valid at the handshake; a connection without
-  one, with an expired one or with one of another CA is closed before a request is read, and `freshclam` tries again at its next
-  check. Put only a CA there that issues to the hosts that run ClamAV: every certificate it issued is admitted, and a revoked one until
-  it expires. A CA added to or removed from the Secret takes effect at the next handshake, without a restart.
-- **What a certificate reads:** `upstream/clamav` while ClamAV definition updates is on, at Internal and Public; at Private and while
-  the switch is off it gets `404`. It reads no other repository and writes nothing. A token on the same request is decided as a token.
-- **What is recorded:** the certificate's subject as the request log's `principal` and the usage store's caller (kind **Client
-  certificate**, with the technical tokens' kind default of the download limits), its serial in `client_cert_serial` and as the
-  credential, its issuer in `client_cert_issuer`. A refused handshake leaves only a `TLS handshake error` line in the process log.
-  Behind a passthrough the request log names the Ingress controller's address, not the ClamAV host's.
-- **A ClamAV inside the cluster** names the host of `baseUrl` as well. The endpoint's hosts are that host and its `hosts`, and any other
-  name, such as the Service `<fullname>-ep-clamav.<namespace>.svc`, answers `421`; to use the Service, list its name in `hosts` and in the
-  certificate of `tls.existingSecret`.
-
-The page of `clamav` lists the endpoint's address in its fold **Visibility** under "With a client certificate:", and the client setup
-shows the certificate's way ([Connecting a package client](../administer/upstream-registries.md#clamavs-definitions)).
+- Passthrough works with HAProxy Ingress and with ingress-nginx run with `--enable-ssl-passthrough`; Traefik is refused. Without an Ingress,
+  `service.type: LoadBalancer` gives the endpoint an address of its own.
+- Every valid certificate of a CA in `clientCaSecret` is admitted until it expires: name only a CA that issues to the ClamAV hosts.
+- A certificate reads `upstream/clamav` and nothing else, and writes nothing. Its subject is the caller in the request log and the usage
+  store.
 
 ## Accepted credentials
 
-Sessions from the web UI are accepted only where the surface holds `ui`, which is the default endpoint. On every endpoint the credential rules are checked in this order:
-
-1. A token type outside `tokenTypes` (for example a personal access token on `customers`) is refused.
-2. A token bound to other endpoints is refused; with `boundTokensOnly`, an unbound token is refused too.
-3. A request without a credential is refused unless `anonymous` is `true`. With `anonymous: true` the visibility levels decide what it reads (**Public** only); the `anonymous` of the default endpoint is also the ceiling of **Public**: while it is `false`, no project or repository can be set to **Public** ([Visibility levels](../administer/permissions.md#visibility-levels)).
-
-A refused credential answers `401` exactly like an unknown token, so the answer does not reveal that the token is valid elsewhere. The refusal is counted in `quader_endpoint_credentials_refused_total` and recorded in the audit log as `token.rejected` with the reason `endpoint_not_accepted`.
+A UI session counts only where the surface holds `ui`. An endpoint refuses a token of a type outside `tokenTypes`, a token bound to
+other endpoints, an unbound token under `boundTokensOnly`, and no credential without `anonymous`. The refusal is the `401` of an unknown
+token, audited as `token.rejected` with `endpoint_not_accepted`. Anonymous callers read only **Public** content; while the
+default endpoint refuses anonymous reads, nothing can be set **Public** ([Permissions](../administer/permissions.md)).
 
 ### Bind a token to an endpoint
 
-A token's scope has a list of endpoint names; an empty list means unbound. The token screens of the web UI do not offer the binding yet. Create the token through the management API, for example `POST /api/v1/service-accounts/{name}/technical-tokens`, or `POST /api/v1/projects/{projectKey}/service-accounts/{name}/technical-tokens` for a service account of a project, with `"scope": {"endpoints": ["customers"], ...}`, or with `quader admin token` and a scope file. A token bound to `customers` works only there, so a leaked customer token is useless on the default endpoint.
+A token's scope lists endpoint names; empty is unbound. The token screens do not offer the binding: create the token through the
+management API with `"scope": {"endpoints": ["customers"]}` or with `quader admin token create --scope-file`
+([Tokens](../administer/tokens.md)). A leaked customer token is then useless on the default endpoint.
 
 ## Exposure rules
 
-On an endpoint in mode `rules`, exposure rules are a ceiling on what anyone may read through it. They never grant anything: a caller still needs a read permission on the content, and the rules then decide what of it the endpoint shows.
+On an endpoint in mode `rules` the rules are a ceiling on what anyone may read there; they never grant. A caller still needs read
+permission.
 
-- **Everyone is bound.** Administrators, the break-glass administrator and anonymous callers are all limited by the rules of the endpoint they use.
-- **Hidden is missing.** Content no rule exposes answers the `404` of a missing resource, decided before the repository is looked up, so a hidden file, a missing file and an unknown repository look the same. The refusal is recorded as `authz.denied` with the reason `deny.exposure` and counted in `quader_exposure_hidden_total`.
-- **Read-only.** Every write on such an endpoint answers `403 endpoint_read_only`, whether or not the target exists.
-- **Rules add up.** A rule belongs to one endpoint and one repository; content is exposed when any enabled rule admits it. Inside a rule, an exclude pattern wins over an include, and an empty include list leaves that dimension open. A rule with no patterns exposes the whole repository.
-- **Listings follow.** Repository lists on the endpoint show only repositories with an enabled rule.
-- **Formats.** Generic repositories are narrowed by paths; npm repositories by package names, versions, version range, pre-releases and dist-tags; NuGet repositories by package IDs, versions, version range and pre-releases (NuGet has no tags). A repository of a format without exposure support, OCI and Debian today, takes no rule and serves nothing on such an endpoint.
+- **Everyone is bound**, administrators and the break-glass account included.
+- **Hidden is missing:** unexposed content answers `404`, decided before the repository is looked up, audited as `deny.exposure`.
+- **Read-only:** every write answers `403 endpoint_read_only`.
+- **Rules add up:** a rule names one repository; content is exposed when any enabled rule admits it. An exclude beats an include; a rule
+  without patterns exposes the whole repository. At most 1,000 rules per endpoint.
+- **Formats:** generic repositories by paths; npm by names, versions, a range, pre-releases and dist-tags; NuGet by IDs, versions, a range
+  and pre-releases. OCI and Debian repositories take no rule and serve nothing on such an endpoint.
 
-An endpoint in mode `all` has no ceiling; its rules have no effect. At most 1,000 rules can exist per endpoint.
-
-### Rule fields
-
-| Field | Meaning |
-|---|---|
-| **Name** | lower-case letters, digits, dot, underscore and hyphen, up to 64 characters; fixed after creation |
-| **Repository** | the repository the rule is about, named in the API by its qualified name `<projectKey>/<repoKey>` (a bare key, a pattern or a class is refused with `invalid_pattern`); fixed after creation. The rule holds the repository itself: after a move to another project it keeps applying, and reads back the new name. For a virtual repository, the rule applies to what is requested through it |
-| **Description**, **Enabled** | free text; a disabled rule exposes nothing |
-| **Package names** | include and exclude patterns (formats with package names) |
-| **Version range** | in the format's syntax: for npm a node-semver range such as `>=2.0.0`, for NuGet the interval notation of its dependency ranges, such as `[2.0,4.0)`; a bare `2.0` means 2.0 or higher, and floating versions such as `1.*` are refused |
-| **Versions** | include and exclude patterns for exact versions. They are compared letter by letter with the version in its canonical form; for NuGet that is the normalized lower-case form without build metadata (`2.1.0-beta.1`). A version in another spelling (`2.1`, `2.1.0.0`, `2.1.0-Beta.1`) is refused with the form to write; the version range takes any spelling |
-| **Expose pre-release versions** | off by default: pre-releases stay hidden even inside the range |
-| **Tags (formats with tags only)** | include and exclude patterns for dist-tags |
-| **Paths** | include and exclude patterns (generic repositories) |
-
-Pattern syntax for names: `*` matches any run of characters except `/`, `**` any run including `/`, `?` one character, `\` makes the next character literal. For paths, `*` and `?` stay within one segment and `**` as a whole segment matches any number of segments. Path patterns on an npm repository draw a warning: they can admit a tarball but not the package document that lists it, so prefer package-name patterns.
+A change reaches every replica within about 2 seconds, also without Valkey; a replica that cannot confirm its rules are current answers
+`503 authz_stale`. Rules belong to the endpoint's name: a new endpoint under a removed one's name inherits its rules at once.
 
 ## The Endpoints screen
 
-Open **Admin area › Endpoints** (capability `endpoints:read`, held by the roles `admin`, `security-admin`, `auditor` and `repository-admin`). The list shows each endpoint with **Base URL**, **Hosts**, **Surface**, **Exposure**, **Rules (enabled)** and **Pool**. An endpoint in mode `all` is marked "all (rules have no effect)". A name that is no longer configured but still has rules is marked **Not configured**: its rules have no effect and can only be read and deleted.
+**Who:** `endpoints:read` (admin, security-admin, auditor, repository-admin) reads; `endpoints:write` (admin, security-admin) changes rules
+**Where:** **Admin area › Endpoints**
 
-Select an endpoint to see its read-only **Helm configuration** (including **Accepted credentials** and **Rate limit**) and its **Exposure rules**. The rule list shows each rule with its description, **Repository**, **Packages and paths**, **Versions**, **Pre-releases** and an **Enabled** switch; in a narrower window **Versions** and **Pre-releases** are left out, and on a phone each rule is a block. At the end of each row the copy button copies the **client address** of the repository on this endpoint (point at it to read the address), and the menu offers **Edit**, **Copy client address** and **Delete**. A crossed-out link in place of the copy button means "This endpoint does not serve this address.": the endpoint's surface lacks the route family of that repository's format.
+Changing a rule needs a recent sign-in.
 
-### Create or change a rule
+![An endpoint's page: its read-only Helm configuration and its exposure rules](../shots/endpoint-detail.light.png)
 
-Changing rules needs `endpoints:write` (roles `admin` and `security-admin`) and a recent sign-in: if your last interactive sign-in is older than `auth.sessions.recent_auth_window` (1 hour by default), Quader asks you to sign in again and keeps your draft.
+An endpoint's page shows its Helm configuration and its rules; a row's copy button copies the repository's client address on this
+endpoint. A name no longer configured but holding rules is marked **Not configured**.
 
-1. On the endpoint, select **New rule**, or select a rule's name or **Edit**.
-2. Choose the **Repository** and enter a **Name**. The form shows the dimensions of that repository's format. The system repositories of the project Upstream are not offered: they answer no client through any endpoint.
-3. Fill in the patterns, and for npm the range, pre-releases and tags.
-4. Watch the **Preview** on the right (see below).
-5. Select **Create rule**, or **Review and save** for an existing rule, which shows the difference to the stored rule before saving. If someone else changed the rule meanwhile, Quader shows both versions and lets you reload or overwrite.
+1. Select **New rule**, or a rule's **Edit**.
+2. Choose the **Repository**, enter a **Name**, and fill in the patterns the repository's format offers.
+3. Watch the **Preview**: it judges a package and its stored versions, or the paths you enter, against the form and the endpoint's other
+   rules, and names the deciding rule.
+4. Select **Create rule**, or **Review and save**, which shows the difference to the stored rule first.
 
-To remove a rule, use **Delete** in the table, or **Delete rule** under **Advanced** at the end of the editor; content that only this rule exposes stops being retrievable on the endpoint. To pause a rule, turn its **Enabled** switch off.
-
-### Check what an endpoint exposes
-
-The **Preview** evaluates the rule as it is in the form, saved or not, together with the endpoint's other stored rules, half a second after your last change. It reads only rules: no content is transferred and no upstream is contacted. It needs `read` on the repository.
-
-- For npm, enter a **Package to test** and, optionally, **Versions to test (one per line, empty for the stored ones)**. With versions entered, only those are judged. With none, Quader judges the versions the repository stores of the package, newest first (at most the newest 1,000), and only for a package you may read (a package you may not read looks like one the repository does not hold, and so do its versions and tags): a hosted repository lists its live versions (a trashed or unpublished version is not one), a remote repository the versions of its cached package document. A virtual repository stores nothing of its own, so the preview says it cannot list and asks you to name versions or to check a member repository. If versions or tags are cut, the preview says so; the version each tag points to is always judged. The preview also lists the package's **dist-tags** (a hosted repository only) and whether each is visible: a tag is visible when a rule admits its name and the version it points to is exposed.
-- For a generic repository, enter **Paths to test (one per line)**.
-
-The result says whether the repository or package is exposed and, per path or version, the verdict, the deciding rule and the reason, such as "no rule admits it", "the version is outside the range" or "pre-releases are not exposed". Up to 1,000 paths or versions can be checked at once. The same check is available as `POST /api/v1/endpoints/{endpoint}/check-exposure`; an absent or empty `versions` list means the stored versions, and the answer carries `distTags`.
+Patterns: `*` any characters but `/`, `**` any including `/`, `?` one character. Versions are compared in their canonical form; a range
+takes the format's syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet).
 
 ## npm through a customer endpoint
 
-An npm client configured with the endpoint's client address (the base URL plus `/api/npm/<project>/<repository>/`) sees only what the rules expose:
-
-- Package documents list only exposed versions. `time`, `maintainers` and the dist-tags follow; a tag that points at a hidden version disappears, and `latest` moves to the highest exposed release (or the highest exposed pre-release when there is none). The README of a hidden former `latest` is not shown.
-- Every URL in a document, tarball links included, uses the endpoint's base URL host, never the default endpoint's.
-- A hidden version, a hidden tarball, a dropped tag and a package without an exposed version answer `404` like a missing one.
-- Publish, unpublish and dist-tag changes answer `403 endpoint_read_only`.
-- With cache fill off (the default), remote repositories serve only what their cache already holds, and an item that is not cached answers `403 populate_not_permitted`; a virtual repository skips such members. Fill the cache through the default endpoint, for example by installing the packages there. Each prevented upstream contact is counted in `quader_endpoint_cache_fill_refused_total`.
-- Answers carry no `Quader-Resolved-From` and no `Cache-Status` header, so a customer does not learn member names or cache state.
-- `npm audit` answers `501` on such an endpoint, because forwarding the audit would reveal which packages the remote has fetched.
-
-The package-level times `time.created`, `time.modified` and the `Last-Modified` header keep their real values, so a customer can tell that a package changed even when the change is hidden.
+- A package document lists only exposed versions; a tag on a hidden version disappears, and `latest` moves to the highest exposed release.
+- Every URL uses the endpoint's host. A hidden version or tarball answers `404`.
+- Publishing answers `403 endpoint_read_only`; `npm audit` answers `501`.
+- Without cache fill a remote serves only what its cache holds, otherwise `403 populate_not_permitted`: fill it through the default endpoint.
+- No `Quader-Resolved-From` or `Cache-Status` header reveals members or cache state; package times stay real.
 
 ## NuGet through a customer endpoint
 
-A NuGet client configured with the endpoint's feed (the base URL plus `/api/nuget/<project>/<repository>/v3/index.json`) sees only what the rules expose:
+- Version lists, registrations and search list only exposed versions; counts and pages follow the filtered list.
+- A hidden version answers `404`, which the client reports as `NU1102`. Dependencies are not filtered: check a dependency's ID in the
+  **Preview** first.
+- The service index lists no publish resource; a push sent directly answers `403 endpoint_read_only`.
+- Pre-releases stay hidden unless a rule exposes them, whatever the client asks.
 
-- The version list (`flatcontainer/<id>/index.json`), the registration index, its pages and its leaves, in all three hives, list only exposed versions. The paging of the registration follows the exposed versions, so the page bounds and counts are those of the filtered list.
-- Search lists only exposed packages and versions. `version` is the latest exposed version that the request's filters leave, `totalHits` counts exposed packages only.
-- A hidden version, its `.nupkg` and `.nuspec`, and a package without an exposed version answer `404` like a missing one. The NuGet client reports `NU1102` for a version it asked for and that is hidden, and "unable to find package" for a package that is hidden. Dependencies in a package are not filtered: a package that depends on an ID the endpoint hides fails the restore, use **Check exposure** on the dependency's ID beforehand.
-- The service index lists no publish and no symbol publish resource. `dotnet nuget push` against the endpoint's `index.json` therefore stops in the client; a push, an unlist or a relist sent to the package URL directly (for example with `curl`) answers `403 endpoint_read_only`. Push through the default endpoint.
-- Every URL in a document uses the endpoint's base URL host. A change to a rule changes the validators of the documents, so a client revalidating a cached document gets the new one.
-- Pre-releases stay hidden unless the rule exposes them, whatever the client's `prerelease` setting says.
-
-## How fast a change takes effect
-
-Rules live in PostgreSQL. A created, changed or deleted rule reaches every replica through the database within about the change-log poll interval plus one second (2 seconds with the default `cluster.epoch_poll_interval` of 1 s), also while Valkey is unavailable. A replica that cannot confirm its rules are current answers `503 authz_stale` instead of deciding on old ones. Every change is audited as `endpoint.exposure.created`, `endpoint.exposure.updated` or `endpoint.exposure.deleted`; deleting a repository deletes its rules and records one `endpoint.exposure.deleted` per rule.
-
-## Things to keep in mind
-
-- **Rules belong to an endpoint name.** If you remove an endpoint and later configure another one under the same name, the old rules apply to it at once. Review or delete the rules of an endpoint marked **Not configured**; Quader also logs a warning at start for them.
-- **Virtual repositories.** A rule on a virtual repository applies to whatever its members hold. A member added later can expose new packages that match the rule's patterns, if the endpoint's callers may read that member. Prefer exact package names and grant customer service accounts read on specific repositories.
-- **Traffic on the wrong port.** Requests that reach port 8080 have the default endpoint's rules, which by default expose everything the caller may read. Route each external host only to its endpoint's Service, keep the chart's default host list, and restrict port 8080 with `networkPolicy.ingress.http.from`.
-
-For the token types and service accounts, see [Managing tokens](../administer/tokens.md); for read permissions, see [Permissions](../administer/permissions.md).
+> [!WARNING]
+> A request that reaches port 8080 has the default endpoint's rules, which expose everything the caller may read. Route each external host
+> only to its endpoint's Service and restrict port 8080 with `networkPolicy.ingress.http.from`.

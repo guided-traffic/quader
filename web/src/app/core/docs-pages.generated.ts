@@ -301,96 +301,70 @@ export interface DocPages {
     | 'what-a-bastions-pages-do-not-show';
   'operate/overview':
     | 'any-replica-any-request'
-    | 'at-a-glance'
-    | 'listeners'
     | 'one-binary-several-roles'
-    | 'start-readiness-and-shutdown'
+    | 'start-and-stop'
     | 'the-dependencies'
     | 'the-migration-job'
     | 'what-the-chart-deploys';
   'operate/installation':
-    | 'a-minimal-values-file'
     | 'bootstrap-and-recovery-commands'
-    | 'create-the-namespace-and-the-secrets'
+    | 'create-the-secrets'
     | 'first-sign-in'
-    | 'get-the-chart-and-the-image'
+    | 'get-the-chart'
     | 'install'
     | 'prerequisites'
     | 'remove-an-installation'
-    | 'verify-the-installation';
+    | 'verify-the-installation'
+    | 'write-the-values';
   'operate/configuration':
     | 'behind-a-transaction-mode-pooler'
     | 'environment-variables'
-    | 'important-keys-by-area'
     | 'imprint-and-privacy-notice'
     | 'settings-in-the-ui-versus-the-configuration-file'
     | 'validation-at-start-up'
     | 'what-needs-a-restart-and-what-applies-live'
     | 'where-configuration-comes-from';
   'operate/tls-and-certificates':
-    | 'cert-manager-example'
     | 'certificates-in-the-helm-chart'
     | 'client-certificates-mutual-tls'
-    | 'client-listener'
     | 'common-failures'
-    | 'further-endpoints'
-    | 'how-it-works'
     | 'how-the-ingress-controller-verifies-quader'
-    | 'object-store'
-    | 'ops-listener'
-    | 'postgresql'
-    | 'rotate-a-ca'
     | 'rotate-a-listener-certificate'
-    | 'rotating-certificates-without-a-restart'
     | 'the-links-of-the-image-scanning'
-    | 'tls-on-quaders-own-listeners'
-    | 'tls-to-postgresql-valkey-and-the-object-store'
-    | 'valkey-and-sentinel'
-    | 'watch-expiry-and-reloads'
     | 'where-quader-uses-tls'
     | 'without-cert-manager';
   'operate/endpoints':
     | 'accepted-credentials'
     | 'bind-a-token-to-an-endpoint'
-    | 'check-what-an-endpoint-exposes'
     | 'client-certificates-for-clamav-installations'
     | 'configure-endpoints-with-the-helm-chart'
-    | 'create-or-change-a-rule'
     | 'exposure-rules'
-    | 'host-check-and-421'
-    | 'how-fast-a-change-takes-effect'
     | 'npm-through-a-customer-endpoint'
     | 'nuget-through-a-customer-endpoint'
-    | 'rule-fields'
-    | 'the-default-endpoint'
     | 'the-endpoints-screen'
-    | 'things-to-keep-in-mind'
-    | 'what-an-endpoint-is'
-    | 'what-the-chart-creates';
+    | 'what-an-endpoint-is';
   'operate/storage':
     | 'availability'
     | 'connections'
     | 'download-links'
     | 'encryption'
-    | 'in-the-api'
     | 'integrity'
     | 'problems'
     | 'the-summary';
   'operate/upgrades':
     | 'after-the-upgrade'
-    | 'background-data-migrations'
     | 'bastions'
     | 'before-the-first-stable-release'
     | 'before-you-upgrade'
     | 'how-the-migrations-work'
-    | 'rolling-back'
-    | 'the-semver-2-classification-of-nuget-versions'
-    | 'the-sort-keys-of-the-versions'
-    | 'the-web-ui-during-the-rollout'
     | 'upgrade-with-helm'
-    | 'versions-and-release-notes'
-    | 'what-is-not-verified-yet'
-    | 'without-the-migration-hook';
+    | 'versions'
+    | 'what-is-not-verified-yet';
+  'operate/security-overview':
+    | 'the-security-architecture'
+    | 'tls'
+    | 'what-each-part-holds'
+    | 'what-is-exposed';
   'operate/monitor':
     | 'alerts'
     | 'downloads-from-upstreams'

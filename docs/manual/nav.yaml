@@ -83,10 +83,11 @@ sections:
       - { id: overview, kind: concept }
       - { id: installation, kind: task }
       - { id: configuration, kind: task }
-      - { id: tls-and-certificates, kind: task }
+      - { id: tls-and-certificates, kind: concept }
       - { id: endpoints, kind: task }
       - { id: storage, kind: task }
-      - { id: upgrades, kind: task }
+      - { id: upgrades, kind: concept }
+      - { id: security-overview, kind: concept }
       - { id: monitor, kind: task }
       - { id: audit-log, kind: task }
       - { id: maintenance, kind: task }

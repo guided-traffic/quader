@@ -79,7 +79,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/admin/settings/vulnerabilities', 'security/vulnerability-sources'],
   ['/admin/settings/signatures', 'security/signatures'],
   // >>> download-links
-  ['/admin/settings/storage', 'administer/download-links'],
+  ['/admin/settings/storage', 'operate/storage'],
   // <<< download-links
   ['/security/signatures', 'security/signatures'],
   ['/admin/tokens', 'administer/tokens'],

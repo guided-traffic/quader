@@ -97,6 +97,11 @@ export const docsShots: readonly DocsShot[] = [
     state: 'sections',
     region: 'main quader-format-settings >> nth=0',
   },
+  // Install and operate, first half (docs/manual/operate/): the authentication settings beside what the Helm configuration fixes, the
+  // default endpoint's page, the storage page's summary tiles (its figures and the last scrub's time come from the run).
+  { id: 'auth-settings', screen: 'admin-settings-auth', kind: 'admin', state: '', region: 'main quader-auth-settings' },
+  { id: 'endpoint-detail', screen: 'admin-endpoint', kind: 'admin', state: '', region: 'main quader-endpoint-detail' },
+  { id: 'storage-summary', screen: 'admin-settings-storage', kind: 'admin', state: '', region: 'main quader-storage-summary', maskNumbers: true },
   // Operate (docs/manual/operate/): the seeded scanner pods of System status (the replicas of the profile name its machine), the audit
   // log's rows, the section Maintenance mode opened, the Backups tab.
   {
