@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { PackageVersion } from '../../api/packages-api';
 import { repositoryCommands } from '../../core/project-links';
 import { ROLE_UPLOAD_ACT } from '../acts';
-import { docHref } from '../../core/help-topics';
+import { DOCS_SERVED, docHref } from '../../core/help-topics';
 
 /*
  * A role an Ansible Galaxy remote read (formats/ansible.md R-ANS-056): the package `role/<id>`, shown by its display name `<owner>.<name>`,
@@ -94,7 +94,7 @@ function readmeSentence(f: RoleFacts): string {
 
 /**
  * The README tab of a role when the page holds no README, and the line every role's README ends with: a role is published inside a
- * collection (the owner's choice of W-30, Q-ANS-110), with the way to the manual, and, for a reader who may publish into a repository of
+ * collection (the owner's choice of W-30, Q-ANS-110), with the way to the manual where the origin serves it (not at a Bastion), and, for a reader who may publish into a repository of
  * the project, **Upload collection**, the dialog of R-ANS-061 with those repositories to choose from (Q-UI-1323).
  */
 @Component({
@@ -108,9 +108,13 @@ function readmeSentence(f: RoleFacts): string {
       <span i18n="@@pkg.role.publish"
         >Roles come to Quader from a Galaxy. To publish a role of your own, put it into the roles directory of a collection and publish
         the collection.</span
-      >&ngsp;<a [href]="docHref('formats/ansible-collections', 'publish-a-role-put-it-into-a-collection')" target="_blank" rel="noopener" i18n="@@pkg.role.publish-how"
-        >How to publish a role</a
       >
+      <!-- The way to the manual where an origin serves it: a Bastion serves no documentation (DOCS_SERVED). -->
+      @if (docsServed) {
+        &ngsp;<a [href]="docHref('formats/ansible-collections', 'publish-a-role-put-it-into-a-collection')" target="_blank" rel="noopener" i18n="@@pkg.role.publish-how"
+          >How to publish a role</a
+        >
+      }
     </p>
     <!-- Upload collection, the page's act (R-ANS-061, views/acts.ts). -->
     @if (uploadAct; as slot) {
@@ -131,6 +135,8 @@ function readmeSentence(f: RoleFacts): string {
 export class AnsibleRoleReadmeNote {
   /** The documentation's address of a page and a heading, typed (R-UI-050); a link opens it in a tab of its own. */
   protected readonly docHref = docHref;
+  /** Whether the origin serves the documentation: no link into it at a Bastion. */
+  protected readonly docsServed = inject(DOCS_SERVED);
   readonly facts = input.required<RoleFacts>();
   readonly hasReadme = input.required<boolean>();
   /** The project of the page: where a collection with the role would be published. */

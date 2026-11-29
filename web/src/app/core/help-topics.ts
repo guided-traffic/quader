@@ -1,3 +1,4 @@
+import { InjectionToken } from '@angular/core';
 import type { DocPages } from './docs-pages.generated';
 
 /** A page of the documentation site, `<section>/<page>` below /docs/ (R-UI-050). */
@@ -5,6 +6,13 @@ export type DocPage = keyof DocPages;
 
 /** The base of the documentation site (R-API-054). */
 export const DOCS_BASE = '/docs/';
+
+/**
+ * Whether the application's origin serves the documentation site: true at the main installation, which never binds it. The Bastion's
+ * web interface serves no `/docs/` and binds it to false, and a view it shares leaves out a link into the documentation, which would
+ * answer 404 there (R-UI-050).
+ */
+export const DOCS_SERVED = new InjectionToken<boolean>('DOCS_SERVED', { providedIn: 'root', factory: () => true });
 
 /**
  * The address of a page of the documentation site, and of a heading on it: the page and the anchor are types generated from

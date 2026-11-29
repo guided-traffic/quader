@@ -6,6 +6,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, TitleStrategy, provideRouter } from '@angular/router';
 import { ClientSetupReads, PackageReads } from '../app/api/package-reads';
 import { ApiError } from '../app/api/problem';
+import { DOCS_SERVED } from '../app/core/help-topics';
 import { QuaderTitleStrategy, TITLE_SUFFIX } from '../app/core/title-strategy';
 import { BASTION_MARK } from '../app/shared/brand/mark-geometry';
 import { SignatureReads } from '../app/api/signature-reads';
@@ -305,6 +306,9 @@ describe('The Bastion shell (R-UI-227)', () => {
     // The application's own binding of the suffix, as app.config.ts provides it.
     const suffix = bastionConfig.providers.filter((p) => typeof p === 'object' && p !== null && 'provide' in p && p.provide === TITLE_SUFFIX);
     expect(suffix.length).toBe(1);
+    // A Bastion serves no documentation site: its views link none (R-UI-050).
+    const docs = bastionConfig.providers.find((p) => typeof p === 'object' && p !== null && 'provide' in p && p.provide === DOCS_SERVED);
+    expect(docs).toEqual({ provide: DOCS_SERVED, useValue: false });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'x', title: 'Projects', children: [] }]),

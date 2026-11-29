@@ -1,4 +1,6 @@
+import { Provider } from '@angular/core';
 import { PackagesApi } from '../../api/packages-api';
+import { DOCS_SERVED } from '../../core/help-topics';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
@@ -7,10 +9,16 @@ import { FakePackagesApi, roleFixture } from '../../api/testing/fakes-packages';
 import { expectAccessible, inProject, renderScreen, settle, text } from '../../testing/screen';
 import { PackageVersionPage } from './package-version';
 
-async function openRole(readme: Parameters<typeof roleFixture>[1] = 'available', over: Parameters<typeof roleFixture>[2] = {}, tab?: string) {
+async function openRole(
+  readme: Parameters<typeof roleFixture>[1] = 'available',
+  over: Parameters<typeof roleFixture>[2] = {},
+  tab?: string,
+  providers: readonly Provider[] = [],
+) {
   const r = await renderScreen(
     PackageVersionPage,
     inProject({
+      providers,
       inputs: { format: 'ansible', name: 'role/16', version: '2.0.0', ...(tab ? { tab } : {}) },
       setup: (get) => roleFixture(get(PackagesApi) as FakePackagesApi, readme, over),
     }),
@@ -49,6 +57,13 @@ describe('The page of a role a remote read (R-ANS-056)', () => {
     // The project holds no Ansible Galaxy repository the reader may publish into: no upload is offered (R-ANS-061).
     expect(r.root.querySelector('[data-testid="role-upload"]')).toBeNull();
     await expectAccessible(r.root);
+  });
+
+  it('R-UI-050 R-ANS-056 at an origin that serves no documentation, a Bastion\'s, the line of a role keeps its sentence and links no page', async () => {
+    const r = await openRole('available', {}, undefined, [{ provide: DOCS_SERVED, useValue: false }]);
+    const note = r.root.querySelector('[data-testid="role-publish-note"]')!;
+    expect(text(note)).toContain('put it into the roles directory of a collection');
+    expect(note.querySelector('a')).toBeNull();
   });
 
   it('R-ANS-061 R-ANS-056 the line of a role offers Upload collection with the project\'s repositories the reader may publish into', async () => {

@@ -4892,7 +4892,8 @@ werden und damit auch das Menü bekommen". The site of R-API-054, opened in a br
   with the `open_in_new` sign: the longest route prefix of `HELP_TOPICS` in [core/help-topics.ts](../../web/src/app/core/help-topics.ts),
   or `/docs/` where none matches (Q-UI-90). The search's place **Documentation** (R-UI-097) opens `/docs/` in a new tab. A screen links
   a heading through `docHref(page, anchor)`, typed by `docs-pages.generated.ts`, which `go generate` writes from the sources: a link to a
-  page or heading that does not exist fails the build.
+  page or heading that does not exist fails the build. A Bastion serves no documentation: a view it shares links none there
+  (`DOCS_SERVED`, an Ansible role's "How to publish a role").
 - **Page** ([Q-UI-1671](#q-ui-1671--the-page-three-columns-in-quaders-frame)). A header in the frame's fill (the mark and "Quader Docs",
   the search field, the version, the theme toggle, **Open Quader**); the navigation of every section (its icon, its pages, the current section open, the
   current page `aria-current`), 16 rem, sticky, a scroll of its own as a navigation column (R-UI-215, Q-UI-1112), a drawer below

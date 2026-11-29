@@ -191,7 +191,7 @@ mode or category, or an operation with a tag the document does not list stops th
 A page or heading a screen links to that is renamed fails `tsc` through the generated types; `make generate-check` fails on a stale
 `docs-pages.generated.ts` or a stale page of the reference.
 
-## What is not done yet
+## At a Bastion
 
-- A Bastion serves no documentation; the one link of a view the Bastion shares (an Ansible role's "How to publish a role") opens
-  `/docs/…` there, which the Bastion answers 404.
+A Bastion serves no documentation. Its application binds `DOCS_SERVED` ([help-topics.ts](../../web/src/app/core/help-topics.ts)) to
+false, and a view it shares links no page there: an Ansible role's line keeps its sentence without "How to publish a role".
