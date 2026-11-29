@@ -84,14 +84,14 @@
         - columnheader "From the upstream":
           - button "From the upstream"
     - rowgroup:
-      - row "web-frontend/npm-internal 2,431 922.7 MB 0 B":
+      - row "web-frontend/npm-internal 2,447 928.5 MB 0 B":
         - rowheader "web-frontend/npm-internal"
-        - cell "2,431"
-        - cell "922.7 MB"
+        - cell "2,447"
+        - cell "928.5 MB"
         - cell "0 B"
-      - row "web-frontend/assets 1,003 2.7 GB 0 B":
+      - row "web-frontend/assets 1,009 2.7 GB 0 B":
         - rowheader "web-frontend/assets"
-        - cell "1,003"
+        - cell "1,009"
         - cell "2.7 GB"
         - cell "0 B"
 - region "By credential":
@@ -105,15 +105,15 @@
         - columnheader "From the cache"
         - columnheader "From the upstream"
     - rowgroup:
-      - row "laptop qdr_pat_IKZc… 2,431 922.7 MB 0 B":
-        - rowheader "laptop qdr_pat_IKZc…":
+      - row "laptop qdr_pat_8AA4… 2,447 928.5 MB 0 B":
+        - rowheader "laptop qdr_pat_8AA4…":
           - text: laptop
-          - code: qdr_pat_IKZc…
-        - cell "2,431"
-        - cell "922.7 MB"
+          - code: qdr_pat_8AA4…
+        - cell "2,447"
+        - cell "928.5 MB"
         - cell "0 B"
-      - row "Browser session 1,003 2.7 GB 0 B":
+      - row "Browser session 1,009 2.7 GB 0 B":
         - rowheader "Browser session"
-        - cell "1,003"
+        - cell "1,009"
         - cell "2.7 GB"
         - cell "0 B"
