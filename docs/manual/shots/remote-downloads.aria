@@ -1,0 +1,198 @@
+- paragraph: What this repository downloads ahead of its clients, and the fetches of clients that failed, with the cause in the upstream's own words.
+- region "Bulk downloads":
+  - heading "Bulk downloads" [level=2]
+  - table "Bulk downloads of this repository, newest first":
+    - caption: Bulk downloads of this repository, newest first
+    - rowgroup:
+      - row "Bulk download State Versions Failure Actions":
+        - columnheader "Bulk download"
+        - columnheader "State"
+        - columnheader "Versions"
+        - columnheader "Failure"
+        - columnheader "Actions"
+    - rowgroup:
+      - 'row "The downloads of the bulk: The sub-section @acme · Started by Priya Raman · <time> State Finding versions Cancel @acme"':
+        - 'rowheader "The downloads of the bulk: The sub-section @acme · Started by Priya Raman · <time>"':
+          - 'link "The downloads of the bulk: The sub-section @acme"':
+            - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+            - text: The sub-section @acme
+          - text: · Started by Priya Raman ·
+          - time: <time>
+        - cell "State Finding versions"
+        - cell "Cancel @acme":
+          - button "Cancel @acme"
+      - 'row "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time> State Failed Failure npm public registry''s version list could not be read Unexpected answer of the upstream: The upstream points to replicate.registry.example.com , which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts. Start again @customer-portal/release-candidates-for-the-frontend-design-system-components"':
+        - 'rowheader "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time>"':
+          - 'link "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components"':
+            - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+            - text: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components
+          - text: · Below 3.0.0 ·
+          - time: <time>
+        - cell "State Failed"
+        - 'cell "Failure npm public registry''s version list could not be read Unexpected answer of the upstream: The upstream points to replicate.registry.example.com , which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts."':
+          - text: "Failure npm public registry's version list could not be read Unexpected answer of the upstream: The upstream points to"
+          - code: replicate.registry.example.com
+          - text: ", which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts."
+        - cell "Start again @customer-portal/release-candidates-for-the-frontend-design-system-components":
+          - button "Start again @customer-portal/release-candidates-for-the-frontend-design-system-components"
+      - 'row "The downloads of the bulk: Every version of @acme/design-tokens · From 5.0.0 up to 5.4.7 · Started by you · <time> State Queued Versions 38 of 38 queued Running 2 · Waiting 10 · Done 26 Cancel @acme/design-tokens"':
+        - 'rowheader "The downloads of the bulk: Every version of @acme/design-tokens · From 5.0.0 up to 5.4.7 · Started by you · <time>"':
+          - 'link "The downloads of the bulk: Every version of @acme/design-tokens"':
+            - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+            - text: Every version of @acme/design-tokens
+          - text: · From 5.0.0 up to 5.4.7 · Started by you ·
+          - time: <time>
+        - cell "State Queued"
+        - cell "Versions 38 of 38 queued Running 2 · Waiting 10 · Done 26"
+        - cell "Cancel @acme/design-tokens":
+          - button "Cancel @acme/design-tokens"
+- heading "Downloads" [level=2]
+- group "State":
+  - button "All" [pressed]
+  - button "Waiting 12"
+  - button "Running 2"
+  - button "Failed 2"
+  - button "Done 230"
+- text: Failure
+- combobox "Failure":
+  - option "Any class" [selected]
+  - option "Not found upstream"
+  - option "Refused by the upstream's authentication"
+  - option "Rate limited by the upstream"
+  - option "Upstream error"
+  - option "Unexpected answer of the upstream"
+  - option "Network"
+  - option "TLS"
+  - option "Address not allowed by this installation"
+  - option "Integrity check failed"
+  - option "Content refused"
+  - option "Refused by a gate"
+  - option "Upstream assumed offline"
+  - option "Bound reached"
+  - option "Storage"
+  - option "Internal error"
+- button "Retry all failed"
+- button "Pause automatic refresh"
+- table "Downloads of this repository, running and waiting first":
+  - caption: Downloads of this repository, running and waiting first
+  - rowgroup:
+    - row "Package Origin State Progress Failure Actions":
+      - columnheader "Package"
+      - columnheader "Origin"
+      - columnheader "State"
+      - columnheader "Progress"
+      - columnheader "Failure"
+      - columnheader "Actions"
+  - rowgroup:
+    - 'row "Details of @acme/design-tokens 5.4.2 @acme/design-tokens 5.4.2 Origin Bulk State Running Progress Files: 0 of 1 Attempt 1 of 5 Cancel @acme/design-tokens 5.4.2"':
+      - rowheader "Details of @acme/design-tokens 5.4.2 @acme/design-tokens 5.4.2":
+        - button "Details of @acme/design-tokens 5.4.2"
+        - text: "@acme/design-tokens 5.4.2"
+      - cell "Origin Bulk":
+        - text: Origin
+        - link "Bulk":
+          - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+      - cell "State Running"
+      - 'cell "Progress Files: 0 of 1 Attempt 1 of 5"'
+      - cell "Cancel @acme/design-tokens 5.4.2":
+        - button "Cancel @acme/design-tokens 5.4.2"
+    - row:
+      - cell
+    - 'row "Details of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 Origin Bulk State Running Progress Files: 2 of 3 · 46.0 MiB Attempt 2 of 5 Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"':
+      - rowheader "Details of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842":
+        - button "Details of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"
+        - text: "@customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"
+      - cell "Origin Bulk":
+        - text: Origin
+        - link "Bulk":
+          - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+      - cell "State Running"
+      - 'cell "Progress Files: 2 of 3 · 46.0 MiB Attempt 2 of 5"'
+      - cell "Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842":
+        - button "Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"
+    - row:
+      - cell
+    - row "Details of lodash 4.17.21 lodash 4.17.21 Origin Request State Waiting Progress Attempt 2 of 5 · next <time> Failure Rate limited by the upstream · HTTP 429 · registry.npmjs.org Cancel lodash 4.17.21":
+      - rowheader "Details of lodash 4.17.21 lodash 4.17.21":
+        - button "Details of lodash 4.17.21"
+        - text: lodash 4.17.21
+      - cell "Origin Request"
+      - cell "State Waiting"
+      - cell "Progress Attempt 2 of 5 · next <time>":
+        - text: Progress Attempt 2 of 5 · next
+        - time: <time>
+      - cell "Failure Rate limited by the upstream · HTTP 429 · registry.npmjs.org"
+      - cell "Cancel lodash 4.17.21":
+        - button "Cancel lodash 4.17.21"
+    - row:
+      - cell
+    - row "Details of react 19.0.0 react 19.0.0 Origin A person State Waiting Cancel react 19.0.0":
+      - rowheader "Details of react 19.0.0 react 19.0.0":
+        - button "Details of react 19.0.0"
+        - text: react 19.0.0
+      - cell "Origin A person"
+      - cell "State Waiting"
+      - cell "Cancel react 19.0.0":
+        - button "Cancel react 19.0.0"
+    - row:
+      - cell
+    - row "Details of left-pad 1.3.0 left-pad 1.3.0 Origin Client 14 times State Failed Progress Attempt 1 of 1 Failure Upstream error · HTTP 503 · registry-cache-eu-west-1b.internal.example.com Retry left-pad 1.3.0":
+      - rowheader "Details of left-pad 1.3.0 left-pad 1.3.0":
+        - button "Details of left-pad 1.3.0"
+        - text: left-pad 1.3.0
+      - cell "Origin Client 14 times"
+      - cell "State Failed"
+      - cell "Progress Attempt 1 of 1"
+      - cell "Failure Upstream error · HTTP 503 · registry-cache-eu-west-1b.internal.example.com"
+      - cell "Retry left-pad 1.3.0":
+        - button "Retry left-pad 1.3.0"
+    - row:
+      - cell
+    - row "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0 @internal/build-tooling-and-release-automation-scripts 2.0.0 Origin Probe State Failed Progress Attempt 5 of 5 Failure TLS · tls_untrusted · registry.example.com:8443 Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
+      - rowheader "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0 @internal/build-tooling-and-release-automation-scripts 2.0.0":
+        - button "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0"
+        - text: "@internal/build-tooling-and-release-automation-scripts 2.0.0"
+      - cell "Origin Probe"
+      - cell "State Failed"
+      - cell "Progress Attempt 5 of 5"
+      - cell "Failure TLS · tls_untrusted · registry.example.com:8443":
+        - text: Failure TLS ·
+        - code: tls_untrusted
+        - text: · registry.example.com:8443
+      - cell "Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
+        - button "Retry @internal/build-tooling-and-release-automation-scripts 2.0.0"
+    - row:
+      - cell
+    - 'row "Details of typescript 5.9.3 typescript 5.9.3 Origin Bulk State Done Progress Files: 1 of 1 · 22.0 MiB Attempt 1 of 5"':
+      - rowheader "Details of typescript 5.9.3 typescript 5.9.3":
+        - button "Details of typescript 5.9.3"
+        - text: typescript 5.9.3
+      - cell "Origin Bulk":
+        - text: Origin
+        - link "Bulk":
+          - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=0193a1b2-0000-7000-8000-<digest>
+      - cell "State Done"
+      - 'cell "Progress Files: 1 of 1 · 22.0 MiB Attempt 1 of 5"'
+    - row:
+      - cell
+    - 'row "Details of webpack 5.98.0 webpack 5.98.0 Origin A person State Done Progress Files: 1000 of 1000 · 1.0 GiB Attempt 1 of 5 Stopped at a bound"':
+      - rowheader "Details of webpack 5.98.0 webpack 5.98.0":
+        - button "Details of webpack 5.98.0"
+        - text: webpack 5.98.0
+      - cell "Origin A person"
+      - cell "State Done"
+      - 'cell "Progress Files: 1000 of 1000 · 1.0 GiB Attempt 1 of 5 Stopped at a bound"'
+    - row:
+      - cell
+    - row "Details of moment 2.30.1 moment 2.30.1 Origin Allow State Cancelled Retry moment 2.30.1":
+      - rowheader "Details of moment 2.30.1 moment 2.30.1":
+        - button "Details of moment 2.30.1"
+        - text: moment 2.30.1
+      - cell "Origin Allow"
+      - cell "State Cancelled"
+      - cell "Retry moment 2.30.1":
+        - button "Retry moment 2.30.1"
+    - row:
+      - cell
+- paragraph:
+  - button "Load more"

@@ -81,6 +81,14 @@ export const docsShots: readonly DocsShot[] = [
     region: 'main section.card[aria-labelledby="ci-m-condition"]',
     height: 530,
   },
+  // Administer: repositories and content (docs/manual/administer/): the screen each page works on.
+  { id: 'virtual-members', screen: 'repository-settings-npm-virtual', kind: 'power', state: '', region: 'main quader-virtual-members' },
+  { id: 'remote-upstream-test', screen: 'upstream-oci', kind: 'power', state: 'test-accepted', region: 'main quader-upstream-settings' },
+  { id: 'remote-downloads', screen: 'repository-npm-remote-downloads', kind: 'power', state: 'queue', region: 'main quader-remote-downloads' },
+  { id: 'upstream-registries', screen: 'admin-upstream', kind: 'admin', state: '', region: 'main quader-upstream-registries' },
+  { id: 'download-limits-rules', screen: 'admin-limits', kind: 'admin', state: '', region: 'main quader-limits-frame' },
+  { id: 'download-links', screen: 'admin-settings-storage-links', kind: 'admin', state: '', region: 'main quader-storage-download-links' },
+  { id: 'admin-dashboard', screen: 'admin-dashboard', kind: 'admin', state: '', region: 'main quader-dashboard' },
   // npm (docs/manual/formats/npm.md): the section npm settings of a virtual repository with every section open.
   {
     id: 'settings-npm',

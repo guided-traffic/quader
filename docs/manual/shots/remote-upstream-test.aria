@@ -1,0 +1,69 @@
+- region "Upstream":
+  - heading "Upstream" [level=2]
+  - paragraph: The registry this repository fetches from.
+  - group "Well-known registries":
+    - text: Well-known registries
+    - button "Docker Hub"
+    - button "Quay"
+    - button "GitHub (ghcr.io)"
+    - button "GitLab" [pressed]
+  - group "Registries of this installation":
+    - text: Registries of this installation
+    - button "Harbor"
+    - button "Registry of the build farm in Frankfurt"
+  - text: Upstream URL
+  - textbox "Upstream URL": https://registry.gitlab.com/
+  - paragraph: Choose a well-known registry or one of this installation, or enter the address of another.
+  - text: Authentication
+  - combobox "Authentication":
+    - option "None"
+    - option "Username and password" [selected]
+    - option "Bearer token"
+  - text: Username
+  - textbox "Username": ci-robot
+  - text: Password or token
+  - textbox "Password or token": a-password-of-the-renders
+  - paragraph: Sealed when you save, then never shown again. With bearer authentication this is the token.
+  - paragraph:
+    - text: The credential is sent to
+    - code: registry.gitlab.com
+    - text: and
+    - code: gitlab.com
+    - text: .
+  - button "Test connection"
+  - status:
+    - paragraph:
+      - strong: The upstream answered and accepted the credentials.
+    - term: Address asked
+    - definition:
+      - code: https://registry.gitlab.com/v2/
+    - term: HTTP status
+    - definition:
+      - code: 401 Unauthorized
+      - text: ", the registry asks for a login at its token service, as it does before every login"
+    - term: Credential sent
+    - definition: Username and password
+    - term: Token service
+    - definition:
+      - code: gitlab.com
+      - text: ", allowed by the further host gitlab.com, receives the credential"
+    - term: Login address
+    - definition:
+      - code: https://gitlab.com/jwt/auth
+    - term: Service
+    - definition:
+      - code: container_registry
+    - term: Login
+    - definition:
+      - code: 200 OK
+      - text: ", the account was accepted"
+    - term: Duration
+    - definition: 212 ms
+    - term: Certificate
+    - definition:
+      - code: CN=registry.example.com
+      - text: ", valid until <time>"
+    - term: Time
+    - definition: <time>
+    - button "Copy report"
+  - button "Upstream details"

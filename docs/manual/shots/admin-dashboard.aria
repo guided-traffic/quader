@@ -1,0 +1,130 @@
+- heading "Dashboard" [level=1]
+- button "Pause automatic refresh"
+- button "Refresh now"
+- region "Instance":
+  - heading "Instance" [level=2]
+  - text: Degraded Version
+  - strong: dev
+  - text: Base URL
+  - strong: https://localhost:4600
+  - text: Replicas
+  - strong: 1 of 1 ready
+  - link "System status":
+    - /url: /ui/admin/system
+- heading "Components" [level=2]
+- region "all":
+  - heading "all" [level=3]
+  - text: 1 of 1 ready
+  - term: Requests
+  - definition: 18.6 per second
+  - term: Latency p95
+  - definition: 273 ms
+  - term: Server errors
+  - definition: 0 per second
+  - term: In flight
+  - definition: "3"
+  - term: CPU
+  - definition: 0.07 of 6 cores
+  - term: Memory
+  - definition: 160.9 MiB
+- heading "Dependencies" [level=2]
+- region "PostgreSQL":
+  - heading "PostgreSQL" [level=3]
+  - text: Connected 12.8 ms
+  - term: Server version
+  - definition: 18.6 (Debian 18.6-1.pgdg13+2)
+  - term: Schema version
+  - definition: "164"
+  - term: Pooler
+  - definition: none
+  - term: Connections of the answering replica
+  - definition: 9 of 24
+- region "Valkey":
+  - heading "Valkey" [level=3]
+  - text: Connected 1.2 ms
+  - term: Mode
+  - definition: standalone
+  - term: TLS
+  - definition: verify-full
+  - term: Replicas with a degraded view
+  - definition: "0"
+- region "Storage":
+  - heading "Storage" [level=3]
+  - text: Connected 11 ms
+  - list:
+    - listitem:
+      - link "Connections Healthy 1 of 1 reachable":
+        - /url: /ui/admin/settings/storage#connections
+    - listitem:
+      - link "Availability One store No copy elsewhere":
+        - /url: /ui/admin/settings/storage#availability
+    - listitem:
+      - link "Encryption Off 0 of 1 connections":
+        - /url: /ui/admin/settings/storage#encryption
+    - listitem:
+      - link "Integrity Verified Scrub 100 %":
+        - /url: /ui/admin/settings/storage#integrity
+    - listitem:
+      - link "Problems · 24 h None":
+        - /url: /ui/admin/settings/storage#problems
+    - listitem: Stored 18.9 MiB
+  - link "Storage":
+    - /url: /ui/admin/settings/storage
+- heading "Content and access" [level=2]
+- region "Repositories":
+  - heading "Repositories" [level=3]
+  - text: "44"
+  - term: Local
+  - definition: "15"
+  - term: Remote
+  - definition: "23"
+  - term: Virtual
+  - definition: "5"
+  - term: System
+  - definition: "1"
+  - link "View repositories":
+    - /url: /ui/repositories
+- region "Packages":
+  - heading "Packages" [level=3]
+  - text: "131"
+  - term: Versions
+  - definition: "255"
+  - term: Endpoints
+  - definition: "1"
+  - term: Bastions
+  - definition: "2"
+  - term: Projects
+  - definition: "5"
+  - link "View projects":
+    - /url: /ui/projects
+- region "Identity":
+  - heading "Identity" [level=3]
+  - term: Users
+  - definition: "5"
+  - term: Groups
+  - definition: "1"
+  - term: Service accounts
+  - definition: "3"
+  - term: Active tokens
+  - definition: "9"
+  - link "View users":
+    - /url: /ui/admin/users
+  - link "View tokens":
+    - /url: /ui/admin/tokens
+- region "Operations":
+  - heading "Operations" [level=3]
+  - term: Jobs running
+  - definition: "1"
+  - term: Jobs queued
+  - definition: "0"
+  - term: Jobs failed <time>
+  - definition: "2"
+  - term: Last backup
+  - definition: No backup yet
+  - term: Active key
+  - definition: dev
+  - link "View jobs":
+    - /url: /ui/admin/system/jobs
+  - link "View backups":
+    - /url: /ui/admin/system/backups
+- paragraph: Counted <time>; the counts are reused for <time>.

@@ -2,7 +2,9 @@
   "mermaid": "12.3.0",
   "diagrams": {
     "02421950e04f": "security/vulnerability-sources.md",
+    "207fd034d6a6": "administer/remote-repositories.md",
     "54d8e1b2b2f1": "get-started/quader-in-five-minutes.md",
+    "5d43f7fac0f0": "administer/import.md",
     "897b9663ab55": "formats/client-setup.md",
     "93dc05ae7391": "security/security-dashboard.md",
     "9a897bbc44af": "administer/permissions.md",

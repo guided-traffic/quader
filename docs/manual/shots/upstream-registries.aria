@@ -1,0 +1,311 @@
+- heading "Upstream registries 12" [level=1]
+- paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
+- button "Set visibility of all"
+- button "Switch all on"
+- search "Filter registries":
+  - searchbox "Filter registries"
+- table "Upstream registries":
+  - caption: Upstream registries
+  - rowgroup:
+    - row "Registry On Visibility Listed by About the column Listed by Actions":
+      - columnheader "Registry"
+      - columnheader "On"
+      - columnheader "Visibility"
+      - columnheader "Listed by About the column Listed by":
+        - text: Listed by
+        - button "About the column Listed by"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "Ansible Galaxy":
+      - rowheader "Ansible Galaxy"
+    - row "Ansible Galaxy upstream/galaxy Switch on Ansible Galaxy Visibility Internal Internal Details Ansible Galaxy":
+      - rowheader "Ansible Galaxy upstream/galaxy":
+        - link "Ansible Galaxy":
+          - /url: /ui/admin/upstream/galaxy
+        - text: upstream/galaxy
+      - cell "Switch on Ansible Galaxy":
+        - switch "Switch on Ansible Galaxy"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Ansible Galaxy":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Details Ansible Galaxy":
+        - link "Details Ansible Galaxy":
+          - /url: /ui/admin/upstream/galaxy
+    - row "Debian (APT)":
+      - rowheader "Debian (APT)"
+    - row "Debian upstream/debian Switch on Debian Visibility Internal Internal Details Debian":
+      - rowheader "Debian upstream/debian":
+        - link "Debian":
+          - /url: /ui/admin/upstream/debian
+        - text: upstream/debian
+      - cell "Switch on Debian":
+        - switch "Switch on Debian"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Debian":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Details Debian":
+        - link "Details Debian":
+          - /url: /ui/admin/upstream/debian
+    - row "Debian security updates upstream/debian-security Switch on Debian security updates Visibility Internal Internal Details Debian security updates":
+      - rowheader "Debian security updates upstream/debian-security":
+        - link "Debian security updates":
+          - /url: /ui/admin/upstream/debian-security
+        - text: upstream/debian-security
+      - cell "Switch on Debian security updates":
+        - switch "Switch on Debian security updates" [checked]
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Debian security updates":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Details Debian security updates":
+        - link "Details Debian security updates":
+          - /url: /ui/admin/upstream/debian-security
+    - row "Ubuntu upstream/ubuntu Switch on Ubuntu Visibility Internal Internal Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com) Details Ubuntu":
+      - rowheader "Ubuntu upstream/ubuntu":
+        - link "Ubuntu":
+          - /url: /ui/admin/upstream/ubuntu
+        - text: upstream/ubuntu
+      - cell "Switch on Ubuntu":
+        - switch "Switch on Ubuntu" [checked]
+      - cell "Visibility Internal Internal Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Ubuntu":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+        - img "Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)": fort
+      - cell "Details Ubuntu":
+        - link "Details Ubuntu":
+          - /url: /ui/admin/upstream/ubuntu
+    - row "Ubuntu security updates upstream/ubuntu-security Switch on Ubuntu security updates Visibility Internal Internal Details Ubuntu security updates":
+      - rowheader "Ubuntu security updates upstream/ubuntu-security":
+        - link "Ubuntu security updates":
+          - /url: /ui/admin/upstream/ubuntu-security
+        - text: upstream/ubuntu-security
+      - cell "Switch on Ubuntu security updates":
+        - switch "Switch on Ubuntu security updates"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Ubuntu security updates":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Details Ubuntu security updates":
+        - link "Details Ubuntu security updates":
+          - /url: /ui/admin/upstream/ubuntu-security
+    - row "Ubuntu ports upstream/ubuntu-ports Switch on Ubuntu ports Visibility Internal Internal Details Ubuntu ports":
+      - rowheader "Ubuntu ports upstream/ubuntu-ports":
+        - link "Ubuntu ports":
+          - /url: /ui/admin/upstream/ubuntu-ports
+        - text: upstream/ubuntu-ports
+      - cell "Switch on Ubuntu ports":
+        - switch "Switch on Ubuntu ports"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Ubuntu ports":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Details Ubuntu ports":
+        - link "Details Ubuntu ports":
+          - /url: /ui/admin/upstream/ubuntu-ports
+    - row "npm":
+      - rowheader "npm"
+    - row "npm public registry upstream/npmjs Switch on npm public registry Visibility Internal Internal Details npm public registry":
+      - rowheader "npm public registry upstream/npmjs":
+        - link "npm public registry":
+          - /url: /ui/admin/upstream/npmjs
+        - text: upstream/npmjs
+      - cell "Switch on npm public registry":
+        - switch "Switch on npm public registry"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of npm public registry":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Details npm public registry":
+        - link "Details npm public registry":
+          - /url: /ui/admin/upstream/npmjs
+    - row "NuGet":
+      - rowheader "NuGet"
+    - row "nuget.org upstream/nuget-org Switch on nuget.org Visibility Internal Internal Details nuget.org":
+      - rowheader "nuget.org upstream/nuget-org":
+        - link "nuget.org":
+          - /url: /ui/admin/upstream/nuget-org
+        - text: upstream/nuget-org
+      - cell "Switch on nuget.org":
+        - switch "Switch on nuget.org"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of nuget.org":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Details nuget.org":
+        - link "Details nuget.org":
+          - /url: /ui/admin/upstream/nuget-org
+    - row "OCI (Docker)":
+      - rowheader "OCI (Docker)"
+    - row "Docker Hub upstream/docker-hub Switch on Docker Hub Visibility Internal Internal Listed by 1 Details Docker Hub":
+      - rowheader "Docker Hub upstream/docker-hub":
+        - link "Docker Hub":
+          - /url: /ui/admin/upstream/docker-hub
+        - text: upstream/docker-hub
+      - cell "Switch on Docker Hub":
+        - switch "Switch on Docker Hub"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Docker Hub":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Listed by 1"
+      - cell "Details Docker Hub":
+        - link "Details Docker Hub":
+          - /url: /ui/admin/upstream/docker-hub
+    - row "Quay upstream/quay Switch on Quay Visibility Internal Internal Details Quay":
+      - rowheader "Quay upstream/quay":
+        - link "Quay":
+          - /url: /ui/admin/upstream/quay
+        - text: upstream/quay
+      - cell "Switch on Quay":
+        - switch "Switch on Quay" [checked]
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Quay":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Details Quay":
+        - link "Details Quay":
+          - /url: /ui/admin/upstream/quay
+    - row "GitHub (ghcr.io) upstream/ghcr Switch on GitHub (ghcr.io) Visibility Internal Internal Details GitHub (ghcr.io)":
+      - rowheader "GitHub (ghcr.io) upstream/ghcr":
+        - link "GitHub (ghcr.io)":
+          - /url: /ui/admin/upstream/ghcr
+        - text: upstream/ghcr
+      - cell "Switch on GitHub (ghcr.io)":
+        - switch "Switch on GitHub (ghcr.io)" [checked]
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of GitHub (ghcr.io)":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Details GitHub (ghcr.io)":
+        - link "Details GitHub (ghcr.io)":
+          - /url: /ui/admin/upstream/ghcr
+    - row "GitLab upstream/gitlab Switch on GitLab Visibility Internal Internal Details GitLab":
+      - rowheader "GitLab upstream/gitlab":
+        - link "GitLab":
+          - /url: /ui/admin/upstream/gitlab
+        - text: upstream/gitlab
+      - cell "Switch on GitLab":
+        - switch "Switch on GitLab"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of GitLab":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Details GitLab":
+        - link "Details GitLab":
+          - /url: /ui/admin/upstream/gitlab
+- heading "Registries of this installation" [level=2]
+- paragraph: "Your organization's own registries. The form of a new remote repository offers them as buttons in every project, after the well-known registries. A preset holds no credential: each project enters its own."
+- paragraph:
+  - button "Add registry"
+- table "Registries of this installation":
+  - caption: Registries of this installation
+  - rowgroup:
+    - row "Registry Further hosts Actions":
+      - columnheader "Registry"
+      - columnheader "Further hosts"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "npm":
+      - rowheader "npm"
+    - row "Verdaccio https://npm.example-company.com/ None Actions for Verdaccio":
+      - rowheader "Verdaccio https://npm.example-company.com/"
+      - cell "None"
+      - cell "Actions for Verdaccio":
+        - button "Actions for Verdaccio"
+    - row "OCI (Docker)":
+      - rowheader "OCI (Docker)"
+    - row "Harbor https://harbor.example-company.com/ harbor.example-company.com receives the credential Actions for Harbor":
+      - rowheader "Harbor https://harbor.example-company.com/"
+      - cell "harbor.example-company.com receives the credential"
+      - cell "Actions for Harbor":
+        - button "Actions for Harbor"
+    - row "Registry of the build farm in Frankfurt https://registry.build-farm.eu-central.example-company.com/ auth.build-farm.eu-central.example-company.com receives the credential cdn.example-company.com Actions for Registry of the build farm in Frankfurt":
+      - rowheader "Registry of the build farm in Frankfurt https://registry.build-farm.eu-central.example-company.com/"
+      - cell "auth.build-farm.eu-central.example-company.com receives the credential cdn.example-company.com"
+      - cell "Actions for Registry of the build farm in Frankfurt":
+        - button "Actions for Registry of the build farm in Frankfurt"
+- heading "System repositories" [level=2]
+- paragraph: Repositories Quader reads for its own work, which decides their state.
+- table "System repositories":
+  - caption: System repositories
+  - rowgroup:
+    - row "Repository Use Clients About the column Clients Visibility Actions":
+      - columnheader "Repository"
+      - columnheader "Use"
+      - columnheader "Clients About the column Clients":
+        - text: Clients
+        - button "About the column Clients"
+      - columnheader "Visibility"
+      - columnheader "Actions"
+  - rowgroup:
+    - 'row "Image scanning database upstream/scanner-trivy Use In use by the image scanning Clients Not offered: Quader alone reads it. Visibility Private Private Details Image scanning database"':
+      - rowheader "Image scanning database upstream/scanner-trivy":
+        - link "Image scanning database":
+          - /url: /ui/admin/upstream/scanner-trivy
+        - text: upstream/scanner-trivy
+      - cell "Use In use by the image scanning"
+      - 'cell "Clients Not offered: Quader alone reads it."'
+      - cell "Visibility Private Private":
+        - text: Visibility
+        - img "Private": lock
+        - text: Private
+      - cell "Details Image scanning database":
+        - link "Details Image scanning database":
+          - /url: /ui/admin/upstream/scanner-trivy
+    - row "ClamAV definitions upstream/clamav Use In use by the malware scan Clients ClamAV definition updates Serves the definitions to your ClamAV installations. Visibility Public Public Also distributed through the Bastion ui-dev (localhost:19491) Details ClamAV definitions":
+      - rowheader "ClamAV definitions upstream/clamav":
+        - link "ClamAV definitions":
+          - /url: /ui/admin/upstream/clamav
+        - text: upstream/clamav
+      - cell "Use In use by the malware scan"
+      - cell "Clients ClamAV definition updates Serves the definitions to your ClamAV installations.":
+        - text: Clients
+        - switch "ClamAV definition updates" [checked]
+        - text: Serves the definitions to your ClamAV installations.
+      - cell "Visibility Public Public Also distributed through the Bastion ui-dev (localhost:19491)":
+        - text: Visibility
+        - img "Public": public
+        - text: Public
+        - img "Also distributed through the Bastion ui-dev (localhost:19491)": fort
+      - cell "Details ClamAV definitions":
+        - link "Details ClamAV definitions":
+          - /url: /ui/admin/upstream/clamav

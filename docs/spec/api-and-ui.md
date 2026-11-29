@@ -26665,7 +26665,7 @@ The development agent would revisit the paused state if a reader is seen clickin
 now" and its menu disabled …", "the sentence of a mirror without its bound says …"),
 [mirror-tab.spec.ts](../../web/src/app/features/repositories/mirror-tab.spec.ts). Rendered: `repository-settings-npm-mirror-unbounded`
 (`power`, `admin`), `repository-settings-oci-mirror-stored` and `repository-settings-deb-mirror-stored` (`stored-unbounded`). The manual:
-[repositories.md](../manual/administer/repositories.md#the-status-of-a-mirror).
+[repositories.md](../manual/administer/remote-repositories.md#the-status-of-a-mirror).
 
 ### Q-UI-1062 · The trend's axis numbers are text of the page beside the drawing
 

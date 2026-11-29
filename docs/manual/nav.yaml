@@ -59,9 +59,10 @@ sections:
       - { id: tokens, kind: task }
       - { id: gitlab-ci, kind: task }
       - { id: repositories, kind: task }
+      - { id: remote-repositories, kind: task }
       - { id: remote-downloads, kind: task }
       - { id: upstream-registries, kind: task }
-      - { id: import, kind: task }
+      - { id: import, kind: runbook }
       - { id: download-limits, kind: task }
       - { id: download-links, kind: task }
       - { id: dashboard, kind: task }

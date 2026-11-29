@@ -1,0 +1,38 @@
+- paragraph: A virtual repository asks its members in this order and serves the first answer. It offers the local and remote repositories of its own project and format, and the registries Quader offers to every project.
+- heading "Available repositories" [level=3]
+- listbox "Available repositories":
+  - option "npm-docs-cache Remote"
+  - option "npm-vendor Local"
+  - option "release-candidates-for-the-customer-portal-frontend Local"
+- heading "Upstream registries" [level=3]
+- listbox "Upstream registries":
+  - option "npm public registry upstream/npmjs Not switched on"
+- group "Change the members":
+  - heading "Change the members" [level=3]
+  - button "Add" [disabled]
+  - button "Remove" [disabled]
+  - button "Move up" [disabled]
+  - button "Move down" [disabled]
+  - button "Move to top" [disabled]
+- heading "Members in resolution order" [level=3]
+- listbox "Members in resolution order":
+  - option "1. npm-internal Local"
+  - option "2. npmjs Remote"
+- paragraph: Alt with the arrow up or down key moves the selected member, Alt with Home moves it to the top.
+- status
+- text: Default deployment target
+- combobox "Default deployment target":
+  - 'option "None: the repository is read-only"'
+  - option "npm-internal" [selected]
+- paragraph: Publishing to the virtual repository stores the package in this local member. Without one the repository is read-only.
+- button "Save changes (members)" [disabled]
+- button "Discard changes" [disabled]
+- heading "Effective resolution order" [level=3]
+- paragraph: The stored members in the order in which they are asked. Virtual repositories cannot be members yet, so nothing is flattened.
+- list:
+  - listitem: npm-internal Local Default deployment target
+  - listitem: npmjs Remote
+- text: Explain a path
+- textbox "Explain a path"
+- paragraph: The path as a package client sends it, for example lodash or @acme/util/-/util-1.4.0.tgz.
+- button "Explain" [disabled]

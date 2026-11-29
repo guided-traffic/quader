@@ -231,7 +231,7 @@ The image scanning works in the scanner pods. Their spool holds the analyses and
 
 ## A mirror that is stuck
 
-**What you see.** `QuaderMirrorFailing` or `QuaderMirrorStale`. The section **Mirror** of the repository's settings ([The status of a mirror](../administer/repositories.md#the-status-of-a-mirror)) shows **Failing**, **Waiting** or a **Next pass** long in the past, or the Jobs screen shows `mirror-pass` jobs of one repository queued and not running.
+**What you see.** `QuaderMirrorFailing` or `QuaderMirrorStale`. The section **Mirror** of the repository's settings ([The status of a mirror](../administer/remote-repositories.md#the-status-of-a-mirror)) shows **Failing**, **Waiting** or a **Next pass** long in the past, or the Jobs screen shows `mirror-pass` jobs of one repository queued and not running.
 
 **What it means.** Passes run in the queue `mirror`, on a worker that claims it (two at a time per replica by default, `config.jobs.workers.mirror`). A pass keeps its place; after a failure the dispatch, which runs every minute, continues it after a back-off. **Waiting** is a rate-limit wait, a failure or a release; **Bound reached** is a storage bound; **No bound** is a mirror of a well-known registry that has neither a scope nor a storage limit, and it does not run. A pass that the spool refuses waits 5 seconds and repeats the item.
 

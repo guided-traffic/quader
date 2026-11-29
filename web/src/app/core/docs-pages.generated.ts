@@ -207,67 +207,53 @@ export interface DocPages {
   'administer/repositories':
     | 'after-a-restore'
     | 'create-a-repository'
-    | 'delete-a-repository'
-    | 'delivery-of-a-remote-repository'
-    | 'downloads-a-client-only-asked-about'
-    | 'edit-a-repository'
+    | 'edit-disable-or-delete'
     | 'file-operations'
     | 'format-settings'
-    | 'formats-and-classes'
     | 'members-of-a-virtual-repository'
-    | 'mirror'
-    | 'npm-local-package-ownership'
-    | 'npm-remote-the-upstream'
-    | 'npm-virtual-members-and-the-deployment-target'
     | 'protection-against-dependency-confusion'
     | 'settings-every-repository-has'
     | 'settings-that-are-set-through-the-api'
-    | 'the-public-registries-of-the-project-upstream'
-    | 'the-repositories-screen'
+    | 'visibility'
+    | 'where-repositories-are';
+  'administer/remote-repositories':
+    | 'delivery-of-a-remote-repository'
+    | 'mirror'
+    | 'test-connection'
     | 'the-status-of-a-mirror'
-    | 'the-upstream-of-a-remote-repository'
-    | 'visibility';
+    | 'the-upstream-of-a-remote-repository';
   'administer/remote-downloads':
-    | 'download-from-the-tab-upstream'
-    | 'downloads-ahead-of-a-client'
+    | 'download-ahead-from-the-tab-upstream'
+    | 'downloads-a-client-only-asked-about'
+    | 'keep-in-sync'
     | 'the-tab-downloads';
   'administer/upstream-registries':
     | 'address-and-account'
     | 'an-account-from-the-helm-values'
     | 'clamavs-definitions'
-    | 'permissions'
     | 'registries-of-this-installation'
-    | 'switching-on-and-off'
+    | 'switch-on-and-off'
     | 'the-image-scannings-database'
-    | 'the-page'
     | 'the-project-upstream'
-    | 'what-else-you-may-change'
     | 'where-the-system-repositories-show'
     | 'who-reads-a-registry';
   'administer/import':
-    | 'ansible-galaxy'
     | 'before-you-start'
-    | 'being-polite-to-the-old-registry'
-    | 'how-a-version-is-checked'
-    | 'resuming-a-cut-run'
     | 'run-it'
-    | 'running-it-again'
-    | 'security-notes'
+    | 'run-it-again-resume-a-cut-run'
     | 'the-report'
-    | 'what-is-copied-and-what-is-not';
+    | 'what-is-copied';
   'administer/download-limits':
     | 'audit-and-enforce'
-    | 'setting-limits'
+    | 'set-limits'
     | 'the-built-in-profiles'
-    | 'the-model-in-short'
-    | 'the-usage-overview'
-    | 'what-the-limits-do-not-cover';
+    | 'the-model'
+    | 'the-usage-overview';
   'administer/download-links':
     | 'a-connection-that-cannot-serve-links'
     | 'a-repositorys-opt-out'
     | 'clients-behind-a-proxy-or-a-firewall'
     | 'the-settings-page'
-    | 'through-the-api'
     | 'what-a-link-costs'
     | 'what-the-switch-does';
   'administer/dashboard': 'how-to-read-the-figures' | 'what-it-shows';

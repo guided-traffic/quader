@@ -1,0 +1,79 @@
+- heading "Download limits" [level=1]
+- paragraph: How much each caller may download, and how fast.
+- paragraph:
+  - text: "Mode:"
+  - strong: Audit
+  - text: . Every limit is counted and shown; nothing is refused or slowed.
+- button "Switch to Enforce…"
+- navigation "Download limits":
+  - link "Rules":
+    - /url: /ui/admin/limits
+  - link "Profiles":
+    - /url: /ui/admin/limits/profiles
+  - link "Projects":
+    - /url: /ui/admin/limits/projects
+  - link "Blocks":
+    - /url: /ui/admin/limits/blocks
+- button "Add rule"
+- table "Rules of the instance":
+  - caption: Rules of the instance
+  - rowgroup:
+    - row "Applies to Profile Actions":
+      - columnheader "Applies to"
+      - columnheader "Profile"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "2001:db8:1:2::/64 Address or range A partner office behind one IPv6 prefix Restricted Delete 2001:db8:1:2::/64":
+      - rowheader "2001:db8:1:2::/64 Address or range A partner office behind one IPv6 prefix":
+        - button "2001:db8:1:2::/64"
+        - text: Address or range A partner office behind one IPv6 prefix
+      - cell "Restricted"
+      - cell "Delete 2001:db8:1:2::/64":
+        - button "Delete 2001:db8:1:2::/64"
+    - row "acme/customer-portal/web-frontend gitlab-internal The release pipeline of the customer portal Technical + volume 2,000 GB/day Delete acme/customer-portal/web-frontend":
+      - rowheader "acme/customer-portal/web-frontend gitlab-internal The release pipeline of the customer portal":
+        - button "acme/customer-portal/web-frontend"
+        - text: gitlab-internal The release pipeline of the customer portal
+      - cell "Technical + volume 2,000 GB/day"
+      - cell "Delete acme/customer-portal/web-frontend":
+        - button "Delete acme/customer-portal/web-frontend"
+    - row "web-team Group Partners with a contract for the nightly mirrors + uncached 20 GB/h Delete web-team":
+      - rowheader "web-team Group":
+        - button "web-team"
+        - text: Group
+      - cell "Partners with a contract for the nightly mirrors + uncached 20 GB/h"
+      - cell "Delete web-team":
+        - button "Delete web-team"
+    - row "Every administrator Built-in Kind of caller Administrators are unlimited. Unlimited":
+      - rowheader "Every administrator Built-in Kind of caller Administrators are unlimited.":
+        - button "Every administrator"
+        - text: Built-in Kind of caller Administrators are unlimited.
+      - cell "Unlimited"
+      - cell
+    - row "Every anonymous caller Built-in Kind of caller Callers without a credential. Anonymous":
+      - rowheader "Every anonymous caller Built-in Kind of caller Callers without a credential.":
+        - button "Every anonymous caller"
+        - text: Built-in Kind of caller Callers without a credential.
+      - cell "Anonymous"
+      - cell
+    - row "Every CI job Built-in Kind of caller CI projects. Technical":
+      - rowheader "Every CI job Built-in Kind of caller CI projects.":
+        - button "Every CI job"
+        - text: Built-in Kind of caller CI projects.
+      - cell "Technical"
+      - cell
+    - row "Every signed-in user Built-in Kind of caller Signed-in users. Standard":
+      - rowheader "Every signed-in user Built-in Kind of caller Signed-in users.":
+        - button "Every signed-in user"
+        - text: Built-in Kind of caller Signed-in users.
+      - cell "Standard"
+      - cell
+    - row "Every technical token Built-in Kind of caller Technical tokens. Technical":
+      - rowheader "Every technical token Built-in Kind of caller Technical tokens.":
+        - button "Every technical token"
+        - text: Built-in Kind of caller Technical tokens.
+      - cell "Technical"
+      - cell
+- paragraph:
+  - text: "Block time after too many refused requests: <time>"
+  - button "Change the block time"

@@ -1,0 +1,16 @@
+- region "Download links":
+  - heading "Download links" [level=2]
+  - paragraph: Off Quader delivers every download itself.
+  - term: Can serve links
+  - definition: default
+  - checkbox "Deliver large downloads by signed links of the object store"
+  - text: Deliver large downloads by signed links of the object store
+  - button "About Deliver large downloads by signed links of the object store"
+  - paragraph: "Quader no longer sees the bytes: the client checks them, and must reach the object store."
+  - paragraph:
+    - link "What a link costs":
+      - /url: /docs/administer/download-links#what-a-link-costs
+  - heading "Details" [level=3]:
+    - button "Details"
+  - paragraph: The minimum size, how long a link is valid, and where clients reach the object store.
+  - button "Save changes (download links)" [disabled]

@@ -5374,7 +5374,7 @@ background download started. No command of the npm client asks for the version d
 remaining probes serve tools that use the registry's version endpoint. Revisit if an npm release asks for the version document.
 
 **Applied in the spec:** Q-NPM-89's context, R-REPO-065's table ([repositories-and-proxy.md](../repositories-and-proxy.md)), the
-manual's table of [Downloads a client only asked about](../../manual/administer/repositories.md#downloads-a-client-only-asked-about). W-25
+manual's table of [Downloads a client only asked about](../../manual/administer/remote-downloads.md#downloads-a-client-only-asked-about). W-25
 runs on the cluster with a real client in the OCI set only (`TestOCIProbe_R_REPO_065_…`).
 
 ### Q-NPM-91 · A version a remote cached is described by a job from its entry in the stored document and one read of its tarball

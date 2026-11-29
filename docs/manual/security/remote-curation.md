@@ -10,7 +10,7 @@ Choose what a remote repository delivers of its upstream, ask for a package that
 **Formats:** npm, NuGet, OCI, Debian, Ansible Galaxy
 
 Every remote repository has a delivery mode, set in the section **Delivery** of its settings by whoever may change its configuration
-([Managing repositories](../administer/repositories.md#delivery-of-a-remote-repository)).
+([Managing repositories](../administer/remote-repositories.md#delivery-of-a-remote-repository)).
 
 | Mode | A client gets |
 |---|---|
