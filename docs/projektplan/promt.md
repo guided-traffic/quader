@@ -350,6 +350,18 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   indexed text columns keep the database's collation; `packages.name` would change the package list's order: **the owner's decision,
   on the design list**), **LHF-2, the last of the ten** (all 9 rows: H-1600, H-2348, H-1249 closed; H-298, H-2291 with the new alert
   `QuaderBastionCallersPooled`, H-544, H-2338, H-971, H-1861 narrowed). Running: Docs C5, Docs C8. Next: C6 (Bastion), C7 (Install).
+- **05:10 to 07:00:** C5 to C8 done and stacked; the manual is 55 pages, 61,100 words (from 190,586), 19 diagrams, 45 shots, and the
+  docs test holds every page to the page rules (`notRewritten` gone). The stack's full-area integration run and a render check of every
+  screen behind a shot run; the check found 20 stale shots (15 only stale: taken on each package's own base; 5 unstable: URL-encoded
+  times, Unix seconds in a job name, live dashboard figures, a bare "now"), the snapshot masks those now and every shot is re-taken.
+  NG0955 on the System status render was the walk's fixture (two lost replicas copied the real one's instance ID), fixed by a builder.
+- **The owner, 07:05, on D5:** "Ne, ich bin mit der Docs-Seite über GitHub unzufrieden. Ich will mittelfristig meine Abhängigkeit von
+  GitHub abbauen. Muss als Container bereitgestellt werden. Impressums-Informationen von hans-fischer.com übernehmen." So no GitHub
+  Pages: D5 builds an image of its own, `guidedtraffic/quader-docs` (the release's docs exported, served by a small Go server of the
+  repository with TLS, no session, no database, no outbound connection, no client address in its log, no cookie), and a chart
+  `deploy/helm/quader-docs`; the imprint and the privacy notice come from the chart's values (his Flux repository), never into the
+  white-label repository. His imprint cites § 5 TMG and § 55 Abs. 2 RStV, replaced by § 5 DDG (2024) and § 18 Abs. 2 MStV (2020); his
+  site has no privacy notice, so the docs site's is written to what the container does. Brief `.dev/briefs/docs-d5.md`; started 07:10.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
