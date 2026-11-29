@@ -368,6 +368,36 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   area** (70 areas, 69 ok; the 70th fixed and green alone). The one red, `ansiblevirtual` `TestR_ANS_022_ARoleIdNamesItsMember…`, was red on main too: `a25e89f17`
   (LHF-3) made a served role ID a member tag (8 hex digits of a hash of the row id) and left the area's test expecting the member's
   key; the test now expects the tag. `cmd`, `idapi` and `stack` under `test/integration/` are helpers, no areas.
+- **07:35, CI of the night's runs read in the window (four runs on main red):** integration shards c and d and the layout checks were
+  the base faults and stale shots fixed since. Two faults left, fixed on main at once: **`e2e (push)`** (`TestE14Drain`, `TestE15TLS`,
+  `TestE99Scatter`: half of the load answered 429) — LHF-8's `d6f1e303a` made the replica list need a credential, so k6 sends an
+  administrator's token on every request and the load fell into the `read` class (50/s, burst 200) instead of the raised anonymous one;
+  the e2e profile raises `read` as it does `anonymous` (`1ce0f8c60`). **`e2e (npm)`** (`deprecate` of pnpm 11 and 12) — LHF-4 built
+  `npm deprecate`, and pnpm 11 and 12 refuse the empty message the matrix clears it with (`ERR_PNPM_DEPRECATE_MESSAGE_REQUIRED`); they
+  clear it with `pnpm undeprecate` now, which both versions in the client image have (`8eee9e51f`). Whether Quader reads pnpm's
+  undeprecate as a clear shows the next `e2e (npm)` run.
+- **D5 built (08:0x, `2c07b3af0`):** the image `guidedtraffic/quader-docs` (21.8 MB, the release's manual rendered in memory at start,
+  served over TLS with a reload, CSP with `frame-ancestors 'none'` as a header, no cookie, no outbound connection, no client address
+  in its log) and the chart `quader-docs` (2 replicas, PDB, Ingress or HTTPRoute, ingress-only NetworkPolicy, restricted PSS, the
+  legal texts from values). R-ARCH-039, Q-ARCH-1076 revised, Q-ARCH-1078. Its landing fixed `chart-test` on main (C7 had removed the
+  TLS page's Certificate example the test read; the test reads the page as rewritten) and a timing fault of its own start test.
+  The gate's renders found the docs shot `tokens-list` stale once; re-taken, its snapshot was unchanged (a walk of the same run that
+  changes the token list is the likely cause; not chased further, finding).
+- **The owner's deployment of the docs, prepared in the Flux repository (uncommitted):** `apps/quader-docs/` (namespace `quader-docs`,
+  host `quader-docs.guided-traffic.com` under the wildcard `*.guided-traffic.com`, so no DNS record; the imprint of hans-fischer.com
+  with § 5 DDG and § 18 Abs. 2 MStV; a privacy notice written to what the container and the edge do). **Found on the way:** the
+  external HAProxy logs each request with the client's address and GeoIP data, and Loki kept them 87600h, ten years. **The owner,
+  08:0x: "Option a, 7 Tage"** — the edge's stream (`{namespace="external-ingress"}`, verified in Loki) is kept 168h like
+  `kube-audit`; he then told the development agent to commit it there itself: `302f209`, live in Loki (`loki.v51`).
+- **The owner, 08:1x, on his Bastion's project tab Packages:** "Wieso sehe ich im Bastion die Vulnerabilities nicht mehr? … Malware scan
+  ist trotz erfolgreichem Scan nicht grün? … Im Allgemeinen sollen auf der Übersichtsseite immer die Vulnerabilities und
+  Malware-Analyse der neusten veröffentlichten Version stehen." Found: nothing was removed — a repository's list has the grade; the
+  package lists (`PackageTable`, main and Bastion) never had a column for it. The mark showed the clock because 5.4.10 was checked under
+  `daily 28194` and today's set is 28195 (green only under today's, Q-UI-1510/1511), and because a Bastion's list and package page carry
+  no check facts (Q-MAL-133), so the details sent the reader to "the page of the newest version", the package page itself. **The owner,
+  08:2x: "Option a"** — a clean check that is not overdue is green, the signatures' age in its details. Package
+  `.dev/briefs/overview-newest.md` (a vulnerability column in every package list, the newest version's check facts in a row and a
+  package page, the separator of "5.4.10 · 25 parts", the green rule), one builder, started 08:1x.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
