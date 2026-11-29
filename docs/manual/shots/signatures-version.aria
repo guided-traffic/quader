@@ -1,0 +1,43 @@
+- paragraph: Verified · public The signature matches the content, and a public trust anchor shipped with Quader knows the signer.
+- term: Origin
+- definition:
+  - text: Uploaded by priya ·
+  - time: <time>
+- article "Provenance attestation Verified · public":
+  - heading "Provenance attestation Verified · public" [level=3]
+  - paragraph: The signature matches the content. A trust anchor knows the signer.
+  - term: Identity
+  - definition: https://github.com/acme-oss/chart-render-kit/.github/workflows/release.yml@refs/tags/v3.9.0
+  - term: Issuer
+  - definition: CN=sigstore-intermediate, O=sigstore.dev https://token.actions.githubusercontent.com
+  - term: Signed
+  - definition:
+    - time: <time>
+    - text: · proven by the transparency log
+  - term: Certificate
+  - definition: valid for <time> at signing; covered by the log entry
+  - term: Trust anchor
+  - definition: Public Sigstore · Shipped with Quader
+  - term: CI job
+  - definition: https://github.com/acme-oss/chart-render-kit · refs/tags/v3.9.0 https://github.com/acme-oss/chart-render-kit/actions/runs/11893274651/attempts/1
+  - term: File
+  - definition: chart-render-kit/-/chart-render-kit-3.9.0.tgz
+  - paragraph:
+    - link "Download original":
+      - /url: /api/v1/signatures/objects/<digest>
+  - button "Technical details"
+- article "Origin confirmed by registry Verified · public":
+  - heading "Origin confirmed by registry Verified · public" [level=3]
+  - paragraph: The signature matches the content. A trust anchor knows the signer.
+  - term: Signer
+  - definition: registry.npmjs.org
+  - term: Signed
+  - definition:
+    - time: <time>
+    - text: · received by Quader
+  - term: Trust anchor
+  - definition: npm registry signing keys · Shipped with Quader
+  - paragraph:
+    - link "Download original":
+      - /url: /api/v1/signatures/objects/<digest>
+  - button "Technical details"

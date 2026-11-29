@@ -106,43 +106,33 @@ export interface DocPages {
     | 'upload-create-and-delete-in-the-browser'
     | 'with-curl-wget-or-powershell';
   'security/vulnerabilities':
-    | 'a-finding'
-    | 'advisory-sources'
+    | 'a-versions-tab-vulnerabilities'
     | 'grades'
-    | 'on-the-page-of-a-version'
     | 'the-report'
     | 'triage'
     | 'what-quader-checks'
     | 'without-signing-in';
   'security/security-dashboard':
-    | 'after-a-restore'
-    | 'could-not-be-checked'
-    | 'limits'
-    | 'malware'
-    | 'searching-and-filtering'
-    | 'signatures'
-    | 'triage'
-    | 'what-it-shows'
-    | 'who-sees-it';
+    | 'security-audit'
+    | 'the-dashboard'
+    | 'triage-on-the-dashboard'
+    | 'which-check-refuses-a-download';
   'security/signatures':
-    | 'per-format'
     | 'quaders-receipt-attestation'
     | 'repositories-that-serve-only-verified-artifacts'
-    | 'the-badge'
-    | 'the-details'
-    | 'trust-anchors-of-your-project'
-    | 'under-security-audit';
-  'security/signature-settings':
-    | 'adding-a-trust-anchor'
-    | 'blocked-signers'
-    | 'only-artifacts-with-a-verified-signature'
-    | 'operations'
-    | 'project-trust-anchors'
-    | 'public-sigstore-root'
-    | 'signatures-of-remote-repositories'
+    | 'signatures-of-a-remotes-content'
     | 'signing-identity'
-    | 'trust-anchors';
-  'security/malware-scanning': 'the-malware-scans-states';
+    | 'the-badge'
+    | 'trust-anchors'
+    | 'under-security-audit';
+  'security/malware-scanning':
+    | 'a-repositorys-own-setting'
+    | 'could-not-be-checked'
+    | 'signature-updates'
+    | 'the-finds'
+    | 'the-malware-scans-states'
+    | 'the-settings-page'
+    | 'when-a-file-is-checked-again';
   'security/remote-curation':
     | 'allow-and-block'
     | 'ask-for-a-package'
@@ -151,14 +141,12 @@ export interface DocPages {
     | 'what-a-remote-repository-delivers'
     | 'what-your-client-shows-when-the-rules-refuse';
   'security/vulnerability-sources':
+    | 'after-a-restore'
     | 'check-that-it-works'
     | 'container-images'
     | 'installations-without-internet-access'
     | 'refused-archives'
-    | 'rejected-records'
-    | 'settings'
     | 'the-tasks'
-    | 'what-a-run-does'
     | 'what-quader-mirrors';
   'administer/projects':
     | 'create-and-delete-a-project'
@@ -471,7 +459,6 @@ export interface DocPages {
     | 'follow-one-request'
     | 'jobs'
     | 'logs'
-    | 'malware-scanning'
     | 'metrics'
     | 'object-store-connections'
     | 'quaders-signing-identity'
@@ -482,9 +469,8 @@ export interface DocPages {
     | 'system-status'
     | 'the-audit-log'
     | 'the-button-downloads-and-its-panel'
-    | 'the-image-scannings-page'
     | 'the-ops-listener'
-    | 'vulnerability-scanning'
+    | 'vulnerability-and-malware-scanning'
     | 'what-to-watch'
     | 'when-a-dependency-is-unavailable';
   'operate/backup-and-restore':

@@ -1,0 +1,87 @@
+- heading "Advisory sources" [level=1]
+- paragraph: Quader matches your stored versions against advisory data it keeps itself. This is where the data comes from and how fresh it is.
+- table "Advisory sources":
+  - caption: Advisory sources
+  - rowgroup:
+    - row "Source Mode About the column Mode State About the column State Last sync Failures About the column Failures Records Rejected About the column Rejected Unevaluable About the column Unevaluable Next run":
+      - columnheader "Source"
+      - columnheader "Mode About the column Mode":
+        - text: Mode
+        - button "About the column Mode"
+      - columnheader "State About the column State":
+        - text: State
+        - button "About the column State"
+      - columnheader "Last sync"
+      - columnheader "Failures About the column Failures":
+        - text: Failures
+        - button "About the column Failures"
+      - columnheader "Records"
+      - columnheader "Rejected About the column Rejected":
+        - text: Rejected
+        - button "About the column Rejected"
+      - columnheader "Unevaluable About the column Unevaluable":
+        - text: Unevaluable
+        - button "About the column Unevaluable"
+      - columnheader "Next run"
+  - rowgroup:
+    - row "CISA KEV Mode Off State Not imported yet Failures 0 Records 0 Rejected 0 Unevaluable 0":
+      - rowheader "CISA KEV"
+      - cell "Mode Off"
+      - cell "State Not imported yet"
+      - cell "Failures 0"
+      - cell "Records 0"
+      - cell "Rejected 0"
+      - cell "Unevaluable 0"
+    - row "OSV npm Mode Mirror repository State Current Last sync now Failures 0 Records 1,625 Rejected 0 Unevaluable 0 Next run <time>":
+      - rowheader "OSV npm"
+      - cell "Mode Mirror repository"
+      - cell "State Current"
+      - cell "Last sync now":
+        - text: Last sync
+        - time: now
+      - cell "Failures 0"
+      - cell "Records 1,625"
+      - cell "Rejected 0"
+      - cell "Unevaluable 0"
+      - cell "Next run <time>":
+        - text: Next run
+        - time: <time>
+    - row "Image database for the image scanning Mode upstream/scanner-trivy aquasec/trivy-db:2 The image database comes from this repository alone. State Not imported yet Failures 0 Records 0 Rejected 0 Unevaluable 0":
+      - rowheader "Image database for the image scanning"
+      - cell "Mode upstream/scanner-trivy aquasec/trivy-db:2 The image database comes from this repository alone.":
+        - text: Mode
+        - link "upstream/scanner-trivy":
+          - /url: /ui/admin/upstream/scanner-trivy
+        - text: aquasec/trivy-db:2 The image database comes from this repository alone.
+      - cell "State Not imported yet"
+      - cell "Failures 0"
+      - cell "Records 0"
+      - cell "Rejected 0"
+      - cell "Unevaluable 0"
+- group "Run now":
+  - button "Run the incremental sync now"
+  - button "Run a full sync now"
+  - button "Refresh the known-exploited catalog now" [disabled]
+  - button "Fetch the image database now"
+- paragraph:
+  - text: CISA KEV is off, so its catalog cannot be refreshed. The setting
+  - code: vulnerabilities.sources.kev.mode
+  - text: turns it on.
+- paragraph:
+  - text: The image scanners, what they scan now and the database they scan with are under
+  - link "Settings › Vulnerability scanning":
+    - /url: /ui/admin/settings/vulnerabilities
+  - text: .
+- region "Load the files into the mirror":
+  - heading "Load the files into the mirror" [level=2]
+  - paragraph:
+    - text: A source in the mode
+    - code: repository
+    - text: reads its files from a generic local repository, with no network access. Download each file on a machine that is connected, then upload it with any client that writes to the file API. Upload each file to the mirror repository named in the command (the setting
+    - code: vulnerabilities.sources.osv.repository
+    - text: ", and"
+    - code: vulnerabilities.sources.kev.repository
+    - text: for the catalog). Whoever may deploy to that repository decides the advisory data of this installation.
+  - heading "OSV npm" [level=3]
+  - text: "curl -fsSLO https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip printf 'header = \"Authorization: Bearer %s\"\\n' \"${QUADER_TOKEN}\" | curl -fsS --config - -T all.zip https://localhost:4600/files/platform/advisory-mirror/osv/npm/all.zip"
+  - button "Copy the commands"

@@ -12824,7 +12824,7 @@ Status: **Decided by the development agent** — selected from the options below
 only the registry's name differs. The development agent would revisit this if an operator's registry rewrites digests on copy.
 
 **Applied in the spec:** R-HA-070. **Built on 2026-11-21:** the README (Helm values, "Images from a mirror of your own, or nodes without a
-registry") and the operations manual ([operations.md](../manual/operate/operations.md#vulnerability-scanning)); the chart test renders a
+registry") and the operations manual ([vulnerability-sources.md](../manual/security/vulnerability-sources.md#container-images)); the chart test renders a
 mirrored `trivy.image` with `global.imagePullSecrets`.
 
 ### Q-HA-384 · The mirror and the proxy are checked so that no value adds a line to `freshclam.conf`

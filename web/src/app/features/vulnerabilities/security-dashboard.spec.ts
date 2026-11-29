@@ -318,6 +318,8 @@ describe('Where the security dashboard lives and who sees it (R-UI-158)', () => 
   it('R-UI-158 the "?" opens the manual page of the dashboard in the user guide, and the routes keep the screens below /security', () => {
     expect(helpFor('/security')).toBe('/docs/security/security-dashboard');
     expect(helpFor('/security/findings/abc')).toBe('/docs/security/security-dashboard');
+    expect(helpFor('/security/malware')).toBe('/docs/security/malware-scanning');
+    expect(helpFor('/security/signatures')).toBe('/docs/security/signatures');
     // Malware and Signatures beside the dashboard, whose finding and advisory stand under it (Q-UI-1005).
     const inner = SECURITY_ROUTES[0]!.children!;
     expect(inner.map((c) => c.path ?? 'matcher')).toEqual(['malware', 'signatures', '']);

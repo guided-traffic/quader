@@ -39,12 +39,11 @@ sections:
   - id: security
     title: Security and compliance
     icon: shield
-    summary: Vulnerabilities, signatures and what a remote repository lets through.
+    summary: Vulnerabilities, malware, signatures and what a remote repository lets through.
     pages:
       - { id: vulnerabilities, kind: task }
       - { id: security-dashboard, kind: task }
       - { id: signatures, kind: task }
-      - { id: signature-settings, kind: task }
       - { id: malware-scanning, kind: task }
       - { id: remote-curation, kind: task }
       - { id: vulnerability-sources, kind: task }

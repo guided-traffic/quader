@@ -333,7 +333,7 @@ The caches of remote repositories (fetched packages and their metadata) are a di
 
 ## Alerts
 
-With `metrics.prometheusRule.enabled` the chart renders one PrometheusRule with the alerts below and those of [Vulnerability scanning](#vulnerability-scanning), the mirror mode, the malware scanning and the [signatures](#signatures). It needs the Prometheus operator's custom resource definitions and a scrape of the ops port (the chart's ServiceMonitor, see Metrics above). Every selector is scoped to the release's namespace. Every alert can be left out by name in `metrics.prometheusRule.disabledAlerts`; a name that is no alert of the chart fails the install.
+With `metrics.prometheusRule.enabled` the chart renders one PrometheusRule with the alerts below and those of the [vulnerability scanning](../security/vulnerability-sources.md), the mirror mode, the [malware scanning](../security/malware-scanning.md) and the [signatures](#signatures); the [runbook](runbook.md#alerts) lists them all. It needs the Prometheus operator's custom resource definitions and a scrape of the ops port (the chart's ServiceMonitor, see Metrics above). Every selector is scoped to the release's namespace. Every alert can be left out by name in `metrics.prometheusRule.disabledAlerts`; a name that is no alert of the chart fails the install.
 
 | Alert | Fires when | For | Severity |
 |---|---|---|---|
@@ -375,167 +375,10 @@ metrics:
     extraRules: []                 # default: your own rules, appended after the chart's
 ```
 
-## Vulnerability scanning
+## Vulnerability and malware scanning
 
-The scanning needs the `worker` role: the sync of the advisory data and the evaluation of the stored versions run there. Nothing on this page makes a replica unready, because no replica can repair advisory data; the system information, the report banner and the alerts show it.
-
-**Alerts.** The chart renders a PrometheusRule when you ask for it (see [Alerts](#alerts) for the settings and the other alerts). The alerts of the scanning:
-
-| Alert | Fires when | Severity |
-|---|---|---|
-| `QuaderVulnerabilityDataStale` | no sync run of a source and ecosystem has ended successfully for longer than `vulnerabilities.stale_after` (default 24h, read from `config.vulnerabilities.stale_after`) for 15 minutes. A source that never synced counts: its last success is 0 | warning |
-| `QuaderVulnerabilitySyncFailing` | three consecutive runs of one source and ecosystem failed; a cancelled run does not count. The last error is on the sources page of the vulnerability section | warning |
-| `QuaderVulnerabilityRecordsRejected` | the sync rejected an advisory record above a size bound (larger than `max_record_size`) within the last seven days; the worker's log names it. Records that fail validation are counted separately and do not fire it. Stays on for seven days after the last rejection | warning |
-| `QuaderVulnerabilityRecordsInvalid` | at least ten records, and more than 1 % of those the sync processed in 24 hours, failed validation and were not applied; a single record that fails is only counted and logged | warning |
-| `QuaderVulnerabilityMaliciousRecordRejected` | a malicious-package record (`MAL-…`) was rejected, by a size bound or by validation, so the package it names is not flagged or blocked by it | critical |
-| `QuaderVulnerabilityClaimedNameMalicious` | a malicious-package advisory names a package name that a local repository claims | critical |
-| `QuaderVulnerabilityEvaluationFailing` | an evaluation of the stored versions failed or lost its worker, and none succeeded within six hours; findings stay on older data | warning |
-| `QuaderVulnerabilitySyncWorkerLost` | a sync run's worker died (out of memory, node lost), and no run of that kind succeeded within six hours; such a run records no failure, so `QuaderVulnerabilitySyncFailing` stays silent | warning |
-| `QuaderBlobMissing` | a replica found the object of a blob missing from the object store within the last hour (see "When the object store loses objects" above; a gateway in front of the store that answers 404 fires it too) | critical |
-| `QuaderBlobCorrupt` | within the last hour a read found that no connection holds a blob whole any more: every copy it reached had other bytes or another size | critical |
-
-A name in `disabledAlerts` that is no alert of the chart fails the install. If you set `stale_after` only through an environment variable (`extraEnv`), set it in `config.vulnerabilities.stale_after` as well, or the alert keeps the 24-hour default.
-
-### The image scanning's page
-
-**Admin area › Settings › Vulnerability scanning** (`/admin/settings/vulnerabilities`), beside **Malware scanning** and built as it, is
-shown to whoever holds `settings:read`, also while the image scanning is off, which it then says. An auditor reads it all; **Import now**
-needs `settings:write`. The page reads itself again every 30 seconds, every 3 seconds while a scan runs or an import was asked for.
-
-**At the top**, when something stops the scanning, one sentence says what and what to do, the first that holds:
-
-| Sentence | Cause | What to do |
-|---|---|---|
-| **The image scanning is off in this installation** | `vulnerabilities.images.enabled` is `false` | Set it to `true` if you want images scanned |
-| **No vulnerability database is in use, so no image is scanned** | The task `vuln-sync-trivy-db` has not recorded a database yet, or it failed (the section **Vulnerability database** says why); images wait and read **No database** | **Import now**, beside the sentence, runs the task at once; it runs every six hours by itself |
-| **No replica of vuln-scanner-trivy is ready** | No scanner pod is ready, or none has reported itself | Look at its pods under **System status** and `kubectl describe pod` |
-| **Every ready replica of vuln-scanner-trivy is still loading the database in use** | After every new database each pod loads it, under a minute | Wait; a pod that takes longer says why in `kubectl logs <pod> -c database` |
-
-| Section | What it shows |
-|---|---|
-| **Scanning** | **Waiting** (the images without a detection under the database in use, with the age of the one that waits longest), **Being scanned** (in a call of a scanner now), **Scanned** (and how many of them under an older database, which are scanned again in turn and keep their findings meanwhile) and **Failed**. **Why they wait** and **Why they failed**: each reason with how many images it holds, in words with its code (`scanner_busy`: every scanner was busy, `database_loading`: the scanners are still loading the database, `blobs_pending`: the layers are still arriving, `image_too_large`, `timeout`, …). **Last failure**: the image and its repository (for whoever reads content metadata; the digest only for everyone else), its manifest, why, the attempts and when, and the scanner's own text under **Technical details**. **Image scanners**: how many pods are ready, how many scans run and whether every ready pod holds the database in use, and in a closed fold **Replicas of vuln-scanner-trivy (n)** each pod with its state, its Trivy version, the database it holds and its slots |
-| **Vulnerability database** | **In use**: the database's digest (whole under **Technical details**), or **None yet**; **Built** with **Current** or **Stale**; **Imported** (when the run recorded it) and **Last confirmed** (when a run last found it current); **Next import** from the task's schedule; the **Repository** it comes from with its image and tag. A failed import names what failed, how often in a row and when, its text folded under **Technical details**. **Import now** runs the task `vuln-sync-trivy-db` |
-
-**Pods.** **Database in use** in a pod's row is the database of this section, with how long ago it was built; **Older database** means
-the pod is still loading the one in use, which takes it under a minute after every new database, or its container `database` cannot load
-it; **No database yet** means its first load has not finished. While the installation has no database in use, the container `database`
-of each pod logs that once (`the installation names no vulnerability database in use yet`) and again only after a database came and went.
-A pod that stops reporting is shown as lost, and the [System page](#system-status) lists the same pods beside the other replicas. The
-development role `all` runs no scanner and scans no image, which the section says instead of a list.
-
-**An image's state.** An image's grade reads **No database** only while no database is in use and the image waits for one; an image
-whose scan failed says so (**Scan failed**) and one in a call **Scanning**, with or without a database. A queued image says in its details
-why its last attempt was put off ("Last attempt: Every scanner was busy."), and for whoever holds `settings:read` the details lead to this
-page.
-
-**The analyser's image.** The image scanning runs in the pods of `<fullname>-vuln-scanner-trivy`. The Quader image carries no analyser:
-each scanner pod starts with an init container `trivy` that copies the analyser from its own image, `trivy.image` (by default
-`docker.io/aquasec/trivy:0.76.2` by its digest), into a volume the scanner reads but cannot change, and ends. A node that has not run a
-scanner pod before pulls that image from Docker Hub first (about 60 MB). What to look at:
-
-- A scanner pod that stays `Init:0/1`, `Init:ErrImagePull` or `Init:ImagePullBackOff` cannot pull the image: `kubectl describe pod` shows
-  the registry's answer in the events. Meanwhile the images wait as `scanner_unavailable` and `QuaderVulnerabilityImageScannerUnavailable`
-  fires; nothing else of Quader depends on it.
-- If your nodes pull from a mirror of your own, copy the image by its digest (`skopeo copy --all` or `crane copy` keep it) and set
-  `trivy.image` to the mirror's name with the same digest; `global.imagePullSecrets` reaches the init container as every container. Do the
-  same for `clamav.image` while the malware scanning is on, and for the Quader image. If your nodes reach no registry, load the images into
-  each node's container runtime beforehand and keep `trivy.pullPolicy: IfNotPresent`, or switch the image scanning off
-  (`config.vulnerabilities.images.enabled: false`). A kubelet that pulled the image under one name pulls it again when it is asked for
-  under another name, to check that name (seen with Kubernetes 1.37), so the name you set must be one the node can pull, even where the
-  same digest is already on the node.
-- The version each scanner runs is on the System page (the analyser's version per scanner pod). A new version of the analyser makes the
-  scanners analyse every stored image again; its first detections after the rollout may report `scanner_versions_differ` until every pod
-  runs the new one.
-
-**Worker spool.** A sync downloads one archive into the worker's spool. While `vulnerabilities.sources.osv.mode` is `online` or `repository`, the chart refuses an install in which the worker's spool budget (`worker.spool.sizeLimit`, else `spool.sizeLimit`, minus `spool.headroom`) is smaller than `vulnerabilities.sources.osv.max_archive_size` (default `1GiB`; the default worker spool is `5Gi` with `2GiB` headroom). The message names both values.
-
-**After a restore.** The findings and their history are part of a backup; the advisory data is not, because the next sync fetches it again. A restored installation therefore starts with every ecosystem empty:
-
-- every finding keeps its status, and every blocked or malicious version stays refused; a dismissed finding stays dismissed, and its history is intact;
-- no finding resolves while the data is missing, and new versions are served unevaluated (or refused, where a repository sets `onMissingData: block`);
-- `npm audit` through Quader answers `503` and the NuGet vulnerability resource is not listed;
-- the system information shows each source with state `empty`, `QuaderVulnerabilityDataStale` fires after 15 minutes, and the first `vuln-sync-osv` slot (every 15 minutes by default) imports the data and starts the full evaluation. You can start it at once from the task list.
-
-## Malware scanning
-
-Quader compares the bytes of every file a client can download with ClamAV's signatures of known malware, once per content for the whole
-installation. A signature scan does not find malware that no signature describes yet, such as a malicious install script published
-today; for npm and NuGet, the vulnerability scanning blocks known malicious packages by name. Content in which the scan finds a signature is
-refused always while the scanning is on (`malware.enabled`, on by default).
-
-**The page.** **Admin area › Settings › Malware scanning** (`/admin/settings/malware`) is shown to whoever holds `settings:read` while
-the scanning is on; changing the switch and **Scan everything again** need `settings:write`. An auditor reads the page; the switch is
-then a sentence, not a check box. The page holds the settings and the state of the scanning, and no find: the finds are the instance
-auditor's, under **Security audit › Malware** ([Security dashboard](../security/security-dashboard.md#malware)), and the page links
-there for whoever may open it. With `malware.enabled: false` the side bar has no entry, and the page says that the scanning is off.
-
-| Section | What it shows |
-|---|---|
-| **Downloads** | **Only checked artifacts can be downloaded**, off by default. On, a download is served only when the scan found no malware or an auditor released the bytes: content that is not checked yet waits up to `malware.download_wait` (25 seconds) for its scan and is then refused with `503` and `Retry-After`; content nothing could check (too large, a scan limit reached inside it, encrypted, the scans failed) is refused until an auditor releases it. When content waits or cannot be checked, **Save changes** asks first and names how much. Who changed the switch last, and when |
-| **Scanning** | The scan controller, which decides the order of the checks and hands them to the scanners: **Scan controller running · 3 of 6 slots in use · 1,240 checks in the last hour**, and under it how busy the slots were in that hour and how long one check took. It waits, in amber, while no scanner is reachable or no signatures are in use; it is idle while nothing is due. A scanner it does not call now stands under the line: **Paused** while it loads new signatures (about a minute after every new set), **Resting** with why (clamd did not answer, not reachable) and until when; a resting scanner is called again then. **Add scanner replicas.** appears, with its numbers, when the slots were busy at least 90 % of the last hour and what waits would keep them busy for more than an hour: raise the replicas of `malware-scanner-clamav` (its autoscaler's bounds) by about the number it names. **Waiting**: the checks due, for a download, new, to retry and by scan pressure. **Queue by scan pressure**, closed: the first 20 checks in their order, each with its file (its digest for whoever does not read content metadata) and why it is due. **Not checked yet** and **Could not be checked**: what the switch would hold or refuse, as the controller counted it at most five minutes ago. Under it, closed, **Replicas of malware-scanner-clamav (n)**: each pod with its state and why it is not ready, its ClamAV version, the signature database it scans with and its date, its slots in use, and **Working on**: what each slot checks now and for how long, by its file where the queue names it, else by its digest. **Scan everything again** asks for every verdict to be scanned again, behind the downloads that wait and the new content; each verdict stays in force until its new scan. **Rescans**, closed: the five settings of the next paragraph, in days, with their defaults under the fields; **Save changes** needs `settings:write`. The section is read again every 15 seconds while the controller runs |
-| **Signature database** | The version in use, its date with **Current** or **Stale** (older than `malware.database.stale_after`, 48 hours; scanning goes on with it), when Quader stored it, and the repository that keeps it (`upstream/clamav`, on its page of the upstream registries). A failed update names what failed and how often in a row, and folds the task's own message with its code under **Technical details**. Until the first version is in use, nothing is scanned |
-
-**When an artifact is checked again.** Every artifact is checked when it is stored. Afterwards each check has a *scan pressure*: how
-much newer the signatures in use are than the ones it was checked with, plus a bonus for how often it was downloaded since, and its check
-is repeated once the pressure reaches the rescan cycle, highest pressure first, behind downloads that wait and new content. With the
-defaults: an artifact nobody downloads is checked again once the signatures are 30 days newer; each doubling of its downloads
-brings that 6 days forward, down to one day, so the most downloaded artifacts are checked again with nearly every new set of signatures;
-whatever was downloaded in the last 7 days is checked again at every new set; a check due for more than 7 days counts as overdue. These
-are settings of the installation, under **Rescans** in the section Scanning (`rescan_cycle`, `rescan_shortest`, `rescan_demand_step`,
-`rescan_recent_within`, `rescan_overdue_after` of `malware_settings`); 0 days for what was downloaded lately switches that rule off, which
-saves the most checks; a change of the scan limits, and **Scan everything again**, make the checks they name due at once. A new ClamAV
-version adds no pressure of its own: press **Scan everything again** after raising it when every artifact should be checked by it.
-
-**A failed update** of the signature database is one of:
-
-| Message | Code | What to do |
-|---|---|---|
-| The updater could not be reached. | `updater_unavailable` | Recorded only once a database was in use: the worker's request to `malware-updater-freshclam` got no answer, a refused handshake or a `5xx`; the updater's row on the System page and the log of its container `quader` say why. Scanning goes on with the database in use |
-| No signature database was found. | `database_missing` | Recorded only once a database was in use: the updater `malware-updater-freshclam` offers no complete set (the logs of its containers `quader` and `freshclam` say why); without internet, the repository holds no database at its root |
-| A file of the signature database was refused. | `database_invalid` | A file failed the checks (no header, too large, a name the updater may not offer, a version lower than the one in use), or a scanner could not load the version; the version before stays in use and the refused one is not offered again |
-| ClamAV's signature of a file did not verify. | `signature_invalid` | A container from the updater does not carry ClamAV's valid signature, or its content differs from what its header states; nothing of that update is stored and the version in use stays. A file damaged on the way is fetched again by `freshclam` at its next check; a lasting failure means the updater, or the mirror it uses, offers files ClamAV did not publish |
-| The repository the Helm configuration names cannot hold the database. | `database_repository_invalid` | `upstream/clamav` is missing (run `quader migrate`), or with the source `repository` `malware.database.repository` names no local generic repository |
-| A file of the signature database could not be stored. | `store_failed` | The object store refused the write; see [When a dependency is unavailable](#when-a-dependency-is-unavailable) |
-
-**Without internet.** With `malware.database.source: repository` and `malware.database.repository` naming a local generic repository of
-your own, the chart runs no updater and the page shows the commands that fill it, with this installation's address and the repository filled in: ClamAV's mirror tool
-`cvdupdate` fetches the files on a machine that reaches the network, and the three whole files are uploaded to the root of the repository.
-Whoever may deploy to that repository decides what the scanners compare content with: besides the publisher's signed files it also
-takes ClamAV's unsigned `.cud` containers, which ClamAV loads without a publisher's signature.
-
-**The updater and your network.** One pod fetches ClamAV's signatures: the updater `<fullname>-malware-updater-freshclam`, which runs
-ClamAV's own `freshclam` and holds no credential. No other pod of Quader needs a way to ClamAV's network; the worker asks the updater
-inside the cluster. The chart restricts no egress, so where a policy of your cluster denies egress by default, admit the updater's pods by
-a label you give them in `malwareUpdaterFreshclam.podLabels`, for:
-
-| Where to | Port | When |
-|---|---|---|
-| the cluster's DNS resolver | 53, UDP and TCP | always |
-| `database.clamav.net` | 443 | by default. ClamAV serves it from Cloudflare's addresses, which change: a policy by address has to admit Cloudflare's published ranges, a policy by name needs a policy engine that matches host names |
-| the host and port of `malwareUpdaterFreshclam.privateMirror` | as in the URL (443 for `https`, 80 for `http`) | instead of ClamAV's network, when you run a mirror of whole containers (`cvdupdate`'s `cvd serve`, or the ClamAV definitions endpoint of another Quader) |
-| the host and port of `malwareUpdaterFreshclam.proxy` | as in the URL (80 when none is given) | when the way out is an HTTP proxy |
-
-```yaml
-malwareUpdaterFreshclam:
-  podLabels:
-    egress/clamav: "allow"                        # example: the label your egress policy admits
-  privateMirror: ""                               # default: ClamAV's network; example: https://clamav-mirror.example.com
-  proxy: ""                                       # default: none; example: http://proxy.example.com:3128
-```
-
-The updater checks for new signatures every two hours and keeps working with what it has when it cannot reach the network: scanning goes
-on with the database in use, and after 48 hours `QuaderMalwareDatabaseStale` fires. The worker asks it every 30 minutes and takes only what
-it does not hold yet; a restarted updater first copies the database in use from Quader, so it fetches only what is newer from ClamAV's
-network. `upstream/clamav` keeps the files of the database in use and of the one before it; older versions are listed as **Files removed**
-for the rescan cycle (30 days by default) and then go. Until the first version is stored no failure is recorded; the updater's row on the
-System page and the empty **Signature database** on this page show it, and after two hours `QuaderMalwareDatabaseMissing` fires.
-
-**A repository's own setting.** A repository's settings have a closed section **Malware scan** with **Only checked artifacts can be
-downloaded from this repository**: a team that wants checked content without the installation's switch sets it. It only makes a
-repository stricter: while the installation's switch is on, it is checked and cannot be changed. On a virtual repository it covers
-everything the repository serves from its members, and a strict member stays strict through every virtual repository. An Owner of the
-project may switch it on; switching it off needs `repositories:write-config` or `vulnerabilities:triage`, and the section tells an Owner
-whom to ask. It is not part of the form that creates a repository.
+The scanning's sources, scanners, settings and failures are in [Advisory sources](../security/vulnerability-sources.md) and
+[Malware scanning](../security/malware-scanning.md).
 
 ## Signatures
 
@@ -544,7 +387,7 @@ anchor knows its signer. It refuses no download for a signature. The checks run 
 `signature-trust` on the queue `signatures` (`jobs.workers.signatures`, one slot); the task `signature-verify` runs every five minutes
 and finds what was stored before the signatures existed, and the task `signature-trust-root` refreshes the public Sigstore root and npm's
 registry keys once a day from `signatures.trust_root.url` through the outbound client. The trust anchors, the switch for project Owners and
-the blocked signers are set under **Admin area › Settings › Signatures** ([Signatures](../security/signature-settings.md)) or through the management API
+the blocked signers are set under **Admin area › Settings › Signatures** ([Signatures](../security/signatures.md#trust-anchors)) or through the management API
 (`/api/v1/signatures/…`) by a holder of `security-settings:write`; anchors of the Helm values (`signatures.anchors`) are applied by
 `quader migrate` and read-only.
 
@@ -561,14 +404,14 @@ the blocked signers are set under **Admin area › Settings › Signatures** ([S
 Quader signs with one identity per installation: an ECDSA P-256 key with a code-signing certificate of your company's CA. It comes from the
 Helm values (`signing.identity.existingSecret`, or `signing.identity.certManager` for a cert-manager `Certificate` `<fullname>-signing` whose
 issuer can issue the usage `code signing`), mounted into the worker pods only; or, without either, from **Admin area › Settings ›
-Signatures**, section **Signing identity** ([Signatures](../security/signature-settings.md#signing-identity)), or the management API: a holder of
+Signatures**, section **Signing identity** ([Signatures](../security/signatures.md#signing-identity)), or the management API: a holder of
 `security-settings:write` creates a key (`POST /api/v1/signing/identity/key`), has the CA issue a certificate for the request it answers,
 and uploads it with its chain (`PUT /api/v1/signing/identity/certificate`); a key and certificate the CA handed out together are imported
 (`POST /api/v1/signing/identity/import`). While the Helm values name an identity, uploads answer `409 signing_identity_managed`. A new
 identity beside the current one is listed for `signing.identity.announce_period` (10 minutes) before it signs; the job `signing` on the
 queue `signing` switches it. The section and `GET /api/v1/signing/identity` show the identities and a refused pair of the files with its
 reason, the answer also the backlog; the trusted root and the chain are public at `/api/v1/signing/trusted-root.json` and `/api/v1/signing/chain.pem`. With the identity
-Quader signs npm's registry signatures of local versions and a receipt attestation of every artifact ([Signatures](../security/signature-settings.md)).
+Quader signs npm's registry signatures of local versions and a receipt attestation of every artifact ([Signatures](../security/signatures.md#quaders-receipt-attestation)).
 
 | Signal | Meaning | What to do |
 |---|---|---|
@@ -592,7 +435,7 @@ Quader signs npm's registry signatures of local versions and a receipt attestati
 | `quader_jobs_queued` rising, or no live worker on System status | background work is not getting done; `QuaderJobsStuck` fires on the age of the oldest queued job |
 | `increase(quader_audit_events_dropped_total[15m]) > 0` | audit events reached only the log stream |
 | `increase(quader_db_pool_empty_acquires_total[5m])` high | the database pool is too small for the load |
-| `QuaderVulnerabilityDataStale`, `QuaderVulnerabilitySyncFailing` | advisory data of a source is older than `vulnerabilities.stale_after`, or three sync runs in a row failed; see [Vulnerability scanning](#vulnerability-scanning) |
+| `QuaderVulnerabilityDataStale`, `QuaderVulnerabilitySyncFailing` | advisory data of a source is older than `vulnerabilities.stale_after`, or three sync runs in a row failed; see [Advisory sources](../security/vulnerability-sources.md#check-that-it-works) |
 | `QuaderVulnerabilityClaimedNameMalicious` | a malicious-package advisory names a package name your installation treats as internal |
 | `quader_endpoint_misdirected_total` rising | clients or the ingress send an endpoint hosts it does not serve |
 

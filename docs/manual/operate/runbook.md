@@ -196,7 +196,7 @@ The image scanning works in the scanner pods. Their spool holds the analyses and
 
 | Code | Usual cause |
 |---|---|
-| `scanner_unavailable` | No ready scanner pod: one that stays `Init:ErrImagePull` or `Init:ImagePullBackOff` cannot pull the analyser's image `trivy.image` (from Docker Hub by default; `kubectl describe pod` names the registry's answer; a mirror or images loaded on the nodes avoid it, [Operations](operations.md#vulnerability-scanning)); or the worker's certificate lacks the usage `client auth` (the worker logs "does not allow client authentication") or does not list `<fullname>-worker.<namespace>.svc`, so the scanner refuses the handshake and logs the names it found |
+| `scanner_unavailable` | No ready scanner pod: one that stays `Init:ErrImagePull` or `Init:ImagePullBackOff` cannot pull the analyser's image `trivy.image` (from Docker Hub by default; `kubectl describe pod` names the registry's answer; a mirror or images loaded on the nodes avoid it, [Container images](../security/vulnerability-sources.md#container-images)); or the worker's certificate lacks the usage `client auth` (the worker logs "does not allow client authentication") or does not list `<fullname>-worker.<namespace>.svc`, so the scanner refuses the handshake and logs the names it found |
 | `registry_unavailable` | The scanner cannot reach port 8082 of the `packages` pods: a NetworkPolicy of the cluster that drops it, the `packages` pods not ready, or the scanner's certificate refused there because it does not list `<fullname>-vuln-scanner-trivy.<namespace>.svc` |
 | `pull_refused` | The scan listener refused the scan token: the worker and `packages` read different key rings, or their clocks differ by more than a minute |
 | `scanner_disk_failed` | A scanner pod could not write to its spool: its volume is full or failing. The scan is tried on another scanner and runs again after a minute; the pod's log names the directory (`the scanner could not write to its spool`). Look at the pod's `spool` volume and its node's disk |
@@ -252,8 +252,8 @@ The image scanning works in the scanner pods. Their spool holds the analyses and
 
 **What to do.**
 
-1. Read the last error on the screen. The codes are in [Refused archives](../security/vulnerability-sources.md#refused-archives) and [Check that it works](../security/vulnerability-sources.md#check-that-it-works).
-2. Check that a worker claims the queue `vuln`, and that the worker pods can reach the sources on port 443 ([Advisory sources](../security/vulnerability-sources.md#settings)).
+1. Read the last error on the screen. The codes are in [Error codes](../reference/error-codes.md#502-bad-gateway) and [Refused archives](../security/vulnerability-sources.md#refused-archives).
+2. Check that a worker claims the queue `vuln`, and that the worker pods can reach the sources on port 443 ([the sources' keys](../reference/configuration.md#vulnerabilities)).
 3. A failure about the archive's size or the spool: [Disk or spool full](#disk-or-spool-full).
 4. Start a run by hand with `POST /api/v1/system/tasks/vuln-sync-osv/run`; a `409` names the run already going. Cancel a running `vuln-sync-osv` job from the **Jobs** screen when it has to give way: a cancel does not count as a failure.
 5. `shrink_refused` and `too_many_invalid_records` say the source looks truncated or tampered with: check the source before you use `{"acceptShrink": true}`.
@@ -357,9 +357,15 @@ The chart's PrometheusRule holds the alerts below when `metrics.prometheusRule.e
 | `QuaderVulnerabilitySyncWorkerLost` | warning | A sync run's worker died and no run of that kind succeeded in six hours | The worker pods' restarts and last state (`OOMKilled`); their memory against the full import |
 | `QuaderVulnerabilityImageScansFailing` | warning | Images are being scanned and none has finished | The result codes of `quader_vuln_image_scans_total`; the image's `scan_failed` |
 | `QuaderVulnerabilityImageScannerUnavailable` | warning | For half an hour scans were put off because the scanner or its pull could not work, and none finished | [The image scanner](#an-image-scanner-that-does-not-answer) |
+| `QuaderMalwareFound` | warning | A stored file was found to hold malware in the last hour; its downloads are refused | **Security audit › Malware**; release a false find there ([Malware scanning](../security/malware-scanning.md#the-finds)) |
+| `QuaderMalwareBacklog` | warning | A stored file has waited over an hour for its scan | `quader_malware_backlog` by lane; raise the replicas of `malware-scanner-clamav` or `config.malware.scanner.slots` |
+| `QuaderMalwareScannerUnavailable` | critical | For 15 minutes the scan controller reached no scanner while scans wait | The scanners' pods and their `/readyz?verbose=1` (a scanner is ready once it loaded signatures) |
+| `QuaderMalwareChecksOverdue` | warning | Checks have been overdue for six hours | The controller's capacity on **Settings › Malware scanning**; more replicas or slots, or longer rescan settings |
+| `QuaderMalwareDatabaseStale` | warning | The signature database is older than `malware.database.stale_after`; scanning goes on with it | The failure on **Settings › Malware scanning**, `malware-updater-freshclam` and its egress ([Signature updates](../security/malware-scanning.md#signature-updates)) |
+| `QuaderMalwareDatabaseMissing` | warning | No signature database stored for two hours, or no worker ran `malware-scan` for two hours; nothing is scanned | As above, and the worker pods |
 | `QuaderMirrorFailing` | warning | A mirror failed three pass attempts in a row | [Mirror](#a-mirror-that-is-stuck) |
 | `QuaderMirrorStale` | warning | A mirror is over an hour behind its schedule | [Mirror](#a-mirror-that-is-stuck); the queue `mirror` is claimed |
-| `QuaderSignatureInvalid` | warning | A check found a signature that does not match its content in the last hour | The findings of `GET /api/v1/signatures/findings`; block the signer if it is one to stop trusting ([Signatures](operations.md#signatures)) |
+| `QuaderSignatureInvalid` | warning | A check found a signature that does not match its content in the last hour | The findings of `GET /api/v1/signatures/findings`; block the signer if it is one to stop trusting ([Signatures](../security/signatures.md#trust-anchors)) |
 | `QuaderSignatureBacklog` | warning | The oldest due signature has waited over an hour | The queue `signatures` is claimed; the `signature-verify` jobs and their errors |
 | `QuaderSignatureTrustRootStale` | warning | The public Sigstore root in use is older than 14 days | `trustRoot.lastError` of `GET /api/v1/signatures/settings`; the egress to the TUF repository, or a mirror in `signatures.trust_root.url` |
 | `QuaderSignatureGatePending` | warning | Clients of a repository that serves only verified artifacts got `503 signature_check_pending` within 15 minutes | A worker that claims the queues `signatures` and `index`, `QuaderSignatureBacklog`, the upstream of the remote whose signatures are fetched; raise `signatures.gate.download_wait` (at most 60 s) only when the checks are merely slow |

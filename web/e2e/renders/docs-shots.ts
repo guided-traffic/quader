@@ -44,6 +44,13 @@ export const docsShots: readonly DocsShot[] = [
     state: 'package',
     region: 'main quader-remote-upstream quader-data-table >> nth=0',
   },
+  // Security and compliance (docs/manual/security/): one region of the screen each page works on.
+  { id: 'vulnerabilities-report', screen: 'vulnerabilities', kind: 'plain', state: '', region: 'main quader-vulnerability-report' },
+  { id: 'vulnerabilities-version', screen: 'package-version-npm-graded', kind: 'plain', state: '', region: 'main quader-package-vulnerabilities' },
+  { id: 'security-dashboard', screen: 'security', kind: 'auditor', state: '', region: 'main quader-vulnerability-report' },
+  { id: 'signatures-version', screen: 'package-version-signatures', kind: 'plain', state: '', region: 'main quader-version-signatures' },
+  { id: 'malware-settings', screen: 'admin-settings-malware', kind: 'admin', state: '', region: 'main quader-malware-settings' },
+  { id: 'advisory-sources', screen: 'admin-advisory-sources', kind: 'admin', state: '', region: 'main quader-vulnerability-sources' },
   // Get started and Use (docs/manual/get-started/, docs/manual/use/).
   { id: 'sign-in', screen: 'login', kind: 'anonymous', state: '', region: 'main', height: 548 },
   { id: 'shell-project', screen: 'repository-npm-local', kind: 'plain', state: '', region: 'body' },

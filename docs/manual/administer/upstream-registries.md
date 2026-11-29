@@ -242,7 +242,7 @@ so they carry no badge. Above them stand the set in use and, where it differs, t
 database's page lists its versions with their state (**In use**, **Previous**, **Superseded**, **Files removed**), and a version's page
 shows every field of its header (build time, signatures, functionality level, builder, how it was verified, with the two MD5 sums in a
 fold), its detached signature and the files of its container. An installation without internet names a repository of its own as the source instead
-([Monitoring and operations](../operate/operations.md#malware-scanning)).
+([Malware scanning](../security/malware-scanning.md#signature-updates)).
 
 ## Where the system repositories show
 

@@ -73,10 +73,11 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/admin/settings', 'administer/sign-in-and-identity'],
   ['/admin/settings/general', 'operate/operations'],
   // >>> malware
-  ['/admin/settings/malware', 'operate/operations'],
+  ['/admin/settings/malware', 'security/malware-scanning'],
+  ['/security/malware', 'security/malware-scanning'],
   // <<< malware
-  ['/admin/settings/vulnerabilities', 'operate/operations'],
-  ['/admin/settings/signatures', 'security/signature-settings'],
+  ['/admin/settings/vulnerabilities', 'security/vulnerability-sources'],
+  ['/admin/settings/signatures', 'security/signatures'],
   // >>> download-links
   ['/admin/settings/storage', 'administer/download-links'],
   // <<< download-links
