@@ -6,9 +6,10 @@ sections:
   - id: get-started
     title: Get started
     icon: rocket_launch
-    summary: Sign in, find your way around and search.
+    summary: What Quader keeps, how to sign in, find your way around and search.
     pages:
-      - { id: getting-started, kind: task }
+      - { id: quader-in-five-minutes, kind: concept }
+      - { id: sign-in-and-find-your-way, kind: task }
       - { id: search, kind: task }
 
   - id: use
@@ -20,7 +21,7 @@ sections:
       - { id: packages, kind: task }
       - { id: access-tokens, kind: task }
       - { id: usage-and-limits, kind: task }
-      - { id: gitlab-ci-pipelines, kind: task }
+      - { id: gitlab-ci-pipelines, kind: concept }
 
   - id: formats
     title: Formats

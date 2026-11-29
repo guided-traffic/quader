@@ -1,0 +1,46 @@
+- heading "Personal tokens" [level=1]
+- paragraph: A personal token lets a tool such as npm act as you; give each tool its own token.
+- button "Create token"
+- navigation "Profile pages":
+  - link "Profile":
+    - /url: /ui/profile
+  - link "Personal tokens":
+    - /url: /ui/profile/tokens
+  - link "Sessions":
+    - /url: /ui/profile/sessions
+  - link "Usage":
+    - /url: /ui/profile/usage
+- checkbox "Show revoked and expired tokens"
+- text: Show revoked and expired tokens
+- table "Tokens":
+  - caption: Tokens
+  - rowgroup:
+    - row "Token Scope About the column Scope Expires Last used About the column Last used Actions":
+      - columnheader "Token"
+      - columnheader "Scope About the column Scope":
+        - text: Scope
+        - button "About the column Scope"
+      - columnheader "Expires"
+      - columnheader "Last used About the column Last used":
+        - text: Last used
+        - button "About the column Last used"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "laptop qdr_pat_IKZc Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Created now Rotate laptop Revoke laptop":
+      - rowheader "laptop qdr_pat_IKZc":
+        - text: laptop
+        - code: qdr_pat_IKZc
+      - cell "Scope All repository permissions of the owner, without administration"
+      - cell "Expires <time>":
+        - text: Expires
+        - time: <time>
+      - cell "Last used Not used yet"
+      - cell "Created now":
+        - text: Created
+        - time: now
+      - cell "Rotate laptop Revoke laptop":
+        - button "Rotate laptop"
+        - button "Revoke laptop"
+- heading "Advanced" [level=2]:
+  - button "Advanced"
+- paragraph: Revoke every token at once.

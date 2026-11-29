@@ -1,0 +1,85 @@
+# Sign in and find your way
+
+Sign in through your organization's identity provider, find your way around the screen and set your language, theme and time format.
+
+## Sign in
+
+Open your installation's address, for example `https://quader.example.com/`. Without a session, and where nothing is public, Quader
+shows the sign-in screen with only what your administrators configured.
+
+![The sign-in screen: the local administrator's form, a provider button and Continue without signing in](../shots/sign-in.light.png)
+
+| What you see | What it does |
+|---|---|
+| **Sign in with** and a provider | Signs you in at your identity provider and returns you to the page you wanted |
+| **Currently unavailable** beside a provider | Quader cannot reach it now; try later or use another one |
+| **Your session has ended.** | Your last session ended; sign in again, or continue without signing in where content is public |
+| **Continue without signing in** | Opens Quader anonymously, only where some content is **Public** |
+| **Local administrator** | The emergency account's form, not for regular users: they never have a password in Quader |
+| **No sign-in method is configured.** | Ask your administrator |
+
+Without signing in you see only public projects, repositories and packages, and change nothing. A package shows its README and
+documentation only when the repository's wiki is public too.
+
+### When your session ends
+
+A session ends after a time without activity and after a maximum lifetime, by default one hour and twelve hours
+([`auth.sessions`](../reference/configuration.md#auth)). Quader then shows **Your session has ended**: **Sign in again** returns you
+to the same page, **Copy draft as JSON** first saves what you were editing, **Not now** closes the dialog.
+
+Creating a token or another credential needs a recent sign-in: Quader asks **Confirm it is you**, and the form keeps your entries.
+
+### If the sign-in fails
+
+The page **Sign-in failed** names a reason; **Start the sign-in again** returns to the sign-in screen.
+
+| Reason | What to do |
+|---|---|
+| `flow_expired` | The sign-in took too long or a page of it opened twice: start again |
+| `browser_mismatch` | Start and finish it in the same browser and profile |
+| `user_disabled`, `not_provisioned`, `not_in_allowed_group` | Your account is disabled, missing or not in an admitted group: ask an administrator |
+| `email_unverified` | Verify your email address at your identity provider |
+| `provider_unavailable` | Try again later |
+| any other | Tell an administrator the code and the time |
+
+### Sign out
+
+User menu › **Sign out** ends this session in every tab; depending on the installation also at your identity provider. Your other
+browsers stay signed in: **Profile and tokens › Sessions › End all other sessions** ends them.
+
+## The screen
+
+![A project's screen: the top bar, the project's side bar and a repository's page](../shots/shell-project.light.png)
+
+| Part | What it holds |
+|---|---|
+| Top bar | The menu button, **Quader** (back to your projects), the [search](search.md), **Admin** for administrators, **Documentation** (the page for the screen you are on), **Theme**, the user menu (**Profile and tokens**, **Guides**, **Language**, **Sign out**) |
+| Side bar in a project | The project switcher, **Repositories**, **Packages**, **Vulnerabilities**; for members above Reader also **Access** and **Settings** |
+| Side bar elsewhere | **Your work**: **Projects**, **Repositories** of every project, **Guides**, **Recently opened** (your last five repositories in this browser); auditors and administrators also **Security audit** |
+| Breadcrumbs | Where you are, each step a link back: **Projects › web › Repositories › npm-internal** |
+
+The start page lists your projects, then those whose level admits you; with exactly one project it opens that one. A screen you may
+read but not change names whom to ask, for example "Read only. Ask priya, an Owner of web, to change this."
+
+The side bar is pinned on wide windows, **Collapse sidebar** hides it, and on a narrow window it opens from the menu button. Quader
+remembers both, and the folded groups, in this browser.
+
+You never reload a page: a screen that shows what changes on the server reads it again while you look at it, keeps your open rows and
+your typing, and catches up when you return to its tab. A form someone else saved meanwhile shows both versions when you save.
+
+## Your preferences
+
+**Profile and tokens › Profile**, section **Preferences**, then **Save preferences**. They follow your account to every browser.
+
+| Preference | Choices |
+|---|---|
+| **Language** | English or Deutsch; also in the user menu. It stands in the address (`/ui/en/`, `/ui/de/`); without one, Quader uses your saved choice, else your browser's |
+| **Time format** | **With the weekday** (`26.11.2026 21:39:22 (Thu.)`, the default unless your administrator chose another), **Without the weekday**, **ISO 8601**, **British**, **American**, **Your language's own**, **Installation default**. Times stand in your browser's time zone |
+| **Theme** | **Follow the system**, **Light** or **Dark**; also in the top bar |
+| **Keyboard shortcuts with a single key** | On by default; `/` opens the search |
+
+## Your avatar
+
+Until you upload a picture, Quader shows a robot generated for you. **Profile and tokens › Profile › Public avatar › Choose file…**
+takes a PNG, JPEG or WebP image of at most 1 MiB and at least 32 by 32 pixels, not animated. Quader keeps a centred square of 256 by
+256 pixels and nothing else of the file. **Remove avatar** brings the robot back; an administrator can remove a picture too.

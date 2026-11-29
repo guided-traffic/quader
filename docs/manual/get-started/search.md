@@ -1,61 +1,39 @@
 # Search
 
-The search field in the top bar finds repositories, packages and projects you may read, and takes you to your usual places. This
-page explains what the field offers before and while you type, how to narrow it to one kind, the keys that reach it, and the results
-page that Enter opens.
+Find the repositories, packages and projects you may read from the field in the top bar.
 
-## Opening the field
+![The opened search field before you type: places and the repositories and projects you visit most](../shots/search-open.light.png)
 
-Click the field, or press `/` anywhere outside a text field, or Ctrl+K (⌘K on a Mac). On a narrow window the field is a search
-button in the top bar; it opens the search over the whole width, and **Close** or Escape closes it again.
+## Open the field
 
-`/` works while **Keyboard shortcuts with a single key** is on in your [profile](getting-started.md); it is on unless you turn it
-off. Ctrl+K and ⌘K work either way. Without signing in, while an installation has public content, the field is there too, with
-Ctrl+K and ⌘K.
+| Key | Works |
+|---|---|
+| Click | Always; on a narrow window the field is a search button, and **Close** or Escape closes it |
+| `/` | Outside a text field, while **Keyboard shortcuts with a single key** is on in your [preferences](sign-in-and-find-your-way.md#your-preferences) |
+| Ctrl+K, ⌘K on a Mac | Always, also without signing in where the installation has public content |
 
-## Before you type
+## What the field lists
 
-The opened field lists, in this order:
+| When | The list |
+|---|---|
+| Before you type | **Places** (Projects, Repositories, Guides, Profile, Personal tokens, and for auditors and administrators the **Security dashboard**), up to five repositories and five projects you visit most, **View all my projects** |
+| From two characters | The best matches, grouped as **Repositories**, **Packages**, **Projects**, **Documentation** (of Ansible collections) and **Pages**, each with where it lives (`npm-vendor · web-frontend`); a group with more ends with **All … for "…"** |
 
-1. **Places**: Projects, Repositories, Guides, Profile and Personal tokens, and for an auditor or an administrator of the installation the [Security dashboard](../security/security-dashboard.md).
-2. **Frequently visited repositories**: the repositories you opened most often lately, up to five.
-3. **View all my projects**.
-4. **Frequently visited projects**: up to five.
+Your visits stay in this browser and for your sign-in only; an entry you can no longer read is left out.
 
-Quader keeps what you visited in your browser, for your sign-in only: another person signing in on the same browser sees none of
-your entries, and a second browser starts empty. Only what you may still read is shown; an entry you lost access to is left out.
-
-## While you type
-
-From two characters on, the field asks Quader for the best matches of what you may read, a moment after you stop typing, and shows
-them in groups: **Repositories**, **Packages**, **Projects**, then **Pages** of Quader itself. Each entry shows where it lives, for
-example `npm-vendor · web-frontend`, and the text you typed is bold. A group with more matches ends with **All repositories for
-"…"** (packages, projects), which opens the results page on that tab.
-
-Use the arrow keys to move through the entries and Enter to open one, or click it. Escape closes the list; a second Escape empties
-the field. When newer suggestions arrive while you move through the list, the entry you moved to stays highlighted wherever it now
-stands; if it is no longer suggested, no entry is highlighted, and Enter opens the results page.
-
-If you search very quickly, Quader may ask you to wait: the list says **Too many searches** and when suggestions return.
-
-## Narrowing to one kind
-
-The filter button at the end of the field narrows the search to **Repositories**, **Packages** or **Projects**. The chosen kind
-shows as a chip at the start of the field; its × or Backspace in an empty field returns to **All**.
+Arrow keys move, Enter opens, Escape closes the list, a second Escape empties the field. **Too many searches** asks you to wait and
+says when suggestions return. The filter button at the end of the field narrows the search to **Repositories**, **Packages**,
+**Projects** or **Documentation**; × on the chip returns to **All**.
 
 ## The results page
 
-Enter without choosing an entry opens the results page **Search**, in the area you work in. Its tabs **Repositories**, **Packages**
-and **Projects** list everything you may read that matches your text, 25 at a time with **Load more**. A repository's row names its
-project, package type and kind; its address is on the repository's **Set up client**. A package shows the project and repository
-that hold it.
+Enter without a chosen entry opens **Search** in the area you work in: the tabs **Repositories**, **Packages**, **Projects** and
+**Documentation**, 25 rows at a time with **Load more**.
 
 ## For administrators
 
-An administrator of the installation also sees, last and apart, the pages of the admin area, users and groups, each marked **Admin
-area**. Only choosing one of those marked entries opens the admin area; Enter and the results page always stay in the area you work
-in. See [the admin dashboard](../administer/dashboard.md).
+**Who:** administrators of the installation
 
-The two system repositories of the project Upstream, `scanner-trivy` and `clamav`, which only administrators read, are found
-like any repository and carry the badge **System**, in the suggestions and on the results page: Quader keeps them for its scanners, and
-no client can use them ([Upstream registries](../administer/upstream-registries.md#where-the-system-repositories-show)).
+The list also shows the pages of the admin area, users and groups, last and marked **Admin area**. Only such an entry opens the admin
+area; Enter and the results page stay where you work. The system repositories `scanner-trivy` and `clamav` of the project Upstream
+show with the badge **System**; no client can use them ([The project Upstream](../use/repositories.md#the-project-upstream)).

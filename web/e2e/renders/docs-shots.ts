@@ -42,6 +42,15 @@ export const docsShots: readonly DocsShot[] = [
     state: 'package',
     region: 'main quader-remote-upstream quader-data-table >> nth=0',
   },
+  // Get started and Use (docs/manual/get-started/, docs/manual/use/).
+  { id: 'sign-in', screen: 'login', kind: 'anonymous', state: '', region: 'main', height: 548 },
+  { id: 'shell-project', screen: 'repository-npm-local', kind: 'plain', state: '', region: 'body' },
+  { id: 'search-open', screen: 'search-field', kind: 'power', state: 'search-empty', region: 'body', height: 520 },
+  { id: 'repository-images', screen: 'repository-oci', kind: 'plain', state: '', region: 'main' },
+  { id: 'packages-install', screen: 'packages-row-menu', kind: 'plain', state: 'row-menu', region: 'body' },
+  { id: 'package-version', screen: 'package-version-npm', kind: 'plain', state: '', region: 'main' },
+  { id: 'tokens-list', screen: 'profile-tokens', kind: 'plain', state: '', region: 'main quader-profile-tokens' },
+  { id: 'usage-page', screen: 'profile-usage', kind: 'plain', state: '', region: 'main quader-profile-usage' },
 ];
 
 /**

@@ -1,0 +1,119 @@
+- link "Skip to main content":
+  - /url: "#main"
+- banner:
+  - link "Quader":
+    - /url: /ui/
+  - search "Search":
+    - text: Search
+    - combobox "Search" [expanded]
+    - 'button "Filter: All"'
+    - listbox "Suggestions":
+      - group "Places":
+        - option "Projects"
+        - option "Repositories"
+        - option "Guides"
+        - option "Profile"
+        - option "Personal tokens"
+      - group "Frequently visited repositories":
+        - option "npm-internal · web-frontend"
+        - option "assets · web-frontend"
+      - option "View all my projects"
+      - group "Frequently visited projects":
+        - option "Web frontend · web-frontend"
+  - link "Documentation (opens in a new tab)":
+    - /url: /docs/administer/projects
+  - button "Theme"
+  - button "priya User menu"
+- complementary:
+  - navigation "Main navigation":
+    - group "Your work":
+      - paragraph: Your work
+      - list:
+        - listitem:
+          - link "Projects":
+            - /url: /ui/projects
+        - listitem:
+          - link "Repositories":
+            - /url: /ui/repositories
+        - listitem:
+          - link "Guides":
+            - /url: /ui/guides
+        - listitem:
+          - button "Recently opened"
+  - button "Collapse sidebar"
+- main:
+  - heading "Projects" [level=1]
+  - paragraph: Find a project and explore the repositories and packages it holds.
+  - search "Filter projects":
+    - searchbox "Filter projects"
+  - checkbox "Your projects"
+  - text: Your projects
+  - table "Your projects":
+    - caption: Your projects
+    - rowgroup:
+      - row "Project Description Visibility Your role About the column Your role Repositories Members":
+        - columnheader "Project"
+        - columnheader "Description"
+        - columnheader "Visibility"
+        - columnheader "Your role About the column Your role":
+          - text: Your role
+          - button "About the column Your role"
+        - columnheader "Repositories"
+        - columnheader "Members"
+    - rowgroup:
+      - row "Upstream Built-in upstream The public registries this installation offers to every project. Visibility Each registry has its own visibility. Repositories 14":
+        - rowheader "Upstream Built-in upstream":
+          - link "Upstream":
+            - /url: /ui/projects/upstream
+          - text: Built-in upstream
+        - cell "The public registries this installation offers to every project."
+        - cell "Visibility Each registry has its own visibility."
+        - cell "Repositories 14"
+      - row "Platform engineering platform Base images, Debian packages, NuGet libraries and automation for every team. Visibility Public Public Your role Developer Repositories 19 Members 2":
+        - rowheader "Platform engineering platform":
+          - link "Platform engineering":
+            - /url: /ui/projects/platform
+          - text: platform
+        - cell "Base images, Debian packages, NuGet libraries and automation for every team."
+        - cell "Visibility Public Public":
+          - text: Visibility
+          - img "Public": public
+          - text: Public
+        - cell "Your role Developer"
+        - cell "Repositories 19"
+        - cell "Members 2"
+      - row "Web frontend web-frontend The customer portal's packages, container images and static assets. Visibility Internal Internal Your role Owner Repositories 10 Members 2":
+        - rowheader "Web frontend web-frontend":
+          - link "Web frontend":
+            - /url: /ui/projects/web-frontend
+          - text: web-frontend
+        - cell "The customer portal's packages, container images and static assets."
+        - cell "Visibility Internal Internal":
+          - text: Visibility
+          - img "Internal": shield
+          - text: Internal
+        - cell "Your role Owner"
+        - cell "Repositories 10"
+        - cell "Members 2"
+      - row "Customer portal release engineering and delivery customer-portal-release-delivery Release pipelines, signing keys and the delivery automation of the customer portal. Visibility Internal Internal Repositories 1 Members 0":
+        - rowheader "Customer portal release engineering and delivery customer-portal-release-delivery":
+          - link "Customer portal release engineering and delivery":
+            - /url: /ui/projects/customer-portal-release-delivery
+          - text: customer-portal-release-delivery
+        - cell "Release pipelines, signing keys and the delivery automation of the customer portal."
+        - cell "Visibility Internal Internal":
+          - text: Visibility
+          - img "Internal": shield
+          - text: Internal
+        - cell "Repositories 1"
+        - cell "Members 0"
+  - navigation "Legal information":
+    - list:
+      - listitem:
+        - link "Imprint":
+          - /url: /ui/legal/imprint
+      - listitem:
+        - link "Privacy notice":
+          - /url: /ui/legal/privacy
+- status
+- alert

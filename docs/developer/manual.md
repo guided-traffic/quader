@@ -185,7 +185,7 @@ A page or heading a screen links to that is renamed fails `tsc` through the gene
 
 ## What is not done yet
 
-- No internet export (D5); the pages but the pilot
-  [Curating a remote repository](../manual/security/remote-curation.md) are today's, moved, not yet rewritten (C1 to C8).
+- No internet export (D5); the pages on `notRewritten` of [rules_test.go](../../internal/manual/rules_test.go) are
+  today's, moved, not yet rewritten (C2 to C8).
 - A Bastion serves no documentation; the one link of a view the Bastion shares (an Ansible role's "How to publish a role") opens
   `/docs/…` there, which the Bastion answers 404.

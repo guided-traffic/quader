@@ -46,6 +46,8 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/search', 'get-started/search'],
   ['/security', 'security/security-dashboard'],
   ['/guides', 'formats/client-setup'],
+  // The profile's preferences, avatar and sessions (R-UI-029).
+  ['/profile', 'get-started/sign-in-and-find-your-way'],
   ['/profile/tokens', 'use/access-tokens'],
   // >>> W-26 limits
   ['/profile/usage', 'use/usage-and-limits'],

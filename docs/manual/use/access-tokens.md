@@ -1,119 +1,83 @@
 # Personal access tokens
 
-A personal access token lets a tool such as npm, pnpm, Yarn or curl act as you without your password. This page explains what a token is and how it is recognised, how to create one with a narrow scope and a lifetime, how to see, rotate and revoke your tokens, how clients and scripts send a token, what happens when it expires, and how personal tokens differ from the service-account tokens that administrators manage.
+Let a tool such as npm, docker or curl act as you without your password, with only the repositories and actions it needs.
+
+![Personal tokens: a token with its scope, expiry and last use, Rotate and Revoke, Create token at the top](../shots/tokens-list.light.png)
 
 ## What a token is
 
-- A token **acts as you**. It never holds more than your own permissions, the roles you hold in projects included: its scope can only narrow them. When your permissions or roles change, so do the token's, and while your account is disabled, the token does not work.
-- The **value is shown once**, when the token is created. Quader stores only a hash of it, so nobody, administrators included, can show it again.
-- Clients send the token as a **bearer token** (`Authorization: Bearer <token>`) or as the **password of HTTP Basic authentication** with any user name, unless an administrator switched Basic authentication off. A Basic request with your account password instead of a token is refused.
-- The browser session of the UI is not a token; the UI never needs one.
+- A token **acts as you**, never with more than your own permissions and project roles; its scope only narrows them. While your account
+  is disabled, it does not work.
+- Its **value is shown once**. Quader keeps only a hash; nobody can show it again.
+- A client sends it as a bearer token (`Authorization: Bearer <token>`) or as the password of HTTP Basic authentication with any user
+  name, unless an administrator switched Basic off. Your browser session needs no token.
 
-### Token prefixes
-
-Every token has 57 characters: a prefix, 43 random letters and digits, and a 6-character checksum that catches a mistyped or truncated value.
-
-| Prefix | Type | Owner |
+| Prefix | Type | Created by |
 |---|---|---|
-| `qdr_pat_` | Personal access token (`pat`) | A user; created by the user |
-| `qdr_sat_` | Service-account token (`sat`) | A service account; created by an administrator, or by an Owner of the account's project |
-| `qdr_cit_` | CI token (`cit`) | A GitLab CI job, through the token exchange ([GitLab CI pipelines](gitlab-ci-pipelines.md)) |
+| `qdr_pat_` | Personal access token | You |
+| `qdr_sat_` | Service-account token | An administrator or an Owner of the account's project ([Managing tokens](../administer/tokens.md)) |
+| `qdr_cit_` | CI token | A GitLab CI job, by the exchange ([GitLab CI pipelines](gitlab-ci-pipelines.md)) |
 
-A container client that signs in with one of these tokens receives a short-lived registry token that starts with `qdr_rgt_`, issued for it by Quader's token service ([Container images with Docker and Podman](../formats/container-images.md#sign-in)). A registry token is not listed among your tokens: it names the token it was issued for, holds no more than that token, and stops working when that token is revoked.
-
-Lists show a token by its description and its **hint**, the prefix plus the first four random characters, such as `qdr_pat_Ab3x`.
+A token is 57 characters: the prefix, 43 random characters and a checksum that catches a typo. Lists show its **hint**, such as
+`qdr_pat_Ab3x`. A container client signed in with a token gets a short-lived `qdr_rgt_` registry token, which ends with it.
 
 ## Create a token
 
-1. Open the user menu and choose **Profile and tokens**; the page **Personal tokens** opens (the tabs **Profile**, **Personal tokens** and **Sessions** under its heading switch between the pages of your profile).
-2. Choose **Create token** at the top right.
-3. Fill in the form (below) and choose **Create token**.
-4. The panel **Your new token** shows the value. Choose **Copy** (or **Show** to read it), store it where your tool reads it, then choose **I have copied it**. Leaving the page also discards the value.
+1. User menu › **Profile and tokens** opens **Personal tokens**; select **Create token**.
+2. Fill in the form and select **Create token**. Quader may ask you to sign in again first; your entries stay.
+3. **Your new token** shows the value: **Copy** it to where your tool reads it, then **I have copied it**.
 
 | Field | What to enter |
 |---|---|
-| **Description** | What the token is for, for example the machine or the job. Required, at most 1024 characters |
-| **Lifetime** | **Server default**, **7 days**, **30 days**, **90 days**, **1 year** or **Custom date** |
-| **Expires on (UTC)** | With **Custom date**: the token expires at the end of that day, in UTC |
-| **Scope** | **All repository permissions of the owner, without administration** (preselected), **Only the repositories and actions below**, or, if you are an administrator, **Administrator: everything on this installation**. Only the last one can administer the installation or act on every repository; such a token loses that power while you are no administrator |
-| **Repositories** | With a restricted scope: one repository per line with its project, for example `web/npm-internal`, or a pattern such as `web/npm-team-*`; a key without its project is refused (`invalid_scope`) |
-| **Package patterns (optional)** | One pattern per line, for example `@team-a/*`; empty means every package |
+| **Description** | What the token is for, the machine or the job |
+| **Lifetime** | **Server default** (90 days), **7 days**, **30 days**, **90 days**, **1 year** or **Custom date** (expires at the end of that day, UTC); at most one year unless an administrator set otherwise |
+| **Scope** | **All repository permissions of the owner, without administration** (preselected), **Only the repositories and actions below**, or for an administrator **Administrator: everything on this installation** |
+| **Repositories** | With a restricted scope: `web/npm-internal` or a pattern such as `web/npm-team-*`, one per line, always with the project |
+| **Package patterns (optional)** | Such as `@team-a/*`; empty means every package |
 | **Actions** | With a restricted scope: `read`, `annotate`, `deploy`, `overwrite`, `delete`, `manage` |
+| **Endpoints** | Shown if you may read endpoints: binds the token to the endpoints you tick |
 
-Creating a token needs a recent sign-in. If your last sign-in is too long ago, Quader asks you to [sign in again](../operate/troubleshooting.md#session-ended-and-re-authentication); your entries are kept and the form reopens with them.
+You hold at most 50 active tokens; an installation can allow tokens only to some groups
+([`auth.tokens`](../reference/configuration.md#auth)). A token made here carries no system role: as an Owner you act through it as a
+Maintainer.
 
 ### Choose the scope
 
-Give each tool its own token with only what it needs. The actions a client needs:
+Give each tool its own token with only what it needs. Through a virtual repository, list its members too.
 
 | Task | Actions |
 |---|---|
-| Install packages, download files | `read` |
-| Publish a package, set a dist-tag | `read`, `deploy` |
-| Upload a new file | `deploy` |
+| Install, download, read a Debian repository (without package patterns) | `read` |
+| Publish a package, push a NuGet package, set a dist-tag | `read`, `deploy` |
+| Upload a new file or Debian package | `deploy` |
 | Replace a file with other bytes | `deploy`, `overwrite` |
-| Unpublish a package version | `read`, `delete` |
-| Push a NuGet package, or list a NuGet version again | `read`, `deploy` |
-| Unlist or delete a NuGet version | `read`, `delete` |
-| Read a Debian repository with APT | `read`, with no package patterns: the index lists every package of a suite |
-| Upload a Debian package, or add a suite to it | `deploy` |
-| Remove a Debian package from a suite, or delete it | `delete` |
-| Delete a file | `delete` |
+| Unpublish, unlist or delete an npm or NuGet version | `read`, `delete` |
+| Delete a file, remove a Debian package | `delete` |
 
-Through a virtual repository a client reads the members as well, so list the members next to the virtual repository, or use a pattern that covers them. [Permissions](../administer/permissions.md) explains the actions.
+A token with a restricted scope cannot change your profile or preferences, see your sessions, or reach your tokens but itself and those
+created with it. [Permissions](../administer/permissions.md) explains the actions.
 
-A token created in the UI carries your permissions on repositories, those of your project roles included, but none of your system roles, so it cannot perform administrative operations that need a role, even when you hold one. As an Owner of a project you act through such a token as a Maintainer: every action on the project's repositories, but not the administration of the project (its members, policies, service accounts, CI mappings and repository settings). The scope of the API has members for that (`admin`, `system`), which the form does not offer.
+## Rotate, revoke, expire
 
-### Choose the lifetime
-
-Every personal token expires. **Server default** is 90 days and the longest lifetime is one year, unless an administrator set other values; a longer request is refused with `ttl_exceeds_maximum`, not shortened.
-
-### Bind a token to endpoints
-
-An installation can serve its repositories on further endpoints, for example one for customers. A token can be bound to endpoints by name; it then works on those endpoints only. If you may read endpoints, the form has a field **Endpoints** with one checkbox for each endpoint that accepts personal tokens (a further endpoint usually does not, so it is not offered); without that permission the form has no such field, and the binding is the `endpoints` member of the scope in the API. Further endpoints accept only service-account tokens bound to them unless an administrator configured otherwise, so for such an endpoint ask the administrator for a token. [Endpoints and exposure rules](../operate/endpoints.md) describes the endpoints.
-
-### Limits
-
-You can hold 50 active personal tokens unless the administrator set another number (`409` `token_limit_reached`: revoke one first). An installation can restrict personal tokens to members of certain groups (`403` `pat_not_allowed`). The local break-glass administrator holds no tokens.
-
-## See your tokens
-
-**Personal tokens** lists your active tokens; tick **Show revoked and expired tokens** to see the others.
-
-| Column | Shows |
+| Act | What happens |
 |---|---|
-| **Token** | Your description and the hint of the value, which starts with the type (`qdr_pat_…`) |
-| **Scope** | **All repository permissions of the owner, without administration**, **Administrator: everything on this installation** (with **Administrator rights inactive** while you do not hold the role), or the number of repository grants; a warning when the token is bound to an endpoint that is no longer configured |
-| **Expires** | How long until it expires ("in 4 weeks"; point at it for the time); **Expires soon** within seven days of the expiry; **Never** |
-| **Last used** | How long ago the token last authenticated a request, recorded in batches, so it can be a few minutes behind; **Not used yet** for a token without a recorded use |
-| **Created** | How long ago it was created; in a narrower window it is left out |
-| At the end | **Rotate** and **Revoke** for an active token; **Expired** or **Revoked** for the others |
+| **Rotate** | A new value, same description and scope; the old one stays valid **Not at all**, **One hour** or **One day** |
+| **Revoke** | Ends the token on every replica within seconds, for good, with the tokens created from it |
+| **Revoke all tokens** | In **Advanced** at the end of the page |
+| Expiry | The token answers `401` `invalid_token`; nothing renews it. **Show revoked and expired tokens** lists it until its record is deleted, 90 days later by default |
 
-## Rotate a token
-
-Rotating replaces a token's value and keeps its description and scope, for example on a schedule or when a value may have been seen.
-
-1. Choose **Rotate** next to the token.
-2. Under **The old token stays valid for**, choose **Not at all (revoked now)**, **One hour** or **One day**, and choose **Rotate**.
-3. Copy the new value from **Your new token** and replace the old one everywhere within the overlap.
-
-The new token gets the lifetime of the old one, at most the current maximum. Only the owner rotates a personal token; an expired or revoked token cannot be rotated.
-
-## Revoke a token
-
-Choose **Revoke** next to a token and confirm; **Revoke all tokens**, the red button in the closed section **Advanced** at the end of the page, revokes every token you hold after you confirm. A revoked token stops working on every replica within seconds, and revoking cannot be undone. Tokens that were created with this token through the API are revoked with it.
-
-If a token leaked, revoke it at once. Anyone who has the value, signed in or not, can revoke it by sending `{"token": "<value>"}` to `POST /api/v1/tokens/revoke`; for a caller who is not an administrator the answer is `202` and does not say whether the token existed. An administrator can also revoke it by value on the **Tokens** screen.
+> [!WARNING]
+> A leaked token: revoke it at once. Anyone holding the value can revoke it by sending `{"token": "<value>"}` to
+> `POST /api/v1/tokens/revoke`, without signing in.
 
 ## Use a token
 
-### In package clients
-
-Keep the token in the environment variable `QUADER_TOKEN` (or the name your installation configured; the snippets show it) and let the client read it, so no configuration file holds the secret. [Connecting a package client](../formats/client-setup.md) explains the configuration of npm, pnpm, Yarn and curl, and the page **Set up client** of a repository shows it for your installation.
+Keep the token in the environment variable `QUADER_TOKEN` and let the client read it, so no file holds the secret.
+**Set up client** on a repository shows how ([Connecting a package client](../formats/client-setup.md)).
 
 ### With curl and the management API
 
-Hand the token to curl on standard input, so that it appears neither on the command line nor in the process list. The function below is the one the generic repository snippets define:
+Hand the token to curl on standard input, so it stays out of the command line and the process list:
 
 ```shell
 quader_curl() {
@@ -121,35 +85,19 @@ quader_curl() {
 header = "Authorization: Bearer ${QUADER_TOKEN}"
 EOF
 }
-quader_curl --fail https://quader.example.com/api/v1/tokens/current
+quader_curl --fail https://quader.example.com/api/v1/tokens/current   # example: describes this token
 ```
 
-Useful calls with a token:
-
-| Call | Does |
-|---|---|
-| `GET /api/v1/tokens/current` | Describes the token that authenticates the request |
-| `DELETE /api/v1/tokens/current` | Revokes that token, for example as the last step of a job |
-| `GET /api/v1/tokens` | Lists your tokens; a token with a restricted scope lists itself and the tokens created with it |
-| `POST /api/v1/tokens` | Creates a token from the presenting personal token: same owner, a scope no broader, an expiry no later (`403` `derivation_exceeds_parent` otherwise) |
-
-A token created from another one is revoked when its parent is revoked.
-
-A token with a restricted scope (neither **All repository permissions of the owner, without administration** nor **Administrator: everything on this installation**) acts on your repositories as its scope allows, and on nothing else of your account. It cannot change your profile picture or your preferences, list or end your sessions, or revoke all your tokens (`403` `forbidden`); it reads your user record and preferences. Of your tokens it lists, reads, revokes and rotates only itself and the tokens created with it, also those its predecessor created before you rotated it; your other tokens answer `404` to it, so a leaked token made for one repository can neither see nor end them. If you are an administrator and give such a token the administrator scope (`admin: true`) or a capability such as revoking tokens, it can still reach your sessions and tokens through the administration routes (`/api/v1/users/<your username>/…`), as it can every user's. It does not cancel a job you started (`403`) and does not change the owners of your packages unless its scope lists `manage` on them. Sign in, or use a token with **All repository permissions of the owner, without administration**, for the rest.
-
-## When a token expires
-
-An expired token is refused with `401` `invalid_token`, the same answer as for an unknown or revoked token. Nothing renews it: create a new token, or rotate the old one before it expires. The list shows it as **Expired** while **Show revoked and expired tokens** is ticked; Quader deletes the record 90 days after the expiry or revocation, unless an administrator set another period.
+The token operations, such as revoking the token of the request as a job's last step, are in the
+[API reference](../reference/api.md#tokens).
 
 ## Personal and service-account tokens
 
 | | Personal token | Service-account token |
 |---|---|---|
-| Prefix | `qdr_pat_` | `qdr_sat_` |
-| Acts as | You | A service account, independent of any person |
-| Created by | You, under **Personal tokens** | An administrator, or an Owner of the account's project ([Managing tokens](../administer/tokens.md)) |
-| Use | Your own machine and tools | CI jobs and other automation |
-| Lifetime | Always expires | Expires; can be non-expiring where the installation allows it |
-| Further endpoints | Refused unless an administrator allows personal tokens there | The token type further endpoints accept by default |
+| Acts as | You | A service account, independent of a person |
+| For | Your own machine and tools | CI jobs and other automation |
+| Lifetime | Always expires | Expires, or never where the installation allows |
+| Further endpoints | Refused unless an administrator allows them | Accepted by default |
 
-A GitLab CI job needs no stored token: it exchanges the ID token GitLab gives it for a token that lives minutes ([GitLab CI pipelines](gitlab-ci-pipelines.md)). For other automation, ask an administrator or an Owner of your project for a service-account token with only the permissions the job needs, and store it as a masked, protected variable named `QUADER_TOKEN`.
+A GitLab CI job needs neither: it exchanges its ID token for a CI token ([GitLab CI pipelines](gitlab-ci-pipelines.md)).

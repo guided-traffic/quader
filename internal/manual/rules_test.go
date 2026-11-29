@@ -11,8 +11,6 @@ import (
 // notRewritten are the pages the content packages have not yet rewritten to the page rules (Q-UI-1678): each takes its pages off
 // this list, and the last one removes it. A page on it that keeps every rule fails the test until it leaves.
 var notRewritten = []string{
-	"get-started/getting-started", "get-started/search",
-	"use/repositories", "use/packages", "use/access-tokens", "use/usage-and-limits", "use/gitlab-ci-pipelines",
 	"formats/client-setup", "formats/container-images", "formats/container-repositories", "formats/apt-packages",
 	"formats/apt-repositories", "formats/ansible-collections", "formats/ansible-repositories", "formats/files",
 	"security/vulnerabilities", "security/security-dashboard", "security/signatures", "security/signature-settings",

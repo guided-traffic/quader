@@ -1,6 +1,8 @@
 {
   "mermaid": "12.3.0",
   "diagrams": {
+    "54d8e1b2b2f1": "get-started/quader-in-five-minutes.md",
+    "9b4b86abacd2": "use/gitlab-ci-pipelines.md",
     "bebfd010b12c": "security/remote-curation.md"
   }
 }

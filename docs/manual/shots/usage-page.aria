@@ -1,0 +1,119 @@
+- heading "Usage" [level=1]
+- paragraph: What you downloaded, and the limits that apply to you.
+- group "Period":
+  - button "Last hour"
+  - button "Last <time>" [pressed]
+  - button "Last <time>"
+- navigation "Profile pages":
+  - link "Profile":
+    - /url: /ui/profile
+  - link "Personal tokens":
+    - /url: /ui/profile/tokens
+  - link "Sessions":
+    - /url: /ui/profile/sessions
+  - link "Usage":
+    - /url: /ui/profile/usage
+- paragraph: Limits are counted, not applied yet.
+- region "Your limits":
+  - heading "Your limits" [level=2]
+  - region "Instance":
+    - heading "Instance" [level=3]
+    - paragraph: Your limits come from the rule for the group web-team at the instance, profile Partners with a contract for the nightly mirrors.
+    - table "Instance":
+      - caption: Instance
+      - rowgroup:
+        - row "Requests per hour 0 of 5,000 0 of 5,000":
+          - rowheader "Requests per hour"
+          - cell "0 of 5,000 0 of 5,000":
+            - meter "Requests per hour"
+            - text: 0 of 5,000
+        - row "From the cache per hour 0 B of 50 GB 0 B of 50 GB":
+          - rowheader "From the cache per hour"
+          - cell "0 B of 50 GB 0 B of 50 GB":
+            - meter "From the cache per hour"
+            - text: 0 B of 50 GB
+        - row "From the upstream per hour 0 B of 20 GB 0 B of 20 GB":
+          - rowheader "From the upstream per hour"
+          - cell "0 B of 20 GB 0 B of 20 GB":
+            - meter "From the upstream per hour"
+            - text: 0 B of 20 GB
+        - row "Upstream requests per hour Unlimited":
+          - rowheader "Upstream requests per hour"
+          - cell "Unlimited"
+        - row "Volume per day Unlimited":
+          - rowheader "Volume per day"
+          - cell "Unlimited"
+        - row "Parallel transfers 0 of 6 0 of 6":
+          - rowheader "Parallel transfers"
+          - cell "0 of 6 0 of 6":
+            - meter "Parallel transfers"
+            - text: 0 of 6
+        - row "Refused per hour Unlimited":
+          - rowheader "Refused per hour"
+          - cell "Unlimited"
+        - row "Requests per second 50 per second, 200 burst":
+          - rowheader "Requests per second"
+          - cell "50 per second, 200 burst"
+        - row "From the cache per second Unlimited":
+          - rowheader "From the cache per second"
+          - cell "Unlimited"
+        - row "From the upstream per second Unlimited":
+          - rowheader "From the upstream per second"
+          - cell "Unlimited"
+  - button "Explain for a repository"
+- region "Last <time>":
+  - heading "Last <time>" [level=2]
+  - button "Show as table"
+  - group "Requests, from the cache and from the upstream in five-minute points. Arrow keys read one point out.": Requests 50 0 From the cache 50 MB 0 From the upstream 0
+  - paragraph
+  - list "Legend":
+    - listitem: Five minutes each
+    - listitem: Refused requests or limit events
+- region "By repository":
+  - heading "By repository" [level=2]
+  - table "By repository":
+    - caption: By repository
+    - rowgroup:
+      - row "Repository Requests From the cache From the upstream":
+        - columnheader "Repository":
+          - button "Repository"
+        - columnheader "Requests":
+          - button "Requests"
+        - columnheader "From the cache":
+          - button "From the cache"
+        - columnheader "From the upstream":
+          - button "From the upstream"
+    - rowgroup:
+      - row "web-frontend/npm-internal 2,431 922.7 MB 0 B":
+        - rowheader "web-frontend/npm-internal"
+        - cell "2,431"
+        - cell "922.7 MB"
+        - cell "0 B"
+      - row "web-frontend/assets 1,003 2.7 GB 0 B":
+        - rowheader "web-frontend/assets"
+        - cell "1,003"
+        - cell "2.7 GB"
+        - cell "0 B"
+- region "By credential":
+  - heading "By credential" [level=2]
+  - table "By credential":
+    - caption: By credential
+    - rowgroup:
+      - row "Credential Requests From the cache From the upstream":
+        - columnheader "Credential"
+        - columnheader "Requests"
+        - columnheader "From the cache"
+        - columnheader "From the upstream"
+    - rowgroup:
+      - row "laptop qdr_pat_IKZc… 2,431 922.7 MB 0 B":
+        - rowheader "laptop qdr_pat_IKZc…":
+          - text: laptop
+          - code: qdr_pat_IKZc…
+        - cell "2,431"
+        - cell "922.7 MB"
+        - cell "0 B"
+      - row "Browser session 1,003 2.7 GB 0 B":
+        - rowheader "Browser session"
+        - cell "1,003"
+        - cell "2.7 GB"
+        - cell "0 B"

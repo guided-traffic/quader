@@ -271,6 +271,9 @@ describe('Session helpers and messages of the project screens (R-UI-041, R-UI-04
   it('R-UI-050 the project screens open the manual page about projects', () => {
     expect(helpFor('/projects')).toBe('/docs/administer/projects');
     expect(helpFor('/repositories?format=npm')).toBe('/docs/use/repositories');
+    expect(helpFor('/profile')).toBe('/docs/get-started/sign-in-and-find-your-way');
+    expect(helpFor('/profile/sessions')).toBe('/docs/get-started/sign-in-and-find-your-way');
+    expect(helpFor('/profile/tokens')).toBe('/docs/use/access-tokens');
     expect(helpFor('/projects/web/settings')).toBe('/docs/administer/projects');
     expect(helpFor('/projects/web/members')).toBe('/docs/administer/projects');
     expect(helpFor('/projects/web/packages/npm/left-pad')).toBe('/docs/use/packages');

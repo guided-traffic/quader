@@ -6,71 +6,46 @@
  * removed fails the build.
  */
 export interface DocPages {
-  'get-started/getting-started':
-    | 'continue-without-signing-in'
+  'get-started/quader-in-five-minutes':
+    | 'formats'
+    | 'two-ways-to-use-it'
+    | 'what-quader-keeps'
+    | 'where-to-go-next'
+    | 'who-sees-what';
+  'get-started/sign-in-and-find-your-way':
     | 'if-the-sign-in-fails'
-    | 'language-and-theme'
-    | 'screens-keep-themselves-current'
     | 'sign-in'
     | 'sign-out'
-    | 'the-screen-layout'
-    | 'the-side-bar'
-    | 'the-sign-in-screen'
-    | 'the-top-bar'
-    | 'time-format'
-    | 'what-quader-does-for-you'
+    | 'the-screen'
     | 'when-your-session-ends'
-    | 'where-to-go-next'
-    | 'your-avatar';
+    | 'your-avatar'
+    | 'your-preferences';
   'get-started/search':
-    | 'before-you-type'
     | 'for-administrators'
-    | 'narrowing-to-one-kind'
-    | 'opening-the-field'
+    | 'open-the-field'
     | 'the-results-page'
-    | 'while-you-type';
+    | 'what-the-field-lists';
   'use/repositories':
     | 'distribute-a-repository-through-a-bastion'
-    | 'formats-in-this-version'
-    | 'local-repositories'
-    | 'projects-and-repository-keys'
-    | 'remote-repositories'
+    | 'guides'
+    | 'keys-and-addresses'
     | 'repository-classes'
-    | 'repository-settings'
-    | 'set-up-client-and-the-guides'
     | 'the-content-of-a-repository'
     | 'the-project-upstream'
-    | 'the-upstream-and-the-downloads-of-a-remote-repository'
-    | 'virtual-repositories'
-    | 'what-you-see-depends-on-your-permissions';
+    | 'what-you-see';
   'use/packages':
     | 'a-packages-page'
     | 'a-versions-page'
     | 'deprecated-and-unlisted-versions'
-    | 'distribution-tags'
-    | 'filter-the-list'
-    | 'recently-opened-and-saved-views'
-    | 'sort-the-list'
-    | 'tabs'
     | 'the-command-of-a-version'
-    | 'the-readme'
-    | 'the-table-of-a-packages-versions'
-    | 'what-the-list-shows';
+    | 'the-packages-list';
   'use/access-tokens':
-    | 'bind-a-token-to-endpoints'
-    | 'choose-the-lifetime'
     | 'choose-the-scope'
     | 'create-a-token'
-    | 'in-package-clients'
-    | 'limits'
     | 'personal-and-service-account-tokens'
-    | 'revoke-a-token'
-    | 'rotate-a-token'
-    | 'see-your-tokens'
-    | 'token-prefixes'
+    | 'rotate-revoke-expire'
     | 'use-a-token'
     | 'what-a-token-is'
-    | 'when-a-token-expires'
     | 'with-curl-and-the-management-api';
   'use/usage-and-limits':
     | 'what-a-download-limit-is'
@@ -78,20 +53,11 @@ export interface DocPages {
     | 'when-a-download-is-refused'
     | 'your-usage-page';
   'use/gitlab-ci-pipelines':
-    | 'a-complete-pipeline'
     | 'before-you-start'
-    | 'exchange-the-id-token'
     | 'how-it-works'
-    | 'how-long-the-token-lives'
-    | 'narrow-the-token'
-    | 'request-the-id-token'
+    | 'request-and-exchange-the-id-token'
     | 'revoke-the-token-as-the-last-step'
-    | 'several-exchanges-in-one-job'
-    | 'use-the-token-with-npm'
-    | 'use-the-token-with-nuget'
-    | 'what-never-to-do'
-    | 'what-the-token-can-do'
-    | 'when-a-later-request-is-refused'
+    | 'use-the-token'
     | 'when-the-exchange-is-refused';
   'formats/client-setup':
     | 'a-token-in-the-snippets'

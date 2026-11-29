@@ -1,0 +1,24 @@
+- main:
+  - img "Quader"
+  - heading "Sign in" [level=1]
+  - form "Local administrator":
+    - text: Username
+    - textbox "Username"
+    - text: Password
+    - textbox "Password"
+    - button "Sign in"
+  - paragraph: or sign in with
+  - list:
+    - listitem:
+      - button "UI development users"
+  - paragraph:
+    - link "Continue without signing in":
+      - /url: /ui/
+  - navigation "Legal information":
+    - list:
+      - listitem:
+        - link "Imprint":
+          - /url: /ui/legal/imprint
+      - listitem:
+        - link "Privacy notice":
+          - /url: /ui/legal/privacy
