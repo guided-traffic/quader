@@ -3701,8 +3701,9 @@ Priority: **P1** · Covers: quader-only
 - **Mirrors:** a pass fetches the signatures of each kept top-level manifest (R-SIG-025) and writes the fetch's state completed, so the first
   pull of mirrored content through a gated repository is decided without a wait. The gate does not refuse a pass: the pass stores, the gate
   judges downloads.
-- **The Bastion** has no gate of its own, as for the malware gate (R-MAL-018): it caches only what the main installation served it, which
-  passed the gate there, and learns a narrowing from its feed (R-SIG-075) at its next read. It serves neither OCI nor Debian (R-BAS-015).
+- **The Bastion** has no gate of its own, as for the malware gate (R-MAL-018): it serves every format, OCI and Debian included
+  ([bastion.md](bastion.md#every-format) R-BAS-050 to R-BAS-060), caches only what the main installation served it, which passed the gate
+  there, and learns a narrowing at its next feed read, as the `content` entries of [bastion.md](bastion.md) R-BAS-015 (R-SIG-075).
 - **Stage 2:** the receipt attestation is made for a refused artifact as well, because it states what was received (R-SIG-053), and it
   carries no decision of the gate: the decision follows the anchors and changes with them, so a signed copy would contradict the screens
   after the next change, as the trust state would (Q-SIG-61). Quader issues no verification summary
