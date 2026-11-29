@@ -65,7 +65,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/admin/upstream', 'administer/upstream-registries'],
   ['/admin/endpoints', 'operate/endpoints'],
   // >>> M5b bastion
-  ['/admin/bastions', 'bastion/bastion'],
+  ['/admin/bastions', 'bastion/set-up-a-bastion'],
   // <<< M5b bastion
   ['/admin/users', 'administer/sign-in-and-identity'],
   ['/admin/groups', 'administer/sign-in-and-identity'],

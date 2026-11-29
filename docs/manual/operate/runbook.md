@@ -147,9 +147,9 @@ The backup alerts exist only with `backup.enabled: true`.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderBastionCallersPooled` | W | For 15 minutes a Bastion forwarded from an address its registration does not list: all its callers share one budget and one block | Add the address of its last contact on the Bastion's card ([addresses](../bastion/bastion.md#the-addresses-a-bastion-connects-from)) |
+| `QuaderBastionCallersPooled` | W | For 15 minutes a Bastion forwarded from an address its registration does not list: all its callers share one budget and one block | Add the address of its last contact on the Bastion's card ([addresses](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from)) |
 
-The alerts of the chart `quader-bastion` are in [The Quader Bastion](../bastion/bastion.md).
+The alerts of the chart `quader-bastion` are in [Run a Bastion](../bastion/run-a-bastion.md#alerts).
 
 ## An image scanner that does not answer
 

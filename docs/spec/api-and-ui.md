@@ -26189,7 +26189,7 @@ other filters are fields of its drawer; an opened event links its actor and its 
 **Choice:** (a). **Rationale:** the filters of a list are its drawer's (Q-UI-420); a link of the event would be the page's only such
 link. The development agent would revisit (b) if the page gains filter links for its other facts.
 
-**Applied in the spec:** R-UI-037; [manual](../manual/bastion/bastion.md) "Which keys a Bastion received". Code:
+**Applied in the spec:** R-UI-037; [manual](../manual/bastion/what-a-bastion-is.md) "Which keys a Bastion received". Code:
 [audit-log.ts](../../web/src/app/features/audit/audit-log.ts), [audit-api.ts](../../web/src/app/api/audit-api.ts).
 
 ### Q-UI-999 · A finding's status stands under its severity and its repository under its package, so the findings keep one form
@@ -33858,8 +33858,8 @@ deployment, true for as long as it runs, about what would happen on a restart du
 
 | Line | Kept or moved | Why |
 |---|---|---|
-| "A restart during an outage of the main installation empties the web interface; a bucket or persistent volumes keep it." under **Web interface** | Moved to the manual ([bastion.md, Kept or lost across a restart](../manual/bastion/bastion.md#kept-or-lost-across-a-restart)); no line, and no longer a reason to open a folded card (`cardWarns`) | A fact of the deployment, nothing to do now |
-| "These rules count what this Bastion serves. The installation's own rules count what it serves, including what this Bastion fetches." over the tab **Rules** of a Bastion's limits page (muted) | Moved to the manual ([Limits on the card](../manual/bastion/bastion.md#limits-on-the-card)) | An explanation: R-UI-267's "never a paragraph of the page" |
+| "A restart during an outage of the main installation empties the web interface; a bucket or persistent volumes keep it." under **Web interface** | Moved to the manual ([Kept or lost across a restart](../manual/bastion/web-interface.md#kept-or-lost-across-a-restart)); no line, and no longer a reason to open a folded card (`cardWarns`) | A fact of the deployment, nothing to do now |
+| "These rules count what this Bastion serves. The installation's own rules count what it serves, including what this Bastion fetches." over the tab **Rules** of a Bastion's limits page (muted) | Moved to the manual ([Limits on the card](../manual/bastion/limits-and-blocking.md#limits-on-the-card)) | An explanation: R-UI-267's "never a paragraph of the page" |
 | "The web interface shows nothing: the Helm configuration admits no request without a credential …", "Not built: … is not in config.server.additional_base_urls …", "Not built: the Bastion reported no base URL." | Kept, under the pair of rows of the web interface | Wrong now: the switch is on and visitors see nothing |
 | "Files of … still come through the main installation: …" under the direct reads, and its link | Kept | Wrong now: the switch does not act for that connection, and its address is to be fixed |
 | "Hands this Bastion the key of each file it reads from an encrypted connection." under the direct reads (muted) | Kept, muted | What leaves for the DMZ, read before switching (Q-UI-1619) |
@@ -33968,7 +33968,7 @@ a live read and a change into a warning change nothing, and a Bastion just creat
 **Replicas** and **Tokens** of an open card still open themselves on a warning (Q-UI-1622, Q-UI-1623). **Applied in the spec:** R-UI-240,
 Q-UI-1640; code: [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts),
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts);
-the manual: [bastion.md](../manual/bastion/bastion.md).
+the manual: [What a Bastion is](../manual/bastion/what-a-bastion-is.md).
 
 ### Q-UI-1666 · A repository's image and package list is a table at 1,440 px in both languages; a header longer than its values may wrap, and the name takes 10 rem at least
 
@@ -34038,7 +34038,7 @@ Bastion runs, nor that its Valkey was unreachable or refused.
 unreachable Valkey, and a mix of shared and per-replica replicas (a rollout) reads "per replica". **Applied in the spec:** R-UI-240,
 [bastion.md](bastion.md) R-BAS-137; code: [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts),
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts);
-the manual: [bastion.md](../manual/bastion/bastion.md).
+the manual: [What a Bastion is](../manual/bastion/what-a-bastion-is.md).
 
 ### Q-UI-1668 · A pair's card says that each deployment holds its share of the limits
 

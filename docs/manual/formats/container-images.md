@@ -110,7 +110,7 @@ endpoints:                    # values of the chart, example
 { "registry-mirrors": ["https://mirror.example.com"] }
 ```
 
-On the bound host `/v2/<name>/…` is that repository with the name as sent. Whether an engine sends its `docker login` credential to a mirror is not verified; a repository anonymous readers may read needs none. A Bastion whose address is the bound host serves the mirror the same way ([Bastion](../bastion/bastion.md#a-docker-engine-mirror-through-a-bastion)).
+On the bound host `/v2/<name>/…` is that repository with the name as sent. Whether an engine sends its `docker login` credential to a mirror is not verified; a repository anonymous readers may read needs none. A Bastion whose address is the bound host serves the mirror the same way ([Bastion](../bastion/set-up-a-bastion.md#a-docker-engine-mirror-through-a-bastion)).
 
 ## Not available
 

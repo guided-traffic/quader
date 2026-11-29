@@ -72,8 +72,12 @@ sections:
     icon: fort
     summary: Serve packages to the internet from a read-only Bastion.
     pages:
-      - { id: bastion, kind: task }
-      - { id: browsing-a-bastion, kind: task }
+      - { id: what-a-bastion-is, kind: concept }
+      - { id: set-up-a-bastion, kind: task }
+      - { id: limits-and-blocking, kind: task }
+      - { id: web-interface, kind: task }
+      - { id: direct-reads, kind: task }
+      - { id: run-a-bastion, kind: runbook }
 
   - id: operate
     title: Install and operate

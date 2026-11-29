@@ -1,0 +1,70 @@
+- main:
+  - heading "config-merge 2.4.0" [level=1]
+  - paragraph: config-merge, published by the seed of the renders
+  - text: npm latest
+  - button "Version 2.4.0, switch the version": 2.4.0
+  - 'button "2.4.0: Install"'
+  - region "Facts of this version":
+    - paragraph:
+      - text: ·
+      - button "Grade S · no findings"
+      - text: "No known vulnerabilities: 0 Critical · 0 High · 0 Medium · 0 Low · 0 Unknown · Malware scan"
+      - 'button "Malware scan: Unchecked. Details"': Unchecked
+      - text: · Published <time> ·
+      - time: <time>
+      - text: · 253 B · MIT
+    - list "Links":
+      - listitem:
+        - text: ·
+        - link "Source repository (opens another site)":
+          - /url: https://git.example.invalid/web/ui-kit.git
+  - tablist:
+    - tab "README"
+    - tab "Vulnerabilities" [selected]
+    - tab "Files"
+    - tab "Signatures"
+    - tab "Details"
+  - tabpanel "README"
+  - tabpanel "Vulnerabilities":
+    - region "platform/npm-open-source":
+      - heading "platform/npm-open-source" [level=2]
+      - paragraph:
+        - button "Grade S · no known vulnerabilities"
+      - paragraph: No known vulnerabilities
+      - list "Open findings":
+        - listitem:
+          - link "0 Critical":
+            - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=critical
+            - text: "0"
+        - listitem:
+          - link "0 High":
+            - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=high
+            - text: "0"
+        - listitem:
+          - link "0 Medium":
+            - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=medium
+            - text: "0"
+        - listitem:
+          - link "0 Low":
+            - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=low
+            - text: "0"
+        - listitem:
+          - link "0 Unknown":
+            - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=unknown
+            - text: "0"
+      - paragraph:
+        - text: · Checked now ·
+        - time: <time>
+  - tabpanel "Files"
+  - tabpanel "Signatures"
+  - tabpanel "Details"
+  - list:
+    - listitem:
+      - link "Imprint":
+        - /url: /ui/en/legal/imprint
+    - listitem:
+      - link "Privacy notice":
+        - /url: /ui/en/legal/privacy
+    - listitem:
+      - text: As of
+      - time: now

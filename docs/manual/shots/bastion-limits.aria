@@ -1,0 +1,31 @@
+- heading "Limits" [level=3]
+- paragraph: The ingress refuses more than 60 requests <time> per address, below this Bastion's flood figures.
+- paragraph: "Its last contact came from 198.51.100.21, which is not listed: callers through it share one budget and one block."
+- button "Add 198.51.100.21"
+- text: Preset
+- button "About Preset"
+- group "Preset":
+  - button "Internet"
+  - button "Partner network"
+  - button "Internal"
+- text: Custom Mode
+- button "About Mode"
+- group "Mode":
+  - button "Enforce"
+  - button "Audit" [pressed]
+- text: Maximum throughput
+- button "About Maximum throughput"
+- textbox "Maximum throughput of dmz-frankfurt-edge in MB/s": "150"
+- button "Save" [disabled]
+- meter "Throughput of dmz-frankfurt-edge against its maximum"
+- text: 132 MB/s of 150 MB/s Close to the limit Now
+- button "About Now"
+- paragraph:
+  - text: Cache 14.0 of 20.0 GB · 97 % hits · 9.0 GB protected ·
+  - link "4 callers limited · 2 addresses blocked":
+    - /url: /ui/admin/bastions/dmz-frankfurt-edge/limits/blocks
+- heading "Projects No project may distribute through it yet. About Projects" [level=3]:
+  - button "Projects No project may distribute through it yet."
+  - button "About Projects"
+- heading "Details Web interface, flood protection, addresses, rules" [level=3]:
+  - button "Details Web interface, flood protection, addresses, rules"

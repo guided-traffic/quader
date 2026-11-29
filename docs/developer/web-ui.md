@@ -2159,8 +2159,8 @@ How the pieces fit:
 ## The Bastions screen
 
 R-BAS-007 against the operations of R-BAS-004; decisions [Q-BAS-95](../spec/bastion.md#q-bas-95--the-bastions-screen-is-one-page-with-a-card-per-registration) to
-[Q-BAS-97](../spec/bastion.md#q-bas-97--the-reported-address-is-matched-against-the-listed-addresses-and-the-setup-needs-no-base-url-of-its-own). The manual page is
-[admin/bastion.md](../manual/bastion/bastion.md), which the "?" of the screen opens.
+[Q-BAS-97](../spec/bastion.md#q-bas-97--the-reported-address-is-matched-against-the-listed-addresses-and-the-setup-needs-no-base-url-of-its-own). The documentation page is
+[Set up a Bastion](../manual/bastion/set-up-a-bastion.md), which the screen's **Documentation** link opens.
 
 | Route or place | Component | Services | Notes |
 |---|---|---|---|

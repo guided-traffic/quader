@@ -11,7 +11,6 @@ import (
 // notRewritten are the pages the content packages have not yet rewritten to the page rules (Q-UI-1678): each takes its pages off
 // this list, and the last one removes it. A page on it that keeps every rule fails the test until it leaves.
 var notRewritten = []string{
-	"bastion/bastion", "bastion/browsing-a-bastion",
 }
 
 // TestR_UI_276_TheManualKeepsThePageRules: every page of the embedded documentation but those not yet rewritten keeps the page rules

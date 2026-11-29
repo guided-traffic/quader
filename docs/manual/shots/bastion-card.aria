@@ -1,0 +1,52 @@
+- region "artifacts":
+  - heading "artifacts pkgs-eu. example. com · , pkgs-us. example. com" [level=2]:
+    - button "artifacts" [expanded]
+    - text: pkgs-eu. example. com · , pkgs-us. example. com
+  - text: Connected
+  - button "Disable… artifacts"
+  - button "Delete artifacts"
+  - paragraph: Packages for our customers and partners
+  - text: Web interface
+  - button "About Web interface"
+  - switch "Web interface of artifacts" [checked]
+  - text: Last built
+  - time: <time>
+  - text: Documentation
+  - button "About Documentation"
+  - switch "Documentation in the web interface of artifacts" [checked]
+  - text: Direct reads from the object store
+  - button "About Direct reads from the object store"
+  - switch "Direct reads from the object store for artifacts"
+  - heading "Limits" [level=3]
+  - text: Preset
+  - button "About Preset"
+  - group "Preset":
+    - button "Internet" [pressed]
+    - button "Partner network"
+    - button "Internal"
+  - text: Mode
+  - button "About Mode"
+  - group "Mode":
+    - button "Enforce" [pressed]
+    - button "Audit"
+  - text: Maximum throughput
+  - button "About Maximum throughput"
+  - textbox "Maximum throughput of artifacts in MB/s": "200"
+  - button "Save" [disabled]
+  - meter "Throughput of artifacts against its maximum"
+  - text: 41 MB/s of 200 MB/s Now
+  - button "About Now"
+  - paragraph:
+    - text: Cache 7.0 of 10.0 GB · 97 % hits · 4.5 GB protected ·
+    - link "0 callers limited · 0 addresses blocked":
+      - /url: /ui/admin/bastions/artifacts/limits/blocks
+  - heading "Projects No project may distribute through it yet. About Projects" [level=3]:
+    - button "Projects No project may distribute through it yet."
+    - button "About Projects"
+  - heading "Details Web interface, flood protection, addresses, rules" [level=3]:
+    - button "Details Web interface, flood protection, addresses, rules"
+  - heading "Replicas 3 2 addresses · each holds half of the ceiling, slots and throughput · last contact <time> · version 0.42.0 · limits shared through Valkey About Replicas" [level=3]:
+    - button "Replicas 3 2 addresses · each holds half of the ceiling, slots and throughput · last contact <time> · version 0.42.0 · limits shared through Valkey"
+    - button "About Replicas"
+  - heading "Tokens 2 The next expires <time>" [level=3]:
+    - button "Tokens 2 The next expires <time>"

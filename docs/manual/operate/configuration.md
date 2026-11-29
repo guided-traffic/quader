@@ -94,7 +94,7 @@ config:
 - A language without its own text shows the other's, with a line that says so; a page with no text has no link.
 - The text is rendered like a README: links (`https`, `http`, `mailto`), tables and line breaks stay; scripts, styles and images do not load.
 - A change rolls the pods; open windows show it within half a minute. A Bastion shows the texts of its own chart
-  ([Bastion](../bastion/bastion.md#imprint-and-privacy-notice-of-the-web-interface)).
+  ([Bastion](../bastion/web-interface.md#imprint-and-privacy-notice)).
 
 ## Behind a transaction-mode pooler
 

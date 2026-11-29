@@ -74,7 +74,7 @@ Through a virtual repository a token reads what you may read of its members, and
 
 **Who:** whoever may read a repository its project distributes through a Bastion
 
-A Bastion is a read-only cache of this installation at an address of its own, for clients outside your network ([What a Bastion is](../bastion/bastion.md)). The same token, project and repository keys work there; only the host differs.
+A Bastion is a read-only cache of this installation at an address of its own, for clients outside your network ([What a Bastion is](../bastion/what-a-bastion-is.md)). The same token, project and repository keys work there; only the host differs.
 
 **Install from** on Set up client, and **From** in every **Install** and **Pull** panel, switch the snippets to a Bastion's address; the page's address keeps the choice, so you can send the link. A Bastion takes no publish, so the page shows no **Publish** step and no guide for it.
 

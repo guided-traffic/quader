@@ -90,7 +90,7 @@ and the open findings; sorting by it loads up to 1,000 entries. An empty reposit
 
 A Bastion serves chosen repositories to the internet or a partner. **Settings › Visibility › Bastions** lists the Bastions an
 administrator allowed for the project: tick them and **Save changes**. The page says what each one sends out beyond the level.
-Readers see a tower beside the repository's level, which names the Bastion and its address ([Bastion](../bastion/bastion.md)).
+Readers see a tower beside the repository's level, which names the Bastion and its address ([Bastion](../bastion/what-a-bastion-is.md)).
 
 ## Guides
 

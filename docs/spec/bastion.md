@@ -509,7 +509,7 @@ Priority: **MVP** · Covers: quader-only
   the sentence of W-35's B.2b; the client setup for a Bastion is rendered by the Bastion's own web interface as well, on its host and
   without publish lines (W-35's P9). *Built by E12 (2026-11-26):* the card's configuration, switches and sentence (R-UI-240). *Today,
   until P9 lands:* the client setup as below.
-- **Manual.** The admin manual gains `docs/manual/bastion/bastion.md`: register a Bastion, issue its token, the chart values of a
+- **Manual.** The admin manual gains the section `docs/manual/bastion/`: register a Bastion, issue its token, the chart values of a
   minimal and of an HA install, the settings on the main installation (the registration's `egress`, R-BAS-017;
   `server.additional_base_urls`), verify with the handshake metric, renew the token, and what each alert of R-BAS-041 means.
 
@@ -4725,7 +4725,7 @@ Priority: **P1** · Covers: quader-only
 - **The egress.** The chart renders no egress rule (R-BAS-047, [H-522](../security/bastion.md#h-522--the-chart-restricts-no-egress-of-the-bastion-pods)).
   An operator who restricts the Bastion pods' egress admits, while the handover is on, the public address of every connection a handover may
   name (R-STOR-074: its public address, or its endpoint without one), on its port.
-- **The manual** (`docs/manual/bastion/bastion.md`, a section "Direct reads from the object store"): when to switch it on (images and other
+- **The manual** (`docs/manual/bastion/direct-reads.md`): when to switch it on (images and other
   large files read through the Bastion); what must hold first (each connection's public address reachable from the Bastion's network, `https`,
   with a certificate the Bastion trusts through the system roots or `trustedCA`; the test link opened from that network); what leaves the main
   installation (a link per file, and for an encrypted connection that file's data key); what to do when a Bastion is taken over (switch the
@@ -4747,7 +4747,7 @@ value was added.
 as-built note; the storage settings page offers every connection's public address and its test link, an encrypted connection's too, with
 what such a connection serves today ([api-and-ui.md](api-and-ui.md) R-UI-200,
 [Q-UI-958](api-and-ui.md#q-ui-958--an-encrypted-connection-has-its-address-and-its-test-link-for-a-bastion-and-says-what-it-serves-today)).
-The manual's section [Direct reads from the object store](../manual/bastion/bastion.md#direct-reads-from-the-object-store) says what the
+The manual's section [Direct reads from the object store](../manual/bastion/direct-reads.md) says what the
 handover is, when to switch it on (the measurement of [the build plan](../developer/bastion-handover.md#tests-and-what-they-cost)), what
 it needs (a public address on a host name that is not the main installation's, `trustedCA`, the Bastion's network), what an administrator
 takes on and what to do when a Bastion is taken over, the sizing, how to see that it works and why it does not, and that a file of an
@@ -11297,7 +11297,7 @@ one client's bad tokens put every unverified credential into the timeout, a floo
 **Choice:** (a). **Rationale:** the failure of leaving it empty is silent and total, the fix needs a fact only the operator has, and a render that fails costs a minute. The load refuses a prefix of length 0, so the widest value is still bounded by the
 role. The development agent would revisit it if a controller that terminates the connection can be asked for its own address range (an ingress class parameter).
 
-**Applied in the spec:** R-BAS-001, R-BAS-045, R-BAS-046; code: [chart validation](../../deploy/helm/quader-bastion/templates/_validate.tpl), `TestR_BAS_045_TheClientAddressNeedsTheTrustedProxiesBehindTheIngress`; [values](../../deploy/helm/quader-bastion/values.yaml), [chart page](../developer/helm-chart.md), [admin manual](../manual/bastion/bastion.md).
+**Applied in the spec:** R-BAS-001, R-BAS-045, R-BAS-046; code: [chart validation](../../deploy/helm/quader-bastion/templates/_validate.tpl), `TestR_BAS_045_TheClientAddressNeedsTheTrustedProxiesBehindTheIngress`; [values](../../deploy/helm/quader-bastion/values.yaml), [chart page](../developer/helm-chart.md), [admin manual](../manual/bastion/what-a-bastion-is.md).
 
 ### Q-BAS-131 · The bytes of the fills in progress are bounded, and the chart sizes the volumes from the bound
 
@@ -13280,7 +13280,7 @@ encrypted one's as well, since its address and test link are on that page (api-a
 
 **Choice:** (a). **Applied in the spec:** R-BAS-071 (amended, as built); code: `handoverLines` and the template of
 [bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts); the manual's
-[Direct reads from the object store](../manual/bastion/bastion.md#direct-reads-from-the-object-store) says what a key per file costs.
+[Direct reads from the object store](../manual/bastion/direct-reads.md) says what a key per file costs.
 
 ### Q-BAS-301 · A commit is admitted against a running estimate of its area, and a fill without room is passed through unkept
 
@@ -16934,7 +16934,7 @@ development agent.
 | (c) The chart connects; the operator's resource, Secret and NetworkPolicy are the operator's manifests, as for the main installation (chosen) | The main chart's pattern; no CRD coupling; Valkey stays optional | The wiring is typed by hand; the mark of Q-BAS-534 refuses a wrong one |
 
 **Choice:** (c). Without Valkey nothing changes. **Applied in the spec:** R-BAS-034, R-BAS-046, R-BAS-047; the manual's section "A Valkey
-of the Bastion's own" ([bastion.md](../manual/bastion/bastion.md#a-valkey-of-the-bastions-own)); the comments of
+of the Bastion's own" ([A Valkey of the Bastion's own](../manual/bastion/set-up-a-bastion.md#a-valkey-of-the-bastions-own)); the comments of
 [values.yaml](../../deploy/helm/quader-bastion/values.yaml) and the set [bucket-valkey.yaml](../../deploy/helm/quader-bastion/ci/bucket-valkey.yaml).
 
 ### Q-BAS-534 · The main installation marks its Valkey, and a Bastion reads the mark before it writes and refuses a marked Valkey
@@ -17871,7 +17871,7 @@ the one a Bastion knows as the main installation's (Q-BAS-281: the main installa
 nothing on the card, and every large file of it goes through the main installation after a fallback. What a Bastion met is on the Bastion:
 `quader_bastion_handovers_total{outcome}`, the store's codes under `quader_outbound_requests_total{kind="bastion_handover"}`, the alert `QuaderBastionHandoverFailing` and its log line (R-BAS-075), which the main
 installation does not receive. What makes it real: an administrator who switches the handover on, sees no line on the card and reads that as
-working. The manual says how to see that it works ([admin/bastion.md](../manual/bastion/bastion.md#direct-reads-from-the-object-store)), and
+working. The manual says how to see that it works ([Direct reads from the object store](../manual/bastion/direct-reads.md)), and
 the test link is run from the Bastion's network. What would close it: the Bastion's report (R-BAS-059) carrying its outcomes per
 connection, which the card would show.
 

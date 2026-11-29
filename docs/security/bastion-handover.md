@@ -16,7 +16,7 @@ and its client of the main installation refuses a handover answer to a forward t
 data key, leaves the main installation only after an administrator has switched the handover on for a Bastion's registration, with **Direct
 reads from the object store** on its card or through the API (`endpoints:write`); the switch is off for every registration until then. What
 an administrator takes on by switching it on is said in plain words in the manual's
-[Direct reads from the object store](../manual/bastion/bastion.md#direct-reads-from-the-object-store). Every gap of this page is dormant until
+[Direct reads from the object store](../manual/bastion/direct-reads.md). Every gap of this page is dormant until
 an administrator switches the handover on for a registration; the gaps of a data key (H-1340, H-1341, H-1490) are then live wherever an
 encrypted connection holds blobs read through that Bastion. The two sides were built apart, each against a double of the other; the
 integration case that joins them

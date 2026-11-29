@@ -1,0 +1,13 @@
+- text: Direct reads from the object store
+- button "About Direct reads from the object store"
+- switch "Direct reads from the object store for dmz-frankfurt-edge" [checked]
+- paragraph: Hands this Bastion the key of each file it reads from an encrypted connection.
+- paragraph: "Files of eu-backup-frankfurt still come through the main installation: its object store did not answer a test link as expected (the test link answered with status 403 and 0 bytes instead of status 200 and 2,048 bytes)."
+- paragraph: "Files of onprem still come through the main installation: its address does not use https."
+- paragraph:
+  - text: "Files of vault-eu-west still come through the main installation: its address lies under"
+  - code: quader.example.com
+  - text: ", an address of Quader."
+- paragraph:
+  - link "Public addresses in the storage settings":
+    - /url: /ui/admin/settings/storage#details

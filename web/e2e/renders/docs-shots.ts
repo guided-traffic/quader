@@ -89,6 +89,12 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'download-limits-rules', screen: 'admin-limits', kind: 'admin', state: '', region: 'main quader-limits-frame' },
   { id: 'download-links', screen: 'admin-settings-storage-links', kind: 'admin', state: '', region: 'main quader-storage-download-links' },
   { id: 'admin-dashboard', screen: 'admin-dashboard', kind: 'admin', state: '', region: 'main quader-dashboard' },
+  // Bastion (docs/manual/bastion/): the card of a healthy registration opened, the section Limits of one that warns, the row of the
+  // direct reads with the connections a Bastion cannot read, and a project's packages on a Bastion's web interface.
+  { id: 'bastion-card', screen: 'admin-bastions-states', kind: 'admin', state: 'open', region: 'main quader-bastion-card >> nth=0', height: 540 },
+  { id: 'bastion-limits', screen: 'admin-bastions-limits', kind: 'admin', state: 'open', region: 'main quader-bastion-card >> nth=0 >> quader-bastion-limits' },
+  { id: 'bastion-handover', screen: 'admin-bastions', kind: 'admin', state: 'reasons', region: 'main quader-bastion-card >> nth=0 >> quader-bastion-handover' },
+  { id: 'bastion-package', screen: 'bastion-package', kind: 'anonymous', state: '', region: 'main', height: 400 },
   // npm (docs/manual/formats/npm.md): the section npm settings of a virtual repository with every section open.
   {
     id: 'settings-npm',

@@ -257,48 +257,53 @@ export interface DocPages {
     | 'what-a-link-costs'
     | 'what-the-switch-does';
   'administer/dashboard': 'how-to-read-the-figures' | 'what-it-shows';
-  'bastion/bastion':
-    | 'a-docker-engine-mirror-through-a-bastion'
-    | 'a-highly-available-install'
-    | 'a-minimal-install'
-    | 'a-valkey-of-the-bastions-own'
-    | 'declare-the-bastion-in-the-values'
-    | 'direct-reads-from-the-object-store'
-    | 'disable-or-delete-a-bastion'
-    | 'how-old-the-pages-are'
-    | 'imprint-and-privacy-notice-of-the-web-interface'
-    | 'install-the-bastion'
-    | 'issue-the-token'
-    | 'kept-or-lost-across-a-restart'
-    | 'limits-and-blocking'
-    | 'limits-on-the-card'
-    | 'register-a-bastion'
-    | 'renew-the-token-with-an-overlap'
-    | 'search-engines'
-    | 'settings-on-the-main-installation'
-    | 'switch-it-on'
-    | 'the-addresses-a-bastion-connects-from'
-    | 'the-traffic-between-the-main-installation-and-a-bastion'
-    | 'the-web-interface-for-visitors'
-    | 'times-grades-and-set-up-client'
-    | 'two-deployments-with-one-token'
-    | 'verify'
-    | 'what-a-bastion-is'
-    | 'what-a-bastion-may-distribute'
-    | 'what-a-bastions-answers-name'
+  'bastion/what-a-bastion-is':
+    | 'the-two-sides'
     | 'what-a-client-names'
-    | 'what-a-refused-client-is-told'
-    | 'what-becomes-public'
-    | 'what-the-alerts-mean'
-    | 'what-the-bastion-does-not-do'
-    | 'what-you-need';
-  'bastion/browsing-a-bastion':
-    | 'a-package-and-a-version'
-    | 'files'
+    | 'what-it-distributes'
+    | 'what-it-does-not-do';
+  'bastion/set-up-a-bastion':
+    | 'a-docker-engine-mirror-through-a-bastion'
+    | 'a-valkey-of-the-bastions-own'
+    | 'choose-what-it-distributes'
+    | 'declare-the-bastion-in-the-values'
+    | 'install-the-chart'
+    | 'register-it-on-the-screen'
+    | 'settings-on-the-main-installation'
+    | 'several-deployments-with-one-token'
+    | 'the-addresses-a-bastion-connects-from'
+    | 'verify';
+  'bastion/limits-and-blocking':
+    | 'anonymous-clients-and-remote-repositories'
+    | 'limits-on-the-card'
+    | 'several-deployments'
+    | 'the-anonymous-ceiling'
+    | 'the-throughput'
+    | 'two-stages'
+    | 'what-a-client-is-told';
+  'bastion/web-interface':
     | 'how-current-the-pages-are'
-    | 'set-up-client'
-    | 'the-start-and-a-project'
-    | 'what-a-bastions-pages-do-not-show';
+    | 'imprint-and-privacy-notice'
+    | 'kept-or-lost-across-a-restart'
+    | 'search-engines'
+    | 'switch-it-on'
+    | 'what-becomes-public'
+    | 'what-visitors-see';
+  'bastion/direct-reads':
+    | 'encrypted-connections'
+    | 'see-that-it-works'
+    | 'switch-it-on'
+    | 'what-it-needs'
+    | 'what-you-take-on'
+    | 'when-it-helps'
+    | 'which-keys-a-bastion-received';
+  'bastion/run-a-bastion':
+    | 'alerts'
+    | 'disable-or-delete-a-bastion'
+    | 'its-state-on-the-card'
+    | 'renew-the-token'
+    | 'the-traffic-between-the-two-sides'
+    | 'while-the-main-installation-is-unreachable';
   'operate/overview':
     | 'any-replica-any-request'
     | 'one-binary-several-roles'

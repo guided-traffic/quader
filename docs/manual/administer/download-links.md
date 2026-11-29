@@ -51,7 +51,7 @@ journal, so a restore keeps links off.
   whether the client fetched it.
 - **The store's own limits apply** to the clients' fetches.
 - **An encrypted connection never serves a client's link**; only a Bastion with
-  [direct reads](../bastion/bastion.md#direct-reads-from-the-object-store) gets one, with that file's key.
+  [direct reads](../bastion/direct-reads.md) gets one, with that file's key.
 
 ## Clients behind a proxy or a firewall
 
