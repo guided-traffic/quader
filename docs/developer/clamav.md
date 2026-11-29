@@ -40,7 +40,7 @@ product declares and the malware scanning's database task writes in process. The
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/clamav/format.go) | The descriptor, the three routes (`clamav.container.get`, `clamav.signature.get`, `clamav.local.get`, all `Metadata`, Q-CLAMAV-2), `Match`, the layout (`ParsePath`, `ContainerPath`, `SignaturePath`), `Classify`, `VersionPath`, the paths-only exposure adapter |
+| [format.go](../../internal/formats/clamav/format.go) | The descriptor, the three routes (`clamav.container.get`, `clamav.signature.get`, `clamav.local.get`, all `Metadata`, Q-CLAMAV-2), `Match`, the layout (`ParsePath`, `ContainerPath`, `SignaturePath`), `Classify`, the paths-only exposure adapter |
 | [handlers.go](../../internal/formats/clamav/handlers.go) | The handlers of the three routes (`.cld` answers `404` after a stat the core notes as missing); `WriteError` and `Rendered`, the table of R-CLAMAV-005 |
 | [hooks.go](../../internal/formats/clamav/hooks.go) | `OnCommit`, `OnItemsRemoved` |
 | [port.go](../../internal/formats/clamav/port.go) | `Store`, the data port the format declares |

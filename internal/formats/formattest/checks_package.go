@@ -67,8 +67,7 @@ func lateDecision(ds []Decision) (Decision, bool) {
 // onlyPackage is the Allow of a reader of only the package p, the way the decision point answers a subject whose shape on p is full
 // (bastion.md R-BAS-080): every target of p, any version, path or part, and the repository-level question (no package and no path,
 // which a grant narrowed by package matches, R-AUTHZ-005); a target of another package, or a path in no package (Q-AUTHZ-160), is
-// refused as a missing resource. Such a subject's grants carry no path pattern on the repository (condition 2), so the Host's read
-// scope says VersionsByPath false for it (HostOptions.NoPathPatterns). prior, the fixture's own Allow, decides what this allows.
+// refused as a missing resource. prior, the fixture's own Allow, decides what this allows.
 func onlyPackage(p string, prior func(formats.Target) error) func(formats.Target) error {
 	return func(t formats.Target) error {
 		if t.Package != p && (t.Package != "" || t.Path != "") {
@@ -183,9 +182,9 @@ func (r *run) comparePackageReader(c ContentCase, method string, h *Host, other 
 			"package in OtherPackage", what, p)
 		return false
 	}
-	prior, priorPaths := h.opts.Allow, h.opts.NoPathPatterns
-	h.opts.Allow, h.opts.NoPathPatterns = onlyPackage(p, prior), true
-	defer func() { h.opts.Allow, h.opts.NoPathPatterns = prior, priorPaths }()
+	prior := h.opts.Allow
+	h.opts.Allow = onlyPackage(p, prior)
+	defer func() { h.opts.Allow = prior }()
 	h.forgetRenditions()
 	rq2, err := h.NewRequest(context.Background(), method, c.Path, bytes.NewReader(c.Body))
 	if err != nil {

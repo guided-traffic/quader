@@ -200,8 +200,9 @@ func (s *Server) docsCandidates(ctx context.Context, ps PackageServices, held ma
 	return physical(names)
 }
 
-// docsPlan is the virtual engine's plan of the version's archive path through the virtual repository for the caller: the members an
-// install through it would take. Without the engine on this replica the read is unavailable, never answered from every member.
+// docsPlan is the virtual engine's plan of the version through the virtual repository for the caller: the members an install of it
+// would take, planned as a read of the version's content on the package's path, the path grants decide it on (authorization.md
+// Q-AUTHZ-255). Without the engine on this replica the read is unavailable, never answered from every member.
 func (s *Server) docsPlan(ctx context.Context, v repository.Repository, name, version string) (*virtual.Plan, error) {
 	if s.o.Resolution == nil {
 		return nil, unavailable("The resolution of a virtual repository")
@@ -211,10 +212,10 @@ func (s *Server) docsPlan(ctx context.Context, v repository.Repository, name, ve
 		return nil, errNoDecisionPoint()
 	}
 	e, ok := catalog.Default().Lookup(v.Format)
-	if !ok || e.VersionPath == nil {
+	if !ok || e.DocumentPath == nil {
 		return nil, docsNotFound()
 	}
-	path, ok := e.VersionPath(name, version)
+	path, ok := e.DocumentPath(name)
 	if !ok {
 		return nil, docsNotFound()
 	}
@@ -222,6 +223,7 @@ func (s *Server) docsPlan(ctx context.Context, v repository.Repository, name, ve
 	if err != nil {
 		return nil, err
 	}
+	d.Kind, d.Version = catalog.KindArtifact, version
 	return s.o.Resolution.Plan(ctx, virtual.Caller{Subject: acc.Subject, Index: acc.Index()}, v, d)
 }
 

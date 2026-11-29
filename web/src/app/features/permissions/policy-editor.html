@@ -195,7 +195,7 @@
           <quader-text-field width="full" i18n-label="@@policy.packages-include" label="Include" name="packagesInclude" type="textarea" [(value)]="packagesInclude" [readonly]="!canWrite()" [error]="problems('/resources/packages/include')[0] ?? null" />
           <quader-text-field width="full" i18n-label="@@policy.packages-exclude" label="Exclude" name="packagesExclude" type="textarea" [(value)]="packagesExclude" [readonly]="!canWrite()" [error]="problems('/resources/packages/exclude')[0] ?? null" />
         </div>
-        <h3 i18n="@@policy.paths">Paths</h3>
+        <h3><span class="help-anchor" i18n="@@policy.paths">Paths</span><quader-help [text]="pathsHelp" [about]="pathsName" /></h3>
         <div class="two">
           <quader-text-field width="full" i18n-label="@@policy.paths-include" label="Include" name="pathsInclude" type="textarea" [(value)]="pathsInclude" [readonly]="!canWrite()" [error]="problems('/resources/paths/include')[0] ?? null" />
           <quader-text-field width="full" i18n-label="@@policy.paths-exclude" label="Exclude" name="pathsExclude" type="textarea" [(value)]="pathsExclude" [readonly]="!canWrite()" [error]="problems('/resources/paths/exclude')[0] ?? null" />

@@ -16792,7 +16792,7 @@ type PackageVersionSummary struct {
 	Version  string `json:"version"`
 }
 
-// PatternLists The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted.
+// PatternLists The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255).
 type PatternLists struct {
 	Exclude *[]string `json:"exclude,omitempty"`
 	Include *[]string `json:"include,omitempty"`
@@ -16946,10 +16946,10 @@ type PolicyProblem struct {
 
 // PolicyResources The resource set of a policy (R-AUTHZ-004, R-AUTHZ-005).
 type PolicyResources struct {
-	// Packages The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted.
+	// Packages The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255).
 	Packages *PatternLists `json:"packages,omitempty"`
 
-	// Paths The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted.
+	// Paths The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255).
 	Paths *PatternLists `json:"paths,omitempty"`
 
 	// Repositories Repository selectors, a key (`npm-internal`), a key pattern (`npm-team-*`) or a class (`@any-local`, `@any-remote`, `@any-virtual`, `@any`), each optionally restricted to a format (`@any-local:npm`).

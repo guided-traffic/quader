@@ -35,7 +35,7 @@ func testRegistry() *catalog.Registry {
 		},
 		Names:        exactNames{},
 		DocumentPath: npmDocumentPath,
-		VersionPath:  npmVersionPath,
+		InPackage:    npmInPackage,
 		Exposure:     catalog.Exposure{Exposable: true, Packages: true, Versions: true, Tags: true, Versioning: semverish{}},
 	})
 	r.Register(catalog.Entry{
@@ -45,7 +45,6 @@ func testRegistry() *catalog.Registry {
 		},
 		Names:        lowerNames{},
 		DocumentPath: nugetDocumentPath,
-		VersionPath:  nugetVersionPath,
 	})
 	return r
 }
@@ -59,21 +58,21 @@ func nugetDocumentPath(name string) (string, bool) {
 	return strings.ToLower(name) + "/index.json", name != ""
 }
 
-// npmVersionPath is the path of a version's tarball in the npm-like format: "<name>/-/<basename>-<version>.tgz", as npm's
+// npmInPackage stands for the rule formats.Register derives (catalog.Entry.InPackage, Q-AUTHZ-255): a pattern with a "-"
+// segment after the name names the files of one package.
+func npmInPackage(pattern string) (string, bool) {
+	if pkg, rest, ok := strings.Cut(pattern, "/-/"); ok && rest != "" && !strings.Contains(pkg, "*") {
+		return pkg, true
+	}
+	return "", false
+}
+
+// npmTarballPath is the path of a version's tarball in the npm-like format: "<name>/-/<basename>-<version>.tgz", as npm's
 // (R-NPM-006). A version with a slash is no version.
-func npmVersionPath(name, version string) (string, bool) {
+func npmTarballPath(name, version string) (string, bool) {
 	if name == "" || version == "" || strings.Contains(version, "/") {
 		return "", false
 	}
 	base := name[strings.LastIndexByte(name, '/')+1:]
 	return name + "/-/" + base + "-" + version + ".tgz", true
-}
-
-// nugetVersionPath is the path of a version's .nupkg in the NuGet-like format, as NuGet's (R-NUGET-005).
-func nugetVersionPath(name, version string) (string, bool) {
-	if name == "" || version == "" {
-		return "", false
-	}
-	id, v := strings.ToLower(name), strings.ToLower(version)
-	return id + "/" + v + "/" + id + "." + v + ".nupkg", true
 }

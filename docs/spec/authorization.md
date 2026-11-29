@@ -827,18 +827,13 @@ so the protocol and `/files/` decide one file on one path (Q-AUTHZ-250). A path 
 NuGet or OCI repository has to cover its package document and its files: `@acme/**` covers `@acme/ui` and
 `@acme/ui/-/ui-1.0.0.tgz`, NuGet's `acme.core/**` covers `acme.core/index.json`,
 `acme.core/.registration/index.json` and the files below `acme.core/<version>/`, and OCI's `team/app/**` covers the tags list document
-`team/app/_taglist` and the items below `team/app/_tags/`, `_manifests/` and `_blobs/` (Q-OCI-140). A pattern finer than a package's folder
-(`<name>/-/**`, `acme.core/1.0.0/**`, a single file) decides some of a package's paths and not others. A version is
-therefore decided twice: on the package document's path and on the path of the file that holds the version's content (npm's
-tarball, NuGet's `.nupkg`, OCI's tag `<name>/_tags/<tag>`; the format's `VersionPather`, [architecture.md](architecture.md)
-R-ARCH-008, Q-AUTHZ-258), and it may be read
-only if both allow it (Q-AUTHZ-255). A pattern that hides a version's file hides the version wherever the package is shown:
-a local package document lists only the versions the caller may read (a `latest` that is hidden moves to the highest
-version left, and the README of a `latest` that moved goes with it), a version document and a registration leaf of a hidden
-version are missing, the search and the package screens count and show only readable versions, and the endpoint's
-exposure view decides a version the same way (Q-EP-85). A write is decided on every file it writes or removes, and a
-version the caller may not read is not the caller's to change (Q-AUTHZ-256). Remote and virtual documents are filtered by
-the endpoint's rules only ([permissions.md](../security/permissions.md) H-655). When a policy with any path pattern, include or exclude, covers an
+`team/app/_taglist` and the items below `team/app/_tags/`, `_manifests/` and `_blobs/` (Q-OCI-140). Path patterns name packages
+and folders, never a version or a file of one (Q-AUTHZ-255): a version is decided as its package, on the package document's
+path, wherever it is shown, and a policy, an exposure rule, a token scope and a CI inline grant refuse a path pattern that
+covers a repository whose format places it inside a package (`<name>/-/**`, `acme.core/1.0.0/**`, `team/app/_tags/v2`, a
+single file of a package) with 422 `invalid_pattern` (400 `invalid_scope` for a token scope) at the pattern; a pattern the
+format cannot place in a package decides on the paths it matches. A write is decided on every file it writes or removes
+(Q-AUTHZ-256). When a policy with any path pattern, include or exclude, covers an
 npm or NuGet repository, the policy API returns the warning `path_patterns_on_package_format` (R-AUTHZ-021,
 Q-AUTHZ-253). NuGet stores lower-case paths (R-NUGET-005), and the path dimension of a NuGet repository is compared in
 lower case, pattern and path alike, whenever the pattern was written and whatever selector brings it to the repository
@@ -875,10 +870,9 @@ Preconditions on coordinates:
 | paths exclude `@secret/**` | npm protocol: the package document of `@acme/ui` (path `@acme/ui`) | yes |
 | paths exclude `@secret/**` | a coordinate that names the package `@acme/ui` and no path (Q-AUTHZ-250) | no |
 | paths include `acme.core/**` | NuGet protocol: a registration leaf of `acme.core` (path `acme.core/.registration/index.json`) | yes |
-| paths exclude `hidden/-/hidden-2.0.0.tgz` | npm: the package document of `hidden` (path `hidden`) | yes, without version 2.0.0 (Q-AUTHZ-255) |
-| paths exclude `hidden/-/hidden-2.0.0.tgz` | a listing row `hidden@2.0.0` (paths `hidden` and `hidden/-/hidden-2.0.0.tgz`) | no |
-| paths exclude `acme.secret/2.0.0/**` | NuGet: the version list and the registrations of `acme.secret`, the search | yes, without version 2.0.0 |
-| paths exclude `**/*.sigstore` (with `deploy`) | npm: a publish that attaches a provenance bundle (paths `<name>`, the tarball, the bundle) | no, the whole publish (Q-AUTHZ-256) |
+| paths exclude `hidden` | a listing row `hidden@2.0.0` (path `hidden`, the package document's) | no (Q-AUTHZ-255) |
+| paths exclude `hidden/-/hidden-2.0.0.tgz` | an npm repository the policy covers | refused at the save, 422 `invalid_pattern` (Q-AUTHZ-255) |
+| paths exclude `acme.secret/2.0.0/**` | a NuGet repository the policy covers | refused at the save, 422 `invalid_pattern` |
 | no include lists | anything in the selected repositories | yes |
 
 Acceptance criteria:
@@ -895,28 +889,16 @@ Acceptance criteria:
   carries the pattern, and for NuGet's flat container, registrations, search and push
   (`TestR_AUTHZ_005_PathPatternsDecideTheNPMProtocolOnCanonicalPaths`,
   `TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`).
-- A policy grants `read` on `web/npm-internal` with `paths.exclude: ["hidden/-/hidden-2.0.0.tgz"]`. `npm view hidden`
-  lists 1.0.0 alone with `latest` at 1.0.0 and without the README of 2.0.0, `npm view hidden@2.0.0` gets `E404`, and the
-  package screen shows 1.0.0 as the latest and answers 404 for the README of 2.0.0; a caller without the pattern sees both
-  versions from the same replica, before and after. With `paths.exclude: ["acme.secret/2.0.0/**"]` on NuGet, the version
-  list, the registrations and the search leave 2.0.0 out (`TestR_AUTHZ_005_AVersionPathPatternHidesTheVersionFromNPMDocuments`,
-  `TestR_AUTHZ_005_AVersionPathPatternHidesTheVersionFromNuGetDocuments`).
-- A policy grants `read`, `deploy` and `delete` with `paths.exclude: ["**/*.sigstore"]`: `npm publish --provenance`
-  gets `E403` and stores nothing; with `paths.exclude: ["**/*.snupkg"]` on NuGet, a delete of a version (deleteMode
-  `delete`) gets 403 and removes nothing, and so does one whose version folder holds a file a pattern excludes that the
-  route does not name (Q-AUTHZ-257) (`TestR_AUTHZ_005_AnNPMWriteIsDecidedOnEveryFileItWritesOrRemoves`,
-  `TestR_AUTHZ_005_ANuGetWriteIsDecidedOnEveryFileItWritesOrRemoves`).
-- A caller whose `read` grant hides `keep@1.0.0` and who holds `deploy` and `delete` meets that version in every npm write
-  as one the package does not hold: a revisioned `PUT` that names it and a dist-tag `PUT` that points a tag at it answer the
-  400 of a missing version, the tarball `DELETE` of npm's unpublish answers the 200 of a removed one, a `DELETE` of a tag at
-  it the 404 of an unknown tag; a dist-tag `PUT` that would move a tag at it answers 403 and moves nothing (Q-NPM-84,
-  `TestR_AUTHZ_005_TheTarballDeleteOfAnUnpublishAnswersAHiddenVersionAsAMissingOne`); a publish under a tag at it stores
-  the new version and leaves the tag, with a notice that does not name 1.0.0 (Q-NPM-85,
-  `TestR_NPM_016_APublishLeavesATagAtAVersionThePublisherMayNotReadWhereItIs`).
-- A `read` grant on the OCI repository `web/docker-local` with `paths.exclude: ["team/app/_tags/v2"]` hides the tag `v2` of
-  `team/app` from the version list of the package API, as the tags list of `/v2/` leaves it out, and lists `v1`; a caller
-  without the pattern sees both (Q-AUTHZ-258; check 13 of R-ARCH-010 judges OCI's tag path on the tags list, and the package
-  API reads a version path alike for every format, `TestR_AUTHZ_005_AVersionPathPatternHidesTheVersionFromNPMDocuments`).
+- A policy whose `paths.exclude` holds `hidden/-/hidden-2.0.0.tgz` and whose selectors cover an npm repository is refused at the
+  save with 422 `invalid_pattern` at that pattern and a sentence that names the package's path `hidden`; `hidden` itself is taken,
+  and hides the package with every version. The same holds for `acme.secret/2.0.0/**` on NuGet, `team/app/_tags/v2` on OCI, an
+  exposure rule, a token scope (400 `invalid_scope`) and a CI inline grant
+  (`TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave`, `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`,
+  `TestR_EP_012_AnExposureRuleWhosePathPatternNamesAVersionIsRefused`).
+- A write is decided on every file it writes or removes: a grant whose decision refuses one of them refuses the whole write and
+  stores or removes nothing, and so does a removal whose version folder holds a file the route does not name that the caller
+  may not delete (Q-AUTHZ-256, Q-AUTHZ-257; `TestR_AUTHZ_005_AnNpmRemovalIsRefusedWholeWhenTheCallerMayNotDeleteOneOfItsFiles`,
+  `TestR_NUGET_013_ADeleteThatWouldRemoveAFileTheCallerMayNotDeleteIsRefusedWhole`).
 - `curl -X PUT --data-binary @evil-1.0.0.tgz
   https://quader.example.com/files/web/npm-internal/@acme/ui/-/ui-9.9.9.tgz` with a tarball whose
   `package.json` names `@other/evil` answers 400 and stores nothing.
@@ -975,12 +957,12 @@ npm:
 
 | Client operation | Coordinate | Actions | Ownership |
 |---|---|---|---|
-| `npm view`, `npm install`: package document, version document, dist-tags | name; path `<name>`, the package document they are part of; each version listed also on its tarball's path (Q-AUTHZ-255) | `read` | — |
+| `npm view`, `npm install`: package document, version document, dist-tags | name; path `<name>`, the package document they are part of; each version listed as the package (Q-AUTHZ-255) | `read` | — |
 | Tarball download | name; the tarball's path `<name>/-/<file>` | `read` | — |
 | `npm publish` of a new version (with its dist-tag) | name; path `<name>` before the body is read, the tarball's path once the body names the version, and the provenance bundle's path `<name>/-/<base>-<version>.sigstore` when the body attaches one (Q-AUTHZ-256) | `deploy`; for the first version of the name in the repository also the shadowing check | yes |
 | `npm publish` of an existing version | name | refused by the format (immutable versions) | — |
-| `npm unpublish name@version`, `npm unpublish name` | name; path `<name>`, the tarball's and the bundle's path of every version it removes, and the tarball's path for the tarball `DELETE`; a version the caller may not read is not removed (Q-AUTHZ-256) | `delete` | yes |
-| `npm dist-tag add` / `rm` | name; path `<name>`; a tag at a version the caller may not read answers as at a missing one | `deploy` | yes |
+| `npm unpublish name@version`, `npm unpublish name` | name; path `<name>`, the tarball's and the bundle's path of every version it removes, and the tarball's path for the tarball `DELETE` (Q-AUTHZ-256) | `delete` | yes |
+| `npm dist-tag add` / `rm` | name; path `<name>` | `deploy` | yes |
 | `npm deprecate` | name; path `<name>` | `deploy` | yes |
 | `npm search` | repository level; results filtered per name, on the path `<name>` | `read` | — |
 | npm metadata recalculation | repository level | `manage` | — |
@@ -999,12 +981,12 @@ NuGet:
 | Client operation | Coordinate | Actions | Ownership |
 |---|---|---|---|
 | Service index | repository level | `read` | — |
-| Flat container (version list, package download), registrations | ID; the canonical path of the document or file (R-NUGET-005): `{id}/index.json`, `{id}/{version}/{file}`, and `{id}/.registration/index.json` for every registration document; each version listed also on its `.nupkg`'s path, and a `.nuspec` of a version whose `.nupkg` is refused is missing (Q-AUTHZ-255) | `read` | — |
-| Search, autocomplete | repository level; results filtered per ID and version, on the path of its version list `{id}/index.json` and the version's `.nupkg` | `read` | — |
+| Flat container (version list, package download), registrations | ID; the canonical path of the document or file (R-NUGET-005): `{id}/index.json`, `{id}/{version}/{file}`, and `{id}/.registration/index.json` for every registration document; each version listed as the package (Q-AUTHZ-255) | `read` | — |
+| Search, autocomplete | repository level; results filtered per ID and version, on the path of its version list `{id}/index.json` | `read` | — |
 | `dotnet nuget push` of a new version | ID; the paths of the version's `.nupkg` and of the generated `.nuspec` (Q-AUTHZ-256) | `deploy`; for the first version of the ID in the repository also the shadowing check | yes |
 | Push of an existing, deleted or moved-away version | ID | refused by the format (immutable versions with tombstones, [formats/nuget.md](formats/nuget.md) R-NUGET-006) | — |
-| `dotnet nuget delete` | ID; the path of the version's `.nupkg`, and in deleteMode `delete` also of its `.nuspec` and `.snupkg`; a version the caller may not read answers as a missing one (Q-AUTHZ-256) | `delete`, whether the repository deletes or unlists | yes |
-| Relist | ID; the path of the version's `.nupkg`; a version the caller may not read answers as a missing one | `deploy` | yes |
+| `dotnet nuget delete` | ID; the path of the version's `.nupkg`, and in deleteMode `delete` also of its `.nuspec` and `.snupkg` (Q-AUTHZ-256) | `delete`, whether the repository deletes or unlists | yes |
+| Relist | ID; the path of the version's `.nupkg` | `deploy` | yes |
 | Symbol package push | ID; the path of the version's `.snupkg` | `deploy` | yes |
 
 The NuGet API key header carries a credential (INV-8) and plays no further part in authorization.
@@ -2272,7 +2254,8 @@ Representation:
   `duplicate_principal`, `principal_not_allowed` (an entry for `anonymous` or `authenticated`, Q-AUTHZ-279),
   `virtual_action_not_applicable`, `action_not_allowed`; `invalid_pattern` also for a
   bare key in a global policy and for a selector with a `/` in a project policy (R-AUTHZ-004), and for a path pattern
-  with an upper-case letter in a policy that covers a repository of a format with lower-case paths (NuGet, Q-AUTHZ-253);
+  with an upper-case letter in a policy that covers a repository of a format with lower-case paths (NuGet, Q-AUTHZ-253),
+  and for a path pattern the format of a covered repository places inside a package (Q-AUTHZ-255);
   for a project policy also `principal_outside_project` (R-AUTHZ-026). Warnings do not block saving:
   `path_patterns_on_package_format` (any path pattern, include or exclude, over a repository of a format with package
   names, R-AUTHZ-005) and `selector_matches_nothing`.
@@ -6458,7 +6441,7 @@ Context: the second penetration test of F-82. NuGet stores `{lower_id}/{lower_ve
 dimension is compared as written, so a grant with `paths.exclude: ["Acme.Secret/**"]` excluded nothing and the caller
 read `acme.secret`; the policy API took the pattern without a word. The warning `path_patterns_on_package_format` was given
 for an include only, although an exclude finer than a package's folder is the shape that hides files and leaves their
-contents in the documents (H-647, closed by Q-AUTHZ-255).
+contents in the documents (H-647, closed by Q-AUTHZ-255, which refuses such a pattern).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6482,7 +6465,7 @@ how a stored pattern matches is Q-AUTHZ-254's. The development agent would revis
 `internal/authz/{validate.go,path_case.go,exposure_service.go}`, `internal/api/v1/{tokens_api.go,project_accounts_api.go,ci_mappings_api.go,ci_project_api.go}`,
 `internal/formats/nuget/format.go`. Tests: `TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused`,
 `TestR_AUTHZ_005_AnInlineGrantsUpperCasePathPatternOnNuGetIsRefused` (integration), the token-scope case of
-`TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`, and the token API's step `refuseUpperCasePaths` over a real
+`TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`, and the token API's step `refusePathPatterns` over a real
 decision point with a repository of each kind of format, `TestR_AUTHZ_005_ATokenScopesUpperCasePathPatternOverALowerCaseFormatIsRefused`
 (unit, `internal/api/v1`, milliseconds; added on 2026-11-24).
 
@@ -6518,59 +6501,75 @@ code `internal/authz/{pattern.go,index.go,decide.go,ci.go,exposure.go,exposure_s
 `TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused`, the upper-case case of
 `TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths` (integration).
 
-### Q-AUTHZ-255 · A version is decided on its file's path as well as on the package document's, and every place that shows a package shows only the versions the caller may read
+### Q-AUTHZ-255 · Path patterns name packages and folders, never a version: a version is decided as its package, and a pattern inside a package is refused
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the owner on 2026-11-29** ("Option d"), reversing the development agent's choice of (a) of 2026-11-08.
 
-Context: finding F-83 (the penetration test of the F-82 fix, 2026-11-08, reproduced the same day by
-`TestR_AUTHZ_005_AVersionPathPatternHidesTheVersionFromNPMDocuments`, `…FromNuGetDocuments` and
-`TestR_EP_018_AVersionPathRuleHidesTheVersionFromNPMDocuments` before the change). Q-AUTHZ-250 decided a package, a listing
-row and a document on the package document's path. A path pattern finer than a package's folder therefore hid the files it
-named and left what they hold everywhere the package is shown: with `paths.exclude: ["hidden/-/hidden-2.0.0.tgz"]` the
-tarball answered 404 while the package document listed 2.0.0 with its manifest and the README, `hidden/2.0.0` answered 200,
-the package API named 2.0.0 the latest and served its README; with `paths.exclude: ["acme.secret/2.0.0/**"]` the NuGet
-version list, the registrations and the search listed 2.0.0 with its description (`q=TOPSECRET` found it). An exposure
-rule's path exclude of one tarball did the same on its endpoint (H-646).
+Context: finding F-83 (the penetration test of the F-82 fix, 2026-11-08). Q-AUTHZ-250 decided a package, a listing row and a
+document on the package document's path, so a pattern finer than a package's folder hid the files it named and left what they
+hold everywhere the package is shown: with `paths.exclude: ["hidden/-/hidden-2.0.0.tgz"]` the tarball answered 404 while the
+package document listed 2.0.0 with its manifest and README. The development agent chose (a) below and built it for local
+documents; remote and virtual documents and the other files of a hidden version through `/files/` stayed open (H-655, H-656 of
+[permissions.md](../security/permissions.md)). The owner was shown the options of D4 on 2026-11-29:
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The format names the file of a version, the decision point decides a version on it as well, and the documents filter for the caller (chosen) | `formats.VersionPather` (npm's tarball, NuGet's `.nupkg`) reaches the decision point as `catalog.Entry.VersionPath`; `ReadScope.MayRead(repo, pkg, version)` decides the document's path and the version's file's path, and allows only if both do; `ReadScope.VersionsByPath` says whether the caller's own grants (a grant, the token scope or a CI contribution with a path pattern) decide versions one by one; a local document of such a caller is filtered through `formats.CallerVersions`, and its rendition key and validator carry the fingerprint of the hidden versions | Every place that shows a version - document, single-version document, dist-tags, registration, search, package screens, findings - agrees with the download of its file; a caller without path patterns pays nothing | A document request of a caller with path patterns costs the version list of the revision once per replica, and its renditions are cached per set of hidden versions; a listing decides an allowed version twice (two evaluations, no statement) for such a caller and on an endpoint with rules, which doubles the decisions of H-299 and H-335 for them |
-| (b) Refuse path patterns finer than a package's folder on package formats | 422 for `<name>/-/**`, `<id>/<version>/**`, a single file | No version-level decision | The layout of a format's files is not in the catalog, so "finer than a folder" cannot be told apart from a folder pattern when a grant is written; a selector covers repositories created later (the argument of Q-AUTHZ-250 (c)); the shape is legitimate (hide one leaked release) |
-| (c) Filter documents only, keep listings on the document's path | The handlers filter; `MayRead` stays as it is | Smaller change | The package screens, the search and the findings keep showing the hidden version; two answers for one version |
-| (d) Decide a version on its file's path alone | `MayRead` with a version asks the file's path only | One decision per version | A pattern that admits the files and not the document (`acme.core/1.0.0/**` alone) would list versions of a package whose document the caller may not read |
+| (a) Build version-level hiding through remote and virtual repositories and side files (7-8 days) | A version is decided on its file's path as well; every document, merge and side file filters per caller | The promise of version-level hiding holds in every class | Renditions per set of hidden versions; the merge of npm and NuGet changes; the largest change |
+| (b) Fail closed | Through a remote or a virtual repository, a package the caller reads only in part answers as missing | No leak | Such a caller cannot install even the allowed versions through its normal URL |
+| (c) Declare and warn | Version-level patterns hide files only on remote and virtual repositories; the save warns | Honest | The leak stays; a warning cannot know which repositories a selector will match later |
+| (d) Path patterns act on whole packages or folders only (chosen, 2 days) | A version is decided as its package; a pattern inside a package is refused at the save | The simplest model; nothing hides a version, so nothing leaks one | Hiding one leaked release by a pattern goes; the operator blocks or deletes the version instead |
 
-**Choice:** (a). `Engine.atVersion` completes a coordinate with a version and no path with the version's file's path;
-`readScope.MayRead` asks it after the document's path when the subject's grants or the endpoint's rules can tell the two
-apart (`readsByPath`, `exposesEverything`). `VersionIndependent` is false for a scope whose classified repositories are
-read by path. A local npm document (full, abbreviated, single-version, dist-tags, the document of `?write=true`) and a local
-NuGet version list and registration document filter with the caller's view; the rendition key and the validator carry
-`formats.HiddenFingerprint` of the hidden versions of the revision (empty, and so shared with every caller, when nothing is
-hidden), and a rendering of rows read at another revision than the one fingerprinted is served and not kept; the version
-list of a revision is kept in the rendition cache under that revision (`formats.LiveVersions`), so a cached document of such a
-caller still costs one statement (R-ARCH-027). A package whose every version is hidden answers like a missing one. A
-NuGet `.nuspec` of a hidden version is a missing file. The exposure view decides a version on both paths too (Q-EP-85).
-Kit check 13 fails a format whose package document lists a version whose file the caller may not read.
+**Choice:** (d).
 
-**Rationale:** a document entry is a copy of what the version's file holds, so a version may be shown exactly when its file
-may be read; deciding it on both paths keeps the document rule of Q-AUTHZ-250 and adds the file. Keying a rendition by the
-hidden versions instead of by the caller keeps the cache key a function of what was rendered, so no inventory of a caller's
-inputs can be incomplete. The development agent would revisit this if a format's version has content in more than one file
-that a document shows (then `VersionPather` names several), or if the per-caller renditions crowd the cache in practice.
+- **A version is decided as its package.** `ReadScope.MayRead(repo, pkg, version)` decides the package document's path; the read
+  scope's `VersionsByPath`, the format contract's `VersionPather` and the documents' per-caller version filters are gone (format
+  contract version 16). A local document, a remote or virtual one, the search, the package screens, the findings and an exposure
+  view list every version of a package the caller may read; an exposure rule's versions dimension is the one input that tells one
+  version from another (`VersionIndependent` is false only on an endpoint with rules). A protocol request still decides the file it
+  serves or writes on that file's path (Q-AUTHZ-250), and a write decides every file it writes or removes (Q-AUTHZ-256).
+- **A pattern inside a package is refused at the save.** The writers of a policy, an exposure rule, a token scope and a CI inline
+  grant refuse a path pattern that covers a repository of a format that can tell it lies inside a package, with 422
+  `invalid_pattern` at the pattern (400 `invalid_scope` for a token scope, as every scope refusal) and a sentence that names the
+  package's path. The test (`catalog.Entry.InPackage`) is derived from each format's own `Classify` and `PackageDocumentPath`: the
+  pattern becomes probe paths (every wildcard `x`, a whole-segment `**` one segment, a trailing `/**` also the folder above it); a
+  probe is inside when the format places it in a package and it is neither the package's document nor a folder above it (for a
+  format without package documents: when it places it in a version); the pattern is refused when a probe is inside and the pattern
+  matches the document of no probe's package. A template (`{{…}}`) is judged when rendered.
 
-**Applied:** R-AUTHZ-005 (the rule, examples, acceptance), [architecture.md](architecture.md) R-ARCH-008 (the contract),
-R-ARCH-010 check 13, R-ARCH-027 (the budget of a document of such a caller), [endpoints.md](endpoints.md) Q-EP-85,
-[formats/npm.md](formats/npm.md) Q-NPM-82, [formats/nuget.md](formats/nuget.md) Q-NUGET-120,
-[vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-81 (what the decision looks at); ADR-174. Code:
-`internal/authz/{package_path.go,visible.go,ci.go,exposure.go,exposure_service.go}`, `internal/formats/{formats.go,versions.go,virtual.go}`,
-`internal/formats/catalog/catalog.go`, `internal/formats/npm/{versions.go,handlers_document.go,handlers_disttags.go,handlers_virtual.go,format.go}`,
-`internal/formats/nuget/{documents.go,handlers_flat.go,handlers_registration.go,handlers_delete.go,match.go}`,
-`internal/formats/formattest/{checks_authz.go,host.go}`. Tests: `TestR_AUTHZ_005_AVersionIsDecidedOnItsFilesPath`,
-`TestR_EP_018_TheViewDecidesAVersionOnItsFilesPath`, the two integration tests above, `TestR_ARCH_010_Defects`
-(`lists-hidden-versions`), `TestR_ARCH_027_ADocumentOfACallerWithPathPatternsCostsOneStatement` (the budget).
+  | Format | Refused | Taken |
+  |---|---|---|
+  | npm | `hidden/-/hidden-2.0.0.tgz`, `hidden/-/**`, `**/*.sigstore` | `hidden`, `hidden/**`, `@acme/**` |
+  | NuGet | `acme.secret/2.0.0/**`, `acme.core/.registration/**`, `**/*.nupkg` | `acme.core/**`, `acme.*/**` |
+  | OCI | `team/app/_tags/internal-*`, `**/_manifests/**` | `team/app/**`, `team/**`, `**/_taglist` |
+  | Ansible Galaxy | `collections/acme/tools/*.tar.gz`, `collections/acme/tools/docs/**` | `collections/acme/tools/**` |
+  | Debian | a version's file, `pool/main/h/hello/hello_1.0_amd64.deb` | `pool/main/h/hello/**`, `pool/**/*.deb` |
+  | ClamAV | a version folder, `daily/2/**` | `daily/**` |
+  | Generic | nothing: a folder is a folder | every pattern |
 
-### Q-AUTHZ-256 · A write is decided on every file it writes or removes, whether or not the file is there, and a version the caller may not read is not the caller's to change
+  A pattern the format cannot place in a package (`pool/**/*.deb`) is taken and decides on the paths it matches; the policy editor's
+  and the exposure rule editor's help say so.
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+**Rationale:** a hidden version needs every place that shows the package to know the caller's hidden set; (a) proved that the set
+leaks wherever a document is cached, merged or held beside its file. With (d) nothing is hidden below the package, so no rendition,
+merge or side file can leak it, and the cache key of every document stays the endpoint's. The test lives in the formats' own
+classification, so a new format brings its rule without stating one. To keep a bad version from callers an operator blocks it
+([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015, [malware-scanning.md](malware-scanning.md) R-MAL-013, a remote's
+delivery rule of kind `version`, [remote-curation.md](remote-curation.md) R-CUR-001), narrows an endpoint by versions
+([endpoints.md](endpoints.md) R-EP-012), or deletes it.
+
+**Applied:** R-AUTHZ-005, [architecture.md](architecture.md) R-ARCH-008 and R-ARCH-010 check 13, [endpoints.md](endpoints.md) Q-EP-85,
+[formats/npm.md](formats/npm.md) Q-NPM-82, Q-NPM-84, Q-NPM-85, [formats/nuget.md](formats/nuget.md) Q-NUGET-120,
+[formats/oci.md](formats/oci.md) Q-AUTHZ-258, [formats/debian.md](formats/debian.md) Q-DEB-47; ADR-174. Code:
+`internal/formats/inpackage.go` (`inPackage`), `internal/authz/path_inpackage.go`, `internal/authz/visible.go`,
+`internal/authz/exposure.go`. Tests: `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`,
+`TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave`, `TestR_AUTHZ_005_AVersionIsDecidedAsItsPackage`,
+`TestR_EP_018_TheViewDecidesAVersionAsItsPackage`, `TestR_EP_012_AnExposureRuleWhosePathPatternNamesAVersionIsRefused`.
+
+### Q-AUTHZ-256 · A write is decided on every file it writes or removes, whether or not the file is there
+
+Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough. Revised by
+Q-AUTHZ-255 (owner, 2026-11-29): no version is hidden from a caller who may read its package, so the part on versions the caller
+may not read is gone; every path a write can write or remove is still decided.
 
 Context: finding F-83 part 2 (H-586, reproduced the same day by `TestR_AUTHZ_005_AnNPMWriteIsDecidedOnEveryFileItWritesOrRemoves`
 and `…ANuGetWriteIsDecidedOnEveryFileItWritesOrRemoves`). A protocol write was decided on one path and wrote or removed more:
@@ -6587,9 +6586,7 @@ the same `DELETE`), a publish stored a provenance bundle under an excluded `**/*
 **Choice:** (a). The npm unpublish decides in its transaction, because the versions it removes are read under the package
 row lock; the decisions ask no statement and are made on the index the commit-time decision moved the request to
 (`Host.Write`, R-AUTHZ-015), as every other decision of the transaction. The others decide before the body is stored or the
-transaction opens. A version the caller's grants hide is not removed by an unpublish of the whole package either: the
-caller's unpublish removes what the caller sees, and the package keeps the rest (the answers: [formats/npm.md](formats/npm.md)
-Q-NPM-84). What a route names is decided by the route; what a folder it removes holds besides is decided by the host
+transaction opens. What a route names is decided by the route; what a folder it removes holds besides is decided by the host
 (Q-AUTHZ-257).
 
 **Rationale:** a change of a file is a change of that file, whatever route carries it; deciding every possible path keeps the
@@ -6598,8 +6595,9 @@ proves common for callers who delete.
 
 **Applied:** R-AUTHZ-005 (examples, acceptance), [formats/npm.md](formats/npm.md) Q-NPM-83, [formats/nuget.md](formats/nuget.md)
 Q-NUGET-121, [architecture.md](architecture.md) R-ARCH-008 (`Host.PathsAllowed`); ADR-174. Code: `internal/formats/npm/{publish.go,handlers_unpublish.go,paths.go}`,
-`internal/formats/nuget/{handlers_publish.go,handlers_delete.go}`, `internal/formathost/host.go` (`PathsAllowed`). Tests: the two
-integration tests above.
+`internal/formats/nuget/{handlers_publish.go,handlers_delete.go}`, `internal/formathost/host.go` (`PathsAllowed`). Tests:
+`TestR_NUGET_013_ADeleteThatWouldRemoveAFileTheCallerMayNotDeleteIsRefusedWhole`,
+`TestR_AUTHZ_005_AnNpmRemovalIsRefusedWholeWhenTheCallerMayNotDeleteOneOfItsFiles`.
 
 ### Q-AUTHZ-257 · Every file a format's removal takes is decided for the caller, the files of a folder it names included
 
@@ -6627,12 +6625,13 @@ refuses through the same function: a refused file of a folder and a refused file
 existence signal if a format stores files under a version's folder that a caller who may delete the version must not learn of.
 
 **Applied:** R-AUTHZ-005 (acceptance), [formats/nuget.md](formats/nuget.md) R-NUGET-013, Q-NUGET-121. Code: `internal/items/delete.go`
-(`RemoveSpec.Check`), `internal/formathost/{host.go,writer.go}` (`removalAllowed`). Test: the folder case of
-`TestR_AUTHZ_005_ANuGetWriteIsDecidedOnEveryFileItWritesOrRemoves`.
+(`RemoveSpec.Check`), `internal/formathost/{host.go,writer.go}` (`removalAllowed`). Test:
+`TestR_NUGET_013_ADeleteThatWouldRemoveAFileTheCallerMayNotDeleteIsRefusedWhole`.
 
 ### Q-AUTHZ-258 · A format whose paths place files in versions names the file of a version, and the kit holds every such format to it
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Superseded by Q-AUTHZ-255** (owner, 2026-11-29): no format names the file of a version, kit check 13 has no fifth rule, and
+OCI's tag patterns are refused at the save. The text below is the record.
 
 Context: the code review of F-83 (M3). The fifth rule of kit check 13 ran only for a format that implements `VersionPather`, so
 a format without it passed. OCI had none: `catalog.Entry.VersionPath` was nil for it, so the package screens

@@ -44,6 +44,7 @@ import { StickyWhenFits } from '../../shared/ui/sticky-when-fits';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { ValueText, ValueTextView, valueText } from '../../shared/value-list';
+import { Help } from '../../shared/ui/help';
 
 /** Debounce of the live validation (R-UI-027). */
 export const PREVIEW_DEBOUNCE_MS = 500;
@@ -61,7 +62,7 @@ export const PREVIEW_DEBOUNCE_MS = 500;
 
 @Component({
   selector: 'quader-policy-editor',
-  imports: [Busy, Loading, 
+  imports: [Busy, Loading, Help,
     PageHeader,
     Checkbox,
     Disclosure,
@@ -100,6 +101,9 @@ export class PolicyEditor {
   private idempotencyKey = newIdempotencyKey();
   protected readonly actions = POLICY_ACTIONS;
   protected readonly actionHelp = actionHelp;
+  /** The rule of path patterns (R-AUTHZ-005, Q-AUTHZ-255), the help of the Paths heading. */
+  protected readonly pathsHelp = $localize`:@@policy.paths-help:A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused.`;
+  protected readonly pathsName = $localize`:@@policy.paths:Paths`;
 
   protected readonly loaded = signal<LoadedPolicy | null>(null);
   protected readonly loadError = signal<ApiError | null>(null);

@@ -72,24 +72,9 @@ func TestR_ANS_002_ClassifyAndCanonicalPaths(t *testing.T) {
 	}
 }
 
-// TestR_ANS_002_VersionPathClassifiesBack: Classify of the path VersionPath returns gives the name and the version back (Q-AUTHZ-255).
-func TestR_ANS_002_VersionPathClassifiesBack(t *testing.T) {
+// TestR_ANS_002_PackageDocumentPathRefusesNoName: a string that is no collection name has no package document.
+func TestR_ANS_002_PackageDocumentPathRefusesNoName(t *testing.T) {
 	f := New()
-	for _, tc := range []struct{ name, version string }{{"acme.tools", "1.0.0"}, {"acme.tools", "1.0.0-rc.1"}, {"a1.b2", "10.20.30+build"}} {
-		p, ok := f.VersionPath(tc.name, tc.version)
-		if !ok {
-			t.Errorf("VersionPath(%q, %q) is not ok", tc.name, tc.version)
-			continue
-		}
-		if info := f.Classify(p); info.Kind != formats.Content || info.Package != tc.name || info.Version != tc.version {
-			t.Errorf("Classify(%q) = %+v", p.Path, info)
-		}
-	}
-	for _, tc := range []struct{ name, version string }{{"acme", "1.0.0"}, {"acme.tools", "1.0"}, {"Acme.tools", "1.0.0"}, {"a.b.c", "1.0.0"}} {
-		if _, ok := f.VersionPath(tc.name, tc.version); ok {
-			t.Errorf("VersionPath(%q, %q) is ok", tc.name, tc.version)
-		}
-	}
 	if _, ok := f.PackageDocumentPath("not a name"); ok {
 		t.Error("PackageDocumentPath of a string that is no name is ok")
 	}

@@ -33,9 +33,9 @@ var _ PackageReacher = (*Engine)(nil)
 //     subject's grants or token scope can tell two paths of the repository apart (readsByPath, decided without content:metadata-read,
 //     which never reads an artifact); (3) the read of P is allowed as [ReadScope.MayRead] decides it on the package document's path,
 //     without content:metadata-read; (4) the wiki of P is readable as [ReadScope.MayReadWiki] decides it; (5) for a remote repository,
-//     the populate check of R-AUTHZ-008 passes for P. Conditions 2 and 3 together cover every version: a version is decided on the
-//     package document's path and on its file's path (Q-AUTHZ-255), and without a path pattern both decisions come from the package
-//     patterns alone. The fill is decided on P without a path, which a grant or a scope with a path pattern does not match, so a fill
+//     the populate check of R-AUTHZ-008 passes for P. Conditions 2 and 3 together cover every version and every file: a version is
+//     decided on the package document's path (Q-AUTHZ-255), a file on its own path, and without a path pattern both decisions come
+//     from the package patterns alone. The fill is decided on P without a path, which a grant or a scope with a path pattern does not match, so a fill
 //     narrowed by path is partial.
 //   - A virtual repository is full on P when its read gate admits metadata and artifacts, and every member, recursively (as
 //     reachVirtual), is full on P with the virtual repository as the addressed one: the gate of a nested virtual repository is asked as
@@ -80,11 +80,11 @@ func (e *Engine) leafPackageFull(c *reachCtx, r *repoInfo, pkg string, addressed
 	read := []Action{Read}
 	// Condition 3 on the state without content:metadata-read, condition 4 on the full state: the read scope's own rows, so the shape
 	// is what a listing decides of the package (no path pattern applies, condition 2).
-	art := &readScope{e: e, idx: idx, sub: sub, addressed: addressed, st: c.art, read: read, allEndpoint: true, byPath: map[qname.Repo]bool{r.Name: false}}
+	art := &readScope{e: e, idx: idx, sub: sub, addressed: addressed, st: c.art, read: read}
 	if !art.MayRead(r.Name, pkg, "") {
 		return false
 	}
-	wiki := &readScope{e: e, idx: idx, sub: sub, addressed: addressed, st: c.st, read: read, allEndpoint: true, byPath: map[qname.Repo]bool{r.Name: false}}
+	wiki := &readScope{e: e, idx: idx, sub: sub, addressed: addressed, st: c.st, read: read}
 	if !wiki.MayReadWiki(r.Name, pkg, "") {
 		return false
 	}
@@ -138,4 +138,52 @@ func (e *Engine) membersFullOn(c *reachCtx, v, r *repoInfo, pkg string, depth in
 		}
 	}
 	return true
+}
+
+// narrowsPaths reports whether a grant's resource set holds a path pattern, include or exclude.
+func (r resourceSet) narrowsPaths() bool { return len(r.paths.include)+len(r.paths.exclude) > 0 }
+
+// readsByPath is condition 2 of [Engine.PackageReachOn] for one repository: whether the subject's own grants can allow one path
+// of a package and refuse another. The writers refuse a path pattern that names only paths inside a package where the format can
+// tell (Q-AUTHZ-255), but a pattern it cannot tell still decides the files it matches, so the answer never claims a full package
+// it is not. It never answers false where the grants could tell paths apart: a token scope with any path pattern, and a grant or
+// a CI contribution with read and a path pattern, make it true unless the subject also reads every package and path of the
+// repository through a grant without patterns or its project role. content:bypass and content:metadata-read read every path of
+// what they read, so only the token scope narrows them.
+func (e *Engine) readsByPath(st *evalState, sub Subject, r *repoInfo) bool {
+	if r == nil {
+		return false
+	}
+	if sub.Scope != nil && !sub.Scope.Inherit {
+		for _, el := range sub.Scope.Repositories {
+			if len(el.Paths.Include)+len(el.Paths.Exclude) > 0 {
+				return true
+			}
+		}
+	}
+	if st.bypass || st.metadata {
+		return false
+	}
+	if st.isCI {
+		return e.ciReadsByPath(st.ci, st.idx, r)
+	}
+	if roleActions(st.roleIn(r.proj), r).Has(Read) {
+		return false
+	}
+	if g, ok := st.idx.accountGrantOf(st.sub, r.ID); ok && g.actions.Has(Read) {
+		return false // the actions of a repository's account cover every path of it (R-AUTHZ-039)
+	}
+	byPath := false
+	for _, p := range st.pset {
+		for _, g := range st.idx.grantsFor(r.ID, p) {
+			switch {
+			case !g.actions.Has(Read):
+			case g.res.unrestrictedPackages():
+				return false
+			case g.res.narrowsPaths():
+				byPath = true
+			}
+		}
+	}
+	return byPath
 }

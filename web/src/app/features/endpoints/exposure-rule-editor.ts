@@ -47,6 +47,7 @@ import {
 import { PageHeader } from '../../shared/ui/page-header';
 import { Busy } from '../../shared/ui/busy';
 import { Spinner } from '../../shared/ui/spinner';
+import { Help } from '../../shared/ui/help';
 
 /** The preview waits this long after the last change before it asks the server (R-EP-017). */
 export const PREVIEW_DEBOUNCE_MS = 500;
@@ -116,12 +117,15 @@ const FIELD_LABELS: readonly (readonly [prefix: string, label: () => string])[] 
  */
 @Component({
   selector: 'quader-exposure-rule-editor',
-  imports: [Spinner, Busy, PageHeader, AddressField, Disclosure, ErrorNotice, ErrorSummary, NoValue],
+  imports: [Spinner, Busy, PageHeader, AddressField, Disclosure, ErrorNotice, ErrorSummary, NoValue, Help],
   templateUrl: './exposure-rule-editor.html',
   styleUrl: './exposure-rule-editor.scss',
 })
 export class ExposureRuleEditor implements HasUnsavedChanges {
   protected readonly valueOf = valueOf;
+  /** The rule of path patterns (R-AUTHZ-005, Q-AUTHZ-255), the help of the Paths legend. */
+  protected readonly pathsHelp = $localize`:@@ep.paths-help:A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused.`;
+  protected readonly pathsName = $localize`:@@ep.dim.paths:Paths`;
   private readonly api = inject(EndpointsApi);
   private readonly repositories = inject(RepositoriesApi);
   private readonly router = inject(Router);

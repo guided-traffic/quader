@@ -183,7 +183,7 @@ func conformance(f *Format) formattest.Fixture {
 				// The vulnerability information is served while quader's NuGet data is complete (R-VULN-018).
 				Vulnerabilities: newScanning(),
 				// The push reads the shadowing verdict, and the search and the documents the scope of the caller, which is
-				// the kit's: its Allow (R-AUTHZ-016, Q-AUTHZ-255).
+				// the kit's: its Allow (R-AUTHZ-016).
 				Resolver: conformanceResolver{shadowResolver: shadowResolver{out: formats.ShadowOutcome{Proceed: true}}},
 				Subject:  authz.Subject{Kind: "user", ID: "11111111-1111-1111-1111-111111111111", Name: "alice"},
 			}
@@ -220,7 +220,7 @@ func conformance(f *Format) formattest.Fixture {
 			{Name: "registration index", Path: feed("registration-semver2/acme.widgets/index.json"), Seed: seedWidgets},
 			{Name: "registration page", Path: feed("registration-gz/acme.widgets/page/1.0.0/2.0.0.json"), Seed: seedWidgets},
 			{Name: "registration leaf", Path: feed("registration/acme.widgets/1.2.3.json"), Seed: seedWidgets},
-			// Two versions, so kit check 13 hides one of them and the documents keep the other (Q-AUTHZ-255).
+			// Two versions in one version list and one registration index.
 			{Name: "version list of two versions", Path: feed("flatcontainer/acme.widgets/index.json"), Seed: seedTwoWidgets},
 			{Name: "registration index of two versions", Path: feed("registration-semver2/acme.widgets/index.json"), Seed: seedTwoWidgets},
 			{Name: "search", Path: feed("search")},

@@ -99,15 +99,7 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 		if err != nil {
 			return err
 		}
-		cv, err := formats.CallerVersions(ctx, rq, name)
-		if err != nil {
-			return err
-		}
-		visible := false
-		for _, v := range live {
-			visible = visible || cv.Version(v.Version)
-		}
-		if !visible {
+		if len(live) == 0 {
 			return errNoCollection(name)
 		}
 		if changed, err = st.SetCollectionDeprecation(ctx, tx, repo.ID, name, dep, audit); err != nil || !changed {

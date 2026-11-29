@@ -94,8 +94,8 @@ func conformance() formattest.Fixture {
 				bind(h).putTag("app", "1", digestN(1))
 				return nil
 			}},
-			// A tag pushed as a client pushes it, so the package rows hold it as a version: kit check 13 hides it and the tags list
-			// leaves it out (Q-AUTHZ-258). The twin's tags list is kept apart from the push, so the seed names the tag there too.
+			// A tag pushed as a client pushes it, so the package rows hold it as a version. The twin's tags list is kept apart from
+			// the push, so the seed names the tag there too.
 			{Name: "tags list of a pushed tag", Path: "app/tags/list", Seed: func(h *formattest.Host) error {
 				if err := seed(h); err != nil {
 					return err

@@ -34,16 +34,6 @@ func (f *Format) handlePoolGet(ctx context.Context, rq *formats.Request, w http.
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: info.Package, Version: info.Version, Path: p, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	// A version the caller's path grants hide is a missing one for every file of it (Q-AUTHZ-255).
-	if info.Package != "" {
-		cv, err := formats.CallerVersions(ctx, rq, info.Package)
-		if err != nil {
-			return err
-		}
-		if !cv.Version(info.Version) {
-			return errNoSuchFile()
-		}
-	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
 	if err != nil {
 		return err

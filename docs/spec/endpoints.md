@@ -881,11 +881,10 @@ Priority: **MVP** · Covers: quader-only
     rule admits its package; its versions are then filtered inside the document (R-EP-018).
   - On a format with package names the `paths` dimension meets the path the coordinate carries: a protocol request's
     canonical path, and for a package, its versions and its tags in the format's document view and in check-exposure the
-    path of the package's document (npm `<name>`, NuGet `<id>/index.json`). A version is judged on that path and on the
-    path of the file that holds it (npm's tarball, NuGet's `.nupkg`), and is exposed only if both are: a rule whose path
-    pattern names one version's file hides the version from the documents as the ceiling hides the file (Q-EP-85). An item
-    that names a package and no path fails a rule with path patterns ([authorization.md](authorization.md) Q-AUTHZ-250,
-    Q-AUTHZ-251, Q-AUTHZ-255).
+    path of the package's document (npm `<name>`, NuGet `<id>/index.json`). A version is judged on that path, as its
+    package, and by the `versions` dimension; a path pattern the format places inside a package is refused at the save
+    with 422 `invalid_pattern` ([authorization.md](authorization.md) Q-AUTHZ-255). An item that names a package and no
+    path fails a rule with path patterns ([authorization.md](authorization.md) Q-AUTHZ-250, Q-AUTHZ-251).
   - A repository-level coordinate (a service index, a search, the registry root) is admitted when
     E has an enabled rule for the repository; listed items are filtered per item.
   - A tag is visible when a rule that admits its package admits the tag name and the version the
@@ -2636,7 +2635,10 @@ could carry the format of the bound repository).
 
 ### Q-EP-85 · The exposure view and check-exposure decide a version on its file's path as well
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Superseded by [authorization.md](authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): an exposure rule's path pattern
+names packages and folders, a pattern inside a package is refused at the save (option (b) below, the test now derived from the
+formats' own classification), and the view judges a version on the document's path and by the `versions` dimension. The text
+below is the record.
 
 Context: finding F-83 (H-646 in [endpoints-and-exposure.md](../security/endpoints-and-exposure.md), reproduced by
 `TestR_EP_018_AVersionPathRuleHidesTheVersionFromNPMDocuments` before the change). Q-AUTHZ-251 judged a package's versions on
@@ -2784,14 +2786,12 @@ side.
 ### H-60 · Package-level metadata reveals activity of hidden versions
 
 Stage: npm package documents and their `Last-Modified` on endpoints with `exposure: rules`
-([formats/npm.md](formats/npm.md) R-NPM-048), and the local npm documents a caller's own path patterns filter
-([formats/npm.md](formats/npm.md) Q-NPM-82).
+([formats/npm.md](formats/npm.md) R-NPM-048).
 
-Live for every npm package that an endpoint exposes in part, and for every npm package of which a caller's grant or token
-scope hides a version. `time.modified` and `Last-Modified` keep the source document's value, because they must never move
+Live for every npm package that an endpoint exposes in part. `time.modified` and `Last-Modified` keep the source document's value, because they must never move
 backwards for downstream proxies (R-NPM-012), and the `ETag` carries the package's revision, so a consumer can tell that a
 package changed (a hidden version was published or a tag moved), though not what changed. NuGet documents carry per-version
-times only, and their validator follows the filtered bytes (Q-NUGET-87, Q-NUGET-120). What makes it real: release timing
+times only, and their validator follows the filtered bytes (Q-NUGET-87). What makes it real: release timing
 that is itself confidential.
 
 ### H-61 · Exposure follows the members of an addressed virtual repository

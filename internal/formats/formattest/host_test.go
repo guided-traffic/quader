@@ -606,7 +606,6 @@ func TestR_BAS_086_TheHostRecordsTheDecisionsOfARequest(t *testing.T) {
 	scope.MayRead(rq.Repo.Name, "right-pad", "")
 	want := []formattest.Decision{
 		{Via: "Authorize", Package: "left-pad", Path: "left-pad", Allowed: true},
-		{Via: "MayRead", Package: "left-pad", Version: "1.0.0", Allowed: true},
 		{Via: "WikiReadable", Package: "left-pad", Path: "left-pad", Allowed: true, AfterStatus: true},
 		{Via: "Authorize", Package: "right-pad", Path: "right-pad"},
 		{Via: "PathsAllowed", Package: "left-pad", Version: "1.0.0", Path: "left-pad/-/left-pad-1.0.0.tgz", Allowed: true},
@@ -623,7 +622,7 @@ func TestR_BAS_086_TheHostRecordsTheDecisionsOfARequest(t *testing.T) {
 		}
 	}
 	h.ServeRequest(rq, false)
-	if got := h.Decisions(); len(got) != 3 {
-		t.Errorf("the next request starts with %d decisions of its own, want 3: %+v", len(got), got)
+	if got := h.Decisions(); len(got) != 2 {
+		t.Errorf("the next request starts with %d decisions of its own, want 2: %+v", len(got), got)
 	}
 }

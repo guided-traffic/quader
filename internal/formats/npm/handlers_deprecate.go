@@ -43,7 +43,7 @@ func (f *Format) metadataUpdate(ctx context.Context, rq *formats.Request, w http
 		if err := f.claim(ctx, pw, opDeprecate, n.String(), "", false); err != nil {
 			return err
 		}
-		changes, err := deprecationChanges(ctx, rq, tx, st, n, int64(pkg.ID), want)
+		changes, err := deprecationChanges(ctx, tx, st, int64(pkg.ID), want)
 		if err != nil {
 			return err
 		}
@@ -80,12 +80,8 @@ func (f *Format) metadataUpdate(ctx context.Context, rq *formats.Request, w http
 	return writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": n.String(), "rev": newRev})
 }
 
-// deprecationChanges are the live versions the caller may read whose message differs from the one the body asks for.
-func deprecationChanges(ctx context.Context, rq *formats.Request, tx formats.Tx, st Store, n name.Name, pkg int64, want map[string]string) ([]rows.LiveVersion, error) {
-	cv, err := formats.CallerVersions(ctx, rq, n.String())
-	if err != nil {
-		return nil, err
-	}
+// deprecationChanges are the live versions whose message differs from the one the body asks for.
+func deprecationChanges(ctx context.Context, tx formats.Tx, st Store, pkg int64, want map[string]string) ([]rows.LiveVersion, error) {
 	live, err := st.LiveVersions(ctx, tx, pkg)
 	if err != nil {
 		return nil, err
@@ -93,7 +89,7 @@ func deprecationChanges(ctx context.Context, rq *formats.Request, tx formats.Tx,
 	var out []rows.LiveVersion
 	for _, v := range live {
 		msg, named := want[v.Version]
-		if !named || !cv.Version(v.Version) {
+		if !named {
 			continue
 		}
 		prev, err := st.Deprecated(ctx, tx, v.ID)

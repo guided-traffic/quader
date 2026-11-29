@@ -44,7 +44,6 @@ func bodyLimit(maxTarball int64) int64 { return base64Len(maxTarball) + bodySlac
 // them (guide_test.go).
 const (
 	latestKeptNotice        = "latest stays at %s; move it with npm dist-tag add"
-	tagHeldNotice           = "%s was not moved: it points to a version you may not read"
 	retryAcknowledgedNotice = "%s@%s was already published by you at %s; nothing changed"
 )
 
@@ -168,7 +167,6 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 		name: n, version: version, tag: req.Tag, res: res, principal: rq.Subject.ID, audit: audit,
 		installScript: manifest.HasInstallScript(res.Manifest, res.Facts), shadowing: shadow, shadowSkipped: shadowSkipped,
 		latestGuard: settingsOf(rq.Repo.Config).LatestGuard,
-		readable:    readableFor(rq, n.String()),
 	}
 	pc.stored = manifest.Stored(req.Manifest, manifest.ServerFields{
 		Name: n.String(), Version: version, Principal: principalName(rq), Integrity: integrity, Shasum: res.SHA1Hex(),
@@ -204,12 +202,7 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 	if sigSpool != nil {
 		rev = sc.rev
 	}
-	switch {
-	case pc.held:
-		// The notice names no version: the one the tag points to is hidden from the publisher (Q-NPM-85).
-		w.Header().Set("npm-notice", fmt.Sprintf(tagHeldNotice, req.Tag))
-	case pc.kept:
-		// The guard holds only a latest the publisher may read; a hidden one is held above.
+	if pc.kept {
 		w.Header().Set("npm-notice", fmt.Sprintf(latestKeptNotice, pc.latest))
 	}
 	return writePublished(w, n.String(), Rev(repo.ID, pc.pkg, rev))
@@ -497,16 +490,4 @@ func principalName(rq *formats.Request) string {
 		return "ci:" + s.Name
 	}
 	return s.Name
-}
-
-// readableFor returns the publisher's view of a package's versions, taken when the commit asks for it: inside the commit's
-// transaction, on the index the commit-time check moved the request to (Q-NPM-85).
-func readableFor(rq *formats.Request, pkg string) func(context.Context) (func(string) bool, error) {
-	return func(ctx context.Context) (func(string) bool, error) {
-		cv, err := formats.CallerVersions(ctx, rq, pkg)
-		if err != nil {
-			return nil, err
-		}
-		return cv.Version, nil
-	}
 }

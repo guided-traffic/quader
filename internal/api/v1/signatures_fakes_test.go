@@ -366,7 +366,6 @@ type sigReadScope sigDecider
 func (s sigReadScope) Shape(k qname.Repo) authz.ReadShape          { return s.shapes[k] }
 func (s sigReadScope) MayRead(qname.Repo, string, string) bool     { return false }
 func (s sigReadScope) MayReadWiki(qname.Repo, string, string) bool { return false }
-func (s sigReadScope) VersionsByPath(qname.Repo) bool              { return true }
 
 func mustJSON(v any) json.RawMessage {
 	b, err := json.Marshal(v)

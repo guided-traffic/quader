@@ -31,9 +31,8 @@ flowchart TD
   S -- yes --> OK
 ```
 
-A virtual repository needs `read` on itself; its content is then decided on the member that serves it, a write on its deployment
-target. After a grant come checks that never grant: a remote cache is filled only with the repository's cache-fill action, and a
-package name with an owner is changed only by its owners and `manage` holders
+A virtual repository needs `read` on itself; its content is decided on the serving member, a write on its deployment target. A
+remote cache is filled only with the cache-fill action, and an owned package name is changed only by its owners and `manage` holders
 ([Repositories](repositories.md)).
 
 | Refused | Answer |
@@ -43,11 +42,11 @@ package name with an owner is changed only by its owners and `manage` holders
 | A read | `404`, as for a repository that does not exist |
 | A write or an administration | `403`, naming the action |
 
-`authz.hide_existence: false`, or **Hide existence from callers without access** per repository, answers `403` for a refused read
-instead, for troubleshooting ([`authz`](../reference/configuration.md#authz)).
+`authz.hide_existence: false`, or **Hide existence from callers without access** per repository, answers a refused read `403`
+for troubleshooting ([`authz`](../reference/configuration.md#authz)).
 
-Every replica decides from a copy of all policies, memberships and role bindings in memory. Another replica applies a change within
-about a second; one that cannot confirm its copy for `authz.cache.max_staleness` answers `503 authz_stale`.
+Every replica decides from an in-memory copy of all policies, memberships and role bindings and applies a change within about a
+second; one that cannot confirm its copy for `authz.cache.max_staleness` answers `503 authz_stale`.
 
 ## Principals
 
@@ -73,7 +72,9 @@ A **global policy** names repositories with their project; a **project policy** 
 | Format | `web/npm-*:npm`, `@any-local:npm` | `npm-*:npm` | A pattern or class of one format |
 
 `*` and `?` never cross the `/`. **Package names** and **Paths** each take **Include** and **Exclude** patterns; an empty include list
-is unrestricted, an exclude always wins. In package names `**` also crosses `/`.
+is unrestricted, an exclude always wins. In package names `**` also crosses `/`. A path pattern names a package or a folder, never a
+version or a file: `hidden/-/hidden-2.0.0.tgz` is refused. Keep a bad version from callers by blocking (triage, malware gate,
+delivery rule, exposure rule) or deleting it.
 
 | Format | Narrow it by |
 |---|---|

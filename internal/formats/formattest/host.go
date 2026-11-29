@@ -83,10 +83,6 @@ type HostOptions struct {
 	// WikiDenied makes the Host answer as for a caller who reads the artifacts and not the wiki (R-AUTHZ-034): WikiReadable is
 	// false and Authorize refuses a target whose part is the wiki as a missing resource. Check 15 sets it.
 	WikiDenied bool
-	// NoPathPatterns says Allow decides like the grants of a caller that carry no path pattern on the repository: the read scope's
-	// VersionsByPath is false, as the decision point answers for a reader whose shape on a package is full (bastion.md R-BAS-080,
-	// condition 2). Check 21 sets it for its reader of one package.
-	NoPathPatterns bool
 	// Subject is who acts on every request the Host builds; the zero value is a
 	// subject without a name, which is neither anonymous nor authenticated.
 	Subject authz.Subject
@@ -296,7 +292,7 @@ func (h *Host) RecordedDownloads() []string {
 	return append([]string(nil), h.recorded...)
 }
 
-// forgetRenditions empties the rendition cache, for check 13's runs of one case under different Allow functions.
+// forgetRenditions empties the rendition cache, for check 21's run of a case under another Allow function.
 func (h *Host) forgetRenditions() {
 	h.mu.Lock()
 	clear(h.renders)
@@ -479,9 +475,9 @@ func (Resolver) ReadScope(_ context.Context, rq *formats.Request, _ []qname.Repo
 	return kitScope{h: h}, nil
 }
 
-// kitScope is the read scope Allow stands for: every repository is read whole while Allow is nil, and row by row,
-// path by path, once a test decides targets with it. A package is decided on its document's path and a version on that
-// path and on its file's (formats.VersionPather), as the decision point decides them (Q-AUTHZ-255).
+// kitScope is the read scope Allow stands for: every repository is read whole while Allow is nil, and row by row once a
+// test decides targets with it. A package and each of its versions are decided on the package document's path, as the
+// decision point decides them (Q-AUTHZ-255).
 type kitScope struct{ h *Host }
 
 func (s kitScope) Shape(qname.Repo) formats.ReadShape {
@@ -491,10 +487,6 @@ func (s kitScope) Shape(qname.Repo) formats.ReadShape {
 	return formats.ReadRows
 }
 
-func (s kitScope) VersionsByPath(qname.Repo) bool {
-	return s.h.opts.Allow != nil && !s.h.opts.NoPathPatterns
-}
-
 // MayRead implements formats.ReadScope; each row it decides is one of the request's decisions (check 21).
 func (s kitScope) MayRead(repo qname.Repo, pkg, version string) bool {
 	ok := s.mayRead(repo, pkg, version)
@@ -502,22 +494,14 @@ func (s kitScope) MayRead(repo qname.Repo, pkg, version string) bool {
 	return ok
 }
 
-func (s kitScope) mayRead(_ qname.Repo, pkg, version string) bool {
+func (s kitScope) mayRead(_ qname.Repo, pkg, _ string) bool {
 	allow := s.h.opts.Allow
 	if allow == nil {
 		return true
 	}
-	read := []formats.Action{formats.ActionRead}
 	// A format without a package document (an APT archive) decides a package on the paths of its files alone.
-	if doc, ok := s.h.f.PackageDocumentPath(pkg); ok && allow(formats.Target{Package: pkg, Path: doc.Path, Actions: read}) != nil {
-		return false
-	}
-	vp := formats.CapabilitiesOf(s.h.f).VersionPath
-	if version == "" || vp == nil {
-		return true
-	}
-	p, ok := vp.VersionPath(pkg, version)
-	return ok && allow(formats.Target{Package: pkg, Version: version, Path: p.Path, Actions: read}) == nil
+	doc, ok := s.h.f.PackageDocumentPath(pkg)
+	return !ok || allow(formats.Target{Package: pkg, Path: doc.Path, Actions: []formats.Action{formats.ActionRead}}) == nil
 }
 
 // Uploads implements formats.Host.

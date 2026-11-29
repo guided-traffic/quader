@@ -203,7 +203,7 @@ asked at three places, always with the decision of R-CUR-001 on the repository's
    `vulnerability_data_missing` (Q-CUR-7). The refusal never waits: a pending scan of a version the rules do not deliver is not waited
    for. `/files/`, the cache view, a remote's refill of a lost item and every tier of a virtual repository pass this point.
 3. **In documents.** A document that lists versions lists only the delivered ones, after the format's rewrite of a remote document and
-   the merge of a virtual one, with the endpoint's exposure view and the caller's version view (R-EP-018, Q-AUTHZ-255): npm's package
+   the merge of a virtual one, with the endpoint's exposure view (R-EP-018; no grant hides a version, [authorization.md](authorization.md) Q-AUTHZ-255): npm's package
    and single-version documents and dist-tags (with `latest` moved as R-NPM-048 moves it), NuGet's version list, registrations and search,
    an OCI tags list and the catalog's names, Ansible Galaxy's collection document, version list and search; each format's page says how
    (R-NPM-049, R-NUGET-035, R-OCI-038, R-ANS-047). A Debian remote passes its upstream's signed indexes through unchanged and refuses the

@@ -37,7 +37,7 @@ func errNoDocs(name, ver string) error {
 
 // docsTarget is the target of the wiki check and of the read decision of a version's documentation.
 func docsTarget(ns, name, ver string) formats.Target {
-	return formats.Target{Package: ns + "." + name, Version: ver, Path: ArtifactPath(ns, name, ver), Actions: []formats.Action{formats.ActionRead}}
+	return formats.Target{Package: ns + "." + name, Version: ver, Path: DocsDocumentPath(ns, name, ver), Actions: []formats.Action{formats.ActionRead}}
 }
 
 // renderDocs renders the document of a set under the Host's renderer. A Host without one fails the request: nothing unrendered is served.
@@ -66,13 +66,6 @@ func (f *Format) handleDocs(ctx context.Context, rq *formats.Request, w http.Res
 		return err
 	}
 	if !wikiReadable(ctx, rq, t) {
-		return errNoVersion(name, ver)
-	}
-	cv, err := formats.CallerVersions(ctx, rq, name)
-	if err != nil {
-		return err
-	}
-	if !cv.Version(ver) {
 		return errNoVersion(name, ver)
 	}
 	st, err := storeOf(rq.Host.FormatData(ID))
@@ -111,9 +104,6 @@ func (f *Format) virtualDocs(ctx context.Context, rq *formats.Request, w http.Re
 	}
 	if !wikiReadable(ctx, rq, t) {
 		return errNoSuchVersion()
-	}
-	if err := f.versionVisible(ctx, rq, w, ns, n, ver); err != nil {
-		return err
 	}
 	p := formats.Path{Path: DocsDocumentPath(ns, n, ver)}
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))

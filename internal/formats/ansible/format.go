@@ -67,10 +67,7 @@ type Format struct {
 	replicas, ports sync.Map
 }
 
-var (
-	_ formats.Format        = (*Format)(nil)
-	_ formats.VersionPather = (*Format)(nil)
-)
+var _ formats.Format = (*Format)(nil)
 
 // New creates the format with the classes registered by the class_*.go files, in the order local, remote, virtual.
 func New() *Format {

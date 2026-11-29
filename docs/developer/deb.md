@@ -65,7 +65,7 @@ deployment target by the dispatcher before the format sees it (Q-DEB-67).
 | [format.go](../../internal/formats/deb/format.go) | `Format`, `Descriptor` (the catalog entry of R-DEB-001: default upstream `https://deb.debian.org/debian/`, cache periods 600 s and 300 s, ownership `enforce`, the archive limits), `New`, the registry of classes |
 | [class_local.go](../../internal/formats/deb/class_local.go), [class_remote.go](../../internal/formats/deb/class_remote.go), [class_virtual.go](../../internal/formats/deb/class_virtual.go) | Register the local, the remote and the virtual class |
 | [names.go](../../internal/formats/deb/names.go) | The grammars of R-DEB-002 (`ValidPackage`, `ValidVersion`, `ValidArchitecture`, `ValidSuite`) and the package-name rule |
-| [paths.go](../../internal/formats/deb/paths.go) | The pool layout (`PoolPath`, `PoolPrefix`, `PackagesPath`, `ByHashPath`), `Classify`, `IsIndexName`, `VersionPath` (Q-DEB-47); `PackageDocumentPath` reports no document |
+| [paths.go](../../internal/formats/deb/paths.go) | The pool layout (`PoolPath`, `PoolPrefix`, `PackagesPath`, `ByHashPath`), `Classify`, `IsIndexName`; `PackageDocumentPath` reports no document |
 | [routes.go](../../internal/formats/deb/routes.go) | The route table and its matchers; `Match` reads a leading `./` as the flat root (Q-DEB-39) |
 | [handlers.go](../../internal/formats/deb/handlers.go) | The registry of handlers by route name, the remote dispatch and the 501 default |
 | [handlers_upload.go](../../internal/formats/deb/handlers_upload.go), [hooks.go](../../internal/formats/deb/hooks.go), [coordinates.go](../../internal/formats/deb/coordinates.go), [inspect.go](../../internal/formats/deb/inspect.go) | The upload, the storage hooks (commit, removal, trash restore), the coordinates and the properties, `Inspect` |
@@ -315,8 +315,8 @@ to no package, stat the generated item and serve it with the core's streaming an
 path that is not a file of the published generation (`Packages.bz2`, an unknown suite) answers 404.
 
 **`pool/…`** serves the file through the core (range and conditional requests), after the read permission on the package and version is decided; the
-serve check ([servecheck.go](../../internal/formats/deb/servecheck.go)) answers 404 for a withheld file. `VersionPath`
-([paths.go](../../internal/formats/deb/paths.go)) names the path the decision point decides a version on besides the package's (Q-DEB-47, H-720).
+serve check ([servecheck.go](../../internal/formats/deb/servecheck.go)) answers 404 for a withheld file. A package and its versions have no
+path of their own, so a path pattern decides the pool files only ([H-720](../spec/formats/debian.md#h-720--a-path-pattern-on-a-debian-repository-hides-its-packages-from-the-package-screens)).
 
 **`signing-key.asc`** ([handlers_keys.go](../../internal/formats/deb/handlers_keys.go)) is one armored block of the certificates of the repository's
 primary and next key, or of a remote's `deb.upstreamKeys` (404 `deb_no_upstream_keys` without them), with its SHA-256 as the `ETag`.

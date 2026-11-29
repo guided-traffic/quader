@@ -46,7 +46,7 @@ SELECT id, version, display_version, COALESCE(lead_item_id, 0)::bigint AS lead_i
 -- name: ListLiveVersionsByName :many
 -- The revision of a package by name with its live versions, in one statement and so in one snapshot: under READ
 -- COMMITTED two statements could pair a revision with the versions of a later commit, and a list kept under that
--- revision would name versions it never had (Q-AUTHZ-255). A package without a live version answers one row whose
+-- revision would name versions it never had. A package without a live version answers one row whose
 -- version id is 0; a name without a package answers none.
 SELECT p.rev_seq, COALESCE(pv.id, 0)::bigint AS id, COALESCE(pv.version, '')::text AS version,
        COALESCE(pv.display_version, '')::text AS display_version, COALESCE(pv.lead_item_id, 0)::bigint AS lead_item_id,

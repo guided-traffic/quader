@@ -401,7 +401,7 @@ type ListLiveVersionsByNameRow struct {
 
 // The revision of a package by name with its live versions, in one statement and so in one snapshot: under READ
 // COMMITTED two statements could pair a revision with the versions of a later commit, and a list kept under that
-// revision would name versions it never had (Q-AUTHZ-255). A package without a live version answers one row whose
+// revision would name versions it never had. A package without a live version answers one row whose
 // version id is 0; a name without a package answers none.
 func (q *Queries) ListLiveVersionsByName(ctx context.Context, arg ListLiveVersionsByNameParams) ([]ListLiveVersionsByNameRow, error) {
 	rows, err := q.db.Query(ctx, listLiveVersionsByName, arg.RepoID, arg.Name)

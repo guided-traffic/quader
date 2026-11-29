@@ -104,33 +104,18 @@ type fakeResolver struct {
 	artifact string
 	metadata []string
 	notAdmit bool
-	// hidden are the versions the caller's grants hide by path, "<member key>/<version>".
-	hidden map[string]bool
 	// checked are the paths Check was asked about; refuse answers Check by path.
 	checked []string
 	refuse  map[string]error
 }
 
-// pathScope is the read scope of a caller whose grants decide versions by path.
-type pathScope struct{ hidden map[string]bool }
-
-func (s pathScope) Shape(qname.Repo) formats.ReadShape { return formats.ReadRows }
-func (s pathScope) MayRead(repo qname.Repo, _, version string) bool {
-	return !s.hidden[repo.Key+"/"+version]
-}
-func (s pathScope) VersionsByPath(qname.Repo) bool { return true }
-
 type allScope struct{}
 
 func (allScope) Shape(qname.Repo) formats.ReadShape      { return formats.ReadAll }
 func (allScope) MayRead(qname.Repo, string, string) bool { return true }
-func (allScope) VersionsByPath(qname.Repo) bool          { return false }
 
 func (r *fakeResolver) ReadScope(context.Context, *formats.Request, []qname.Repo) (formats.ReadScope, error) {
-	if r.hidden == nil {
-		return allScope{}, nil
-	}
-	return pathScope{hidden: r.hidden}, nil
+	return allScope{}, nil
 }
 
 func (r *fakeResolver) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
@@ -1109,45 +1094,5 @@ func mergeFixture() *formattest.MergeFixture {
 			}
 			return ""
 		},
-	}
-}
-
-func TestR_AUTHZ_005_AVersionTheCallersPathGrantHidesIsNeitherListedNorCountedNorServed(t *testing.T) {
-	loc, rem := local("loc", 1, 0), remote("rem", 2, 1)
-	w := newWorld(t, loc, rem)
-	w.doc("collections/acme/tools/versions.json", "loc", localList(t, listEntry{Version: "3.0.0"}, listEntry{Version: "1.0.0"}))
-	w.doc("collections/acme/tools/versions.json", "rem", listPage(2, "2.0.0", "0.9.0"))
-	w.doc("collections/acme/tools/1.0.0.json", "loc", upstreamVersion("acme", "tools", "1.0.0", "up.example", sha(1)))
-	w.doc("collections/acme/tools/3.0.0.json", "loc", upstreamVersion("acme", "tools", "3.0.0", "up.example", sha(3)))
-	w.doc("collections/acme/tools/collection.json", "loc", []byte(`{"created_at":"2020-01-01T00:00:00Z","updated_at":"2030-01-01T00:00:00Z"}`))
-	w.res.hidden = map[string]bool{"loc/3.0.0": true, "rem/0.9.0": true}
-
-	list := decodeVersions(t, w.get(versionsPath))
-	if list.Meta.Count != 2 || strings.Join(versionsOf(list), ",") != "2.0.0,1.0.0" {
-		t.Errorf("list %v (count %d)", versionsOf(list), list.Meta.Count)
-	}
-	if r := w.get(versionsPath + "3.0.0/"); r.Code != http.StatusNotFound {
-		t.Errorf("the document of a hidden version: %d", r.Code)
-	}
-	if r := w.get(versionsPath + "1.0.0/"); r.Code != http.StatusOK {
-		t.Errorf("the document of a readable version: %d %s", r.Code, r.Body.String())
-	}
-	r := w.get("v3/collections/acme/tools/")
-	var c struct {
-		Highest struct{ Version string } `json:"highest_version"`
-		Updated string                   `json:"updated_at"`
-	}
-	if err := json.Unmarshal(r.Body.Bytes(), &c); err != nil || c.Highest.Version != "2.0.0" || strings.HasPrefix(c.Updated, "2030") {
-		t.Errorf("collection %s", r.Body.String())
-	}
-	// Every version hidden: the collection does not exist for the caller.
-	w.res.hidden = map[string]bool{"loc/3.0.0": true, "loc/1.0.0": true, "rem/2.0.0": true, "rem/0.9.0": true}
-	if r := w.get(versionsPath); r.Code != http.StatusNotFound {
-		t.Errorf("all hidden: %d", r.Code)
-	}
-	// A caller whose grants decide no version by path gets the whole list and no per-version question.
-	w.res.hidden = nil
-	if list := decodeVersions(t, w.get(versionsPath)); list.Meta.Count != 4 {
-		t.Errorf("list %v", versionsOf(list))
 	}
 }

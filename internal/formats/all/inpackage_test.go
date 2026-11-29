@@ -1,0 +1,62 @@
+package all
+
+import (
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+)
+
+// TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage: the test the writers of grants, token scopes, CI inline grants and
+// exposure rules refuse a path pattern by (catalog.Entry.InPackage, Q-AUTHZ-255) is derived from each format's own layout, so
+// npm's "<name>/-/…", NuGet's "<id>/<version>/…", OCI's "<name>/_tags/…", Ansible's archives, a Debian version's file and
+// ClamAV's version folder are refused, and a pattern that names a package or a folder above packages is taken. A pattern the
+// format cannot place in a package is taken as well: it decides on the paths it matches.
+func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
+	cases := map[string]struct{ inside, taken []string }{
+		"npm": {
+			inside: []string{"hidden/-/hidden-2.0.0.tgz", "hidden/-/**", "@acme/ui/-/*.tgz", "**/-/**", "hidden/-", "**/*.sigstore"},
+			taken:  []string{"hidden", "hidden/**", "@acme/**", "@acme/*", "acme-*", "**", "@acme", "{{project}}/-/**"},
+		},
+		"nuget": {
+			inside: []string{"acme.secret/2.0.0/**", "acme.secret/2.0.0", "acme.secret/2.0.0/acme.secret.2.0.0.nupkg", "acme.core/.registration/**", "**/*.nupkg"},
+			taken:  []string{"acme.core/**", "acme.*/**", "acme.core/index.json", "**", "acme.core"},
+		},
+		"oci": {
+			inside: []string{"team/app/_tags/internal-*", "**/_tags/release-*", "**/_manifests/**", "**/_blobs/**"},
+			taken:  []string{"team/app/**", "team/**", "**/_taglist", "**"},
+		},
+		"ansible": {
+			inside: []string{"collections/acme/tools/acme-tools-1.0.0.tar.gz", "collections/acme/tools/*.tar.gz", "collections/acme/tools/docs/**"},
+			taken:  []string{"collections/acme/tools/**", "collections/acme/**", "collections/**", "**"},
+		},
+		"deb": {
+			inside: []string{"pool/main/h/hello/hello_1.0_amd64.deb"},
+			taken:  []string{"pool/main/h/hello/**", "pool/main/**", "pool/**/*.deb"},
+		},
+		"clamav": {
+			inside: []string{"daily/2/**"},
+			taken:  []string{"daily/**", "**"},
+		},
+	}
+	reg := catalog.Default()
+	for id, c := range cases {
+		e, ok := reg.Lookup(id)
+		if !ok || e.InPackage == nil {
+			t.Errorf("%s: no InPackage in the catalog", id)
+			continue
+		}
+		for _, p := range c.inside {
+			if pkg, inside := e.InPackage(p); !inside || pkg == "" {
+				t.Errorf("%s: %q is taken, want it refused as a path inside a package", id, p)
+			}
+		}
+		for _, p := range c.taken {
+			if pkg, inside := e.InPackage(p); inside {
+				t.Errorf("%s: %q is refused as a path inside the package %q, want it taken", id, p, pkg)
+			}
+		}
+	}
+	if e, _ := reg.Lookup("generic"); e.InPackage != nil {
+		t.Error("generic: a format without packages judges path patterns")
+	}
+}

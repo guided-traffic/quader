@@ -67,9 +67,9 @@ base path template `/v2/{project}/{key}/` (the registry root of R-ARCH-005, Q-OC
 `https://quay.io/`), GitHub (ghcr.io) (`ghcr`, `https://ghcr.io/`) and GitLab (`gitlab`, `https://registry.gitlab.com/`, with
 `gitlab.com` receiving the credential), the hosts of R-OCI-021; default metadata period 300 s and not-found period
 300 s (R-OCI-022); pattern subject `name` (the image name, R-REPO-005); priority members, pin rules and namespace claims
-supported; package name = image name; package version = tag (R-STOR-039), whose file is the tag's item `<name>/_tags/<tag>`
-(`VersionPath`: the package screens decide a tag on it as well as on the tags list, Q-AUTHZ-258; OCI has no vulnerability
-adapter, so no report lists a tag);
+supported; package name = image name; package version = tag (R-STOR-039), decided as its image on the tags list's path
+([authorization.md](../authorization.md) Q-AUTHZ-255: a path pattern below `<name>/_tags/`, `_manifests/` or `_blobs/` is refused
+at the save);
 package-document path `<name>/_taglist` (R-OCI-024); `VerifyAnnouncedDigests: true`, because every artifact is addressed by its SHA-256 (R-REPO-041).
 
 **Address.** Docker and OCI clients fix the API at `/v2/` on the root of a host (R-HA-041). The repository is named by the
@@ -4473,8 +4473,9 @@ Status: **Decided by the development agent** on 2026-11-25 — selected from the
 Its entry in the decision log: [ADR-284](../../decisions.md#adr-284--a-view-adapter-names-what-it-read-from-a-files-content-and-only-the-versions-page-asks-for-what-a-list-cannot-carry).
 
 Context: an environment variable or a label can hold what a builder baked into an image (a token in `ENV`), and the protocol serves the
-config blob to whoever may read `<name>/_blobs/<digest>`. The version page is decided on the package's document and the tag's file
-(Q-AUTHZ-255), so a grant that excludes the blobs' paths reads the page and cannot pull the image.
+config blob to whoever may read `<name>/_blobs/<digest>`. The version page is decided on the package's document
+(Q-AUTHZ-255), so a grant whose pattern excluded the blobs' paths would read the page and could not pull the image; such a pattern is
+refused at the save since Q-AUTHZ-255, and the answer keeps asking the blob's own decision (`PathReader`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|

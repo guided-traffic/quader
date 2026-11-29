@@ -128,17 +128,11 @@ func newOCIFixture(t *testing.T) *ociFixture {
 	e.user("nobody")
 	e.user("scoped")
 	e.user("teamonly")
-	e.user("hidetags")
-	e.user("itemfolders")
-	e.user("digestonly")
 	e.grant(f.r, "oci-write", []string{"oci-local"}, authz.PatternLists{}, map[string][]string{
 		"user:writer": {"read", "deploy"}, "user:mover": {"read", "deploy", "overwrite"}, "user:reader": {"read"},
 	})
 	e.grant(f.r, "oci-scoped", []string{"oci-local"}, authz.PatternLists{Exclude: []string{"secret/**"}}, map[string][]string{"user:scoped": {"read", "deploy"}})
 	e.grant(f.r, "oci-team", []string{"oci-local"}, authz.PatternLists{Include: []string{"team/**"}}, map[string][]string{"user:teamonly": {"read", "deploy"}})
-	e.grant(f.r, "oci-hidetags", []string{"oci-local"}, authz.PatternLists{Exclude: []string{"team/app/_tags/internal-*"}}, map[string][]string{"user:hidetags": {"read", "deploy"}})
-	e.grant(f.r, "oci-itemfolders", []string{"oci-local"}, authz.PatternLists{Include: []string{"team/app/_tags/**", "team/app/_manifests/**", "team/app/_blobs/**"}}, map[string][]string{"user:itemfolders": {"read", "deploy"}})
-	e.grant(f.r, "oci-digestonly", []string{"oci-local"}, authz.PatternLists{Include: []string{"**/_manifests/**", "**/_blobs/**"}}, map[string][]string{"user:digestonly": {"read"}})
 	// A caller without the action is refused 403 before the body is looked at, one with it gets as far as the content type.
 	waitFor(t, "the policies", 10*time.Second, func() bool {
 		for who, name := range map[string]string{"writer": "probe", "mover": "probe", "scoped": "probe", "teamonly": "team/probe"} {

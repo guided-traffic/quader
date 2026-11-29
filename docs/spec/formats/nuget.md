@@ -1251,13 +1251,13 @@ operations that table does not list:
 
 | Operation | Coordinate | Action |
 |---|---|---|
-| Service index, search, autocomplete | repository level; results filtered per ID and version, on the path of its version list `{lower_id}/index.json` and the version's `.nupkg` (Q-AUTHZ-250, Q-AUTHZ-255) | `read` |
-| Version list, registration documents, `.nupkg`, `.nuspec`, embedded files | `lower_id` and canonical path: `{lower_id}/index.json`, `{lower_id}/.registration/index.json` for every registration document, the file's path (Q-NUGET-113); a document lists a version only when the caller may read its `.nupkg`, and a `.nuspec` of a version whose `.nupkg` it may not read is missing (Q-NUGET-120) | `read` |
+| Service index, search, autocomplete | repository level; results filtered per ID and version, on the path of its version list `{lower_id}/index.json` (Q-AUTHZ-250, Q-AUTHZ-255) | `read` |
+| Version list, registration documents, `.nupkg`, `.nuspec`, embedded files | `lower_id` and canonical path: `{lower_id}/index.json`, `{lower_id}/.registration/index.json` for every registration document, the file's path (Q-NUGET-113); a document lists every version of an ID the caller may read, filtered by the endpoint's exposure only | `read` |
 | Push | declared ID and the paths of the version's `.nupkg` and of the generated `.nuspec` (Q-NUGET-121) | `deploy`, ownership |
 | Symbol push | declared ID and the path of the version's `.snupkg` | `deploy`, ownership |
-| Unlist | `lower_id` and the path of the version's `.nupkg`; a version the caller may not read is missing (Q-NUGET-120) | `delete`, ownership |
-| Hard delete | `lower_id` and the paths of the version's `.nupkg`, `.nuspec` and `.snupkg`, whether or not each is stored (Q-NUGET-121), and every other file stored below `{lower_id}/{version}/`, decided by the host when the folder is removed ([authorization.md](../authorization.md) Q-AUTHZ-257); a version the caller may not read is missing | `delete`, ownership |
-| Relist | `lower_id` and the path of the version's `.nupkg`; a version the caller may not read is missing | `deploy`, ownership |
+| Unlist | `lower_id` and the path of the version's `.nupkg` | `delete`, ownership |
+| Hard delete | `lower_id` and the paths of the version's `.nupkg`, `.nuspec` and `.snupkg`, whether or not each is stored (Q-NUGET-121), and every other file stored below `{lower_id}/{version}/`, decided by the host when the folder is removed ([authorization.md](../authorization.md) Q-AUTHZ-257) | `delete`, ownership |
+| Relist | `lower_id` and the path of the version's `.nupkg` | `deploy`, ownership |
 | Symbol file from a local repository | `lower_id` of the version that holds the file | `read` |
 | Symbol file or vulnerability page from a remote upstream | repository level | `read`, plus the cache fill rule for uncached files |
 | Metadata reindex (R-NUGET-025) | repository level | per R-REPO-016 |
@@ -1286,13 +1286,10 @@ Acceptance criteria:
   `acme.open` is served; with `deploy`, a push of `Acme.Secret` answers 403. With `paths.include: ["acme.open/**"]`,
   `acme.open` is served through the protocol and `acme.secret` answers 404
   (`TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`).
-- A grant with `read` and `paths.exclude: ["acme.secret/2.0.0/**"]` (or the `.nupkg` of 2.0.0 alone): the version list
-  and every registration document of `acme.secret` leave 2.0.0 out, its leaf and its `.nuspec` answer 404, and a search
-  for its description finds nothing, while a caller without the pattern sees both versions from the same replica
-  (`TestR_AUTHZ_005_AVersionPathPatternHidesTheVersionFromNuGetDocuments`). A grant with `delete` and `paths.exclude:
-  ["**/*.snupkg"]` gets 403 for a hard delete and removes nothing, and so does one with `paths.exclude: ["**/.embedded/**"]`
-  when the version's folder holds an embedded file; one with `deploy` and `paths.exclude: ["**/*.nuspec"]` gets 403 for a
-  push and stores nothing (`TestR_AUTHZ_005_ANuGetWriteIsDecidedOnEveryFileItWritesOrRemoves`).
+- A policy with `paths.exclude: ["acme.secret/2.0.0/**"]` that covers a NuGet repository is refused at the save with 422
+  `invalid_pattern` ([authorization.md](../authorization.md) Q-AUTHZ-255). A hard delete whose decision refuses one of the files
+  it would remove, the `.nuspec`, a stored or an absent `.snupkg`, gets 403 and removes nothing
+  (`TestR_NUGET_013_ADeleteThatWouldRemoveAFileTheCallerMayNotDeleteIsRefusedWhole`).
 
 ### R-NUGET-014 · Remote repository: upstream and resource discovery
 Priority: **MVP** · Covers: PKG-NUGET-023, PKG-NUGET-024, RMT-004
@@ -5726,7 +5723,7 @@ each document lives. The development agent would revisit (b) if registration doc
 
 ### Q-NUGET-120 · A NuGet document lists only the versions the caller may read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Superseded by [authorization.md](../authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): no grant hides a version of an ID the caller may read; the documents are filtered by the endpoint's exposure view alone, and the `.nuspec`, the embedded files, an unlist, a delete and a relist decide no caller's version view. The text below is the record.
 
 Context: finding F-83 ([authorization.md](../authorization.md) Q-AUTHZ-255). With `paths.exclude: ["acme.secret/2.0.0/**"]`
 the `.nupkg` and the `.nuspec` of 2.0.0 answered 404 while the version list listed 2.0.0, the registration index carried its
@@ -5748,7 +5745,7 @@ development agent would revisit the remote and virtual classes with npm's (Q-NPM
 [handlers_registration.go](../../../internal/formats/nuget/handlers_registration.go), [handlers_delete.go](../../../internal/formats/nuget/handlers_delete.go)
 (`hiddenFromCaller`), [match.go](../../../internal/formats/nuget/match.go) (`VersionPath`). Tests:
 `TestR_AUTHZ_005_AVersionPathPatternHidesTheVersionFromNuGetDocuments`
-([version_paths_test.go](../../../test/integration/nuget/version_paths_test.go)), the NuGet run of kit check 13.
+(`version_paths_test.go`, removed with Q-AUTHZ-255), the NuGet run of kit check 13.
 
 ### Q-NUGET-121 · A push and a delete are decided on every file they write or remove
 
@@ -5770,7 +5767,7 @@ generated `.nuspec`; a delete in mode delete was decided on the `.nupkg` and rem
 
 **Applied in the spec:** R-NUGET-013, [authorization.md](../authorization.md) R-AUTHZ-007. Code:
 [handlers_publish.go](../../../internal/formats/nuget/handlers_publish.go), [handlers_delete.go](../../../internal/formats/nuget/handlers_delete.go).
-Tests: `TestR_AUTHZ_005_ANuGetWriteIsDecidedOnEveryFileItWritesOrRemoves` (integration, a policy with a path pattern); the delete refused whole on the .nuspec, a stored and an absent symbol package in the unit test `TestR_NUGET_013_ADeleteThatWouldRemoveAFileTheCallerMayNotDeleteIsRefusedWhole` ([handlers_symbols_test.go](../../../internal/formats/nuget/handlers_symbols_test.go)).
+Tests: the delete refused whole on the .nuspec, a stored and an absent symbol package in the unit test `TestR_NUGET_013_ADeleteThatWouldRemoveAFileTheCallerMayNotDeleteIsRefusedWhole` ([handlers_symbols_test.go](../../../internal/formats/nuget/handlers_symbols_test.go)).
 
 ### Q-NUGET-122 · A repository that is not public challenges, and the README route is a wiki route
 

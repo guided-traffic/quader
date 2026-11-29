@@ -118,9 +118,7 @@ func (s *Store) Package(ctx context.Context, repoID int64, name string) (p Packa
 
 // Versions lists the live versions of a package with its revision; a package that
 // does not exist has none and revision 0. One statement reads both, so the revision
-// and the versions are one snapshot: a list kept under the revision (the version
-// list of formats.LiveVersions, Q-AUTHZ-255) is the list of that revision, and the
-// read costs one statement (R-ARCH-027).
+// and the versions are one snapshot, and the read costs one statement (R-ARCH-027).
 func (s *Store) Versions(ctx context.Context, repoID int64, name string) (vs []Version, rev int64, err error) {
 	err = s.read(ctx, func(qs *q.Queries) error {
 		rows, err := qs.ListLiveVersionsByName(ctx, q.ListLiveVersionsByNameParams{RepoID: repoID, Name: name})

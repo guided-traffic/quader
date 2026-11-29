@@ -67,22 +67,14 @@ type ReadScope interface {
 	// decision of [Decider.DecideOn] for a read, without the audit event and the
 	// denial counters, because the caller asked about rows it lists and no client
 	// requested a refused resource. version may be empty for a package-level
-	// question. A package is decided on its document's path; a version on that path
-	// and on the path of its file, and it may be read only if both allow it
-	// (Q-AUTHZ-255).
+	// question. A package and each of its versions are decided on the package
+	// document's path (Q-AUTHZ-250, Q-AUTHZ-255); only an endpoint's exposure rules
+	// tell one version from another.
 	MayRead(repo qname.Repo, pkg, version string) bool
 	// MayReadWiki decides the read of the wiki of one package (and version) of a repository, the question form of
 	// [Decider.WikiReadableOn] for the rows of a management answer that carries a wiki member (R-AUTHZ-034, R-API-058).
 	// It never allows what MayRead refuses: a caller who reads the wiki reads the artifacts.
 	MayReadWiki(repo qname.Repo, pkg, version string) bool
-	// VersionsByPath reports whether the subject's own grants decide the versions of
-	// a package of the repository one by one: a grant or a CI contribution that gives
-	// it read there, or its token scope, narrows paths, so a version's file may be
-	// refused where its package's document is allowed (Q-AUTHZ-255). False means that
-	// every version of a package the subject may read is readable as far as its grants
-	// go; the endpoint's rules are not part of it (a format's exposure view decides
-	// them). A key that was not asked for is true.
-	VersionsByPath(key qname.Repo) bool
 }
 
 // PathReader is the optional property of a [ReadScope] that decides the read of one file of a version by its canonical path: the
@@ -98,8 +90,8 @@ type PathReader interface {
 // once per version (H-488, V-7b of R-VULN-028): when it reports true, MayRead(repo, pkg, v) gives the same answer for every
 // version v of the package, so MayRead(repo, pkg, "") stands for all of them. A scope that does not implement it, or reports
 // false, is decided one version at a time. It is true when no input of the decision looks at the version: the endpoint exposes
-// everything (an exposure rule reads versions, R-EP-018) and no grant, token scope or CI contribution of a classified repository
-// narrows paths (a version is decided on its file's path, Q-AUTHZ-255).
+// everything (an exposure rule reads versions, R-EP-018). A grant, a token scope and a CI contribution decide a version on its
+// package's path (Q-AUTHZ-255).
 type VersionIndependent interface {
 	VersionIndependent() bool
 }
@@ -124,14 +116,8 @@ type readScope struct {
 	st *evalState
 	// read is the action list of every decision of the scope; evaluate only reads it.
 	read []Action
-	// versionFree is [VersionIndependent]: the endpoint's ceiling admits every coordinate and no classified repository
-	// is read by path.
+	// versionFree is [VersionIndependent]: the endpoint's ceiling admits every coordinate.
 	versionFree bool
-	// byPath is [ReadScope.VersionsByPath] of every classified key.
-	byPath map[qname.Repo]bool
-	// allEndpoint says the endpoint's ceiling admits every coordinate; otherwise its rules may narrow the path of a
-	// version's file, and MayRead decides a version on it whatever byPath says.
-	allEndpoint bool
 }
 
 // VersionIndependent implements [VersionIndependent].
@@ -139,29 +125,14 @@ func (s *readScope) VersionIndependent() bool { return s.versionFree }
 
 func (s *readScope) Shape(key qname.Repo) ReadShape { return s.shapes[key] }
 
-// VersionsByPath implements [ReadScope]: a key the scope did not classify is read by path.
-func (s *readScope) VersionsByPath(key qname.Repo) bool {
-	by, ok := s.byPath[key]
-	return by || !ok
-}
-
 func (s *readScope) MayRead(repo qname.Repo, pkg, version string) bool {
 	if !s.idx.addressedReaches(s.addressed, repo) {
 		return false
 	}
-	// A row stands for the package's document: it is decided on that document's path,
-	// so a path pattern hides from a listing what it hides from the protocol (Q-AUTHZ-250).
+	// A row stands for the package's document: it is decided on that document's path, so a path pattern hides from a
+	// listing what it hides from the protocol (Q-AUTHZ-250), and a version as its package (Q-AUTHZ-255).
 	c := Coordinate{Repository: repo, Package: pkg, Version: version, Kind: KindMetadata, Actions: s.read, Addressed: s.addressed}
-	if s.e.evaluateWith(s.idx, s.sub, s.st, s.e.atPackage(s.idx, c)).Outcome != Allow {
-		return false
-	}
-	// A row with a version stands for what the version's file holds as well: it is decided on that file's path too,
-	// unless neither the subject's grants nor the endpoint's rules can tell the two paths apart (Q-AUTHZ-255).
-	if s.allEndpoint && !s.VersionsByPath(repo) {
-		return true
-	}
-	vc, ok := s.e.atVersion(s.idx, c)
-	return !ok || s.e.evaluateWith(s.idx, s.sub, s.st, vc).Outcome == Allow
+	return s.e.evaluateWith(s.idx, s.sub, s.st, s.e.atPackage(s.idx, c)).Outcome == Allow
 }
 
 // MayReadPath implements [PathReader]: the read of the artifact at the path, decided as the protocol decides it.
@@ -187,7 +158,7 @@ func (e *Engine) ReadScopeOn(_ context.Context, idx *Index, sub Subject, address
 	allEndpoint := e.exposesEverything(sub.Endpoint)
 	rs := &readScope{
 		e: e, idx: idx, sub: sub, addressed: addressed, shapes: make(map[qname.Repo]ReadShape, len(keys)), read: []Action{Read},
-		versionFree: allEndpoint, byPath: make(map[qname.Repo]bool, len(keys)), allEndpoint: allEndpoint,
+		versionFree: allEndpoint,
 	}
 	st := e.newEvalState(idx, sub)
 	rs.st = st
@@ -195,14 +166,9 @@ func (e *Engine) ReadScopeOn(_ context.Context, idx *Index, sub Subject, address
 		if !idx.addressedReaches(addressed, k) || (!addressed.IsZero() && !idx.distributes(sub.Bastion, addressed)) {
 			// Through a Bastion the addressed repository must be distributed as well (R-AUTHZ-043): none of its members reads then.
 			rs.shapes[k] = ReadNone
-			rs.byPath[k] = false
 			continue
 		}
-		r := idx.repo(k)
-		rs.shapes[k] = e.readShape(st, sub, r, allEndpoint)
-		by := rs.shapes[k] == ReadRows && e.readsByPath(st, sub, r)
-		rs.byPath[k] = by
-		rs.versionFree = rs.versionFree && !by
+		rs.shapes[k] = e.readShape(st, sub, idx.repo(k), allEndpoint)
 	}
 	return rs, nil
 }
@@ -333,50 +299,4 @@ func rowsUnless(all bool) ReadShape {
 // may leave out (Q-AUTHZ-250).
 func (r resourceSet) unrestrictedPackages() bool {
 	return len(r.packages.include) == 0 && len(r.packages.exclude) == 0 && len(r.paths.include) == 0 && len(r.paths.exclude) == 0
-}
-
-// narrowsPaths reports whether a grant's resource set holds a path pattern, include or exclude.
-func (r resourceSet) narrowsPaths() bool { return len(r.paths.include)+len(r.paths.exclude) > 0 }
-
-// readsByPath is [ReadScope.VersionsByPath] for one repository the subject reads row by row: whether its own grants can
-// allow one path of a package and refuse another (Q-AUTHZ-255). It never answers false where they could: a token scope
-// with any path pattern, and a grant or a CI contribution with read and a path pattern, make it true unless the subject
-// also reads every package and path of the repository through a grant without patterns or its project role.
-// content:bypass and content:metadata-read read every path of what they read, so only the token scope narrows them.
-func (e *Engine) readsByPath(st *evalState, sub Subject, r *repoInfo) bool {
-	if r == nil {
-		return false
-	}
-	if sub.Scope != nil && !sub.Scope.Inherit {
-		for _, el := range sub.Scope.Repositories {
-			if len(el.Paths.Include)+len(el.Paths.Exclude) > 0 {
-				return true
-			}
-		}
-	}
-	if st.bypass || st.metadata {
-		return false
-	}
-	if st.isCI {
-		return e.ciReadsByPath(st.ci, st.idx, r)
-	}
-	if roleActions(st.roleIn(r.proj), r).Has(Read) {
-		return false
-	}
-	if g, ok := st.idx.accountGrantOf(st.sub, r.ID); ok && g.actions.Has(Read) {
-		return false // the actions of a repository's account cover every path of it (R-AUTHZ-039)
-	}
-	byPath := false
-	for _, p := range st.pset {
-		for _, g := range st.idx.grantsFor(r.ID, p) {
-			switch {
-			case !g.actions.Has(Read):
-			case g.res.unrestrictedPackages():
-				return false
-			case g.res.narrowsPaths():
-				byPath = true
-			}
-		}
-	}
-	return byPath
 }

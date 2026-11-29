@@ -19,7 +19,7 @@ type managementHostArea struct{ host formats.Host }
 // there: the files seam's serve check reads the stored marks
 // of an item through it (R-ARCH-008 "Serve-time check", Q-ARCH-301), and an operation of the management API that a format decides
 // writes through it (a deprecation, R-API-085). It has the item store, the package store, the decision point and the virtual engine
-// of the role as its Resolver, so a format asks what the caller may read of a repository (formats.CallerVersions) as it does on a
+// of the role as its Resolver, so a format asks for the read scope of the caller (formats.Resolver) as it does on a
 // filling role (Q-ARCH-1070). It has no remote engine and no dispatcher: a call that fetches from an upstream or serves a protocol
 // route answers with the internal error of a Host built without them, and no route of the role makes one.
 func (a *App) wireManagementHost(_ context.Context, in infra, repo repositoryArea, az authzArea, fm formatsArea, fa filesArea, ve virtualEngineArea, fh formatHostArea) (managementHostArea, error) {

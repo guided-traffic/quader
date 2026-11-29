@@ -49,8 +49,7 @@ below, with the `_rev` check of R-NPM-009.
 `npm deprecate` and the management operation `PUT …/repositories/{repoKey}/packages/{name}/deprecation` (R-API-085) set the message npm's
 documents serve as `versions[v].deprecated`, through one store write. Both are decided the same way: deploy on the package document's path and the ownership
 of the name ([deprecation.go](../../internal/formats/npm/deprecation.go) `Deprecate`, `claim` with `opDeprecate`), on the index of the
-request; a holder of deploy who does not own a claimed name is refused 403, and a version the caller's grants hide is answered as one
-that is not published. The message is publisher text: at most 1,024 characters, written to the audit event `npm.deprecate` within that
+request; a holder of deploy who does not own a claimed name is refused 403. The message is publisher text: at most 1,024 characters, written to the audit event `npm.deprecate` within that
 bound, served to npm clients as they serve any manifest member, and shown by the screens as text, never as markup. A remote repository's
 messages are its upstream's and cannot be set (409).
 
@@ -280,7 +279,7 @@ The state changes are written in the transaction of the change ([R-NPM-044](../s
 
 | Event | Written by | Journal |
 |---|---|---|
-| `npm.publish` (with `tag`, `latest_guard`, `tag_held` when the tag stayed at a version the publisher may not read (Q-NPM-85), the claim of a first version; the reason `retry_acknowledged` for an acknowledged retry) | the publish commit | no |
+| `npm.publish` (with `tag`, `latest_guard`, the claim of a first version; the reason `retry_acknowledged` for an acknowledged retry) | the publish commit | no |
 | `repository.remote_package_shadowed` | a first version published on the strength of `manage` over a name a remote member serves | no |
 | `npm.publish.manifest_mismatch` (asynchronous; outcome `failure` in `reject` mode) | step 7 of a publish | no |
 | `npm.unpublish` | the removal of a version by any road | yes: `{"repositoryId", "package", "version", "integrity", "actorId"}`, identifiers and a digest, no secret |

@@ -435,6 +435,9 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 	if ps := upperCasePathFields(rp.in.Resources.Paths, covered, s.o.Formats); len(ps) > 0 {
 		return nil, ps, nil
 	}
+	if ps := inPackagePathFields(rp.in.Resources.Paths, covered, s.o.Formats); len(ps) > 0 {
+		return nil, ps, nil
+	}
 	return rp, nil, nil
 }
 

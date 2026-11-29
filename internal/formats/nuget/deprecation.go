@@ -144,9 +144,6 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 		if err := pw.Claim(ctx, target, formats.OwnershipWrite{}); err != nil {
 			return err
 		}
-		if err := hiddenFromCaller(ctx, rq, lowerID, lowerVersion); err != nil {
-			return err
-		}
 		ref, found, err := st.FindVersion(ctx, tx, repo.ID, lowerID, lowerVersion)
 		if err != nil {
 			return err

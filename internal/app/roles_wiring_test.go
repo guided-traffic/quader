@@ -108,7 +108,7 @@ func TestR_ARCH_001_VirtualEngineOverTheView(t *testing.T) {
 }
 
 // managementNeeds is what an operation of the management API that a format decides needs of a role, per operation (Q-ARCH-1070): the
-// Host it writes through, and the virtual engine that Host asks what the caller may read of a repository (formats.CallerVersions).
+// Host it writes through, and the virtual engine that Host asks for the read scope of the caller (formats.Resolver).
 // The operation is served on the roles with the management API (R-ARCH-001); an operation that adds a need adds a row.
 var managementNeeds = map[string][]Area{
 	"PUT and DELETE .../packages/{name}/deprecation (R-API-085)": {AreaManagementHost, AreaVirtualEngine},

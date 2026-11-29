@@ -4,13 +4,10 @@ package files
 
 import (
 	"context"
-	"net/http"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
-	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -128,39 +125,5 @@ func TestR_OCI_018_ATagLinkRacingTheDeleteOfItsManifestLeavesNoDanglingTag(t *te
 	t.Logf("tag push %d %s; tag items %d manifest items %d rows %d", res.status, res.body, tags, items, rows)
 	if tags == 1 && (items == 0 || rows == 0) {
 		t.Fatal("DANGLING tag")
-	}
-}
-
-// A grant that excludes a path from delete is honoured by the registry route as it is by /files/ (R-AUTHZ-005).
-func TestR_OCI_018_ADeleteOnTheRegistryRouteHonoursAPathExcludedFromDelete(t *testing.T) {
-	f := newOCIFixture(t)
-	f.e.user("deleter")
-	f.e.grant(f.r, "oci-delete", []string{"oci-local"}, authz.PatternLists{Exclude: []string{"**/_tags/keep"}}, map[string][]string{
-		"user:deleter": {"read", "delete"},
-	})
-	cfg, layer := f.blob("app", []byte("{}")), f.blob("app", []byte("layer"))
-	m := ociManifest(cfg, layer)
-	wantOCI(t, f.push("writer", "app", "keep", m, ociCT), 201, "")
-	wantOCI(t, f.push("writer", "app", "other", m, ociCT), 201, "")
-	time.Sleep(2 * time.Second) // the policy reaches the index
-	viaFiles := f.r.do("deleter", http.MethodDelete, "/files/it/oci-local/app/_tags/keep", nil)
-	viaRegistry := f.r.do("deleter", http.MethodDelete, "/api/oci/it/oci-local/app/manifests/keep", nil)
-	t.Logf("/files/ DELETE: %d %s", viaFiles.status, viaFiles.body)
-	t.Logf("registry DELETE: %d %s; tag items left %d", viaRegistry.status, viaRegistry.body, f.count(`SELECT count(*) FROM items WHERE path = 'app/_tags/keep'`))
-	if viaFiles.status == http.StatusForbidden && viaRegistry.status == http.StatusAccepted {
-		t.Error("BYPASS: the registry route deletes a tag the grant's path exclude withholds from delete")
-	}
-	if viaRegistry.status != http.StatusForbidden || f.count(`SELECT count(*) FROM items WHERE path = 'app/_tags/keep'`) != 1 {
-		t.Errorf("the registry route answered %d for the excluded tag", viaRegistry.status)
-	}
-	// A delete by digest would remove the excluded tag in its cascade: refused as a whole (Q-OCI-76).
-	byDigest := f.r.do("deleter", http.MethodDelete, "/api/oci/it/oci-local/app/manifests/"+shaOf(m), nil)
-	if byDigest.status != http.StatusForbidden || f.count(`SELECT count(*) FROM items WHERE path = $1`, oci.ManifestPath("app", shaOf(m))) != 1 {
-		t.Errorf("DELETE by digest answered %d %s: the cascade takes a tag the grant excludes", byDigest.status, byDigest.body)
-	}
-	// The tags list leaves the excluded tag out, as a pull of it is refused.
-	list := f.r.do("deleter", http.MethodGet, "/api/oci/it/oci-local/app/tags/list", nil)
-	if list.status != http.StatusOK || strings.Contains(string(list.body), "keep") || !strings.Contains(string(list.body), "other") {
-		t.Errorf("tags list %d %s", list.status, list.body)
 	}
 }

@@ -414,6 +414,17 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 			}
 		}
 	}
+	// A path pattern names packages and folders, never a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255).
+	for _, l := range []struct {
+		ptr  string
+		list []string
+	}{{"/paths/include", in.Paths.Include}, {"/paths/exclude", in.Paths.Exclude}} {
+		for i, p := range l.list {
+			if d := inPackageDetailFor(s.o.Ceiling.reg, format, p, in.Repository); d != "" {
+				add(fmt.Sprintf("%s/%d", l.ptr, i), errs.CodeInvalidPattern, d)
+			}
+		}
+	}
 	if f.Versions && in.Versions.Range != nil {
 		if f.Versioning == nil {
 			add("/versions/range", errs.CodeInvalidVersionRange, "the format cannot check a range")
@@ -907,11 +918,7 @@ func (s *ExposureService) Check(ctx context.Context, endpoint string, in Exposur
 		// (Q-AUTHZ-251); a path the request names is judged on that path.
 		doc := documentPathIn(s.o.Ceiling.reg, repo.Format, in.Package)
 		res.Exposed, res.Rule, res.Reason = judge(exposureItem{pkg: in.Package, path: doc})
-		reg, format := s.o.Ceiling.reg, repo.Format
-		held = checkHeld{
-			repo: repo, f: f, names: names, rules: rules, judge: judge, doc: doc,
-			ver: func(version string) (string, bool) { return versionPathIn(reg, format, in.Package, version) },
-		}
+		held = checkHeld{repo: repo, f: f, names: names, rules: rules, judge: judge, doc: doc}
 		res.Paths = make([]ExposureCheckItem, 0, len(in.Paths))
 		for _, p := range in.Paths {
 			ok, rule, reason := judge(exposureItem{pkg: in.Package, path: p})
@@ -993,23 +1000,12 @@ type checkHeld struct {
 	judge func(exposureItem) (bool, string, string)
 	// doc is the path of the package's document, "" for a check without a package.
 	doc string
-	// ver is the path of a version's file (versionPathIn); has is false for a format whose versions have none.
-	ver func(version string) (path string, has bool)
 }
 
-// version judges a version as ExposureView.Version decides it: on the package document's path and on the path of the
-// version's file (Q-AUTHZ-255, Q-EP-85). The verdict that hides it names its rule and reason; an exposed version names
-// the verdict of its file's path.
+// version judges a version as ExposureView.Version decides it: on the package document's path and by the rules'
+// versions dimension (Q-AUTHZ-255).
 func (h checkHeld) version(pkg, v string) (bool, string, string) {
-	ok, rule, reason := h.judge(exposureItem{pkg: pkg, path: h.doc, version: v})
-	if !ok || h.ver == nil {
-		return ok, rule, reason
-	}
-	p, has := h.ver(v)
-	if !has {
-		return ok, rule, reason
-	}
-	return h.judge(exposureItem{pkg: pkg, path: p, version: v})
+	return h.judge(exposureItem{pkg: pkg, path: h.doc, version: v})
 }
 
 // storedWant says what a check needs of the source.

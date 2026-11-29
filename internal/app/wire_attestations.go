@@ -254,5 +254,4 @@ type readsEverything struct{}
 func (readsEverything) Shape(qname.Repo) authz.ReadShape            { return authz.ReadAll }
 func (readsEverything) MayRead(qname.Repo, string, string) bool     { return true }
 func (readsEverything) MayReadWiki(qname.Repo, string, string) bool { return true }
-func (readsEverything) VersionsByPath(qname.Repo) bool              { return false }
 func (readsEverything) VersionIndependent() bool                    { return true }

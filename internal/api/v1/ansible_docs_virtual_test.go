@@ -39,7 +39,7 @@ func TestR_ANS_036_AVirtualRepositorysDocumentationComesFromTheMembersItsRouteTa
 	if err != nil || len(got) != 1 || got[0].Name != local.Name {
 		t.Fatalf("candidates %v, %v", got, err)
 	}
-	if ex.d.Path != "collections/acme/tools/acme-tools-1.0.0.tar.gz" || ex.d.Package != "acme.tools" || ex.repo.Name != all.Name {
+	if ex.d.Path != "collections/acme/tools/collection.json" || ex.d.Package != "acme.tools" || ex.d.Version != "1.0.0" || ex.d.Kind != "artifact" || ex.repo.Name != all.Name {
 		t.Errorf("planned %+v on %s", ex.d, ex.repo.Name)
 	}
 

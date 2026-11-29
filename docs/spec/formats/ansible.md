@@ -175,7 +175,9 @@ Collection identity ([Q-ANS-5](#q-ans-5--collection-names-are-lower-case-version
 - `Classify` maps `….tar.gz` below `collections/` to an artifact of package `<ns>.<name>` and the version (the file name minus the
   prefix `<ns>-<name>-` and the suffix; a name or a version that does not parse is `PathOther`) and `….json` to metadata of the package.
   A client cannot write a computed path: an upload route that accepts a `.json` path is refused by the kit (R-ARCH-010).
-- `VersionPath(name, version)` gives the archive path (Q-AUTHZ-255): a path pattern that hides the archive hides the version.
+- A version is decided as its collection, on the collection document's path; a path pattern below a collection's folder that is not
+  its document (`collections/acme/tools/*.tar.gz`, `…/docs/**`) is refused at the save ([authorization.md](../authorization.md)
+  Q-AUTHZ-255).
 - **Why the path carries the namespace and name**: a flat file name `ns-name-1.0.0.tar.gz` (what the client downloads) would put every
   collection in one directory; the directory form keeps listings and path patterns per collection.
 
@@ -910,12 +912,9 @@ Priority: **P1** · Covers: PKG-ANSIBLE-011
   answered with 503 `upstream_unavailable` and `Cache-Status: detail=partial` when other members answered (R-REPO-020, [Q-ANS-44](#q-ans-44--a-merge-that-could-not-ask-a-member-fails-instead-of-serving-a-partial-list));
   H-348's limitation (a merge cannot mark one member partial) is that of NuGet's merge and carries over.
 - The archive route walks the plan of R-REPO-019 step 6 and serves the first hit with the headers of R-ANS-005.
-- **Versions a grant hides.** When a grant or a token scope of the caller decides versions by path on a member (`VersionsByPath`,
-  R-AUTHZ-005, Q-AUTHZ-255), a version whose archive path it hides is in no document of the virtual repository: not in the version list
-  (and not in `meta.count`), not as the `highest_version` or in the times of the collection document, and its version document is 404. The
-  version is decided on the member that serves it, the winner of the merge; the merged document stays shared by every caller and the
-  view is the caller's. A collection of which the caller may read no version is 404. A caller whose grants decide no version by path costs
-  no per-version question.
+- **Every version of a readable collection.** No grant hides a version of a collection the caller may read
+  ([authorization.md](../authorization.md) Q-AUTHZ-255), so the merged documents are the same for every caller and ask no per-version
+  question.
 
 Acceptance criteria:
 
@@ -3031,8 +3030,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) The rendition cache of the core, keyed by `rev_seq`, the serving address, the endpoint and the hidden-version fingerprint | As NuGet's documents | No render on a hit | A key with five inputs to keep equal to the validator by hand (Q-ARCH-261), for documents of a few KB |
 
 **Choice:** (a). **Rationale:** a document is rendered from a handful of rows (a version list is one indexed scan), and the client reads each
-once per command. When the caller's grants hide versions of a collection (`VersionsByPath`), the page is cut from at most 50,000 versions
-read and filtered ([H-854](#h-854--a-caller-whose-grants-hide-versions-makes-the-list-read-all-versions-of-the-collection)). Revisit if a list of a very large collection shows up in a profile.
+once per command. Revisit if a list of a very large collection shows up in a profile.
 
 **Applied in the spec:** R-ANS-004.
 
@@ -4496,12 +4494,6 @@ A screen reads the README from the generated row `README.md`. A version without 
 reStructuredText, larger than 512 KiB or not UTF-8, an upstream's documentation of a remote) streams its gzip archive, which has no
 offsets, up to the member, within R-ANS-031's bounds and 20 seconds, per request. Live for those versions; the cost is the size of what
 precedes the README. Where the manifest names a README the archive lacks, a root `README.md` the generator took is shown.
-
-### H-854 · A caller whose grants hide versions makes the list read all versions of the collection
-
-When a grant decides versions by path (`VersionsByPath`), the version list of a collection is read whole (at most 50,000 versions) and
-filtered before it is paged, so a hidden version is neither listed nor counted (R-AUTHZ-005). Dormant for every repository whose grants do
-not narrow by path; real for one that does and whose collection has thousands of versions.
 
 ### H-858 · The role archive limit is one value per process
 

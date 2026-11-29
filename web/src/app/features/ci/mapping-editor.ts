@@ -142,7 +142,7 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly actions = INLINE_ACTIONS;
   protected readonly kindOptions: readonly SelectOption[] = [
     { value: 'packages', label: $localize`:@@ci.editor.kind.packages:Package names` },
-    { value: 'paths', label: $localize`:@@ci.editor.kind.paths:File paths` },
+    { value: 'paths', label: $localize`:@@ci.editor.kind.paths:Paths` },
   ];
   protected readonly ownershipOptions: readonly SelectOption[] = [
     { value: '', label: $localize`:@@ci.editor.ownership.default:Default (bind the project when the actions write)` },

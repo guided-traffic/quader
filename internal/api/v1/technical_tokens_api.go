@@ -342,7 +342,7 @@ func (s *Server) technicalIssuer(ctx context.Context, a accountRoute) (technical
 func (s *Server) secretRequest(r *http.Request, is technicalIssuer, ttl token.TTLRequest, sc *gen.TokenScope, selfRotatable *bool) (token.CreateRequest, error) {
 	scope, err := scopeBytes(sc)
 	if err == nil {
-		err = s.refuseUpperCasePaths(scope)
+		err = s.refusePathPatterns(scope)
 	}
 	return token.CreateRequest{
 		Caller: s.caller(r), Scope: scope, TTL: ttl, SelfRotatable: selfRotatable != nil && *selfRotatable,

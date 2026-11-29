@@ -219,10 +219,9 @@ Consequences:
   separately stored metadata (PKG-NPM-047) cannot occur.
 - Permission path patterns (R-AUTHZ-005) are matched against the path the route decides on: `<name>` for the package
   document, a version document, the dist-tags and every write of the package as a whole, the tarball's path for a tarball
-  (Q-NPM-80). `@acme/**` covers both; a pattern that names only tarballs admits no document. A version is decided on its
-  tarball's path as well (the format's `VersionPath`, Q-AUTHZ-255): a pattern that hides one tarball hides its version from
-  every document of the caller, and a write is decided on every file it writes or removes, the provenance bundle included
-  (Q-NPM-82, Q-NPM-83).
+  (Q-NPM-80). `@acme/**` covers both. A version is decided as its package, and a pattern inside a package (`<name>/-/…`) is
+  refused at the save ([authorization.md](../authorization.md) Q-AUTHZ-255); a write is decided on every file it writes or
+  removes, the provenance bundle included (Q-NPM-83).
 - Every stored tarball is an item at its canonical path (storage.md); raw access through
   `/files/<projectKey>/<repoKey>/<path>` (INV-6) uses the same path, and is refused wherever the npm tarball
   route refuses the tarball: a tombstoned version (R-NPM-015, R-NPM-047) or a version removed
@@ -991,9 +990,8 @@ Priority: **P1** · Covers: PKG-NPM-028
 `GET {name}/{version-or-tag}` returns one version's manifest exactly as it appears in the full
 document of the same repository (same `dist`, same `deprecated`). `{version-or-tag}` is a
 canonical version or a dist-tag of that document (merged for virtual repositories); otherwise 404.
-Headers as R-NPM-013; permission `read`. A version the caller's grants hide (its tarball's path is refused, Q-AUTHZ-255) is
-404 by number, and a tag names the version of the caller's filtered document, so a tag at a hidden version is 404 and
-`latest` names the highest version the caller may read (Q-NPM-82).
+Headers as R-NPM-013; permission `read`. On an endpoint with exposure rules a tag names the version of the filtered document
+(R-NPM-048).
 
 Acceptance criteria:
 
@@ -1027,20 +1025,16 @@ Priority: **MVP** · Covers: PKG-NPM-021, PKG-NPM-031
 
 | Method | Path | Request | Response | Permission (R-AUTHZ-007) |
 |---|---|---|---|---|
-| GET | `-/package/{name}/dist-tags` | — | 200 `{"latest": "1.2.0", "next": "2.0.0-rc.1"}`, the tags of the caller's filtered document (a tag at a version the caller may not read is left out, `latest` moved, Q-NPM-82); 404 unknown | `read` |
-| PUT | `-/package/{name}/dist-tags/{tag}` | JSON string, e.g. `"1.2.0"` | 200 `{"ok": true}`; 400 `npm_invalid_tag` or version not live, also for a version the caller may not read; 403 `forbidden` when the tag points to a version the caller may not read (Q-NPM-84); 404 unknown package | `deploy`, ownership |
-| DELETE | `-/package/{name}/dist-tags/{tag}` | — | 200 `{"ok": true}`; 400 for `latest`; 404 unknown tag, also for a tag at a version the caller may not read (Q-NPM-84) | `deploy`, ownership |
+| GET | `-/package/{name}/dist-tags` | — | 200 `{"latest": "1.2.0", "next": "2.0.0-rc.1"}`, the tags of the endpoint's filtered document (R-NPM-048); 404 unknown | `read` |
+| PUT | `-/package/{name}/dist-tags/{tag}` | JSON string, e.g. `"1.2.0"` | 200 `{"ok": true}`; 400 `npm_invalid_tag` or version not live; 404 unknown package | `deploy`, ownership |
+| DELETE | `-/package/{name}/dist-tags/{tag}` | — | 200 `{"ok": true}`; 400 for `latest`; 404 unknown tag | `deploy`, ownership |
 
 - Tag names follow R-NPM-007's rule; a tag that is a valid SemVer range (`1.x`, `v1.4`) is rejected,
   matching the clients' own check (`semver.ValidateTag`; strict range syntax, as `npm dist-tag add`
   tests it, Q-NPM-15).
 - `latest` cannot be deleted; it can be moved to any live version, older ones included (moving it
   back after a broken release is legitimate).
-- A publish applies the tag of its body, except to a tag that points to a version the publisher may
-  not read (R-AUTHZ-005): such a tag stays where it is, `latest` included and whatever the new
-  version is, the version is stored, and the 201 carries `npm-notice: <tag> was not moved: it points
-  to a version you may not read`, which names no version
-  ([Q-NPM-85](#q-npm-85--a-publish-leaves-a-tag-at-a-version-the-publisher-may-not-read-where-it-is-and-its-notice-names-no-hidden-version)). **Latest guard**
+- A publish applies the tag of its body. **Latest guard**
   (`npm.latestGuard`): when a publish
   carries `latest` and the new version is lower than the current `latest`, or is a pre-release
   while the current `latest` is not, the version is stored, `latest` stays, and the 201 carries
@@ -1082,11 +1076,6 @@ Acceptance criteria:
   prints `npm-notice` only on error responses
   ([npmHttpUtils.ts](https://github.com/yarnpkg/berry/blob/master/packages/plugin-npm/sources/npmHttpUtils.ts)),
   so the test reads the header, not Yarn's output.
-- A publish by a caller whose grant hides `keep@1.0.0`, with `beta` and `latest` at 1.0.0, stores
-  `keep@1.2.0` under `--tag beta`, `keep@2.0.0` and `keep@0.9.0` under `latest`, leaves both tags at
-  1.0.0, and answers each with the notice of Q-NPM-85, which does not name 1.0.0; the `npm.publish`
-  event records `tag_held`; a lower version of a package whose `latest` the caller reads still gets
-  the guard's notice (`TestR_NPM_016_APublishLeavesATagAtAVersionThePublisherMayNotReadWhereItIs`).
 
 ### R-NPM-017 · Unpublish
 Priority: **MVP** · Covers: PKG-NPM-019
@@ -1098,9 +1087,9 @@ maps to three operations. Each needs `delete` and ownership (R-AUTHZ-007) and th
 
 | Method | Path | Body | Effect | Response |
 |---|---|---|---|---|
-| PUT | `{name}/-rev/{rev}` | full document without the versions to remove | Each live version absent from `versions` that the caller may read is deleted through [storage.md](../storage.md) R-STOR-018 (to the trash can from P1, permanently in the MVP) and tombstoned; a version the caller's grants hide stays (Q-NPM-82) | 200 `{"ok": true, "rev": "<new rev>"}`; 400 if `versions` is missing or names a version Quader does not hold, or one the caller may not read (Q-NPM-84); 403 when the caller may not delete the tarball or the provenance bundle path of a removed version (Q-NPM-83); 409 stale rev, unless the request changes nothing (R-NPM-009) |
-| DELETE | `{name}/-/{file}.tgz/-rev/{rev}` | — | No-op for a version already removed by the `PUT` (npm sends it next); the revision is not compared (Q-NPM-30) | 200; 400 `npm_bad_publish` if the version is still live and the caller may read it; a version the caller's grants hide answers 200 like a removed one (Q-NPM-84) |
-| DELETE | `{name}/-rev/{rev}` | — | Every live version the caller may read deleted and tombstoned, a version the caller's grants hide stays (Q-NPM-82); the dist-tags follow R-NPM-016, so none is left when no version stays | 200; 403 as for the `PUT`; 409 stale rev, unless every version is already removed (R-NPM-009) |
+| PUT | `{name}/-rev/{rev}` | full document without the versions to remove | Each live version absent from `versions` is deleted through [storage.md](../storage.md) R-STOR-018 (to the trash can from P1, permanently in the MVP) and tombstoned | 200 `{"ok": true, "rev": "<new rev>"}`; 400 if `versions` is missing or names a version Quader does not hold; 403 when the caller may not delete the tarball or the provenance bundle path of a removed version (Q-NPM-83); 409 stale rev, unless the request changes nothing (R-NPM-009) |
+| DELETE | `{name}/-/{file}.tgz/-rev/{rev}` | — | No-op for a version already removed by the `PUT` (npm sends it next); the revision is not compared (Q-NPM-30) | 200; 400 `npm_bad_publish` if the version is still live |
+| DELETE | `{name}/-rev/{rev}` | — | Every live version deleted and tombstoned; the dist-tags follow R-NPM-016, so none is left when no version stays | 200; 403 as for the `PUT`; 409 stale rev, unless every version is already removed (R-NPM-009) |
 
 - On the `PUT` path Quader applies removals only: dist-tags are recomputed by R-NPM-016, not taken
   from the body, and every other difference is ignored. A body without `versions` (npm's partial
@@ -5150,7 +5139,7 @@ package list).
 
 ### Q-NPM-82 · An npm document lists only the versions the caller may read, and a write leaves the others alone
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Superseded by [authorization.md](../authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): no grant hides a version of a package the caller may read, so an npm document is filtered by the endpoint's exposure view alone and every write sees every version. The text below is the record.
 
 Context: finding F-83 ([authorization.md](../authorization.md) Q-AUTHZ-255). With `paths.exclude:
 ["hidden/-/hidden-2.0.0.tgz"]` the tarball of 2.0.0 answered 404 and the package document listed 2.0.0 with its manifest and
@@ -5175,7 +5164,7 @@ R-NPM-017. Code: [versions.go](../../../internal/formats/npm/versions.go),
 [handlers_document.go](../../../internal/formats/npm/handlers_document.go), [handlers_disttags.go](../../../internal/formats/npm/handlers_disttags.go),
 [handlers_unpublish.go](../../../internal/formats/npm/handlers_unpublish.go), [handlers_virtual.go](../../../internal/formats/npm/handlers_virtual.go).
 Tests: `TestR_AUTHZ_005_AVersionPathPatternHidesTheVersionFromNPMDocuments`
-([version_paths_test.go](../../../test/integration/npm/version_paths_test.go)), the npm run of kit check 13.
+(`version_paths_test.go`, removed with Q-AUTHZ-255), the npm run of kit check 13.
 
 ### Q-NPM-83 · A publish and an unpublish are decided on every file they write or remove
 
@@ -5197,11 +5186,11 @@ withholds bundles from `delete` proves common.
 
 **Applied in the spec:** R-NPM-017, [authorization.md](../authorization.md) R-AUTHZ-007. Code: [publish.go](../../../internal/formats/npm/publish.go),
 [handlers_unpublish.go](../../../internal/formats/npm/handlers_unpublish.go) (`mayDelete`), [paths.go](../../../internal/formats/npm/paths.go)
-(`sigstoreTarget`). Tests: `TestR_AUTHZ_005_AnNPMWriteIsDecidedOnEveryFileItWritesOrRemoves` (integration, a policy with a path pattern); the removal refused whole on a tarball and on an absent provenance bundle, by the PUT and the DELETE, in the unit test `TestR_AUTHZ_005_AnNpmRemovalIsRefusedWholeWhenTheCallerMayNotDeleteOneOfItsFiles` ([mutations_test.go](../../../internal/formats/npm/mutations_test.go)).
+(`sigstoreTarget`). Tests: the removal refused whole on a tarball and on an absent provenance bundle, by the PUT and the DELETE, in the unit test `TestR_AUTHZ_005_AnNpmRemovalIsRefusedWholeWhenTheCallerMayNotDeleteOneOfItsFiles` ([mutations_test.go](../../../internal/formats/npm/mutations_test.go)).
 
 ### Q-NPM-84 · Every npm write treats a version the caller may not read as one the package does not hold, and a tag at such a version is not the caller's to move
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Superseded by [authorization.md](../authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): no version is hidden from a caller who may read its package, so no write meets one. The text below is the record.
 
 Context: the code review and the penetration test of F-83 (2026-11-08) found three npm writes that answered a hidden version
 otherwise than a missing one. The revisioned `PUT {name}/-rev/{rev}` compared the body's versions with the unfiltered live
@@ -5235,11 +5224,11 @@ publish carries follows the same rule; its answer is
 `handleUnpublishTarball`), [handlers_disttags.go](../../../internal/formats/npm/handlers_disttags.go). Tests:
 `TestR_AUTHZ_005_AVersionPathPatternHidesTheVersionFromNPMDocuments`, `TestR_AUTHZ_005_AnNPMWriteIsDecidedOnEveryFileItWritesOrRemoves`,
 `TestR_AUTHZ_005_TheTarballDeleteOfAnUnpublishAnswersAHiddenVersionAsAMissingOne`
-([version_paths_test.go](../../../test/integration/npm/version_paths_test.go)).
+(`version_paths_test.go`, removed with Q-AUTHZ-255).
 
 ### Q-NPM-85 · A publish leaves a tag at a version the publisher may not read where it is, and its notice names no hidden version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Superseded by [authorization.md](../authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): a publish applies its tag as R-NPM-016 says; the notice and `tag_held` are gone. The text below is the record.
 
 Context: the review of F-83 (2026-11-08, round 3). A publish applied the tag of its body without the publisher's view: a caller
 whose grant hides `keep@1.0.0`, with `beta` and `latest` at 1.0.0, published `keep@1.2.0 --tag beta` (201) and moved `beta`
@@ -5268,11 +5257,11 @@ default chose. The development agent would revisit (b) if a team asks that a pub
 (`tag_held`). Tests: `TestR_NPM_016_APublishLeavesATagAtAHiddenVersionWhereItIs`,
 `TestR_NPM_016_OnCommitLeavesATagAtAHiddenVersion` (unit),
 `TestR_NPM_016_APublishLeavesATagAtAVersionThePublisherMayNotReadWhereItIs`
-([version_paths_test.go](../../../test/integration/npm/version_paths_test.go)).
+(`version_paths_test.go`, removed with Q-AUTHZ-255).
 
 ### Q-NPM-86 · When a removal moves `latest`, the rule picks the highest remaining version regardless of who removed it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Since [authorization.md](../authorization.md) Q-AUTHZ-255 (owner, 2026-11-29) no grant hides a version, so the case of its context no longer arises; the rule of (a) stands for every removal.
 
 Context: F-112. A caller whose grant hides some versions unpublishes the version `latest` points to. R-NPM-016 moves `latest` to
 the highest remaining version, which may be one the caller may not read; `latest` then leaves the caller's view. Q-NPM-85 keeps a

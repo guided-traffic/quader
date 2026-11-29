@@ -44,7 +44,7 @@ internal/formats/ansible/
 ├── format.go             # Descriptor, class registry (registerClass), New
 ├── routes.go, match.go   # the route table and the matchers of the ten protocol shapes
 ├── handlers.go           # registerHandler(class, route, build); the 501 of a route without one
-├── paths.go              # Classify, canonical paths, PackageDocumentPath, VersionPath, CanonicalPath
+├── paths.go              # Classify, canonical paths, PackageDocumentPath, CanonicalPath
 ├── names.go              # the package-name rule (Normalize)
 ├── errors.go             # WriteError: errors[] below v3/ and at the root, {"default"} below v1/
 ├── inspect.go            # Inspect: the archive reader and the path/identity check
@@ -173,7 +173,7 @@ the reader's warnings, the import's own warnings of a missing changelog, README,
 generator's warnings.
 
 **Reads** ([handlers_local.go](../../internal/formats/ansible/handlers_local.go)). Every document is computed from the rows per request with a weak `ETag` of its
-bytes (Q-ANS-35); a caller whose grants hide versions sees a list cut from the versions it may read (`formats.CallerVersions`). The download is the stored item through
+bytes (Q-ANS-35). The download is the stored item through
 `Items().Serve` with `Content-Type: application/gzip`.
 
 **Removal.** `OnItemsRemoved` turns the removal of an archive item into the removal of the version: the generic version, the row (if the cascade of a permanent

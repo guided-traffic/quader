@@ -48,9 +48,12 @@ import (
 // document's reason is the rule set's EmptyReason, outsideRange under a range), the catalog's entry carries the view adapter's order
 // (catalog.Entry.VersionOrder) and the mirror's upstream says what the rules deliver (discover.Delivering); no format's code changes.
 // Version 15 is the download unit's (operations-and-observability.md R-OPS-049, R-OPS-053, ADR-295): a format with the class remote
-// declares what one download from an upstream is for it ([Descriptor.DownloadUnit]), and Register refuses one that does not. A format
-// declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 15
+// declares what one download from an upstream is for it ([Descriptor.DownloadUnit]), and Register refuses one that does not. Version 16
+// is the package-level path patterns' (authorization.md Q-AUTHZ-255, ADR-174): VersionPather, the read scope's VersionsByPath and the
+// caller's version view go, since no grant decides one version apart from its package, and the catalog's entry carries the test of a
+// path pattern inside a package (catalog.Entry.InPackage). A format declares the literal it was written against in
+// [Descriptor.ContractVersion], and Register panics on a mismatch.
+const ContractVersion = 16
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
@@ -328,9 +331,6 @@ type Capabilities struct {
 	ScreenPublisher ScreenPublisher
 	// ViewRanker ranks what the format's package search finds (R-ANS-057, ADR-287); nil for a format whose matches all rank 0.
 	ViewRanker ViewRanker
-	// VersionPath gives the path of the file that holds a version's content (Q-AUTHZ-255); nil for a format whose
-	// versions have none.
-	VersionPath VersionPather
 	// SignatureCoverage answers which signed documents name a stored file (signatures.md R-SIG-030); nil for a format whose signatures
 	// cover the artifact itself.
 	SignatureCoverage SignatureCoverage
@@ -342,16 +342,6 @@ type Capabilities struct {
 	// Deprecator sets and clears a deprecation in a local repository (R-API-085); nil for a format whose protocol carries none
 	// that Quader sets.
 	Deprecator Deprecator
-}
-
-// VersionPather is the optional interface of a format whose versions each have one file that holds their content: npm's
-// tarball, NuGet's .nupkg. VersionPath returns its canonical path for a normalized name and a version as the format stores
-// it, the path a protocol download of the version is decided on; ok is false for a pair that names no version. The
-// decision point decides a version on that path as well as on the package document's (catalog.Entry.VersionPath), so a
-// path pattern that hides the file hides the version from listings, documents and the search (R-AUTHZ-005, Q-AUTHZ-255).
-// Classify of the returned path gives the name and the version back; the conformance kit checks it.
-type VersionPather interface {
-	VersionPath(name, version string) (p Path, ok bool)
 }
 
 // CapabilitiesOf reads the capabilities off a format. It is the one function of the
@@ -388,9 +378,6 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if rk, ok := f.(ViewRanker); ok {
 		c.ViewRanker = rk
-	}
-	if v, ok := f.(VersionPather); ok {
-		c.VersionPath = v
 	}
 	if sc, ok := f.(SignatureCoverage); ok {
 		c.SignatureCoverage = sc
@@ -463,8 +450,8 @@ func CapabilitiesFor(id ID) Capabilities {
 }
 
 // CatalogEntry derives the catalog entry of a format: its facts, its name rule,
-// the paths of its package documents and of its versions' files, and the exposure
-// facts of its adapter.
+// the paths of its package documents, the test of a path pattern that names a
+// path inside a package, and the exposure facts of its adapter.
 func CatalogEntry(f Format) catalog.Entry {
 	d := f.Descriptor()
 	e := catalog.Entry{Facts: d.Facts, Names: d.Names, VersionCanon: d.VersionCanon}
@@ -476,14 +463,9 @@ func CatalogEntry(f Format) catalog.Entry {
 			p, ok := f.PackageDocumentPath(name)
 			return p.Path, ok && p.Path != ""
 		}
+		e.InPackage = func(pattern string) (string, bool) { return inPackage(f, d.LowerCasePaths, pattern) }
 	}
 	caps := CapabilitiesOf(f)
-	if vp := caps.VersionPath; vp != nil && d.PackageNames {
-		e.VersionPath = func(name, version string) (string, bool) {
-			p, ok := vp.VersionPath(name, version)
-			return p.Path, ok && p.Path != ""
-		}
-	}
 	if v := caps.Vulnerability; v != nil {
 		e.Ecosystem = v.Ecosystem()
 	}

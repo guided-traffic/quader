@@ -1449,8 +1449,10 @@ package formats
 // sort key's (ADR-278, api-and-ui.md R-API-029, Q-API-429): ViewAdapter.SortKey gives the key of the format's order of versions, which
 // the host stores with every version row. Versions 13 and 14 are the pre-release's and the range of an allow's (ADR-283). Version 15
 // is the download unit's (ADR-295, operations-and-observability.md R-OPS-049, R-OPS-053): a format with the class remote declares what
-// one download from an upstream is for it (Descriptor.DownloadUnit). A format declares the literal it was written against.
-const ContractVersion = 15
+// one download from an upstream is for it (Descriptor.DownloadUnit). Version 16 is the package-level path patterns' (ADR-174,
+// authorization.md Q-AUTHZ-255): VersionPather, ReadScope.VersionsByPath and the caller's version view go, and the catalog's entry
+// carries the test of a path pattern inside a package (catalog.Entry.InPackage). A format declares the literal it was written against.
+const ContractVersion = 16
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -1982,7 +1984,6 @@ type Capabilities struct {
 	ViewEmbedder  ViewEmbedder         // nil for a format whose packages embed no file the screens show (formats/nuget.md R-NUGET-038, ADR-293)
 	ScreenPublisher ScreenPublisher    // nil for a format whose packages are not uploaded on the screen (formats/nuget.md R-NUGET-006, ADR-293)
 	ViewRanker    ViewRanker           // nil for a format whose package search ranks every match 0 (formats/ansible.md R-ANS-057, ADR-287)
-	VersionPath   VersionPather        // nil for a format whose versions have no file of their own (Q-AUTHZ-255, ADR-174)
 	SourceSpeller SourceSpeller        // nil for a format whose items have one spelling (Q-OCI-129)
 	SignatureCoverage SignatureCoverage // nil for a format whose signatures cover the artifact itself (signatures.md R-SIG-030)
 	AttestationReferrer AttestationReferrer // nil for a format whose attestations the API alone serves (signatures.md R-SIG-054)
@@ -2093,14 +2094,6 @@ type ViewRanker interface {
 type RankedVersion struct {
 	ID   VersionID
 	Rank int // 0 to 999
-}
-
-// VersionPather gives the canonical path of the file that holds a version's content (npm's tarball, NuGet's .nupkg) for
-// a normalized name and a stored version; ok is false for a pair that names no version. Classify of the path gives the
-// name and the version back (kit check 13). catalog.Entry.VersionPath carries it to the decision point, which decides a
-// version on that path as well as on the package document's (authorization.md R-AUTHZ-005, Q-AUTHZ-255).
-type VersionPather interface {
-	VersionPath(name, version string) (p Path, ok bool)
 }
 
 // ServeFactsKeyer names, for a path of a repository, the rows the format's ServeCheck decides on, or the zero key when it
@@ -2615,16 +2608,8 @@ background download.
 `Resolver.Resolved` counts a resolution a format walked itself by its `ResolutionSource` (`ResolvedLocal`, `ResolvedCache`,
 `ResolvedUpstream`, `ResolvedNone`; [ADR-321](../decisions.md#adr-321--a-format-that-walks-a-virtual-repositorys-members-itself-counts-the-resolution));
 `Resolver.ReadScope` returns the caller's `ReadScope` for the rows of a listing, whose `ReadShape` says per repository whether
-every row, none or only the rows `MayRead` allows can be read; `MayRead` decides a version on the package document's path and on
-the path of its file, and `VersionsByPath` says whether the caller's own grants decide the versions of a package one by one
-(a grant or the token scope narrows paths, Q-AUTHZ-255).
-
-The versions a caller's grants let it read are the contract's own service over the read scope (ADR-174, Q-AUTHZ-255): a
-`VersionView` (`Version` decides one version, `Hidden` lists the versions of a list it hides) that `CallerVersions` returns for a
-package of the request's repository, nil when `VersionsByPath` is false, so a caller whose grants carry no path pattern pays
-nothing; `LiveVersions` returns the versions of a package at the revision of its row and keeps them in the rendition cache under
-that revision, so a document request that finds them asks no statement (R-ARCH-027); `HiddenFingerprint` names a set of hidden
-versions in the key and the validator of a rendering, "" for none.
+every row, none or only the rows `MayRead` allows can be read; `MayRead` decides a version as its package, on the package
+document's path (Q-AUTHZ-255), so a format's document filters versions by the endpoint's exposure view alone.
 
 The delivery rules of a remote repository are the contract's own service over the snapshot ([remote-curation.md](remote-curation.md)
 R-CUR-003, ADR-277): `Delivery` returns the compiled rule set of the request's repository (`*rules.Set` of
@@ -2918,7 +2903,7 @@ type UploadSession struct {
 // ShapeProblem, ShapeNPM, ShapeText, ShapeDistribution and ShapeGalaxy, ErrorShapes() and the method Shape() (problem for ""), and
 // BodyRoute{Method, Template} with Matches, the format's read routes of a writing method as patterns below the repository. The catalog
 // refuses an unknown shape and a body route that is no writing method or no pattern of whole segments; kit check 19 requires the shape's
-// declaration and holds ReadWithBody to the format's routes. It is an addition: ContractVersion stays 15.
+// declaration and holds ReadWithBody to the format's routes. It is an addition: ContractVersion stayed 15.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)
@@ -3126,15 +3111,8 @@ own tests:
     the operation serves or writes when it names a package; the path is canonical and, for a format with package names,
     `Classify` places it in that package; every file a route serves was authorized for `read` at its own path; and a
     request whose canonical path `Classify` places in a package authorized that package at a path, not the repository
-    ([authorization.md](authorization.md) R-AUTHZ-005, R-AUTHZ-007, Q-AUTHZ-250). For a format with `VersionPather`, a
-    content case whose canonical path `Classify` places in a package and in no version (a package's document, its tags,
-    its version list) is served again on its seeded host, once with `Allow` refusing an unrelated path only (the answer
-    must equal the unrefused one) and once for each stored version the answer names with `Allow` refusing the read of that
-    version's file and nothing else (the version must be gone from the answer, as a value of its own, or the answer must be
-    a refusal); the version's file path must be canonical and classify to the package and the version (Q-AUTHZ-255). The rule
-    is mandatory: a format with package names whose fixture places a path in a version (a path case, or the canonical path of
-    a content case, that `Classify` gives a version) and that has no `VersionPather` fails, and so does a fixture that serves
-    package documents of which none names a stored version (Q-AUTHZ-258). The last two rules apply to a served
+    ([authorization.md](authorization.md) R-AUTHZ-005, R-AUTHZ-007, Q-AUTHZ-250). A version is decided as its package
+    (Q-AUTHZ-255), so no rule judges a document's versions per caller. The last two rules apply to a served
     answer and to every refusal that asked the decision point anything, so a route whose cases all refuse after a decision
     (listed in `NoContent`) is held to them as well. A `Remote` document or a `Merge` case is requested at its protocol path
     (`RemoteDoc.Request`, `MergeCase.Request`, for a format whose protocol paths are not its canonical paths), and one that
@@ -3234,13 +3212,7 @@ Acceptance criteria:
 - A test format whose document route authorizes the package without a path, whose document route authorizes the
   repository instead of the package, whose tarball route authorizes the package document's path for the tarball it
   serves, whose document route leaves the path out or authorizes the repository in a remote and a virtual repository
-  only, whose document lists a version whose tarball the caller may not read (`lists-hidden-versions`), or whose document
-  is rendered otherwise on the path that filters it while it hides nothing (`filters-differently`, the control run) fails kit
-  check 13 and no other check (`TestR_ARCH_010_Defects`), and so does the test format without `VersionPather`; a test format
-  that keeps its versions out of the package rows, so that its documents name versions the fifth rule cannot judge
-  (`versions-outside-rows`), fails check 13 by the vacuity rule, and check 9 with it, since a removal takes no version row;
-  npm, NuGet and OCI pass it, OCI with the tags list of a pushed tag as the package document whose version the fifth rule
-  hides (Q-AUTHZ-258).
+  only fails kit check 13 and no other check (`TestR_ARCH_010_Defects`).
 - A test format with a leaking document route and a fixture whose cases all refuse, every route listed in `NoContent` and
   `NoRevision`, fails kit check 13 (`TestR_ARCH_010_Check13HoldsARefusingFixtureToItsDecisions`); a `Remote` document or a
   `Merge` case that matches no route fails it as well.
@@ -5520,7 +5492,7 @@ describe the policy from the first stable release on.
 | Token formats | `qdr_*_` prefixes (INV-8) | A prefix never changes meaning. New token types get new prefixes. |
 | Metrics, log and audit fields | Names and labels | Stable within a major. A renamed metric is emitted under both names for at least 2 minors ([operations-and-observability.md](operations-and-observability.md)). |
 | Bastion interface | `bastion.InterfaceVersion`, an integer of its own, carried in `Quader-Bastion-Interface` ([bastion.md](bastion.md) R-BAS-009) | Main installation and Bastion talk only at the same version; every change of the interface raises it, guarded by its surface file; a release that raises it says so in its notes |
-| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
+| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 16 since path patterns name packages and folders ([ADR-174](../decisions.md#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read), [authorization.md](authorization.md) Q-AUTHZ-255), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
 
 **Major version 0.** Quader releases stay on major version 0 until the owner decides otherwise
 ([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0)); Semantic Release sets each version from the
@@ -5874,11 +5846,8 @@ Database budget per request, used to size P-1 to P-8:
   statements of that revalidation besides;
 - file of a virtual repository: 1 query per member the resolution asks until one has the file (R-REPO-019), the last of them
   being the hit above, so a file of the second member costs 2 (Q-ARCH-290);
-- computed local document: 1 query (`rev_seq`) when the rendition is cached; for a caller whose own grants decide the
-  versions of the package one by one (a path pattern, [authorization.md](authorization.md) Q-AUTHZ-255) the version list of
-  the revision as well, which the replica keeps in its rendition cache under the revision, so it costs 1 statement (the
-  revision with the live versions, one snapshot) once per revision and replica and nothing afterwards; a caller without
-  path patterns asks nothing more (`TestR_ARCH_027_ADocumentOfACallerWithPathPatternsCostsOneStatement`);
+- computed local document: 1 query (`rev_seq`) when the rendition is cached, for every caller: no grant decides a version
+  apart from its package ([authorization.md](authorization.md) Q-AUTHZ-255), so the rendition is the endpoint's;
 - virtual merge: 1 query for local `rev_seq` values, plus 1 per remote member;
 - token and policy checks: 0 queries while their caches are valid;
 - per replica, not per request: one change-log poll per `cluster.epoch_poll_interval`;
@@ -13443,7 +13412,8 @@ unchanged). The management API's deprecation operation takes the area's Host. `T
 ([roles_wiring_test.go](../../internal/app/roles_wiring_test.go)) holds a table of what each such operation needs of a role and refuses an
 `api` start without the virtual engine; the integration cases of the deprecation in `nuget`, `npm` and `ansiblelocal` send the operation
 and the screens' reads to a replica of the role `api`. **Revisit** when an operation of the management API needs the remote engine: it
-belongs on `packages` or a `worker`, as Q-ARCH-301 says.
+belongs on `packages` or a `worker`, as Q-ARCH-301 says. Since [authorization.md](authorization.md) Q-AUTHZ-255 (owner, 2026-11-29) the
+deprecation asks no read scope (`formats.CallerVersions` is gone); the Host keeps its Resolver, as every Host has one.
 
 ### Q-ARCH-1071 · The layout checks render the screens in parallel legs, each every n-th pair of screen and kind of user
 

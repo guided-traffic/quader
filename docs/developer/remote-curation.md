@@ -14,8 +14,7 @@ that several builders work at once, the contracts between them, and the tests ea
   stores nothing (R-CUR-008), a rule fetches nothing.
 - **The rule is a delivery gate, not a pattern** (Q-CUR-6). It is asked at three places: before a fill (`internal/proxy`, step 5a of
   R-REPO-025), at the serve point as the fourth check of `gate.Serve` ([serve.go](../../internal/signatures/gate/serve.go)), and in the
-  format's document filters, which already filter for an endpoint's exposure and a caller's version view
-  ([versions.go](../../internal/formats/versions.go), R-EP-018). A remote has no patterns any more (R-CUR-002).
+  format's document filters, which already filter for an endpoint's exposure (R-EP-018). A remote has no patterns any more (R-CUR-002).
 - **The probe's background download becomes a row** (R-CUR-013): the decision of [probe.go](../../internal/formathost/probe.go) inserts a
   row instead of a job, and [background_download.go](../../internal/formathost/background_download.go)'s run is the run of every row.
 - **Every scan starts at the item store's commit** ([wire_formats.go](../../internal/app/wire_formats.go)), so an examination needs no new

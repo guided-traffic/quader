@@ -4862,7 +4862,7 @@ installation per pull:
 | 1 | The marking computes one shape per request: the caller's shape on the addressed repository, in `Decided`, before the handler runs. A credential with a registry grant is limited to `partial` | [mark.go](../../internal/api/bastionmark/mark.go) (lines 106 to 117, 200 to 216), [shape.go](../../internal/bastionmain/shape.go) (lines 26 to 31) |
 | 2 | A `Metadata` or `Computed` response is `shared` only when that repository shape is `full`; `absent` needs `full` | [mark.go](../../internal/api/bastionmark/mark.go) (lines 238 to 259) |
 | 3 | The decision point classifies reach per repository only. `full` needs `ReadAll` (no package or path pattern), the wiki, the populate right and an endpoint that exposes everything; a virtual repository needs its gate and every member | [reach.go](../../internal/authz/reach.go) (lines 78 to 211), [visible.go](../../internal/authz/visible.go) (lines 206 to 216, 222 to 289, 302 to 350) |
-| 4 | The dispatcher's coarse decision is per repository. The package is decided inside the handler through `Host.Authorize(ctx, rq, Target{Package…})`, which already calls `bastionmain.NoteUnknown` on a refusal. OCI authorizes the image name as the package. Package documents filter versions through `CallerVersions` (`ReadScope.Shape`, `VersionsByPath`, `MayRead`) | [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (lines 279 to 338), [host.go](../../internal/formathost/host.go) (lines 227 to 287), [handlers_blob.go](../../internal/formats/oci/handlers_blob.go) (line 34), [virtual_read.go](../../internal/formats/oci/virtual_read.go) (lines 202, 258, 405), [handlers_tags.go](../../internal/formats/oci/handlers_tags.go) (line 72), [versions.go](../../internal/formats/versions.go) (lines 34 to 44) |
+| 4 | The dispatcher's coarse decision is per repository. The package is decided inside the handler through `Host.Authorize(ctx, rq, Target{Package…})`, which already calls `bastionmain.NoteUnknown` on a refusal. OCI authorizes the image name as the package. Package documents filter versions through the endpoint's exposure view; the caller's grants decide a version as its package ([authorization.md](authorization.md) Q-AUTHZ-255) | [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (lines 279 to 338), [host.go](../../internal/formathost/host.go) (lines 227 to 287), [handlers_blob.go](../../internal/formats/oci/handlers_blob.go) (line 34), [virtual_read.go](../../internal/formats/oci/virtual_read.go) (lines 202, 258, 405), [handlers_tags.go](../../internal/formats/oci/handlers_tags.go) (line 72) |
 | 5 | The enforcement point in front of `/v2/` checks the registry grant per request on (repository, image) taken from the dispatcher's match; `authz.Subject` has no field for the grant | [enforce.go](../../internal/api/registry/enforce.go) (lines 391 to 428), [grant.go](../../internal/auth/registrytoken/grant.go) (lines 81 to 88); R-BAS-052 |
 | 6 | The check answers per repository and limits registry tokens to `partial` | [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go) (lines 87 to 97), [wire.go](../../internal/bastion/iface/wire.go) (lines 176 to 203) |
 | 7 | The Bastion keeps three kinds of answers (credential, shape, URL) under the credential key; four validity rules apply; a `grants` entry stales shape and URL answers, a `content` entry stales URL answers and the entry's freshness; answers live in a memory LRU of `max_entries` (200,000) and are signed in Valkey with a TTL of the period plus the grace period | [answers.go](../../internal/bastion/answers/answers.go) (lines 92 to 110, 237 to 266), [answerstore.go](../../internal/bastion/engine/answerstore.go) (lines 158 to 188, 252 to 268), [entries.go](../../internal/bastion/engine/entries.go) (lines 135 to 153), [bastion_role.go](../../internal/config/bastion_role.go) (line 91) |
@@ -4902,9 +4902,9 @@ Priority: **P1** · Covers: quader-only
   - **R local or remote:** `full` when all five hold: (1) the endpoint exposes everything (`exposesEverything`); (2) no path pattern can
     tell two paths of R apart for S (`readsByPath(R)` is false); (3) on the artifact state, with `content:metadata-read` left out, the read
     of P is allowed, decided as `ReadScope.MayRead(R, P, "")` decides it; (4) the wiki of P is readable (`MayReadWiki(R, P, "")`); (5) for
-    a remote repository, S has the populate right for P. Otherwise `partial`. Conditions 2 and 3 together cover every version: a version is
-    decided on the package's path and on its file's path (Q-AUTHZ-255), and without a path pattern both decisions come from the package
-    patterns alone.
+    a remote repository, S has the populate right for P. Otherwise `partial`. Conditions 2 and 3 together cover every version and file: a version
+    is decided on the package's path (Q-AUTHZ-255), a file on its own path, and without a path pattern both decisions come from the
+    package patterns alone.
   - **R virtual:** `full` when the gate read of R is allowed for metadata and for artifacts, and every member, recursively (depth 16, as
     `reachVirtual`), is `full` on P with R as the addressed repository. Otherwise `partial`.
   - **A credential with a registry grant:** `full` only where the grant allows pull on (R, P) (`Grant.Allows`); applied by the marking
@@ -5266,8 +5266,7 @@ Acceptance criteria:
 `formattest.CheckPackageShape`. The kit's host records every decision of a request in order (`Host.Decisions()`: `Authorize` allowed or
 refused, `WikiReadable`, each path of `PathsAllowed` in the package `Classify` gives it, each `MayRead` row of its read scope) and whether the
 status line was out (`ServeRequest` hands the route a writer that tells it). The package is derived by R-BAS-081's rule. The reader of only P
-is the host's `Allow` refusing every other package and every path in no package, with the read scope's `VersionsByPath` false
-(`HostOptions.NoPathPatterns`), and is served on the same seeded host with its renditions forgotten. `Fixture.OtherPackage` is a `Name` and a
+is the host's `Allow` refusing every other package and every path in no package, and is served on the same seeded host with its renditions forgotten. `Fixture.OtherPackage` is a `Name` and a
 `Seed`; the check holds the seed to a package row of the name, refuses a case whose status changes with it stored or whose answer belongs to
 it, and fails a format with package names that compares no case. A format with routes or package names cannot skip it; generic skips it with its reason. npm, NuGet, OCI, Debian,
 Ansible Galaxy and the ClamAV definitions passed it as they were: no handler decided after its status line and none drew on another package
@@ -12730,7 +12729,7 @@ the Bastion, the main installation and the store.
 Status: **Decided by the development agent** — selected from the options below; the owner sees it when it is built.
 
 Context: a package shape must never let the Bastion serve a byte the main installation would refuse the caller
-([Read shapes per package](#read-shapes-per-package)). The decision point decides a version on the package's path and on its file's path
+([Read shapes per package](#read-shapes-per-package)). The decision point decides a file on its path and a version on the package's path
 (Q-AUTHZ-255), and through a virtual repository it resolves to different members for different callers.
 
 | Option | What it means | For | Against |
@@ -13003,7 +13002,8 @@ for the read. `ReachOn` asks a frozen mirror's action on every package and path 
 ### Q-BAS-261 · Kit check 21's reader of one package has no path pattern
 
 Status: **Decided by the development agent** during the build of R-BAS-086 — selected from the options below; the owner sees it when it is
-built.
+built. Moot since [authorization.md](authorization.md) Q-AUTHZ-255 (owner, 2026-11-29): `VersionsByPath` and `HostOptions.NoPathPatterns`
+are gone, and the kit's reader of one package is `Allow` by package alone. The text below is the record.
 
 Context: the kit's read scope says `VersionsByPath` true for every caller whose `Allow` is set, the conservative stand-in of a grant with
 path patterns. With it, NuGet's documents for the reader of one package took the filtering path of Q-NUGET-120, whose validator is the
@@ -13024,7 +13024,7 @@ when it is built.
 
 Context: R-BAS-081 asked the core to note "each `MayRead` and `MayReadWiki` row of the read scope that `formathost/virtual.go` hands out".
 The decision point's read scope (`authz.ReadScope`) has both, but the format contract's (`formats.ReadScope`, the one `virtual.go` hands a
-format) has `Shape`, `MayRead` and `VersionsByPath` only: a format asks whether it may show a wiki through `Host.WikiReadable`
+format) has `Shape` and `MayRead` only: a format asks whether it may show a wiki through `Host.WikiReadable`
 (R-AUTHZ-034), and the kit's host records exactly `Authorize`, `WikiReadable`, `PathsAllowed` and `MayRead` for check 21.
 
 | Option | What it means | For | Against |

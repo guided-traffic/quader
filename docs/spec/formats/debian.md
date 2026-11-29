@@ -2885,7 +2885,7 @@ revisit it if the dispatcher learned to match by class.
 
 ### Q-DEB-46 · A Debian version names its file only through the local class, so the skeleton has no `VersionPather`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Superseded by [authorization.md](../authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): no format names the file of a version. The text below is the record.
 
 Context: the decision point decides a version on the path of its file as well as on the package document's (Q-AUTHZ-255), through the
 optional `VersionPather`. A Debian package has no document, and a version has one file per architecture below the pool directory of its
@@ -2893,7 +2893,7 @@ source package: `VersionPath(name, version)` cannot name a path from the package
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The skeleton has none; the local class decides it with its package screens (chosen) | The kit's fixture holds no pool path of the form `<package>_<version>_<arch>.<ext>` until then; [H-720](#h-720--a-path-pattern-that-hides-a-package-file-does-not-hide-its-version-from-the-package-screens) states the gap | No wrong answer is frozen into the contract of the format; the skeleton has no version rows to list | A gap until the local class lands |
+| (a) The skeleton has none; the local class decides it with its package screens (chosen) | The kit's fixture holds no pool path of the form `<package>_<version>_<arch>.<ext>` until then; [H-720](#h-720--a-path-pattern-on-a-debian-repository-hides-its-packages-from-the-package-screens) states the gap | No wrong answer is frozen into the contract of the format; the skeleton has no version rows to list | A gap until the local class lands |
 | (b) A guessed path (`pool/<p>/<name>/<name>_<version>_all.deb`) | A path that is right for nothing but `all` files with source = package | The kit is satisfied | A pattern that hides the real file would not hide the version |
 | (c) A second optional interface that names every file of a version | The contract grows | Exact | A contract change before a second format needs it |
 
@@ -2908,7 +2908,7 @@ Revised by [Q-DEB-47](#q-deb-47--the-versionpath-of-a-debian-version-is-the-arch
 
 ### Q-DEB-47 · The `VersionPath` of a Debian version is the architecture-independent file of a source package of the package's name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Superseded by [authorization.md](../authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): `VersionPather` is gone, so a Debian version is decided as its package, and a path pattern that names a version's file is refused at the save. The text below is the record.
 
 Context: [Q-DEB-46](#q-deb-46--a-debian-version-names-its-file-only-through-the-local-class-so-the-skeleton-has-no-versionpather) left
 the choice to the local class. `VersionPather.VersionPath(name, version)` receives no store and no source package; a version has one
@@ -2917,7 +2917,7 @@ file per architecture below the pool directory of its source package.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) No `VersionPather`; the version is decided on the package only | Nothing is guessed | No wrong path | A path pattern on a version's file never hides the version, for any package (the gap H-720 described) |
-| (b) The path `pool/<prefix>/<name>/<name>_<version without epoch>_all.deb` (chosen) | The file of the source package that bears the package's name, for architecture `all` | A pattern that addresses the package by name or the version by its file name hides the version; no contract change | A pattern that addresses a binary package by the directory of another source package, or one architecture, does not hide the version ([H-720](#h-720--a-path-pattern-that-hides-a-package-file-does-not-hide-its-version-from-the-package-screens)) |
+| (b) The path `pool/<prefix>/<name>/<name>_<version without epoch>_all.deb` (chosen) | The file of the source package that bears the package's name, for architecture `all` | A pattern that addresses the package by name or the version by its file name hides the version; no contract change | A pattern that addresses a binary package by the directory of another source package, or one architecture, does not hide the version ([H-720](#h-720--a-path-pattern-on-a-debian-repository-hides-its-packages-from-the-package-screens)) |
 | (c) A second optional interface that names every file of a version | The contract grows (ADR-141) | Exact | A change of the frozen contract for one format; the decision point would read the data port |
 
 **Choice:** (b).
@@ -4348,14 +4348,13 @@ to take a package away (a deletion, a moved coordinate) does not reach them unti
 list and the metric shows it. Live whenever a key is withheld or retired without a replacement (R-DEB-032, H-622) and for a suite whose
 rows no longer render.
 
-### H-720 · A path pattern that hides a package file does not hide its version from the package screens
+### H-720 · A path pattern on a Debian repository hides its packages from the package screens
 
-The decision point decides a version on the path of its file (Q-AUTHZ-255), through the `VersionPather`, and a Debian version has one
-file per architecture below the pool directory of its source package. `VersionPath` names the file of the source package that bears the
-package's name, architecture `all` (Q-DEB-47). A grant whose path patterns hide `pool/…` by the package's name or by the version's file
-name hides the version from the package screens and version lists; a pattern that addresses only the directory of another source
-package, or one architecture's file name, hides the file, which stays hidden on the pool route, but not the version. Live today for
-local repositories with such patterns; the file is never exposed by it.
+An APT archive has no document per package, so the decision point decides a Debian package and each of its versions without a path
+([authorization.md](../authorization.md) Q-AUTHZ-250, Q-AUTHZ-255), and a grant or a token scope with any path pattern on the repository
+matches no such question: its holder sees no package of the repository in the package screens, the search and the version lists, while
+the pool route and `/files/` decide each package file on its own path and serve what the pattern admits. Live today for local
+repositories read through such a pattern; a package name pattern lists what it admits. Nothing is exposed by it.
 
 ### H-2093 · A refused package file shows the index row's facts only
 

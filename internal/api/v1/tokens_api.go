@@ -258,11 +258,13 @@ func scopeBytes(sc *gen.TokenScope) ([]byte, error) {
 	return json.Marshal(sc)
 }
 
-// refuseUpperCasePaths refuses a token scope with 400 invalid_scope when a path pattern of one of its elements has an
+// refusePathPatterns refuses a token scope with 400 invalid_scope when a path pattern of one of its elements has an
 // upper-case letter and the element's selectors cover a repository whose format stores lower-case paths (Q-AUTHZ-253):
-// the decision point compares it in lower case there (Q-AUTHZ-254), so the refusal is feedback. A scope that does not
-// parse is left to the token service, which refuses it with its own reason.
-func (s *Server) refuseUpperCasePaths(raw []byte) error {
+// the decision point compares it in lower case there (Q-AUTHZ-254), so the refusal is feedback; and when a path pattern
+// names only paths inside a package of a repository the selectors cover: path patterns name packages and folders, never
+// a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255). A scope that does not parse is left to the token service, which
+// refuses it with its own reason.
+func (s *Server) refusePathPatterns(raw []byte) error {
 	if len(raw) == 0 || s.o.Authz.Engine == nil {
 		return nil
 	}
@@ -274,6 +276,9 @@ func (s *Server) refuseUpperCasePaths(raw []byte) error {
 		patterns := append(append([]string(nil), g.Paths.Include...), g.Paths.Exclude...)
 		if p, repo, bad := s.o.Authz.Engine.UpperCasePath(qname.Context{}, g.Repositories, patterns); bad {
 			return errs.E(errs.Invalid, errs.CodeInvalidScope, authz.UpperCaseDetail(p, repo))
+		}
+		if _, _, detail, bad := s.o.Authz.Engine.InPackagePath(qname.Context{}, g.Repositories, patterns); bad {
+			return errs.E(errs.Invalid, errs.CodeInvalidScope, detail)
 		}
 	}
 	return nil
@@ -325,7 +330,7 @@ func (s *Server) CreateToken(w http.ResponseWriter, r *http.Request, _ gen.Creat
 		scope, err = scopeBytes(in.Scope)
 	}
 	if err == nil {
-		err = s.refuseUpperCasePaths(scope)
+		err = s.refusePathPatterns(scope)
 	}
 	if err == nil {
 		err = firstErr(refuseBreakGlass(p), refuseOtherOwner(in.Owner, p))

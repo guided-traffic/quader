@@ -74,7 +74,7 @@ func (s *Server) CreateProjectCiMapping(w http.ResponseWriter, r *http.Request, 
 		in, err = s.decodeMapping(w, r)
 	}
 	if err == nil {
-		err = s.refuseUpperCaseInline(in, key)
+		err = s.refuseInlinePaths(in, key)
 	}
 	var res ci.MappingResult
 	if err == nil {
@@ -122,7 +122,7 @@ func (s *Server) ReplaceProjectCiMapping(w http.ResponseWriter, r *http.Request,
 		in, err = s.decodeMapping(w, r)
 	}
 	if err == nil {
-		err = s.refuseUpperCaseInline(in, key)
+		err = s.refuseInlinePaths(in, key)
 	}
 	var res ci.MappingResult
 	if err == nil {

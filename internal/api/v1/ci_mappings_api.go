@@ -90,12 +90,13 @@ func (s *Server) decodeMapping(w http.ResponseWriter, r *http.Request) (ci.Mappi
 	return in, nil
 }
 
-// refuseUpperCaseInline refuses a mapping whose inline grant has a path pattern with an upper-case letter outside a
+// refuseInlinePaths refuses a mapping whose inline grant has a path pattern with an upper-case letter outside a
 // template while its selectors cover a repository whose format stores lower-case paths (Q-AUTHZ-253), with 422
-// invalid_pattern at the pattern, as feedback: the decision point compares it in lower case there (Q-AUTHZ-254). The
-// selectors are read in the project of a project mapping, else in the instance context. A template's letters are known
-// only at the exchange and are not judged here.
-func (s *Server) refuseUpperCaseInline(in ci.MappingInput, project string) error {
+// invalid_pattern at the pattern, as feedback: the decision point compares it in lower case there (Q-AUTHZ-254); and one
+// whose path pattern names only paths inside a package of a repository its selectors cover: path patterns name packages
+// and folders, never a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255). The selectors are read in the project of a
+// project mapping, else in the instance context. A template is known only at the exchange and is not judged here.
+func (s *Server) refuseInlinePaths(in ci.MappingInput, project string) error {
 	if s.o.Authz.Engine == nil {
 		return nil
 	}
@@ -110,11 +111,11 @@ func (s *Server) refuseUpperCaseInline(in ci.MappingInput, project string) error
 			list []string
 		}{{"include", g.Paths.Include}, {"exclude", g.Paths.Exclude}} {
 			for j, p := range l.list {
+				ptr := "/grants/inline/" + strconv.Itoa(i) + "/paths/" + l.name + "/" + strconv.Itoa(j)
 				if _, repo, bad := s.o.Authz.Engine.UpperCasePath(ctx, g.Repositories, []string{p}); bad {
-					fields = append(fields, errs.FieldError{
-						Pointer: "/grants/inline/" + strconv.Itoa(i) + "/paths/" + l.name + "/" + strconv.Itoa(j),
-						Code:    errs.CodeInvalidPattern, Detail: authz.UpperCaseDetail(p, repo),
-					})
+					fields = append(fields, errs.FieldError{Pointer: ptr, Code: errs.CodeInvalidPattern, Detail: authz.UpperCaseDetail(p, repo)})
+				} else if _, _, detail, bad := s.o.Authz.Engine.InPackagePath(ctx, g.Repositories, []string{p}); bad {
+					fields = append(fields, errs.FieldError{Pointer: ptr, Code: errs.CodeInvalidPattern, Detail: detail})
 				}
 			}
 		}
@@ -226,7 +227,7 @@ func (s *Server) CreateCiMapping(w http.ResponseWriter, r *http.Request, issuer 
 		in, err = s.decodeMapping(w, r)
 	}
 	if err == nil {
-		err = s.refuseUpperCaseInline(in, "")
+		err = s.refuseInlinePaths(in, "")
 	}
 	var res ci.MappingResult
 	if err == nil {
@@ -274,7 +275,7 @@ func (s *Server) ReplaceCiMapping(w http.ResponseWriter, r *http.Request, issuer
 		in, err = s.decodeMapping(w, r)
 	}
 	if err == nil {
-		err = s.refuseUpperCaseInline(in, "")
+		err = s.refuseInlinePaths(in, "")
 	}
 	var res ci.MappingResult
 	if err == nil {

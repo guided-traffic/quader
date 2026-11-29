@@ -14,7 +14,7 @@ import (
 // Routes match protocol paths (match.go).
 //
 // A canonical path is where the item lives in the repository, the path of /files/<projectKey>/<repoKey>/ and of the remote cache:
-// "collections/acme/tools/acme-tools-1.0.0.tar.gz" (R-ANS-002). Classify, PackageDocumentPath, VersionPath and the helpers below
+// "collections/acme/tools/acme-tools-1.0.0.tar.gz" (R-ANS-002). Classify, PackageDocumentPath and the helpers below
 // speak canonical paths.
 
 // The directories and files of the canonical layout (R-ANS-002).
@@ -76,16 +76,6 @@ func (f *Format) PackageDocumentPath(name string) (formats.Path, bool) {
 		return formats.Path{}, false
 	}
 	return formats.Path{Path: CollectionDocumentPath(ns, n)}, true
-}
-
-// VersionPath implements [formats.VersionPather] (Q-AUTHZ-255): the canonical path of the archive of a version, the file a path pattern
-// that hides it hides the version by. ok is false for a pair that names no version.
-func (f *Format) VersionPath(name, ver string) (formats.Path, bool) {
-	ns, n, ok := collection.SplitName(name)
-	if !ok || !version.Valid(ver) {
-		return formats.Path{}, false
-	}
-	return formats.Path{Path: ArtifactPath(ns, n, ver)}, true
 }
 
 // Classify is the request descriptor of R-REPO-003 for a canonical path (R-ANS-002). A path it cannot classify is metadata, which

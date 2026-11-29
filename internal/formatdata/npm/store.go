@@ -220,9 +220,6 @@ func (s *Store) Publish(ctx context.Context, tx meta.Tx, in rows.PublishInput) e
 		"package": in.Name, "version": in.Version, "integrity": in.Integrity, "tag": in.Tag, "latest_guard": in.LatestKept,
 		"unit": in.Name + "@" + in.Version,
 	}
-	if in.TagHeld {
-		details["tag_held"] = true
-	}
 	audit.PublishGuards(details, in.Claim, in.Shadowing.Undetermined)
 	if err := s.record(ctx, tx, audit.EventNPMPublish, in.Audit, in.Name, details, "", nil); err != nil {
 		return err

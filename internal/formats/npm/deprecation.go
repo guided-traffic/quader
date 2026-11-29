@@ -96,16 +96,12 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 		if err := f.claim(ctx, pw, opDeprecate, n.String(), c.Version, false); err != nil {
 			return err
 		}
-		cv, err := formats.CallerVersions(ctx, rq, n.String())
-		if err != nil {
-			return err
-		}
 		live, err := st.LiveVersions(ctx, tx, int64(pkg.ID))
 		if err != nil {
 			return err
 		}
 		i := slices.IndexFunc(live, func(v rows.LiveVersion) bool { return v.Version == c.Version })
-		if i < 0 || !cv.Version(c.Version) {
+		if i < 0 {
 			return notFound()
 		}
 		prev, err := st.Deprecated(ctx, tx, live[i].ID)

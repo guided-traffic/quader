@@ -77,7 +77,7 @@ func TestR_AUTHZ_005_ATokenScopesUpperCasePathPatternOverALowerCaseFormatIsRefus
 		if err != nil {
 			t.Fatal(err)
 		}
-		return s.refuseUpperCasePaths(raw)
+		return s.refusePathPatterns(raw)
 	}
 	for _, tc := range []struct {
 		name, scope string

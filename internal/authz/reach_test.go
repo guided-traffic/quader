@@ -373,7 +373,7 @@ func packageReads(pkg string, versions []string) []versionPath {
 			continue
 		}
 		out = append(out, versionPath{v, ""})
-		if p, ok := npmVersionPath(pkg, v); ok {
+		if p, ok := npmTarballPath(pkg, v); ok {
 			out = append(out, versionPath{v, p})
 		}
 	}

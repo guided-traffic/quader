@@ -299,7 +299,7 @@ func (e *Engine) ciActsEverywhere(g CIGrantSet, idx *Index, r *repoInfo, a Actio
 }
 
 // ciReadsByPath is readsByPath for a CI subject: a contribution's grant or inline grant that gives read on the repository
-// and narrows paths, unless another one reads every package and path of it (Q-AUTHZ-255).
+// and narrows paths, unless another one reads every package and path of it.
 func (e *Engine) ciReadsByPath(g CIGrantSet, idx *Index, r *repoInfo) bool {
 	byPath := false
 	for i := range g.contributions {

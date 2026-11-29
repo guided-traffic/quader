@@ -33,10 +33,6 @@ func init() {
 	}
 }
 
-// maxVersions bounds the versions of one collection a request reads when the caller's grants hide some of them and the list has to be
-// filtered after it was read (R-AUTHZ-005, Q-ANS-35).
-const maxVersions = 50_000
-
 func itoa(n int) string { return strconv.Itoa(n) }
 
 func jsonString(s string) []byte {
@@ -97,13 +93,12 @@ func collectionOf(rq *formats.Request) (name string, err error) {
 	return name, nil
 }
 
-// view is what a read of a collection works on: the data port and the versions of the collection the caller may read.
+// view is what a read of a collection works on: the data port and the collection. A caller who may read the collection reads every
+// version of it (R-AUTHZ-005, Q-AUTHZ-255).
 type view struct {
 	st   Store
 	repo formats.RepoRef
 	name string
-	// hidden is the caller's view when its grants hide some versions of the collection, nil when it may read all of them.
-	hidden *formats.VersionView
 }
 
 // open authorizes the read of the collection's document and returns the view of the caller on it.
@@ -115,11 +110,7 @@ func (f *Format) open(ctx context.Context, rq *formats.Request, name string) (*v
 	if err != nil {
 		return nil, err
 	}
-	cv, err := formats.CallerVersions(ctx, rq, name)
-	if err != nil {
-		return nil, err
-	}
-	return &view{st: st, repo: rq.RepoRef(), name: name, hidden: cv}, nil
+	return &view{st: st, repo: rq.RepoRef(), name: name}, nil
 }
 
 func split(name string) (ns, n string) {
@@ -127,26 +118,9 @@ func split(name string) (ns, n string) {
 	return ns, n
 }
 
-// versions returns the page [offset, offset+limit) of the versions the caller may read, newest first, and the count of all of them.
+// versions returns the page [offset, offset+limit) of the versions, newest first, and the count of all of them.
 func (v *view) versions(ctx context.Context, limit, offset int) ([]rows.VersionRow, int, error) {
-	if v.hidden == nil {
-		return v.st.Versions(ctx, v.repo.ID, v.name, limit, offset)
-	}
-	all, _, err := v.st.Versions(ctx, v.repo.ID, v.name, maxVersions, 0)
-	if err != nil {
-		return nil, 0, err
-	}
-	visible := all[:0]
-	for _, r := range all {
-		if v.hidden.Version(r.Version) {
-			visible = append(visible, r)
-		}
-	}
-	total := len(visible)
-	if offset >= total {
-		return nil, total, nil
-	}
-	return visible[offset:min(offset+limit, total)], total, nil
+	return v.st.Versions(ctx, v.repo.ID, v.name, limit, offset)
 }
 
 func (f *Format) handleRoot(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
@@ -166,25 +140,6 @@ func (f *Format) handleCollection(ctx context.Context, rq *formats.Request, w ht
 	sum, found, err := v.st.Collection(ctx, v.repo.ID, name)
 	if err != nil {
 		return err
-	}
-	if v.hidden != nil && found {
-		// The grants hide versions: the newest the caller may read and the times of the versions it may read are the document's.
-		list, total, err := v.versions(ctx, maxVersions, 0)
-		if err != nil {
-			return err
-		}
-		found = total > 0
-		if found {
-			sum.HighestVersion, sum.CreatedAt, sum.UpdatedAt = list[0].Version, list[0].PublishedAt, list[0].PublishedAt
-			for _, r := range list {
-				if r.PublishedAt.Before(sum.CreatedAt) {
-					sum.CreatedAt = r.PublishedAt
-				}
-				if r.PublishedAt.After(sum.UpdatedAt) {
-					sum.UpdatedAt = r.PublishedAt
-				}
-			}
-		}
 	}
 	if !found {
 		return errNoCollection(name)
@@ -260,19 +215,12 @@ func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.
 		return err
 	}
 	ns, n := split(name)
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Version: ver, Path: ArtifactPath(ns, n, ver), Actions: []formats.Action{formats.ActionRead}}); err != nil {
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Version: ver, Path: VersionDocumentPath(ns, n, ver), Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
 	st, err := storeOf(rq.Host.FormatData(ID))
 	if err != nil {
 		return err
-	}
-	cv, err := formats.CallerVersions(ctx, rq, name)
-	if err != nil {
-		return err
-	}
-	if !cv.Version(ver) {
-		return errNoVersion(name, ver)
 	}
 	row, found, err := st.Version(ctx, rq.RepoRef().ID, name, ver)
 	if err != nil {
@@ -290,8 +238,8 @@ func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.
 }
 
 // handleArtifact is GET v3/artifacts/collections/{file} (R-ANS-005): the stored archive with the streaming, range and conditional rules
-// of the core, after the read permission on the version is decided. A name that does not parse, a version that is not stored and one the
-// caller's grants hide answer 404.
+// of the core, after the read permission on the version is decided. A name that does not parse and a version that is not stored answer
+// 404.
 func (f *Format) handleArtifact(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	file := rq.Params.Get(paramFile)
 	ns, n, ver, ok := collection.ParseFileName(file)
@@ -302,13 +250,6 @@ func (f *Format) handleArtifact(ctx context.Context, rq *formats.Request, w http
 	path := ArtifactPath(ns, n, ver)
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Version: ver, Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
-	}
-	cv, err := formats.CallerVersions(ctx, rq, name)
-	if err != nil {
-		return err
-	}
-	if !cv.Version(ver) {
-		return errNoVersion(name, ver)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
 	if err != nil {

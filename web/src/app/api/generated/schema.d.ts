@@ -12653,7 +12653,7 @@ export interface components {
             timeFormat?: string | null;
             keyboardShortcuts?: boolean | null;
         };
-        /** @description The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. */
+        /** @description The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). */
         PatternLists: {
             include?: string[];
             exclude?: string[];

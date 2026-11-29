@@ -78,9 +78,6 @@ func (f *Format) handleDelete(ctx context.Context, rq *formats.Request, w http.R
 		if err := pw.Claim(ctx, target, formats.OwnershipWrite{}); err != nil {
 			return err
 		}
-		if err := hiddenFromCaller(ctx, rq, lowerID, lowerVersion); err != nil {
-			return err
-		}
 		ref, found, err := st.FindVersion(ctx, tx, repo.ID, lowerID, lowerVersion)
 		if err != nil {
 			return err
@@ -173,9 +170,6 @@ func (f *Format) handleRelist(ctx context.Context, rq *formats.Request, w http.R
 		if err := pw.Claim(ctx, target, formats.OwnershipWrite{}); err != nil {
 			return err
 		}
-		if err := hiddenFromCaller(ctx, rq, lowerID, lowerVersion); err != nil {
-			return err
-		}
 		ref, found, err := st.FindVersion(ctx, tx, repo.ID, lowerID, lowerVersion)
 		if err != nil {
 			return err
@@ -196,20 +190,5 @@ func (f *Format) handleRelist(ctx context.Context, rq *formats.Request, w http.R
 		return err
 	}
 	w.WriteHeader(http.StatusOK)
-	return nil
-}
-
-// hiddenFromCaller answers a version the caller's grants hide - its .nupkg's path is refused for read - as a missing one.
-// It runs in the write's transaction, after the ownership claim and before the version is looked up, where a missing
-// version is found missing, so the two get the same answer, and on the index the commit-time decision moved the request
-// to: a caller who may change a version it cannot read learns nothing of it, not even that it exists (Q-NUGET-120).
-func hiddenFromCaller(ctx context.Context, rq *formats.Request, lowerID, lowerVersion string) error {
-	cv, err := formats.CallerVersions(ctx, rq, lowerID)
-	if err != nil {
-		return err
-	}
-	if !cv.Version(lowerVersion) {
-		return errNoSuchResource()
-	}
 	return nil
 }

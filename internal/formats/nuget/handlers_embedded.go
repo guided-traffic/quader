@@ -123,16 +123,8 @@ func (f *Format) virtualEmbedded(ctx context.Context, rq *formats.Request, w htt
 }
 
 // embeddedIn answers the file from the repository of rq, local or remote, or a member of a virtual repository whose read the plan
-// decided on the .nupkg's path. A version the caller's grants hide in the repository (its .nupkg's path is refused, Q-NUGET-120) is a
-// missing one, as for the .nuspec.
+// decided on the .nupkg's path.
 func (f *Format) embeddedIn(ctx context.Context, rq *formats.Request, w http.ResponseWriter, lowerID, ver, file string) error {
-	cv, err := formats.CallerVersions(ctx, rq, lowerID)
-	if err != nil {
-		return err
-	}
-	if !cv.Version(ver) {
-		return errNoSuchResource()
-	}
 	// A file of a version a remote's delivery rules refuse answers their refusal, held or not (R-NUGET-035, R-CUR-003); the serve
 	// decision of a held .nupkg below would refuse it as well.
 	if err := formats.Undelivered(rq, lowerID, ver, rules.KindArtifact); err != nil {

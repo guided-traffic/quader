@@ -112,7 +112,7 @@ func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.
 
 // byFilteredTag is the read of a single-version document named by a tag when the document is filtered: the tag names the
 // version of the filtered document, so latest moves to the highest version left and a tag whose version is gone is
-// missing (R-NPM-048, Q-NPM-82).
+// missing (R-NPM-048).
 func byFilteredTag(repoID int64, n name.Name, tag string, filter func(p *rows.LocalPackage) bool) func(context.Context, Store) (rows.LocalPackage, bool, error) {
 	return func(ctx context.Context, st Store) (rows.LocalPackage, bool, error) {
 		p, found, err := st.LocalDocument(ctx, repoID, n.String())
@@ -155,10 +155,6 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 	}
 	// The full document and the single-version document carry the README members; the abbreviated one picks the fields an installer reads.
 	bearsReadme := rd.variant != string(document.Abbreviated)
-	cv, err := f.callerVersions(ctx, rq, n, row, &rd)
-	if err != nil {
-		return err
-	}
 	// The README of the full document is wiki content (R-AUTHZ-034, Q-NPM-87): the answer for this caller is part of the key and of
 	// the validator, so a rendition with the README never reaches a caller without it.
 	wiki := true
@@ -175,10 +171,9 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 			Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: settings,
 		}
 	}
-	// The rows are filtered by the endpoint's rules and by what the caller's own grants hide of the
-	// versions (R-NPM-048, Q-NPM-82); a tag names the version of the filtered document.
-	filter := filterOf(rq, n, cv.view)
-	if rd.tag != "" && (viewOf(rq) != nil || cv.view != nil) {
+	// The rows are filtered by the endpoint's rules (R-NPM-048); a tag names the version of the filtered document.
+	filter := filterOf(rq, n)
+	if rd.tag != "" && viewOf(rq) != nil {
 		rd.read = byFilteredTag(repo.ID, n, rd.tag, filter)
 	}
 	maxAge := int64(rep.cfg.DocumentMaxAge / time.Second)
@@ -190,7 +185,7 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 		h.Set("Cache-Control", cacheControl)
 	}
 
-	etag := inputs(int64(cv.rev)).ETag()
+	etag := inputs(int64(row.Ref.RevSeq)).ETag()
 	if document.IfNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 		// A validator of this revision: the rows are the ones the client holds. No
 		// rendering and no read of the rows; If-Modified-Since is not consulted
@@ -202,7 +197,7 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 
 	gzip := document.AcceptsGzip(rq.Header.Get("Accept-Encoding"))
 	key := formats.RenditionKey{
-		Repo: repo, Package: n.String(), RevSeq: cv.rev, Variant: rd.variant, Encoding: encodingOf(gzip),
+		Repo: repo, Package: n.String(), RevSeq: row.Ref.RevSeq, Variant: rd.variant, Encoding: encodingOf(gzip),
 		BaseURL: links.Base(), Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
 		Settings: settings, RenderVersion: document.RenderVersion,
 	}
@@ -226,18 +221,14 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 		// On an endpoint with exposure rules the rows are filtered before they are
 		// rendered; the key and the validator carry the endpoint and its exposure
 		// fingerprint already (R-NPM-048, Q-NPM-38). Nothing exposed is a missing
-		// package. The versions the caller's grants hide are filtered with them, and
-		// the key and the validator carry their fingerprint (Q-NPM-82).
+		// package.
 		if !filter(&p) {
 			return notFound()
 		}
 		// <<< WP2.9 exposure
 		// The rows carry the revision they were read at, which may be newer than the
 		// lookup above when a write raced it: the rendering is keyed and validated by
-		// the revision of its own rows. A rendering filtered for the caller's grants is
-		// keyed by the hidden versions of the revision looked up, so one of rows read at
-		// another revision is served and not kept.
-		keep := cv.view == nil || p.RevSeq == int64(cv.rev)
+		// the revision of its own rows.
 		key.RevSeq, etag = formats.RevSeq(p.RevSeq), inputs(p.RevSeq).ETag()
 		opts := f.optionsOf(rq, rep, n, links, &p)
 		opts.OmitReadme = !wiki
@@ -250,14 +241,10 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 		}
 		plain := stamp(p.ModifiedAt, body)
 		entry = plain
-		if keep {
-			rq.Host.Renditions().Put(withEncoding(key, false), plain)
-		}
+		rq.Host.Renditions().Put(withEncoding(key, false), plain)
 		if gzip {
 			entry = stamp(p.ModifiedAt, document.Gzip(body))
-			if keep {
-				rq.Host.Renditions().Put(key, entry)
-			}
+			rq.Host.Renditions().Put(key, entry)
 		}
 	}
 	if len(entry) < modifiedBytes {
@@ -322,17 +309,11 @@ func (f *Format) serveForWrite(ctx context.Context, rq *formats.Request, w http.
 	if err != nil {
 		return err
 	}
-	view, err := formats.CallerVersions(ctx, rq, n.String())
-	if err != nil {
-		return err
-	}
 	p, found, err := st.LocalDocument(ctx, rq.RepoRef().ID, n.String())
 	if err != nil {
 		return err
 	}
-	// A version the caller's grants hide is not in the document it writes back; the
-	// write leaves such a version where it is (Q-NPM-82).
-	if !found || !filterOf(rq, n, view)(&p) {
+	if !found || !filterOf(rq, n)(&p) {
 		return notFound()
 	}
 	body, err := document.FullDocument(&p, f.optionsOf(rq, rep, n, rq.Host.Links(rq), &p))

@@ -91,17 +91,6 @@ func (f *Format) serveFile(ctx context.Context, rq *formats.Request, w http.Resp
 	if hiddenVersion(rq, lowerID, ver) {
 		return errNoSuchResource()
 	}
-	// A file of a version the caller's grants hide (its .nupkg's path is refused) is a missing one, so the .nuspec does
-	// not carry what the documents leave out (Q-NUGET-120).
-	if path != NupkgPath(lowerID, ver) {
-		cv, err := formats.CallerVersions(ctx, rq, lowerID)
-		if err != nil {
-			return err
-		}
-		if !cv.Version(ver) {
-			return errNoSuchResource()
-		}
-	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
 	if err != nil {
 		return err

@@ -48,10 +48,7 @@ const (
 // Format implements formats.Format for ClamAV's definitions.
 type Format struct{ formats.Base }
 
-var (
-	_ formats.Format        = Format{}
-	_ formats.VersionPather = Format{}
-)
+var _ formats.Format = Format{}
 
 // Descriptor returns the catalog entry of R-CLAMAV-001.
 func (Format) Descriptor() formats.Descriptor {
@@ -214,16 +211,6 @@ func positive(s string) bool {
 // PackageDocumentPath reports ok false: a database has no document of its own (R-CLAMAV-007); the decision point decides a database
 // on the paths of its files.
 func (Format) PackageDocumentPath(string) (formats.Path, bool) { return formats.Path{}, false }
-
-// VersionPath is the container of a version, the file a version is decided on (Q-AUTHZ-255). A version from an installation's own
-// repository is a .cud; the path of its .cvd decides it the same way, since a path pattern names the folder of the version.
-func (Format) VersionPath(name, version string) (formats.Path, bool) {
-	v, err := strconv.Atoi(version)
-	if err != nil || v < 1 || !cvd.IsDB(name) || strconv.Itoa(v) != version {
-		return formats.Path{}, false
-	}
-	return formats.Path{Path: ContainerPath(name, v, name+"."+cvd.ExtCVD)}, true
-}
 
 // Exposure is the paths-only adapter: the path patterns of an endpoint apply as to any repository, and nothing is narrowed by
 // database or version (R-CLAMAV-008).

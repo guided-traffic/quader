@@ -21,11 +21,9 @@ the page of the format as a whole is [ansible.md](ansible.md).
   (`rq.Addressed()`), through the leaf `galaxydoc`, after the cache. A document therefore never names a member or an upstream.
 - **A merge that cannot ask a member fails.** A partial result is never cached and never served as complete: the answer is 503
   `upstream_unavailable` with `Cache-Status: detail=partial` ([Q-ANS-44](../spec/formats/ansible.md#q-ans-44--a-merge-that-could-not-ask-a-member-fails-instead-of-serving-a-partial-list)).
-- **The caller's view is applied after the merge.** The merged list is shared by every caller; `versionFilter` ([handlers_virtual.go](../../internal/formats/ansible/handlers_virtual.go))
-  drops the versions a caller's path grants hide, asking `Resolver().ReadScope` for the members and `MayRead(member, package, version)` for the
-  member that won the version, as `formats.CallerVersions` does for one repository. The list, its count, the collection's highest version
-  and times and the version document use it; without a path-deciding grant it asks nothing. The version document is authorized on the path
-  of the archive, as the local class does.
+- **The merged list is every caller's.** No grant hides a version of a collection the caller may read
+  ([Q-AUTHZ-255](../spec/authorization.md)), so the list, its count and the collection's highest version are shared; the version document
+  is authorized on its own path.
 - **A remote member's list is read whole.** The first stored page arrives as the member's document; the adapter reads the others through the
   member (`Request.Member`), so the member's populate right decides whether a page the caller may not bring into the cache may be
   fetched. One budget of 512 pages serves a merge.

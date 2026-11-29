@@ -8715,7 +8715,7 @@ H-659). Code: `internal/items/delete.go` (`JobGuard`, `BatchGuard`, `batchGuard`
 `internal/auth/session/standing.go`, `internal/meta/postgres/queries/login.sql` (`SessionStandingChain`),
 `internal/app/wire_files.go`. Tests: `TestR_STOR_018_TheDeleteJobDecidesEveryBatchOnTheStandingOfItsSubject`,
 `TestR_STOR_018_AWithdrawalBetweenTwoBatchesStopsTheJobAtTheNext`, `TestR_STOR_018_TheDeleteJobReadsTheSessionThatAskedFromItsRow`,
-`TestR_OCI_018_ADeleteJobHoldsTheCascadeToTheGrantsOfTheCaller`, the unit tests `TestJobSubject`, `TestJobStanding`,
+`TestR_OCI_018_ADeleteJobCascadesToTheTagsOfTheName`, the unit tests `TestJobSubject`, `TestJobStanding`,
 `TestDeleteJobGuard`, `TestStanding`.
 
 ### Q-STOR-191 · The delete job finds its repository by ID, and a repository that is gone ends it as done
