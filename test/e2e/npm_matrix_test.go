@@ -465,8 +465,8 @@ func (c *npmClient) expectRefusal(t *testing.T, what string, r npmRun, status st
 	}
 }
 
-// scenarioDeprecate: npm and pnpm deprecate a version and clear the message again with "" (R-NPM-018); the document
-// carries the message between the two.
+// scenarioDeprecate: npm and pnpm deprecate a version and clear the message again, with "" or pnpm's undeprecate
+// (R-NPM-018); the document carries the message between the two.
 func scenarioDeprecate(t *testing.T, c *npmClient) {
 	plain, _ := c.ensurePublished()
 	// pnpm 11 and 12 send back the _rev of a plain GET, as their unpublish does, and through a virtual repository that is
@@ -486,7 +486,12 @@ func scenarioDeprecate(t *testing.T, c *npmClient) {
 	if got := deprecated(); got != "use another" {
 		t.Fatalf("after deprecate, 1.0.0 carries %q", got)
 	}
-	c.must(dir, "deprecate", plain+"@1.0.0", "")
+	// pnpm 11 and 12 refuse an empty message (ERR_PNPM_DEPRECATE_MESSAGE_REQUIRED) and clear it with undeprecate.
+	if c.row == "pnpm11" || c.row == "pnpm12" {
+		c.must(dir, "undeprecate", plain+"@1.0.0")
+	} else {
+		c.must(dir, "deprecate", plain+"@1.0.0", "")
+	}
 	if got := deprecated(); got != "<nil>" {
 		t.Fatalf("after the clear, 1.0.0 carries %q", got)
 	}
