@@ -11007,10 +11007,10 @@ main installation", for anonymous visitors from the internet who want to know wh
   nothing else. A screen whose script the Bastion no longer holds after a rollout is loaded from the server (Q-UI-1370).
 - **The way from the start** above the page, the main installation's breadcrumb, each page binding its steps (R-UI-273,
   [Q-UI-1650](#q-ui-1650--a-bastions-pages-show-the-way-from-the-start-each-page-binding-its-steps)).
-- **The shell.** The Bastion's mark, the tower, and its name "Quader Bastion" with "Bastion" in Regular (a link to the start;
-  [Q-UI-1617](#q-ui-1617--every-mark-a-visitor-of-a-bastion-sees-is-the-bastions-tower)), the Bastion's favicon, every title ending in
-  "– Quader Bastion" (the token `TITLE_SUFFIX` of `core/title-strategy.ts`, which the Bastion binds), the first paint's "Loading Quader
-  Bastion.", the other language as a link to the same address in its build
+- **The shell.** The Bastion's mark, the tower, and its name "Bastion" with "by Quader" beneath it in small spaced capitals (a link to
+  the start; [Q-UI-1617](#q-ui-1617--every-mark-a-visitor-of-a-bastion-sees-is-the-bastions-tower)), the Bastion's favicon, every title
+  ending in "– Bastion by Quader" (the token `TITLE_SUFFIX` of `core/title-strategy.ts`, which the Bastion binds), the first paint's
+  "Loading Bastion.", the other language as a link to the same address in its build
   (`/ui/<locale>/…`), the theme (follow the system, light, dark), kept in the browser alone
   ([Q-UI-1439](#q-ui-1439--the-theme-is-kept-in-the-browser-the-language-is-the-address)); one scrolling panel (R-UI-215); the notices
   of the shared views.
@@ -11033,9 +11033,9 @@ Acceptance criteria:
 - Unit ([bastion.spec.ts](../../web/src/bastion/bastion.spec.ts), under a second): an old state shows the band, the footer the imprint
   and "As of" and no privacy link without its text, the language link names the same address in German; a Bastion that is not ready
   shows the sentence in place of the page; a fresh state shows the page and no band; the top bar draws the tower of `BASTION_MARK` and
-  names "Quader Bastion" (`R-UI-227 the top bar shows the Bastion's tower and the name Quader Bastion, not Quader's wall`); a title ends
-  in "Quader Bastion" and the first paint says "Loading Quader Bastion." in both languages (`R-UI-227 every title ends in Quader Bastion,
-  …`).
+  names "Bastion by Quader" in two untranslated lines (`R-UI-227 the top bar shows the Bastion's tower and the name Bastion by Quader,
+  not Quader's wall`); a title ends in "Bastion by Quader" and the first paint says "Loading Bastion." in both languages
+  (`R-UI-227 every title ends in Bastion by Quader, …`).
 
 ### R-UI-228 · The Bastion's reads, and a bundle without a write, a session or a screen of the main installation
 Priority: **P1** · Covers: quader-only
@@ -11202,7 +11202,7 @@ W-35's B.11 and P10 ([bastion.md](bastion.md) R-BAS-121 to R-BAS-123): what a cr
 
 - **Titles name the page** ([Q-UI-1460](#q-ui-1460--the-bastions-titles-name-the-page-in-the-servers-words)). A project's list is "Packages
   in <project>" (its display name since W35-P9e, Q-UI-1470), its repositories "Repositories in <project>" and a repository's page its key
-  (W-40's P5, the server's words of R-BAS-132), a package's page its name, a version's its name and version, the versions' "Versions of <name>", each with "– Quader Bastion"
+  (W-40's P5, the server's words of R-BAS-132), a package's page its name, a version's its name and version, the versions' "Versions of <name>", each with "– Bastion by Quader"
   ([Q-UI-1617](#q-ui-1617--every-mark-a-visitor-of-a-bastion-sees-is-the-bastions-tower)); the start, the legal pages and not found keep
   theirs. They are the words of the head the Bastion writes (R-BAS-121), so the title a
   rendering crawler reads is the one a crawler that runs no script reads.
@@ -23246,6 +23246,11 @@ row of controls fits; an icon, a mark, a check box or a copy button that a wrapp
 without an entry for these checks. The development agent revisits the picture exception if a 32 px button is ever drawn as a
 picture, and the framed box if a control beside a box is found off it by eye.
 
+**Amended on 2026-11-29** (the Bastion's name of two lines, Q-UI-1617): a seventh layout. A unit in a grid's cell with another cell
+between it and the text is laid out apart from it on purpose, and the search stops: the top bar's actions at its end are centred on the
+bar, not on the first line of the name at its start, which for "Bastion" over "by Quader" is 7 px above the bar's middle. A cell next to
+the unit's is its text as before.
+
 **Applied in the spec:** R-UI-175. Code: [layout.ts](../../web/e2e/renders/layout.ts). Tests:
 [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) (the exceptions' fixtures).
 
@@ -31899,17 +31904,17 @@ Context: R-UI-229, R-UI-231; [bastion.md](bastion.md) R-BAS-128 carries a projec
 ### Q-UI-1617 · Every mark a visitor of a Bastion sees is the Bastion's tower
 
 Status: **Decided by the owner on 2026-11-27** (the rule: "Im UI vom Bastion steht oben das Quader Icon? Warum nicht das Bastion Icon?",
-looking at his Bastion's web interface) and **by the development agent** (batch M: how the places draw it) — the owner reviews it at the
-walkthrough.
+looking at his Bastion's web interface), **the name by the owner on 2026-11-29** (lockup C, below) and **by the development agent**
+(batch M: how the places draw it) — the owner reviews it at the walkthrough.
 
 Context: R-UI-227, [bastion.md](bastion.md) R-BAS-123, ADR-199 and the Logo section of
-[design-language.md](../developer/design-language.md#logo): the owner gave the Quader Bastion a mark of its own on 2026-11-17, a tower of
-three courses with the middle merlon coloured, and the lockup "Quader" Bold with "Bastion" Regular. `brand-logo.mjs` held it, but the
+[design-language.md](../developer/design-language.md#logo): the owner gave the Bastion a mark of its own on 2026-11-17, a tower of
+three courses with the middle merlon coloured, and the lockup "Quader" Bold with "Bastion" Regular, which the name below replaced. `brand-logo.mjs` held it, but the
 Bastion's top bar, its favicon and its refusal page drew Quader's wall and the word "Quader".
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The generator writes the tower as `BASTION_MARK` into `mark-geometry.ts` and the Bastion's favicon (SVG and ICO) into `web/src/bastion/public/`, which only the Bastion's build copies (its build skips the main installation's favicon); the top bar draws `<quader-mark [mark]="BASTION_MARK">` and the name "Quader Bastion" as text, "Bastion" in Regular after the bar's Bold; the Go refusal page keeps its coordinates and colours, and a unit test holds them equal to the generated favicon (chosen) | One source, the generator; two marks, each application its own | The bar keeps the main installation's form (mark at 32 px, the name as text that a narrow bar hides and that stays the link's name); the main bundle drops the tower it never references; a drift of the Go copy fails a test of milliseconds | The Go page holds a copy of seven stones and four colours, checked rather than read |
+| (a) The generator writes the tower as `BASTION_MARK` into `mark-geometry.ts` and the Bastion's favicon (SVG and ICO) into `web/src/bastion/public/`, which only the Bastion's build copies (its build skips the main installation's favicon); the top bar draws `<quader-mark [mark]="BASTION_MARK">` and the name as text; the Go refusal page keeps its coordinates and colours, and a unit test holds them equal to the generated favicon (chosen) | One source, the generator; two marks, each application its own | The bar keeps the main installation's form (mark at 32 px, the name as text that a narrow bar hides and that stays the link's name); the main bundle drops the tower it never references; a drift of the Go copy fails a test of milliseconds | The Go page holds a copy of seven stones and four colours, checked rather than read |
 | (b) The lockup's SVG (`quader-bastion-horizontal.svg`) as the bar's image | — | One file | An `<img>` only knows the system's scheme, not the theme the visitor chose; the main bar sets mark and word apart, and a narrow bar could not drop the word |
 | (c) The generator writes a Go file for the refusal page | No copy in Go | — | A Node script writing Go source into `internal/`, formatted by neither tool's run |
 
@@ -31917,14 +31922,30 @@ The loading spinner stays the wall's stones in both applications: it is the spin
 ([R-UI-217](#r-ui-217--every-load-shows-the-spinner-the-owner-picked)), not the product's mark. The main installation's UI is unchanged.
 
 **The name, too** (the owner's answer of 2026-11-27 to the development agent's open point: "yes"). Every place a visitor of a Bastion reads
-the product's name says "Quader Bastion": the end of every title, which the application's title strategy writes and the server's head
-writes for a crawler alike (`TITLE_SUFFIX` of `core/title-strategy.ts`, a token the Bastion's `app.config.ts` binds to "Quader Bastion",
-and `TitleSuffix` of `internal/bastion/gui/page/texts.go`, so the two stay one title, R-UI-231), the title of the not-ready and the
-refusal page, and the first paint's "Loading Quader Bastion." / "Quader Bastion wird geladen.". A shared view's sentence that names the
+the product's name names the Bastion: the end of every title, which the application's title strategy writes and the server's head
+writes for a crawler alike (`TITLE_SUFFIX` of `core/title-strategy.ts`, a token the Bastion's `app.config.ts` binds, and `TitleSuffix` of
+`internal/bastion/gui/page/texts.go`, so the two stay one title, R-UI-231), the title of the not-ready and the refusal page, and the first
+paint's sentence.
+
+**Which name** (the owner, 2026-11-29: "Das Tool soll nicht 'Quader Bastion' heißen, sondern 'Bastion' mit klein darunter 'by Quader'."
+Shown three lockups on a design canvas, he chose "Variante C" against the development agent's favourite A):
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| A "by Quader" plain beneath "Bastion", 11 px, the bar's muted tone | The quietest form | Reads as a sentence; nothing new to draw | Small lower-case text next to a bold word reads like a caption, not part of the name |
+| B As A with Quader's wall mark before "by Quader" | Names the maker by its mark too | The maker recognisable at a glance | Two marks in one bar beside the tower, which Q-UI-1617 gave the Bastion alone |
+| C "BY QUADER" in spaced capitals beneath "Bastion" (chosen) | 9.5 px Semibold, 0.12 em between letters, the bar's muted tone, left-aligned under the B | A settled lockup with one mark; the capitals hold their own at a small size | Capitals are read letter by letter by a screen reader, unless the markup keeps the words in lower case |
+
+The tool is "Bastion"; "Bastion by Quader" is its full name where it stands alone: the end of every title, the link's accessible name, the
+lockup in the generator's SVGs (`quader-bastion-horizontal.svg`, `quader-bastion-square.svg`), and the first mention in a document. The
+first paint says "Loading Bastion." / "Bastion wird geladen.". The markup writes "by Quader" in lower case and the stylesheet draws the
+capitals, so the link's name reads "Bastion by Quader" as words; both lines are `translate="no"`. The top bar's lockup, its refusal page's
+copy and the generator's SVGs set it alike (design-language.md's Logo). Below 22.5 rem the shell's rule hides the name, as it hides
+Quader's; it stays the link's accessible name. The chart (`quader-bastion`), the role (`bastion`) and every identifier keep their names. A shared view's sentence that names the
 product as the maker of a document ("Generated by Quader from the archive", Q-UI-1451) stays: it names what made the document, the main
 installation, not the page the visitor reads.
 
-**Choice:** (a). **Applied in the spec:** R-UI-227, R-UI-231, [bastion.md](bastion.md) R-BAS-121, R-BAS-123.
+**Choice:** (a), and for the name C. **Applied in the spec:** R-UI-227, R-UI-231, [bastion.md](bastion.md) R-BAS-121, R-BAS-123.
 
 ### Q-UI-1490 · The audit log holds its German actions by the act's word and a shorter word where it reads right
 
@@ -34397,7 +34418,7 @@ the project's CI issuers, the first screen) one; a new one is found only by its 
 
 Stage: [index.html](../../web/src/index.html) (Q-UI-1236). Subject: a third language. The page before the app starts is not translated by
 the build; it holds "Loading Quader." and "Quader wird geladen." (the Bastion's [index.html](../../web/src/bastion/index.html) "Loading
-Quader Bastion." and "Quader Bastion wird geladen.") and the stylesheet shows the one of `<html lang>`. A language added to
+Bastion." and "Bastion wird geladen.") and the stylesheet shows the one of `<html lang>`. A language added to
 `angular.json` shows the English sentence there until a span of its own is added. Dormant: English and German are the two languages.
 
 ### H-2053 · The renders picture the spinner standing still

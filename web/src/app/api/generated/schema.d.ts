@@ -5307,7 +5307,7 @@ export interface paths {
         };
         /**
          * List the Bastion registrations
-         * @description The registrations of Quader Bastions ordered by name, each with its unrevoked tokens (ID, hint, expiry, creation,
+         * @description The registrations of Bastions ordered by name, each with its unrevoked tokens (ID, hint, expiry, creation,
          *     last use) and the last contact of each replica: time, client address, release, interface version and the base URL it
          *     reported (R-BAS-004, R-BAS-010). At most `bastions.max_registrations` exist, so the list is one page.
          */
@@ -15762,6 +15762,11 @@ export interface components {
          *     members and the rules of its place with each rule's effective figures, of one moment, and the installation's display.
          */
         BastionConfiguration: {
+            /**
+             * @description The registration's deployments heard within the last 3 minutes (R-BAS-138, Q-BAS-540): the distinct base URLs of its
+             *     replicas' contacts, counted at the handshake. They divide the registration's anonymous ceiling, slots and throughput.
+             */
+            deployments: number;
             /**
              * @description The registration's disable (R-BAS-133): null while the Bastion works; `soft` admits no new request and lets every request in
              *     flight finish, `hard` also cuts every request in flight.

@@ -24,7 +24,7 @@ func (s *Schema) JSONSchema() ([]byte, error) {
 // BastionJSONSchema is JSONSchema for the tree of the role bastion. Keys the chart renders carry
 // x-quader-chart-managed: true and are refused under `config` by the chart.
 func (s *Schema) BastionJSONSchema() ([]byte, error) {
-	return s.jsonSchema(BastionSchemaID, "Quader Bastion configuration")
+	return s.jsonSchema(BastionSchemaID, "Bastion configuration")
 }
 
 func (s *Schema) jsonSchema(id, title string) ([]byte, error) {

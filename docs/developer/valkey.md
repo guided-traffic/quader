@@ -20,7 +20,7 @@ Nothing outside `internal/cluster` reads or writes a Valkey key (Q-ARCH-16: noth
 | [`valkey_ratelimit.go`](../../internal/cluster/valkey_ratelimit.go), [`limiter.go`](../../internal/cluster/limiter.go) | The rate-limit counters (key family `rl`) and the limiter with its per-replica fallback, see [Rate-limit counters](#rate-limit-counters) |
 | [`valkey_flight.go`](../../internal/cluster/valkey_flight.go) | `FlightKey`, `FlightLock` (`Acquire`, `Wait`), `FlightHold` (extension, `Release`, `Lost`), the shared flight subscriptions, see [FlightLock](#flightlock) |
 | [`valkey_negative.go`](../../internal/cluster/valkey_negative.go) | `NegativeStore` (`Lookup`, `Record`): the entries of the negative cache in Valkey, see [Negative store](#negative-store) |
-| [`valkey_bastion.go`](../../internal/cluster/valkey_bastion.go), [`limiter_estimate.go`](../../internal/cluster/limiter_estimate.go) | The Quader Bastion's state: `BastionStore` (marks, answer records, sweep and catalogue leases), `FlightKeyFromHash`, `Limiter.Estimate`, see [The Bastion's keys](#the-bastions-keys) |
+| [`valkey_bastion.go`](../../internal/cluster/valkey_bastion.go), [`limiter_estimate.go`](../../internal/cluster/limiter_estimate.go) | The Bastion's state: `BastionStore` (marks, answer records, sweep and catalogue leases), `FlightKeyFromHash`, `Limiter.Estimate`, see [The Bastion's keys](#the-bastions-keys) |
 | [`valkey_mark.go`](../../internal/cluster/valkey_mark.go) | The installation mark (R-BAS-136): `WithInstallationMark` (the main installation writes it), `WithMarkRefusal` (a Bastion reads it and refuses), `Refused`, see [The installation mark](#the-installation-mark) |
 | [`valkey_pubsub.go`](../../internal/cluster/valkey_pubsub.go) | `subscribe`, the one Pub/Sub connection and its resubscription |
 | [`valkey_reason.go`](../../internal/cluster/valkey_reason.go) | `ReasonCode`, the fixed vocabulary of `ValkeyStatus.ReasonCode` |
@@ -78,7 +78,7 @@ The client keeps retrying with `reconnect.*` backoff; `StartupError` clears when
 
 ## Key registry
 
-Every key is `<key_prefix><keyspace>:<mechanism>:v<version>[:<part>...]`; channels the same. The keyspace is the first 12 hex digits of `system_state.keyspace_id` (`WithKeyspaceID` or `SetKeyspaceID`, set once). The Quader Bastion has no PostgreSQL and so no keyspace: its client is made with `WithoutKeyspace` and a key is `<key_prefix><mechanism>:v<version>[:<part>...]` with the key prefix `quader-bastion:<valkey.key_prefix>:` (see [The Bastion's keys](#the-bastions-keys)).
+Every key is `<key_prefix><keyspace>:<mechanism>:v<version>[:<part>...]`; channels the same. The keyspace is the first 12 hex digits of `system_state.keyspace_id` (`WithKeyspaceID` or `SetKeyspaceID`, set once). The Bastion has no PostgreSQL and so no keyspace: its client is made with `WithoutKeyspace` and a key is `<key_prefix><mechanism>:v<version>[:<part>...]` with the key prefix `quader-bastion:<valkey.key_prefix>:` (see [The Bastion's keys](#the-bastions-keys)).
 
 - A `Key` can only be created by `v.formKey(family, parts...)` or `v.formKeyTTL(family, ttl, parts...)`. A family exists only with a positive maximum TTL (`registerKeyFamily` panics otherwise), and the key carries its TTL. The write methods take a `Key` and set the expiry themselves, so a write without a TTL cannot be expressed. The zero `Key` and a zero family are rejected. `incr` sets the expiry once (`EXPIRE ... NX` in the same `MULTI`).
 - Parts must match `[A-Za-z0-9_-]{1,128}`: identifiers and hashes, never raw names.
@@ -203,7 +203,7 @@ e, found, err := store.Lookup(ctx, repoID, f)  // found == false: none, or a mal
 
 ## The Bastion's keys
 
-The Quader Bastion (`quader serve --role bastion`, [bastion.md](bastion.md)) has an optional Valkey of its own (R-BAS-034). Its configuration
+The Bastion (`quader serve --role bastion`, [bastion.md](bastion.md)) has an optional Valkey of its own (R-BAS-034). Its configuration
 section `valkey` is the main installation's, and `BastionValkey.Valkey()` turns it into the client's configuration with the key prefix
 `quader-bastion:<valkey.key_prefix>:` (the host of `server.base_url` when empty). Only `internal/bastion/shared` imports `internal/cluster` for
 it, and what it calls are typed methods; nothing outside this package forms a key (Q-ARCH-16).

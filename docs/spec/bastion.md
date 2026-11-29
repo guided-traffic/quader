@@ -1,4 +1,4 @@
-# Quader Bastion
+# Bastion
 
 Status: implemented in beta phase 5b (2026-11-03) for R-BAS-001 to R-BAS-049 — the role as built is described on
 [developer/bastion.md](../developer/bastion.md), the integration suite is `test/integration/bastion` (R-BAS-048) and the end-to-end
@@ -6,7 +6,7 @@ suite `make e2e SET=bastion` and `SET=bastion-long` (R-BAS-049, [developer/e2e.m
 [What this does not cover](#what-this-does-not-cover). The owner's decisions of 2026-10-31 and 2026-11-02 are binding and recorded as
 [Q-BAS-1](#q-bas-1--the-bastion-asks-the-main-installation-and-keeps-no-copy-of-users-tokens-or-policies) to
 [Q-BAS-21](#q-bas-21--internet-exposure-limits-blocking-failed-sign-in-timeouts-and-a-configurable-cache); the record is
-[ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta); the development agent's
+[ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta); the development agent's
 decisions are Q-BAS-22 to Q-BAS-131, for the owner's walkthrough. The owner's decision of 2026-11-22 that a Bastion serves every
 format as the main installation does is specified in [Every format](#every-format) (R-BAS-050 to R-BAS-060, Q-BAS-165 to Q-BAS-190,
 Q-BAS-195 to Q-BAS-207, H-1242 to H-1249, H-1290, H-1295, H-1296) and built: the two contracts and kit check 19 (R-BAS-058 and the wire of
@@ -37,7 +37,7 @@ after a fresh database is specified and built in [A registration the configurati
 specified and built in [The documentation of the Bastion's web interface](#the-documentation-of-the-bastions-web-interface) (R-BAS-124
 to R-BAS-126, Q-BAS-415 to Q-BAS-422, H-2338 and H-2339).
 
-This page specifies the Quader Bastion: a second, smaller deployment of Quader that is exposed to the internet, gives external
+This page specifies the Bastion ("Bastion by Quader"): a second, smaller deployment of Quader that is exposed to the internet, gives external
 parties read access to the content of a main installation with the main installation's own tokens, keeps a cache of what it
 served, and takes as much load as possible off the main installation. It covers:
 
@@ -7334,7 +7334,7 @@ Priority: **P1** · Covers: quader-only
   the committed placeholder of a binary without the web build holds them too. A page's address is answered with the document, its two
   slots filled after the nonce went in, so that nothing a slot carries can take the page's nonce. The application replaces the root's
   content when it starts.
-- **The head.** `<title>` as the application writes it ("<page> – Quader Bastion", R-UI-231's words, [api-and-ui.md](api-and-ui.md)
+- **The head.** `<title>` as the application writes it ("<page> – Bastion by Quader", R-UI-231's words, [api-and-ui.md](api-and-ui.md)
   Q-UI-1617), `<meta name="description">` (the package's
   description, cut to 300 characters), `<link rel="canonical">` and `<link rel="alternate" hreflang>` for `en`, `de` and `x-default` (the
   address without a locale, which redirects by the visitor's language), all on the Bastion's own `server.base_url`; `<meta name="robots"
@@ -7453,7 +7453,7 @@ unavailable` with the same wait.
 - A page's address the guard refuses (the class `gui` or the block list, R-BAS-117) is answered `429` with `Retry-After` and the class's
   RateLimit fields as before, and a page of its own instead of problem details
   ([Q-BAS-413](#q-bas-413--a-refused-pages-address-is-a-page-drawn-by-the-document-alone)): the bar with the Bastion's mark, the tower, and
-  the name "Quader Bastion" ([api-and-ui.md](api-and-ui.md) Q-UI-1617), the heading
+  the name "Bastion" with "by Quader" beneath it ([api-and-ui.md](api-and-ui.md) Q-UI-1617), the heading
   "Too many requests", the sentence of the refusal with the wait ("Too many requests came from your address. Try again in 2 seconds.", or
   the block list's), "The page tries again by itself.", and the footer's legal links. In the address's language; an address without one
   (`/`, `/ui`, an address the handler redirects) in the visitor's (`Accept-Language`), English otherwise.
@@ -7473,7 +7473,7 @@ Acceptance criteria:
   link; `HEAD`; the data, a file of the bundle, `robots.txt` and the sitemap keep the problem; the block list's sentence and the footer).
 - Unit ([page/refusal_test.go](../../internal/bastion/gui/page/refusal_test.go), milliseconds):
   `TestR_BAS_123_TheRefusalPageDrawsTheBastionsMarkAsTheGeneratorWritesIt` (the stones, the coloured merlon and both schemes' colours
-  equal to the Bastion's favicon that `web/scripts/brand-logo.mjs` writes; the name "Quader Bastion" with "Bastion" in Regular).
+  equal to the Bastion's favicon that `web/scripts/brand-logo.mjs` writes; the name "Bastion" with "by Quader" beneath it in spaced capitals, lower case in the markup).
 - Rendered (both schemes, 390 and 1,440 px, English and German) and looked at; the renders are not committed.
 
 ## The documentation of the Bastion's web interface
@@ -8451,13 +8451,13 @@ main installation, exposed to the internet and to denial-of-service attempts.
 keeps the answers for a short, bounded time; it holds no copy of users, tokens or policies." The development agent records no
 revisit condition.
 
-**Applied in the spec:** R-BAS-011, R-BAS-020; [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+**Applied in the spec:** R-BAS-011, R-BAS-020; [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 ### Q-BAS-2 · The Bastion is read-only for package content
 
 Status: **Decided by the owner on 2026-10-31** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8475,7 +8475,7 @@ installation." The development agent records no revisit condition.
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8495,7 +8495,7 @@ agent records no revisit condition.
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8514,7 +8514,7 @@ customer endpoint of the earlier plans." The development agent records no revisi
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8537,7 +8537,7 @@ R-BAS-134)**: "Ein Admin muss also freigeben, welche Projekte ihre Repos über d
 eines öffentlichen Repos über die interne Verteilung hinaus, z.B. über einen Bastion, muss separat vom Project Owner konfiguriert werden."
 The token's right still decides who reads, but only what an administrator allowed and the Owner chose is distributed through a Bastion.
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8556,7 +8556,7 @@ agent records no revisit condition.
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8579,7 +8579,7 @@ while its web interface is on: what an anonymous caller reads anyway, stripped o
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8599,7 +8599,7 @@ seconds; widening a right may take the period." The development agent records no
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8641,7 +8641,7 @@ records no revisit condition.
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8663,7 +8663,7 @@ README.md.
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8683,7 +8683,7 @@ and stricter per-address limits for requests without a credential." The developm
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8703,7 +8703,7 @@ agent records no revisit condition.
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 Context: the earlier plan bullet "same authentication as the main installation … and the same login" is narrowed by this
 decision to tokens.
@@ -8732,7 +8732,7 @@ addresses come from its registration; the chart keeps the rest. Since E8 (2026-1
 since E9a the Bastion applies the registration's configuration and the chart no longer holds the flood figures and the slots. The
 switches `gui` and `docs` of W-35 are members of the same configuration (R-BAS-102).*
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8751,7 +8751,7 @@ revisit condition.
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8772,7 +8772,7 @@ provider's, not the Bastion's." The development agent records no revisit conditi
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8792,7 +8792,7 @@ no format knowledge." The development agent records no revisit condition.
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8816,7 +8816,7 @@ revisit condition.
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8836,7 +8836,7 @@ days). The Bastion holds no right to write Secrets or to issue tokens." The deve
 
 Status: **Decided by the owner on 2026-11-02** — option (a).
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8882,7 +8882,7 @@ limits, blocks and timeout are the configuration's since E9a, the egress address
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
 
-Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-quader-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
+Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|

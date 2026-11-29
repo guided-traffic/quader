@@ -179,7 +179,7 @@ tags:
   # >>> M13 bastion
   - name: bastions
     description: |
-      Registrations of Quader Bastions on the main installation and their tokens (R-BAS-004): the principal of the kind
+      Registrations of Bastions on the main installation and their tokens (R-BAS-004): the principal of the kind
       `bastion`, its `bst` tokens and the last contact of each replica.
   - name: bastion
     description: |
@@ -14430,7 +14430,7 @@ paths:
       tags: [bastions]
       summary: List the Bastion registrations
       description: |
-        The registrations of Quader Bastions ordered by name, each with its unrevoked tokens (ID, hint, expiry, creation,
+        The registrations of Bastions ordered by name, each with its unrevoked tokens (ID, hint, expiry, creation,
         last use) and the last contact of each replica: time, client address, release, interface version and the base URL it
         reported (R-BAS-004, R-BAS-010). At most `bastions.max_registrations` exist, so the list is one page.
       x-quader-permission:

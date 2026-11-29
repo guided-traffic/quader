@@ -1,6 +1,6 @@
 // Generates Quader's brand files (run: node scripts/brand-logo.mjs in web/):
 //   public/brand/quader-{mark,horizontal,square}.svg          Quader, the product
-//   public/brand/quader-bastion-{mark,horizontal,square}.svg  Quader Bastion, the internet-facing cache
+//   public/brand/quader-bastion-{mark,horizontal,square}.svg  Bastion by Quader, the internet-facing cache
 //   public/favicon.svg, public/favicon.ico                     the wall for the main installation's browser tab
 //   src/bastion/public/favicon.svg, src/bastion/public/favicon.ico
 //                                                              the tower for the Bastion's browser tab (its build alone)
@@ -11,12 +11,13 @@
 // by 1.5. At 16 px a stone is 4 px and a joint 1 px, so at every multiple of 16 px each edge falls on a whole pixel. The
 // coordinates are the owner's (2026-11-17) and are not tuned here.
 //   Quader: a wall of three courses, the right stone of the middle course coloured.
-//   Quader Bastion: a tower of three courses, the battlements with the middle merlon coloured, the overhanging crown and
+//   Bastion: a tower of three courses, the battlements with the middle merlon coloured, the overhanging crown and
 //   the shaft.
 //
-// The wordmark is outlined paths of Inter (no <text>, so it looks the same on every platform): "Quader" in Bold, and in
-// the Bastion's lockup "Bastion" after it in Regular. The favicon's ICO frames are rasterised by this script itself, so
-// no image tool is needed and the bytes are deterministic.
+// The wordmark is outlined paths of Inter (no <text>, so it looks the same on every platform): "Quader" in Bold; the
+// Bastion's lockup is its top bar's (Q-UI-1617, the owner's lockup C): "Bastion" in Bold and beneath it "BY QUADER" small,
+// spaced and in Semibold. The favicon's ICO frames are rasterised by this script itself, so no image tool is needed and the
+// bytes are deterministic.
 import { Buffer } from 'node:buffer';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -45,6 +46,7 @@ const RADIUS = 1.5;
 const MARKS = {
   quader: {
     name: 'Quader',
+    word: 'Quader',
     stones: [
       [4, 4, 36, 16],
       [44, 4, 16, 16],
@@ -55,7 +57,9 @@ const MARKS = {
     coloured: [24, 24, 36, 16],
   },
   bastion: {
-    name: 'Quader Bastion',
+    name: 'Bastion by Quader',
+    word: 'Bastion',
+    maker: 'by Quader',
     stones: [
       [4, 4, 12, 16],
       [48, 4, 12, 16],
@@ -110,14 +114,14 @@ function loadInter(weight) {
   return opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
 }
 const bold = loadInter(700);
-const regular = loadInter(400);
+const semibold = loadInter(600);
 
 /**
  * The text as path data, its pen starting at x on the baseline y, set at fontSize with the font's pair kerning (which is 0
- * for every pair of these words in the static files). Returns the path data, the left and right edge of the ink and the
- * pen's end.
+ * for every pair of these words in the static files) and `tracking` em after every glyph (CSS letter-spacing). Returns the
+ * path data, the left and right edge of the ink and the pen's end.
  */
-function textPath(font, text, x, y, fontSize) {
+function textPath(font, text, x, y, fontSize, tracking = 0) {
   const glyphs = [...text].map((c) => font.charToGlyph(c));
   const scale = fontSize / font.unitsPerEm;
   let pen = x;
@@ -132,30 +136,37 @@ function textPath(font, text, x, y, fontSize) {
       right = Math.max(right, pen + box.x2 * scale);
     }
     const kern = i + 1 < glyphs.length ? font.getKerningValue(g, glyphs[i + 1]) : 0;
-    pen += (g.advanceWidth + kern) * scale;
+    pen += (g.advanceWidth + kern) * scale + tracking * fontSize;
   });
   return { d, left, right, end: pen };
 }
 
-/**
- * The words of a lockup as one path, the ink starting at x: "Quader" in Bold, then the further words (Bastion) after a
- * space in Regular. Returns the path data and the right edge of the ink.
- */
-function wordmark(words, x, baseline, fontSize) {
-  // Where the pen has to start so the ink of the Q begins at x.
-  const shift = x - textPath(bold, words[0], 0, baseline, fontSize).left;
-  const first = textPath(bold, words[0], shift, baseline, fontSize);
-  let d = first.d;
-  let right = first.right;
-  let pen = first.end;
-  for (const word of words.slice(1)) {
-    pen += (regular.charToGlyph(' ').advanceWidth * fontSize) / regular.unitsPerEm;
-    const next = textPath(regular, word, pen, baseline, fontSize);
-    d += next.d;
-    right = next.right;
-    pen = next.end;
-  }
-  return { d, right };
+/** The word of a lockup in Bold as one path, its ink starting at x. Returns the path data and the right edge of the ink. */
+function wordmark(word, x, baseline, fontSize) {
+  // Where the pen has to start so the ink of the first letter begins at x.
+  const shift = x - textPath(bold, word, 0, baseline, fontSize).left;
+  return textPath(bold, word, shift, baseline, fontSize);
+}
+
+// The maker's line of the Bastion's lockup as its top bar sets it (web/src/bastion/app.ts): the word 18 px on a line of 20,
+// "by Quader" 9.5 px in capitals with 0.12 em between letters on a line of 13 beneath it, the two lines' boxes left-aligned
+// and 10 px after the 32 px mark. In units of the word's size: the maker's size, its tracking, and the distance from the
+// word's baseline to the maker's baseline, from Inter's line metrics (the browser centres the font's ascent and descent
+// in each line).
+const MAKER_SIZE = 9.5 / 18;
+const MAKER_TRACKING = 0.12;
+const inLine = (size, line) =>
+  (line - ((bold.ascender - bold.descender) / bold.unitsPerEm) * size) / 2 +
+  (bold.ascender / bold.unitsPerEm) * size;
+/** The first baseline in its line box, and the second's below it, both per the word's size. */
+const WORD_IN_LINE = inLine(18, 20) / 18;
+const MAKER_BELOW = (20 - inLine(18, 20) + inLine(9.5, 13)) / 18;
+/** The two lines' boxes high, per the word's size. */
+const TWO_LINES = (20 + 13) / 18;
+
+/** The maker's line in Semibold capitals as one path, its pen starting at x. */
+function makerLine(maker, x, baseline, fontSize) {
+  return textPath(semibold, maker.toUpperCase(), x, baseline, fontSize, MAKER_TRACKING);
 }
 
 // The lockup's word has a cap height of 40 (Inter's cap height is 1490 of 2048 units), centred on the mark's box: its caps
@@ -169,9 +180,28 @@ const WORD_BASELINE = GRID / 2 + CAP_HEIGHT / 2;
 const WORD_GAP = 16;
 const MARGIN = 4;
 
+// The Bastion's lockup is the top bar's at twice its size: the mark's box of 64 is the bar's 32.
+const BAR_SCALE = GRID / 32;
+
 function lockup(mark) {
-  const word = wordmark(mark.name.split(' '), GRID - MARGIN + WORD_GAP, WORD_BASELINE, WORD_SIZE);
-  return { word: word.d, width: Math.ceil((word.right + MARGIN) / 8) * 8 };
+  if (!mark.maker) {
+    const word = wordmark(mark.word, GRID - MARGIN + WORD_GAP, WORD_BASELINE, WORD_SIZE);
+    return { word: word.d, width: Math.ceil((word.right + MARGIN) / 8) * 8 };
+  }
+  const size = 18 * BAR_SCALE;
+  const x = GRID + 10 * BAR_SCALE;
+  const top = (GRID - TWO_LINES * size) / 2;
+  const word = textPath(bold, mark.word, x, top + WORD_IN_LINE * size, size);
+  const maker = makerLine(
+    mark.maker,
+    x,
+    top + (WORD_IN_LINE + MAKER_BELOW) * size,
+    MAKER_SIZE * size,
+  );
+  return {
+    word: word.d + maker.d,
+    width: Math.ceil((Math.max(word.right, maker.right) + MARGIN) / 8) * 8,
+  };
 }
 
 // ---- The three forms ---------------------------------------------------------------------------
@@ -197,34 +227,34 @@ function horizontalSvg(mark) {
   );
 }
 
-// The square app icon: the mark above its words on the dark tile, the same in both schemes. The mark is drawn at 3 times
-// its size (each edge still on a whole unit), the words one per line, each line centred.
+// The square app icon: the mark above its word on the dark tile, the same in both schemes. The mark is drawn at 3 times
+// its size (each edge still on a whole unit); the word and, for the Bastion, the maker's line beneath it are centred.
 const SQUARE = 512;
 const SQUARE_RADIUS = 96;
 const SQUARE_MARK_SCALE = 3;
 const SQUARE_WORD_SIZE = 88;
-/** Between the mark's last course and the first line's caps, and between two lines' baselines. */
+/** Between the mark's last course and the word's caps. */
 const SQUARE_GAP = 48;
-const SQUARE_LEADING = 1.25;
 
 function squareSvg(mark) {
-  const words = mark.name.split(' ');
   const cap = (SQUARE_WORD_SIZE * bold.tables.os2.sCapHeight) / bold.unitsPerEm;
   const markInk = (GRID - 2 * MARGIN) * SQUARE_MARK_SCALE;
-  const lines = words.length;
-  const height = markInk + SQUARE_GAP + cap + (lines - 1) * SQUARE_WORD_SIZE * SQUARE_LEADING;
+  const makerSize = MAKER_SIZE * SQUARE_WORD_SIZE;
+  const makerDrop = mark.maker ? MAKER_BELOW * SQUARE_WORD_SIZE : 0;
+  const height = markInk + SQUARE_GAP + cap + makerDrop;
   // On a whole unit, so the mark's edges stay on the grid.
   const top = Math.round((SQUARE - height) / 2);
   const markX = SQUARE / 2 - (GRID / 2) * SQUARE_MARK_SCALE;
   const markY = top - MARGIN * SQUARE_MARK_SCALE;
-  let paths = '';
-  words.forEach((word, i) => {
-    const font = i === 0 ? bold : regular;
-    const baseline = top + markInk + SQUARE_GAP + cap + i * SQUARE_WORD_SIZE * SQUARE_LEADING;
-    const probe = textPath(font, word, 0, baseline, SQUARE_WORD_SIZE);
-    const x = SQUARE / 2 - (probe.left + probe.right) / 2;
-    paths += `<path class="s" d="${textPath(font, word, x, baseline, SQUARE_WORD_SIZE).d}"/>`;
-  });
+  const baseline = top + markInk + SQUARE_GAP + cap;
+  const centred = (draw, y) => {
+    const probe = draw(0, y);
+    return draw(SQUARE / 2 - (probe.left + probe.right) / 2, y).d;
+  };
+  let paths = `<path class="s" d="${centred((x, y) => textPath(bold, mark.word, x, y, SQUARE_WORD_SIZE), baseline)}"/>`;
+  if (mark.maker) {
+    paths += `<path class="s" d="${centred((x, y) => makerLine(mark.maker, x, y, makerSize), baseline + makerDrop)}"/>`;
+  }
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SQUARE} ${SQUARE}" role="img" aria-label="${mark.name}">` +
     style('dark') +
@@ -361,7 +391,7 @@ async function geometrySource(quader, bastion) {
     `export const MARK = ${geometry(quader)} as const;\n\n` +
     `/** The horizontal lockup: the mark at the left of a box of the same height, then the wordmark as one path. */\n` +
     `export const LOCKUP = ${JSON.stringify({ viewBox: `0 0 ${l.width} ${GRID}`, word: l.word })} as const;\n\n` +
-    `/** The Quader Bastion's mark, the tower, on the same grid: the Bastion's application shows it (Q-UI-1617). */\n` +
+    `/** The Bastion's mark, the tower, on the same grid: the Bastion's application shows it (Q-UI-1617). */\n` +
     `export const BASTION_MARK = ${geometry(bastion)} as const;\n`;
   return prettier.format(source, {
     ...(await prettier.resolveConfig(geometryFile)),

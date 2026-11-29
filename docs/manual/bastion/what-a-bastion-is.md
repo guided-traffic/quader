@@ -1,6 +1,6 @@
 # What a Bastion is
 
-A Bastion is a read-only, internet-facing cache of your installation that serves packages to clients outside your network.
+A Bastion (in full: Bastion by Quader) is a read-only, internet-facing cache of your installation that serves packages to clients outside your network.
 
 ```mermaid
 flowchart LR

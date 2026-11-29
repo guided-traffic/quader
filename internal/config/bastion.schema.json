@@ -1230,6 +1230,6 @@
       "type": "object"
     }
   },
-  "title": "Quader Bastion configuration",
+  "title": "Bastion configuration",
   "type": "object"
 }

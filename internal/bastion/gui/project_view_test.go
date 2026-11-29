@@ -41,20 +41,20 @@ func TestR_BAS_132_ACrawlerReadsTheProjectView(t *testing.T) {
 		wants  []string
 	}{
 		{"/ui/en/projects/acme/repositories", []string{
-			`<title>Repositories in Acme platform – Quader Bastion</title>`, `<link rel="canonical" href="` + base + `/ui/en/projects/acme/repositories">`,
+			`<title>Repositories in Acme platform – Bastion by Quader</title>`, `<link rel="canonical" href="` + base + `/ui/en/projects/acme/repositories">`,
 			`<h1>Acme platform</h1>`, `<p>The packages Acme publishes.</p>`, `<h2>Repositories</h2>`,
 			`<a href="/ui/en/projects/acme/repositories/images">images</a> – Base images`,
 			`<a href="/ui/en/projects/acme/repositories/npm">npm</a> – Our npm packages`, trail,
 		}},
-		{"/ui/de/projects/acme/repositories", []string{`<title>Repositories in Acme platform – Quader Bastion</title>`, `<h2>Repositories</h2>`}},
+		{"/ui/de/projects/acme/repositories", []string{`<title>Repositories in Acme platform – Bastion by Quader</title>`, `<h2>Repositories</h2>`}},
 		{"/ui/en/projects/acme/repositories/images", []string{
-			`<title>images – Quader Bastion</title>`, `<link rel="canonical" href="` + base + `/ui/en/projects/acme/repositories/images">`,
+			`<title>images – Bastion by Quader</title>`, `<link rel="canonical" href="` + base + `/ui/en/projects/acme/repositories/images">`,
 			`<h1>images</h1>`, `<p>Base images</p>`, `<h2>Images</h2>`,
 			`<a href="/ui/en/projects/acme/packages/oci/tools/agent">tools/agent</a> – The agent`,
 			trail + `</li><li><a href="/ui/en/projects/acme/repositories">Repositories</a>`,
 		}},
 		{"/ui/de/projects/acme/repositories/npm", []string{
-			`<title>npm – Quader Bastion</title>`, `<h2>Pakete</h2>`, `<a href="/ui/de/projects/acme/packages/npm/@acme/ui">@acme/ui</a>`,
+			`<title>npm – Bastion by Quader</title>`, `<h2>Pakete</h2>`, `<a href="/ui/de/projects/acme/packages/npm/@acme/ui">@acme/ui</a>`,
 			`<a href="/ui/de/projects/acme/repositories">Repositories</a>`,
 		}},
 		{"/ui/en/projects/acme/packages/npm/@acme/ui", []string{trail + `</li><li><a href="/ui/en/projects/acme/packages">Packages</a>`}},
@@ -101,7 +101,7 @@ func TestR_BAS_132_HiddenRepositoriesHaveNoPage(t *testing.T) {
 		wants  []string
 	}{
 		{"/ui/en/projects/acme", []string{
-			`<title>Packages in Acme platform – Quader Bastion</title>`, `<link rel="canonical" href="` + base + `/ui/en/projects/acme/packages">`,
+			`<title>Packages in Acme platform – Bastion by Quader</title>`, `<link rel="canonical" href="` + base + `/ui/en/projects/acme/packages">`,
 		}},
 		{"/ui/en/projects/acme/packages/npm/@acme/ui", []string{trail + `</li><li><a href="/ui/en/projects/acme/packages">Packages</a>`}},
 		{"/ui/en/projects/acme/repositories/npm/setup", []string{trail + `</li></ol>`, "<h1>Set up client</h1></main>"}},

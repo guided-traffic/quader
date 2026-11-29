@@ -1,7 +1,7 @@
 # Developer documentation
 
 Status: phases 1 to 6 are built: the foundation (M0), the access core (M1), the npm registry (M2), the NuGet registry (M3), projects, the GitLab CI OIDC federation,
-the Quader Bastion and the vulnerability scanning (M4b). The repository holds the Go binary,
+the Bastion by Quader and the vulnerability scanning (M4b). The repository holds the Go binary,
 its configuration, the database and cache layers, the S3 blob layer on one to eight object-store connections with their encryption
 ([blob-store.md](blob-store.md), [stored-content-encryption.md](stored-content-encryption.md)) and the delivery by signed links
 ([download-links.md](download-links.md)), the system and management APIs, the ops
@@ -95,7 +95,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [identity.md](identity.md) | Principals, groups, service accounts, tokens, the authentication stage, caches and revocation propagation, the failed-credential throttle |
 | [authorization.md](authorization.md) | Permission policies, roles, the evaluation, the compiled grant index and its invalidation, epochs and `Quader-Authz-Min-Epoch`, how an operation declares its permission, the populate check and `MemberUsable`, package ownership |
 | [projects.md](projects.md) | Projects, members and roles: the role in the decision path, the two selector contexts, the stored names of a project's policies, the project service (members, the last Owner, the move of a repository), error codes, audit events, the schema and the tests |
-| [bastion.md](bastion.md) | The Quader Bastion (phase 5b): the contracts of the eight work packages: package tree, the seams and who implements each, the interface guard, the request flows (hit, check, miss, write probe), the schema and configuration it added, how to run the role locally; status: contracts laid, work packages pending |
+| [bastion.md](bastion.md) | The Bastion (phase 5b): the contracts of the eight work packages: package tree, the seams and who implements each, the interface guard, the request flows (hit, check, miss, write probe), the schema and configuration it added, how to run the role locally; status: contracts laid, work packages pending |
 | [ci-oidc.md](ci-oidc.md) | GitLab CI OIDC federation: the contracts laid for beta phase 5 (schema, the `internal/ci` packages and interfaces, the token and evaluation seam, the gate, API, configuration, events, tasks), the project tier, the work packages W1 to W7 and their files; status: contracts laid, work packages pending |
 | [usage-and-limits.md](usage-and-limits.md) | Download limits and usage (W-26, built): what runs where, the request path with its hook points, the package layout, and the three work packages (technical tokens, accounting and enforcement, the screens) with the files, migrations and identifiers each owns |
 | [download-statements.md](download-statements.md) | The statements of a download: the budget of R-ARCH-027 per route, measured; `GetLiveItem` reading the rows of the serve check and the cache entry; how a format adds its rows |
@@ -194,7 +194,7 @@ quader/
 │   │                         # session/ (UI sessions, CSRF, the session cache), oidc/ (providers, login flow, callback, break-glass),
 │   │                         # jws/ (compact JWS and JWK sets, a leaf the login and the CI validation share)
 │   ├── authz/                # decision point: engine, compiled grant index, epochs, policy and role service, decision audit
-│   ├── bastion/              # the Quader Bastion's own code (R-BAS-001, bastion.md): iface (the wire contract), cataloguebounds (the catalogue's figures), answers, metrics, mainclient, cache, shared, guard, downloads, engine, server; its own packages import no subsystem of the main installation and the role enables none (archtest, transitive, with the listed exceptions of its dependency closure)
+│   ├── bastion/              # the Bastion's own code (R-BAS-001, bastion.md): iface (the wire contract), cataloguebounds (the catalogue's figures), answers, metrics, mainclient, cache, shared, guard, downloads, engine, server; its own packages import no subsystem of the main installation and the role enables none (archtest, transitive, with the listed exceptions of its dependency closure)
 │   ├── bastionmain/          # the main installation's side of the Bastion: the seams of the work packages (recognition, token authenticator, read-shape resolver, route observer, chain stages)
 │   ├── backup/               # quader backup: contracts, run record, lease; format/ target/ fixup/ tables/ (backup.md)
 │   ├── journal/              # the revocation journal: object, ports, replay handlers (backup.md)

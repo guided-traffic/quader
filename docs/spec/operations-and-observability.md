@@ -981,7 +981,7 @@ Priority: **P1** · Covers: quader-only
   - the upstream catalogue's calls (R-CUR-008: they store nothing), a shadowing probe (R-REPO-048);
   - an artifact answered from the cache;
   - a request that waited for another request's fetch (R-REPO-026: the fetch is one file whoever waits for it);
-  - the fetches of a Quader Bastion from this installation ([bastion.md](bastion.md): no remote repository of this installation; a
+  - the fetches of a Bastion from this installation ([bastion.md](bastion.md): no remote repository of this installation; a
     Bastion's request that makes this installation fill a remote counts here as a client's miss);
   - the ClamAV updater's fetches ([malware-scanning.md](malware-scanning.md) R-MAL-032: its pod fetches by itself, Quader stores the set
     it hands over);

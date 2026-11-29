@@ -281,7 +281,7 @@ describe('The Bastion shell (R-UI-227)', () => {
     backend?.expectNone('/ui/data/v1/state');
   });
 
-  it("R-UI-227 the top bar shows the Bastion's tower and the name Quader Bastion, not Quader's wall", async () => {
+  it("R-UI-227 the top bar shows the Bastion's tower and the name Bastion by Quader, not Quader's wall", async () => {
     const root = await shell((req) =>
       req.flush({ confirmedAt: new Date().toISOString(), staleAfterSeconds: 3600, stale: false, docs: false }),
     );
@@ -292,11 +292,16 @@ describe('The Bastion shell (R-UI-227)', () => {
     const tower = (s: { x: number; y: number; width: number; height: number }) => [s.x, s.y, s.width, s.height];
     expect(stones).toEqual(BASTION_MARK.stones.map(tower));
     expect(accent).toEqual([tower(BASTION_MARK.coloured)]);
-    expect(product?.querySelector('.product-name')?.textContent?.trim()).toBe('Quader Bastion');
-    expect(product?.querySelector('.product-qualifier')?.textContent).toBe('Bastion');
+    // Two lines, each untranslated; "by Quader" in lower case, the capitals only drawn, so the link's name reads as words.
+    expect(product?.querySelector('.product-name')?.textContent?.trim()).toBe('Bastion by Quader');
+    const lines = [...(product?.querySelectorAll('.product-name > span') ?? [])];
+    expect(lines.map((l) => [l.className, l.textContent, l.getAttribute('translate')])).toEqual([
+      ['product-word', 'Bastion', 'no'],
+      ['product-maker', 'by Quader', 'no'],
+    ]);
   });
 
-  it('R-UI-227 every title ends in Quader Bastion, and the first paint says Loading Quader Bastion in both languages', async () => {
+  it('R-UI-227 every title ends in Bastion by Quader, and the first paint says Loading Bastion in both languages', async () => {
     // The application's own binding of the suffix, as app.config.ts provides it.
     const suffix = bastionConfig.providers.filter((p) => typeof p === 'object' && p !== null && 'provide' in p && p.provide === TITLE_SUFFIX);
     expect(suffix.length).toBe(1);
@@ -308,11 +313,11 @@ describe('The Bastion shell (R-UI-227)', () => {
       ],
     });
     await TestBed.inject(Router).navigateByUrl('/x');
-    expect(TestBed.inject(Title).getTitle()).toBe('Projects – Quader Bastion');
+    expect(TestBed.inject(Title).getTitle()).toBe('Projects – Bastion by Quader');
     const boot = new DOMParser().parseFromString(indexHtml, 'text/html').querySelectorAll('quader-root .quader-loading-text [lang]');
     expect([...boot].map((s) => `${s.getAttribute('lang')}: ${s.textContent}`)).toEqual([
-      'en: Loading Quader Bastion.',
-      'de: Quader Bastion wird geladen.',
+      'en: Loading Bastion.',
+      'de: Bastion wird geladen.',
     ]);
   });
 

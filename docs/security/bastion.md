@@ -1,4 +1,4 @@
-# Quader Bastion
+# Bastion
 
 Status: specified for phase 5b of the [project plan](../projektplan/BETA.md#phase-5b--quader-bastion-m13) and built. The Bastion's own side is
 wired into one role ([developer page](../developer/bastion.md#how-the-role-is-wired-package-4c)): the request flow

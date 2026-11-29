@@ -1,7 +1,7 @@
 {{/* The text of NOTES.txt, a template of its own so that a test can render it. Argument: the root context. */}}
 {{- define "quader-bastion.notes" -}}
 {{- $fullname := include "quader-bastion.fullname" . -}}
-Quader Bastion {{ $fullname }} is installed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+Bastion {{ $fullname }} is installed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
 
   public URL      {{ dig "server" "base_url" "" .Values.config }}
   main endpoint   {{ dig "bastion" "main" "url" "" .Values.config }}

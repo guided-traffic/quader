@@ -148,9 +148,9 @@ func seconds(n int64, one, many string) string {
 
 // TitleSuffix ends every title with the Bastion's name (Q-UI-1617), as the application's title strategy writes it
 // (web/src/app/core/title-strategy.ts with the Bastion's TITLE_SUFFIX of web/src/bastion/app.config.ts).
-const TitleSuffix = "Quader Bastion"
+const TitleSuffix = "Bastion by Quader"
 
-// FullTitle is a page's title as the application writes it: "<own> – Quader Bastion", or "Quader Bastion" alone.
+// FullTitle is a page's title as the application writes it: "<own> – Bastion by Quader", or "Bastion by Quader" alone.
 func FullTitle(own string) string {
 	if own == "" {
 		return TitleSuffix

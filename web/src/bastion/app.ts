@@ -51,7 +51,11 @@ const THEME_KEY = 'quader.theme';
       <div class="topbar-start">
         <a class="product" routerLink="/">
           <quader-mark class="product-mark" [mark]="bastionMark" />
-          <span class="product-name" translate="no">Quader <span class="product-qualifier">Bastion</span></span>
+          <!-- The lockup the owner chose (Q-UI-1617's name): "Bastion", and "by Quader" beneath it in spaced capitals; the words stay lower
+               case in the markup, so a screen reader says words, not letters. -->
+          <span class="product-name">
+            <span class="product-word" translate="no">Bastion</span>&ngsp;<span class="product-maker" translate="no">by Quader</span>
+          </span>
         </a>
       </div>
       <span></span>
@@ -166,9 +170,29 @@ const THEME_KEY = 'quader.theme';
       block-size: 100dvh;
     }
 
-    /* The lockup's words: "Quader" in the bar's Bold, "Bastion" after it in Regular (Q-UI-1617). */
-    .product-qualifier {
-      font-weight: 400;
+    /* The lockup (Q-UI-1617): the tower, 10 px, then two lines left-aligned: "Bastion" in the bar's Bold, "by Quader" beneath it small,
+       spaced and in the frame's muted tone (4.5:1 on the bar in both schemes, palette.spec.ts). Below 22.5 rem the shell hides the name. */
+    .product {
+      gap: 0.625rem;
+    }
+
+    .product-name {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .product-word {
+      line-height: 1.25rem;
+    }
+
+    .product-maker {
+      color: var(--quader-nav-fg-muted);
+      font-size: 0.59375rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      line-height: 0.8125rem;
+      text-transform: uppercase;
     }
 
     /* The banner's form and colours of a warning (shared/banner.ts): the icon a line high on the first line of a text that wraps. */

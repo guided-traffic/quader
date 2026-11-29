@@ -298,7 +298,7 @@ error's headers alike (`trackWriter.scrub`, Q-EP-60; `TestR_EP_018_NoCacheStatus
 
 ## What a Bastion needs of a format
 
-A Quader Bastion ([bastion.md](bastion.md)) is a read-only cache in front of a main installation. The main installation marks the
+A Bastion ([bastion.md](bastion.md)) is a read-only cache in front of a main installation. The main installation marks the
 response of a forwarded request without asking the format (R-BAS-013): the dispatcher tells the marking stage the route's kind and
 coarse action, the stage derives the class from the kind, the status and the caller's read shape. A format author owes four things
 and writes no marking code:

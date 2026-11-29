@@ -1,4 +1,4 @@
-# The Quader Bastion: contracts
+# The Bastion: contracts
 
 Status: the contracts of phase 5b are laid (the shared types, interfaces, schema, routes, configuration and the skeleton of the
 role) and the role is built: package 1 (registrations and the `bst` token), package 2 ([the main installation's

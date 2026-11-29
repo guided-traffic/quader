@@ -64152,7 +64152,7 @@
     </unit>
     <unit id="bastion.stale">
       <notes>
-        <note category="location">src/bastion/app.ts:101,102</note>
+        <note category="location">src/bastion/app.ts:105,106</note>
       </notes>
       <segment>
         <source>This information is from <ph id="0" equiv="INTERPOLATION" disp="{{ confirmedAt() | time }}"/>. Newer information is not available right now.</source>
@@ -64160,7 +64160,7 @@
     </unit>
     <unit id="bastion.not-ready.heading">
       <notes>
-        <note category="location">src/bastion/app.ts:124,125</note>
+        <note category="location">src/bastion/app.ts:128,129</note>
       </notes>
       <segment>
         <source>Not available right now</source>
@@ -64168,7 +64168,7 @@
     </unit>
     <unit id="bastion.not-ready.text">
       <notes>
-        <note category="location">src/bastion/app.ts:125,126</note>
+        <note category="location">src/bastion/app.ts:129,130</note>
       </notes>
       <segment>
         <source>This page is not available right now. Try again in a few minutes.</source>
@@ -64176,7 +64176,7 @@
     </unit>
     <unit id="bastion.not-ready.again">
       <notes>
-        <note category="location">src/bastion/app.ts:126,128</note>
+        <note category="location">src/bastion/app.ts:130,132</note>
       </notes>
       <segment>
         <source>The page tries again by itself.</source>
@@ -64184,7 +64184,7 @@
     </unit>
     <unit id="bastion.loading">
       <notes>
-        <note category="location">src/bastion/app.ts:131,132</note>
+        <note category="location">src/bastion/app.ts:135,136</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -64192,7 +64192,7 @@
     </unit>
     <unit id="bastion.as-of">
       <notes>
-        <note category="location">src/bastion/app.ts:151</note>
+        <note category="location">src/bastion/app.ts:155</note>
       </notes>
       <segment>
         <source>As of</source>

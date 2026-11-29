@@ -173,7 +173,7 @@ type Facts struct {
 	// x-quader-classes. [Entry.ValidateSettings] checks a document against it, and
 	// GET /api/v1/formats serves it to the create form.
 	SettingsSchema []byte
-	// Bastion are the facts a Quader Bastion reads of the format in the handshake's format table (bastion.md R-BAS-057,
+	// Bastion are the facts a Bastion reads of the format in the handshake's format table (bastion.md R-BAS-057,
 	// R-BAS-058, ADR-238): the headers a cached answer replays besides the core's, and the status of a rate limit. The zero
 	// value replays no header of the format's own and answers a rate limit 429. Register refuses facts that break the rules
 	// of [BastionFacts].

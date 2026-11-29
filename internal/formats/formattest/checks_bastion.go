@@ -19,7 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
-// CheckBastion is check 19 (bastion.md R-BAS-058, Q-BAS-179): a format keeps what a Quader Bastion needs of it, so that every
+// CheckBastion is check 19 (bastion.md R-BAS-058, Q-BAS-179): a format keeps what a Bastion needs of it, so that every
 // Bastion serves it through its route kinds and its declared facts (catalog.Facts.Bastion) without a decision of its own.
 const CheckBastion Check = 19
 

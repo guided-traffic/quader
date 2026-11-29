@@ -4,7 +4,7 @@ import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
 
 /**
  * Suffix of every page title (R-UI-003, WCAG 2.4.2): the product's name, not translated. "Quader" unless an application of its own
- * binds its name: the Bastion's application binds "Quader Bastion" (Q-UI-1617), as its server's head writes it
+ * binds its name: the Bastion's application binds "Bastion by Quader" (Q-UI-1617), as its server's head writes it
  * (internal/bastion/gui/page/texts.go `TitleSuffix`).
  */
 export const TITLE_SUFFIX = new InjectionToken<string>('TITLE_SUFFIX', { providedIn: 'root', factory: () => 'Quader' });

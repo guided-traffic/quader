@@ -365,7 +365,7 @@ without an endpoint (a job, a command) has no cache-fill ceiling. A policy that 
 
 ## Read shapes
 
-`Engine.ReachOn(ctx, idx, sub, keys)` ([reach.go](../../internal/authz/reach.go)) answers R-BAS-012 for the Quader Bastion: whether the
+`Engine.ReachOn(ctx, idx, sub, keys)` ([reach.go](../../internal/authz/reach.go)) answers R-BAS-012 for the Bastion: whether the
 subject may read the whole of a repository (`ReachFull`), something of it (`ReachPartial`) or nothing (`ReachNone`, with the outcome a
 read of the repository is refused with). `bastionmain.NewShapeResolver` maps it to the wire; the Mark stage asks it once per forwarded
 request on the index the decision used, and the check operation of the Bastion interface asks it for a validated credential.

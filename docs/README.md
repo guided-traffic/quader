@@ -1,7 +1,7 @@
 # Quader documentation
 
 Status: pre-alpha. Built: the platform, the access core, the formats npm, NuGet, OCI, Debian, Ansible Galaxy and generic files with
-their local, remote and virtual repositories, GitLab CI federation, the Quader Bastion, vulnerability and malware scanning, signatures,
+their local, remote and virtual repositories, GitLab CI federation, the Bastion by Quader, vulnerability and malware scanning, signatures,
 backup and restore, and the documentation site under `/docs/`. What a page specifies and is not built says so where it stands.
 
 This page maps the documentation. The project is a Go binary with an embedded Angular UI; these documents describe it and

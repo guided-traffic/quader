@@ -24,7 +24,7 @@ function fastState(b: Bastion): boolean {
 }
 
 /**
- * Administration → Bastions (R-BAS-007): the registrations of the Quader Bastions in front of this
+ * Administration → Bastions (R-BAS-007): the registrations of the Bastions in front of this
  * installation, under the header's one sentence (Q-UI-1627), each as a card with its settings, its replicas, its tokens and the actions
  * (R-BAS-004), which folds to its head (Q-UI-1640) and starts folded, its head naming any warning inside (Q-UI-1665). There are at most `bastions.max_registrations` registrations, so the list is one page and the screen holds all of them. A
  * registration the caller may not change shows no action; the API decides in any case (R-UI-005). While a registration's direct reads

@@ -712,7 +712,7 @@ Package ownership: who may change a package name in a local repository whose `pa
 
 ## `bastions`
 
-Registrations of Quader Bastions on the main installation and their tokens: the principal of the kind `bastion`, its `bst` tokens and the last contact of each replica.
+Registrations of Bastions on the main installation and their tokens: the principal of the kind `bastion`, its `bst` tokens and the last contact of each replica.
 
 <details>
 <summary>11 operations</summary>

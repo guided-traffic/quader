@@ -106,7 +106,7 @@ Deployment per role (WP6a.3). What is left of phase 6a is its tests and the dev 
 | Invocation | Purpose |
 |---|---|
 | `quader serve --role api\|packages\|worker\|scanner\|web\|all` | Runs one replica of a role. The flag overrides `process.role`. |
-| `quader serve --role bastion` | Runs one replica of the Quader Bastion, deployed only by the chart `quader-bastion` ([bastion.md](bastion.md) R-BAS-001, phase 5b). |
+| `quader serve --role bastion` | Runs one replica of the Bastion, deployed only by the chart `quader-bastion` ([bastion.md](bastion.md) R-BAS-001, phase 5b). |
 | `quader migrate [up\|status]` | Applies or lists the embedded migrations behind the compatibility gate (R-ARCH-026). |
 | `quader backup create\|list\|verify\|delete\|prune\|restore` | The `backup` role: creates a consistent backup into the configured S3 target, lists, verifies, deletes or prunes the backups there, or restores one into an empty installation, then exits (INV-19, [backup-and-restore.md](backup-and-restore.md) R-BAK-009, R-BAK-016, R-BAK-018 to R-BAK-021). It has no client listener and uses no Valkey. The chart runs `create` as a CronJob and `restore` as a Job. |
 | `quader admin …` | Bootstrap and recovery: break-glass administrator ([identity-and-authentication.md](identity-and-authentication.md)), `admin config validate` ([operations-and-observability.md](operations-and-observability.md)), `admin secrets status` (R-ARCH-021; the same status is served by `GET /api/v1/system/encryption`). The break-glass commands run in an `api` pod, the only role that mounts the break-glass secret. |

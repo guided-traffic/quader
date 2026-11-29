@@ -15,7 +15,7 @@ const bastionFavicon = "../../../../web/src/bastion/public/favicon.svg"
 
 // TestR_BAS_123_TheRefusalPageDrawsTheBastionsMarkAsTheGeneratorWritesIt: the refusal page's bar draws the Bastion's tower with the
 // stones, the coloured merlon and the two colours of each scheme the generator writes into the Bastion's favicon, and names it
-// "Quader Bastion" with "Bastion" in Regular (Q-UI-1617). Reads one file of under a kilobyte; milliseconds.
+// "Bastion" with "by Quader" beneath it in spaced capitals, lower case in the markup (Q-UI-1617). Reads one file of under a kilobyte; milliseconds.
 func TestR_BAS_123_TheRefusalPageDrawsTheBastionsMarkAsTheGeneratorWritesIt(t *testing.T) {
 	src, err := os.ReadFile(bastionFavicon)
 	if err != nil {
@@ -67,8 +67,8 @@ func TestR_BAS_123_TheRefusalPageDrawsTheBastionsMarkAsTheGeneratorWritesIt(t *t
 
 	page := string(NewRenderer().RefusalPage(Refusal{Locale: "en", Seconds: 2}, "n0nce"))
 	if !strings.Contains(page, `<rect class="accent" x="24" y="4" width="16" height="16" rx="1.5"></rect>`) ||
-		!strings.Contains(page, `<span translate="no">Quader <span class="q">Bastion</span></span>`) ||
-		!strings.Contains(refusalCSS, ".product .q{font-weight:400}") {
-		t.Errorf("the bar names no Quader Bastion or draws no tower:\n%s", page)
+		!strings.Contains(page, `<span class="name"><span translate="no">Bastion</span> <span class="by" translate="no">by Quader</span></span>`) ||
+		!strings.Contains(refusalCSS, "letter-spacing:.12em;line-height:.8125rem;text-transform:uppercase}") {
+		t.Errorf("the bar names no Bastion by Quader or draws no tower:\n%s", page)
 	}
 }

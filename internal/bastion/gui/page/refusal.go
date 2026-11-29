@@ -31,18 +31,19 @@ func markStones() [][4]int {
 func markColored() [4]int { return [4]int{24, 4, 16, 16} }
 
 // refusalCSS is the shell's look in a few rules (web/src/styles/_tokens.scss and _shell.scss): the bar's and the surface's colours in
-// both schemes, the system's font, the name's "Bastion" in Regular after the Bold "Quader", the heading of the not-ready page, the
-// muted footer. The mark's two colours are the generator's (the same unit test holds them equal).
-const refusalCSS = `:root{color-scheme:light dark;--bg:#fff;--fg:#3a383f;--nav:#ececef;--navfg:#3a383f;--muted:#626168;` +
+// both schemes, the system's font, the lockup's "Bastion" in the bar's Bold with "by Quader" beneath it small, spaced, in capitals and
+// in the bar's muted tone (--quader-nav-fg-muted), the heading of the not-ready page, the muted footer. The mark's two colours are the generator's (the same unit test holds them equal).
+const refusalCSS = `:root{color-scheme:light dark;--bg:#fff;--fg:#3a383f;--nav:#ececef;--navfg:#3a383f;--navmuted:#626168;--muted:#626168;` +
 	`--heading:#18171d;--stone:#28272d;--accent:#b4690e}` +
-	`@media (prefers-color-scheme:dark){:root{--bg:#18171d;--fg:#ececef;--nav:#28272d;--navfg:#ececef;--muted:#bfbfc3;` +
+	`@media (prefers-color-scheme:dark){:root{--bg:#18171d;--fg:#ececef;--nav:#28272d;--navfg:#ececef;--navmuted:#bfbfc3;--muted:#bfbfc3;` +
 	`--heading:#fff;--stone:#ececef;--accent:#e9a13b}}` +
 	`html,body{block-size:100%}` +
 	`body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);` +
 	`font:400 .875rem/1.5 system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',Ubuntu,sans-serif}` +
 	`header{flex:none;display:flex;align-items:center;block-size:3rem;padding-inline:12px 8px;background:var(--nav);color:var(--navfg)}` +
-	`.product{display:inline-flex;align-items:center;gap:8px;padding:4px 8px;color:inherit;font-size:1.125rem;font-weight:700;` +
-	`text-decoration:none}.product .q{font-weight:400}` +
+	`.product{display:inline-flex;align-items:center;gap:10px;padding:4px 8px;color:inherit;font-size:1.125rem;font-weight:700;` +
+	`text-decoration:none}.name{display:flex;flex-direction:column;align-items:flex-start}.name>span{line-height:1.25rem}` +
+	`.name>.by{color:var(--navmuted);font-size:.59375rem;font-weight:600;letter-spacing:.12em;line-height:.8125rem;text-transform:uppercase}` +
 	`.product svg{block-size:2rem;inline-size:2rem}.stone{fill:var(--stone)}.accent{fill:var(--accent)}` +
 	`main{flex:1 0 auto;display:flex;flex-direction:column;padding:24px 32px}` +
 	`h1{margin:0 0 16px;color:var(--heading);font-size:1.375rem;font-weight:400;line-height:1.75rem}p{margin:0 0 16px}` +
@@ -63,7 +64,7 @@ const refusalTemplate = `<!doctype html>` +
 	`<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">` +
 	`{{range .Stones}}<rect class="stone" x="{{index . 0}}" y="{{index . 1}}" width="{{index . 2}}" height="{{index . 3}}" rx="1.5"></rect>{{end}}` +
 	`<rect class="accent" x="{{index .Colored 0}}" y="{{index .Colored 1}}" width="{{index .Colored 2}}" height="{{index .Colored 3}}" rx="1.5"></rect>` +
-	`</svg><span translate="no">Quader <span class="q">Bastion</span></span></a></header>` +
+	`</svg><span class="name"><span translate="no">Bastion</span> <span class="by" translate="no">by Quader</span></span></a></header>` +
 	`<main><h1>{{.Heading}}</h1><p>{{.Text}}</p><p class="muted">{{.Again}}</p>` +
 	`{{if .Legal}}<footer><ul>{{range .Legal}}<li><a href="{{.Href}}">{{.Text}}</a></li>{{end}}</ul></footer>{{end}}` +
 	`</main></body></html>`

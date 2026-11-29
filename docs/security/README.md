@@ -6,7 +6,7 @@ connections and grants, the coordination of replicas, and the chart's security c
 the permissions, the audit trail, the file transfer and the endpoints and their exposure; from M2 the repositories, the generic
 engine of the remote repositories, the upstream credentials and the npm format; from M3 the NuGet format (publish, remote and
 virtual classes); from phase 5a the projects and their delegated administration; from M4 the CI federation (issuers, signing keys,
-mappings, the token exchange); from M13 (phase 5b) the Quader Bastion; from M4b (phase 6) the vulnerability scanning; from phase 6a
+mappings, the token exchange); from M13 (phase 5b) the Bastion; from M4b (phase 6) the vulnerability scanning; from phase 6a
 the cut of the replicas into the roles `api`, `packages` and `worker`; from phase 6b the mirror mode of remote repositories; the
 shared asset store of the UI's rolling upgrades (R-HA-020); the user avatar upload (R-API-055); and from phase 7 the backup and
 restore lane, whose page covers the backup credentials, the run record and the hold, the revocation journal and what a restore

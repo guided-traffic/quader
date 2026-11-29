@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// BastionFacts are what a Quader Bastion needs to know of a format before, or without, a response of the main installation
+// BastionFacts are what a Bastion needs to know of a format before, or without, a response of the main installation
 // (bastion.md R-BAS-057, R-BAS-058, ADR-238, ADR-299): the headers a cached answer of the format replays besides the core's,
 // the status the format answers a rate limit with, and the longest wait its clients are told. They reach every Bastion in the
 // handshake's format table, so the Bastion's code holds no knowledge of a format. The zero value is a format with no protocol

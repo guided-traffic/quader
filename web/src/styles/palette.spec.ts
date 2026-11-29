@@ -323,6 +323,9 @@ const textPairs: readonly (readonly [string, string])[] = [
   // The project switcher (Q-UI-129): the projects on the menu fill, and the headings and keys in the muted tone of the frame.
   ['--quader-control-fg', 'switcher panel'],
   ['--quader-nav-fg-muted', 'switcher panel'],
+  // The Bastion's "by Quader" beneath its name in the top bar (Q-UI-1617), at rest and under the pointer.
+  ['--quader-nav-fg-muted', 'top bar'],
+  ['--quader-nav-fg-muted', 'top bar hover'],
   ['--quader-search-fg', 'search'],
   ['--quader-search-muted', 'search'],
   ['--quader-heading', 'card'],

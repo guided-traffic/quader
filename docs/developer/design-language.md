@@ -226,7 +226,7 @@ page (3:1), in both schemes.
 ## Logo
 
 The mark is the owner's (2026-11-17, [ADR-199](../decisions.md#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark)).
-Quader's mark is a wall of three courses, the right stone of the middle course coloured. The mark of the Quader Bastion is a
+Quader's mark is a wall of three courses, the right stone of the middle course coloured. The mark of the Bastion is a
 tower of three courses: the battlements with the middle merlon coloured, the overhanging crown and the shaft. Both stand on
 a grid of 64 with a margin of 4; every stone is 16 high with corners rounded by 1.5, and the joints are 4. At 16 px a stone
 is 4 px and a joint 1 px, so at every multiple of 16 px each edge falls on a whole pixel. The coordinates are fixed:
@@ -243,13 +243,14 @@ of each: `quader-mark.svg`, `quader-horizontal.svg`, `quader-square.svg`, `quade
 `quader-bastion-horizontal.svg` and `quader-bastion-square.svg`, and removes every other file of that folder. The mark and
 the lockup switch their colours through `prefers-color-scheme` inside the SVG; the square is the mark above its words on the
 dark tile, the same in both schemes. The wordmark is outlined paths of Inter, not `<text>`, so it renders the same on every
-platform: "Quader" in Bold, and in the Bastion's lockup "Bastion" after it in Regular (in the square on a line of its own).
-The script reads `inter-latin-700-normal.woff` and `inter-latin-400-normal.woff` of `@fontsource/inter` with `opentype.js`
+platform: "Quader" in Bold; the Bastion's lockup is its top bar's (below) at twice its size, "Bastion" in Bold with "BY QUADER"
+in Semibold beneath it (in the square both lines centred under the mark).
+The script reads `inter-latin-700-normal.woff` and `inter-latin-600-normal.woff` of `@fontsource/inter` with `opentype.js`
 (both dev dependencies, pinned exactly, used only by the script; the static files are the same Inter release as the UI's
-variable font, because opentype.js reads no `.woff2`). The words are set with the font's advances and no tracking; the pair
-kerning comes from `Font.getKerningValue`, which returns 0 for every pair of both words. In the lockup the word has a cap
-height of 40, centred on the mark's box (the caps from 12 to the baseline at 52), and its ink starts one stone height (16)
-after the mark. The lockup's width is rounded up to a multiple of 8 units, so at 16 px of height or a multiple of it the
+variable font, because opentype.js reads no `.woff2`). The words are set with the font's advances, "BY QUADER" with 0.12 em
+after every letter; the pair kerning comes from `Font.getKerningValue`, which returns 0 for every pair of these words. In
+Quader's lockup the word has a cap height of 40, centred on the mark's box (the caps from 12 to the baseline at 52), and its
+ink starts one stone height (16) after the mark. The lockup's width is rounded up to a multiple of 8 units, so at 16 px of height or a multiple of it the
 lockup is a whole, even number of pixels wide and stays on whole pixels when it is centred.
 
 The main installation's favicon is the wall. [web/public/favicon.svg](../../web/public/favicon.svg) is the mark without a
@@ -271,10 +272,19 @@ Prettier settings): Quader's wall (`MARK`) and its lockup (`LOCKUP`) by default,
 the Bastion's application passes it (`[mark]`); the main installation's bundle never references the tower and drops it. Its colours are the tokens `--quader-mark-stone` and `--quader-mark-accent`, so it follows the theme the
 viewer chose, which an `<img>` of the files above cannot: an image only knows the system's colour scheme. The top bar shows
 the mark at 32 px, as high as the bar's controls, and the name beside it as text, Inter at weight 700; below 360 px the name
-is visually hidden and stays the link's accessible name. The Bastion's top bar is the same with the tower and the name
-"Quader Bastion", "Bastion" at weight 400 as the lockup sets it; its refusal page
+is visually hidden and stays the link's accessible name. The Bastion's top bar is the same with the tower, 10 px after it the
+lockup the owner chose
+([Q-UI-1617](../spec/api-and-ui.md#q-ui-1617--every-mark-a-visitor-of-a-bastion-sees-is-the-bastions-tower)), two lines
+left-aligned:
+
+| Line | Markup | Size on line | Weight | Colour |
+|---|---|---|---|---|
+| Name | `Bastion` | 18 px on 20 px | 700 | `--quader-nav-fg` |
+| Maker | `by Quader`, drawn in capitals (`text-transform`, so a screen reader says words), 0.12 em between letters | 9.5 px on 13 px | 600 | `--quader-nav-fg-muted`, 4.5:1 on the bar in both schemes |
+
+Its refusal page
 ([internal/bastion/gui/page/refusal.go](../../internal/bastion/gui/page/refusal.go), drawn without the application) draws the
-tower and the name the same way from a copy of the coordinates and colours that `refusal_test.go` holds equal to the
+tower and the lockup the same way from a copy of the coordinates and colours that `refusal_test.go` holds equal to the
 generated favicon. The sign-in and signed-out screens show the lockup
 (`[wordmark]="true"`, an image named Quader) 48 px high (`.bare-logo` in `_shell.scss`). [palette.spec.ts](../../web/src/styles/palette.spec.ts)
 holds both colours at 3:1 against the top bar and the page in both schemes: the stones reach 12.6:1 to 15.1:1, the
