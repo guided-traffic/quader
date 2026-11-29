@@ -331,6 +331,25 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   words, 2 diagrams, 9 shots). Running: the leftovers package (H-404 collation, three doc sweeps), Docs C2, Docs C3, LHF-2 (the last of
   the ten). Flaky under load, each green alone: `npm` `TestR_NPM_007_AcknowledgedRetry`, `bastion` `TestR_BAS_104_…`, `blob`
   `TestMultipartOnTheStore`.
+- **Faults of the night's landings, found by the leftovers package's full integration run (65 areas ok, 5 red, each caused by the
+  base) and fixed on main at once:** `apikey` (the scrubber keeps the token hint, `9e73b9ef1`), `npm` (deprecate built, `d57f9771a`),
+  `server` (LHF-8 removed the bootstrap switch the area still set; the tests read with an administrator's token, `feaf682d7`),
+  `testenv` (every replica publishes the docs' files, `42a4fe345`), `vulnblock` (LHF-6 serves a claimed name, `a5efd5a1b`). The landing
+  gates ran only the areas the packages named; **the night's last gate runs every area.**
+- **Landed at 04:2x, 24 commits:** H-600, Docs D4 (reference), H-2458, Docs D2 (search), LHF-1 (all 13 rows), Docs C1, and two fixes of
+  the landing. Gates on the stack: the thirteen, chart, archtest, ui-states, renders (79 screens; 2 failed: C1's shots of the token list
+  and the usage page went stale on every run, because the seed's token hint is random and its usage figures follow the clock — the
+  snapshot now masks token hints, and a shot may mask numbers and size units (`maskNumbers`); the usage shot crops to "Your limits";
+  both re-taken, the renders then green), integration `oci`, `files`, `ocilocal`, `signing`, `ociremote`, `ocivirtual`, `uiassets`,
+  `api`, `login`, `endpoints`, `mirror`, `malware`, `nuget`, `upstream`, `bastion`, `apikey` ok, `smoke`
+  `TestValkeyClientFollowsASentinelFailover` red once (the old primary not back as replica within 60 s) and green alone: a flake.
+- **Done, on the stack for the next landing:** Docs C2 (Formats: 26,400 → 5,956 words, one page per format), Docs C3 (Security and
+  compliance: 5,779 words, the two signature pages merged, the six malware alerts in the runbook), Docs C4 (Administer, access: 29,705 →
+  5,639 words), the leftovers package (H-404 closed by migration 00165: project and repository keys `COLLATE "C"`; three doc sweeps),
+  the policy editor's hint for `annotate` corrected (it has no effect; npm tags and deprecation need `deploy`), H-2459 (167 other
+  indexed text columns keep the database's collation; `packages.name` would change the package list's order: **the owner's decision,
+  on the design list**), **LHF-2, the last of the ten** (all 9 rows: H-1600, H-2348, H-1249 closed; H-298, H-2291 with the new alert
+  `QuaderBastionCallersPooled`, H-544, H-2338, H-971, H-1861 narrowed). Running: Docs C5, Docs C8. Next: C6 (Bastion), C7 (Install).
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
