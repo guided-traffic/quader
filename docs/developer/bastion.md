@@ -1384,7 +1384,8 @@ the four do, or a response that draws on it could be marked with a package it wa
 
 `/files/` tells the observer the decision through the caller's `files.Access` (`observedAccess` in [rawfiles/handler.go](../../internal/api/rawfiles/handler.go)):
 the first allowed decision of the service calls `Decided`, so a refused read never gets a shape. A route mounted below `/api/<format>/` or
-`/files/` must call `Observer.Matched` before it decides or reads a body, or the backstop would not stop a forwarded write before it (H-469). Kit check 12 gives each caller its own request context and headers
+`/files/` must call `Observer.Matched` before it decides or reads a body, or the backstop would not stop a forwarded write before it; the
+start-up rule `httpserver.CheckDoors` admits no route below them but the dispatcher's and the file handler's. Kit check 12 gives each caller its own request context and headers
 (`callerHeaders`, except those the first answer names in `Vary`); a route that varies by a header it does not name in `Vary` fails it.
 
 Adding a lookup that decides a `404` in the core (a new engine, a new host store): call `bastionmain.NoteMissing(ctx)` only when the result is

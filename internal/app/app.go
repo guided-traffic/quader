@@ -621,10 +621,15 @@ func (a *App) startClient() error {
 		if a.sub.Has(AreaLogin) {
 			a.registerLogin(router)
 		}
-		a.registerFiles(router)
-		// The package protocols under /api/<format>/ (wire_formats.go).
-		if err := a.registerFormats(router); err != nil {
-			return err
+		// The package families' owners: only what they register may serve below /files/ and /api/<format>/ (CheckDoors below).
+		var formatsErr error
+		owned := routesOf(router, func() {
+			a.registerFiles(router)
+			// The package protocols under /api/<format>/ (wire_formats.go).
+			formatsErr = a.registerFormats(router)
+		})
+		if formatsErr != nil {
+			return formatsErr
 		}
 		// The registry root below /v2/ (wire_registry.go); it sets rt.registry, which the route table check below reads.
 		if err := a.registerRegistry(rt, router); err != nil {
@@ -641,8 +646,9 @@ func (a *App) startClient() error {
 		router.Handle(webui.MountPath, ui)
 		// The documentation site, in the family ui like the UI (R-API-054).
 		router.Handle(docserver.MountPath, docs)
+		var extra []string
 		if a.o.Extra != nil {
-			a.o.Extra(router)
+			extra = routesOf(router, func() { a.o.Extra(router) })
 		}
 		registerFixture(router)
 		// A route registered around the wrapper is a defect; one registered through it
@@ -661,6 +667,11 @@ func (a *App) startClient() error {
 		}
 		if v := httpserver.CheckSurface(router.Patterns(), rt.ep); len(v) > 0 {
 			return fmt.Errorf("route table: %s", v[0])
+		}
+		// Every route that can write lies behind a door of the read-only mode, and nothing but the dispatcher and the file
+		// handler serves below the package families (R-OPS-024, R-BAS-013).
+		if v := httpserver.CheckDoors(append(router.Patterns(), router.UncleanedPrefixes()...), a.doors(owned, extra)); len(v) > 0 {
+			return fmt.Errorf("route table of endpoint %s: %s", rt.cfg.Name, v[0])
 		}
 		if err := a.startEndpoint(rt, router); err != nil {
 			return err

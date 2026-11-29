@@ -125,16 +125,14 @@ is refused before it is stored (above). A secret of another kind (a generated pa
 `Idempotency-Key` without the declaration would be stored in plaintext JSON in `api_idempotency_keys` for the retention period. The check
 for it is a review item. What makes it real: such an operation.
 
-### H-809 · A write path that does not pass the four doors of the read-only mode is not refused
+### H-809 · A background writer that does not mark itself is not refused in the read-only mode
 
-Live today for no known path: the management API's shared step, the format dispatcher (every package protocol and the registry root), the
-files service (`/files/` and the content routes) and the scheduler refuse writes in read-only maintenance mode
+Dormant: no known task. The four doors refuse writes in read-only maintenance mode
 ([Q-OPS-208](../spec/operations-and-observability.md#q-ops-208--the-read-only-mode-is-refused-at-four-places-by-a-default-of-refusal-and-the-banner-write-is-refused-with-the-rest)),
-and a new management operation is refused until it declares otherwise. The mode is a second decision made outside the decision point,
-so a route registered on the router directly (as the login routes and the test resource of the integration suite are) or a new background
-writer that does not ask the store is not covered; tasks that write their own data (the audit retention, the advisory sync, the sign-in
-cleanup) continue by design. What makes it real: a new listener route, or a job kind that deletes content, added without a call to
-`sysstate.Store.RefuseWrite` or the `Mutating` mark. Nothing detects the omission; a review of every new route and task is the control.
+and a route that can write outside them stops start-up (R-OPS-024, `httpserver.CheckDoors`). A new job kind that deletes or rewrites
+content without `jobs.TaskSpec.Mutating`, or a background writer that does not ask `sysstate.Store.RefuseWrite`, still runs; tasks that
+write their own data (the audit retention, the advisory sync, the sign-in cleanup) continue by design. A review of every new task is the
+control. What makes it real: such a task.
 
 ### H-273 · A preflight is answered without authentication and is not counted by the rate limits
 

@@ -24,7 +24,7 @@ stops garbage collection only and a restore sets it.
 ## How to refuse a new write path
 
 1. A management operation is refused by default; to keep it callable add `x-quader-maintenance: allowed` in `api/openapi.yaml` and its ID to `maintenanceAllowed` in [maintenance_gate_test.go](../../internal/api/v1/maintenance_gate_test.go), with the reason in the PR.
-2. A package-protocol route needs nothing if its kind is Upload, Delete or Admin; a route outside the dispatcher must call `Store.RefuseWrite` after its decision (see H-809 in [security/api-edge.md](../security/api-edge.md)).
+2. A package-protocol route needs nothing if its kind is Upload, Delete or Admin. A route that can write outside `/api/v1/`, `/api/<format>/`, `/v2/` and `/files/` stops start-up (`httpserver.CheckDoors`); one that must write in the mode calls `Store.RefuseWrite` where it should refuse and is named in `Exempt` of [wire_doors.go](../../internal/app/wire_doors.go) with its reason.
 3. A task that deletes or rewrites content or caches sets `jobs.TaskSpec.Mutating`.
 
 ## Tests

@@ -3465,6 +3465,9 @@ In `read_only` mode:
   holds the mutating tasks back too; the next tick enqueues the same latest slot once the mode is known.
 - **Readiness** is unaffected.
 - **UI.** The UI shows the mode as a banner (R-OPS-025).
+- **No route outside the doors.** A route that can take a write lies below `/api/v1/`, `/api/<format>/`, `/v2/` or `/files/`, where the
+  doors refuse it, or it is named with its reason (the sign-in and sign-out, the UI and the documentation, which answer `405`, a scanner
+  replica's report of itself); any other stops start-up (`httpserver.CheckDoors`).
 
 The mode is stored under `system_state` key `maintenance_mode` and written to the change area
 `cache` (kind `system_state`, Q-OPS-207) ([architecture.md](architecture.md) R-ARCH-018), so it is in force on every `web`
@@ -7085,7 +7088,8 @@ Context: R-OPS-024 lists what is refused and what still works. The writes enter 
 - **`cacheFill: false`.** The proxy engines take a `GlobalOffline` function that is true when the configured global offline mode is on or the mode is read-only without cache filling.
 - **Not the deletion pause.** `quader admin maintenance pause-deletions` (R-HA-025, `internal/maintenance`) stops garbage collection only and is set by a restore; it is a different flag with a different key and is not shown here.
 
-**Rationale:** the safe default is the reason for the list of the allowed. The development agent would revisit the banner exception if operators ask to post a notice while the mode is on, and the list when a write path appears that none of the four doors sees ([security/api-edge.md](../security/api-edge.md), H-809).
+**Rationale:** the safe default is the reason for the list of the allowed. The development agent would revisit the banner exception if operators ask to post a notice while the mode is on, and the list when a write path appears that none of the four doors sees: a route does not start (R-OPS-024), a background writer is
+[H-809](../security/api-edge.md#h-809--a-background-writer-that-does-not-mark-itself-is-not-refused-in-the-read-only-mode).
 
 **Applied in the spec:** R-OPS-024 (the four doors, the fail-closed read), R-API-008 (the declaration), the OpenAPI document (`x-quader-maintenance`, the `info` text). Code: [system_state_api.go](../../internal/api/v1/system_state_api.go), [authorize.go](../../internal/api/v1/authorize.go), [scheduler.go](../../internal/jobs/scheduler.go), [wire_keys.go](../../internal/app/wire_keys.go). Tests: `TestR_OPS_024_ReadOnlyMaintenanceMode` (integration, three web replicas and a worker, Valkey stopped).
 

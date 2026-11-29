@@ -936,7 +936,8 @@ answers a write in the client's protocol shape and points at the main installati
 - The probe carries no credential of a caller by design. The authentication stage admits a recognized probe as the anonymous caller
   for routing only, whatever the anonymous switches say, so that it reaches the route match ([Q-BAS-118](#q-bas-118--a-write-probe-is-admitted-as-the-anonymous-caller-for-routing-only));
   every route below `/api/<format>/`, `/files/` and `/v2/` tells the marking stage its kind there first (the registry's version check
-  answers `GET` and `HEAD` only and decides nothing), and the probe goes no further (H-469).
+  answers `GET` and `HEAD` only and decides nothing), and the probe goes no further; no other route may serve below the families
+  (`httpserver.CheckDoors` at start-up).
 - The main installation's middleware answers a Bastion probe after routing and before any handler or body read:
   - a route whose `RouteKind` is `Upload`, `Delete` or `Admin`, or whose coarse action is not `read`: `403` with the problem
     code `read_only` in the format's error shape (R-ARCH-023), whose detail names no address: `This address is read-only: it
@@ -10965,7 +10966,7 @@ instead of R-BAS-014's `403 read_only`. The tests had used a stand-in authentica
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The Bastion's wrapper of the authentication stage (`v1.BastionRouteAuth`) returns the anonymous caller for a recognized probe without running the stage (chosen) | The probe reaches the route match, where the marking stage answers it | One line where the interface calls are admitted; the decision point still refuses the anonymous caller everywhere, so no read opens; the rate limits charge the probe to the caller's address | The admission rests on every route of the two families telling the marking stage its kind first (H-469) |
+| (a) The Bastion's wrapper of the authentication stage (`v1.BastionRouteAuth`) returns the anonymous caller for a recognized probe without running the stage (chosen) | The probe reaches the route match, where the marking stage answers it | One line where the interface calls are admitted; the decision point still refuses the anonymous caller everywhere, so no read opens; the rate limits charge the probe to the caller's address | The admission rests on every route of the two families telling the marking stage its kind first, which the start-up rule `httpserver.CheckDoors` holds |
 | (b) Admit it as the registration | The Bastion principal | Names the Bastion in the log | A principal the decision point should never see would reach the route; the rate limits would charge the Bastion |
 | (c) Answer the probe in the Recognize stage | No router | Simple | The stage does not know the route, its kind or the format's error shape, which R-BAS-014 asks for |
 
@@ -10975,8 +10976,8 @@ package families reach the stage at all (Q-BAS-115). A forwarded request without
 stage's, and refused while anonymous access is off.
 
 **Rationale:** the probe is the Bastion's question about a route, not a request of a caller, so the anonymous rule has nothing to decide
-on it. The development agent would revisit (a) if a handler is mounted below `/api/<format>/` or `/files/` that does not call the
-observer (H-469).
+on it. A handler below `/api/<format>/` or `/files/` other than the dispatcher's and the file handler's stops start-up
+(`httpserver.CheckDoors`).
 
 **Applied in the spec:** R-BAS-014; code: [bastion_services.go](../../internal/api/v1/bastion_services.go) (`BastionRouteAuth`),
 `TestR_BAS_014_AProbeIsAnsweredThroughTheRealAuthenticationStage` (the real stage of `internal/auth`, the real dispatcher and raw file
@@ -17509,20 +17510,6 @@ Dormant with one or a few registrations; live when many registrations report at 
 log copy only. What makes it real: many Bastion tokens - legitimate Bastions under load, or a holder of several tokens (H-386) - reporting
 at once; a lower `events_per_second` bounds it.
 
-### H-469 · A probe admitted for routing runs any handler below the package families that does not tell the marking its route
-
-Stage: the authentication of a recognized probe (R-BAS-014, Q-BAS-118). Subject: what a holder of the Bastion token can run as the
-anonymous caller while nothing is `public`.
-
-Dormant: every route below `/api/<format>/` and `/files/` today is the format dispatcher's or the raw file handler's, which call the
-marking stage's observer after the route match and before any decision, handler or body read, and a probe never passes that call.
-Below `/v2/`, which a Bastion forwards since 2026-11-22 (R-BAS-051), the repository routes are the dispatcher's, the token service and
-the catalog call the observer for the methods they answer and answer every other `405`, and the version check answers `GET` and `HEAD`
-only and decides nothing; every handler below `/v2/` is mounted through the registry's enforcement point (`Enforcer.Mount`). A
-handler mounted below those prefixes that does not call it would run for a probe as the anonymous caller - the decision point still
-refuses the anonymous caller everything that is not `public`, but a handler that decides nothing would serve. What makes it
-real: a new route below the package families outside the dispatcher; a test of the route table that every pattern below them is the
-dispatcher's or the raw file handler's would hold it.
 ### H-471 · A pass-through body at the floor rate holds its budget slot for the length of the transfer
 
 Stage: R-BAS-025, the pass-through of a response that is not kept (Q-BAS-123). Subject: the slots of the budget.
