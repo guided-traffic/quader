@@ -1,9 +1,13 @@
 package shared
 
 import (
+	"bytes"
 	"context"
 	"io/fs"
 	"log/slog"
+	"maps"
+	"path"
+	"slices"
 	"sync"
 	"time"
 
@@ -34,6 +38,9 @@ type Keeper struct {
 	current   bool // the last cycle succeeded
 	cancel    context.CancelFunc
 	done      chan struct{}
+	// added are the files Add put into the build, by name; kick tells the loop to publish them.
+	added map[string][]byte
+	kick  chan struct{}
 }
 
 // NewKeeper returns the keeper of a build: tree and its hashed files (webui.HashedFiles).
@@ -41,8 +48,71 @@ func NewKeeper(store *Store, tree fs.FS, files []webui.File, log *slog.Logger) *
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Keeper{store: store, tree: tree, files: files, log: log, every: RenewEvery, retention: Retention}
+	return &Keeper{
+		store: store, tree: tree, files: files, log: log, every: RenewEvery, retention: Retention,
+		added: map[string][]byte{}, kick: make(chan struct{}, 1),
+	}
 }
+
+// Add puts a hashed file that the replica makes while it runs into its build: the documentation's search index, rendered with
+// the site on its first request (Q-OPS-157, Q-UI-1675). The loop publishes it at once and renews it with the build from then on.
+// A file already added is not added again.
+func (k *Keeper) Add(f webui.File, data []byte) {
+	k.mu.Lock()
+	if _, dup := k.added[f.Name()]; dup {
+		k.mu.Unlock()
+		return
+	}
+	k.added[f.Name()] = data
+	k.files = append(k.files, f)
+	k.mu.Unlock()
+	select {
+	case k.kick <- struct{}{}:
+	default: // a publish is asked for already
+	}
+}
+
+// build is the tree and the files a cycle publishes: the embedded build with the added files over it.
+func (k *Keeper) build() (fs.FS, []webui.File) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if len(k.added) == 0 {
+		return k.tree, k.files
+	}
+	return addedTree{base: k.tree, added: maps.Clone(k.added)}, slices.Clone(k.files)
+}
+
+// addedTree is a build with the files of Add over it.
+type addedTree struct {
+	base  fs.FS
+	added map[string][]byte
+}
+
+func (t addedTree) Open(name string) (fs.File, error) {
+	if data, ok := t.added[name]; ok {
+		return &addedFile{name: path.Base(name), r: bytes.NewReader(data), size: int64(len(data))}, nil
+	}
+	return t.base.Open(name)
+}
+
+// addedFile is an added file opened for reading.
+type addedFile struct {
+	name string
+	r    *bytes.Reader
+	size int64
+}
+
+func (f *addedFile) Read(p []byte) (int, error) { return f.r.Read(p) }
+func (f *addedFile) Close() error               { return nil }
+func (f *addedFile) Stat() (fs.FileInfo, error) { return addedInfo{f}, nil }
+func (i addedInfo) Name() string                { return i.f.name }
+func (i addedInfo) Size() int64                 { return i.f.size }
+func (i addedInfo) Mode() fs.FileMode           { return 0o444 }
+func (i addedInfo) ModTime() time.Time          { return time.Time{} }
+func (i addedInfo) IsDir() bool                 { return false }
+func (i addedInfo) Sys() any                    { return nil }
+
+type addedInfo struct{ f *addedFile }
 
 // Name implements the component interface of internal/app.
 func (k *Keeper) Name() string { return "ui-assets" }
@@ -80,7 +150,8 @@ func (k *Keeper) PublishAtStart(ctx context.Context, wait time.Duration) error {
 // cycle is one publish and prune.
 func (k *Keeper) cycle(ctx context.Context) error {
 	start := time.Now()
-	res, err := k.store.Publish(ctx, k.tree, k.files)
+	tree, files := k.build()
+	res, err := k.store.Publish(ctx, tree, files)
 	k.mu.Lock()
 	first := !k.published && err == nil
 	k.published = k.published || err == nil
@@ -129,6 +200,7 @@ func (k *Keeper) Start(context.Context) error {
 			case <-ctx.Done():
 				return
 			case <-time.After(wait):
+			case <-k.kick: // a file Add put into the build
 			}
 			if err := k.cycle(ctx); err != nil && ctx.Err() == nil {
 				k.log.Warn("the UI's hashed files could not be renewed in the shared asset store", "error", err)

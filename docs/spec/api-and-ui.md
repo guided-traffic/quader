@@ -2147,13 +2147,14 @@ with the tree in `nav.yaml`, embedded into the binary, so an installation serves
 | `/docs/<section>/` | The section's index: its pages with their summaries; `/docs/<section>` redirects (`301`) here |
 | `/docs/<section>/<page>` | A page (R-UI-050) |
 | `/docs/_/<file>` | The site's stylesheet, script, fonts and notices; a hashed name is immutable, the notices revalidate |
+| `/docs/_/search-<hash>.json` | The search index (R-UI-050): behind the pages' gate, `401` without a body otherwise; gzip for a browser that takes it; `Cache-Control: private, max-age=31536000, immutable` |
 | any other path below `/docs/` | The site's 404 page, in the layout, `404` |
 
 - **Family and gate** ([Q-UI-1676](#q-ui-1676--on-an-installation-todays-gate-the-version-under-its-own-gate-the-readers-theme)).
   `/docs/` belongs to the family `ui` ([endpoints.md](endpoints.md) R-EP-005): `api`, `web` and `all` serve it. A page is read by a
   caller with a credential (the session cookie is one on `/docs` for `GET` and `HEAD`, R-AUTH-001 item 3) and by an anonymous one
   while `publicContent` is true (R-AUTH-037); any other caller gets the sign-in page, `401`, without the navigation. The files below
-  `/docs/_/` are served to every caller. Another method answers `405`.
+  `/docs/_/` are served to every caller but the search index, which holds the pages' text. Another method answers `405`.
 - **Version and theme.** The header shows the binary's version where `GET /api/v1/system/version` answers the caller (a credential,
   or `system.public_version`); the root element carries the theme stored in the caller's preferences (R-API-021), which the reader's
   own choice in the site overrides in the browser.
@@ -2168,8 +2169,8 @@ with the tree in `nav.yaml`, embedded into the binary, so an installation serves
   document. Its own CSP has a fresh nonce, which the document names in `<meta name="csp-nonce">`, `script-src 'self'`,
   `style-src 'self' 'nonce-…'`, `frame-ancestors 'none'`, `require-trusted-types-for 'script'` and `trusted-types 'none'`
   ([documentation.md](../security/documentation.md)).
-- **Rolling upgrade.** The replicas publish the site's hashed files to the UI's shared asset store under the directory `docs`; a
-  hashed file the build lacks is read from there ([ha-and-helm.md](ha-and-helm.md) R-HA-020).
+- **Rolling upgrade.** The replicas publish the site's hashed files to the UI's shared asset store under the directory `docs`, the
+  search index once their site is rendered; a hashed file the build lacks is read from there ([ha-and-helm.md](ha-and-helm.md) R-HA-020).
 - The text is English, the frame too ([Q-UI-1680](#q-ui-1680--the-site-is-english-its-frame-too)).
 
 Acceptance criteria:
@@ -2184,7 +2185,8 @@ Acceptance criteria:
   redirects, a broken site answers `503` (`TestR_API_054_UnknownPageIsTheLayout404`); building the handler renders nothing, the first
   page renders once (`TestR_API_054_TheSiteIsRenderedByTheFirstRequest`); the other release's files come from the store
   (`TestR_HA_020_TheDocsFilesOfTheOtherRelease`), all in [internal/manual](../../internal/manual/manual_test.go) and
-  [internal/docserver](../../internal/docserver/docserver_test.go).
+  [internal/docserver](../../internal/docserver/docserver_test.go); a replica puts its search index into the store once its site is
+  rendered (`TestR_HA_020_SharedUIAssets` of [test/integration/uiassets](../../test/integration/uiassets/uiassets_test.go)).
 
 ### R-API-055 · User avatars
 Priority: **MVP** · Covers: quader-only
@@ -4889,7 +4891,7 @@ werden und damit auch das Menü bekommen". The site of R-API-054, opened in a br
   a heading through `docHref(page, anchor)`, typed by `docs-pages.generated.ts`, which `go generate` writes from the sources: a link to a
   page or heading that does not exist fails the build.
 - **Page** ([Q-UI-1671](#q-ui-1671--the-page-three-columns-in-quaders-frame)). A header in the frame's fill (the mark and "Quader Docs",
-  the version, the theme toggle, **Open Quader**); the navigation of every section (its icon, its pages, the current section open, the
+  the search field, the version, the theme toggle, **Open Quader**); the navigation of every section (its icon, its pages, the current section open, the
   current page `aria-current`), 16 rem, sticky, a scroll of its own as a navigation column (R-UI-215, Q-UI-1112), a drawer below
   1,024 px; breadcrumbs; the title as the one `h1`, the summary as the lead; the text column at most 52 rem with body text of 16 px on
   1.6, tables (in a container that scrolls sideways when wider; inline code in a cell wraps, in the first column only on a phone),
@@ -4906,9 +4908,20 @@ werden und damit auch das Menü bekommen". The site of R-API-054, opened in a br
   comment, the commented-out examples), every operation of `api/openapi.yaml` by tag (method, path, summary, permission), every problem
   code by status, and every event type the audit log stores by category (how it is recorded, the members of its details). A group is a
   closed `<details>` under its heading; a bracket of a source's text that holds only identifiers of the specification is left out.
+- **Search** ([Q-UI-1675](#q-ui-1675--search-an-index-built-with-the-pages-searched-in-the-browser)). The render builds an index of
+  the pages: an entry per page (title, summary, the text above its first `##`) and one per `##` heading (the heading, its anchor and
+  the text up to the next, `###` sections included). The header's field fetches it when first used and searches it in the browser:
+  every word of the query starts a word of the entry; the page's title counts most, the heading next, the text least, a whole word
+  a little more than a prefix; equal entries keep the reading order. Two characters start it. Under the field at most eight results,
+  each the heading or title with the matches in bold, its section (and page), and a piece of its text; "*n* of *m* results" when there
+  are more, "No results for “…”" with the query. Keys as the application's search (R-UI-095): `/` outside a text field and Ctrl+K
+  (⌘K) focus the field, the arrows move, Enter opens the active or first result, Escape closes the list and a second empties the
+  field. While the index loads the list shows the spinner of R-UI-217 with "Loading the search."; a failed load says the answer's
+  status and address. Below 600 px the field takes the place of the site's name and the version, and its list spans the window.
+  The sign-in page has no field.
 - **Script.** The site's script (project `docs` of `web/angular.json`, `web/src/docs/`) sets the scheme before the page is drawn (the
-  reader's own choice in this browser over the account's theme over the browser's setting), and runs the drawer, the scroll-spy and
-  the copy buttons; it builds every element with `textContent`, as Trusted Types require.
+  reader's own choice in this browser over the account's theme over the browser's setting), and runs the drawer, the search, the
+  scroll-spy and the copy buttons; it builds every element with `textContent`, as Trusted Types require.
 - Accessibility as R-UI-044: one `h1`, landmarks for the navigation, the breadcrumbs, the text, "On this page" and the page navigation,
   a skip link.
 
@@ -4921,8 +4934,13 @@ Acceptance criteria:
   twice, the neighbours, the availability box, the alerts, code with its language, tables in their container, `<details>`, and no
   style attribute (`TestR_UI_050_PageLayout`); the drawer, the scroll-spy, the scheme and the copy button
   ([docs.spec.ts](../../web/src/docs/docs.spec.ts)).
+- The index has every page, its entries with their anchors and plain text, a hashed name, and every document but the sign-in page
+  names it (`TestR_UI_050_TheSearchIndex`); the layout's spinner is the first paint's (`TestR_UI_217_TheSearchSpinnerIsTheMark`); it is
+  served behind the pages' gate, compressed, and the other release's from the store
+  (`TestR_UI_050_TheSearchIndexIsServedBehindThePagesGate`); the ranking, the eight results, the snippet, the spinner, a failed load,
+  the keys and "No results" ([search.spec.ts](../../web/src/docs/search.spec.ts)).
 - The renders `docs-home`, `docs-page`, `docs-section` and `docs-not-found` show the four documents in both schemes at the three widths;
-  `docs-reference` a page of the reference with its first group open.
+  `docs-reference` a page of the reference with its first group open, `docs-search` the open field with the results for "token".
 - Each generator of the reference writes its rows, groups and escapes from a fixture, and the page loads in the site's renderer; an
   unknown permission form, audit mode or category, or a tag the document does not list, stops it (`TestR_UI_050_TheConfigurationReference`,
   `…_TheHelmValuesReference`, `…_TheAPIReference`, `…_TheErrorCodesReference`, `…_TheAuditEventsReference`,
@@ -34196,6 +34214,24 @@ R-UI-276.
 
 **Choice:** (a). Words count prose and tables, not code and diagrams; a sentence ends at a full stop, a question or an exclamation mark.
 
+### Q-UI-1675 · Search: an index built with the pages, searched in the browser
+
+Status: **Decided by the development agent on 2026-11-29** — selected from the options below; the owner reviews it at the walkthrough.
+R-UI-050.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An index the render builds, a hashed JSON file, searched by the site's script** | Works on an installation and as static files on the internet (D5); no tool; the CSP stays as it is | The browser loads the index once per release: measured on 2026-11-29, 1,177,048 bytes, 374,880 with gzip, for 47 pages and 178,383 words |
+| (b) Pagefind | Ranking and stemming built in | A new binary; its WebAssembly needs `'wasm-unsafe-eval'` in `script-src` |
+| (c) A search endpoint of the `api` role | Nothing to download | Not in the static export; a query per keystroke |
+| (d) No search | Nothing to build | The header's search is the most used control of a documentation site |
+
+**Choice:** (a). The index is served behind the pages' gate, since it holds their text, and in gzip; it is rendered with the site on the
+first request (Q-OPS-157), so a replica hands it to the shared asset store's keeper then, which publishes it at once and renews it with
+the build (R-HA-020). The ranking is prefix matching on whole words with the page's title before a heading before the text, no
+stemming: the reader sees each result's heading and text and narrows by typing more. At most eight results, so the list needs no
+scroll of its own (R-UI-215).
+
 ### Q-UI-1681 · The reference is generated from the code's sources
 
 Status: **Decided by the development agent on 2026-11-29** — selected from the options below; the owner reviews it at the walkthrough.
@@ -34211,6 +34247,7 @@ R-UI-050.
 `quader-bastion` are on the same pages; the audit page lists the event types the log stores (`internal/audit` holds them in one
 registry, `audit.Types()`), not the ones registered only for other uses. The duration and size bounds, which no JSON Schema keyword
 holds, are written into the schema as `x-quader-minimum`/`x-quader-maximum`.
+
 
 ## What this does not cover
 

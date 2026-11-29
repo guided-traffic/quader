@@ -34,12 +34,13 @@ flowchart LR
 | [internal/manual/site.go](../../internal/manual/site.go), [layout.html](../../internal/manual/layout.html) | `NewSite`: every document (home, section indexes, pages, 404, sign-in) laid out once, with the slots the server fills per request |
 | [internal/manual/illustrations.go](../../internal/manual/illustrations.go) | Diagrams and screenshots: the drawing of a block by its hash, the pictures' checks and bounds, `ShotName`, `SiteAssets` (the build plus the pictures under hashed names) |
 | [internal/manual/rules.go](../../internal/manual/rules.go) | The page rules (Q-UI-1678): `measure`, `CheckRules` |
+| [internal/manual/search.go](../../internal/manual/search.go) | The search index (Q-UI-1675): `pageEntries` per page, `SearchIndexName` (`search-<hash>.json`) |
 | [internal/manual/pagesgen/](../../internal/manual/pagesgen/main.go) | `go generate ./internal/manual` writes the typed page list for the UI |
 | [internal/tools/refdocs/](../../internal/tools/refdocs/main.go), `docs/manual/reference/` | `go generate ./internal/manual` writes the section Reference from the sources, before the page list ([below](#the-generated-reference)) |
 | [internal/manual/dist/](../../internal/manual/dist/embed.go) | The docs build (`docs-<hash>.css`, `main-<hash>.js`, fonts, notices), copied by `build:embed`; git ignores all but `embed.go` |
-| [internal/docserver/docserver.go](../../internal/docserver/docserver.go) | The handler: gate, slots (version, theme, the CSP nonce of `<meta name="csp-nonce">`), ETag, CSP (none on a `304`), the files below `/docs/_/`, the shared asset store; `HashedFiles` for the publish |
-| [internal/app/wire_docs.go](../../internal/app/wire_docs.go) | Builds the handler (`sync.OnceValues` render, `publicContent`, `system.public_version`, the stored theme) |
-| [web/src/docs/](../../web/src/docs/) | Project `docs` of `angular.json`: `docs.scss` (the tokens of the app, the diagram tokens `--docs-diagram-*`), `main.ts` with `theme.ts`, `nav.ts`, `toc.ts`, `copy.ts`, `zoom.ts` (the lightbox); `docs.spec.ts` |
+| [internal/docserver/docserver.go](../../internal/docserver/docserver.go) | The handler: gate, slots (version, theme, the CSP nonce of `<meta name="csp-nonce">`), ETag, CSP (none on a `304`), the files below `/docs/_/`, the search index behind the gate and in gzip, the shared asset store; `HashedFiles` for the publish |
+| [internal/app/wire_docs.go](../../internal/app/wire_docs.go) | Builds the handler (`sync.OnceValues` render, `publicContent`, `system.public_version`, the stored theme); hands the rendered index to the store's keeper (`Keeper.Add`) |
+| [web/src/docs/](../../web/src/docs/) | Project `docs` of `angular.json`: `docs.scss` (the tokens of the app, the spinner, the diagram tokens `--docs-diagram-*`), `main.ts` with `theme.ts`, `nav.ts`, `search.ts`, `toc.ts`, `copy.ts`, `zoom.ts` (the lightbox); `docs.spec.ts`, `search.spec.ts` |
 | [web/scripts/docs-diagrams.mjs](../../web/scripts/docs-diagrams.mjs) | `make docs-diagrams`: every Mermaid block drawn in the pinned Chromium and `mermaid`, colours rewritten to the diagram tokens |
 | [web/e2e/renders/docs-shots.ts](../../web/e2e/renders/docs-shots.ts), [docs-shots.spec.ts](../../web/e2e/renders/docs-shots.spec.ts) | The list of screenshots, `make docs-shots`, and `staleDocsShots`, which the renders call |
 | [web/src/app/core/help-topics.ts](../../web/src/app/core/help-topics.ts) | `docHref(page, anchor)` (typed by the generated file), `HELP_TOPICS`, `helpFor` |
@@ -47,7 +48,7 @@ flowchart LR
 ## The page
 
 ```text
-┌ header (48 px, frame fill): mark · Quader Docs ······ version · theme · Open Quader ↗ ┐
+┌ header (48 px, frame fill): mark · Docs · [search /] · version · theme · Open Quader ↗┐
 ├ nav 16 rem ┬ breadcrumbs ─────────────────────────────┬ On this page 15 rem ──────────┤
 │ sections   │ h1 · lead (the summary)                  │ h2/h3, scroll-spy             │
 │ (current   │ text ≤ 52 rem, 16 px on 1.6              │ (from 1,200 px; below: a      │
@@ -59,8 +60,18 @@ below 1,024 px the nav is a drawer behind the header's menu button
 
 The script (`main.ts`, a classic script in the head, no framework) sets the scheme before the page is drawn: the reader's own choice
 in the browser's storage, else the account's theme the server wrote into `data-account-theme`, else the browser's setting. It wires
-the drawer, the scroll-spy and the copy buttons, building every element with `createElement` and `textContent`: the CSP requires
-Trusted Types and allows no policy.
+the drawer, the search, the scroll-spy and the copy buttons, building every element with `createElement` and `textContent`: the CSP
+requires Trusted Types and allows no policy.
+
+**Search** (Q-UI-1675). The render collects an entry per page and per `##` heading; `Load` writes them as one JSON file, named by its
+hash, which the header's field (`data-index`) fetches on first use. A replica renders on the first request, so the store's keeper gets
+the index then (`Keeper.Add`) and publishes it for the other release of a rolling upgrade.
+
+| Step | Where | Cost (measured 2026-11-29, 47 pages, 178,383 words) |
+|---|---|---|
+| Entries collected while the pages render | `pageEntries`, `renderAll` | within the render (~0.1 s for the whole site) |
+| Served behind the pages' gate, gzip | `serveIndex` | 1,177,048 bytes, 374,880 in gzip, once per browser and release |
+| Searched on each keystroke from two characters | `searcher` of `search.ts`: words sorted per field, binary search per prefix | ms |
 
 ## Write a page
 
@@ -159,8 +170,12 @@ mode or category, or an operation with a tag the document does not list stops th
 | `TestR_API_054_DocsGate`, `…_ETagAndCSP`, `…_VersionFollowsItsGate`, `…_UnknownPageIsTheLayout404`, `…_TheSiteIsRenderedByTheFirstRequest`, `TestR_HA_020_TheDocsFilesOfTheOtherRelease` | handler in process behind the client chain, ms | gate, headers, version variant, 404 and 503, lazy render, the shared store |
 | `TestR_AUTH_001_SessionRules` (the `/docs` case) | unit, ms | the session cookie is a credential on `/docs` for GET and HEAD only |
 | [docs.spec.ts](../../web/src/docs/docs.spec.ts) | vitest, jsdom, ms | the drawer, the scroll-spy, the scheme, the copy button |
+| `TestR_UI_050_TheSearchIndex`, `TestR_UI_217_TheSearchSpinnerIsTheMark` | unit, `fstest.MapFS` of three pages, ms | the entries, anchors and text; the hashed name; the field in every document but sign-in; the spinner's stones |
+| `TestR_UI_050_TheSearchIndexIsServedBehindThePagesGate` | handler in process, ms | gate, gzip, caching, the other release's index from the store |
+| `TestKeeperAdd` of `internal/webui/shared`; the search index case of `TestR_HA_020_SharedUIAssets` | unit, ms; integration, the stack, ~1 s | an added file joins the build and asks for a publish; a rendered site's index is in the store |
+| [search.spec.ts](../../web/src/docs/search.spec.ts) | vitest, jsdom, ms | ranking, eight results, snippet, spinner, a failed load, the keys, "No results" |
 | `app.spec.ts`, `help-topics` lookups in the feature specs | vitest | the Documentation link's address per screen, `target="_blank"` |
-| Renders `docs-home`, `docs-page`, `docs-section`, `docs-not-found`, `docs-illustrated`, `docs-reference` | `make ui-renders GREP=docs`, 48 pictures | the six documents, both schemes, three widths; the pilot page's lightbox; a reference group open with its wide table |
+| Renders `docs-home`, `docs-page`, `docs-section`, `docs-not-found`, `docs-illustrated`, `docs-reference`, `docs-search` | `make ui-renders GREP=docs`, 54 pictures | the six documents, both schemes, three widths; the pilot page's lightbox; a reference group open with its wide table; the search's results |
 | `staleDocsShots` in every leg of `ui-layout` | the renders, ms per shot | a shot's region whose snapshot differs from its `.aria` |
 | `TestR_UI_050_TheConfigurationReference`, `…HelmValues…`, `…API…`, `…ErrorCodes…`, `…AuditEvents…`, `…ReferencesToTheSpecificationAreLeftOut` (`internal/tools/refdocs`) | unit, a fixture each, rendered by `manual.Load`, ms | each generator's rows, groups and escapes; the forms it refuses |
 | `TestR_UI_050_TheReferenceNamesEverythingOfItsSources` | unit, the real sources, ~0.1 s | every key, value, operation, code and stored event type is on its committed page |
@@ -170,7 +185,7 @@ A page or heading a screen links to that is renamed fails `tsc` through the gene
 
 ## What is not done yet
 
-- No search (D2), no internet export (D5); the pages but the pilot
+- No internet export (D5); the pages but the pilot
   [Curating a remote repository](../manual/security/remote-curation.md) are today's, moved, not yet rewritten (C1 to C8).
 - A Bastion serves no documentation; the one link of a view the Bastion shares (an Ansible role's "How to publish a role") opens
   `/docs/…` there, which the Bastion answers 404.

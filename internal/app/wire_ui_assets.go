@@ -19,7 +19,11 @@ import (
 const AreaUIAssets Area = "ui-assets"
 
 // uiAssetsArea is the shared asset store the UI handler asks for a hashed file its build lacks.
-type uiAssetsArea struct{ store *shared.Store }
+type uiAssetsArea struct {
+	store *shared.Store
+	// keeper takes the documentation's search index once the site is rendered (wire_docs.go).
+	keeper *shared.Keeper
+}
 
 // wireUIAssets builds the store over the database and the blob store and publishes the build (Q-HA-123): the replica is not
 // ready while it waits for the publish, so a page that gets its index.html from it finds every file the index names on the
@@ -59,7 +63,7 @@ func (a *App) wireUIAssets(ctx context.Context, in infra) (uiAssetsArea, error) 
 	if err := a.startComponent(ctx, keeper); err != nil {
 		return uiAssetsArea{}, err
 	}
-	return uiAssetsArea{store: store}, nil
+	return uiAssetsArea{store: store, keeper: keeper}, nil
 }
 
 // uiAndDocs is the tree the store publishes from: the UI's build, and the documentation's under docserver.StoreDir.

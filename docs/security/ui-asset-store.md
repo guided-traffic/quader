@@ -15,8 +15,9 @@ stays. It describes [internal/webui/shared.go](../../internal/webui/shared.go) a
 
 - **Only the replica's own build.** The writer is the replica's start-up step `ui-assets` and its keeper's hourly renewal
   (`Keeper` in [keeper.go](../../internal/webui/shared/keeper.go)). They read the build embedded in the binary
-  (`webui.HashedFiles` over the embedded tree, `docserver.HashedFiles` over the embedded documentation build), nothing else. No route, no operation of the management API and no job writes the
-  table; a request can only read it.
+  (`webui.HashedFiles` over the embedded tree, `docserver.HashedFiles` over the embedded documentation build), and the documentation's
+  search index, which the replica renders from its embedded pages on the first request for one and hands to the keeper (`Keeper.Add`);
+  nothing else. No route, no operation of the management API and no job writes the table; a request only triggers that render.
 - **Only hashed names.** A file is published only when its path below the locale matches the hashed pattern of R-UI-001
   (`webui.IsHashed`, [Q-UI-140](../spec/api-and-ui.md#q-ui-140--which-file-names-of-the-ui-build-are-hashed)): at most two plain
   directories, then `<name>-<8 characters>.<extension>`. `index.html`, the copies of `web/public` (the favicon, the logo files, the format logos of [Q-UI-226](../spec/api-and-ui.md#q-ui-226--a-logo-is-an-image-of-the-owners-file-and-the-dark-scheme-shows-the-owners-light-variant-or-a-plate)) and every other

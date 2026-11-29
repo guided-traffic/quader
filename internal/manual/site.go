@@ -2,6 +2,7 @@ package manual
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
@@ -68,6 +69,8 @@ type Site struct {
 	notFound *Document
 	signIn   *Document
 	etag     string
+	// indexGzip is the search index compressed, for a browser that takes gzip.
+	indexGzip []byte
 }
 
 // Document returns the document at a path below the base: "" the home page, "<section>/" a section's index, "<section>/<page>" a
@@ -89,6 +92,12 @@ func (s *Site) ETag() string { return s.etag }
 // Manual is the documentation the site lays out.
 func (s *Site) Manual() *Manual { return s.m }
 
+// SearchIndex is the site's search index (Q-UI-1675): its name below AssetDir, its bytes, and the bytes compressed with gzip.
+func (s *Site) SearchIndex() (name string, data, gzipped []byte) {
+	name, data = s.m.SearchIndex()
+	return name, data, s.indexGzip
+}
+
 // navEntry is a section in the navigation of one document.
 type navEntry struct {
 	*Section
@@ -109,9 +118,11 @@ type crumb struct {
 // view is what the layout renders.
 type view struct {
 	Base, Stylesheet, Script string
-	VersionSlot, ThemeSlot   template.HTML
-	NonceSlot                string
-	Title, Summary           string
+	// SearchIndex is the address of the search index; empty on a document without the search field (the sign-in page).
+	SearchIndex            string
+	VersionSlot, ThemeSlot template.HTML
+	NonceSlot              string
+	Title, Summary         string
 	// Kind is home, section, page, not-found or sign-in.
 	Kind     string
 	Nav      []navEntry
@@ -143,6 +154,16 @@ func NewSite(m *Manual, a Assets) (*Site, error) {
 		VersionSlot: template.HTML(VersionSlot), ThemeSlot: template.HTML(ThemeSlot), NonceSlot: NonceSlot, Sections: m.sections,
 	}
 	s := &Site{m: m, docs: map[string]*Document{}}
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	if _, err := zw.Write(m.index); err != nil {
+		return nil, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	s.indexGzip = gz.Bytes()
+	base.SearchIndex = m.base + AssetDir + m.indexName
 	sum := sha256.New()
 	render := func(v view, status int) (*Document, error) {
 		var b bytes.Buffer
@@ -191,6 +212,8 @@ func NewSite(m *Manual, a Assets) (*Site, error) {
 		return nil, err
 	}
 	si := base
+	// The caller may not read the pages, so neither their index.
+	si.SearchIndex = ""
 	si.Kind, si.Title = "sign-in", "Sign in to read the documentation"
 	si.Summary = "This installation shows its documentation to signed-in users."
 	if s.signIn, err = render(si, http.StatusUnauthorized); err != nil {

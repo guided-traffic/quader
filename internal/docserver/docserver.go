@@ -15,6 +15,9 @@
 //   - A file below /docs/_/ is served from the binary's build and cached as immutable when its name is hashed; a hashed file the
 //     build lacks, asked for by a page of the other release of a rolling upgrade, is read from the UI's shared asset store, where
 //     the replicas publish the docs' files beside the UI's (R-HA-020).
+//   - The search index (/docs/_/search-<hash>.json, Q-UI-1675) is rendered with the site and stands behind the pages' gate (401
+//     without a body for a caller the pages refuse); it is sent compressed to a browser that takes gzip and kept by the browser
+//     alone. The index of the other release comes from the shared store, where its replicas publish it once their site is rendered.
 package docserver
 
 import (
@@ -102,24 +105,29 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		plain(w, http.StatusNotFound)
 		return
 	}
-	if name, isAsset := strings.CutPrefix(rest, manual.AssetDir); isAsset {
+	name, isAsset := strings.CutPrefix(rest, manual.AssetDir)
+	if isAsset && !isIndex(name) {
 		h.serveAsset(w, r, name)
 		return
 	}
-	site, err := h.o.Load()
-	if err != nil || site == nil {
-		if h.o.OnLoadError != nil && err != nil {
-			h.o.OnLoadError(err)
-		}
-		plain(w, http.StatusServiceUnavailable)
+	site, ok := h.site(w)
+	if !ok {
 		return
 	}
 	// The gate of the management API's public reads (Q-UI-1676): the stage has authenticated the caller, a session cookie
-	// included (R-AUTH-001 item 3).
+	// included (R-AUTH-001 item 3). The search index holds the pages' text, so it stands behind the same gate.
 	anonymous := httpserver.PrincipalFrom(r.Context()).Anonymous
 	if anonymous && (h.o.PublicContent == nil || !h.o.PublicContent(r.Context())) {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="quader"`)
+		if isAsset {
+			plain(w, http.StatusUnauthorized)
+			return
+		}
 		h.write(w, r, site, site.SignIn(), false, "")
+		return
+	}
+	if isAsset {
+		h.serveIndex(w, r, site, name)
 		return
 	}
 	doc, found := site.Document(rest)
@@ -141,6 +149,68 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.write(w, r, site, doc, show, theme)
+}
+
+// site is the rendered site, or false after it answered 503.
+func (h *Handler) site(w http.ResponseWriter) (*manual.Site, bool) {
+	site, err := h.o.Load()
+	if err != nil || site == nil {
+		if h.o.OnLoadError != nil && err != nil {
+			h.o.OnLoadError(err)
+		}
+		plain(w, http.StatusServiceUnavailable)
+		return nil, false
+	}
+	return site, true
+}
+
+// isIndex reports whether a name below the asset directory is a search index's (Q-UI-1675).
+func isIndex(name string) bool {
+	return strings.HasPrefix(name, manual.SearchIndexPrefix) && strings.HasSuffix(name, ".json") && !strings.Contains(name, "/")
+}
+
+// indexCache is the Cache-Control of a search index: hashed, so immutable, and for the caller alone, who passed the gate.
+const indexCache = "private, max-age=31536000, immutable"
+
+// serveIndex serves the site's search index, compressed for a browser that takes gzip, or the index of the other release of a
+// rolling upgrade from the shared store.
+func (h *Handler) serveIndex(w http.ResponseWriter, r *http.Request, site *manual.Site, name string) {
+	own, data, gzipped := site.SearchIndex()
+	if name != own {
+		h.serveShared(w, r, name, indexCache)
+		return
+	}
+	hd := w.Header()
+	hd.Set("Content-Type", "application/json")
+	hd.Set("X-Content-Type-Options", "nosniff")
+	hd.Set("Cache-Control", indexCache)
+	hd.Set("Vary", "Accept-Encoding")
+	if acceptsGzip(r.Header.Get("Accept-Encoding")) {
+		hd.Set("Content-Encoding", "gzip")
+		data = gzipped
+	}
+	hd.Set("Content-Length", strconv.Itoa(len(data)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(data)
+	}
+}
+
+// acceptsGzip reports whether an Accept-Encoding header admits gzip.
+func acceptsGzip(header string) bool {
+	for t := range strings.SplitSeq(header, ",") {
+		coding, params, _ := strings.Cut(strings.TrimSpace(t), ";")
+		if !strings.EqualFold(strings.TrimSpace(coding), "gzip") {
+			continue
+		}
+		q, found := strings.CutPrefix(strings.ReplaceAll(params, " ", ""), "q=")
+		if !found {
+			return true
+		}
+		v, err := strconv.ParseFloat(q, 64)
+		return err == nil && v > 0
+	}
+	return false
 }
 
 // write writes a document with its slots filled and the headers of a document.
@@ -200,6 +270,11 @@ func (h *Handler) serveAsset(w http.ResponseWriter, r *http.Request, name string
 		serveFile(w, r, name, data)
 		return
 	}
+	h.serveShared(w, r, name, "")
+}
+
+// serveShared serves a hashed file of the other release from the shared store; cache, when not empty, is its Cache-Control.
+func (h *Handler) serveShared(w http.ResponseWriter, r *http.Request, name, cache string) {
 	if h.o.Shared == nil || !webui.IsHashed(name) {
 		plain(w, http.StatusNotFound)
 		return
@@ -216,11 +291,15 @@ func (h *Handler) serveAsset(w http.ResponseWriter, r *http.Request, name string
 		}
 		plain(w, http.StatusServiceUnavailable)
 	default:
+		if cache != "" {
+			w.Header().Set("Cache-Control", cache)
+		}
 		serveFile(w, r, name, data)
 	}
 }
 
-// serveFile writes a file with its type, nosniff, and immutable caching for a hashed name, revalidation for any other.
+// serveFile writes a file with its type, nosniff, and immutable caching for a hashed name, revalidation for any other; a
+// Cache-Control the caller set stands.
 func serveFile(w http.ResponseWriter, r *http.Request, name string, data []byte) {
 	hd := w.Header()
 	ct := mime.TypeByExtension(path.Ext(name))
@@ -233,15 +312,19 @@ func serveFile(w http.ResponseWriter, r *http.Request, name string, data []byte)
 		ct = "text/plain; charset=utf-8"
 	case ".woff2":
 		ct = "font/woff2"
+	case ".json":
+		ct = "application/json"
 	}
 	if ct == "" {
 		ct = "application/octet-stream"
 	}
 	hd.Set("Content-Type", ct)
 	hd.Set("X-Content-Type-Options", "nosniff")
-	if webui.IsHashed(name) {
+	switch {
+	case hd.Get("Cache-Control") != "":
+	case webui.IsHashed(name):
 		hd.Set("Cache-Control", "public, max-age=31536000, immutable")
-	} else {
+	default:
 		hd.Set("Cache-Control", "no-cache")
 	}
 	http.ServeContent(w, r, path.Base(name), time.Time{}, bytes.NewReader(data))

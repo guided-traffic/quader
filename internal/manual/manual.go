@@ -91,6 +91,8 @@ type Page struct {
 	Previous, Next *Page
 	// stats is what the page rules measure (rules.go).
 	stats pageStats
+	// search are the page's entries of the search index (search.go).
+	search []searchEntry
 }
 
 // Key is the page's address below the site's base, `<section>/<page>`.
@@ -110,6 +112,9 @@ type Manual struct {
 	sections []*Section
 	pages    map[string]*Page
 	order    []*Page
+	// index and indexName are the search index and its name below AssetDir (search.go).
+	index     []byte
+	indexName string
 }
 
 // Base is the path the site is served under, with a trailing slash.
@@ -160,6 +165,10 @@ func Load(fsys fs.FS, base string) (*Manual, error) {
 			p.Next = m.order[i+1]
 		}
 	}
+	if m.index, err = buildSearchIndex(m); err != nil {
+		return nil, fmt.Errorf("manual: the search index: %w", err)
+	}
+	m.indexName = SearchIndexName(m.index)
 	return m, nil
 }
 

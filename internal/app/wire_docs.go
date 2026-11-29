@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/manual"
 	"github.com/guided-traffic/quader/internal/manual/dist"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/webui"
 )
 
 // docsThemeTimeout bounds what reading the caller's stored theme may cost a page of the documentation: a slow database turns
@@ -31,6 +32,7 @@ func (a *App) docsHandler() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	keeper := part[uiAssetsArea](a.parts).keeper
 	load := sync.OnceValues(func() (*manual.Site, error) {
 		m, err := manual.Load(docsmanual.Files, docserver.MountPath)
 		if err != nil {
@@ -40,7 +42,17 @@ func (a *App) docsHandler() (http.Handler, error) {
 		if err != nil {
 			return nil, err
 		}
-		return manual.NewSite(m, found)
+		site, err := manual.NewSite(m, found)
+		if err != nil {
+			return nil, err
+		}
+		// The search index exists from here on, so the replica publishes it beside the site's other hashed files, for a page
+		// of this release that asks a replica of another for it during a rolling upgrade (R-HA-020, Q-UI-1675).
+		if keeper != nil {
+			name, data := m.SearchIndex()
+			keeper.Add(webui.File{Locale: docserver.StoreDir, Path: name, Size: int64(len(data))}, data)
+		}
+		return site, nil
 	})
 	return docserver.New(docserver.Options{
 		Load:   load,

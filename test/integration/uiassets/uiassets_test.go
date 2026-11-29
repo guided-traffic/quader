@@ -24,6 +24,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/webui"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -167,6 +168,27 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 		})
 		if first == "" {
 			t.Error("chunk-TRANSLAT.js has no row")
+		}
+	})
+
+	t.Run("R-HA-020 the documentation's search index is in the store once a replica rendered its site", func(t *testing.T) {
+		// The index is rendered with the site, on its first request (Q-OPS-157), so it cannot be part of the publish at start-up.
+		tok := st.Token(st.User("docs-reader"), scope.Default())
+		page := st.Do(ra, "GET", "/docs/", tok, nil)
+		m := regexp.MustCompile(`data-index="/docs/_/(search-[A-Z2-7]{8}\.json)"`).FindSubmatch(page.Body)
+		if page.Status != 200 || m == nil {
+			t.Fatalf("GET /docs/ on %s: %d, no search index named", ra.Name, page.Status)
+		}
+		name := string(m[1])
+		deadline := time.Now().Add(15 * time.Second)
+		for st.Number(`SELECT count(*) FROM ui_assets WHERE locale = 'docs' AND path = $1`, name) != 1 {
+			if time.Now().After(deadline) {
+				t.Fatalf("the index %s is not in the store 15 s after the site was rendered", name)
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if a := st.Do(rb, "GET", "/docs/_/"+name, tok, nil); a.Status != 200 || !bytes.HasPrefix(a.Body, []byte(`{"base":"/docs/"`)) {
+			t.Errorf("the index on %s: %d %.80s", rb.Name, a.Status, a.Body)
 		}
 	})
 

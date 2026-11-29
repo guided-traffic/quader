@@ -3,6 +3,7 @@
 // CSP requires Trusted Types for every script sink.
 import { wireCopyButtons } from './copy';
 import { wireNav } from './nav';
+import { wireSearch } from './search';
 import { applyStoredTheme, currentTheme, labelToggle, toggleTheme, type ThemeStore } from './theme';
 import { wireToc } from './toc';
 import { wireZoom } from './zoom';
@@ -27,6 +28,7 @@ function ready(): void {
     dark.addEventListener('change', () => labelToggle(toggle, currentTheme(root, dark.matches)));
   }
   wireNav(document);
+  wireSearch(document);
   wireToc(document, window);
   wireCopyButtons(document, navigator.clipboard);
   wireZoom(document);

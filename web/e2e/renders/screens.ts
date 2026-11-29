@@ -267,6 +267,15 @@ async function* docsReferenceGroupOpen(page: Page): AsyncGenerator<string> {
   yield '';
 }
 
+/** The documentation's search (Q-UI-1675): the field focused with `/`, a query typed, its results listed under the field. */
+async function* docsSearch(page: Page): AsyncGenerator<string> {
+  await page.keyboard.press('/');
+  await page.keyboard.type('token');
+  await expect(page.locator('.docs-search [role="option"]').first()).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  yield 'results';
+}
+
 async function* rowMenuOpen(page: Page): AsyncGenerator<string> {
   const trigger = page.locator('main td.actions button[aria-haspopup="menu"]').first();
   await trigger.click();
@@ -3872,7 +3881,10 @@ export const screens: readonly Screen[] = [
   // diagram and the screenshot each large in the lightbox.
   { id: 'docs-illustrated', path: '/docs/security/remote-curation', kinds: ['plain'], walk: docsLightbox },
   // A page of the generated reference (Q-UI-1681): its groups closed under their headings, the first one open with its wide table.
-  { id: 'docs-reference', path: '/docs/reference/configuration', kinds: ['plain'], walk: docsReferenceGroupOpen },  { id: 'profile', path: '/ui/profile', kinds: all, de: true },
+  { id: 'docs-reference', path: '/docs/reference/configuration', kinds: ['plain'], walk: docsReferenceGroupOpen },
+  // The header's search (Q-UI-1675) open with its results for "token": titles, headings and text, the matches in bold.
+  { id: 'docs-search', path: '/docs/', kinds: ['plain'], walk: docsSearch },
+  { id: 'profile', path: '/ui/profile', kinds: all, de: true },
   // Where a load stands (R-UI-252, loading.ts): the first screen while the session is read, the Profile page's first load, and its load
   // below the error of a 503, each measured by the check loading-place.
   { id: 'page-loads', path: '/ui/profile', kinds: ['plain'], walk: pageLoadWalk, expected: pageLoadExpected, notices: pageLoadNotices, de: true },

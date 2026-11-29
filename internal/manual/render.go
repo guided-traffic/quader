@@ -166,6 +166,7 @@ func (r *siteRenderer) renderAll(fsys fs.FS) []error {
 		problems = append(problems, ps.prepare()...)
 		problems = append(problems, r.illustrate(fsys, ps)...)
 		p.stats = measure(ps.doc, ps.src)
+		p.search = pageEntries(p, ps.doc, ps.src)
 		sources = append(sources, ps)
 	}
 	problems = append(problems, checkIllustrationFiles(fsys, r.diagrams, r.shots)...)

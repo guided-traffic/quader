@@ -6,7 +6,9 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"io/fs"
 	"testing"
+	"testing/fstest"
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/webui"
@@ -90,6 +92,42 @@ func TestKeeperLifecycle(t *testing.T) {
 		}
 		if err := k.Stop(context.Background()); err != nil {
 			t.Fatal(err)
+		}
+	})
+}
+
+func TestKeeperAdd(t *testing.T) {
+	t.Run("R-HA-020 a file added while the replica runs joins the build its cycles publish, once, and asks for a publish", func(t *testing.T) {
+		build := fstest.MapFS{"en/main-AAAAAAAA.js": {Data: []byte("main")}}
+		own := []webui.File{{Locale: "en", Path: "main-AAAAAAAA.js", Size: 4}}
+		k := NewKeeper(New(nil, nil, "test", nil), build, own, nil)
+		if tree, files := k.build(); len(files) != 1 || tree == nil {
+			t.Fatalf("before: %v", files)
+		}
+		index := webui.File{Locale: "docs", Path: "search-ABCDEFGH.json", Size: 2}
+		k.Add(index, []byte("{}"))
+		k.Add(index, []byte("{}"))
+		tree, files := k.build()
+		if len(files) != 2 || files[1] != index {
+			t.Fatalf("files %v", files)
+		}
+		for name, want := range map[string]string{"docs/search-ABCDEFGH.json": "{}", "en/main-AAAAAAAA.js": "main"} {
+			if got, err := fs.ReadFile(tree, name); err != nil || string(got) != want {
+				t.Errorf("%s: %q %v", name, got, err)
+			}
+		}
+		if info, err := fs.Stat(tree, index.Name()); err != nil || info.Size() != 2 || info.Name() != index.Path {
+			t.Errorf("stat %v %v", info, err)
+		}
+		select {
+		case <-k.kick:
+		default:
+			t.Error("no publish asked for")
+		}
+		select {
+		case <-k.kick:
+			t.Error("a second publish asked for the same file")
+		default:
 		}
 	})
 }

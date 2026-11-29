@@ -15,6 +15,7 @@ root's [wire_docs.go](../../internal/app/wire_docs.go) and the session path rule
 | `/docs/`, `/docs/<section>/`, `/docs/<section>/<page>` | a caller with a credential; an anonymous one while the endpoint shows public content (R-AUTH-037) | the binary's own pages, the same for every reader |
 | the same, any other caller | everyone | the sign-in page (`401`): the header, a title and a link to `/ui/`; no navigation, no page title |
 | `/docs/_/<file>` | everyone | the site's stylesheet, script, fonts and their notices, and the screenshots' pictures (`shots/<id>.<scheme>-<hash>.png`): the binary's own files, no secret |
+| `/docs/_/search-<hash>.json` | as the pages; any other caller gets `401` without a body | the search index: the pages' text, so it stands behind their gate and is cached `private` |
 
 The text is the binary's own, rendered from `docs/manual` at the first request; no request, setting or database row changes it, and no
 page names an installation's address, user or setting. The section Reference is generated from the version's sources (the configuration
@@ -75,7 +76,8 @@ object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; 
 
 The replicas publish the site's hashed files to the UI's shared asset store under the directory `docs`, beside the UI's locales, and a
 replica serves a hashed name its build lacks from there (R-HA-020): the store, its digest check and its retention are those of
-[ui-asset-store.md](ui-asset-store.md).
+[ui-asset-store.md](ui-asset-store.md). The search index joins them once the replica's site is rendered; read from the store, it stands
+behind the same gate as the replica's own.
 
 ## What this does not cover
 

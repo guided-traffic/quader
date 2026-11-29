@@ -13639,10 +13639,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-885 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+886 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 885 questions</summary>
+<summary>Q-UI: 886 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14524,6 +14524,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1672](spec/api-and-ui.md#q-ui-1672--every-link-into-the-docs-opens-a-browser-tab-of-its-own) | Every link into the docs opens a browser tab of its own | Decided by the development agent on 2026-11-28 | (a), for the top bar's link, the search's place and every link of a screen to a heading (`docHref`). | — |
 | [Q-UI-1673](spec/api-and-ui.md#q-ui-1673--diagrams-are-mermaid-in-the-page-drawn-to-svg-when-written-inlined-in-quaders-colours) | Diagrams are Mermaid in the page, drawn to SVG when written, inlined in Quader's colours | Decided by the development agent on 2026-11-28 | (a). | — |
 | [Q-UI-1674](spec/api-and-ui.md#q-ui-1674--screenshots-come-from-the-render-seed-are-committed-in-both-schemes-and-a-fingerprint-finds-a-stale-one) | Screenshots come from the render seed, are committed in both schemes, and a fingerprint finds a stale one | Decided by the development agent on 2026-11-28 | (a). | — |
+| [Q-UI-1675](spec/api-and-ui.md#q-ui-1675--search-an-index-built-with-the-pages-searched-in-the-browser) | Search: an index built with the pages, searched in the browser | Decided by the development agent on 2026-11-29 | (a). | — |
 | [Q-UI-1676](spec/api-and-ui.md#q-ui-1676--on-an-installation-todays-gate-the-version-under-its-own-gate-the-readers-theme) | On an installation: today's gate, the version under its own gate, the reader's theme | Decided by the development agent on 2026-11-28 | (a). | — |
 | [Q-UI-1677](spec/api-and-ui.md#q-ui-1677--the-tree-by-task-and-audience-one-page-per-format) | The tree by task and audience, one page per format | Decided by the development agent on 2026-11-28 | (a). | — |
 | [Q-UI-1678](spec/api-and-ui.md#q-ui-1678--length-and-illustration-rules-are-held-by-the-docs-test) | Length and illustration rules are held by the docs test | Decided by the development agent on 2026-11-28 | (a). | — |
