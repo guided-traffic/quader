@@ -2,6 +2,7 @@ import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http
 import { AddressInfo, Socket } from 'node:net';
 import { expect, test } from '@playwright/test';
 import { openCalls, trackRequests } from './requests';
+import { settle } from './settle';
 
 /**
  * The calls `settle` of the render run waits for (requests.ts), on pages of a server of this file: no stack, no seed, a second.
@@ -30,6 +31,11 @@ const routed = `<!doctype html><title>routed</title><script>
   history.pushState({}, '', '/routed/view');
 </script>`;
 
+/** A page whose first paint stands 1.2 s after its load, as the app's does while its first navigation loads the screen's code. */
+const booting = `<!doctype html><title>boot</title><div class="quader-boot">Loading Quader.</div><script>
+  setTimeout(() => document.querySelector('.quader-boot').remove(), 1200);
+</script>`;
+
 function serve(req: IncomingMessage, res: ServerResponse): void {
   const path = new URL(req.url ?? '/', base).pathname;
   if (path === '/api/hold') return; // never answered
@@ -41,6 +47,7 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   // The next document answers late: the one before it sends meanwhile, after this navigation has begun.
   if (path === '/two') return void setTimeout(() => html('<!doctype html><title>two</title>'), 300);
   if (path === '/routed') return html(routed);
+  if (path === '/boot') return html(booting);
   res.writeHead(404).end();
 }
 
@@ -74,4 +81,11 @@ test('a navigation inside the document keeps the calls open: they are its view',
   await page.goto(`${base}/routed`);
   await expect(page).toHaveURL(`${base}/routed/view`);
   await expect.poll(() => [...openCalls(page)].map((r) => new URL(r.url()).search)).toEqual(['?routed']);
+});
+
+test("settle waits until the first paint is gone: the screen's code loads without a call of the API", async ({ page }) => {
+  trackRequests(page);
+  await page.goto(`${base}/boot`);
+  await settle(page);
+  expect(await page.locator('.quader-boot').count()).toBe(0);
 });
