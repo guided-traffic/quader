@@ -398,6 +398,28 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   08:2x: "Option a"** — a clean check that is not overdue is green, the signatures' age in its details. Package
   `.dev/briefs/overview-newest.md` (a vulnerability column in every package list, the newest version's check facts in a row and a
   package page, the separator of "5.4.10 · 25 parts", the green rule), one builder, started 08:1x.
+- **The owner, 08:2x:** "Das Tool soll nicht 'Quader Bastion' heißen, sondern 'Bastion' mit klein darunter 'by Quader' gerne einmal
+  vorab mir präsentieren und ggf. noch mit mir designen." Three lockups drawn on a design canvas (A plain, B with Quader's wall mark, C
+  "BY QUADER" in spaced capitals; A recommended); **he chose "Variante C"**. Titles, the loading sentence and the crawler's text say
+  "Bastion by Quader" (the development agent's default, shown on the canvas). Package `.dev/briefs/bastion-name.md`, one builder,
+  started 08:3x; D5 landed at 08:2x (`96de76b0e`).
+- **09:1x, both built and stacked:** the package lists' column **Vulnerabilities** (every list of packages, main and Bastion; lists of
+  packages stack below about 1,024 px as a repository's do, R-UI-094), the newest version's check facts in a Bastion's package rows
+  (`PreparePackages`; not in the package document, whose fingerprint would otherwise change on every rescan), the separator, the green
+  rule (Q-UI-1511 with the owner's a/b/c); and the name lockup C (Q-UI-1617 revised with A/B/C, title suffix "Bastion by Quader", a
+  seventh layout-check exception for a top bar's actions a cell away from a two-line name, Q-UI-724). Decided by the development agent:
+  a Bastion's lists of versions and files carry their rows' check facts too, so no clean check there shows the neutral shield (package
+  `.dev/briefs/overview-newest-2.md`, started 09:2x). Findings: the search results' package tab stacks at 1,440 px (before this change
+  too); the docs shot `vulnerabilities-version` goes stale on every seed (time-based IDs in its links, masked in the follow-up);
+  `bastion` `TestR_BAS_104` failed once more under load and passed alone.
+- **Landed at 10:1x, 7 commits:** the package lists' vulnerabilities and the green rule, the name lockup C, and the follow-up that gives a
+  Bastion's lists of versions and files their rows' check facts (catalogue/3: a unit's fingerprint is content plus checks, a rescan
+  re-renders only its lists, a new signature set renders nothing; UUIDs masked in the docs shots). Gate on `71c0e3445`: the thirteen,
+  chart, archtest, ui-states, renders of the package, malware and Bastion screens (366 passed, 0 layout findings), integration `bastion`,
+  `bastionreg`, `api`, `packages` ok; the follow-up's builder ran the same gates on that commit. **Finding:** three docs shots read stale
+  in the long render run and fresh when re-taken alone (`tokens-list` twice now, `signatures-version`, `vulnerabilities-version` before its
+  mask): a state that an earlier screen of the same run changes; to be chased. Running: the version and file pages follow a rescan
+  (`.dev/briefs/overview-newest-3.md`, H-2310, H-2329).
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
