@@ -275,7 +275,9 @@ grant, no scope element, an endpoint in mode `all`), because a repository wrongl
 `readme.Renderer.Render` runs goldmark (CommonMark, tables, strikethrough, autolinks, task lists, raw HTML), bluemonday with the allowlist of R-UI-008, and
 `finish`, a pass over the parsed fragment that applies what an allowlist cannot say: link targets and `rel`, the image policy, disabled checkboxes and
 the `user-content-<slug>` heading anchors. The limits are the source (cut), the HTML (re-rendered from a proportionally shorter source) and two seconds
-(abandoned for the escaped text); each sets `truncated`. The ETag is computed from the source, `readme.Version` and `PolicyHash()` before rendering. Raise
+(abandoned for the escaped text); each sets `truncated`. The ETag is computed from the source, `readme.Version` and `PolicyHash()` before rendering;
+`v1.ReadmeAnswers` ([readme_answers.go](../../internal/api/v1/readme_answers.go)) keeps the answer under it, so a request without the tag renders
+only on a miss, and concurrent misses once. Raise
 `Version` whenever a change makes a source render differently. `HeadingSlug` implements JavaScript's `trim`, `\s` and `toLowerCase` on purpose (Q-UI-76).
 
 ## Client setup
@@ -415,7 +417,7 @@ the reads.
 
 ## What is not built
 
-- The README cache table of R-API-029 (Q-API-167, [H-298](../security/api-edge.md#h-298--a-readme-is-rendered-on-every-request-without-a-tag-and-a-rendering-that-runs-over-its-time-limit-is-not-stopped)).
+- The README cache table of R-API-029; the replica's memory cache stands in (Q-API-167, [H-298](../security/api-edge.md#h-298--a-readme-is-rendered-once-per-replica-and-cache-life-and-a-rendering-that-runs-over-its-time-limit-is-not-stopped)).
 - Images of files embedded in a package (P1, R-ARCH-029).
 - CI snippets: no format supplies one; the npm templates are configure, install and publish, and the API renders the publish template only
   for a caller who may publish.

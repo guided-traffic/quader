@@ -1759,7 +1759,8 @@ remain as their owners define them.)
 - The package summary, the version details and the README carry a strong `ETag` (a hash of the representation sent
   for the details and the summary, so two callers who see different versions never share one) and answer `304`
   for `If-None-Match`. The README tag is computed from its source, the renderer version and the hash of the
-  origin list before the rendering, so a request that holds it costs no rendering (Q-API-167).
+  origin list before the rendering, so a request that holds it costs no rendering; each replica keeps the rendered answer by that tag,
+  so a request without it renders only on a miss (Q-API-167).
 - README answer: `{"contentType": "text/markdown", "html": "<h1>…</h1>", "truncated": false, "externalImagesBlocked": 2}`;
   `contentType` is `text/html` for a README that is an upstream's HTML (an Ansible role's, [ansible.md](formats/ansible.md) R-ANS-056,
   ADR-285), sanitized by the same policy and not rendered; 404 when the version has none, with the answer of a version that is not visible, and the same 404 when the caller may read
@@ -1789,8 +1790,8 @@ remain as their owners define them.)
 `createdAt` is the publication time of the first visible version, `updatedAt` that of the latest visible one;
 `versionCount` and `downloadCount` count visible versions only (Q-API-159).
 
-Data model (not built: the README is rendered on demand and its tag is computed from the three inputs below, Q-API-167;
-the table is added when a profile asks for it):
+Data model (not built: the README is rendered on demand, its tag is computed from the three inputs below and each replica keeps the
+answer by its tag in memory, Q-API-167; the table is added when a profile asks for it):
 
 ```sql
 CREATE TABLE package_readme_cache (
@@ -15020,6 +15021,11 @@ R-API-029 puts the README renderer on the server and sketches a table `package_r
 **Rationale:** The browser keeps the answer by its tag; the server renders for a first view and for a changed policy. The development agent revisits this when README requests dominate the CPU of a replica, or when the abandoned renderings of H-298 show up in a profile: the table then holds the HTML and the abandoned work is bounded by it.
 
 **Applied in the spec:** R-API-029 (the data model block is marked as not built), R-UI-008 (configuration, the origin check).
+
+**Amended (H-298 narrowed):** a step short of the table, each replica keeps the rendered answer by its tag in the memory cache
+`api_readme_answers` (32 MiB, 15 minutes; `v1.ReadmeAnswers`), and concurrent misses of one tag render once. The tag is
+content-addressed, so nothing invalidates an entry; the time bounds only how long the fallback of a rendering that ran over its
+time is served. The table stays for when a profile shows the first renderings per replica matter.
 
 ### Q-API-168 · Client setup: templates produce the structure, the API produces the credential mode, the package and the quoting
 

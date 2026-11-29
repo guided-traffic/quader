@@ -141,13 +141,12 @@ no data, and it opens nothing else; what is not bounded is the number of preflig
 the listener stops. What makes it real: an allowed origin, or a script that sets the `Origin` header, sending preflights in a loop. Nothing in the
 rate-limit classes counts them; an operator who needs a bound sets one at the ingress.
 
-### H-298 · A README is rendered on every request without a tag and a rendering that runs over its time limit is not stopped
+### H-298 · A README is rendered once per replica and cache life, and a rendering that runs over its time limit is not stopped
 
-Live today on `GET /api/v1/packages/{packageId}/versions/{version}/readme` for every caller who may read a version with a README.
-The renderer (`internal/packages/readme`) bounds the source (`ui.readme.max_source_bytes`, 512 KiB by default), the HTML (1 MiB) and
-the time (two seconds), but the Markdown and HTML libraries cannot be cancelled: a rendering that exceeds the time is abandoned and its
-goroutine runs to the end of its input, and nothing is cached, so a client that sends no `If-None-Match` pays a rendering each time.
-What makes it real: a publisher who may write a README that is slow to render (deeply nested constructs up to the source limit) and a
-reader, or a loop of readers, who request it without a tag; the work is bounded per request by the input size and not by the number of
-requests, which only the rate-limit classes of R-API-016 count. The cache table of R-API-029 (Q-API-167) would bound the work to one rendering
-per source and policy.
+Live on `GET /api/v1/packages/{packageId}/versions/{version}/readme` for every caller who may read a version with a README. The
+renderer (`internal/packages/readme`) bounds the source (`ui.readme.max_source_bytes`, 512 KiB by default), the HTML (1 MiB) and the
+time (two seconds). Each replica keeps the answer by its tag (`api_readme_answers`, 32 MiB, 15 minutes; concurrent misses render
+once, Q-API-167), so the work is one rendering per source, policy, replica and cache life, not one per request. What is left: the
+Markdown and HTML libraries cannot be cancelled, so a rendering that exceeds the time is abandoned and its goroutine runs to the end
+of its input; and a publisher who writes many distinct slow READMEs, or more than the cache holds, pays one such rendering each. The
+cache's memory is outside the guard's charges (H-539).

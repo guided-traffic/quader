@@ -49,8 +49,9 @@ type PackageServices struct {
 	// Reader is the snapshot of the repositories: the topology (which virtual
 	// repository contains which) and the format and class of one repository.
 	Reader repository.Reader
-	// Readme renders the README of a version.
-	Readme *readme.Renderer
+	// Readme renders the README of a version; ReadmeAnswers keeps the rendered answers by their tag (nil renders every request).
+	Readme        *readme.Renderer
+	ReadmeAnswers *ReadmeAnswers
 	// Guides renders the guides of the formats (R-API-053): the same renderer and
 	// sanitizer, without the operator's source limit for untrusted READMEs.
 	Guides *readme.Renderer
@@ -832,24 +833,33 @@ func (s *Server) GetPackageVersionReadme(w http.ResponseWriter, r *http.Request,
 	if NotModified(w, r, tag) {
 		return
 	}
-	// An upstream's HTML (an Ansible role's README, R-ANS-039) is sanitized as it is; every other source is Markdown.
-	res, contentType := ps.Readme.Render(rd.Source), gen.PackageReadmeContentTypeTextmarkdown
-	if rd.HTML {
-		res, contentType = ps.Readme.RenderHTML(rd.Source), gen.PackageReadmeContentTypeTexthtml
-	}
-	b, err := json.Marshal(gen.PackageReadme{
-		ContentType: contentType, Html: res.HTML, Truncated: res.Truncated,
-		ExternalImagesBlocked: res.ExternalImagesBlocked,
-	})
-	if err != nil {
-		httpserver.Problem(w, r, errs.Wrap(err, "api.writeJSON"))
+	b := ps.ReadmeAnswers.answer(tag, func() []byte { return renderReadme(ps.Readme, rd) })
+	if b == nil {
+		httpserver.Problem(w, r, errs.E(errs.Internal, errs.CodeInternal, "The README answer could not be written."))
 		return
 	}
 	w.Header().Set("ETag", tag)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(append(b, '\n'))
+	_, _ = w.Write(b)
+}
+
+// renderReadme renders a README answer, its JSON with the closing newline; nil if it cannot be marshalled. An upstream's HTML (an
+// Ansible role's README, R-ANS-039) is sanitized as it is; every other source is Markdown.
+func renderReadme(rdr *readme.Renderer, rd view.Readme) []byte {
+	res, contentType := rdr.Render(rd.Source), gen.PackageReadmeContentTypeTextmarkdown
+	if rd.HTML {
+		res, contentType = rdr.RenderHTML(rd.Source), gen.PackageReadmeContentTypeTexthtml
+	}
+	b, err := json.Marshal(gen.PackageReadme{
+		ContentType: contentType, Html: res.HTML, Truncated: res.Truncated,
+		ExternalImagesBlocked: res.ExternalImagesBlocked,
+	})
+	if err != nil {
+		return nil
+	}
+	return append(b, '\n')
 }
 
 // GetClientSetup implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/client-setup
