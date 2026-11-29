@@ -311,6 +311,26 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   throughput), LHF-8 (all 7 rows and H-323: `api` memory 1280Mi, Q-HA-508; H-16: users without a sign-in for 90 days are disabled
   after a warning, `auth.users.dormancy_period`, told to the owner). **H-80 waits for the owner:** a read-only Docker Hub token as the
   repository secret `DOCKERHUB_READ_TOKEN`. Running: LHF-4, LHF-1, Docs D4, Docs D2; LHF-2 after LHF-1.
+- **02:40, a fault of the first landing, fixed on main at once (`9e73b9ef1`):** the landing's scrubber fix keeps a token's public hint
+  readable in the log too, and the `apikey` area's check counted the hint as a leak (`TestR_AUTH_033_TheAPIKeyOnARunningReplica`); the
+  check now looks one character past the hint. Found by the leftovers package's full integration run, not by the landing's gate, which
+  did not run `apikey`.
+- **Landed at 02:4x, 40 commits:** LHF-6, Valkey P6 (the chain is complete), LHF-8, LHF-4, and one fix of the landing: LHF-4 built
+  `npm deprecate` and the `npm` area's action map still expected "not built: 404"; it now holds deprecate to `deploy` (Q-AUTHZ-166),
+  R-AUTHZ-007's sentence corrected. Gates on the stack: the thirteen, chart, archtest, ui-states, renders (58 screens, 0 failed, 0 layout
+  findings), and the areas `bastion`, `bastionreg`, `bastionshared`, `vulnfindings`, `transfer`, `login`, `mirror`, `signing`, `files`,
+  `identity`, `ci`, `audit`, `authz`, `api`, `ansiblelocal`, `ansibleremote`, `ansiblevirtual`, `deblocal`, `debvirtual`, `repository`,
+  `ocivirtual`, `oci`, `ociremote` ok, `npm` red in that one test, fixed and run green. Merges: LHF-4 and LHF-6 both extended
+  `applyClaimChange` (both calls kept); D2 and D4 interleaved two decision sections of `api-and-ui.md` (rebuilt whole). LHF-4's ADR-320,
+  ADR-321; LHF-8's Q-HA-508, migration 00164; LHF-1 to land next.
+- **Stacked, to land with the next gate:** H-600 (a pushed OCI manifest must declare each stored blob's real size; foreign layers stay
+  the pusher's claim), Docs D4 (the generated reference: 802 keys, 762 values, 444 operations, 335 codes, 244 events; `make
+  generate-check` catches a stale page), H-2458 (the docs pages tell releases apart without the version switch, a new open gap), Docs D2
+  (search; index 375 KB gzipped today, about 118 KB after the rewrite, derived), LHF-1 (all 13 rows: chunked bodies bounded, TLS expiry
+  alerts in both charts, same-host redirects for mirror discovery, `CheckDoors` at start), Docs C1 (Get started and Use: 18,167 → 5,324
+  words, 2 diagrams, 9 shots). Running: the leftovers package (H-404 collation, three doc sweeps), Docs C2, Docs C3, LHF-2 (the last of
+  the ten). Flaky under load, each green alone: `npm` `TestR_NPM_007_AcknowledgedRetry`, `bastion` `TestR_BAS_104_…`, `blob`
+  `TestMultipartOnTheStore`.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
