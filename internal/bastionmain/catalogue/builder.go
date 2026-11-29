@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -34,7 +35,7 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/3"
+const revision = "catalogue/4"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100
@@ -133,8 +134,8 @@ func New(o Options) *Builder {
 type Report struct {
 	// Built are the registrations built, Dropped those whose catalogue was deleted, Stopped those the builder stopped for.
 	Built, Dropped, Stopped []string
-	// Rendered counts the units rendered whole, Listed those whose lists alone were rendered again (only their malware checks changed,
-	// Q-MAL-133 as revised), Documents the documents written, Deleted the paths deleted, Failed the units whose rendering failed (kept as
+	// Rendered counts the units rendered whole, Listed those of which only what carries a malware check was rendered again (only their
+	// checks changed, Q-MAL-133), Documents the documents written, Deleted the paths deleted, Failed the units whose rendering failed (kept as
 	// they were, rendered again at the next run).
 	Rendered, Listed, Documents, Deleted, Failed int
 	// Swept counts the documents no row names any more.
@@ -436,7 +437,7 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 	type task struct {
 		unit string
 		fp   []byte
-		// lists: the unit's lists alone are rendered (renderLists), and the rest of what it holds is kept.
+		// lists: what of the unit carries a check is rendered (renderLists), and the rest of what it holds is kept.
 		lists bool
 		do    func(context.Context) ([]rendered, error)
 	}
@@ -566,7 +567,7 @@ type rendered struct {
 }
 
 // unitPrint is a unit's fingerprint (R-BAS-105): the digest of what changes its documents and is no time, then the digest of its files'
-// malware checks, which only its lists carry (malware-scanning.md Q-MAL-133 as revised on 2026-11-29).
+// malware checks, which its lists, its versions' states and a generic file's description carry (malware-scanning.md Q-MAL-133).
 func (r *run) unitPrint(content []byte, checks string) []byte {
 	return append(content, digest(hex.EncodeToString(r.salt), checks)...)
 }
@@ -577,8 +578,9 @@ type render int
 const (
 	// renderNone: its fingerprint is the one it was rendered at.
 	renderNone render = iota
-	// renderLists: only its malware checks changed, so its lists alone are rendered again (a package's versions and an image's list
-	// by content, a generic repository's folders); its versions' and files' documents and their states stay as they are (H-2310).
+	// renderLists: only its malware checks changed, so what carries them is rendered again (a package's versions, an image's list by
+	// content and every version's state; a generic repository's folders and the description of each file whose check moved); its other
+	// documents stay as they are.
 	renderLists
 	// renderAll: it is new, or what its documents hold changed.
 	renderAll
@@ -687,11 +689,18 @@ func (r *run) scopedIndexes(ctx context.Context, repos []repo) ([]rendered, erro
 
 // doc reads one document of a package's version, or none for a 404; it records the times taken out of it in times under kind.
 func (r *run) doc(ctx context.Context, path iface.CataloguePath, target string, times map[string]any, omitted *[]string) (*rendered, error) {
+	return r.docKeeping(ctx, path, target, times, omitted, nil)
+}
+
+// docKeeping is doc; a time member whose pointer keep matches stays in the document (prepare).
+func (r *run) docKeeping(ctx context.Context, path iface.CataloguePath, target string, times map[string]any, omitted *[]string,
+	keep func(string) bool,
+) (*rendered, error) {
 	a, ok, err := r.rd.get(ctx, target)
 	if err != nil || !ok {
 		return nil, err
 	}
-	p, err := Prepare(a.Body, a.ContentType, r.rw)
+	p, err := prepare(a.Body, a.ContentType, r.rw, keep)
 	if err != nil {
 		return nil, errRender{target: target, status: a.Status, detail: err.Error()}
 	}
@@ -784,9 +793,11 @@ func (r *run) versions(ctx context.Context, e entry) (*rendered, []json.RawMessa
 	return &d, items, err
 }
 
-// lists renders a package's lists alone (renderLists): its versions and, for an image, its list by content.
+// lists renders what of a package carries its files' checks (renderLists): its versions, for an image its list by content, and every
+// version's state with the times its own document has now, so that a version's page says the check its row says. Only the states whose
+// times moved are written (keep).
 func (r *run) lists(ctx context.Context, e entry) ([]rendered, error) {
-	versions, _, err := r.versions(ctx, e)
+	versions, items, err := r.versions(ctx, e)
 	if err != nil || versions == nil {
 		return nil, err
 	}
@@ -797,6 +808,91 @@ func (r *run) lists(ctx context.Context, e entry) ([]rendered, error) {
 			return nil, err
 		}
 		out = append(out, images...)
+	}
+	states, err := r.versionStates(ctx, e, items)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, states...), nil
+}
+
+// versionStates renders the state of every version of items that holds one: the kept state with the times of the version's own
+// document (kind version) read again, the other kinds' times as kept. A version without a kept state has no document kept either.
+func (r *run) versionStates(ctx context.Context, e entry, items []json.RawMessage) ([]rendered, error) {
+	var versions, paths []string
+	for _, raw := range items {
+		var v struct {
+			Version string `json:"version"`
+		}
+		if json.Unmarshal(raw, &v) != nil || v.Version == "" {
+			continue
+		}
+		versions = append(versions, v.Version)
+		paths = append(paths, iface.CataloguePath{Kind: iface.CatalogueVersionState, Package: e.ID, Version: v.Version}.String())
+	}
+	kept, err := r.kept(ctx, paths)
+	if err != nil {
+		return nil, err
+	}
+	var out []rendered
+	for i, version := range versions {
+		var state map[string]any
+		dec := json.NewDecoder(bytes.NewReader(kept[paths[i]]))
+		dec.UseNumber()
+		if dec.Decode(&state) != nil {
+			continue // none kept, or none that reads: the version's next whole render writes it
+		}
+		target := "/api/v1/packages/" + esc(e.ID) + "/versions/" + esc(version)
+		a, ok, err := r.rd.get(ctx, target)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		p, err := Prepare(a.Body, a.ContentType, r.rw)
+		if err != nil {
+			return nil, errRender{target: target, status: a.Status, detail: err.Error()}
+		}
+		times, _ := state["times"].(map[string]any)
+		if times == nil {
+			times = map[string]any{}
+		}
+		if len(p.Times) > 0 {
+			times[string(iface.CatalogueVersion)] = p.Times
+		} else {
+			delete(times, string(iface.CatalogueVersion))
+		}
+		state["times"] = times
+		b, err := json.Marshal(state)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rendered{path: paths[i], body: b})
+	}
+	return out, nil
+}
+
+// kept reads the documents of paths as the catalogue keeps them, raw; a path it holds none of, or none that reads, is absent.
+func (r *run) kept(ctx context.Context, paths []string) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	if len(paths) == 0 {
+		return out, nil
+	}
+	docs, err := r.b.o.Store.Documents(ctx, r.reg.ID, paths)
+	if err != nil {
+		return nil, err
+	}
+	for p, d := range docs {
+		zr, err := gzip.NewReader(bytes.NewReader(d.Gzip))
+		if err != nil {
+			continue
+		}
+		b, err := io.ReadAll(io.LimitReader(zr, cataloguebounds.DocumentMaxBytes+1))
+		if err != nil || len(b) > cataloguebounds.DocumentMaxBytes {
+			continue
+		}
+		out[p] = b
 	}
 	return out, nil
 }
@@ -1171,12 +1267,15 @@ func (r *run) setups(ctx context.Context, holder repo, f format, e entry, versio
 }
 
 // files renders a generic repository: every folder's listing, each row with its check's time and set (PrepareList), and with whole
-// every file's description and its set-up per client; without it the listings alone (renderLists). A file whose path the grammar does
-// not admit (a control character, invalid UTF-8) has no path and is left out (R-BAS-103).
+// every file's description and its set-up per client; without it (renderLists) the listings and the description of each file whose
+// check moved against its row in its folder's kept listing. A file whose path the grammar does not admit (a control character,
+// invalid UTF-8) has no path and is left out (R-BAS-103).
 func (r *run) files(ctx context.Context, rp repo, whole bool) ([]rendered, error) {
 	at := "/api/v1/projects/" + esc(rp.project) + "/repositories/" + esc(rp.key)
 	f := r.formats[rp.format]
 	var out []rendered
+	// Without whole: the folder of each listing by the listing's path, and each file's check as its row has it now.
+	listings, checks := map[string]string{}, map[string]string{}
 	folders := []string{""}
 	for len(folders) > 0 {
 		folder := folders[0]
@@ -1197,43 +1296,139 @@ func (r *run) files(ctx context.Context, rp repo, whole bool) ([]rendered, error
 			return nil, err
 		}
 		out = append(out, ld)
+		listings[ld.path] = folder
 		for _, raw := range items {
-			var it struct {
-				Path string `json:"path"`
-				Kind string `json:"kind"`
-			}
-			if json.Unmarshal(raw, &it) != nil || it.Path == "" {
+			it, ok := folderRow(raw)
+			if !ok {
 				continue
 			}
-			path := strings.Trim(it.Path, "/")
-			if folder != "" && !strings.HasPrefix(path, folder+"/") {
-				path = folder + "/" + path
-			}
-			if it.Kind == "folder" {
+			path := childPath(folder, it.Path)
+			switch {
+			case it.Kind == "folder":
 				folders = append(folders, path)
-				continue
+			case whole:
+				docs, err := r.file(ctx, rp, f, at, path)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, docs...)
+			default:
+				checks[path] = it.check()
 			}
-			if !whole {
-				continue
-			}
-			docs, err := r.file(ctx, rp, f, at, path)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, docs...)
+		}
+	}
+	if whole {
+		return out, nil
+	}
+	moved, err := r.movedFiles(ctx, listings, checks)
+	if err != nil {
+		return nil, err
+	}
+	for _, path := range moved {
+		d, err := r.fileDescription(ctx, rp, at, path)
+		if err != nil {
+			return nil, err
+		}
+		if d != nil {
+			out = append(out, *d)
 		}
 	}
 	return out, nil
 }
 
-// file renders one generic file's description and its set-up per client.
-func (r *run) file(ctx context.Context, rp repo, f format, at, path string) ([]rendered, error) {
+// row is an entry of a generic folder's listing as the builder reads it, as answered or as kept.
+type row struct {
+	Path    string `json:"path"`
+	Kind    string `json:"kind"`
+	Malware *struct {
+		ScannedAt       *string `json:"scannedAt"`
+		Database        *string `json:"database"`
+		DatabaseBuiltAt *string `json:"databaseBuiltAt"`
+	} `json:"malware"`
+}
+
+// folderRow reads one entry of a listing; false for one without a path.
+func folderRow(raw []byte) (row, bool) {
+	var it row
+	return it, json.Unmarshal(raw, &it) == nil && it.Path != ""
+}
+
+// check is a row's malware check as one text, when, under which set and its date; "" without one.
+func (it row) check() string {
+	if it.Malware == nil {
+		return ""
+	}
+	s := func(p *string) string {
+		if p == nil {
+			return "-"
+		}
+		return *p
+	}
+	return s(it.Malware.ScannedAt) + " " + s(it.Malware.Database) + " " + s(it.Malware.DatabaseBuiltAt)
+}
+
+// childPath is the path of a folder's entry below the repository's root, whether the listing names it whole or by its name.
+func childPath(folder, p string) string {
+	path := strings.Trim(p, "/")
+	if folder != "" && !strings.HasPrefix(path, folder+"/") {
+		path = folder + "/" + path
+	}
+	return path
+}
+
+// movedFiles are the files of checks, in path order, whose check is not the one their folder's kept listing has (listings names each
+// listing's folder by the listing's path); a file that listing does not name, or a listing not kept, counts as moved.
+func (r *run) movedFiles(ctx context.Context, listings, checks map[string]string) ([]string, error) {
+	paths := make([]string, 0, len(listings))
+	for p := range listings {
+		paths = append(paths, p)
+	}
+	kept, err := r.kept(ctx, paths)
+	if err != nil {
+		return nil, err
+	}
+	was := map[string]string{}
+	for p, body := range kept {
+		var pg struct {
+			Items []json.RawMessage `json:"items"`
+		}
+		if json.Unmarshal(body, &pg) != nil {
+			continue
+		}
+		for _, raw := range pg.Items {
+			if it, ok := folderRow(raw); ok && it.Kind != "folder" {
+				was[childPath(listings[p], it.Path)] = it.check()
+			}
+		}
+	}
+	var moved []string
+	for path, c := range checks {
+		if w, ok := was[path]; !ok || w != c {
+			moved = append(moved, path)
+		}
+	}
+	sort.Strings(moved)
+	return moved, nil
+}
+
+// fileCheckRE names the facts of a generic file's malware check in its description, which keeps them as its folder's row does: a file
+// has no version and no state to put them back from (malware-scanning.md Q-MAL-133).
+var fileCheckRE = regexp.MustCompile(`^/malware/(scannedAt|database|databaseBuiltAt)$`)
+
+// fileDescription renders one generic file's description with its check's time and set; nil for a path the grammar does not admit
+// (R-BAS-103) and for a file the main installation answers none for.
+func (r *run) fileDescription(ctx context.Context, rp repo, at, path string) (*rendered, error) {
 	p := iface.CataloguePath{Kind: iface.CatalogueFile, Project: rp.project, Repository: rp.key, File: path}
 	if _, err := iface.ParseCataloguePath(p.String()); err != nil {
 		return nil, nil //nolint:nilerr // a path the grammar does not admit has no document (R-BAS-103)
 	}
 	var none []string
-	d, err := r.doc(ctx, p, withQuery(at+"/items", "path", path), nil, &none)
+	return r.docKeeping(ctx, p, withQuery(at+"/items", "path", path), nil, &none, fileCheckRE.MatchString)
+}
+
+// file renders one generic file's description and its set-up per client.
+func (r *run) file(ctx context.Context, rp repo, f format, at, path string) ([]rendered, error) {
+	d, err := r.fileDescription(ctx, rp, at, path)
 	if err != nil || d == nil {
 		return nil, err
 	}
@@ -1244,6 +1439,7 @@ func (r *run) file(ctx context.Context, rp repo, f format, at, path string) ([]r
 		} `json:"digests"`
 	}
 	_ = json.Unmarshal(d.body, &item)
+	var none []string
 	for _, c := range f.Clients {
 		sp := iface.CataloguePath{Kind: iface.CatalogueFileSetup, Project: rp.project, Repository: rp.key, Client: c.ID, File: path}
 		target := at + "/client-setup?credentials=none&bastion=" + url.QueryEscape(r.reg.Name) + "&client=" + url.QueryEscape(c.ID) +
@@ -1326,7 +1522,7 @@ func (r *run) write(ctx context.Context, unit string, docs []rendered, fp []byte
 	return r.keep(ctx, unit, docs, fp, true, nil)
 }
 
-// writeSome keeps some of a unit's documents, its lists (renderLists): the ones whose bytes changed are written, no other path is
+// writeSome keeps some of a unit's documents, those that carry a check (renderLists): the ones whose bytes changed are written, no other path is
 // deleted, and the unit's fingerprint is set with refs, the signature objects of its documents as they are kept.
 func (r *run) writeSome(ctx context.Context, unit string, docs []rendered, fp []byte, refs []string) ([]string, error) {
 	return r.keep(ctx, unit, docs, fp, false, refs)
@@ -1447,16 +1643,12 @@ func (r *run) writeGlobal(ctx context.Context, docs []rendered) error {
 
 // state reads the catalogue's state document as it is kept; nil when none is or it does not read, and it is written anew.
 func (r *run) state(ctx context.Context, statePath string) (*iface.CatalogueStateDocument, error) {
-	kept, err := r.b.o.Store.Documents(ctx, r.reg.ID, []string{statePath})
+	kept, err := r.kept(ctx, []string{statePath})
 	if err != nil {
 		return nil, err
 	}
-	d, ok := kept[statePath]
-	if !ok {
-		return nil, nil
-	}
 	var st iface.CatalogueStateDocument
-	if zr, zerr := gzip.NewReader(bytes.NewReader(d.Gzip)); zerr == nil && json.NewDecoder(io.LimitReader(zr, cataloguebounds.DocumentMaxBytes)).Decode(&st) == nil {
+	if b, ok := kept[statePath]; ok && json.Unmarshal(b, &st) == nil {
 		return &st, nil
 	}
 	// A state that does not read is written anew.

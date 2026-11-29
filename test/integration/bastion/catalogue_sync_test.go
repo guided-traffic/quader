@@ -227,8 +227,8 @@ func markOfAVersion(t *testing.T, w *world, r *replica, id string) {
 	}
 
 	// The version's row of the package's versions carries its check (malware-scanning.md Q-MAL-133 as revised), so its mark is classed;
-	// a rescan that finds the same moves the row's time at the builder's next run, which renders the list alone and not the version's
-	// state (H-2310).
+	// a rescan that finds the same moves the row's time at the builder's next run, and the version's state with it, so the version's page
+	// says the check its row says.
 	rowCheck := func() (scannedAt, database string) {
 		var page struct {
 			Items []struct {
@@ -252,12 +252,18 @@ func markOfAVersion(t *testing.T, w *world, r *replica, id string) {
 	stateBefore := state.Times["version"]["/malware/scannedAt"]
 	w.st.Exec(`UPDATE malware_scan SET scanned_at = scanned_at + interval '1 minute' WHERE sha256 = decode($1, 'hex')`, sha)
 	w.runBuilder()
+	var after string
 	testenv.WaitFor(t, "the rescan in the version's row", 30*time.Second, func() bool {
 		at, _ := rowCheck()
+		after = at
 		return at != "" && at != before
 	})
-	if a := r.get(t, version+"/state", ""); json.Unmarshal(a.Body, &state) != nil || state.Times["version"]["/malware/scannedAt"] != stateBefore {
-		t.Errorf("a rescan rendered the version's state again: %v (was %v)", state.Times["version"]["/malware/scannedAt"], stateBefore)
+	testenv.WaitFor(t, "the rescan in the version's state, as its row says it", 30*time.Second, func() bool {
+		a := r.get(t, version+"/state", "")
+		return a.Status == http.StatusOK && json.Unmarshal(a.Body, &state) == nil && state.Times["version"]["/malware/scannedAt"] == after
+	})
+	if state.Times["version"]["/malware/scannedAt"] == stateBefore {
+		t.Errorf("the version's state kept the check before the rescan: %v", stateBefore)
 	}
 }
 

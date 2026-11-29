@@ -666,7 +666,7 @@ What it means for trust, mechanism by mechanism:
 | The request class `gui` | Every request of the application asks the block list and the class `gui` per address, never the anonymous class's budget and never a miss; `robots.txt`, the sitemap and a refused method ask the anonymous class; nothing is answered uncounted | R-BAS-117, Q-LIM-307, Q-BAS-525 |
 | One origin with the package API | A browser that answered a `401` of the package API holds Basic credentials for the origin ([H-2325](#h-2325--the-web-interface-shares-its-origin-with-the-package-api)) | — |
 | A rolling upgrade | A replica answers a file of another release's bundle `404`; the page loads itself again ([H-2324](#h-2324--a-page-of-one-release-asks-a-replica-of-another-for-a-file-its-bundle-lacks)) | R-BAS-116 |
-| A generic repository's files | A public generic repository's folders and files are the main installation's views without an act (W-35's P9d): a file downloads through the Bastion's own package route, its commands are the catalogue's set-up of its path, and no upload, delete or statistic is in the bundle. The file's signatures are a badge without their report ([H-2328](#h-2328--a-generic-files-signatures-are-a-badge-alone-at-the-bastion)), and its malware verdict shows no database date ([H-2329](#h-2329--a-generic-files-malware-verdict-at-the-bastion-shows-no-date-of-its-database)) | R-UI-229, R-BAS-118 |
+| A generic repository's files | A public generic repository's folders and files are the main installation's views without an act (W-35's P9d): a file downloads through the Bastion's own package route, its commands are the catalogue's set-up of its path, and no upload, delete or statistic is in the bundle. The file's signatures are a badge without their report ([H-2328](#h-2328--a-generic-files-signatures-are-a-badge-alone-at-the-bastion)); its malware verdict carries its check's time and set and is classed as its folder's row is (H-2329 closed on 2026-11-29) | R-UI-229, R-BAS-118 |
 | The documentation (W-35's P11) | A version's README and documentation travel only while the registration's `docs` is on and a public repository that holds the version has a public wiki; without them the version announces none (`hasReadme` false). With `docs` off the data path answers no documentation, no hit of the documentation's search and no Debian changelog or copyright at once, before the builder's next run. The search inside a version runs in the browser over the tree; the search across packages scans the replica's index ([H-2338](#h-2338--a-search-of-the-documentation-across-packages-for-a-common-word-reads-every-entry-that-holds-it), [H-2339](#h-2339--a-replica-holds-every-public-packages-newest-documentation-entries-in-memory)) | R-BAS-124 to R-BAS-126 |
 | A package's grades per version (W-35's P9e) | The document `packages/<id>/vulnerabilities` is the main installation's anonymous answer, open findings only, through the strip, which takes each grade's `checkedAt` out ([H-2407](../spec/bastion.md#h-2407--a-bastions-grade-in-a-list-says-nothing-of-when-and-against-which-database-it-was-checked)) | R-BAS-128, Q-BAS-403 |
 | Set up client (W-35's P9e) | The snippets are the catalogue's set-up documents, rendered with `credentials=none` and `bastion=<name>`: the Bastion's address, no login line, no publish step, no token field and no guide of the main installation; a repository the public set does not hold gets none | R-BAS-129, R-BAS-104 |
@@ -719,7 +719,7 @@ that no mechanism of the Bastion holds, because the chart leaves it to the clust
 [H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods). The gaps of the owner's decisions of 2026-11-26 (W-34), specified and
 not built, are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
 H-2349 to H-2351, H-2354, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283, H-2354 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
-H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328 and H-2329, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
+H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
 (E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2374 (E18), H-2370 (E19);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
@@ -1220,15 +1220,15 @@ Dormant: no answer the builder reads carries one today (the unit and the integra
 What makes it real: a new member in a package, version or signatures answer. What holds: a principal's reference is removed wherever it
 stands, whatever the member's name; the review of a change to these answers is the strip's other half.
 
-### H-2310 · A version's state shows the times of its package's last render
+### H-2310 · A version's state keeps the times of its findings' check from its package's last render
 
-Stage: the reconciliation (R-BAS-105, Q-BAS-359). Subject: the times in `packages/<id>/versions/<v>/state`: when a version was scanned, when
-its findings were checked, the malware database a verdict was made with. The fingerprint holds no time, so a rescan or a sync that finds
-the same renders no version's documents, and the state keeps the times of the render before; a malware rescan renders the package's lists
-alone (Q-MAL-133 as revised), so a version's row may say a newer check than its page. Live: a visitor reads "checked at" older than the
-last check, up to the package's next change, and once the check's set is more than the cycle and its bound older than today's (37 days by
-default), the page's mark turns amber, "recheck overdue", though the main installation has checked it again. What holds: what was found is current; only its date is older. The time of the catalogue's own runs is the
-Bastion's age of P7.
+Stage: the reconciliation (R-BAS-105, Q-BAS-359). Subject: the times in `packages/<id>/versions/<v>/state` other than the malware check:
+when a version's findings were checked and synced, its signatures computed, its documentation built. The fingerprint holds no time, so a
+vulnerability rescan or a sync that finds the same renders no version's documents, and those times stay as the render before left them.
+Live: a visitor reads "checked at" of a grade older than the last check, up to the package's next change or a malware rescan of its files.
+What holds: what was found is current; only its date is older. The malware check is not affected: a rescan writes each version's state
+with the times of the version's own document (narrowed on 2026-11-29, Q-MAL-133), so its page and its row say the same check and turn
+amber together. The time of the catalogue's own runs is the Bastion's age of P7.
 
 ### H-2311 · A narrowing stays in the catalogue until the next run
 
@@ -1454,20 +1454,6 @@ and a public generic repository holds signed files. What a visitor can still do:
 (`files/<project>/<key>/signatures/<path…>`), a new form of path in the grammar of R-BAS-103 and so a change of the interface between the
 Bastion and the main installation.
 
-### H-2329 · A generic file's malware verdict at the Bastion shows no date of its database
-
-Stage: the page of a public generic repository's file (R-UI-229, W-35's P9d). Subject: a visitor who weighs "No malware found" by how
-current the ClamAV database was (W-35's B.9: the verdict "with the ClamAV database version and date"). The builder takes the times of a
-check out of every document (`scannedAt`, `database`, `databaseBuiltAt`, R-BAS-103), so that a rescan that finds the same changes no
-document, and puts them into the state of a package's version, from which the Bastion's reads put them back (Q-UI-1451). A file of a
-generic repository has no version and no state document: its description keeps the verdict and loses the database's date, which the
-main installation's file page shows beside it; its row in the folder's list keeps it (Q-MAL-133 as revised on 2026-11-29), so the list
-says green where the file's page says the word alone. Live for every public generic file a scan has judged. What would close it: a state document
-per repository's files that holds the times by path, or keeping the times in a file's description at the cost of a changed document
-after every database update; either is a change of what the catalogue holds. W-36's P8, which brought the malware mark to the Bastion's
-pages, left it ([Q-BAS-493](../spec/bastion.md#q-bas-493--a-generic-file-at-a-bastion-carries-no-time-of-its-check)): the mark of a
-generic file says its word and the scanner, no date and no class.
-
 ### H-2439 · With Hide repositories the pages name no repository, but the data a browser reads keep each version's holders, and every command names a key
 
 Stage: the switch Hide repositories at the Bastion (R-BAS-131, W-40's P2,
@@ -1531,9 +1517,8 @@ signatures' dates and the bounds alone ([Q-MAL-138](../spec/malware-scanning.md#
 a much-downloaded artifact whose check the main installation calls due reads "under older signatures" at the Bastion, and the part that
 decides a unit's word is the main installation's choice, made with demand. Live by design for every public artifact that is downloaded. The
 mark never says more than the dates show: "Checked" and "No malware found" are the main installation's verdict either way, and the details
-name the set then and today with their dates. Every list's row carries its check (Q-MAL-133 as revised on 2026-11-29) and is classed
-like a version's page; a generic file's page carries none and its mark no class
-([Q-MAL-139](../spec/malware-scanning.md#q-mal-139--a-list-at-a-bastion-names-no-class-the-versions-page-does)). What would close it: the main installation's class in each version's state, which changes every public version's state at every new
+name the set then and today with their dates. Every list's row and a generic file's page carry their check and are classed like a
+version's page (Q-MAL-133). What would close it: the main installation's class in each version's state, which changes every public version's state at every new
 set and carries a trace of demand to the Bastion (W-36's B.15, option b).
 
 ### H-2356 · The anonymous ceiling is a share per replica without Valkey, and requests in flight pass its hour

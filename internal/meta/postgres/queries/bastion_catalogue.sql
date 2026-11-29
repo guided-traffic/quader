@@ -118,9 +118,9 @@ SELECT c.path, c.sha256, d.size, d.gzip
 -- with their status and what the page shows of them, the files' verdicts and releases, the Debian contents' state, the signatures with
 -- their trust, the Ansible documentation built for the versions (its generator, its entries and its bytes, so a rebuild that changes
 -- the search words changes it too) and the state of a role's documentation, the image scans' outcome.
--- No time of a check (scanned_at, checked_at, synced_at, computed_at) enters it: a rescan that finds the same changes no document.
+-- No time of a check (scanned_at, checked_at, synced_at, computed_at) enters it: a rescan that finds the same renders no package whole.
 -- checks is apart from it: the malware checks of the package's files (when, under which set and its date), which the lists of versions
--- carry (malware-scanning.md Q-MAL-133 as revised): a change of checks alone renders those lists again, nothing else of the package.
+-- and the versions' states carry (malware-scanning.md Q-MAL-133): a change of checks alone renders those again, nothing else.
 SELECT r.format, p.name,
        md5(string_agg(
          p.id::text || '/' || p.rev_seq::text || '/' ||
@@ -163,7 +163,8 @@ SELECT r.format, p.name,
 
 -- name: BastionCatalogueRepositoryFacts :many
 -- The fingerprint of every repository of a format whose items are paths (generic) by its qualified name: its live files with their
--- blobs, verdicts and releases; and apart from it their malware checks, which the folders' lists carry (Q-MAL-133 as revised).
+-- blobs, verdicts and releases; and apart from it their malware checks, which the folders' lists and the files' descriptions carry
+-- (Q-MAL-133).
 SELECT (pr.key || '/' || r.key)::text AS repository,
        md5(COALESCE(string_agg(i.path || ' ' || encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' '
                                || (mr.sha256 IS NOT NULL)::text, ',' ORDER BY i.path), '')) AS fingerprint,

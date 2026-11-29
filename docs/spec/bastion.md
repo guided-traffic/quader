@@ -6632,10 +6632,11 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
   Q-MAL-133; revised on 2026-11-26 by W-36's P3): a malware member's `engine`, `scannerInstance`, `age`, `pressure`, `due`,
   `nextCheckInDays`, `downloadsSince` and `currentFiles` are dropped from every document, and its `decidedBy` moves into the version's
   `state` with the check's `scannedAt`, `database` and `databaseBuiltAt`: the engine and the replica are facts of the main installation's
-  infrastructure, the rest changes with every set and carries a trace of demand (Q-BAS-358). One exception (Q-MAL-133 as revised on
-  2026-11-29): every page of a list keeps the three facts of each row's check, so that a list's mark says how current it is: an index
-  (`index/<n>`, a project's and a repository's) its packages' newest versions', a package's `versions` and `images` their versions',
-  a generic `folder` its files'. They change with a new check, not with a set; a rescan renders a unit's lists alone (R-BAS-105).
+  infrastructure, the rest changes with every set and carries a trace of demand (Q-BAS-358). Two exceptions (Q-MAL-133 as revised on
+  2026-11-29), so that a mark says how current a check is where no state puts it back: every page of a list keeps the three facts of
+  each row's check (an index, `index/<n>`, a project's and a repository's, its packages' newest versions'; a package's `versions` and
+  `images` their versions'; a generic `folder` its files'), and a generic `file` its own. They change with a new check, not with a set;
+  a rescan renders what carries them (R-BAS-105).
 - **Nor the database or the analyser's version of a grade** ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-051,
   Q-VULN-296; W-36's P7): a grade's `database` moves into the version's `state` with its `checkedAt`, as a scanned manifest's does with
   its `scannedAt`, since it changes with every rescan under a new database; `scannerVersion` is dropped from every document, as a malware
@@ -6776,9 +6777,11 @@ Priority: **P1** · Covers: quader-only
   files' verdicts and releases, the Debian contents' state, its signatures with their trust, the Ansible documentation built for it, and its
   image scans' outcome, never a time of a check; with the package's index entry and a salt of what changes every document at once (the
   public set, `docs`, the base URL, the README renderer's policy, the builder's revision). Apart from it the same statement reads the
-  unit's malware checks (each file's `scanned_at`, set and set's date), which only its lists carry: a change of them alone, a rescan,
-  renders the unit's lists again (a package's versions, an image's list by content, a generic repository's folders) and keeps the rest
-  of it ([Q-MAL-133](malware-scanning.md#q-mal-133--the-bastions-catalogue-keeps-none-of-what-a-new-set-or-a-download-changes) as revised).
+  unit's malware checks (each file's `scanned_at`, set and set's date). A change of them alone, a rescan, renders what carries them and
+  keeps the rest of the unit: a package's versions, an image's list by content and every version's state, whose times of the version's
+  own document are read again; a generic repository's folders and the description of each file whose row's check moved against the kept
+  folder's ([Q-MAL-133](malware-scanning.md#q-mal-133--the-bastions-catalogue-keeps-none-of-what-a-new-set-or-a-download-changes)).
+  Only the documents whose bytes changed are written.
   The documents of the registration as a whole
   (the index, the set-up per repository, the anchors, the signature objects, the state) are rendered in every run and written only where
   their bytes changed ([Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed)).
@@ -6789,7 +6792,7 @@ Priority: **P1** · Covers: quader-only
 flowchart LR
   F["one statement per run:<br/>content and checks per unit"] --> C{"against the fingerprint<br/>the unit was rendered at"}
   C -- "both the same" --> N["nothing"]
-  C -- "the checks alone differ<br/>(a rescan)" --> L["its lists rendered again"]
+  C -- "the checks alone differ<br/>(a rescan)" --> L["its lists, its versions' states,<br/>the files whose check moved"]
   C -- "the content differs" --> A["the unit rendered whole"]
 ```
 
@@ -6802,13 +6805,17 @@ debounce (R-BAS-112, [Q-BAS-378](#q-bas-378--no-feed-entry-of-the-kind-catalogue
 (W35-P9f):* the run at a start (`Builder.Drift`, the trigger's `drift`); the change area `bastion_configuration` among the triggers.
 *Built on 2026-11-27 (batch I):* the signal `bastion_base_url` of a contact among the triggers (Q-BAS-499). *Built on 2026-11-29:* the
 checks beside the fingerprint (`Facts.Checks`, the column `checks` of both statements); a unit's kept fingerprint is the two digests in
-a row, and the job's result counts the units whose lists alone were rendered (`listed`).
+a row, and the job's result counts the units of which only what carries a check was rendered (`listed`). *Built on 2026-11-29 (later):*
+a rescan also writes the versions' states and the moved files' descriptions (`versionStates`, `movedFiles` of builder.go; revision
+`catalogue/4`).
 
 Acceptance criteria:
 
 - Unit: `TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged` (a run that moved every time renders no unit and writes the index pages
-  alone; a rescan renders the two units' lists alone, keeps their other documents and signature objects and writes two documents; a
-  changed fingerprint renders the package and writes only what changed; a package gone is deleted whole), milliseconds;
+  alone; a rescan writes the two units' lists, the version's state with its own document's times and the file's description, keeps their
+  other documents and signature objects; a changed fingerprint renders the package and writes only what changed; a package gone is
+  deleted whole), `TestR_BAS_105_ARescanWritesWhatCarriesTheMovedChecks` (of two files in two folders a rescan of one reads that file's
+  description again and writes its folder, not the other's; a new set alone writes the catalogue's state alone), milliseconds;
   ([wire_bastion_catalogue_test.go](../../internal/app/wire_bastion_catalogue_test.go))
   `TestR_BAS_105_AReplicaThatStartsWithAChangedConfigurationStartsARun` (a start with a drift starts one run, one without none),
   `TestR_BAS_102_SwitchingTheWebInterfaceOnStartsTheBuilder` (a change of `bastion_configuration` right after an answer that no web
@@ -6850,12 +6857,12 @@ Acceptance criteria:
 - Unit: `TestR_BAS_106_NoDocumentNamesAnInternalIdentityOrTheMainInstallation` (who uploaded, released and triaged, an internal anchor's
   title, a state code, a download count, an upstream that is no public registry: none in any document; the shipped anchor's title and the
   state stay), `TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck` (no time member in any document but the state documents, which hold them by
-  pointer, and the three facts of each row's check in the lists), `TestR_BAS_103_EveryListRowCarriesItsCheck` (every checked row of the
+  pointer, and the three facts of each row's check in the lists and of a generic file's in its description), `TestR_BAS_103_EveryListRowCarriesItsCheck` (every checked row of the
   index, a package's versions, an image's list by content and a folder carries `scannedAt`, `database` and `databaseBuiltAt`, none
   `decidedBy`), milliseconds.
 - Integration (`bastion`, `markOfAVersion` of `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`): a version's row
-  of its package's versions at the Bastion carries its check's set; a rescan moves the row's time at the next run and leaves the version's
-  state, seconds, one npm tarball of bytes.
+  of its package's versions at the Bastion carries its check's set; a rescan moves the row's time and the version's state's at the next
+  run, seconds, one npm tarball of bytes.
 
 ### R-BAS-107 · Links on the Bastion's base URL and its data path
 Priority: **P1** · Covers: quader-only
@@ -14200,7 +14207,7 @@ Context: R-BAS-103 requires that a document carries no time of its building or c
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every member named `builtAt`, `checkedAt`, `syncedAt`, `scannedAt`, `computedAt`, and `database` with `databaseBuiltAt` beside `scannedAt`, wherever it stands, into `packages/<id>/versions/<v>/state` as `{"times": {<kind>: {<JSON pointer>: <value>}}}` (chosen) | A page puts each time back where it was | Format-independent; nothing is lost; the measured cause of churn is gone | ClamAV's `builtAt` fact of its definitions moves into the state too; a state is only as fresh as its package's last render (H-2310) |
+| (a) Every member named `builtAt`, `checkedAt`, `syncedAt`, `scannedAt`, `computedAt`, and `database` with `databaseBuiltAt` beside `scannedAt`, wherever it stands, into `packages/<id>/versions/<v>/state` as `{"times": {<kind>: {<JSON pointer>: <value>}}}` (chosen) | A page puts each time back where it was | Format-independent; nothing is lost; the measured cause of churn is gone | ClamAV's `builtAt` fact of its definitions moves into the state too; a state is only as fresh as its package's last render, its malware check as its last rescan (H-2310) |
 | (b) A list of members per document kind | Exact | — | Every format's shape known to the builder |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-103, R-BAS-106.
@@ -14217,8 +14224,8 @@ over HTTP.
 | (a) One statement per run: per package by format and name the facts that change a document and no time, in an MD5 over every repository that holds it; with the index entry and the salt (chosen) | A reconciliation reads the index and one statement, and renders the changed packages | Format-independent tables (packages, versions, items, findings, verdicts, signatures, the Ansible documentation, image scans); a rescan that finds the same renders nothing | A fact outside these tables reaches the catalogue only with another change of the package (H-2312) |
 | (b) The version documents as the fingerprint | Render one document per version | Sees everything a version page shows | A reconciliation renders a third of the catalogue |
 
-**Choice:** (a). Since 2026-11-29 the statement reads the files' malware checks beside it, and a change of them alone renders the unit's
-lists alone (Q-MAL-133 as revised). **Applied in the spec:** R-BAS-105.
+**Choice:** (a). Since 2026-11-29 the statement reads the files' malware checks beside it, and a change of them alone renders what of the
+unit carries them (Q-MAL-133). **Applied in the spec:** R-BAS-105.
 
 ### Q-BAS-361 · Every change starts the same run after 5 s, and the hourly run is the reconciliation
 
@@ -16180,23 +16187,24 @@ the walkthrough.
 `syncedAt` null and `stale` false, `404` while the state holds no database (R-VULN-052). **Applied in the spec:** R-BAS-118,
 [malware-scanning.md](malware-scanning.md) R-MAL-042; code: [data.go](../../internal/bastion/gui/data.go).
 
-### Q-BAS-493 · A generic file at a Bastion carries no time of its check
+### Q-BAS-493 · A generic file at a Bastion carries its check in its description
 
 Status: **Decided by the development agent** on 2026-11-27 (W-36's package P8) — selected from the options below; the owner reviews it at
-the walkthrough.
+the walkthrough. **Revised on 2026-11-29** by the orchestrator, after the owner's rule of that day that a clean check not overdue is
+green wherever it is shown (Q-MAL-133).
 
 Context: the strip takes a check's times out of every document (R-BAS-103); a version keeps them in its state, a generic repository's
-documents (a folder's listing, a file's description) have no state, so the times are dropped there. Since 2026-11-29 a folder's listing
-keeps each file's check (Q-MAL-133 as revised), so this decision holds for a file's own page alone.
+documents (a folder's listing, a file's description) have none. A folder's listing keeps each file's check since 2026-11-29, so the file's
+page said the word alone where its row was classed.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A generic file's mark at a Bastion says the word in its state's tone and the scanner, without when, the set then or a class (chosen) | As built | No kind more | A visitor of a generic file learns that it was checked, not when |
+| (a) The word in its state's tone and the scanner, without when, the set then or a class (as first built) | — | No document more | The page says less than its row |
 | (b) A state per generic file | Same as a version's page | — | A new kind of the grammar and one document more per file |
+| (c) The description keeps `scannedAt`, `database` and `databaseBuiltAt`, as its folder's row does (chosen) | The mark classes the file | No new kind; the facts change only with a new check, never with a set | A rescan writes the file's description beside its folder |
 
-**Choice:** (a); the gap stays [H-2329](../security/bastion.md#h-2329--a-generic-files-malware-verdict-at-the-bastion-shows-no-date-of-its-database),
-which a state for a repository's files would close. **Applied in the spec:** [malware-scanning.md](malware-scanning.md) R-MAL-042,
-Q-MAL-139.
+**Choice:** (c), closing H-2329. A rescan reads again only the descriptions of the files whose row moved against the folder's kept listing
+(R-BAS-105). **Applied in the spec:** R-BAS-103, R-BAS-105, [malware-scanning.md](malware-scanning.md) Q-MAL-133, Q-MAL-139.
 
 ### Q-BAS-494 · The state document's shape is part of the interface, version 11
 

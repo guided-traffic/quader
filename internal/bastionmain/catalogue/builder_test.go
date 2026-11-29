@@ -47,10 +47,17 @@ type fakeAPI struct {
 	daily int
 	// oci makes the package an image, whose versions are also listed by content (R-BAS-130).
 	oci bool
+	// second gives the generic repository a second file, in a folder, checked once at a time no rescan moves.
+	second bool
+	// described counts the reads of a generic file's description by its path.
+	described map[string]int
 }
 
 func newFake() *fakeAPI {
-	return &fakeAPI{now: "2026-11-26T10:00:00Z", bases: map[string]bool{}, bastions: map[string]bool{}, reads: map[string]int{}, latest: "1.0.0", daily: 28201}
+	return &fakeAPI{
+		now: "2026-11-26T10:00:00Z", bases: map[string]bool{}, bastions: map[string]bool{}, reads: map[string]int{}, latest: "1.0.0", daily: 28201,
+		described: map[string]int{},
+	}
 }
 
 func (f *fakeAPI) Get(_ context.Context, bastion, base, target string) (catalogue.Answer, error) {
@@ -84,6 +91,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	check := `"state":"clean","scannedAt":"` + f.now + `","database":"27001","databaseBuiltAt":"2026-11-26T07:58:00Z","engine":"1.5.5",
 		"scannerInstance":"quader-malware-scanner-clamav-7d9f8","age":"current","pressure":3,"due":false,"nextCheckInDays":29,"downloadsSince":4`
 	unit := `{` + check + `,"files":1,"currentFiles":1,"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"}}`
+	old := `"state":"clean","scannedAt":"2026-11-20T08:00:00Z","database":"26995","databaseBuiltAt":"2026-11-20T07:58:00Z"`
 	switch u.Path {
 	case "/api/v1/malware/signatures":
 		d := strconv.Itoa(f.daily)
@@ -151,9 +159,21 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	case "/api/v1/projects/acme/repositories/npm-local/client-setup", "/api/v1/projects/acme/repositories/files/client-setup":
 		return `{"snippets":[{"content":"npm config set registry ` + base + `/api/npm/acme/npm-local/ # ` + u.Query().Get("client") + `"}]}`, true
 	case "/api/v1/projects/acme/repositories/files/children":
+		switch {
+		case u.Query().Get("path") == "lib" && f.second:
+			return `{"items":[{"path":"lib/old.bin","kind":"file","malware":{` + old + `}}]}`, true
+		case f.second:
+			return `{"items":[{"path":"lib","kind":"folder"},{"path":"tool.bin","kind":"file","malware":{` + check + `}}]}`, true
+		}
 		return `{"items":[{"path":"tool.bin","kind":"file","malware":{` + check + `}}]}`, true
 	case "/api/v1/projects/acme/repositories/files/items":
-		return `{"path":"tool.bin","digests":{"sha256":"aa"},"upstreamUrl":"https://files.internal.corp/tool.bin","releasedBy":"user:carol"}`, true
+		p := u.Query().Get("path")
+		f.described[p]++
+		if p == "lib/old.bin" {
+			return `{"path":"lib/old.bin","digests":{"sha256":"bb"},"malware":{` + old + `}}`, true
+		}
+		return `{"path":"tool.bin","digests":{"sha256":"aa"},"upstreamUrl":"https://files.internal.corp/tool.bin","releasedBy":"user:carol",
+			"malware":{` + check + `}}`, true
 	}
 	return "", false
 }
@@ -288,8 +308,9 @@ func TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck(t *testing.T) {
 			continue
 		}
 		// A page of a list keeps each row's check (the owner, 2026-11-29; Q-MAL-133 as revised): a package's newest version's, a
-		// version's, a folder's file's, when and under which set, so that the list's mark classes it; the rest of the strip holds there too.
-		if isList(p) {
+		// version's, a folder's file's, when and under which set, so that the list's mark classes it; and so does a generic file's
+		// description, which has no state to put it back from. The rest of the strip holds there too.
+		if isList(p) || strings.HasPrefix(p, "files/acme/files/file/") {
 			row := string(d)
 			if !strings.Contains(row, `"scannedAt":"2026-11-26T10:00:00Z"`) || !strings.Contains(row, `"database":"27001"`) ||
 				!strings.Contains(row, `"databaseBuiltAt":"2026-11-26T07:58:00Z"`) {
@@ -322,8 +343,8 @@ func TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck(t *testing.T) {
 
 // TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged: a second run renders no unit whose fingerprint is unchanged, even though every
 // time moved, and writes only the pages of the lists of packages, whose rows keep their newest version's check; a rescan, a change of a
-// unit's checks alone, renders its lists again and nothing else of it (Q-MAL-133 as revised), keeping its other documents and the
-// signature objects they name; a run after it writes nothing; a changed fingerprint renders the package again, and a document whose bytes
+// unit's checks alone, writes what carries a check (Q-MAL-133): its lists, its version's state with the times of the version's own
+// document, its file's description, keeping its other documents and the signature objects they name; a run after it writes nothing; a changed fingerprint renders the package again, and a document whose bytes
 // are equal is not written; a package gone from the index is deleted whole.
 func TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged(t *testing.T) {
 	store, api := cataloguetest.New(), newFake()
@@ -354,23 +375,30 @@ func TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged(t *testing.T) {
 	store.Packages[key] = catalogue.Facts{Content: "f1", Checks: "c2"}
 	store.Repositories["acme/files"] = catalogue.Facts{Content: "r1", Checks: "c2"}
 	rep = run(t, b, reg(true, true))
-	if rep.Rendered != 0 || rep.Listed != 2 || rep.Documents != 2 || rep.Deleted != 0 {
-		t.Fatalf("a rescan: %+v (want the two units' lists alone rendered and written)", rep)
+	if rep.Rendered != 0 || rep.Listed != 2 || rep.Documents != 4 || rep.Deleted != 0 {
+		t.Fatalf("a rescan: %+v (want the two units' lists, the version's state and the file's description written)", rep)
 	}
 	docs := store.Raw(regID)
-	for _, p := range []string{versions, folder} {
-		if !strings.Contains(string(docs[p]), `"scannedAt":"2026-11-26T11:00:00Z"`) {
+	stateNow := "packages/" + pkgID + "/versions/1.0.0/state"
+	for _, p := range []string{versions, folder, "files/acme/files/file/tool.bin", stateNow} {
+		if !strings.Contains(string(docs[p]), `scannedAt":"2026-11-26T11:00:00Z"`) {
 			t.Errorf("%s kept the older check: %s", p, docs[p])
 		}
 	}
-	// The rest of the units stays as it was rendered (H-2310), and so do the signature objects their documents name.
-	for _, p := range []string{"packages/" + pkgID + "/versions/1.0.0/signatures", "files/acme/files/file/tool.bin", "signatures/objects/" + sigObject} {
+	// The state's other kinds keep the times of the version's last whole render: a rescan reads the version's own document alone.
+	var was, now struct {
+		Times map[string]map[string]any `json:"times"`
+	}
+	if json.Unmarshal([]byte(state), &was) != nil || json.Unmarshal(docs[stateNow], &now) != nil ||
+		now.Times["vulnerabilities"]["/grade/checkedAt"] != was.Times["vulnerabilities"]["/grade/checkedAt"] ||
+		now.Times["version"]["/files/0/malware/scannedAt"] != "2026-11-26T11:00:00Z" {
+		t.Errorf("the version's state after a rescan: %s (was %s)", docs[stateNow], state)
+	}
+	// The rest of the units stays as it was rendered, and so do the signature objects their documents name.
+	for _, p := range []string{"packages/" + pkgID + "/versions/1.0.0/signatures", "signatures/objects/" + sigObject} {
 		if _, ok := docs[p]; !ok {
 			t.Errorf("a rescan dropped %s", p)
 		}
-	}
-	if got := string(docs["packages/"+pkgID+"/versions/1.0.0/state"]); got != state {
-		t.Errorf("a rescan rendered the version's state again: %s", got)
 	}
 	seq := store.Seq(regID)
 	rep = run(t, b, reg(true, true))
@@ -398,6 +426,59 @@ func TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged(t *testing.T) {
 	ch, err := store.Changes(context.Background(), regID, seq, 1000)
 	if err != nil || ch.Validate(seq) != nil {
 		t.Fatalf("the change list after the deletion: %+v %v", ch, err)
+	}
+}
+
+// TestR_BAS_105_ARescanWritesWhatCarriesTheMovedChecks: a generic file's description carries its check as its folder's row does, from
+// which the Bastion's file page classes it (Q-MAL-133); a rescan of one of a repository's files reads that file's description again and
+// no other, writes the listing that holds it and not the one that does not, and writes the version's state with the version's own
+// document read again; a new signature set alone writes nothing but the catalogue's state.
+func TestR_BAS_105_ARescanWritesWhatCarriesTheMovedChecks(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	api.set(func(f *fakeAPI) { f.second = true })
+	key := catalogue.PackageKey{Format: "npm", Name: "left-pad"}
+	store.Packages[key] = catalogue.Facts{Content: "f1", Checks: "c1"}
+	store.Repositories["acme/files"] = catalogue.Facts{Content: "r1", Checks: "c1"}
+	b := builder(store, api)
+	run(t, b, reg(true, true))
+	docs := store.Raw(regID)
+	if d := string(docs["files/acme/files/file/lib/old.bin"]); !strings.Contains(d, `"scannedAt":"2026-11-20T08:00:00Z"`) ||
+		!strings.Contains(d, `"database":"26995"`) || !strings.Contains(d, `"databaseBuiltAt":"2026-11-20T07:58:00Z"`) {
+		t.Fatalf("the file's description lost its check: %s", d)
+	}
+	if d := string(docs["files/acme/files/file/tool.bin"]); strings.Contains(d, "engine") || strings.Contains(d, "scannerInstance") ||
+		strings.Contains(d, "nextCheckInDays") {
+		t.Fatalf("the file's description carries what a new set or the installation changes: %s", d)
+	}
+	lib := string(docs["files/acme/files/folder/lib"])
+
+	api.set(func(f *fakeAPI) { f.now = "2026-11-26T11:00:00Z" })
+	store.Packages[key] = catalogue.Facts{Content: "f1", Checks: "c2"}
+	store.Repositories["acme/files"] = catalogue.Facts{Content: "r1", Checks: "c2"}
+	rep := run(t, b, reg(true, true))
+	// The package's versions and its version's state, the root folder and tool.bin's description, and the pages of the lists of packages
+	// whose row is the version's; lib/ and old.bin are as they were.
+	pages := 0
+	for p := range docs {
+		if p == "index/0" || strings.HasSuffix(p, "/index/0") {
+			pages++
+		}
+	}
+	if rep.Rendered != 0 || rep.Listed != 2 || rep.Documents != 4+pages {
+		t.Fatalf("a rescan of tool.bin: %+v (%d pages of lists of packages)", rep, pages)
+	}
+	if api.described["tool.bin"] != 2 || api.described["lib/old.bin"] != 1 {
+		t.Errorf("the descriptions read: %v (want tool.bin's again and old.bin's once)", api.described)
+	}
+	docs = store.Raw(regID)
+	if !strings.Contains(string(docs["files/acme/files/file/tool.bin"]), `"scannedAt":"2026-11-26T11:00:00Z"`) ||
+		string(docs["files/acme/files/folder/lib"]) != lib {
+		t.Errorf("after the rescan: tool.bin %s, lib/ %s", docs["files/acme/files/file/tool.bin"], docs["files/acme/files/folder/lib"])
+	}
+
+	api.set(func(f *fakeAPI) { f.daily = 28202 })
+	if rep := run(t, b, reg(true, true)); rep.Rendered != 0 || rep.Listed != 0 || rep.Documents != 1 {
+		t.Fatalf("a new set: %+v (want the catalogue's state alone written)", rep)
 	}
 }
 
