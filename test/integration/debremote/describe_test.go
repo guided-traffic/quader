@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -78,16 +79,34 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 	}
 
 	// A file cached before the job existed has no row: the task describe, which an operator runs (and a worker queues when it
-	// starts), describes it from the stored file without a request to the upstream; a second run finds nothing left and queues nothing.
+	// starts), describes it from the stored file without a request to the upstream; a second run finds nothing left of the package and
+	// queues nothing for it. The task walks every repository of the database, so the test counts the jobs of this package by their
+	// keys, not the run's total.
+	describeKey, contentsKey := debdata.DescribeKey(e.repoID(repo), "quader-hello"), debdata.ContentsKey(e.repoID(repo), "quader-hello")
+	jobsOf := func(key string) int64 { return e.st.Number(`SELECT count(*) FROM job WHERE dedup_key = $1`, key) }
+	// Deleting the row deletes what the data archive's reader kept of the file with it (deb_contents references deb_binaries).
 	e.st.Exec(`DELETE FROM deb_binaries WHERE repo_id = $1`, e.repoID(repo))
 	upstream := e.stub.Counts().Total()
-	// The run queues the package, unless a run the scheduler queued (on a new database its latest due slot) queued it already.
-	if res := runTask(t, e, "describe"); !strings.Contains(res, `"queued": 1`) && !strings.Contains(res, `"queued": 0`) {
-		t.Errorf("the first run's result %s, want one package queued or none", res)
+	described := jobsOf(describeKey)
+	// The run queues the package's description, unless a run the scheduler queued (on a new database its latest due slot) queued it
+	// already: either way a job of the package's key follows the delete.
+	runTask(t, e, "describe")
+	if jobsOf(describeKey) == described {
+		t.Error("the first run queued no description of the package whose row was deleted")
 	}
 	eventually(t, 30*time.Second, "the row of the file cached before", func() bool { return e.rows("deb_binaries", repo) == 1 })
-	if res := runTask(t, e, "describe"); !strings.Contains(res, `"queued": 0`) {
-		t.Errorf("the second run's result %s, want nothing queued", res)
+	// The description queues the reading of the data archive after it wrote the row, in a transaction of its own; until that job has
+	// read the file the package is still left to read, and a run meanwhile queues the read again (one job may wait while another runs).
+	eventually(t, 30*time.Second, "the read of the data archive", func() bool {
+		return e.st.Number(`SELECT count(*) FROM deb_contents c JOIN deb_binaries b ON b.item_id = c.item_id WHERE b.repo_id = $1`, e.repoID(repo)) == 1 &&
+			e.st.Number(`SELECT count(*) FROM job WHERE dedup_key IN ($1, $2) AND state IN ('queued', 'running')`, describeKey, contentsKey) == 0
+	})
+	before := jobsOf(describeKey) + jobsOf(contentsKey)
+	if res := runTask(t, e, "describe"); !strings.Contains(res, `"state": "done"`) {
+		t.Errorf("the second run's result %s, want done", res)
+	}
+	if after := jobsOf(describeKey) + jobsOf(contentsKey); after != before {
+		t.Errorf("the second run queued %d job(s) for the described package", after-before)
 	}
 	if after := e.stub.Counts().Total(); after != upstream {
 		t.Errorf("the description of the cached file made %d requests to the upstream", after-upstream)
