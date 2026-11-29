@@ -14,7 +14,7 @@ area: they are under **Your work**, for administrators too.
 
 | Part | What it says |
 |---|---|
-| Instance bar | The worst state first, in the words of [System status](../operate/operations.md#system-status) (**No ready replica of the role …**, **Degraded**, **All roles ready**), storage connections unreachable or detached, **Replicas are being replaced** during an update; then the version, the **Base URL** and the ready replicas |
+| Instance bar | The worst state first, in the words of [System status](../operate/monitor.md#system-status) (**No ready replica of the role …**, **Degraded**, **All roles ready**), storage connections unreachable or detached, **Replicas are being replaced** during an update; then the version, the **Base URL** and the ready replicas |
 | **Components** | A card per role a replica runs (`api`, `packages`, `worker`; `all` on a development installation) with the figures below |
 | **Dependencies** | PostgreSQL, Valkey and **Storage**, each with its readiness check over the live replicas; **Storage** with the six tiles of [Storage](../operate/storage.md#the-summary) |
 | **Content and access** | Repositories by class, packages and versions, endpoints, Bastions, projects, users, groups, service accounts and active tokens; **View repositories**, **View projects**, **View users** and **View tokens** lead on |
@@ -37,4 +37,4 @@ area: they are under **Your work**, for administrators too.
 - **Stored**, on the **Storage** card, counts each distinct content once, however many repositories hold it. It is not what the object
   store bills, nor a project's **Storage**, which counts per reference ([Projects](projects.md)).
 - Counts are reused for 30 seconds; the line under the cards says when they were taken.
-- The figures are the current state. For trends and alerts use the metrics ([Monitor](../operate/operations.md#metrics)).
+- The figures are the current state. For trends and alerts use the metrics ([Monitor](../operate/monitor.md#metrics)).

@@ -140,7 +140,7 @@ The backup alerts exist only with `backup.enabled: true`.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderMirrorFailing` | W | A mirror failed three passes in a row | **Last error** of [the mirror's status](../administer/repositories.md#the-status-of-a-mirror) |
+| `QuaderMirrorFailing` | W | A mirror failed three passes in a row | **Last error** of [the mirror's status](../administer/remote-repositories.md#the-status-of-a-mirror) |
 | `QuaderMirrorStale` | W | A mirror is over an hour behind | A worker claims the queue `mirror`; a rate limit, a reached bound, or **No bound** (give it a scope or a limit) |
 
 ### Bastions

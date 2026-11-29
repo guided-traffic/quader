@@ -92,7 +92,7 @@ Under it stand the pass in progress, the last complete pass, the next pass, the 
 bound. With `repositories:write-config` or as the project's Owner, **Pause**, **Resume** and **Run a pass now** act at once; its
 arrow offers **Run a full pass**. A Maintainer asks for a pass through the API (`POST …/mirror/run`). Anyone without
 `repositories:write-config` may ask 10 minutes after the last pass ended (`mirror_pass_too_soon`). The pass is a job of kind
-`mirror-pass` ([Monitor](../operate/operations.md)).
+`mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
 
 ## Delivery of a remote repository
 
