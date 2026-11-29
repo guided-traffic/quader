@@ -88,7 +88,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'upstream-registries', screen: 'admin-upstream', kind: 'admin', state: '', region: 'main quader-upstream-registries' },
   { id: 'download-limits-rules', screen: 'admin-limits', kind: 'admin', state: '', region: 'main quader-limits-frame' },
   { id: 'download-links', screen: 'admin-settings-storage-links', kind: 'admin', state: '', region: 'main quader-storage-download-links' },
-  { id: 'admin-dashboard', screen: 'admin-dashboard', kind: 'admin', state: '', region: 'main quader-dashboard' },
+  { id: 'admin-dashboard', screen: 'admin-dashboard', kind: 'admin', state: '', region: 'main quader-dashboard', maskNumbers: true },
   // Bastion (docs/manual/bastion/): the card of a healthy registration opened, the section Limits of one that warns, the row of the
   // direct reads with the connections a Bastion cannot read, and a project's packages on a Bastion's web interface.
   { id: 'bastion-card', screen: 'admin-bastions-states', kind: 'admin', state: 'open', region: 'main quader-bastion-card >> nth=0', height: 540 },
@@ -155,20 +155,24 @@ export async function shootRegion(page: Page, region: Locator, path: string, hei
 export const shotDir = join(root, 'docs', 'manual', 'shots');
 
 /**
- * The accessibility snapshot of a region with what changes from run to run masked: clock times, dates, relative times, digests, the
- * public hints of the seed's tokens (a new random token every run), and with `maskNumbers` every number.
+ * The accessibility snapshot of a region with what changes from run to run masked: clock times and dates (also URL-encoded in a
+ * link), Unix seconds, relative times (a bare "now" too, which turns into "1 minute ago" while a run goes on), digests, the public hints of the seed's tokens (a new random token every run), and with
+ * `maskNumbers` every number.
  */
 export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers'>): Promise<string> {
   const raw = await region.ariaSnapshot();
   const masked = raw
     .replace(/\bqdr_([a-z]{2,8})_[0-9A-Za-z]{4}\b/g, 'qdr_$1_<hint>')
+    .replace(/\b\d{4}-\d{2}-\d{2}T\d{2}%3A\d{2}%3A\d{2}(?:\.\d+)?Z/g, '<time>')
+    .replace(/\b1\d{9}\b/g, '<epoch>')
     .replace(/\b(sha256|sha512|sha1):[0-9a-f]{8,}\b/gi, '<digest>')
     .replace(/\b[0-9a-f]{12,}\b/gi, '<digest>')
     .replace(/\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g, '<time>')
     .replace(/\b\d{1,2}\.\d{1,2}\.\d{4}(?: \d{1,2}:\d{2}(?::\d{2})?)?(?: \([A-Z][a-z]{1,2}\.\))?/g, '<time>')
     .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, '<time>')
     .replace(/\b(?:in )?(?:an?|\d+) (?:second|minute|hour|day|week|month|year)s?(?: ago| from now)?\b/g, '<time>')
-    .replace(/\b(?:yesterday|today|tomorrow|just now)\b/gi, '<time>');
+    .replace(/\b(?:yesterday|today|tomorrow|just now)\b/gi, '<time>')
+    .replace(/\bnow\b/g, '<time>');
   return (shot?.maskNumbers ? masked.replace(/\d[\d,.]*/g, '<n>').replace(/<n> (?:[KMGT]i?)?B\b/g, '<n> <unit>') : masked).trimEnd() + '\n';
 }
 

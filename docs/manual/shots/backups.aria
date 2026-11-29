@@ -15,10 +15,10 @@
   - definition: –
   - term: Expected interval
   - definition: 1 d
-- region "Start a backup now":
-  - heading "Start a backup now" [level=2]
+- region "Start a backup <time>":
+  - heading "Start a backup <time>" [level=2]
   - paragraph: "No button on this screen starts a backup. Run this command with access to the cluster:"
-  - text: kubectl -n <namespace> create job --from=cronjob/<cronjob> <cronjob>-manual-1795921655
+  - text: kubectl -n <namespace> create job --from=cronjob/<cronjob> <cronjob>-manual-<epoch>
   - button "Copy the command"
   - paragraph: The installation does not say its namespace or its CronJob name. Replace the placeholders in angle brackets.
   - list:

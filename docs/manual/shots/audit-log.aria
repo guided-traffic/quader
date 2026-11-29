@@ -4,9 +4,9 @@
 - checkbox "Show times in UTC"
 - text: Show times in UTC
 - link "Export CSV":
-  - /url: /api/v1/audit/events/export?from=2026-11-28T03%3A07%3A33.596Z&to=2026-11-29T03%3A07%3A33.596Z&format=csv
+  - /url: /api/v1/audit/events/export?from=<time>&to=<time>&format=csv
 - link "Export JSON Lines":
-  - /url: /api/v1/audit/events/export?from=2026-11-28T03%3A07%3A33.596Z&to=2026-11-29T03%3A07%3A33.596Z&format=jsonl
+  - /url: /api/v1/audit/events/export?from=<time>&to=<time>&format=jsonl
 - table "Audit events, newest first":
   - caption: Audit events, newest first
   - rowgroup:
@@ -21,9 +21,9 @@
         - text: Outcome
         - button "About the column Outcome"
   - rowgroup:
-    - 'row "now for 10 s ci:gitlab-internal/platform-release 10. 40. 0. 12 Downloaded Show the items: Downloaded platform/release-tools 2026.11.26 web-frontend/ images platform/ release-tools 2026.11.26 · 6 items · 84.0 KiB Web frontend Success"':
-      - cell "now for 10 s":
-        - time: now
+    - 'row "<time> for 10 s ci:gitlab-internal/platform-release 10. 40. 0. 12 Downloaded Show the items: Downloaded platform/release-tools 2026.11.26 web-frontend/ images platform/ release-tools 2026.11.26 · 6 items · 84.0 KiB Web frontend Success"':
+      - cell "<time> for 10 s":
+        - time: <time>
         - text: for 10 s
       - cell "ci:gitlab-internal/platform-release 10. 40. 0. 12"
       - rowheader "Downloaded":

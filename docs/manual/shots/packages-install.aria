@@ -1052,7 +1052,7 @@
     - option "web-frontend/npm-internal"
   - text: From
   - combobox "From":
-    - option "This installation (localhost:4800)" [selected]
+    - option "This installation (localhost:4700)" [selected]
     - option "Bastion dmz-berlin · packages.dmz-berlin.example.com"
   - tablist:
     - tab "npm" [selected]

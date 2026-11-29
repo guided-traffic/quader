@@ -53,7 +53,7 @@
             - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=unknown
             - text: "0"
       - paragraph:
-        - text: · Checked now ·
+        - text: · Checked <time> ·
         - time: <time>
   - tabpanel "Files"
   - tabpanel "Signatures"
@@ -67,4 +67,4 @@
         - /url: /ui/en/legal/privacy
     - listitem:
       - text: As of
-      - time: now
+      - time: <time>

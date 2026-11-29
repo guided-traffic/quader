@@ -4,7 +4,7 @@
   - /url: /ui/admin/endpoints/default/rules/new
 - note: "This endpoint is in mode \"all\": it exposes everything the caller may read, so its exposure rules have no effect here."
 - text: Base URL
-- textbox "Base URL": https://localhost:4800
+- textbox "Base URL": https://localhost:4700
 - text: Exposure
 - textbox "Exposure": all
 - text: Surface
@@ -24,7 +24,7 @@
         - columnheader "Enabled"
         - columnheader "Actions"
     - rowgroup:
-      - 'row "customer-releases Released files for customers. Repository web-frontend/assets Pre-releases No Enabled: customer-releases disabled Copy client address https://localhost:4800/files/web-frontend/assets/ Actions for customer-releases"':
+      - 'row "customer-releases Released files for customers. Repository web-frontend/assets Pre-releases No Enabled: customer-releases disabled Copy client address https://localhost:4700/files/web-frontend/assets/ Actions for customer-releases"':
         - rowheader "customer-releases Released files for customers.":
           - link "customer-releases":
             - /url: /ui/admin/endpoints/default/rules/customer-releases
@@ -37,6 +37,6 @@
         - 'cell "Enabled: customer-releases disabled"':
           - 'switch "Enabled: customer-releases"'
           - text: disabled
-        - cell "Copy client address https://localhost:4800/files/web-frontend/assets/ Actions for customer-releases":
-          - button "Copy client address https://localhost:4800/files/web-frontend/assets/"
+        - cell "Copy client address https://localhost:4700/files/web-frontend/assets/ Actions for customer-releases":
+          - button "Copy client address https://localhost:4700/files/web-frontend/assets/"
           - button "Actions for customer-releases"

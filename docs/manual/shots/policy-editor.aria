@@ -141,7 +141,7 @@
 - text: Repository selectors
 - textbox "Repository selectors": npm-internal assets npm-*
 - paragraph: "One per line: a key (npm-internal), a pattern (npm-team-*) or a class (@any-local, @any-remote, @any-virtual, @any), optionally with a format (@any-local:npm)."
-- status: "Repositories covered now: 4"
+- status: "Repositories covered <time>: 4"
 - group "Repositories of the project":
   - text: "Repositories of the project:"
   - button "Add selector assets"

@@ -32,13 +32,13 @@
       - cell "Records 0"
       - cell "Rejected 0"
       - cell "Unevaluable 0"
-    - row "OSV npm Mode Mirror repository State Current Last sync now Failures 0 Records 1,625 Rejected 0 Unevaluable 0 Next run <time>":
+    - row "OSV npm Mode Mirror repository State Current Last sync <time> Failures 0 Records 1,625 Rejected 0 Unevaluable 0 Next run <time>":
       - rowheader "OSV npm"
       - cell "Mode Mirror repository"
       - cell "State Current"
-      - cell "Last sync now":
+      - cell "Last sync <time>":
         - text: Last sync
-        - time: now
+        - time: <time>
       - cell "Failures 0"
       - cell "Records 1,625"
       - cell "Rejected 0"
@@ -58,17 +58,17 @@
       - cell "Records 0"
       - cell "Rejected 0"
       - cell "Unevaluable 0"
-- group "Run now":
-  - button "Run the incremental sync now"
-  - button "Run a full sync now"
-  - button "Refresh the known-exploited catalog now" [disabled]
-  - button "Fetch the image database now"
+- group "Run <time>":
+  - button "Run the incremental sync <time>"
+  - button "Run a full sync <time>"
+  - button "Refresh the known-exploited catalog <time>" [disabled]
+  - button "Fetch the image database <time>"
 - paragraph:
   - text: CISA KEV is off, so its catalog cannot be refreshed. The setting
   - code: vulnerabilities.sources.kev.mode
   - text: turns it on.
 - paragraph:
-  - text: The image scanners, what they scan now and the database they scan with are under
+  - text: The image scanners, what they scan <time> and the database they scan with are under
   - link "Settings › Vulnerability scanning":
     - /url: /ui/admin/settings/vulnerabilities
   - text: .
@@ -83,5 +83,5 @@
     - code: vulnerabilities.sources.kev.repository
     - text: for the catalog). Whoever may deploy to that repository decides the advisory data of this installation.
   - heading "OSV npm" [level=3]
-  - text: "curl -fsSLO https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip printf 'header = \"Authorization: Bearer %s\"\\n' \"${QUADER_TOKEN}\" | curl -fsS --config - -T all.zip https://localhost:4600/files/platform/advisory-mirror/osv/npm/all.zip"
+  - text: "curl -fsSLO https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip printf 'header = \"Authorization: Bearer %s\"\\n' \"${QUADER_TOKEN}\" | curl -fsS --config - -T all.zip https://localhost:4700/files/platform/advisory-mirror/osv/npm/all.zip"
   - button "Copy the commands"

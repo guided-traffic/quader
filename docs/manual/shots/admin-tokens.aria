@@ -16,12 +16,12 @@
         - button "About the column Last used"
       - columnheader "Actions"
   - rowgroup:
-    - row "Select laptop laptop qdr_pat_uBNk Owner sam Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke laptop":
+    - row "Select laptop laptop qdr_pat_<hint> Owner sam Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke laptop":
       - cell "Select laptop":
         - checkbox "Select laptop"
-      - rowheader "laptop qdr_pat_uBNk":
+      - rowheader "laptop qdr_pat_<hint>":
         - text: laptop
-        - code: qdr_pat_uBNk
+        - code: qdr_pat_<hint>
       - cell "Owner sam"
       - cell "Scope All repository permissions of the owner, without administration"
       - cell "Expires <time>":
@@ -30,12 +30,12 @@
       - cell "Last used Not used yet"
       - cell "Revoke laptop":
         - button "Revoke laptop"
-    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_3rOz Owner sa:web-frontend/npm-internal/frontend-release-pipeline-of-the-customer-portal-team Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint> Owner sa:web-frontend/npm-internal/frontend-release-pipeline-of-the-customer-portal-team Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
       - cell "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
         - checkbox "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
-      - rowheader "nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_3rOz":
+      - rowheader "nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint>":
         - text: nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site
-        - code: qdr_sat_3rOz
+        - code: qdr_sat_<hint>
       - cell "Owner sa:web-frontend/npm-internal/frontend-release-pipeline-of-the-customer-portal-team"
       - cell "Scope All repository permissions of the owner, without administration"
       - cell "Expires <time>":
@@ -44,12 +44,12 @@
       - cell "Last used Not used yet"
       - cell "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
         - button "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
-    - row "Select release release qdr_sat_MOu1 Owner sa:web-frontend/npm-internal/frontend-release-pipeline-of-the-customer-portal-team Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Revoke release":
+    - row "Select release release qdr_sat_<hint> Owner sa:web-frontend/npm-internal/frontend-release-pipeline-of-the-customer-portal-team Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Revoke release":
       - cell "Select release":
         - checkbox "Select release"
-      - rowheader "release qdr_sat_MOu1":
+      - rowheader "release qdr_sat_<hint>":
         - text: release
-        - code: qdr_sat_MOu1
+        - code: qdr_sat_<hint>
       - cell "Owner sa:web-frontend/npm-internal/frontend-release-pipeline-of-the-customer-portal-team"
       - cell "Scope All repository permissions of the owner, without administration"
       - cell "Expires <time>":
@@ -60,12 +60,12 @@
         - time: <time>
       - cell "Revoke release":
         - button "Revoke release"
-    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_QX6l Owner sa:web-frontend/release-pipeline Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint> Owner sa:web-frontend/release-pipeline Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
       - cell "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
         - checkbox "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
-      - rowheader "nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_QX6l":
+      - rowheader "nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint>":
         - text: nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site
-        - code: qdr_sat_QX6l
+        - code: qdr_sat_<hint>
       - cell "Owner sa:web-frontend/release-pipeline"
       - cell "Scope All repository permissions of the owner, without administration"
       - cell "Expires <time>":
@@ -76,12 +76,12 @@
         - time: <time>
       - cell "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
         - button "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
-    - row "Select release release qdr_sat_cGL2 Owner sa:web-frontend/release-pipeline Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke release":
+    - row "Select release release qdr_sat_<hint> Owner sa:web-frontend/release-pipeline Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke release":
       - cell "Select release":
         - checkbox "Select release"
-      - rowheader "release qdr_sat_cGL2":
+      - rowheader "release qdr_sat_<hint>":
         - text: release
-        - code: qdr_sat_cGL2
+        - code: qdr_sat_<hint>
       - cell "Owner sa:web-frontend/release-pipeline"
       - cell "Scope All repository permissions of the owner, without administration"
       - cell "Expires <time>":
@@ -90,12 +90,12 @@
       - cell "Last used Not used yet"
       - cell "Revoke release":
         - button "Revoke release"
-    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_7rWT Owner sa:backup-reader Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint> Owner sa:backup-reader Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
       - cell "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
         - checkbox "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
-      - rowheader "nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_7rWT":
+      - rowheader "nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint>":
         - text: nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site
-        - code: qdr_sat_7rWT
+        - code: qdr_sat_<hint>
       - cell "Owner sa:backup-reader"
       - cell "Scope All repository permissions of the owner, without administration"
       - cell "Expires <time>":
@@ -104,12 +104,12 @@
       - cell "Last used Not used yet"
       - cell "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
         - button "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
-    - row "Select release release qdr_sat_veQc Owner sa:backup-reader Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Revoke release":
+    - row "Select release release qdr_sat_<hint> Owner sa:backup-reader Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Revoke release":
       - cell "Select release":
         - checkbox "Select release"
-      - rowheader "release qdr_sat_veQc":
+      - rowheader "release qdr_sat_<hint>":
         - text: release
-        - code: qdr_sat_veQc
+        - code: qdr_sat_<hint>
       - cell "Owner sa:backup-reader"
       - cell "Scope All repository permissions of the owner, without administration"
       - cell "Expires <time>":

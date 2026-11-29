@@ -4,7 +4,7 @@
   - /url: /ui/projects/web-frontend/repositories/npm
 - img "Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)": fort
 - text: npm Virtual
-- textbox "Client address": https://localhost:4600/api/npm/web-frontend/npm/
+- textbox "Client address": https://localhost:4700/api/npm/web-frontend/npm/
 - button "Copy client address"
 - text: Client
 - combobox "Client":
@@ -15,7 +15,7 @@
 - text: Install from
 - button "About Install from"
 - combobox "Install from":
-  - option "This installation (localhost:4600)" [selected]
+  - option "This installation (localhost:4700)" [selected]
   - option "Bastion dmz-berlin · packages.dmz-berlin.example.com"
 - paragraph:
   - strong: Token
@@ -36,7 +36,7 @@
     - text: .npmrc
     - button "Download .npmrc": Download
     - button "Copy snippet"
-    - text: "registry=https://localhost:4600/api/npm/web-frontend/npm/ //localhost:4600/api/npm/web-frontend/npm/:_authToken=${QUADER_TOKEN}"
+    - text: "registry=https://localhost:4700/api/npm/web-frontend/npm/ //localhost:4700/api/npm/web-frontend/npm/:_authToken=${QUADER_TOKEN}"
 - region "Install":
   - heading "Install" [level=2]
   - figure "Command, shell":
@@ -49,7 +49,7 @@
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: $ npm publish --registry https://localhost:4600/api/npm/web-frontend/npm/
+    - text: $ npm publish --registry https://localhost:4700/api/npm/web-frontend/npm/
 - region "Guide":
   - heading "Guide" [level=2]
   - heading "What a virtual repository is" [level=3]:

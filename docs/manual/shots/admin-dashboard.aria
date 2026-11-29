@@ -1,124 +1,124 @@
-- heading "Dashboard" [level=1]
+- heading "Dashboard" [level=<n>]
 - button "Pause automatic refresh"
-- button "Refresh now"
+- button "Refresh <time>"
 - region "Instance":
-  - heading "Instance" [level=2]
+  - heading "Instance" [level=<n>]
   - text: Degraded Version
   - strong: dev
   - text: Base URL
-  - strong: https://localhost:4600
+  - strong: https://localhost:<n>
   - text: Replicas
-  - strong: 1 of 1 ready
+  - strong: <n> of <n> ready
   - link "System status":
     - /url: /ui/admin/system
-- heading "Components" [level=2]
+- heading "Components" [level=<n>]
 - region "all":
-  - heading "all" [level=3]
-  - text: 1 of 1 ready
+  - heading "all" [level=<n>]
+  - text: <n> of <n> ready
   - term: Requests
-  - definition: 18.6 per second
-  - term: Latency p95
-  - definition: 273 ms
+  - definition: <n> per second
+  - term: Latency p<n>
+  - definition: <n> ms
   - term: Server errors
-  - definition: 0 per second
+  - definition: <n> per second
   - term: In flight
-  - definition: "3"
+  - definition: "<n>"
   - term: CPU
-  - definition: 0.07 of 6 cores
+  - definition: <n> of <n> cores
   - term: Memory
-  - definition: 160.9 MiB
-- heading "Dependencies" [level=2]
+  - definition: <n> <unit>
+- heading "Dependencies" [level=<n>]
 - region "PostgreSQL":
-  - heading "PostgreSQL" [level=3]
-  - text: Connected 12.8 ms
+  - heading "PostgreSQL" [level=<n>]
+  - text: Connected <n> ms
   - term: Server version
-  - definition: 18.6 (Debian 18.6-1.pgdg13+2)
+  - definition: <n> (Debian <n>-<n>pgdg<n>+<n>)
   - term: Schema version
-  - definition: "164"
+  - definition: "<n>"
   - term: Pooler
   - definition: none
   - term: Connections of the answering replica
-  - definition: 9 of 24
+  - definition: <n> of <n>
 - region "Valkey":
-  - heading "Valkey" [level=3]
-  - text: Connected 1.2 ms
+  - heading "Valkey" [level=<n>]
+  - text: Connected <n> ms
   - term: Mode
   - definition: standalone
   - term: TLS
   - definition: verify-full
   - term: Replicas with a degraded view
-  - definition: "0"
+  - definition: "<n>"
 - region "Storage":
-  - heading "Storage" [level=3]
-  - text: Connected 11 ms
+  - heading "Storage" [level=<n>]
+  - text: Connected <n> ms
   - list:
     - listitem:
-      - link "Connections Healthy 1 of 1 reachable":
+      - link "Connections Healthy <n> of <n> reachable":
         - /url: /ui/admin/settings/storage#connections
     - listitem:
       - link "Availability One store No copy elsewhere":
         - /url: /ui/admin/settings/storage#availability
     - listitem:
-      - link "Encryption Off 0 of 1 connections":
+      - link "Encryption Off <n> of <n> connections":
         - /url: /ui/admin/settings/storage#encryption
     - listitem:
-      - link "Integrity Verified Scrub 100 %":
+      - link "Integrity Verified Scrub <n> %":
         - /url: /ui/admin/settings/storage#integrity
     - listitem:
-      - link "Problems · 24 h None":
+      - link "Problems · <n> h None":
         - /url: /ui/admin/settings/storage#problems
-    - listitem: Stored 18.9 MiB
+    - listitem: Stored <n> <unit>
   - link "Storage":
     - /url: /ui/admin/settings/storage
-- heading "Content and access" [level=2]
+- heading "Content and access" [level=<n>]
 - region "Repositories":
-  - heading "Repositories" [level=3]
-  - text: "44"
+  - heading "Repositories" [level=<n>]
+  - text: "<n>"
   - term: Local
-  - definition: "15"
+  - definition: "<n>"
   - term: Remote
-  - definition: "23"
+  - definition: "<n>"
   - term: Virtual
-  - definition: "5"
+  - definition: "<n>"
   - term: System
-  - definition: "1"
+  - definition: "<n>"
   - link "View repositories":
     - /url: /ui/repositories
 - region "Packages":
-  - heading "Packages" [level=3]
-  - text: "131"
+  - heading "Packages" [level=<n>]
+  - text: "<n>"
   - term: Versions
-  - definition: "255"
+  - definition: "<n>"
   - term: Endpoints
-  - definition: "1"
+  - definition: "<n>"
   - term: Bastions
-  - definition: "2"
+  - definition: "<n>"
   - term: Projects
-  - definition: "5"
+  - definition: "<n>"
   - link "View projects":
     - /url: /ui/projects
 - region "Identity":
-  - heading "Identity" [level=3]
+  - heading "Identity" [level=<n>]
   - term: Users
-  - definition: "5"
+  - definition: "<n>"
   - term: Groups
-  - definition: "1"
+  - definition: "<n>"
   - term: Service accounts
-  - definition: "3"
+  - definition: "<n>"
   - term: Active tokens
-  - definition: "9"
+  - definition: "<n>"
   - link "View users":
     - /url: /ui/admin/users
   - link "View tokens":
     - /url: /ui/admin/tokens
 - region "Operations":
-  - heading "Operations" [level=3]
+  - heading "Operations" [level=<n>]
   - term: Jobs running
-  - definition: "1"
+  - definition: "<n>"
   - term: Jobs queued
-  - definition: "0"
+  - definition: "<n>"
   - term: Jobs failed <time>
-  - definition: "2"
+  - definition: "<n>"
   - term: Last backup
   - definition: No backup yet
   - term: Active key
