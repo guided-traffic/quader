@@ -36,8 +36,8 @@ type Memory struct {
 	docs map[string][]byte // sha -> gzip
 	// Packages and Repositories are the facts the builder fingerprints with; a test changes them to stand for a change in the
 	// database.
-	Packages     map[catalogue.PackageKey]string
-	Repositories map[string]string
+	Packages     map[catalogue.PackageKey]catalogue.Facts
+	Repositories map[string]catalogue.Facts
 	// SearchWords are the words of the search vectors of a version's documentation entries by "<repository>\x00<name>\x00<version>",
 	// each by "<type>/<name>" (DocSearchWords).
 	SearchWords map[string]map[string][]string
@@ -49,7 +49,7 @@ type Memory struct {
 func New(regs ...catalogue.Registered) *Memory {
 	return &Memory{
 		regs: regs, by: map[string]*registration{}, docs: map[string][]byte{},
-		Packages: map[catalogue.PackageKey]string{}, Repositories: map[string]string{}, SearchWords: map[string]map[string][]string{},
+		Packages: map[catalogue.PackageKey]catalogue.Facts{}, Repositories: map[string]catalogue.Facts{}, SearchWords: map[string]map[string][]string{},
 	}
 }
 
@@ -217,10 +217,10 @@ func (m *Memory) Sweep(context.Context) (int64, error) {
 }
 
 // PackageFacts implements catalogue.Store.
-func (m *Memory) PackageFacts(context.Context) (map[catalogue.PackageKey]string, error) {
+func (m *Memory) PackageFacts(context.Context) (map[catalogue.PackageKey]catalogue.Facts, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := map[catalogue.PackageKey]string{}
+	out := map[catalogue.PackageKey]catalogue.Facts{}
 	for k, v := range m.Packages {
 		out[k] = v
 	}
@@ -228,10 +228,10 @@ func (m *Memory) PackageFacts(context.Context) (map[catalogue.PackageKey]string,
 }
 
 // RepositoryFacts implements catalogue.Store.
-func (m *Memory) RepositoryFacts(context.Context, []string) (map[string]string, error) {
+func (m *Memory) RepositoryFacts(context.Context, []string) (map[string]catalogue.Facts, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := map[string]string{}
+	out := map[string]catalogue.Facts{}
 	for k, v := range m.Repositories {
 		out[k] = v
 	}

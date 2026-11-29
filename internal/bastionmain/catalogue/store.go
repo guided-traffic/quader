@@ -65,6 +65,10 @@ type Registered struct {
 // PackageKey names a package by its format and its normalized name.
 type PackageKey struct{ Format, Name string }
 
+// Facts are what a unit is fingerprinted with (R-BAS-105): Content, what changes its documents and is no time, and Checks, the malware
+// checks of its files (when, under which set and its date), which only its lists carry (malware-scanning.md Q-MAL-133 as revised).
+type Facts struct{ Content, Checks string }
+
 // Stored is a kept document: the SHA-256 and the size of its raw bytes and its compressed bytes.
 type Stored struct {
 	SHA256 string
@@ -96,9 +100,10 @@ type Store interface {
 	Finish(ctx context.Context, id string, salt []byte, base string, public iface.CataloguePublic, changed bool) error
 	// Sweep deletes the documents no row names.
 	Sweep(ctx context.Context) (int64, error)
-	PackageFacts(ctx context.Context) (map[PackageKey]string, error)
-	// RepositoryFacts answers the fingerprint of every repository of the formats by its qualified name.
-	RepositoryFacts(ctx context.Context, formats []string) (map[string]string, error)
+	// PackageFacts answers the facts of every package by its format and name, over every repository that holds it.
+	PackageFacts(ctx context.Context) (map[PackageKey]Facts, error)
+	// RepositoryFacts answers the facts of every repository of the formats by its qualified name.
+	RepositoryFacts(ctx context.Context, formats []string) (map[string]Facts, error)
 	// DocSearchWords answers the words of the search vector of every entry of a version's documentation in the repository
 	// "<project>/<repo>" by "<type>/<name>" (formats/ansible.md R-ANS-036): what the tree's searchWords are made of (R-BAS-124).
 	DocSearchWords(ctx context.Context, repository, name, version string) (map[string][]string, error)
@@ -295,12 +300,12 @@ func (s *DB) Sweep(ctx context.Context) (n int64, err error) {
 }
 
 // PackageFacts implements [Store].
-func (s *DB) PackageFacts(ctx context.Context) (map[PackageKey]string, error) {
-	out := map[PackageKey]string{}
+func (s *DB) PackageFacts(ctx context.Context) (map[PackageKey]Facts, error) {
+	out := map[PackageKey]Facts{}
 	err := s.read(ctx, func(qs *q.Queries) error {
 		rows, err := qs.BastionCataloguePackageFacts(ctx)
 		for _, r := range rows {
-			out[PackageKey{Format: r.Format, Name: r.Name}] = r.Fingerprint
+			out[PackageKey{Format: r.Format, Name: r.Name}] = Facts{Content: r.Fingerprint, Checks: r.Checks}
 		}
 		return err
 	})
@@ -308,15 +313,15 @@ func (s *DB) PackageFacts(ctx context.Context) (map[PackageKey]string, error) {
 }
 
 // RepositoryFacts implements [Store].
-func (s *DB) RepositoryFacts(ctx context.Context, formats []string) (map[string]string, error) {
-	out := map[string]string{}
+func (s *DB) RepositoryFacts(ctx context.Context, formats []string) (map[string]Facts, error) {
+	out := map[string]Facts{}
 	if len(formats) == 0 {
 		return out, nil
 	}
 	err := s.read(ctx, func(qs *q.Queries) error {
 		rows, err := qs.BastionCatalogueRepositoryFacts(ctx, formats)
 		for _, r := range rows {
-			out[r.Repository] = r.Fingerprint
+			out[r.Repository] = Facts{Content: r.Fingerprint, Checks: r.Checks}
 		}
 		return err
 	})

@@ -11413,7 +11413,7 @@ es heute von diesem Scanner gibt? Welche Version hat der Stand heute und wann ha
 - **How current a check is** ([Q-UI-1511](#q-ui-1511--the-tone-and-the-glyph-of-checked-say-how-current-the-check-is)): **Checked** is
   green with a shield (`verified_user`) while its recheck is not overdue, under today's signatures or older ones (`age` `current`,
   `older`, `due`); amber with a shield and a question mark (`gpp_maybe`) once it is overdue; in the text's colour with a plain shield
-  (`shield`) where no class is known (a Bastion's list of versions, R-UI-258). How old the signatures were the details say (then and
+  (`shield`) where no class is known (a Bastion's generic file's page, R-UI-258). How old the signatures were the details say (then and
   today). **Malware** is red, **Not checkable** amber, **Unchecked** neutral and amber where the installation lacks a scanner or
   signatures (Q-UI-1214), **Released** neutral. The colour is never alone: the word, the glyph's shape and the accessible name ("Malware
   scan: Checked, under older signatures. Details") carry the state.
@@ -11654,9 +11654,9 @@ sees the main installation's word and the details a visitor can judge, nothing o
   carries no class, as every copy at a Bastion does (Q-MAL-133), the mark computes it from the check's set's build time, today's and the
   bounds ([Q-MAL-138](malware-scanning.md#q-mal-138--a-bastion-classes-a-check-by-the-dates-of-the-signatures-alone),
   `ageBySignatures` of [malware-age.ts](../../web/src/app/shared/malware/malware-age.ts)), in R-UI-255's tones and glyphs. A version's page
-  carries the check's times from the version's state (Q-UI-1451) and is classed, and so is a package's row of a list, which carries its
-  newest version's check (Q-MAL-133 as revised on 2026-11-29); a list of versions carries none and its mark stands without a class, its
-  details naming the page that says when it was checked and under which signatures
+  carries the check's times from the version's state (Q-UI-1451) and is classed, and so is every row of a list, which carries its check
+  (Q-MAL-133 as revised on 2026-11-29): a package's newest version's, a version's or image's, a folder's file's. A generic file's page
+  carries none and its mark stands without a class
   ([Q-UI-1541](#q-ui-1541--a-lists-mark-at-a-bastion-says-which-page-tells-when-it-was-checked),
   [Q-MAL-139](malware-scanning.md#q-mal-139--a-list-at-a-bastion-names-no-class-the-versions-page-does)).
 - **The details leave out what the copy lacks** ([Q-UI-1542](#q-ui-1542--the-details-at-a-bastion-leave-out-what-its-copy-lacks)): no
@@ -11677,10 +11677,11 @@ Acceptance criteria:
 
 - Vitest ([malware.spec.ts](../../web/src/bastion/malware.spec.ts), eight cases, about 0.25 s): today's signatures are the Bastion's own
   read; the class by the dates (current, older, due at the cycle, overdue after its bound, a `too_large` verdict never due, none without a
-  set); a version's page in each class with its facts and without the engine, the replica or a next check; a list of versions' mark
-  without a class, with the page that tells, never on that page itself, malware and a release in their words; a package's row classed
-  by its newest version's check, green under signatures a day older, with when and under which signatures; an image of which one
-  platform is stored; a version read through the catalogue carries its check from the version's state.
+  set); a version's page in each class with its facts and without the engine, the replica or a next check; a row of a list of versions
+  and of files in each class, green until overdue, amber after, with when and under which signatures and no sentence naming another page,
+  a copy without its check in the plain shield, malware and a release in their words; a package's row classed by its newest version's
+  check, green under signatures a day older; an image of which one platform is stored; a version read through the catalogue carries its
+  check from the version's state.
 - Renders against the profile's Bastion ([bastion-gui.ts](../../web/e2e/renders/bastion-gui.ts),
   [Q-UI-1543](#q-ui-1543--the-bastions-marks-are-rendered-on-the-profiles-public-artifacts)), looked at and never committed: a package's
   versions with marks, a version's header and its Files tab, an image's parts with a platform not stored, and the details open under
@@ -32271,7 +32272,7 @@ Which classes are green (the owner's question of 2026-11-29):
 | (b) Green only under today's signatures, the text's colour with a clock (`history`) under older ones and while due (the rule of 2026-11-27) | | Green only for the newest state | A clean check a day older than today's set is grey: the owner's question; refused |
 | (c) Green for every clean check, overdue too | | Simplest | No sign that a recheck is overdue; refused |
 
-**Choice:** (a), the owner's. The clock goes. A clean check without a class (a Bastion's list of versions, R-UI-258) stands in the text's
+**Choice:** (a), the owner's. The clock goes. A clean check without a class (a Bastion's generic file's page, R-UI-258) stands in the text's
 colour with a plain `shield`: nothing says it is not overdue. The other states keep their tone whatever their age: **Malware** red with
 `bug_report`, **Not checkable** amber with `help_outline`, **Unchecked** neutral with `hourglass_empty` and amber with `link_off` or
 `cloud_off` where the installation lacks a scanner or signatures (Q-UI-1214), **Released** neutral with `lock_open`. The tones are the
@@ -32697,10 +32698,10 @@ R-UI-258, [malware-scanning.md](malware-scanning.md) Q-MAL-139.
 | (a) The details of a mark whose copy carries no time of its check end with "The version's page says when it was checked and under which signatures."; a file's say nothing, as its page carries no time either (chosen) | One line where a visitor would look for the date | The visitor learns where the answer is instead of missing a line | A line more in a list's details |
 | (b) Nothing | — | Shorter | The details of the same word read differently on the version's page and in the list without a reason |
 
-**Choice:** (a), since 2026-11-29 for a version's row of a list alone: a package's row carries its newest version's check
-([Q-MAL-133](malware-scanning.md#q-mal-133--the-bastions-catalogue-keeps-none-of-what-a-new-set-or-a-download-changes) as revised), so
-its details say when and under which signatures themselves, and the sentence for a package ("The page of the newest version …") is
-gone. No page refers a reader to itself: a version's header never carries the sentence (`ownPage`). **Applied in the spec:** R-UI-258.
+**Choice:** superseded on 2026-11-29: every row of a list carries its check
+([Q-MAL-133](malware-scanning.md#q-mal-133--the-bastions-catalogue-keeps-none-of-what-a-new-set-or-a-download-changes) as revised for
+every list), so its details say when and under which signatures themselves and send the reader to no other page; the sentence and the
+mark's input `ownPage` are gone. Until then (a), that morning for a version's row alone. **Applied in the spec:** R-UI-258.
 
 ### Q-UI-1542 · The details at a Bastion leave out what its copy lacks
 

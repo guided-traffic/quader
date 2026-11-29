@@ -45,6 +45,8 @@ type fakeAPI struct {
 	latest string
 	// daily is the daily of the signatures in use (R-MAL-040), 0 while the scanning is off.
 	daily int
+	// oci makes the package an image, whose versions are also listed by content (R-BAS-130).
+	oci bool
 }
 
 func newFake() *fakeAPI {
@@ -74,6 +76,14 @@ func (f *fakeAPI) Get(_ context.Context, bastion, base, target string) (catalogu
 
 func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	v := "/api/v1/packages/" + pkgID + "/versions/1.0.0"
+	format := "npm"
+	if f.oci {
+		format = "oci"
+	}
+	// A malware member as the main installation answers it, of a unit (files) or of a file.
+	check := `"state":"clean","scannedAt":"` + f.now + `","database":"27001","databaseBuiltAt":"2026-11-26T07:58:00Z","engine":"1.5.5",
+		"scannerInstance":"quader-malware-scanner-clamav-7d9f8","age":"current","pressure":3,"due":false,"nextCheckInDays":29,"downloadsSince":4`
+	unit := `{` + check + `,"files":1,"currentFiles":1,"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"}}`
 	switch u.Path {
 	case "/api/v1/malware/signatures":
 		d := strconv.Itoa(f.daily)
@@ -85,6 +95,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 			"syncedAt":"2026-11-26T06:23:05Z","stale":false}`, true
 	case "/api/v1/formats":
 		return `{"formats":[{"name":"npm","wiki":true,"clients":[{"id":"npm"}],"upstreamPresets":[{"url":"https://registry.npmjs.org"}]},
+			{"name":"oci","clients":[{"id":"docker"}],"upstreamPresets":[]},
 			{"name":"generic","patternSubject":"path","clients":[{"id":"curl"}],"upstreamPresets":[]}]}`, true
 	case "/api/v1/projects":
 		return `{"items":[{"key":"acme","displayName":"Acme platform","description":"See ` + mainOrigin + `/ui/en/projects/acme",
@@ -96,7 +107,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		if f.gone {
 			return `{"items":[]}`, true
 		}
-		return `{"items":[{"id":"` + pkgID + `","format":"npm","name":"left-pad","latestVersion":"` + f.latest + `","downloadCount":51,
+		return `{"items":[{"id":"` + pkgID + `","format":"` + format + `","name":"left-pad","latestVersion":"` + f.latest + `","downloadCount":51,
 			"vulnerabilityGrade":{"grade":"B","checkedAt":"` + f.now + `"},
 			"malware":{"state":"clean","scannedAt":"` + f.now + `","database":"27001","databaseBuiltAt":"2026-11-26T07:58:00Z","files":1,
 				"currentFiles":1,"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"},"engine":"1.5.5","age":"current",
@@ -109,7 +120,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 			"stateCode":null,"repository":"acme/npm-local","scanner":"vuln-scanner-trivy","scannerVersion":"0.76.2",
 			"database":{"digest":"sha256:d1","builtAt":"` + f.now + `"}}}]}`, true
 	case "/api/v1/packages/" + pkgID + "/versions":
-		return `{"items":[{"version":"1.0.0","downloadCount":3,"lastDownloadedAt":"` + f.now + `"}]}`, true
+		return `{"items":[{"version":"1.0.0","downloadCount":3,"lastDownloadedAt":"` + f.now + `","malware":` + unit + `}]}`, true
 	case v:
 		return `{"version":"1.0.0","repositories":[{"key":"acme/npm-local","class":"local"}],
 			"metadata":{"publisher":"sa:release-bot"},
@@ -140,7 +151,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	case "/api/v1/projects/acme/repositories/npm-local/client-setup", "/api/v1/projects/acme/repositories/files/client-setup":
 		return `{"snippets":[{"content":"npm config set registry ` + base + `/api/npm/acme/npm-local/ # ` + u.Query().Get("client") + `"}]}`, true
 	case "/api/v1/projects/acme/repositories/files/children":
-		return `{"items":[{"path":"tool.bin","kind":"file"}]}`, true
+		return `{"items":[{"path":"tool.bin","kind":"file","malware":{` + check + `}}]}`, true
 	case "/api/v1/projects/acme/repositories/files/items":
 		return `{"path":"tool.bin","digests":{"sha256":"aa"},"upstreamUrl":"https://files.internal.corp/tool.bin","releasedBy":"user:carol"}`, true
 	}
@@ -179,7 +190,7 @@ func run(t *testing.T, b *catalogue.Builder, regs ...catalogue.Registration) cat
 // file and set-up, the signature object the signatures name, and the catalogue's state.
 func TestR_BAS_104_TheBuilderRendersEveryDocumentOnTheBastionsBase(t *testing.T) {
 	store, api := cataloguetest.New(), newFake()
-	store.Packages[catalogue.PackageKey{Format: "npm", Name: "left-pad"}] = "f1"
+	store.Packages[catalogue.PackageKey{Format: "npm", Name: "left-pad"}] = catalogue.Facts{Content: "f1"}
 	rep := run(t, builder(store, api), reg(true, true))
 	if len(rep.Built) != 1 || rep.Failed != 0 {
 		t.Fatalf("report %+v", rep)
@@ -276,13 +287,13 @@ func TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck(t *testing.T) {
 		if p == "state" || strings.HasSuffix(p, "/state") {
 			continue
 		}
-		// A page of a list of packages keeps its newest version's check (the owner, 2026-11-29; Q-MAL-133 as revised): when and under
-		// which set, so that the list's mark classes it; the rest of the strip holds there too.
-		if p == "index/0" || strings.HasSuffix(p, "/index/0") {
+		// A page of a list keeps each row's check (the owner, 2026-11-29; Q-MAL-133 as revised): a package's newest version's, a
+		// version's, a folder's file's, when and under which set, so that the list's mark classes it; the rest of the strip holds there too.
+		if isList(p) {
 			row := string(d)
 			if !strings.Contains(row, `"scannedAt":"2026-11-26T10:00:00Z"`) || !strings.Contains(row, `"database":"27001"`) ||
 				!strings.Contains(row, `"databaseBuiltAt":"2026-11-26T07:58:00Z"`) {
-				t.Errorf("%s lost its newest version's check: %s", p, d)
+				t.Errorf("%s lost its rows' check: %s", p, d)
 			}
 			d = []byte(strings.NewReplacer(`"scannedAt"`, "", `"database"`, "", `"databaseBuiltAt"`, "").Replace(row))
 		}
@@ -309,14 +320,16 @@ func TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck(t *testing.T) {
 	}
 }
 
-// TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged: a second run renders no unit whose fingerprint is unchanged, even though a
-// rescan moved every time, and writes only the pages of the lists of packages, whose rows keep their newest version's check (Q-MAL-133
-// as revised); a run after it writes nothing; a changed fingerprint renders the package again, and a document whose bytes are equal is
-// not written; a package gone from the index is deleted whole.
+// TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged: a second run renders no unit whose fingerprint is unchanged, even though every
+// time moved, and writes only the pages of the lists of packages, whose rows keep their newest version's check; a rescan, a change of a
+// unit's checks alone, renders its lists again and nothing else of it (Q-MAL-133 as revised), keeping its other documents and the
+// signature objects they name; a run after it writes nothing; a changed fingerprint renders the package again, and a document whose bytes
+// are equal is not written; a package gone from the index is deleted whole.
 func TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged(t *testing.T) {
 	store, api := cataloguetest.New(), newFake()
 	key := catalogue.PackageKey{Format: "npm", Name: "left-pad"}
-	store.Packages[key] = "f1"
+	store.Packages[key] = catalogue.Facts{Content: "f1", Checks: "c1"}
+	store.Repositories["acme/files"] = catalogue.Facts{Content: "r1", Checks: "c1"}
 	b := builder(store, api)
 	run(t, b, reg(true, true))
 	pages := 0
@@ -325,22 +338,47 @@ func TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged(t *testing.T) {
 			pages++
 		}
 	}
+	versions, folder := "packages/"+pkgID+"/versions", "files/acme/files/folder"
+	state := string(store.Raw(regID)["packages/"+pkgID+"/versions/1.0.0/state"])
 
 	api.set(func(f *fakeAPI) { f.now = "2026-11-26T11:00:00Z" })
 	rep := run(t, b, reg(true, true))
-	if rep.Rendered != 0 || rep.Documents != pages {
-		t.Fatalf("a rescan: %+v (want no package rendered and only the %d pages of the lists written)", rep, pages)
+	if rep.Rendered != 0 || rep.Listed != 0 || rep.Documents != pages {
+		t.Fatalf("a run with every time moved: %+v (want no unit rendered and only the %d pages of the lists written)", rep, pages)
 	}
 	if i := string(store.Raw(regID)["index/0"]); !strings.Contains(i, `"scannedAt":"2026-11-26T11:00:00Z"`) {
 		t.Fatalf("the index kept the older check: %s", i)
 	}
+
+	// The rescan: the checks of the package's and the repository's files moved.
+	store.Packages[key] = catalogue.Facts{Content: "f1", Checks: "c2"}
+	store.Repositories["acme/files"] = catalogue.Facts{Content: "r1", Checks: "c2"}
+	rep = run(t, b, reg(true, true))
+	if rep.Rendered != 0 || rep.Listed != 2 || rep.Documents != 2 || rep.Deleted != 0 {
+		t.Fatalf("a rescan: %+v (want the two units' lists alone rendered and written)", rep)
+	}
+	docs := store.Raw(regID)
+	for _, p := range []string{versions, folder} {
+		if !strings.Contains(string(docs[p]), `"scannedAt":"2026-11-26T11:00:00Z"`) {
+			t.Errorf("%s kept the older check: %s", p, docs[p])
+		}
+	}
+	// The rest of the units stays as it was rendered (H-2310), and so do the signature objects their documents name.
+	for _, p := range []string{"packages/" + pkgID + "/versions/1.0.0/signatures", "files/acme/files/file/tool.bin", "signatures/objects/" + sigObject} {
+		if _, ok := docs[p]; !ok {
+			t.Errorf("a rescan dropped %s", p)
+		}
+	}
+	if got := string(docs["packages/"+pkgID+"/versions/1.0.0/state"]); got != state {
+		t.Errorf("a rescan rendered the version's state again: %s", got)
+	}
 	seq := store.Seq(regID)
 	rep = run(t, b, reg(true, true))
-	if rep.Rendered != 0 || rep.Documents != 0 || store.Seq(regID) != seq {
+	if rep.Rendered != 0 || rep.Listed != 0 || rep.Documents != 0 || store.Seq(regID) != seq {
 		t.Fatalf("an unchanged catalogue was written: %+v, seq %d to %d", rep, seq, store.Seq(regID))
 	}
 
-	store.Packages[key] = "f2"
+	store.Packages[key] = catalogue.Facts{Content: "f2", Checks: "c2"}
 	rep = run(t, b, reg(true, true))
 	if rep.Rendered != 1 || rep.Documents != 1 {
 		t.Fatalf("a changed fingerprint: %+v (want the package rendered and only its version's state written)", rep)
@@ -348,7 +386,7 @@ func TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged(t *testing.T) {
 
 	api.set(func(f *fakeAPI) { f.gone = true })
 	rep = run(t, b, reg(true, true))
-	docs := store.Raw(regID)
+	docs = store.Raw(regID)
 	for p := range docs {
 		if strings.Contains(p, pkgID) {
 			t.Errorf("%s of a package gone is still held", p)
@@ -369,7 +407,7 @@ func TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged(t *testing.T) {
 // of the last run that changed a document, and the scanning switched off leaves the member null.
 func TestR_MAL_042_TheStateCarriesTodaysSignaturesAndNothingOfTheInstallation(t *testing.T) {
 	store, api := cataloguetest.New(), newFake()
-	store.Packages[catalogue.PackageKey{Format: "npm", Name: "left-pad"}] = "f1"
+	store.Packages[catalogue.PackageKey{Format: "npm", Name: "left-pad"}] = catalogue.Facts{Content: "f1"}
 	b := builder(store, api)
 	run(t, b, reg(true, true))
 	read := func() iface.CatalogueStateDocument {
@@ -405,7 +443,7 @@ func TestR_MAL_042_TheStateCarriesTodaysSignaturesAndNothingOfTheInstallation(t 
 	}
 	api.set(func(f *fakeAPI) { f.daily = 28202 })
 	rep := run(t, b, reg(true, true))
-	if st := read(); rep.Rendered != 0 || rep.Documents != 1 || *st.Malware.Daily != 28202 || st.BuiltAt != builtAt {
+	if st := read(); rep.Rendered != 0 || rep.Listed != 0 || rep.Documents != 1 || *st.Malware.Daily != 28202 || st.BuiltAt != builtAt {
 		t.Fatalf("a new set: %+v, the state %+v", rep, st)
 	}
 	api.set(func(f *fakeAPI) { f.daily = 0 })
@@ -535,6 +573,56 @@ func TestR_BAS_135_TheCatalogueIsBuiltOnOneStableBaseURL(t *testing.T) {
 	if got := catalogue.ListedBaseURLs(nil, listed); got == nil || len(got) != 0 {
 		t.Errorf("none: %#v", got)
 	}
+}
+
+// TestR_BAS_103_EveryListRowCarriesItsCheck: no list of a Bastion leaves a row's mark unclassed (the owner, 2026-11-29, "Option a":
+// a clean check that is not overdue is Checked, green): every row of every list document the catalogue holds (the index pages, a
+// package's versions, an image's list by content, a generic folder's entries) whose malware member holds a verdict carries when it was
+// checked, the set and the set's date, from which the Bastion classes it (R-UI-258); and none carries the part that decides.
+func TestR_BAS_103_EveryListRowCarriesItsCheck(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	api.set(func(f *fakeAPI) { f.oci = true })
+	run(t, builder(store, api), reg(true, true))
+	seen := map[string]bool{}
+	for p, d := range store.Raw(regID) {
+		if !isList(p) {
+			continue
+		}
+		var page struct {
+			Items []struct {
+				Malware map[string]any `json:"malware"`
+			} `json:"items"`
+		}
+		if err := json.Unmarshal(d, &page); err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
+		for i, row := range page.Items {
+			if row.Malware == nil || row.Malware["state"] == "pending" {
+				continue
+			}
+			seen[strings.SplitN(p, "/", 3)[0]+"/"+strings.TrimPrefix(p[strings.LastIndex(p, "/"):], "/")] = true
+			for _, k := range []string{"scannedAt", "database", "databaseBuiltAt"} {
+				if _, ok := row.Malware[k]; !ok {
+					t.Errorf("%s row %d has no %s: %s", p, i, k, d)
+				}
+			}
+			if _, ok := row.Malware["decidedBy"]; ok {
+				t.Errorf("%s row %d names the part that decides: %s", p, i, d)
+			}
+		}
+	}
+	for _, want := range []string{"index/0", "packages/versions", "packages/images", "files/folder"} {
+		if !seen[want] {
+			t.Errorf("no list %s with a checked row; the lists seen: %v", want, seen)
+		}
+	}
+}
+
+// isList reports whether a document of the catalogue is a page of a list: an index page, a package's versions, an image's list by
+// content, a generic folder's entries.
+func isList(path string) bool {
+	return path == "index/0" || strings.HasSuffix(path, "/index/0") || strings.HasSuffix(path, "/versions") ||
+		strings.HasSuffix(path, "/images") || (strings.HasPrefix(path, "files/") && strings.Contains(path, "/folder"))
 }
 
 func keys(m map[string][]byte) []string {

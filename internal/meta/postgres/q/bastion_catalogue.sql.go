@@ -252,14 +252,7 @@ SELECT r.format, p.name,
          COALESCE((SELECT string_agg(f.advisory_id || ' ' || f.version || ' ' || f.status || ' ' || f.severity || ' ' || f.known_exploited::text
                                      || ' ' || array_to_string(f.fixed_versions, ' ') || ' ' || COALESCE(f.cvss_score::text, ''), ',' ORDER BY f.id)
                      FROM vuln_finding f WHERE f.package_id = p.id), '') || '/' ||
-         COALESCE((SELECT string_agg(encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' ' || COALESCE(ms.signature, '') || ' '
-                                     || (mr.sha256 IS NOT NULL)::text || ' ' || COALESCE(dc.state, ''), ',' ORDER BY i.id)
-                     FROM package_versions pv
-                     JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file'
-                     LEFT JOIN malware_scan ms ON ms.sha256 = i.blob_sha256
-                     LEFT JOIN malware_release mr ON mr.sha256 = i.blob_sha256
-                     LEFT JOIN deb_contents dc ON dc.item_id = i.id
-                    WHERE pv.package_id = p.id), '') || '/' ||
+         COALESCE(fl.files, '') || '/' ||
          COALESCE((SELECT string_agg(s.id::text || ' ' || s.state || ' ' || COALESCE(st.state, ''), ',' ORDER BY s.id, st.state)
                      FROM package_versions pv
                      JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file'
@@ -274,8 +267,21 @@ SELECT r.format, p.name,
          COALESCE((SELECT string_agg(encode(vs.digest, 'hex') || ' ' || vs.state || ' ' || vs.os_eosl::text || ' ' || vs.packages::text, ','
                                      ORDER BY vs.digest)
                      FROM vuln_image_scan vs WHERE vs.repo_id = p.repo_id AND vs.name = p.name), ''),
-         '|' ORDER BY p.id)) AS fingerprint
+         '|' ORDER BY p.id)) AS fingerprint,
+       md5(string_agg(COALESCE(fl.checks, ''), '|' ORDER BY p.id)) AS checks
   FROM packages p JOIN repositories r ON r.id = p.repo_id
+  -- The files of the package's versions in one pass: their verdicts and releases for the fingerprint, their checks apart.
+  LEFT JOIN LATERAL (
+    SELECT string_agg(encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' ' || COALESCE(ms.signature, '') || ' '
+                      || (mr.sha256 IS NOT NULL)::text || ' ' || COALESCE(dc.state, ''), ',' ORDER BY i.id) AS files,
+           string_agg(COALESCE(extract(epoch FROM ms.scanned_at)::text, '') || ' ' || COALESCE(ms.db_version, '') || ' '
+                      || COALESCE(extract(epoch FROM ms.db_built_at)::text, ''), ',' ORDER BY i.id) AS checks
+      FROM package_versions pv
+      JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file'
+      LEFT JOIN malware_scan ms ON ms.sha256 = i.blob_sha256
+      LEFT JOIN malware_release mr ON mr.sha256 = i.blob_sha256
+      LEFT JOIN deb_contents dc ON dc.item_id = i.id
+     WHERE pv.package_id = p.id) fl ON true
  GROUP BY r.format, p.name
 `
 
@@ -283,6 +289,7 @@ type BastionCataloguePackageFactsRow struct {
 	Format      string
 	Name        string
 	Fingerprint string
+	Checks      string
 }
 
 // The fingerprint of every package by its format and name, over every repository that holds it (R-BAS-105): what changes a document
@@ -291,6 +298,8 @@ type BastionCataloguePackageFactsRow struct {
 // their trust, the Ansible documentation built for the versions (its generator, its entries and its bytes, so a rebuild that changes
 // the search words changes it too) and the state of a role's documentation, the image scans' outcome.
 // No time of a check (scanned_at, checked_at, synced_at, computed_at) enters it: a rescan that finds the same changes no document.
+// checks is apart from it: the malware checks of the package's files (when, under which set and its date), which the lists of versions
+// carry (malware-scanning.md Q-MAL-133 as revised): a change of checks alone renders those lists again, nothing else of the package.
 func (q *Queries) BastionCataloguePackageFacts(ctx context.Context) ([]BastionCataloguePackageFactsRow, error) {
 	rows, err := q.db.Query(ctx, bastionCataloguePackageFacts)
 	if err != nil {
@@ -300,7 +309,12 @@ func (q *Queries) BastionCataloguePackageFacts(ctx context.Context) ([]BastionCa
 	items := []BastionCataloguePackageFactsRow{}
 	for rows.Next() {
 		var i BastionCataloguePackageFactsRow
-		if err := rows.Scan(&i.Format, &i.Name, &i.Fingerprint); err != nil {
+		if err := rows.Scan(
+			&i.Format,
+			&i.Name,
+			&i.Fingerprint,
+			&i.Checks,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -352,7 +366,9 @@ func (q *Queries) BastionCatalogueRegistrations(ctx context.Context) ([]BastionC
 const bastionCatalogueRepositoryFacts = `-- name: BastionCatalogueRepositoryFacts :many
 SELECT (pr.key || '/' || r.key)::text AS repository,
        md5(COALESCE(string_agg(i.path || ' ' || encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' '
-                               || (mr.sha256 IS NOT NULL)::text, ',' ORDER BY i.path), '')) AS fingerprint
+                               || (mr.sha256 IS NOT NULL)::text, ',' ORDER BY i.path), '')) AS fingerprint,
+       md5(COALESCE(string_agg(COALESCE(extract(epoch FROM ms.scanned_at)::text, '') || ' ' || COALESCE(ms.db_version, '') || ' '
+                               || COALESCE(extract(epoch FROM ms.db_built_at)::text, ''), ',' ORDER BY i.path), '')) AS checks
   FROM repositories r
   JOIN project pr ON pr.id = r.project_id
   LEFT JOIN items i ON i.repo_id = r.id AND i.trashed_at IS NULL AND i.kind = 'file'
@@ -365,10 +381,11 @@ SELECT (pr.key || '/' || r.key)::text AS repository,
 type BastionCatalogueRepositoryFactsRow struct {
 	Repository  string
 	Fingerprint string
+	Checks      string
 }
 
 // The fingerprint of every repository of a format whose items are paths (generic) by its qualified name: its live files with their
-// blobs, verdicts and releases.
+// blobs, verdicts and releases; and apart from it their malware checks, which the folders' lists carry (Q-MAL-133 as revised).
 func (q *Queries) BastionCatalogueRepositoryFacts(ctx context.Context, formats []string) ([]BastionCatalogueRepositoryFactsRow, error) {
 	rows, err := q.db.Query(ctx, bastionCatalogueRepositoryFacts, formats)
 	if err != nil {
@@ -378,7 +395,7 @@ func (q *Queries) BastionCatalogueRepositoryFacts(ctx context.Context, formats [
 	items := []BastionCatalogueRepositoryFactsRow{}
 	for rows.Next() {
 		var i BastionCatalogueRepositoryFactsRow
-		if err := rows.Scan(&i.Repository, &i.Fingerprint); err != nil {
+		if err := rows.Scan(&i.Repository, &i.Fingerprint, &i.Checks); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

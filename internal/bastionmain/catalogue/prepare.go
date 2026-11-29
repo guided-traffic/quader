@@ -90,17 +90,18 @@ func Prepare(body []byte, contentType string, rw Rewrite) (Prepared, error) {
 	return prepare(body, contentType, rw, nil)
 }
 
-// newestCheckRE names the facts of the malware check of a package's newest version in a page of a list of packages: when it was
-// checked and under which set (malware-scanning.md Q-MAL-133 as the owner revised it on 2026-11-29, R-UI-255).
-var newestCheckRE = regexp.MustCompile(`^/items/\d+/malware/(scannedAt|database|databaseBuiltAt)$`)
+// listCheckRE names the facts of the malware check of every row of a page of a list: when it was checked and under which set
+// (malware-scanning.md Q-MAL-133 as the owner revised it on 2026-11-29, R-UI-255).
+var listCheckRE = regexp.MustCompile(`^/items/\d+/malware/(scannedAt|database|databaseBuiltAt)$`)
 
-// PreparePackages post-processes a page of a list of packages, an index page (R-BAS-113, R-BAS-130): as Prepare, but each package's
-// malware member, its newest version's, keeps when it was checked and under which set, so that a list's mark at a Bastion says how
-// current the check is (the owner, 2026-11-29: "Im Allgemeinen sollen auf der Übersichtsseite immer die Vulnerabilities und
-// Malware-Analyse der neusten veröffentlichten Version stehen"). The three change only with a new check of that version, never with a
-// new set alone; which part decides stays out (decidedBy), since it changes as the set in use ages the checks.
-func PreparePackages(body []byte, rw Rewrite) (Prepared, error) {
-	return prepare(body, "application/json", rw, newestCheckRE.MatchString)
+// PrepareList post-processes a page of a list, of packages (an index page, R-BAS-113, R-BAS-130), of a package's versions, of an
+// image's list by content or of a generic folder's entries: as Prepare, but each row's malware member keeps when it was checked and under
+// which set, so that a list's mark at a Bastion says how current the check is (the owner, 2026-11-29: "Im Allgemeinen sollen auf der
+// Übersichtsseite immer die Vulnerabilities und Malware-Analyse der neusten veröffentlichten Version stehen", and a clean check not
+// overdue is green). The three change only with a new check, never with a new set alone; which part decides stays out (decidedBy), since
+// it changes as the set in use ages the checks.
+func PrepareList(body []byte, rw Rewrite) (Prepared, error) {
+	return prepare(body, "application/json", rw, listCheckRE.MatchString)
 }
 
 // prepare is Prepare; a time member whose pointer keep matches stays in the document instead of leaving it for the state.

@@ -192,7 +192,7 @@ func markOfAVersion(t *testing.T, w *world, r *replica, id string) {
 		ON CONFLICT (sha256) DO UPDATE SET state = 'clean', db_version = EXCLUDED.db_version, db_built_at = EXCLUDED.db_built_at, due = false,
 		        scanned_at = EXCLUDED.scanned_at, scanner = EXCLUDED.scanner, engine_version = EXCLUDED.engine_version,
 		        scanner_instance = EXCLUDED.scanner_instance, rank_base = EXCLUDED.rank_base`, sha, set)
-	w.mustAPI("POST", "/api/v1/system/tasks/bastion-catalogue/run", 202, nil)
+	w.runBuilder()
 
 	var today struct {
 		Version    *string `json:"version"`
@@ -224,6 +224,40 @@ func markOfAVersion(t *testing.T, w *world, r *replica, id string) {
 	if v.Status != http.StatusOK || !bytes.Contains(v.Body, []byte(`"malware":{`)) || !bytes.Contains(v.Body, []byte(`"state":"clean"`)) ||
 		bytes.Contains(v.Body, []byte(`"engine"`)) || bytes.Contains(v.Body, []byte("quader-malware-scanner-clamav-0")) {
 		t.Errorf("the version at the Bastion: %d %.400s", v.Status, v.Body)
+	}
+
+	// The version's row of the package's versions carries its check (malware-scanning.md Q-MAL-133 as revised), so its mark is classed;
+	// a rescan that finds the same moves the row's time at the builder's next run, which renders the list alone and not the version's
+	// state (H-2310).
+	rowCheck := func() (scannedAt, database string) {
+		var page struct {
+			Items []struct {
+				Malware struct {
+					ScannedAt string `json:"scannedAt"`
+					Database  string `json:"database"`
+				} `json:"malware"`
+			} `json:"items"`
+		}
+		if a := r.get(t, "/ui/data/v1/packages/"+id+"/versions", ""); a.Status != http.StatusOK || json.Unmarshal(a.Body, &page) != nil || len(page.Items) == 0 {
+			return "", ""
+		}
+		return page.Items[0].Malware.ScannedAt, page.Items[0].Malware.Database
+	}
+	var before string
+	testenv.WaitFor(t, "the version's row with its check at the Bastion", 30*time.Second, func() bool {
+		at, database := rowCheck()
+		before = at
+		return at != "" && database == set
+	})
+	stateBefore := state.Times["version"]["/malware/scannedAt"]
+	w.st.Exec(`UPDATE malware_scan SET scanned_at = scanned_at + interval '1 minute' WHERE sha256 = decode($1, 'hex')`, sha)
+	w.runBuilder()
+	testenv.WaitFor(t, "the rescan in the version's row", 30*time.Second, func() bool {
+		at, _ := rowCheck()
+		return at != "" && at != before
+	})
+	if a := r.get(t, version+"/state", ""); json.Unmarshal(a.Body, &state) != nil || state.Times["version"]["/malware/scannedAt"] != stateBefore {
+		t.Errorf("a rescan rendered the version's state again: %v (was %v)", state.Times["version"]["/malware/scannedAt"], stateBefore)
 	}
 }
 

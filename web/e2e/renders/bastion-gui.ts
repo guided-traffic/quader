@@ -205,18 +205,20 @@ const checksums = { format: publicMalwarePackage.format, name: publicMalwarePack
 const markDetails = (page: Page) => page.locator('.cdk-overlay-container [data-testid="malware-details"]');
 
 /**
- * A package's versions at the Bastion with their marks (R-UI-258): the table as it opens, then the details of a checked version (the word
- * without a class and the page that tells when, Q-UI-1541), of the infected one and of the released one, each opened by its tap.
+ * A package's versions at the Bastion with their marks (R-UI-258): the table as it opens, then the details of a version checked under
+ * today's signatures (green, when and under which set: its row carries its check, Q-MAL-133 as revised), of an overdue one (amber), of the
+ * infected one and of the released one, each opened by its tap.
  */
 async function* markedVersions(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="malware-mark"]').first()).toBeVisible();
   yield '';
-  for (const [name, state] of [
-    ['checked', 'checked'],
-    ['malware', 'malware'],
-    ['released', 'released'],
+  for (const [name, filter] of [
+    ['checked', '[data-state="checked"][data-age="current"]'],
+    ['overdue', '[data-state="checked"][data-age="overdue"]'],
+    ['malware', '[data-state="malware"]'],
+    ['released', '[data-state="released"]'],
   ] as const) {
-    await page.locator(`main [data-testid="malware-mark"][data-state="${state}"]`).first().click();
+    await page.locator(`main [data-testid="malware-mark"]${filter}`).first().click();
     await expect(markDetails(page)).toBeVisible();
     yield name;
     await page.keyboard.press('Escape');

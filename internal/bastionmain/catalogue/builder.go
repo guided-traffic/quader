@@ -34,7 +34,7 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/2"
+const revision = "catalogue/3"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100
@@ -133,9 +133,10 @@ func New(o Options) *Builder {
 type Report struct {
 	// Built are the registrations built, Dropped those whose catalogue was deleted, Stopped those the builder stopped for.
 	Built, Dropped, Stopped []string
-	// Rendered counts the units rendered, Documents the documents written, Deleted the paths deleted, Failed the units whose
-	// rendering failed (kept as they were, rendered again at the next run).
-	Rendered, Documents, Deleted, Failed int
+	// Rendered counts the units rendered whole, Listed those whose lists alone were rendered again (only their malware checks changed,
+	// Q-MAL-133 as revised), Documents the documents written, Deleted the paths deleted, Failed the units whose rendering failed (kept as
+	// they were, rendered again at the next run).
+	Rendered, Listed, Documents, Deleted, Failed int
 	// Swept counts the documents no row names any more.
 	Swept int64
 }
@@ -435,16 +436,21 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 	type task struct {
 		unit string
 		fp   []byte
-		do   func(context.Context) ([]rendered, error)
+		// lists: the unit's lists alone are rendered (renderLists), and the rest of what it holds is kept.
+		lists bool
+		do    func(context.Context) ([]rendered, error)
 	}
 	var tasks []task
 	for _, e := range entries {
 		want[e.ID] = true
-		fp := digest(hex.EncodeToString(r.salt), facts[PackageKey{Format: e.Format, Name: e.Name}], string(e.raw))
-		if u, ok := kept[e.ID]; ok && bytes.Equal(u.Fingerprint, fp) {
-			continue
+		f := facts[PackageKey{Format: e.Format, Name: e.Name}]
+		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content, string(e.raw)), f.Checks)
+		switch renderOf(kept, e.ID, fp) {
+		case renderLists:
+			tasks = append(tasks, task{unit: e.ID, fp: fp, lists: true, do: func(ctx context.Context) ([]rendered, error) { return r.lists(ctx, e) }})
+		case renderAll:
+			tasks = append(tasks, task{unit: e.ID, fp: fp, do: func(ctx context.Context) ([]rendered, error) { return r.pkg(ctx, e, repos) }})
 		}
-		tasks = append(tasks, task{unit: e.ID, fp: fp, do: func(ctx context.Context) ([]rendered, error) { return r.pkg(ctx, e, repos) }})
 	}
 	for _, rp := range repos {
 		if !slices.Contains(pathFormats, rp.format) {
@@ -452,11 +458,14 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 		}
 		unit := "files/" + rp.name()
 		want[unit] = true
-		fp := digest(hex.EncodeToString(r.salt), repoFacts[rp.name()])
-		if u, ok := kept[unit]; ok && bytes.Equal(u.Fingerprint, fp) {
-			continue
+		f := repoFacts[rp.name()]
+		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content), f.Checks)
+		switch renderOf(kept, unit, fp) {
+		case renderLists:
+			tasks = append(tasks, task{unit: unit, fp: fp, lists: true, do: func(ctx context.Context) ([]rendered, error) { return r.files(ctx, rp, false) }})
+		case renderAll:
+			tasks = append(tasks, task{unit: unit, fp: fp, do: func(ctx context.Context) ([]rendered, error) { return r.files(ctx, rp, true) }})
 		}
-		tasks = append(tasks, task{unit: unit, fp: fp, do: func(ctx context.Context) ([]rendered, error) { return r.files(ctx, rp) }})
 	}
 
 	// The units, in parallel.
@@ -478,11 +487,19 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 				docs, err := t.do(ctx)
 				if err == nil {
 					var ur []string
-					ur, err = r.write(ctx, t.unit, docs, t.fp)
+					if t.lists {
+						ur, err = r.writeSome(ctx, t.unit, docs, t.fp, kept[t.unit].Refs)
+					} else {
+						ur, err = r.write(ctx, t.unit, docs, t.fp)
+					}
 					if err == nil {
 						r.mu.Lock()
 						refs[t.unit] = ur
-						r.rep.Rendered++
+						if t.lists {
+							r.rep.Listed++
+						} else {
+							r.rep.Rendered++
+						}
 						r.mu.Unlock()
 						continue
 					}
@@ -548,6 +565,37 @@ type rendered struct {
 	refs []string
 }
 
+// unitPrint is a unit's fingerprint (R-BAS-105): the digest of what changes its documents and is no time, then the digest of its files'
+// malware checks, which only its lists carry (malware-scanning.md Q-MAL-133 as revised on 2026-11-29).
+func (r *run) unitPrint(content []byte, checks string) []byte {
+	return append(content, digest(hex.EncodeToString(r.salt), checks)...)
+}
+
+// render is what a unit needs at a run.
+type render int
+
+const (
+	// renderNone: its fingerprint is the one it was rendered at.
+	renderNone render = iota
+	// renderLists: only its malware checks changed, so its lists alone are rendered again (a package's versions and an image's list
+	// by content, a generic repository's folders); its versions' and files' documents and their states stay as they are (H-2310).
+	renderLists
+	// renderAll: it is new, or what its documents hold changed.
+	renderAll
+)
+
+// renderOf answers what the unit needs, by the fingerprint it was rendered at (kept) and its fingerprint now (unitPrint).
+func renderOf(kept map[string]Unit, unit string, fp []byte) render {
+	u, ok := kept[unit]
+	switch {
+	case ok && bytes.Equal(u.Fingerprint, fp):
+		return renderNone
+	case ok && len(u.Fingerprint) == len(fp) && bytes.Equal(u.Fingerprint[:sha256.Size], fp[:sha256.Size]):
+		return renderLists
+	}
+	return renderAll
+}
+
 // index reads the index of public packages in pages of indexPage (index/<n>) and answers them with the packages they list.
 func (r *run) index(ctx context.Context) ([]rendered, []entry, error) {
 	out, items, err := r.indexPages(ctx, "/api/v1/packages?include=vulnerabilities", func(i int) iface.CataloguePath {
@@ -590,9 +638,9 @@ func (r *run) indexPages(ctx context.Context, target string, at func(int) iface.
 		if err != nil {
 			return nil, nil, err
 		}
-		// A row keeps its newest version's check facts (PreparePackages); the fingerprint's summary (index) does not, so a rescan that
-		// finds the same writes the pages it changed and renders no package again.
-		p, err := PreparePackages(doc, r.rw)
+		// A row keeps its newest version's check facts (PrepareList); the fingerprint's summary (index) does not, and a rescan renders
+		// no package whole.
+		p, err := PrepareList(doc, r.rw)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -670,19 +718,11 @@ func (r *run) pkg(ctx context.Context, e entry, repos []repo) ([]rendered, error
 		return nil, err
 	}
 	out = append(out, *pkgDoc)
-	items, ok, err := r.rd.list(ctx, base+"/versions?include=digest&include=kind&include=state", listPage)
-	if err != nil || !ok {
+	versions, items, err := r.versions(ctx, e)
+	if err != nil || versions == nil {
 		return out, err
 	}
-	vl, err := json.Marshal(page{Items: items})
-	if err != nil {
-		return nil, err
-	}
-	vp, err := Prepare(vl, "application/json", r.rw)
-	if err != nil {
-		return nil, err
-	}
-	out = append(out, rendered{path: iface.CataloguePath{Kind: iface.CatalogueVersions, Package: e.ID}.String(), body: vp.Body})
+	out = append(out, *versions)
 	// The open findings per version, the grade column of the versions' table (R-BAS-128): the anonymous answer counts the open statuses
 	// alone (W-35's B.4b), and the strip takes each grade's checkedAt out without a state to keep it in, since the column does not show
 	// it; the version's own report keeps its time in the version's state.
@@ -695,7 +735,7 @@ func (r *run) pkg(ctx context.Context, e entry, repos []repo) ([]rendered, error
 	}
 	f := r.formats[e.Format]
 	if listsByContent(f) {
-		images, err := r.images(ctx, e, base)
+		images, err := r.images(ctx, e)
 		if err != nil {
 			return nil, err
 		}
@@ -733,26 +773,63 @@ func (r *run) pkg(ctx context.Context, e entry, repos []repo) ([]rendered, error
 	return out, nil
 }
 
+// versions renders a package's list of versions, every row with its check's time and set (PrepareList), and answers it with the rows
+// as read; nil when the main installation answers none.
+func (r *run) versions(ctx context.Context, e entry) (*rendered, []json.RawMessage, error) {
+	items, ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?include=digest&include=kind&include=state", listPage)
+	if err != nil || !ok {
+		return nil, nil, err
+	}
+	d, err := r.listDoc(iface.CataloguePath{Kind: iface.CatalogueVersions, Package: e.ID}, items)
+	return &d, items, err
+}
+
+// lists renders a package's lists alone (renderLists): its versions and, for an image, its list by content.
+func (r *run) lists(ctx context.Context, e entry) ([]rendered, error) {
+	versions, _, err := r.versions(ctx, e)
+	if err != nil || versions == nil {
+		return nil, err
+	}
+	out := []rendered{*versions}
+	if listsByContent(r.formats[e.Format]) {
+		images, err := r.images(ctx, e)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, images...)
+	}
+	return out, nil
+}
+
+// listDoc is a list's document at path: its rows as a page, each with its check's time and set (PrepareList).
+func (r *run) listDoc(path iface.CataloguePath, items []json.RawMessage) (rendered, error) {
+	b, err := json.Marshal(page{Items: items})
+	if err != nil {
+		return rendered{}, err
+	}
+	p, err := PrepareList(b, r.rw)
+	if err != nil {
+		return rendered{}, err
+	}
+	return rendered{path: path.String(), body: p.Body}, nil
+}
+
 // listsByContent reports whether a format's lists of versions are lists by content (api-and-ui.md Q-API-432): OCI's, whose versions
 // name an image's manifest. The web interface's rule is the same (listsByContent of views/packages/image-tags.ts).
 func listsByContent(f format) bool { return f.Name == "oci" }
 
 // images renders an image's list by content (R-BAS-130, Q-BAS-501): the main installation's anonymous answer of the package's versions
 // with group=content, one entry per manifest led by its highest tag, the leading tag and the order the server's (Q-UI-1130, Q-API-432).
-func (r *run) images(ctx context.Context, e entry, base string) ([]rendered, error) {
-	items, ok, err := r.rd.list(ctx, base+"/versions?group=content&include=kind", listPage)
+func (r *run) images(ctx context.Context, e entry) ([]rendered, error) {
+	items, ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?group=content&include=kind", listPage)
 	if err != nil || !ok {
 		return nil, err
 	}
-	b, err := json.Marshal(page{Items: items})
+	d, err := r.listDoc(iface.CataloguePath{Kind: iface.CataloguePackageImages, Package: e.ID}, items)
 	if err != nil {
 		return nil, err
 	}
-	p, err := Prepare(b, "application/json", r.rw)
-	if err != nil {
-		return nil, err
-	}
-	return []rendered{{path: iface.CataloguePath{Kind: iface.CataloguePackageImages, Package: e.ID}.String(), body: p.Body}}, nil
+	return []rendered{d}, nil
 }
 
 // version renders the documents of one version and answers the public repositories that hold it.
@@ -1093,9 +1170,10 @@ func (r *run) setups(ctx context.Context, holder repo, f format, e entry, versio
 	return nil
 }
 
-// files renders a generic repository: every folder's listing, every file's description and its set-up per client. A file whose path
-// the grammar does not admit (a control character, invalid UTF-8) has no path and is left out (R-BAS-103).
-func (r *run) files(ctx context.Context, rp repo) ([]rendered, error) {
+// files renders a generic repository: every folder's listing, each row with its check's time and set (PrepareList), and with whole
+// every file's description and its set-up per client; without it the listings alone (renderLists). A file whose path the grammar does
+// not admit (a control character, invalid UTF-8) has no path and is left out (R-BAS-103).
+func (r *run) files(ctx context.Context, rp repo, whole bool) ([]rendered, error) {
 	at := "/api/v1/projects/" + esc(rp.project) + "/repositories/" + esc(rp.key)
 	f := r.formats[rp.format]
 	var out []rendered
@@ -1114,15 +1192,11 @@ func (r *run) files(ctx context.Context, rp repo) ([]rendered, error) {
 		if !ok {
 			continue
 		}
-		lb, err := json.Marshal(page{Items: items})
+		ld, err := r.listDoc(fp, items)
 		if err != nil {
 			return nil, err
 		}
-		lp, err := Prepare(lb, "application/json", r.rw)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, rendered{path: fp.String(), body: lp.Body})
+		out = append(out, ld)
 		for _, raw := range items {
 			var it struct {
 				Path string `json:"path"`
@@ -1137,6 +1211,9 @@ func (r *run) files(ctx context.Context, rp repo) ([]rendered, error) {
 			}
 			if it.Kind == "folder" {
 				folders = append(folders, path)
+				continue
+			}
+			if !whole {
 				continue
 			}
 			docs, err := r.file(ctx, rp, f, at, path)
@@ -1245,7 +1322,18 @@ func (r *run) wholeRegistration(ctx context.Context, repos []repo, refs map[stri
 
 // write keeps a unit's documents: the ones whose bytes changed are written, the paths it no longer has are deleted, and the unit's
 // fingerprint is set (nil fp deletes the unit). It answers the signature objects the unit names.
-func (r *run) write(ctx context.Context, unit string, docs []rendered, fp []byte, keep ...string) ([]string, error) {
+func (r *run) write(ctx context.Context, unit string, docs []rendered, fp []byte) ([]string, error) {
+	return r.keep(ctx, unit, docs, fp, true, nil)
+}
+
+// writeSome keeps some of a unit's documents, its lists (renderLists): the ones whose bytes changed are written, no other path is
+// deleted, and the unit's fingerprint is set with refs, the signature objects of its documents as they are kept.
+func (r *run) writeSome(ctx context.Context, unit string, docs []rendered, fp []byte, refs []string) ([]string, error) {
+	return r.keep(ctx, unit, docs, fp, false, refs)
+}
+
+// keep is write with whole, and writeSome without it.
+func (r *run) keep(ctx context.Context, unit string, docs []rendered, fp []byte, whole bool, keptRefs []string) ([]string, error) {
 	store := r.b.o.Store
 	old, err := store.UnitRows(ctx, r.reg.ID, unit)
 	if err != nil {
@@ -1253,10 +1341,10 @@ func (r *run) write(ctx context.Context, unit string, docs []rendered, fp []byte
 	}
 	var put []Doc
 	seen := map[string]bool{}
-	for _, k := range keep {
-		seen[k] = true // kept as it is, never deleted by this write
-	}
 	refSet := map[string]bool{}
+	for _, x := range keptRefs {
+		refSet[x] = true
+	}
 	written := map[string]bool{}
 	for _, d := range docs {
 		if written[d.path] {
@@ -1278,7 +1366,7 @@ func (r *run) write(ctx context.Context, unit string, docs []rendered, fp []byte
 	}
 	var del []string
 	for p, sha := range old {
-		if sha != "" && !seen[p] {
+		if whole && sha != "" && !seen[p] {
 			del = append(del, p)
 		}
 	}

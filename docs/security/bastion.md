@@ -1224,8 +1224,10 @@ stands, whatever the member's name; the review of a change to these answers is t
 
 Stage: the reconciliation (R-BAS-105, Q-BAS-359). Subject: the times in `packages/<id>/versions/<v>/state`: when a version was scanned, when
 its findings were checked, the malware database a verdict was made with. The fingerprint holds no time, so a rescan or a sync that finds
-the same renders nothing, and the state keeps the times of the render before. Live: a visitor reads "checked at" older than the last check,
-up to the package's next change. What holds: what was found is current; only its date is older. The time of the catalogue's own runs is the
+the same renders no version's documents, and the state keeps the times of the render before; a malware rescan renders the package's lists
+alone (Q-MAL-133 as revised), so a version's row may say a newer check than its page. Live: a visitor reads "checked at" older than the
+last check, up to the package's next change, and once the check's set is more than the cycle and its bound older than today's (37 days by
+default), the page's mark turns amber, "recheck overdue", though the main installation has checked it again. What holds: what was found is current; only its date is older. The time of the catalogue's own runs is the
 Bastion's age of P7.
 
 ### H-2311 · A narrowing stays in the catalogue until the next run
@@ -1459,7 +1461,8 @@ current the ClamAV database was (W-35's B.9: the verdict "with the ClamAV databa
 check out of every document (`scannedAt`, `database`, `databaseBuiltAt`, R-BAS-103), so that a rescan that finds the same changes no
 document, and puts them into the state of a package's version, from which the Bastion's reads put them back (Q-UI-1451). A file of a
 generic repository has no version and no state document: its description keeps the verdict and loses the database's date, which the
-main installation's file page shows beside it. Live for every public generic file a scan has judged. What would close it: a state document
+main installation's file page shows beside it; its row in the folder's list keeps it (Q-MAL-133 as revised on 2026-11-29), so the list
+says green where the file's page says the word alone. Live for every public generic file a scan has judged. What would close it: a state document
 per repository's files that holds the times by path, or keeping the times in a file's description at the cost of a changed document
 after every database update; either is a change of what the catalogue holds. W-36's P8, which brought the malware mark to the Bastion's
 pages, left it ([Q-BAS-493](../spec/bastion.md#q-bas-493--a-generic-file-at-a-bastion-carries-no-time-of-its-check)): the mark of a
@@ -1528,9 +1531,9 @@ signatures' dates and the bounds alone ([Q-MAL-138](../spec/malware-scanning.md#
 a much-downloaded artifact whose check the main installation calls due reads "under older signatures" at the Bastion, and the part that
 decides a unit's word is the main installation's choice, made with demand. Live by design for every public artifact that is downloaded. The
 mark never says more than the dates show: "Checked" and "No malware found" are the main installation's verdict either way, and the details
-name the set then and today with their dates. A list of versions at a Bastion carries no time of a check and its mark no class at all
-([Q-MAL-139](../spec/malware-scanning.md#q-mal-139--a-list-at-a-bastion-names-no-class-the-versions-page-does)); the version's page says
-it. A list of packages carries its newest version's check (Q-MAL-133 as revised on 2026-11-29) and is classed like a version's page. What would close it: the main installation's class in each version's state, which changes every public version's state at every new
+name the set then and today with their dates. Every list's row carries its check (Q-MAL-133 as revised on 2026-11-29) and is classed
+like a version's page; a generic file's page carries none and its mark no class
+([Q-MAL-139](../spec/malware-scanning.md#q-mal-139--a-list-at-a-bastion-names-no-class-the-versions-page-does)). What would close it: the main installation's class in each version's state, which changes every public version's state at every new
 set and carries a trace of demand to the Bastion (W-36's B.15, option b).
 
 ### H-2356 · The anonymous ceiling is a share per replica without Valkey, and requests in flight pass its hour

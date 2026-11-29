@@ -130,7 +130,7 @@ func (a *App) registerBastionCatalogueJobs(r *jobs.Registry) {
 			rep, err := c.builder.Run(ctx, regs)
 			if rerr := run.SetResult(map[string]any{
 				"built": rep.Built, "dropped": rep.Dropped, "stopped": rep.Stopped, "rendered": rep.Rendered,
-				"documents": rep.Documents, "deleted": rep.Deleted, "failed": rep.Failed, "swept": rep.Swept,
+				"listed": rep.Listed, "documents": rep.Documents, "deleted": rep.Deleted, "failed": rep.Failed, "swept": rep.Swept,
 			}); rerr != nil && err == nil {
 				err = rerr
 			}
