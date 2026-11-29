@@ -48,7 +48,7 @@ remembered misses; stored files stay.
 **Test connection** sends the section as it stands, saved or not, with the password you typed, never the stored one. The answer says
 in words whether the upstream answered and whether it accepted the credentials, then the HTTP status, the duration, the certificate and
 a failure's code (`dns_error`, `tls_untrusted`, `egress_denied`, `foreign_host_denied`). **Technical details** hold the upstream's own
-answer.
+answer. Each person has 60 tests, refilled at 60 an hour; above that the test answers `429` with the time to wait.
 
 A container registry's test logs in as a client does. When its token service is on a host the repository does not list, as on a
 self-managed GitLab, the test offers **Allow** for that host. Allow it only when it is the registry's own token service.
