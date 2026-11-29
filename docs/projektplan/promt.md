@@ -466,6 +466,16 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   `testenv`, 54 renders), D4 (`authz`, `endpoints`, `npm`, `nuget`, `files`, `querybudget`, `ci`, `ocilocal`, `ansiblelocal`, `deblocal`),
   the tip (78 renders of the changed screens and shots, `uiassets`); the thirteen, chart, archtest, ui-states each time. Not reproduced by
   the findings builder: the `new-npm-virtual` walk (unchanged) and `tokens-list` (no cause found).
+- **CI read at 17:0x (window 17–20):** `e2e (push)` and `e2e (npm)` green since the morning's fixes. Fixed on main: `e2e (ansible)`
+  (`f4bd2561c`: D4 refuses the version pattern `TestAnsibleVirtual` set; its builder had not run the kind legs), the layout checks' stale
+  docs shots (`4534d6bcf`: a packed tarball's size differs by a few bytes between machines, the advisories' order within a severity
+  follows the scan job; four shots mask numbers), `integration (shard c)` (`ef607e34c`: `TestR_DEB_037` ran its second describe while the
+  data archive was still read — a race in the test since `59ee94567` of 2026-11-26, red in 7 of the last 9 runs, reproduced with an
+  injected 3 s delay, fixed by waiting for the read and counting only the package's jobs).
+- **The owner, 17:2x, on System status › Replicas by role:** "Kannst du bitte ein Auge darauf haben, dass Tabellen-Columns wenn möglich
+  zueinander korrekt ausgerichtet sind? … 3 Tabellen mit ähnlichem Inhalt, unter einander, und trotzdem hast du sie unterschiedlich
+  ausgerichtet. Das finde ich schade, einfach verschenkt" — a column group in the shared table and a layout check, every page with
+  stacked tables of one kind (`.dev/briefs/aligned-tables.md`, building).
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
