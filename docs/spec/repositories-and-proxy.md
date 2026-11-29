@@ -7345,14 +7345,16 @@ lister names is not one of them.
 | (c) A second client without a credential for the lister's hosts | A pool of its own per repository | Isolated | Another pool and cache per remote, and the egress and redirect rules to keep equal |
 
 **Choice:** (a). A host of the lister is matched by host name, any port, case-insensitively; the upstream's own host is never one;
-a lister's host over `http` while the upstream is `https` is refused like any other hop of that kind.
+a lister's host over `http` while the upstream is `https` is refused like any other hop of that kind. *Amended on 2026-11-29:* a redirect of a request to a lister's host
+(or a catalogue host) is followed only to the same host name (`outbound.WithSameHostRedirects`, `502 foreign_host_denied`): the host
+was checked, a redirect target would not be.
 
 **Rationale:** "never" is a property of the request, not of a setting somebody can change later. The development agent would revisit
 (c) if a format needs headers of its own toward its discovery host.
 
 **Applied in the spec:** R-REPO-051 (the `Upstream` contract is unchanged), [security/egress.md](../security/egress.md). Code:
 [internal/proxy/upstream/client.go](../../internal/proxy/upstream/client.go) (`AllowedMirror`),
-[internal/outbound/hop.go](../../internal/outbound/hop.go) (`WithoutCredentials`), [internal/proxy/get.go](../../internal/proxy/get.go).
+[internal/outbound/hop.go](../../internal/outbound/hop.go) (`WithoutCredentials`, `WithSameHostRedirects`), [internal/proxy/get.go](../../internal/proxy/get.go).
 
 ### Q-REPO-152 · The body of a discovery request that names no bound is read up to 32 MiB
 

@@ -191,6 +191,20 @@ func WithoutCredentials(ctx context.Context) context.Context {
 	return context.WithValue(ctx, noCredentialsKey{}, true)
 }
 
+type sameHostKey struct{}
+
+// WithSameHostRedirects marks the requests made with the returned context as ones whose redirects are followed only to the host the
+// request named: a mirror's discovery request (R-REPO-051), whose host was checked against the format's list before it was sent and
+// must not hand the request on to a host nobody checked. Every other rule of the redirect (R-REPO-039) still holds.
+func WithSameHostRedirects(ctx context.Context) context.Context {
+	return context.WithValue(ctx, sameHostKey{}, true)
+}
+
+func sameHostRedirects(req *http.Request) bool {
+	v, _ := req.Context().Value(sameHostKey{}).(bool)
+	return v
+}
+
 // withoutCredentials reports whether the request was marked by [WithoutCredentials].
 func withoutCredentials(req *http.Request) bool {
 	v, _ := req.Context().Value(noCredentialsKey{}).(bool)

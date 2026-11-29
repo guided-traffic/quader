@@ -112,7 +112,7 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 	rctx, rcancel := context.WithCancel(ctx)
 	defer rcancel()
 	if viaMirror {
-		rctx = outbound.WithoutCredentials(rctx)
+		rctx = outbound.WithSameHostRedirects(outbound.WithoutCredentials(rctx))
 	}
 	rctx = outbound.WithCall(rctx, outbound.Call{Repo: rem.Repo.Name.String(), FlightRole: roleMirror, JobID: g.JobID, SlotWait: outbound.NewSlotWait(slotWait)})
 	method := http.MethodGet

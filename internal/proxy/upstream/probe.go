@@ -69,6 +69,8 @@ func Classify(err error) string {
 		return CodeTooManyRedirects
 	case errors.Is(err, outbound.ErrInsecureRedirect):
 		return CodeInsecureRedirect
+	case errors.Is(err, outbound.ErrForeignRedirect):
+		return CodeForeignHostDenied
 	case hasCode(err, errs.CodeUpstreamSecretUnavailable):
 		return CodeSecretUnavailable
 	case errors.As(err, &dns):

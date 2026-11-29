@@ -53,8 +53,8 @@ who can make Quader download how much, and what is kept of content that no clien
   credential, also where an `extraHosts` entry with `sendCredentials` names the same host (GitLab's `gitlab.com`); the fetch of a
   queued version's files reaches only the upstream, its `extraHosts` and the format's mirror hosts, so a catalogue host never serves an
   artifact (Q-CUR-167).
-- A redirect of a catalogue request follows the redirect rules of the remote (R-REPO-039), as a discovery request of a mirror does
-  ([H-525](egress.md#h-525--a-redirect-of-a-discovery-request-is-followed-to-any-host-the-egress-policy-admits)).
+- A redirect of a request to a catalogue host follows the redirect rules of the remote (R-REPO-039) and, as a discovery request of a
+  mirror, only to the same host name ([egress.md](egress.md#requests-of-a-mirrors-discovery)).
 - Docker Hub's repository search is an endpoint its operator does not document; it is used with a fallback that turns the search off
   when its answer is not of the expected shape ([H-1723](#h-1723--docker-hubs-search-is-an-endpoint-its-operator-does-not-document)).
 
@@ -90,7 +90,7 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - **Hosts.** The README is asked through the catalogue's lent upstream: the upstream's host, an `extraHosts` entry or a declared
   catalogue host, never from https to cleartext, within the egress rules (R-CUR-008). An address the upstream names that the repository
   does not reach (NuGet's `ReadmeUriTemplate` on another host) is not asked; the screen names the host. A redirect of the request is
-  followed as a discovery request's is ([H-525](egress.md#h-525--a-redirect-of-a-discovery-request-is-followed-to-any-host-the-egress-policy-admits)).
+  followed as a discovery request's is ([egress.md](egress.md#requests-of-a-mirrors-discovery)).
 - **The wiki.** The README is wiki content (R-AUTHZ-034): the handler asks the wiki of the repository for the package before anything is
   sent, and a reader who may not read it gets the `404` of a package without one; the facts, which are no wiki content, show to every
   reader of the tab. The delivery rules decide what is delivered, not what is read: a blocked package shows its README to who may
@@ -172,8 +172,6 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 
 - [H-132](repository-model.md#h-132--a-replica-enforces-the-previous-repository-settings-until-its-snapshot-is-rebuilt): a replica decides
   on its snapshot of the rules until it is rebuilt.
-- [H-525](egress.md#h-525--a-redirect-of-a-discovery-request-is-followed-to-any-host-the-egress-policy-admits): a redirect of a catalogue
-  request is followed to any host the egress policy admits, as a discovery request's is.
 
 ### H-1720 · A search tells the upstream's operator what people look for
 

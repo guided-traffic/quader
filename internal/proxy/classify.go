@@ -133,6 +133,8 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 		return failure{err: errs.E(errs.UpstreamFailed, errs.CodeTooManyRedirects, "The upstream redirected more often than proxy.max_redirects allows.")}
 	case upstream.CodeInsecureRedirect:
 		return failure{err: errs.E(errs.UpstreamFailed, errs.CodeInsecureRedirect, "The upstream redirected from https to http, which Quader refuses.")}
+	case upstream.CodeForeignHostDenied:
+		return failure{err: errs.E(errs.UpstreamFailed, errs.CodeForeignHostDenied, "The discovery host "+host+" redirected to another host, which Quader does not follow.")}
 	case upstream.CodeTimeout:
 		return failure{count: true, err: errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout, "The upstream of "+rem.Repo.Name.String()+" did not answer in time.")}
 	}

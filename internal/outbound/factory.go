@@ -41,6 +41,8 @@ const (
 var (
 	ErrTooManyRedirects = errors.New("too many redirects")
 	ErrInsecureRedirect = errors.New("redirect from https to http refused")
+	// ErrForeignRedirect is a redirect to another host of a request marked by [WithSameHostRedirects].
+	ErrForeignRedirect = errors.New("redirect to another host refused")
 )
 
 // Option configures a Factory.
@@ -323,6 +325,9 @@ func (f *Factory) Client(purpose string, opts ...ClientOption) *http.Client {
 		}
 		if len(via) > 0 && via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme == "http" {
 			return ErrInsecureRedirect
+		}
+		if len(via) > 0 && sameHostRedirects(req) && !strings.EqualFold(req.URL.Hostname(), via[0].URL.Hostname()) {
+			return fmt.Errorf("%w: %s", ErrForeignRedirect, req.URL.Hostname())
 		}
 		if extra != nil {
 			return extra(req, via)
