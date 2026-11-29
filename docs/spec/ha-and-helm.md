@@ -7280,7 +7280,7 @@ cluster operator's own policy.
 
 ### Q-HA-11 · Publishing location of images and chart
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the owner** (2026-10-29), against the development agent's choice of (a).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7289,27 +7289,21 @@ Status: **Decided by the development agent** — selected from the options below
 | (c) Both, mirrored | Publish to GitHub and GitLab | Pull from either | Two signature identities to document and verify; twice the release surface for no functional gain; operators mirror anyway |
 | (d) Docker Hub | `docker.io/<org>/quader`, the chart as an OCI artifact there | Default registry of every container tool; the widest reach | Anonymous pulls are rate-limited per source address, which hits CI fleets and clusters behind one NAT address; the release workflow needs a stored registry token; an organization account must be created first |
 
-**Choice:** (a) — images and chart are published to the GitHub Container Registry of the
-`guided-traffic` organization and signed from the GitHub Actions release workflow.
+**Choice:** (d) — the images on Docker Hub, the charts in the organisation's chart repository (`gh-pages`), unsigned, with provenance and SBOM attestations; the owner's override of the development agent's (a) on 2026-10-29.
 
-**Rationale:** Publishing where the release workflow runs keeps one identity for building, pushing,
-signing and provenance, which is what makes `cosign verify` meaningful, and needs no stored
-registry credential, unlike (b) and (d). Air-gapped and pull-limited installations mirror by digest
-anyway (R-HA-047). The development agent revisits this
-if the repository moves to another forge.
+**Owner decision (2026-10-29).** The image goes to Docker Hub and the charts to the organisation's chart repository, as its other
+repositories do ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)). *Corrected to the workflow on 2026-11-29:*
+the text described (a) with keyless signatures until then. What [build.yml](../../.github/workflows/build.yml) publishes on every release:
 
-**Applied in the spec:** R-HA-031: `image.registry: ghcr.io` and `image.repository:
-guided-traffic/quader` are now proposed defaults. R-HA-047: publishing location, chart reference and
-the exact certificate identity of the release workflow.
+| Artifact | Where | Proof of origin |
+|---|---|---|
+| The images `guidedtraffic/quader` and `guidedtraffic/quader-docs`, linux/amd64 and linux/arm64, tagged with the version | Docker Hub, pushed by digest, tagged once the SBOM attestations are asserted | BuildKit's provenance and SBOM attestations (the pinned syft); **no signature**: no cosign, no OIDC token |
+| The charts `quader`, `quader-bastion` and `quader-docs` | the branch `gh-pages`, the chart repository `https://guided-traffic.github.io/quader/` | none; their packages are assets of the GitHub release |
+| The SPDX file of the image | an asset of the GitHub release | written by the same pinned syft |
 
-**Owner decision (2026-10-29).** The owner overrides the choice of option (a) above. The image is
-published to Docker Hub as `docker.io/guidedtraffic/quader`, and the chart to its repository
-`https://guided-traffic.github.io/quader/` (GitHub Pages, from the `gh-pages` branch), as the
-organisation's other repositories do ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)).
-Keyless cosign signatures are dropped in favour of provenance and SBOM attestations. The option's
-argument that no registry credential is stored no longer holds: the release job logs in to Docker
-Hub with the organisation's access token (secret `DOCKERHUB_PAT`), and the same token pulls the base
-images in CI. R-HA-031 and R-HA-047 carry the new values.
+The release job logs in to Docker Hub with the organisation's access token (secret `DOCKERHUB_PAT`), which also pulls the base images in
+CI: the argument of (a) that no registry credential is stored does not hold. Air-gapped and pull-limited installations mirror by digest
+(R-HA-047). R-HA-031 and R-HA-047 carry the values.
 
 ### Q-HA-12 · Replica registry at MVP
 

@@ -17155,6 +17155,7 @@ at the configured value divided by `bastion.replicas`, so the total stays close 
 failed-authentication timeout set by one replica's count does not hold on the others until each counts enough itself; the
 Service's random distribution spreads the flood, so each replica blocks on its own schedule. What makes it real: a flood against
 a Bastion without Valkey; Valkey closes it.
+*Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card's **Replicas** line says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey, and while its Valkey is unavailable or refused, a block and a timeout still hold on the replica that set them only.
 
 ### H-390 · The time of an answer tells a caller whether others fetched a package recently
 
