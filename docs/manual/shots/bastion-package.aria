@@ -1,18 +1,18 @@
 - main:
-  - heading "config-merge 2.4.0" [level=1]
+  - heading "config-merge <n>" [level=<n>]
   - paragraph: config-merge, published by the seed of the renders
   - text: npm latest
-  - button "Version 2.4.0, switch the version": 2.4.0
-  - 'button "2.4.0: Install"'
+  - button "Version <n> switch the version": <n>
+  - 'button "<n>: Install"'
   - region "Facts of this version":
     - paragraph:
       - text: ·
       - button "Grade S · no findings"
-      - text: "No known vulnerabilities: 0 Critical · 0 High · 0 Medium · 0 Low · 0 Unknown · Malware scan"
+      - text: "No known vulnerabilities: <n> Critical · <n> High · <n> Medium · <n> Low · <n> Unknown · Malware scan"
       - 'button "Malware scan: Unchecked. Details"': Unchecked
       - text: · Published <time> ·
       - time: <time>
-      - text: · 253 B · MIT
+      - text: · <n> <unit> · MIT
     - list "Links":
       - listitem:
         - text: ·
@@ -27,31 +27,31 @@
   - tabpanel "README"
   - tabpanel "Vulnerabilities":
     - region "platform/npm-open-source":
-      - heading "platform/npm-open-source" [level=2]
+      - heading "platform/npm-open-source" [level=<n>]
       - paragraph:
         - button "Grade S · no known vulnerabilities"
       - paragraph: No known vulnerabilities
       - list "Open findings":
         - listitem:
-          - link "0 Critical":
+          - link "<n> Critical":
             - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=critical
-            - text: "0"
+            - text: "<n>"
         - listitem:
-          - link "0 High":
+          - link "<n> High":
             - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=high
-            - text: "0"
+            - text: "<n>"
         - listitem:
-          - link "0 Medium":
+          - link "<n> Medium":
             - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=medium
-            - text: "0"
+            - text: "<n>"
         - listitem:
-          - link "0 Low":
+          - link "<n> Low":
             - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=low
-            - text: "0"
+            - text: "<n>"
         - listitem:
-          - link "0 Unknown":
+          - link "<n> Unknown":
             - /url: /ui/en/projects/platform/packages/npm/config-merge?severity=unknown
-            - text: "0"
+            - text: "<n>"
       - paragraph:
         - text: · Checked <time> ·
         - time: <time>

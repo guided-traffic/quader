@@ -1,13 +1,13 @@
 - main:
-  - heading "@acme/ui-kit 1.1.0" [level=1]
+  - heading "@acme/ui-kit <n>" [level=<n>]
   - paragraph: "@acme/ui-kit, published by the seed of the renders"
   - text: npm Scope
   - link "The packages of the scope @acme":
     - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
     - text: "@acme"
   - text: latest
-  - button "Version 1.1.0, switch the version": 1.1.0
-  - 'button "1.1.0: Install"'
+  - button "Version <n> switch the version": <n>
+  - 'button "<n>: Install"'
   - region "Facts of this version":
     - paragraph:
       - text: ·
@@ -16,7 +16,7 @@
       - 'button "Malware scan: Unchecked. Details"': Unchecked
       - text: · Published <time> ·
       - time: <time>
-      - text: · 405 B · Last download never · 0 downloads · MIT
+      - text: · <n> <unit> · Last download never · <n> downloads · MIT
     - list "Links":
       - listitem:
         - text: ·
@@ -29,11 +29,11 @@
     - tab "Details"
     - tab "Vulnerabilities"
   - tabpanel "README":
-    - heading "@acme/ui-kit" [level=1]
+    - heading "@acme/ui-kit" [level=<n>]
     - paragraph: The components of the customer portal.
-    - heading "Install" [level=2]
+    - heading "Install" [level=<n>]
     - code: npm install @acme/ui-kit
-    - heading "Use" [level=2]
+    - heading "Use" [level=<n>]
     - paragraph: Import a component and give it the theme of the page.
   - tabpanel "Files"
   - tabpanel "Signatures"

@@ -1,47 +1,47 @@
-- heading "Vulnerabilities" [level=1]
+- heading "Vulnerabilities" [level=<n>]
 - button "Export CSV"
 - list "Open findings":
   - listitem:
-    - link "61 Critical":
+    - link "<n> Critical":
       - /url: /ui/projects/web-frontend/vulnerabilities?project=web-frontend&severity=critical&status=needs_triage&status=confirmed&status=blocked
-      - text: "61"
+      - text: "<n>"
   - listitem:
-    - link "270 High":
+    - link "<n> High":
       - /url: /ui/projects/web-frontend/vulnerabilities?project=web-frontend&severity=high&status=needs_triage&status=confirmed&status=blocked
-      - text: "270"
+      - text: "<n>"
   - listitem:
-    - link "263 Medium":
+    - link "<n> Medium":
       - /url: /ui/projects/web-frontend/vulnerabilities?project=web-frontend&severity=medium&status=needs_triage&status=confirmed&status=blocked
-      - text: "263"
+      - text: "<n>"
   - listitem:
-    - link "91 Low":
+    - link "<n> Low":
       - /url: /ui/projects/web-frontend/vulnerabilities?project=web-frontend&severity=low&severity=none&status=needs_triage&status=confirmed&status=blocked
-      - text: "91"
+      - text: "<n>"
   - listitem:
-    - link "927 Unknown":
+    - link "<n> Unknown":
       - /url: /ui/projects/web-frontend/vulnerabilities?project=web-frontend&severity=unknown&status=needs_triage&status=confirmed&status=blocked
-      - text: "927"
+      - text: "<n>"
 - list "Open findings by state":
   - listitem:
-    - link "0 Malicious":
+    - link "<n> Malicious":
       - /url: /ui/projects/web-frontend/vulnerabilities?project=web-frontend&kind=malicious&status=needs_triage&status=confirmed&status=blocked
   - listitem:
-    - link "1,612 Needs triage":
+    - link "<n> Needs triage":
       - /url: /ui/projects/web-frontend/vulnerabilities?project=web-frontend&status=needs_triage
   - listitem:
-    - link "0 Blocked versions":
+    - link "<n> Blocked versions":
       - /url: /ui/projects/web-frontend/vulnerabilities?project=web-frontend&blocked=true
-- heading "About these counts" [level=2]:
+- heading "About these counts" [level=<n>]:
   - button "About these counts"
 - paragraph: How current the advisory data is, and which repositories are scanned.
 - region "Open findings over time":
-  - heading "Open findings over time" [level=2]
+  - heading "Open findings over time" [level=<n>]
   - group "Period":
     - button "<time>"
     - button "<time>" [pressed]
     - button "<time>"
   - button "Show as table"
-  - img "Open findings over time Stacked columns of the open findings per day from <time> to <time>. On <time> there were Critical 61, High 270, Medium 263, Low 90, None 1, Unknown 927."
+  - img "Open findings over time Stacked columns of the open findings per day from <time> to <time>. On <time> there were Critical <n> High <n> Medium <n> Low <n> None <n> Unknown <n>"
   - list "Legend":
     - listitem: Critical
     - listitem: High
@@ -50,7 +50,7 @@
     - listitem: None
     - listitem: Unknown
   - paragraph: A finding counts under its current severity, from the day it was detected until the day it resolved; a dismissed finding counts until it resolves.
-- heading "Findings" [level=2]
+- heading "Findings" [level=<n>]
 - search "Filter findings":
   - searchbox "Filter findings"
 - button "Filters"
@@ -67,604 +67,604 @@
       - columnheader "Detected":
         - button "Detected"
   - rowgroup:
-    - row "Critical Needs triage DEMO-2026-00091 Demonstration advisory 91 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00091 Demonstration advisory 91 of the renders for image-convert-tools":
-        - link "DEMO-2026-00091":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 91 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00090 Demonstration advisory 90 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00090 Demonstration advisory 90 of the renders for image-convert-tools":
-        - link "DEMO-2026-00090":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 90 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00089 Demonstration advisory 89 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00089 Demonstration advisory 89 of the renders for image-convert-tools":
-        - link "DEMO-2026-00089":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 89 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00088 Demonstration advisory 88 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00088 Demonstration advisory 88 of the renders for image-convert-tools":
-        - link "DEMO-2026-00088":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 88 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00087 Demonstration advisory 87 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00087 Demonstration advisory 87 of the renders for image-convert-tools":
-        - link "DEMO-2026-00087":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 87 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00086 Demonstration advisory 86 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00086 Demonstration advisory 86 of the renders for image-convert-tools":
-        - link "DEMO-2026-00086":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 86 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00085 Demonstration advisory 85 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00085 Demonstration advisory 85 of the renders for image-convert-tools":
-        - link "DEMO-2026-00085":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 85 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00084 Demonstration advisory 84 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00084 Demonstration advisory 84 of the renders for image-convert-tools":
-        - link "DEMO-2026-00084":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 84 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00083 Demonstration advisory 83 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00083 Demonstration advisory 83 of the renders for image-convert-tools":
-        - link "DEMO-2026-00083":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 83 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00082 Demonstration advisory 82 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00082 Demonstration advisory 82 of the renders for image-convert-tools":
-        - link "DEMO-2026-00082":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 82 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00081 Demonstration advisory 81 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00081 Demonstration advisory 81 of the renders for image-convert-tools":
-        - link "DEMO-2026-00081":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 81 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00080 Demonstration advisory 80 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00080 Demonstration advisory 80 of the renders for image-convert-tools":
-        - link "DEMO-2026-00080":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 80 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00079 Demonstration advisory 79 of the renders for image-convert-tools image-convert-tools · 4.0.1 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00079 Demonstration advisory 79 of the renders for image-convert-tools":
-        - link "DEMO-2026-00079":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 79 of the renders for image-convert-tools
-      - cell "image-convert-tools · 4.0.1 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
         - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@4.0.1?tab=vulnerabilities
-        - text: · 4.0.1 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00026 Demonstration advisory 26 of the renders for http-proxy-legacy http-proxy-legacy · 1.18.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy http-proxy-legacy · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00026 Demonstration advisory 26 of the renders for http-proxy-legacy":
-        - link "DEMO-2026-00026":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 26 of the renders for http-proxy-legacy
-      - cell "http-proxy-legacy · 1.18.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for http-proxy-legacy
+      - cell "http-proxy-legacy · <n> · web-frontend/ npm-vendor":
         - link "http-proxy-legacy":
-          - /url: /ui/projects/web-frontend/packages/npm/http-proxy-legacy@1.18.0?tab=vulnerabilities
-        - text: · 1.18.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/http-proxy-legacy@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00025 Demonstration advisory 25 of the renders for http-proxy-legacy http-proxy-legacy · 1.18.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy http-proxy-legacy · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00025 Demonstration advisory 25 of the renders for http-proxy-legacy":
-        - link "DEMO-2026-00025":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 25 of the renders for http-proxy-legacy
-      - cell "http-proxy-legacy · 1.18.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for http-proxy-legacy
+      - cell "http-proxy-legacy · <n> · web-frontend/ npm-vendor":
         - link "http-proxy-legacy":
-          - /url: /ui/projects/web-frontend/packages/npm/http-proxy-legacy@1.18.0?tab=vulnerabilities
-        - text: · 1.18.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/http-proxy-legacy@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-00024 Demonstration advisory 24 of the renders for http-proxy-legacy http-proxy-legacy · 1.18.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy http-proxy-legacy · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-00024 Demonstration advisory 24 of the renders for http-proxy-legacy":
-        - link "DEMO-2026-00024":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 24 of the renders for http-proxy-legacy
-      - cell "http-proxy-legacy · 1.18.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for http-proxy-legacy
+      - cell "http-proxy-legacy · <n> · web-frontend/ npm-vendor":
         - link "http-proxy-legacy":
-          - /url: /ui/projects/web-frontend/packages/npm/http-proxy-legacy@1.18.0?tab=vulnerabilities
-        - text: · 1.18.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/http-proxy-legacy@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01582 Demonstration advisory 1582 of the renders for chart-render-kit chart-render-kit · 3.8.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01582 Demonstration advisory 1582 of the renders for chart-render-kit":
-        - link "DEMO-2026-01582":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1582 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.8.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.8.0?tab=vulnerabilities
-        - text: · 3.8.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01581 Demonstration advisory 1581 of the renders for chart-render-kit chart-render-kit · 3.8.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01581 Demonstration advisory 1581 of the renders for chart-render-kit":
-        - link "DEMO-2026-01581":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1581 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.8.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.8.0?tab=vulnerabilities
-        - text: · 3.8.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01543 Demonstration advisory 1543 of the renders for chart-render-kit chart-render-kit · 3.7.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01543 Demonstration advisory 1543 of the renders for chart-render-kit":
-        - link "DEMO-2026-01543":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1543 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.7.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.7.0?tab=vulnerabilities
-        - text: · 3.7.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01542 Demonstration advisory 1542 of the renders for chart-render-kit chart-render-kit · 3.7.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01542 Demonstration advisory 1542 of the renders for chart-render-kit":
-        - link "DEMO-2026-01542":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1542 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.7.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.7.0?tab=vulnerabilities
-        - text: · 3.7.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01541 Demonstration advisory 1541 of the renders for chart-render-kit chart-render-kit · 3.7.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01541 Demonstration advisory 1541 of the renders for chart-render-kit":
-        - link "DEMO-2026-01541":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1541 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.7.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.7.0?tab=vulnerabilities
-        - text: · 3.7.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01539 Demonstration advisory 1539 of the renders for chart-render-kit chart-render-kit · 3.7.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01539 Demonstration advisory 1539 of the renders for chart-render-kit":
-        - link "DEMO-2026-01539":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1539 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.7.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.7.0?tab=vulnerabilities
-        - text: · 3.7.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01540 Demonstration advisory 1540 of the renders for chart-render-kit chart-render-kit · 3.7.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01540 Demonstration advisory 1540 of the renders for chart-render-kit":
-        - link "DEMO-2026-01540":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1540 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.7.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.7.0?tab=vulnerabilities
-        - text: · 3.7.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01538 Demonstration advisory 1538 of the renders for chart-render-kit chart-render-kit · 3.7.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01538 Demonstration advisory 1538 of the renders for chart-render-kit":
-        - link "DEMO-2026-01538":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1538 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.7.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.7.0?tab=vulnerabilities
-        - text: · 3.7.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01537 Demonstration advisory 1537 of the renders for chart-render-kit chart-render-kit · 3.7.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01537 Demonstration advisory 1537 of the renders for chart-render-kit":
-        - link "DEMO-2026-01537":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1537 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.7.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.7.0?tab=vulnerabilities
-        - text: · 3.7.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01506 Demonstration advisory 1506 of the renders for chart-render-kit chart-render-kit · 3.2.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01506 Demonstration advisory 1506 of the renders for chart-render-kit":
-        - link "DEMO-2026-01506":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1506 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.2.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.2.0?tab=vulnerabilities
-        - text: · 3.2.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01505 Demonstration advisory 1505 of the renders for chart-render-kit chart-render-kit · 3.2.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01505 Demonstration advisory 1505 of the renders for chart-render-kit":
-        - link "DEMO-2026-01505":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1505 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.2.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.2.0?tab=vulnerabilities
-        - text: · 3.2.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01467 Demonstration advisory 1467 of the renders for chart-render-kit chart-render-kit · 3.1.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01467 Demonstration advisory 1467 of the renders for chart-render-kit":
-        - link "DEMO-2026-01467":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1467 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.1.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.1.0?tab=vulnerabilities
-        - text: · 3.1.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01466 Demonstration advisory 1466 of the renders for chart-render-kit chart-render-kit · 3.1.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01466 Demonstration advisory 1466 of the renders for chart-render-kit":
-        - link "DEMO-2026-01466":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1466 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.1.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.1.0?tab=vulnerabilities
-        - text: · 3.1.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01465 Demonstration advisory 1465 of the renders for chart-render-kit chart-render-kit · 3.1.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01465 Demonstration advisory 1465 of the renders for chart-render-kit":
-        - link "DEMO-2026-01465":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1465 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.1.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.1.0?tab=vulnerabilities
-        - text: · 3.1.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01464 Demonstration advisory 1464 of the renders for chart-render-kit chart-render-kit · 3.1.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01464 Demonstration advisory 1464 of the renders for chart-render-kit":
-        - link "DEMO-2026-01464":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1464 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.1.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.1.0?tab=vulnerabilities
-        - text: · 3.1.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01463 Demonstration advisory 1463 of the renders for chart-render-kit chart-render-kit · 3.1.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01463 Demonstration advisory 1463 of the renders for chart-render-kit":
-        - link "DEMO-2026-01463":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1463 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.1.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.1.0?tab=vulnerabilities
-        - text: · 3.1.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01462 Demonstration advisory 1462 of the renders for chart-render-kit chart-render-kit · 3.1.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01462 Demonstration advisory 1462 of the renders for chart-render-kit":
-        - link "DEMO-2026-01462":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1462 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.1.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.1.0?tab=vulnerabilities
-        - text: · 3.1.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01461 Demonstration advisory 1461 of the renders for chart-render-kit chart-render-kit · 3.1.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01461 Demonstration advisory 1461 of the renders for chart-render-kit":
-        - link "DEMO-2026-01461":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1461 of the renders for chart-render-kit
-      - cell "chart-render-kit · 3.1.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@3.1.0?tab=vulnerabilities
-        - text: · 3.1.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01430 Demonstration advisory 1430 of the renders for chart-render-kit chart-render-kit · 2.6.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01430 Demonstration advisory 1430 of the renders for chart-render-kit":
-        - link "DEMO-2026-01430":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1430 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.6.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.6.0?tab=vulnerabilities
-        - text: · 2.6.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01429 Demonstration advisory 1429 of the renders for chart-render-kit chart-render-kit · 2.6.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01429 Demonstration advisory 1429 of the renders for chart-render-kit":
-        - link "DEMO-2026-01429":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1429 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.6.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.6.0?tab=vulnerabilities
-        - text: · 2.6.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01391 Demonstration advisory 1391 of the renders for chart-render-kit chart-render-kit · 2.5.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01391 Demonstration advisory 1391 of the renders for chart-render-kit":
-        - link "DEMO-2026-01391":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1391 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.5.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.5.0?tab=vulnerabilities
-        - text: · 2.5.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01390 Demonstration advisory 1390 of the renders for chart-render-kit chart-render-kit · 2.5.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01390 Demonstration advisory 1390 of the renders for chart-render-kit":
-        - link "DEMO-2026-01390":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1390 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.5.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.5.0?tab=vulnerabilities
-        - text: · 2.5.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01389 Demonstration advisory 1389 of the renders for chart-render-kit chart-render-kit · 2.5.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01389 Demonstration advisory 1389 of the renders for chart-render-kit":
-        - link "DEMO-2026-01389":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1389 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.5.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.5.0?tab=vulnerabilities
-        - text: · 2.5.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01388 Demonstration advisory 1388 of the renders for chart-render-kit chart-render-kit · 2.5.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01388 Demonstration advisory 1388 of the renders for chart-render-kit":
-        - link "DEMO-2026-01388":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1388 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.5.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.5.0?tab=vulnerabilities
-        - text: · 2.5.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01387 Demonstration advisory 1387 of the renders for chart-render-kit chart-render-kit · 2.5.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01387 Demonstration advisory 1387 of the renders for chart-render-kit":
-        - link "DEMO-2026-01387":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1387 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.5.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.5.0?tab=vulnerabilities
-        - text: · 2.5.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01386 Demonstration advisory 1386 of the renders for chart-render-kit chart-render-kit · 2.5.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01386 Demonstration advisory 1386 of the renders for chart-render-kit":
-        - link "DEMO-2026-01386":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1386 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.5.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.5.0?tab=vulnerabilities
-        - text: · 2.5.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01385 Demonstration advisory 1385 of the renders for chart-render-kit chart-render-kit · 2.5.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01385 Demonstration advisory 1385 of the renders for chart-render-kit":
-        - link "DEMO-2026-01385":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1385 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.5.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.5.0?tab=vulnerabilities
-        - text: · 2.5.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01354 Demonstration advisory 1354 of the renders for chart-render-kit chart-render-kit · 2.0.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01354 Demonstration advisory 1354 of the renders for chart-render-kit":
-        - link "DEMO-2026-01354":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1354 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.0.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.0.0?tab=vulnerabilities
-        - text: · 2.0.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01353 Demonstration advisory 1353 of the renders for chart-render-kit chart-render-kit · 2.0.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01353 Demonstration advisory 1353 of the renders for chart-render-kit":
-        - link "DEMO-2026-01353":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1353 of the renders for chart-render-kit
-      - cell "chart-render-kit · 2.0.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@2.0.0?tab=vulnerabilities
-        - text: · 2.0.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01315 Demonstration advisory 1315 of the renders for chart-render-kit chart-render-kit · 1.9.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01315 Demonstration advisory 1315 of the renders for chart-render-kit":
-        - link "DEMO-2026-01315":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1315 of the renders for chart-render-kit
-      - cell "chart-render-kit · 1.9.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@1.9.0?tab=vulnerabilities
-        - text: · 1.9.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01314 Demonstration advisory 1314 of the renders for chart-render-kit chart-render-kit · 1.9.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01314 Demonstration advisory 1314 of the renders for chart-render-kit":
-        - link "DEMO-2026-01314":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1314 of the renders for chart-render-kit
-      - cell "chart-render-kit · 1.9.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@1.9.0?tab=vulnerabilities
-        - text: · 1.9.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01313 Demonstration advisory 1313 of the renders for chart-render-kit chart-render-kit · 1.9.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01313 Demonstration advisory 1313 of the renders for chart-render-kit":
-        - link "DEMO-2026-01313":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1313 of the renders for chart-render-kit
-      - cell "chart-render-kit · 1.9.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@1.9.0?tab=vulnerabilities
-        - text: · 1.9.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01312 Demonstration advisory 1312 of the renders for chart-render-kit chart-render-kit · 1.9.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01312 Demonstration advisory 1312 of the renders for chart-render-kit":
-        - link "DEMO-2026-01312":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1312 of the renders for chart-render-kit
-      - cell "chart-render-kit · 1.9.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@1.9.0?tab=vulnerabilities
-        - text: · 1.9.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-2026-01311 Demonstration advisory 1311 of the renders for chart-render-kit chart-render-kit · 1.9.0 · web-frontend/ npm-vendor <time>":
+    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit chart-render-kit · <n> · web-frontend/ npm-vendor <time>":
       - cell "Critical Needs triage"
-      - rowheader "DEMO-2026-01311 Demonstration advisory 1311 of the renders for chart-render-kit":
-        - link "DEMO-2026-01311":
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for chart-render-kit":
+        - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory 1311 of the renders for chart-render-kit
-      - cell "chart-render-kit · 1.9.0 · web-frontend/ npm-vendor":
+        - text: Demonstration advisory <n> of the renders for chart-render-kit
+      - cell "chart-render-kit · <n> · web-frontend/ npm-vendor":
         - link "chart-render-kit":
-          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@1.9.0?tab=vulnerabilities
-        - text: · 1.9.0 · web-frontend/ npm-vendor
+          - /url: /ui/projects/web-frontend/packages/npm/chart-render-kit@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
 - paragraph:

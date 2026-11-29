@@ -45,10 +45,11 @@ export const docsShots: readonly DocsShot[] = [
     region: 'main quader-remote-upstream quader-data-table >> nth=0',
   },
   // Security and compliance (docs/manual/security/): one region of the screen each page works on.
-  { id: 'vulnerabilities-report', screen: 'vulnerabilities', kind: 'plain', state: '', region: 'main quader-vulnerability-report' },
-  // Findings of one severity follow the order the scan job wrote them, which differs per seed: the advisories' numbers are masked.
+  { id: 'vulnerabilities-report', screen: 'vulnerabilities', kind: 'plain', state: '', region: 'main quader-vulnerability-report', maskNumbers: true },
+  // Findings of one severity follow the order the scan job wrote them, and a packed tarball's size differs between machines by a few
+  // bytes: the shots that show advisories' numbers or a package's size mask numbers.
   { id: 'vulnerabilities-version', screen: 'package-version-npm-graded', kind: 'plain', state: '', region: 'main quader-package-vulnerabilities', maskNumbers: true },
-  { id: 'security-dashboard', screen: 'security', kind: 'auditor', state: '', region: 'main quader-vulnerability-report' },
+  { id: 'security-dashboard', screen: 'security', kind: 'auditor', state: '', region: 'main quader-vulnerability-report', maskNumbers: true },
   { id: 'signatures-version', screen: 'package-version-signatures', kind: 'plain', state: '', region: 'main quader-version-signatures' },
   // Its figures count every artifact of the instance and its scans, which grow with whatever the instance has stored before the run.
   { id: 'malware-settings', screen: 'admin-settings-malware', kind: 'admin', state: '', region: 'main quader-malware-settings', maskNumbers: true },
@@ -59,7 +60,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'search-open', screen: 'search-field', kind: 'power', state: 'search-empty', region: 'body', height: 520 },
   { id: 'repository-images', screen: 'repository-oci', kind: 'plain', state: '', region: 'main' },
   { id: 'packages-install', screen: 'packages-row-menu', kind: 'plain', state: 'row-menu', region: 'body' },
-  { id: 'package-version', screen: 'package-version-npm', kind: 'plain', state: '', region: 'main' },
+  { id: 'package-version', screen: 'package-version-npm', kind: 'plain', state: '', region: 'main', maskNumbers: true },
   { id: 'tokens-list', screen: 'profile-tokens', kind: 'plain', state: '', region: 'main quader-profile-tokens' },
   { id: 'usage-page', screen: 'profile-usage', kind: 'plain', state: '', region: 'main section[aria-labelledby="own-limits"]', maskNumbers: true },
   // The format pages (docs/manual/formats/): each shows Set up client of one of its repositories as it opens, the client, the token
@@ -97,7 +98,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'bastion-card', screen: 'admin-bastions-states', kind: 'admin', state: 'open', region: 'main quader-bastion-card >> nth=0', height: 540 },
   { id: 'bastion-limits', screen: 'admin-bastions-limits', kind: 'admin', state: 'open', region: 'main quader-bastion-card >> nth=0 >> quader-bastion-limits' },
   { id: 'bastion-handover', screen: 'admin-bastions', kind: 'admin', state: 'reasons', region: 'main quader-bastion-card >> nth=0 >> quader-bastion-handover' },
-  { id: 'bastion-package', screen: 'bastion-package', kind: 'anonymous', state: '', region: 'main', height: 400 },
+  { id: 'bastion-package', screen: 'bastion-package', kind: 'anonymous', state: '', region: 'main', height: 400, maskNumbers: true },
   // npm (docs/manual/formats/npm.md): the section npm settings of a virtual repository with every section open.
   {
     id: 'settings-npm',
