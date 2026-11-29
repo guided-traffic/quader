@@ -57,7 +57,16 @@
         <td class="project-cell"><quader-project-link [key]="placeOf(row).project" /></td>
       }
       <td translate="no">{{ row.latestVersion }}</td>
-      <!-- The newest version's malware scan in one word, its details on demand (R-UI-255). -->
+      <!-- The newest version's grade (R-UI-094) and malware scan in one word, its details on demand (R-UI-255). -->
+      @if (graded()) {
+        <td>
+          @if (row.vulnerabilityGrade; as g) {
+            <quader-grade [grade]="g" [image]="row.format === 'oci'" [format]="row.format" />
+          } @else {
+            <quader-no-value />
+          }
+        </td>
+      }
       @if (malware()) {
         <td>
           @if (row.malware; as m) {

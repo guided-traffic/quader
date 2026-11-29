@@ -1,6 +1,8 @@
 import { Component, computed, effect, inject, input, resource, untracked } from '@angular/core';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
+import { GradeLabel } from '../../shared/vulnerability/grade';
+import { gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
 import { RowDescription } from '../../shared/ui/row-description';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { RouterLink } from '@angular/router';
@@ -31,7 +33,7 @@ import { collectionUpload } from '../repositories/content/ansible-upload-targets
  */
 @Component({
   selector: 'quader-namespace-page',
-  imports: [DataTable, DeprecationMark, ErrorNotice, Loading, MalwareMark, NoValue, PackageName, PackageTags, PageHeader, ProjectLink, RouterLink, RowDescription, SignatureBadge, TimeAgo],
+  imports: [DataTable, DeprecationMark, ErrorNotice, GradeLabel, Loading, MalwareMark, NoValue, PackageName, PackageTags, PageHeader, ProjectLink, RouterLink, RowDescription, SignatureBadge, TimeAgo],
   templateUrl: './namespace-page.html',
   styleUrl: './namespace-page.scss',
 })
@@ -77,6 +79,8 @@ export class NamespacePage {
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The rows carry the malware state of their newest version (R-MAL-039): the column **Malware scan** (R-UI-255). */
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.list.items()));
+  /** The rows carry their newest version's grade (`include=vulnerabilities`): the column **Vulnerabilities** (R-UI-094). */
+  protected readonly graded = computed(() => gradesShown(this.list.items()));
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { id: 'name', label: $localize`:@@pkg.col.package:Package`, width: '16rem', prefer: true },
     ...(this.project() ? [] : [{ id: 'project', label: $localize`:@@projects.col.project:Project`, width: '10rem' }]),
@@ -85,6 +89,7 @@ export class NamespacePage {
       label: $localize`:@@pkg.col.latest:Latest`,
       help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
     },
+    ...(this.graded() ? [packageGradeColumn()] : []),
     ...(this.malware() ? [malwareColumn('package')] : []),
     {
       id: 'updatedAt',
@@ -97,7 +102,7 @@ export class NamespacePage {
 
   constructor() {
     effect(() => {
-      const filters = { project: this.project(), format: [this.format()], namespace: this.name(), sort: 'name' as const };
+      const filters = { project: this.project(), format: [this.format()], namespace: this.name(), sort: 'name' as const, include: ['vulnerabilities'] };
       untracked(() => void this.list.start(this.api.list(filters)));
     });
     // Clients publish into the name and its claims change: what the page shows is read again in place while it is seen (R-UI-213).

@@ -16,6 +16,7 @@ hold it, counted only from the versions you may see. Generic files have no packa
 | The headings **Package**, **Updated** | Sort; a second click reverses |
 | **Recently opened** | Your last 10 packages, in this browser |
 | **Saved views** | Up to 8 named filters and sorts, in this browser; **Make default** opens **Packages** with one |
+| **Vulnerabilities**, **Malware scan** at a row | The latest version's [grade](../security/vulnerabilities.md) and [malware scan](../security/malware-scanning.md); open either for its details |
 | **Install**, **Pull** at a row | The command of the latest version ([below](#the-command-of-a-version)) |
 
 Filters, sort and tab stand in the address, so a link shows a colleague the same list of what they may read.

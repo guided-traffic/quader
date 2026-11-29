@@ -70,7 +70,7 @@ describe('The results page of the search (R-UI-098)', () => {
     });
     expect(selectedTab(r.root)).toBe('Packages');
     // The best match first (R-ANS-057).
-    expect(r.pkgs.listFilters.at(-1)).toEqual({ q: 'pkg', sort: 'relevance' });
+    expect(r.pkgs.listFilters.at(-1)).toEqual({ q: 'pkg', sort: 'relevance', include: ['vulnerabilities'] });
     expect(r.root.querySelectorAll('tbody tr')).toHaveLength(25);
     const first = r.root.querySelector('tbody tr')!;
     expect(first.querySelector('th a')!.getAttribute('href')).toBe('/projects/web/packages/npm/pkg-00');

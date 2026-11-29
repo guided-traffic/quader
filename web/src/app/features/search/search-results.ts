@@ -34,6 +34,8 @@ import { classIcon, classLabel, classTip, shownClass } from '../repositories/rep
 import { Tooltip } from '../../shared/ui/tooltip';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
+import { GradeLabel } from '../../shared/vulnerability/grade';
+import { gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
 
 /** The tabs of the page, in their order (R-UI-098). */
 export const RESULT_KINDS = ['repository', 'package', 'project', 'documentation'] as const;
@@ -54,6 +56,7 @@ const PAGE = 25;
 @Component({
   selector: 'quader-search-results',
   imports: [
+    GradeLabel,
     MalwareMark,
     RouterLink,
     DataTable,
@@ -175,7 +178,16 @@ const PAGE = 25;
                   >
                 </td>
                 <td translate="no">{{ row.latestVersion }}</td>
-                <!-- The newest version's malware scan in one word, its details on demand (R-UI-255). -->
+                <!-- The newest version's grade (R-UI-094) and malware scan in one word, its details on demand (R-UI-255). -->
+                @if (graded()) {
+                  <td>
+                    @if (row.vulnerabilityGrade; as g) {
+                      <quader-grade [grade]="g" [image]="row.format === 'oci'" [format]="row.format" />
+                    } @else {
+                      <quader-no-value />
+                    }
+                  </td>
+                }
                 @if (malware()) {
                   <td>
                     @if (row.malware; as m) {
@@ -365,6 +377,8 @@ export class SearchResults {
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The hits carry the malware state of their newest version (R-MAL-039): the column **Malware scan** (R-UI-255). */
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.packages.items()));
+  /** The hits carry their newest version's grade (`include=vulnerabilities`): the column **Vulnerabilities** (R-UI-094). */
+  protected readonly graded = computed(() => gradesShown(this.packages.items()));
   protected readonly packageColumns = computed<readonly TableColumn[]>(() => [
     { id: 'name', label: $localize`:@@pkg.col.package:Package`, width: '14rem', prefer: true },
     { id: 'project', label: $localize`:@@projects.col.project:Project`, width: '11rem' },
@@ -376,6 +390,7 @@ export class SearchResults {
       help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
       width: '8rem',
     },
+    ...(this.graded() ? [packageGradeColumn()] : []),
     ...(this.malware() ? [malwareColumn('package')] : []),
     {
       id: 'updatedAt',
@@ -416,7 +431,7 @@ export class SearchResults {
       if (q.length < 2) return;
       untracked(() => {
         if (tab === 'repository') void this.repositories.start(this.repositoriesApi.list({ q }));
-        else if (tab === 'package') void this.packages.start(this.packagesApi.list({ q, sort: 'relevance' }));
+        else if (tab === 'package') void this.packages.start(this.packagesApi.list({ q, sort: 'relevance', include: ['vulnerabilities'] }));
         else if (tab === 'documentation') void this.documentation.start(this.searchApi.documentation(q));
         else void this.projects.start(this.projectsApi.list({ q }));
       });

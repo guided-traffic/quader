@@ -174,6 +174,8 @@ export class PackageList {
       createdFrom: range.from,
       createdTo: range.to,
       sort: this.apiSort(),
+      // Each row's newest version's grade, the table's column Vulnerabilities (R-UI-094).
+      include: ['vulnerabilities'],
     };
   });
   protected readonly chips = computed<readonly Chip[]>(() => {

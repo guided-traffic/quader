@@ -13,7 +13,7 @@ import { GradeLabel } from '../../shared/vulnerability/grade';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
-import { gradeColumnHelp, gradeRank } from '../../shared/vulnerability/grade-words';
+import { gradeRank, gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
 import { systemClosed } from '../../core/system-clients';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { ClientCommandMenu } from '../packages/client-command-menu';
@@ -210,7 +210,7 @@ export class RepositoryItems {
   protected readonly caption = computed(() => this.shape().itemsLabel);
   protected readonly emptyText = computed(() => emptyContentText(this.shape(), this.fill()));
   /** The answer carries grades: a signed-in caller of an installation that scans, for a format it scans (Q-VULN-158, Q-UI-377). */
-  protected readonly graded = computed(() => this.scanned() && this.list.items().some((p) => p.vulnerabilityGrade !== undefined));
+  protected readonly graded = computed(() => this.scanned() && gradesShown(this.list.items()));
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The rows carry the malware state of their newest version (R-MAL-039): the column **Malware scan** (R-UI-255). */
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.list.items()));
@@ -234,14 +234,7 @@ export class RepositoryItems {
       { id: 'latest', label: $localize`:@@repo.content.col.latest:Latest` },
       { id: 'versions', label: s.versionsLabel, numeric: true },
     ];
-    if (this.graded()) {
-      columns.push({
-        id: 'grade',
-        label: $localize`:@@repo.content.col.vulnerabilities:Vulnerabilities`,
-        help: gradeColumnHelp('package'),
-        sortable: true,
-      });
-    }
+    if (this.graded()) columns.push(packageGradeColumn(true));
     if (this.malware()) columns.push(malwareColumn('package'));
     columns.push({ id: 'updatedAt', label: $localize`:@@repo.content.col.updated:Updated`, sortable: true });
     if (this.downloads()) columns.push({ id: 'downloads', label: $localize`:@@repo.content.col.downloads:Downloads`, numeric: true });

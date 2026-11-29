@@ -4173,7 +4173,8 @@ Priority: **MVP** · Covers: UI-008, ART-048
 - Table (Q-UI-314): the package (its name, with its description as the muted second line, never cut), its format (icon plus
   text, never icon alone; the icon is the format owner's logo where the owner's terms allow it, else the neutral package
   glyph, Q-UI-225), **Latest**, the latest version (the word of a repository's package table,
-  [Q-UI-432](#q-ui-432--the-package-list-says-latest-as-the-package-table-of-a-repository-does)), updated (relative, with the
+  [Q-UI-432](#q-ui-432--the-package-list-says-latest-as-the-package-table-of-a-repository-does)), its **Vulnerabilities** and
+  **Malware scan** (R-UI-094, R-UI-255), updated (relative, with the
   absolute time in a `<time datetime>` element and its title, R-UI-103), and at the row's end the button of the format's client verb
   with the latest version's commands ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command)). The number of versions, of repositories, the downloads and the first publication are on the package's page (its
   Details). Sortable by the package and updated in the headers; the sort by first created stays the API's and a saved view's
@@ -7356,6 +7357,7 @@ their severity (R-VULN-022). The list shows the grade; the bar and the facts are
 |---|---|---|
 | Repository content (R-UI-052) | The column **Vulnerabilities** of the items | `<quader-grade>` of the item's latest version (`vulnerabilityGrade`, R-VULN-039): the total and the fixable findings, as the versions table says them (R-UI-143); the column sorts by grade ([Q-UI-373](#q-ui-373--the-list-sorts-by-grade-in-the-browser-over-the-whole-list-up-to-1000-entries)) |
 | Repository content, the opened row | The column **Vulnerabilities** of the versions | `<quader-grade>` of each version in this repository |
+| Every other list of packages: a project's (R-UI-006, the Bastion's R-UI-229), a namespace's (R-UI-220), the search's packages (R-UI-098) | The column **Vulnerabilities** after **Latest** | `<quader-grade>` of each package's newest version, as the repository content shows it (the lists ask with `include=vulnerabilities`; a Bastion's index carries it); the dash for a row of a format the installation does not scan; no sort by grade, since the server sorts these lists |
 | Package page (R-UI-007), the versions table (R-UI-110) | The column **Vulnerabilities** | `<quader-grade>` of each version: the grade, the total of its open findings and how many have a fix (R-UI-112) |
 | Version page (R-UI-111) | The line of facts | `<quader-grade>` of the version (the worst of its repositories), a link to the tab **Vulnerabilities** ([Q-UI-375](#q-ui-375--the-package-page-shows-the-versions-grade-in-its-header-and-a-card-per-repository-on-its-tab), Q-UI-454) |
 | Version page, tab **Vulnerabilities** (R-VULN-023) | Each repository's section | `<quader-grade-card>` above the block banner, its bar's segments the severity filter of the findings below (`severity` in the URL); then the open findings, 25 at a time from the findings API, worst first, with their number from the grade's counts ([Q-UI-379](#q-ui-379--the-vulnerabilities-tab-pages-the-open-findings-of-a-version-from-the-findings-api-filtered-by-the-cards-bar)) |
@@ -7366,9 +7368,21 @@ their severity (R-VULN-022). The list shows the grade; the bar and the facts are
   of what the public levels admit and sees every place of this table (R-UI-224), the versions of an opened item of a repository's
   content included ([Q-UI-1631](#q-ui-1631--an-opened-items-versions-show-their-grades-to-a-reader-without-a-session); built by W-40's P4a
   on 2026-11-27).
+- **A list of packages shows its newest versions' grades and malware scans** (the owner, 2026-11-29, on his Bastion's project tab
+  Packages: "Wieso sehe ich im Bastion die Vulnerabilities nicht mehr? … Im Allgemeinen sollen auf der Übersichtsseite immer die
+  Vulnerabilities und Malware-Analyse der neusten veröffentlichten Version stehen"): every list of packages, at the main installation
+  and at a Bastion, has the column **Vulnerabilities** beside **Malware scan** (R-UI-255), one help for both lists' rows
+  (`packageGradeColumn` of [grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts)). With it a list of packages is a
+  table at 1,440 px and stacks at 1,024 px, the Bastion's too, as a repository's list does
+  ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)).
+
+*Built on 2026-11-29:* `package-table.ts` (a project's packages and the Bastion's), `search-results.ts`, `namespace-page`, the column
+shared with `repository-items.ts`. English and German.
 
 Acceptance criteria:
 
+- Unit ([package-table.spec.ts](../../web/src/app/views/packages/package-table.spec.ts), one case, about 0.1 s): a list of packages
+  shows the column after **Latest** with its help, a row's grade and the dash for a row without one, and no column without grades.
 - Unit: the repository content list shows `<quader-grade>` for each row and sorts by grade, worst first, on its second click; the
   opened row grades each version, for a visitor without a session too; the version page's grade links to the tab, the tab shows one card per repository and the
   package page's versions table a grade per version; the tab asks the findings API for 25 open findings of the version, worst first, says their
@@ -11397,9 +11411,10 @@ es heute von diesem Scanner gibt? Welche Version hat der Stand heute und wann ha
   checkable**, **Unchecked** or **Released**, with a glyph before it, as a button whose details open on demand (R-UI-256). The word comes
   from the member `malware` of the answer (R-MAL-039): a file's verdict, or a unit's, decided by its worst stored part (Q-MAL-128).
 - **How current a check is** ([Q-UI-1511](#q-ui-1511--the-tone-and-the-glyph-of-checked-say-how-current-the-check-is)): **Checked** is
-  green with a shield (`verified_user`) only under today's signatures (`age` `current`); in the text's colour with a clock (`history`)
-  under older signatures and while its recheck is due; amber with a shield and a question mark (`gpp_maybe`) once the recheck is
-  overdue. **Malware** is red, **Not checkable** amber, **Unchecked** neutral and amber where the installation lacks a scanner or
+  green with a shield (`verified_user`) while its recheck is not overdue, under today's signatures or older ones (`age` `current`,
+  `older`, `due`); amber with a shield and a question mark (`gpp_maybe`) once it is overdue; in the text's colour with a plain shield
+  (`shield`) where no class is known (a Bastion's list of versions, R-UI-258). How old the signatures were the details say (then and
+  today). **Malware** is red, **Not checkable** amber, **Unchecked** neutral and amber where the installation lacks a scanner or
   signatures (Q-UI-1214), **Released** neutral. The colour is never alone: the word, the glyph's shape and the accessible name ("Malware
   scan: Checked, under older signatures. Details") carry the state.
 - **Where it stands** (every place that lists or shows an artifact, in every format;
@@ -11421,7 +11436,8 @@ es heute von diesem Scanner gibt? Welche Version hat der Stand heute und wann ha
 signatures ([malware-signatures.ts](../../web/src/app/core/malware-signatures.ts)), the file's fact
 ([malware-status.ts](../../web/src/app/shared/malware/malware-status.ts)), and the places: `package-table.ts`, `search-results.ts`,
 `namespace-page`, `repository-items.ts`, `repository-item-versions.ts`, `package-detail-view`, `package-version-view`, `used-by.ts`,
-`folder-view.ts`, `file-view.ts`, `upstream-package`, `remote-downloads`. English and German.
+`folder-view.ts`, `file-view.ts`, `upstream-package`, `remote-downloads`. English and German. *Revised on 2026-11-29:* green while not
+overdue (Q-UI-1511), and a package's details say "Newest version 5.4.10 · 25 parts" with the separator they lacked.
 
 Acceptance criteria:
 
@@ -11434,8 +11450,8 @@ Acceptance criteria:
   fact is its mark and its sentence.
 - Renders, looked at and never committed: the package list, a repository's packages, a versions table with image tags, a version's
   header, files and an image's parts, a folder, a file's page and the details open on each kind (clean and current, clean and older,
-  overdue, malware, unchecked, released, an image with platforms not stored), both schemes, 390, 1,024 and 1,440 px, English and
-  German.
+  overdue, malware, unchecked, released, an image with platforms not stored), a package list's newest version of several parts
+  (`packages-malware-mark`, at a Bastion `bastion-packages-malware-mark`), both schemes, 390, 1,024 and 1,440 px, English and German.
 
 ### R-UI-256 · Details on demand open on hover, focus and touch
 Priority: **P1** · Covers: quader-only
@@ -11629,8 +11645,8 @@ in die ausgelieferten Images zu schaffen", and "Ich will pro Artefakt direkt erk
 sees the main installation's word and the details a visitor can judge, nothing of the installation (W-36's B.15,
 [malware-scanning.md](malware-scanning.md) R-MAL-042).
 
-- **The same mark at the same places** (R-UI-255): the column **Malware scan** of a project's packages and of a package's versions or image
-  tags, a version's header beside its grade, its **Files** tab, an image's parts, a folder's files and a file's page. The shared views show
+- **The same mark at the same places** (R-UI-255): the columns **Vulnerabilities** (R-UI-094) and **Malware scan** of a project's
+  packages, the column **Malware scan** of a package's versions or image tags, a version's header beside its grade, its **Files** tab, an image's parts, a folder's files and a file's page. The shared views show
   it as they do at the main installation, since the Bastion's application binds the read of today's signatures to its own data
   (`/ui/data/v1/malware/signatures`, [bastion/data/reads.ts](../../web/src/bastion/data/reads.ts)); its bundle still holds no client of the
   management API (R-UI-228).
@@ -11638,8 +11654,9 @@ sees the main installation's word and the details a visitor can judge, nothing o
   carries no class, as every copy at a Bastion does (Q-MAL-133), the mark computes it from the check's set's build time, today's and the
   bounds ([Q-MAL-138](malware-scanning.md#q-mal-138--a-bastion-classes-a-check-by-the-dates-of-the-signatures-alone),
   `ageBySignatures` of [malware-age.ts](../../web/src/app/shared/malware/malware-age.ts)), in R-UI-255's tones and glyphs. A version's page
-  carries the check's times from the version's state (Q-UI-1451) and is classed; a list's copy carries none and its mark stands without a
-  class, its details naming the page that says when it was checked and under which signatures
+  carries the check's times from the version's state (Q-UI-1451) and is classed, and so is a package's row of a list, which carries its
+  newest version's check (Q-MAL-133 as revised on 2026-11-29); a list of versions carries none and its mark stands without a class, its
+  details naming the page that says when it was checked and under which signatures
   ([Q-UI-1541](#q-ui-1541--a-lists-mark-at-a-bastion-says-which-page-tells-when-it-was-checked),
   [Q-MAL-139](malware-scanning.md#q-mal-139--a-list-at-a-bastion-names-no-class-the-versions-page-does)).
 - **The details leave out what the copy lacks** ([Q-UI-1542](#q-ui-1542--the-details-at-a-bastion-leave-out-what-its-copy-lacks)): no
@@ -11658,11 +11675,12 @@ sees the main installation's word and the details a visitor can judge, nothing o
 
 Acceptance criteria:
 
-- Vitest ([malware.spec.ts](../../web/src/bastion/malware.spec.ts), six cases, about 0.2 s): today's signatures are the Bastion's own read;
-  the class by the dates (current, older, due at the cycle, overdue after its bound, a `too_large` verdict never due, none without a set);
-  a version's page in each class with its facts and without the engine, the replica or a next check; a list's mark without a class, with
-  the page that tells and for a package its newest version's, malware and a release in their words; an image of which one platform is
-  stored; a version read through the catalogue carries its check from the version's state.
+- Vitest ([malware.spec.ts](../../web/src/bastion/malware.spec.ts), eight cases, about 0.25 s): today's signatures are the Bastion's own
+  read; the class by the dates (current, older, due at the cycle, overdue after its bound, a `too_large` verdict never due, none without a
+  set); a version's page in each class with its facts and without the engine, the replica or a next check; a list of versions' mark
+  without a class, with the page that tells, never on that page itself, malware and a release in their words; a package's row classed
+  by its newest version's check, green under signatures a day older, with when and under which signatures; an image of which one
+  platform is stored; a version read through the catalogue carries its check from the version's state.
 - Renders against the profile's Bastion ([bastion-gui.ts](../../web/e2e/renders/bastion-gui.ts),
   [Q-UI-1543](#q-ui-1543--the-bastions-marks-are-rendered-on-the-profiles-public-artifacts)), looked at and never committed: a package's
   versions with marks, a version's header and its Files tab, an image's parts with a platform not stored, and the details open under
@@ -32197,7 +32215,8 @@ backend), so option (a)'s "Against" is gone.
 ### Q-UI-1510 · One word per state: Checked, Malware, Not checkable, Unchecked, Released
 
 Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.2, built) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-255. It amends Q-UI-876's words for the lists.
+reviews it at the walkthrough. R-UI-255. It amends Q-UI-876's words for the lists. Which tone a **Checked** takes the owner revised
+on 2026-11-29 (green while not overdue, Q-UI-1511); the words stand.
 
 Context: the owner, 2026-11-26: "vielleicht besser mit kurzem Text damit der Zustand mit einem Wort transportiert werden kann".
 
@@ -32213,19 +32232,30 @@ R-SIG-051 keep their sentence's words; a pending one there is "Not checked yet".
 
 ### Q-UI-1511 · The tone and the glyph of Checked say how current the check is
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.5, built) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-255.
+Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.5, built); **revised by the owner on 2026-11-29**, on his
+Bastion's list of packages: "Malware scan ist trotz erfolgreichem Scan nicht grün? Wieso?", and asked the three options of the second
+table: "Option a". R-UI-255.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) By the member's `age`, the class of the scan pressure (R-MAL-037): `current` green with `verified_user`; `older` and `due` in the text's colour with `history`; `overdue` amber with `gpp_maybe` (chosen) | | One story on the screen and in the queue; green only for the positive status (Q-UI-96); each colour has a shape of its own | A due check is not coloured: it is done within minutes while the scanning keeps up |
+| (a) By the member's `age`, the class of the scan pressure (R-MAL-037) (chosen) | | One story on the screen and in the queue; each colour has a shape of its own | — |
 | (b) By the time since the scan | | "wie lange der Scan her ist" literally | A hot artifact checked two days ago reads like a cold one the queue treats otherwise |
 | (c) Two classes, today's signatures or older | | Simplest | No sign that the scanning falls behind |
 
-**Choice:** (a). The other states keep their tone whatever their age: **Malware** red with `bug_report`, **Not checkable** amber with
-`help_outline`, **Unchecked** neutral with `hourglass_empty` and amber with `link_off` or `cloud_off` where the installation lacks a
-scanner or signatures (Q-UI-1214), **Released** neutral with `lock_open`. The tones are the status tokens of both schemes, no new colour.
-The accessible name carries the class: "Malware scan: Checked, under older signatures. Details". **Applied in the spec:** R-UI-255.
+Which classes are green (the owner's question of 2026-11-29):
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Green with `verified_user` while the recheck is not overdue (`current`, `older`, `due`); amber with `gpp_maybe` once overdue (chosen by the owner) | | A clean check reads as what it is; amber still says that the scanning falls behind; the age of the signatures stays in the details | Green says nothing of a newer set the check has not met yet |
+| (b) Green only under today's signatures, the text's colour with a clock (`history`) under older ones and while due (the rule of 2026-11-27) | | Green only for the newest state | A clean check a day older than today's set is grey: the owner's question; refused |
+| (c) Green for every clean check, overdue too | | Simplest | No sign that a recheck is overdue; refused |
+
+**Choice:** (a), the owner's. The clock goes. A clean check without a class (a Bastion's list of versions, R-UI-258) stands in the text's
+colour with a plain `shield`: nothing says it is not overdue. The other states keep their tone whatever their age: **Malware** red with
+`bug_report`, **Not checkable** amber with `help_outline`, **Unchecked** neutral with `hourglass_empty` and amber with `link_off` or
+`cloud_off` where the installation lacks a scanner or signatures (Q-UI-1214), **Released** neutral with `lock_open`. The tones are the
+status tokens of both schemes, no new colour. The accessible name carries the class: "Malware scan: Checked, under older signatures.
+Details". **Applied in the spec:** R-UI-255.
 
 ### Q-UI-1512 · Details on demand are a button's card that opens on hover, focus and tap
 
@@ -32636,15 +32666,20 @@ the walkthrough. R-UI-258, [malware-scanning.md](malware-scanning.md) Q-MAL-138.
 
 ### Q-UI-1541 · A list's mark at a Bastion says which page tells when it was checked
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's package P8) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-258, [malware-scanning.md](malware-scanning.md) Q-MAL-139.
+Status: **Decided by the development agent on 2026-11-27** (W-36's package P8) — selected from the options below; **revised on
+2026-11-29** after the owner's words on his Bastion's list of packages: "Unter malware-scan steht: 'Wann und unter welchen Signaturen
+geprüft wurde, steht auf der Seite der neuesten Version.' Das steht allerdings auch auf der Detailseite, weshalb die Aussage falsch ist."
+R-UI-258, [malware-scanning.md](malware-scanning.md) Q-MAL-139.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The details of a mark whose copy carries no time of its check, of a version or a package, end with "The version's page says when it was checked and under which signatures." (for a package: "The page of the newest version …"); a file's say nothing, as its page carries no time either (chosen) | One line where a visitor would look for the date | The visitor learns where the answer is instead of missing a line | A line more in a list's details |
+| (a) The details of a mark whose copy carries no time of its check end with "The version's page says when it was checked and under which signatures."; a file's say nothing, as its page carries no time either (chosen) | One line where a visitor would look for the date | The visitor learns where the answer is instead of missing a line | A line more in a list's details |
 | (b) Nothing | — | Shorter | The details of the same word read differently on the version's page and in the list without a reason |
 
-**Choice:** (a). **Applied in the spec:** R-UI-258.
+**Choice:** (a), since 2026-11-29 for a version's row of a list alone: a package's row carries its newest version's check
+([Q-MAL-133](malware-scanning.md#q-mal-133--the-bastions-catalogue-keeps-none-of-what-a-new-set-or-a-download-changes) as revised), so
+its details say when and under which signatures themselves, and the sentence for a package ("The page of the newest version …") is
+gone. No page refers a reader to itself: a version's header never carries the sentence (`ownPage`). **Applied in the spec:** R-UI-258.
 
 ### Q-UI-1542 · The details at a Bastion leave out what its copy lacks
 

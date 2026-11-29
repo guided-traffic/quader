@@ -1,6 +1,6 @@
 import { Page, Route, expect, request } from '@playwright/test';
 import { publicGradedPackage, publicMalwarePackage, publicReadmePackage } from './advisories';
-import { markedVersion } from './malware-marks';
+import { markedNewest, markedVersion } from './malware-marks';
 import { bastionGradeDetails } from './grade-details';
 import { docsDeb } from './debdocs';
 import { factsNugetReadme } from './facts';
@@ -258,6 +258,7 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-hidden-setup', path: `${P}/repositories/${remoteSource.key}/setup?client=docker`, kinds: ['anonymous'], walk: hidden(setupSteps), de: true },
   { id: 'bastion-hidden-image', path: pkg(image), kinds: ['anonymous'], walk: hidden(rowCommandFromList), de: true },
   { id: 'bastion-packages', path: `${P}/packages`, kinds: ['anonymous'], walk: search, tables: 'quader-package-table', de: true },
+  { id: 'bastion-packages-malware-mark', path: `${P}/packages`, kinds: ['anonymous'], walk: markedNewest, de: true },
   // The versions of a package with open findings in some of them, and a version with its findings, signatures and files.
   { id: 'bastion-package', path: pkg(publicGradedPackage), kinds: ['anonymous'], de: true },
   {

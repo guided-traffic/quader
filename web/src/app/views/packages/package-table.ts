@@ -9,6 +9,8 @@ import { RowDescription } from '../../shared/ui/row-description';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
+import { GradeLabel } from '../../shared/vulnerability/grade';
+import { gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { packageCommands } from '../../features/packages/package-links';
 import { clientsOf } from '../../features/setup/clients';
@@ -24,7 +26,7 @@ import { versionCommandReads } from './version-command';
  */
 @Component({
   selector: 'quader-package-table',
-  imports: [ClientCommandMenu, DataTable, DeprecationMark, FormatIconView, MalwareMark, NoValue, PackageName, PackageTags, RowDescription, SignatureBadge, TimeAgo],
+  imports: [ClientCommandMenu, DataTable, DeprecationMark, FormatIconView, GradeLabel, MalwareMark, NoValue, PackageName, PackageTags, RowDescription, SignatureBadge, TimeAgo],
   template: `
     <quader-data-table
       [caption]="tableCaption"
@@ -74,7 +76,17 @@ import { versionCommandReads } from './version-command';
             </span>
           </td>
           <td translate="no">{{ row.latestVersion }}</td>
-          <!-- The newest version's malware scan in one word, its details on demand (R-UI-255). -->
+          <!-- The newest version's grade (R-UI-094) and malware scan (R-UI-255), the owner's "Übersichtsseite" of 2026-11-29; a row of
+               a format the installation does not scan has no grade and shows the dash. -->
+          @if (graded()) {
+            <td>
+              @if (row.vulnerabilityGrade; as g) {
+                <quader-grade [grade]="g" [image]="row.format === 'oci'" [format]="row.format" />
+              } @else {
+                <quader-no-value />
+              }
+            </td>
+          }
           @if (malware()) {
             <td>
               @if (row.malware; as m) {
@@ -132,10 +144,12 @@ export class PackageTable {
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The rows carry the malware state of their newest version (R-MAL-039): the column **Malware scan** (R-UI-255). */
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.list().items()));
+  /** The rows carry their newest version's grade (`include=vulnerabilities`, Q-VULN-158): the column **Vulnerabilities** (R-UI-094). */
+  protected readonly graded = computed(() => gradesShown(this.list().items()));
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    // 12 rem, not 14: the column of a row's command (R-UI-269) took the room, and the Bastion's German list (no side bar) needed 994 px
-    // of its 945 at 1,024 px; with the command's cell's narrower padding it needs about 938. At 11 rem "Acme.Logging.Abstractions" broke
-    // before its last letter.
+    // 12 rem: at 11 rem "Acme.Logging.Abstractions" broke before its last letter. With the column Vulnerabilities (R-UI-094, 2026-11-29)
+    // the list no longer fits 1,024 px and stacks there, at the Bastion too (seen in the renders), as a repository's list does (Q-UI-1666); it is a table
+    // at 1,440 px.
     { id: 'name', label: $localize`:@@pkg.col.package:Package`, sortable: true, width: '12rem', prefer: true },
     { id: 'type', label: $localize`:@@pkg.col.format:Format`, stackLabel: false },
     // The words of the repository page's package table (Q-UI-432): **Latest**, not **Latest version**.
@@ -144,6 +158,7 @@ export class PackageTable {
       label: $localize`:@@pkg.col.latest:Latest`,
       help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
     },
+    ...(this.graded() ? [packageGradeColumn()] : []),
     ...(this.malware() ? [malwareColumn('package')] : []),
     {
       id: 'updatedAt',

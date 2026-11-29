@@ -123,7 +123,7 @@ describe('The page of a name (R-UI-220)', () => {
   it('R-UI-220 lists the packages of a namespace in the project with their tags and badge; a reader of the packages sees no publishing', async () => {
     const r = await open({ project: 'platform', format: 'ansible', name: 'acme' });
     expect(text(r.root.querySelector('h1')!)).toBe('Namespace acme');
-    expect(r.fake.listFilters.at(-1)).toEqual({ project: 'platform', format: ['ansible'], namespace: 'acme', sort: 'name' });
+    expect(r.fake.listFilters.at(-1)).toEqual({ project: 'platform', format: ['ansible'], namespace: 'acme', sort: 'name', include: ['vulnerabilities'] });
     const names = [...r.root.querySelectorAll('tbody tr th quader-package-name a:last-of-type')].map((a) => a.getAttribute('aria-label'));
     expect(names).toEqual(['acme.net', 'acme.tools']);
     const tools = r.root.querySelectorAll('tbody tr')[1]!;
@@ -175,7 +175,7 @@ describe('The page of a name (R-UI-220)', () => {
   it('R-UI-220 a path prefix across every project names its outer levels and the project of each package', async () => {
     const r = await open({ format: 'oci', name: 'team/app' });
     expect(text(r.root.querySelector('h1')!)).toBe('Path team/app');
-    expect(r.fake.listFilters.at(-1)).toEqual({ project: undefined, format: ['oci'], namespace: 'team/app', sort: 'name' });
+    expect(r.fake.listFilters.at(-1)).toEqual({ project: undefined, format: ['oci'], namespace: 'team/app', sort: 'name', include: ['vulnerabilities'] });
     expect([...r.root.querySelectorAll('.ns-parents a')].map((a) => a.getAttribute('href'))).toEqual(['/namespaces/oci/team']);
     expect(r.root.querySelector('[data-testid="namespace-every-project"]')).toBeNull();
     const row = r.root.querySelector('tbody tr')!;

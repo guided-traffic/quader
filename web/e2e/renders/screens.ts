@@ -40,7 +40,7 @@ import { bastionScreens } from './bastion-gui';
 import { malwarePackage, quarantine } from './malware';
 import { gradeDetailsVersion, gradeDetailsVersions } from './grade-details';
 import { controllerAtWork, controllerIdle, coverageCounted, scannersWithCalls } from './malware-controller';
-import { markedFile, markedFolder, markedList, markedVersion } from './malware-marks';
+import { markedFile, markedFolder, markedList, markedNewest, markedVersion } from './malware-marks';
 import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage } from './scan-states';
 import { trivyDatabases } from './scanners';
 import { gradeDetailsWaiting, vulnScanningSettings } from './vuln-scanning';
@@ -3777,6 +3777,7 @@ export const screens: readonly Screen[] = [
   // (R-UI-256): a project's packages, a repository's, a package's versions and an image's tags, a version's header, files and image parts,
   // a remote's index with a platform it never fetched, a folder with every state, a file's page.
   { id: 'malware-marks-packages', path: `${P}/packages?q=acme`, kinds: ['plain'], walk: markedList('[data-state="malware"]'), de: true },
+  { id: 'packages-malware-mark', path: `${O}/packages`, kinds: ['plain'], walk: markedNewest, de: true },
   { id: 'malware-marks-repository', path: `${P}/repositories/${malwarePackage.repo}`, kinds: ['plain'], walk: markedList('[data-state="malware"]'), de: true },
   { id: 'malware-marks-versions', path: table(P, malwarePackage), kinds: ['plain'], walk: markedList('[data-age="current"]'), de: true },
   { id: 'malware-marks-image-tags', path: pkg(P, ociPackage), kinds: ['plain'], walk: markedList(), de: true },
