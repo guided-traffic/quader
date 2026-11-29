@@ -134,7 +134,7 @@ type State struct {
 	InterfaceMismatch bool
 	// Formats is the handshake's format table (R-BAS-057, Q-BAS-170), kept until the next handshake: what the request
 	// flow needs of a format before or without a response of the main installation. Before the first handshake it is the
-	// table stored with the configuration ([Link.UseStoredFormats], H-2359); empty without one and for a main installation that
+	// table stored with the configuration ([Link.UseStoredFormats], R-BAS-095); empty without one and for a main installation that
 	// names no format; Formats.Lookup then gives the defaults.
 	Formats iface.HandshakeFormats
 	// BoundRepository is the repository the main installation binds the Bastion's host to (R-BAS-057, Q-BAS-178),
@@ -238,7 +238,7 @@ func (l *Link) State() State {
 
 // UseStoredFormats holds the format table stored with the configuration (settings.Holder.LoadStored) until the first
 // handshake, so that a replica started while the main installation cannot be reached answers in each format's error shape
-// and forwards the read routes with a body its formats declared (R-BAS-095, H-2359). After a handshake it changes nothing.
+// and forwards the read routes with a body its formats declared (R-BAS-095). After a handshake it changes nothing.
 func (l *Link) UseStoredFormats(f iface.HandshakeFormats) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

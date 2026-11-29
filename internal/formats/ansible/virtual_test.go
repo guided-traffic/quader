@@ -503,7 +503,7 @@ func TestR_ANS_022_ARemoteMemberWithMoreThanAPageIsReadWholeThroughTheMemberAndT
 	// A page missing upstream ends the merge with an error, never with a short list.
 	delete(w.rem.docs, rkey("rem", "collections/acme/tools/versions.json", "offset=200"))
 	if r := w.get(versionsPath); r.Code != http.StatusServiceUnavailable {
-		t.Errorf("a missing page: %d, want 503 (a gateway failure on a Galaxy route, H-2358)", r.Code)
+		t.Errorf("a missing page: %d, want 503 (a gateway failure on a Galaxy route, Q-BAS-451)", r.Code)
 	}
 
 	// The budget of one merge is shared by its members.

@@ -39,7 +39,7 @@ type Options struct {
 
 // stored is the record a replica keeps in its cache backend: the configuration it applied and the format table of the same
 // handshake (R-BAS-093, Q-BAS-327), so that a replica that starts while the main installation cannot be reached answers in each
-// format's error shape and forwards its declared read routes with a body (R-BAS-095, H-2359).
+// format's error shape and forwards its declared read routes with a body (R-BAS-095).
 type stored struct {
 	Configuration iface.Configuration    `json:"configuration"`
 	Formats       iface.HandshakeFormats `json:"formats"`
@@ -98,7 +98,7 @@ func (h *Holder) Watch(f func(*Applied)) {
 // starts while the main installation cannot be reached keeps the administrator's figures and switches. A missing object, one
 // whose signature fails, one that does not decode and one whose configuration or format table Validate refuses leave the
 // built-in configuration; the first handshake replaces either. It returns the stored format table, which the link holds until
-// the first handshake (H-2359), and whether the stored record was applied.
+// the first handshake (R-BAS-095), and whether the stored record was applied.
 func (h *Holder) LoadStored(ctx context.Context) (iface.HandshakeFormats, bool) {
 	if h.o.Store == nil {
 		return nil, false

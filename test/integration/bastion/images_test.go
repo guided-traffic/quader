@@ -324,7 +324,7 @@ func TestR_BAS_057_ABoundHostThroughABastion(t *testing.T) {
 // TestR_BAS_059_DockersHeadOfATagIsNoDownloadAtTheMainInstallation: Docker's sequence through a Bastion, a HEAD of a tag no client
 // fetched yet and then the manifest by its digest and the blobs, records at the main installation the downloads of the same pull at
 // the main installation itself: the manifest by digest and the two blobs, one image as their unit, and nothing for the GET that
-// filled the HEAD, which said so (Q-BAS-479, H-2375 closed). That GET is still answered as the GET it is: a GET of the tag
+// filled the HEAD, which said so (Q-BAS-479). That GET is still answered as the GET it is: a GET of the tag
 // afterwards is served from what it kept and reported by the Bastion as the tag's download. About 3 s, an image of two blobs of 1 KiB.
 func TestR_BAS_059_DockersHeadOfATagIsNoDownloadAtTheMainInstallation(t *testing.T) {
 	w := ociWorld(t, worldOptions{})

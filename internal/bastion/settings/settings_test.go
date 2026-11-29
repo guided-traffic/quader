@@ -163,7 +163,7 @@ func TestR_BAS_093_ANewConfigurationIsAppliedWhole(t *testing.T) {
 
 // TestR_BAS_093_AReplicaStartedWithoutTheMainInstallationAppliesTheStoredConfiguration: what a replica applied is stored with
 // the format table of the same handshake; a replica that starts while the main installation cannot be reached applies it
-// (Q-BAS-327) and returns the table for the link (H-2359), and with none, one whose signature fails, one Validate refuses or one
+// (Q-BAS-327) and returns the table for the link (R-BAS-095), and with none, one whose signature fails, one Validate refuses or one
 // with a format table Validate refuses, the built-in one. A handshake replaces either, and a stored configuration read after a
 // handshake is not applied. A handshake whose format table changed stores again although its configuration did not.
 func TestR_BAS_093_AReplicaStartedWithoutTheMainInstallationAppliesTheStoredConfiguration(t *testing.T) {

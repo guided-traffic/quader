@@ -43,7 +43,7 @@ func TestR_BAS_093_ARestartDuringAnOutageAppliesTheStoredConfiguration(t *testin
 			t.Errorf("the restarted replica's metrics lack %q:\n%s", want, grepLines(body, "quader_bastion_configuration"))
 		}
 	}
-	// The format table was stored with it: npm's 503 is npm's shape before the first handshake (H-2359).
+	// The format table was stored with it: npm's 503 is npm's shape before the first handshake (R-BAS-095).
 	if status, h, b := get(t, "http://"+again.ClientAddr().String()+"/api/npm/web/npm-all/lodash"); status != 503 ||
 		h.Get("Content-Type") != "application/json" || !strings.Contains(b, `"code":"unavailable"`) {
 		t.Errorf("the restarted replica's npm answer: %d %q %s", status, h.Get("Content-Type"), b)

@@ -458,9 +458,9 @@ The flood figures, the exempt networks, the slots and the anonymous ceiling are 
   (with a cache key the sealed object `bc-<id>/c/current`, bound to its name), signed in the domain `configuration` where entries are signed.
   `Server.Start` calls `Holder.LoadStored` before the client listener binds: a replica that starts while the main installation is unreachable
   applies the configuration (source `stored`) and hands the format table to the link (`Link.UseStoredFormats`), so that its own answers
-  take each format's error shape and a declared read route with a body is forwarded (H-2359); with none, a forged one or one whose
+  take each format's error shape and a declared read route with a body is forwarded (R-BAS-095); with none, a forged one or one whose
   configuration or format table `Validate` refuses it keeps `settings.Builtin` (source `builtin`), the Internet preset in Enforce with every
-  switch off, and no format table. The first handshake replaces either.
+  switch off, and no format table, and answers in problem details (H-2359). The first handshake replaces either.
 - **Metrics.** `quader_bastion_configuration_revision`, `quader_bastion_configuration_source{source}` and `quader_bastion_deployments`.
 - **The edge figure** is a chart-managed section of the file, `bastion.edge_limit` (`enabled`, `requests_per_second`, `connections`), which
   `mainclient.Options.EdgeLimit` sends with every handshake in `Quader-Bastion-Edge-Limit` (Q-BAS-447).

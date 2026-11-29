@@ -33,7 +33,7 @@ func fakeTrigger(active, drift bool) (*catalogueTrigger, *atomic.Int64) {
 	return t, &started
 }
 
-// TestR_BAS_104_TheBuilderTakesTheDefaultEndpointsAnonymousSetting (H-2330): the builder builds every catalogue empty exactly while
+// TestR_BAS_104_TheBuilderTakesTheDefaultEndpointsAnonymousSetting (Q-BAS-495): the builder builds every catalogue empty exactly while
 // the default endpoint admits no request without a credential, as the handshake's anonymousReads reads the endpoint.
 func TestR_BAS_104_TheBuilderTakesTheDefaultEndpointsAnonymousSetting(t *testing.T) {
 	cfg := &config.Config{}

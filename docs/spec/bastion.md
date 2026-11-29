@@ -4032,8 +4032,7 @@ The existing rules hold for every format: a hit at the Bastion is not counted at
   [Q-BAS-481](#q-bas-481--the-get-of-a-head-records-nothing-a-head-does-not-and-is-charged-at-the-main-installation-as-the-head))* that `GET` says so and the main installation records no download for it: no
   download statistics, no repository activity, no `artifact.downloaded` and no download figure of the limits, as for the `HEAD` it stands
   for; it is still marked `Counted`, so a later `GET` the Bastion serves from what it kept is reported as the tag's download. *Until
-  W34-E19 the main installation counted that `GET` as the tag's download for the caller that sent the `HEAD`, once per fill (H-2375,
-  closed).* The `HEAD`s the Bastion answers from it are reported as nothing. The audit trail of a Bastion pull is therefore what the main
+  W34-E19 the main installation counted that `GET` as the tag's download for the caller that sent the `HEAD`, once per fill.* The `HEAD`s the Bastion answers from it are reported as nothing. The audit trail of a Bastion pull is therefore what the main
   installation's own audit trail would hold for the same requests: Docker's sequence (`HEAD` of the tag, `GET` of the manifest by its
   digest, the blobs) records the manifest by digest and the blobs, one image as their unit (R-OPS-054).
 - **Usage and limits.** What a Bastion forwards is charged at the main installation to the caller's subject (R-LIM-003), the token
@@ -15476,7 +15475,7 @@ ansible-galaxy cache" (usage-and-limits.md, measured 2026-11-20).
 | (b) Keep 429, the `galaxy` shape alone | | No change | Exit 250 at a Bastion, measured |
 | (c) Users pass `--no-cache` | | The client retries a 429 six times | A switch nobody knows; the default crashes |
 
-**Choice:** (a). A `502` on a cached document crashed the client the same way (H-2358, run on 2026-11-26: exit 250); since the same day a Galaxy route answers a gateway failure `503` as well (R-BAS-095). **Applied in the spec:** R-BAS-056, R-BAS-095,
+**Choice:** (a). A `502` on a cached document crashed the client the same way (run on 2026-11-26: exit 250); since the same day a Galaxy route answers a gateway failure `503` as well (R-BAS-095). **Applied in the spec:** R-BAS-056, R-BAS-095,
 [formats/ansible.md](formats/ansible.md) R-ANS-007, [usage-and-limits.md](usage-and-limits.md) gap 1; code:
 [format.go](../../internal/formats/ansible/format.go), [errors.go](../../internal/formats/ansible/errors.go).
 
@@ -15860,7 +15859,7 @@ the main installation.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A `HEAD` of a document is answered from the kept entry or copy while it is fresh; a miss fills it as a `GET`, kept and answered from; a `HEAD` of an artifact stays as it is; budgets and flood protection charge the `HEAD` from the cache as a cached `GET` of a document and the fill as a forward (chosen) | For every format: the read flow is shared | A warm pull costs the main installation nothing within the metadata period | The first `HEAD` of a document costs the document's body once per period; the fill is counted at the main installation as the document's `GET` (H-2375) |
+| (a) A `HEAD` of a document is answered from the kept entry or copy while it is fresh; a miss fills it as a `GET`, kept and answered from; a `HEAD` of an artifact stays as it is; budgets and flood protection charge the `HEAD` from the cache as a cached `GET` of a document and the fill as a forward (chosen) | For every format: the read flow is shared | A warm pull costs the main installation nothing within the metadata period | The first `HEAD` of a document costs the document's body once per period; the fill was counted at the main installation as the document's `GET` until Q-BAS-479 |
 | (b) Keep the `HEAD`'s answer without a body, as an entry of headers only | A new kind of entry | No body transferred | A second kind of entry for the cache, the sweep and the shared bucket; a `GET` of the same key still misses |
 | (c) Leave it: one forward per warm pull | | Nothing to build | The ceiling bounds warm pulls of public images, and every pull loads the main installation |
 
@@ -15928,7 +15927,7 @@ the Bastion already holds the main installation's answer to the `HEAD`.
 Status: **Decided by the development agent on 2026-11-26** (the brief of package W34-E19: a member of the interface in a new version), the form chosen
 by the development agent from the options below; the owner reviews it at the walkthrough.
 
-Context: H-2375. The `GET` that fills a `HEAD` (Q-BAS-476) is counted, charged and audited at the main installation as a download of the
+Context: Q-BAS-476. The `GET` that fills a `HEAD` (Q-BAS-476) is counted, charged and audited at the main installation as a download of the
 caller who sent only the `HEAD`; the owner's rule of 2026-11-26 is that counts count the units asked for, and a `HEAD` is none. A forward
 is the caller's request passed on, with its credential and the interface's headers; it has no body of the interface.
 

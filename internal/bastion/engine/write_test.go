@@ -185,7 +185,7 @@ func TestR_BAS_095_ChunkedBodiesAreBoundedAcrossTheReplicasRequests(t *testing.T
 }
 
 // TestR_BAS_095_TheGalaxyShapeAnswersAGatewayFailure503: a 502 bad_gateway or 504 gateway_timeout of the Bastion answers 503 with its
-// code in the galaxy shape, which ansible-galaxy prints and does not retry into its response cache's empty entry (H-2358); every other
+// code in the galaxy shape, which ansible-galaxy prints and does not retry into its response cache's empty entry (Q-BAS-451); every other
 // shape keeps the status.
 func TestR_BAS_095_TheGalaxyShapeAnswersAGatewayFailure503(t *testing.T) {
 	for _, e := range []*errs.Error{errBadGateway(), errs.E(errs.UpstreamTimeout, errs.CodeGatewayTimeout, errs.DetailGatewayTimeout)} {

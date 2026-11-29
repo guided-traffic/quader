@@ -10,9 +10,9 @@ import (
 )
 
 // TestR_BAS_095_BeforeItsFirstHandshakeABastionAnswersInTheStoredShapes: a replica that never reached the main installation answers
-// in problem details and refuses a declared read route with a body 403 read_only, as long as it knows no format table; with the table
-// stored with its configuration (link.UseStoredFormats) it answers npm's 503 in npm's shape and forwards the bulk audit, which the
-// unreachable main installation then answers 503 (H-2359).
+// in problem details and refuses a declared read route with a body 403 read_only, as long as it knows no format table (H-2359); with the
+// table stored with its configuration (link.UseStoredFormats) it answers npm's 503 in npm's shape and forwards the bulk audit,
+// which the unreachable main installation then answers 503.
 func TestR_BAS_095_BeforeItsFirstHandshakeABastionAnswersInTheStoredShapes(t *testing.T) {
 	const doc, audit = "/api/npm/web/npm-all/lodash", "/api/npm/web/npm-all/-/npm/v1/security/advisories/bulk"
 	h := newHarness(t, options{down: true})

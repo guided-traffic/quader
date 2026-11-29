@@ -51,7 +51,7 @@ func writeShaped(w http.ResponseWriter, r *http.Request, shape iface.ErrorShape,
 	case iface.ErrorShapeGalaxy:
 		// ansible-galaxy prints the detail and the code of the list's entries, never problem details (measured 2026-11-26). A
 		// gateway failure answers 503: the client retries a 502 of the version list into the empty entry of its own response cache
-		// and ends with exit 250 (H-2358, measured 2026-11-26), as Ansible's WriteError answers at the main installation.
+		// and ends with exit 250 (Q-BAS-451, measured 2026-11-26), as Ansible's WriteError answers at the main installation.
 		status = galaxyStatus(status)
 		body, _ = json.Marshal(struct {
 			Errors []galaxyError `json:"errors"`

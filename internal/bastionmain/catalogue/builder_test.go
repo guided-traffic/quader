@@ -415,7 +415,7 @@ func TestR_BAS_102_TheSwitchesDecideWhatIsBuilt(t *testing.T) {
 	}
 }
 
-// TestR_BAS_104_NothingIsBuiltWhileTheDefaultEndpointRefusesAnonymousRequests (H-2330): while the default endpoint admits no request
+// TestR_BAS_104_NothingIsBuiltWhileTheDefaultEndpointRefusesAnonymousRequests (Q-BAS-495): while the default endpoint admits no request
 // without a credential the catalogue shows what an anonymous visitor reads there, which is nothing: a built catalogue is emptied, its
 // public set is empty, a Bastion's cursor answers reset, and the state keeps the reason for the card. A second run changes nothing; the
 // endpoint opened again builds the catalogue again. Drift tells each change apart from a run that would do nothing.
