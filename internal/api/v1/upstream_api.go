@@ -1,11 +1,13 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 
-	"github.com/guided-traffic/quader/internal/qname"
-
+	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The upstream-test operations of R-REPO-024. The saved test needs repositories:write-config or, for an
@@ -14,12 +16,48 @@ import (
 // handlers are thin: the repository service validates the section and the prober in internal/proxy/upstream
 // sends the one request; a probe that fails is a result, not an error, so the answer is 200 whatever the
 // upstream does and the body says what happened.
+//
+// Both tests take a unit of the caller's budget of upstream tests first (LimiterUpstreamTests, 60 an hour per principal, R-REPO-024):
+// a test tells its caller whether the upstream accepts a credential, from Quader's address, so the budget bounds how fast anyone can
+// guess a credential through Quader. Above it the answer is 429 with Retry-After and no probe is sent.
+
+// LimiterUpstreamTests names the cluster limiter of the upstream tests, a bucket per principal.
+const LimiterUpstreamTests = "api.upstream_tests"
+
+// The budget of upstream tests per principal: 60 at once, refilled at 60 an hour, generous for an administrator who tests the
+// repositories of a project in a row and orders of magnitude below the write class's 10 a second.
+const (
+	UpstreamTestsBurst   = 60
+	UpstreamTestsPerHour = 60
+)
+
+// UpstreamTestLimiter decides a take of a principal's budget of upstream tests; *cluster.Limiter is one.
+type UpstreamTestLimiter interface {
+	Take(ctx context.Context, bucket string) cluster.Verdict
+}
+
+// mayTestUpstream takes a unit of the caller's budget of upstream tests; nil admits (a replica without the limiter set).
+func (s *Server) mayTestUpstream(r *http.Request) error {
+	lim := s.o.UpstreamTests
+	if lim == nil {
+		return nil
+	}
+	if v := lim.Take(r.Context(), httpserver.PrincipalFrom(r.Context()).ID); !v.Allowed {
+		return errs.E(errs.RateLimited, errs.CodeRateLimited,
+			"Too many upstream tests; retry after the period in the Retry-After header.", errs.WithRetryAfter(v.RetryAfter))
+	}
+	return nil
+}
 
 // TestRepositoryUpstream implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test.
 func (s *Server) TestRepositoryUpstream(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string) {
 	key := qname.Repo{Project: projectKey, Key: repoKeyText}
 	svc, err := s.repositoryService()
 	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	if err := s.mayTestUpstream(r); err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
@@ -44,6 +82,10 @@ func (s *Server) TestUpstream(w http.ResponseWriter, r *http.Request, _ string) 
 	}
 	caller, err := s.writeCaller(r)
 	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	if err := s.mayTestUpstream(r); err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}

@@ -2572,7 +2572,11 @@ The probe requests the format's probe resource (npm: the registry ping; NuGet: t
 whose required resources [formats/nuget.md](formats/nuget.md) checks) through the same client,
 egress rules, proxy and credentials that real fetches use (Q-REPO-90).
 
-- The answer is always 200 for a repository that can be tested: an upstream that fails is a result
+- Both tests take a unit of the caller's budget first, the cluster limiter `api.upstream_tests` per principal: 60 at once, refilled at
+  60 an hour (a constant, `v1.UpstreamTestsBurst` and `v1.UpstreamTestsPerHour`). Above it the answer is `429 rate_limited` with
+  `Retry-After` and nothing is probed: a test tells its caller whether a credential is accepted, from Quader's address, so the budget
+  bounds a guess through Quader far below the write class's 10 a second (`TestR_REPO_024_TheUpstreamTestsOfAPrincipalAreBounded`).
+- The answer is always 200 for a repository that can be tested (and the budget has room): an upstream that fails is a result
   with `reachable: false` and the reason in `error`. `reachable` is true when the upstream answered
   with an HTTP response, whatever its status; `authenticated` is false for 401 and 403 and `null`
   when there was no response; for the `401` of a format whose upstream authenticates with a token handshake and whose

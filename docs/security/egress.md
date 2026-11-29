@@ -278,15 +278,13 @@ Stage: the upstream tests of [R-REPO-024](../spec/repositories-and-proxy.md#r-re
 ([repository/upstream.go](../../internal/repository/upstream.go)).
 
 Subject: the accounts of an upstream registry and of its token service. A holder of `repositories:write-config`, or the Owner of a
-project, can send a typed credential to a registry, or since R-REPO-064 to its token service, and read `authenticated`; the registry
-sees Quader's egress address, not the caller's, so its per-address limits and blocks fall on Quader. Live for upstreams that answer
-the probe with Basic and, since R-REPO-064, for the token service of a registry whose host receives the credential
-(`Clients.tokenCheck` in [probe.go](../../internal/proxy/upstream/probe.go)). What bounds it: the management API's rate limits
-([R-API-016](../spec/api-and-ui.md#r-api-016--rate-limits)), the request log that records the call
-([R-OPS-010](../spec/operations-and-observability.md#r-ops-010--request-log)), and that the caller must already be able to configure a
-repository; the test is not an audit event. What makes it real: a caller
-who guesses another account's password through Quader.
-
+project, can send a typed credential to a registry, or to its token service (`Clients.tokenCheck` in
+[probe.go](../../internal/proxy/upstream/probe.go)), and read `authenticated`; the registry sees Quader's egress address, not the
+caller's, so its per-address limits and blocks fall on Quader. Live for upstreams that answer the probe. Narrowed: each principal has
+a budget of 60 tests, refilled at 60 an hour (the limiter `api.upstream_tests`, `429` above it), so a guess runs at about one credential
+a minute instead of the write class's 10 a second. What is left: that rate per principal, and the caller must already be able to
+configure a repository; the test is in the request log ([R-OPS-010](../spec/operations-and-observability.md#r-ops-010--request-log)),
+not an audit event.
 
 ### H-516 · The chart restricts no egress of its pods
 

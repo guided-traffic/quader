@@ -177,6 +177,8 @@ type limitsArea struct {
 	ciAddress, ciSubject *cluster.Limiter
 	// bastionEvents charges the download events of a Bastion registration (R-BAS-016, Q-BAS-117).
 	bastionEvents *cluster.Limiter
+	// upstreamTests is the budget of upstream tests per principal (R-REPO-024, v1.LimiterUpstreamTests).
+	upstreamTests *cluster.Limiter
 }
 
 // sessionsArea is the session store: the session.Validator of the authentication

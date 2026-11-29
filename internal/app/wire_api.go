@@ -64,6 +64,8 @@ func (a *App) wireLimits(ctx context.Context, in infra, dla downloadLimitsArea) 
 		flowStarts:    ls.NewLimiter("auth.flow_starts", cluster.ScopeCluster, float64(s)/60, s),
 		// the revocation by value counts at the same rate in a bucket of its own, so it never spends the sign-in's (R-AUTH-038)
 		tokenRevocations: ls.NewLimiter("auth.token_revocations", cluster.ScopeCluster, float64(s)/60, s),
+		upstreamTests: ls.NewLimiter(v1.LimiterUpstreamTests, cluster.ScopeCluster,
+			float64(v1.UpstreamTestsPerHour)/3600, v1.UpstreamTestsBurst),
 	}, nil
 }
 

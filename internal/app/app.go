@@ -683,6 +683,15 @@ func (a *App) startClient() error {
 	return nil
 }
 
+// upstreamTests is the budget of upstream tests per principal, nil on a replica without the limiter set (an interface holding a nil
+// limiter would not be nil).
+func (a *App) upstreamTests() v1.UpstreamTestLimiter {
+	if l := part[limitsArea](a.parts).upstreamTests; l != nil {
+		return l
+	}
+	return nil
+}
+
 // apiOptions are the handlers' options of the management API: every endpoint's, with the services of the Bastion interface its own
 // (the default endpoint's), and the renderer of the public catalogue's, which reads as the anonymous caller and serves no interface
 // route (wire_bastion_catalogue.go).
@@ -696,6 +705,7 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		// The downloads from upstreams of every replica, read from PostgreSQL (R-OPS-052, wire_upstream_downloads.go).
 		UpstreamDownloads:        part[upstreamDownloadsArea](a.parts).reader(),
 		UpstreamDownloadInterval: cfg.Proxy.UpstreamDownloads.PublishInterval,
+		UpstreamTests:            a.upstreamTests(),
 		API:                      a.apiServices(),
 		Auth:                     a.authServices(), Avatars: avatars, AuditStore: a.auditStoreForAPI(), Authz: a.authzServices(), CI: a.ciAPI(),
 		// The endpoint and exposure-rule operations (R-EP-016, wire_exposure.go).

@@ -116,7 +116,9 @@ type Options struct {
 	// 503. UpstreamDownloadInterval is proxy.upstream_downloads.publish_interval: the answer's pollSeconds and the freshness rule.
 	UpstreamDownloads        UpstreamDownloadReader
 	UpstreamDownloadInterval time.Duration
-	Facts                    FactSource
+	// UpstreamTests is the budget of upstream tests per principal (LimiterUpstreamTests); nil admits every test.
+	UpstreamTests UpstreamTestLimiter
+	Facts         FactSource
 	// Formats is the list of served package formats, from the format registry.
 	Formats []string
 
