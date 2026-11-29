@@ -53,6 +53,16 @@ stays. It describes [internal/webui/shared.go](../../internal/webui/shared.go) a
 - A found file is kept in the replica's memory, 32 MiB at most, the oldest out first, and read again after an hour; a name the
   store did not know is remembered for 10 s, 4,096 names at most; concurrent requests for one file read the store once. A file larger than 8 MiB is never
   published, so a read holds at most that much.
+- The replica keeps the list of the store's names (`ListUIAssetNames`, a few thousand rows) and reads a row only for a listed name.
+  A name the list lacks reads the list again only once it is a second old, so a name another replica publishes is found within a
+  second:
+
+  | Request for a hashed name the build lacks | Reads |
+  |---|---|
+  | listed, kept in memory | none |
+  | listed, not kept | one row (`GetUIAsset`), one object |
+  | not listed, list younger than 1 s | none: `404` |
+  | not listed, list older | the list once, shared by concurrent requests |
 - The publish at start-up waits for the store for at most a minute before the replica turns ready
   ([Q-HA-123](../spec/ha-and-helm.md#q-ha-123--when-a-replica-publishes-its-build)); a store that refuses writes delays the
   readiness by that minute and does not keep the replica from serving.
@@ -83,19 +93,15 @@ digest check of every read, which holds whatever `storage.download.verify` says 
 alone, not against one of the database, which names the digest. A signature of the
 build's files that a replica checks before it serves them is not built.
 
-### H-544 · A request for an unknown hashed name costs a database read, and `/ui/` has no request limit
+### H-544 · A request for a name the store holds costs an object read once per replica, and `/ui/` has no request limit
 
 Stage: the shared lookup of [shared.go](../../internal/webui/shared.go) on every replica that serves the UI, and its twin for the
-documentation's files below `/docs/_/` ([docserver.go](../../internal/docserver/docserver.go), which keeps no memory of misses).
-
-Live: the general rate limits of [api-edge.md](api-edge.md) cover `/api/` and `/files/`, not `/ui/` or `/docs/`. Every request for a hashed
-name that the replica's build lacks and that it has not looked up in the last 10 s is one primary-key read of `ui_assets`
-(`GetUIAsset`); a name that exists is one object read the first time a replica is asked for it. Subject: the request pool of
-PostgreSQL and the object store, reached by an unauthenticated client that sends many distinct names. The remembered misses bound
-the cost of one repeated name, not of distinct ones.
-
-What makes it real: a client that sends many distinct names. The read is a lookup by primary key; nothing in Quader limits the
-rate of requests under `/ui/`, so what bounds it is the edge in front of Quader, which the operator configures.
+documentation's files below `/docs/_/` ([docserver.go](../../internal/docserver/docserver.go)); both ask the same store. Subject: the
+request pool of PostgreSQL and the object store, reached by an unauthenticated client. Narrowed: distinct unknown names cost at most one
+read of the list of names a second per replica, and no row read each. What is left: a name the store holds is one row and one object
+read the first time a replica is asked for it, and again once its copy is evicted (32 MiB) or an hour old; the general rate limits of
+[api-edge.md](api-edge.md) cover `/api/` and `/files/`, not `/ui/` or `/docs/`, so what bounds a client that cycles through the
+published names is the edge in front of Quader, which the operator configures.
 
 ### H-545 · The files of a release stay servable for a week after its last replica stopped
 

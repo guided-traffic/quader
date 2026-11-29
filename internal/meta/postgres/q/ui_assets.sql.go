@@ -91,6 +91,32 @@ func (q *Queries) InsertUIAsset(ctx context.Context, arg InsertUIAssetParams) (i
 	return result.RowsAffected(), nil
 }
 
+const listUIAssetNames = `-- name: ListUIAssetNames :many
+SELECT (locale || '/' || path)::text AS name FROM ui_assets
+`
+
+// Every name of the store, "<locale>/<path>": a replica reads the list at most once a second, when a request asks for a name its last
+// list lacks, so distinct unknown names cost no row read each (H-544). A few thousand rows.
+func (q *Queries) ListUIAssetNames(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listUIAssetNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pruneUIAssets = `-- name: PruneUIAssets :execrows
 DELETE FROM ui_assets WHERE seen_at < now() - make_interval(secs => $1::float8)
 `

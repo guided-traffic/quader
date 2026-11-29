@@ -9,6 +9,11 @@
 SELECT blob_sha256, size FROM ui_assets
  WHERE locale = sqlc.arg(locale)::text AND path = sqlc.arg(path)::text;
 
+-- name: ListUIAssetNames :many
+-- Every name of the store, "<locale>/<path>": a replica reads the list at most once a second, when a request asks for a name its last
+-- list lacks, so distinct unknown names cost no row read each (H-544). A few thousand rows.
+SELECT (locale || '/' || path)::text AS name FROM ui_assets;
+
 -- name: UIAssetsPresent :many
 -- Which of a build's files have a row with the build's own bytes whose blob is live and not marked damaged. A row with other
 -- bytes, or whose object a read found missing or corrupt (R-STOR-013), counts as missing: the replica commits its file, the

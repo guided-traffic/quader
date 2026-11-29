@@ -83,8 +83,8 @@ behind the same gate as the replica's own.
 
 - [H-543](ui-asset-store.md#h-543--a-writer-of-the-database-can-make-every-ui-replica-serve-a-script-of-its-choosing): a writer of the
   database can make the replicas serve a script of its choosing under a hashed name below `/docs/_/` too.
-- [H-544](ui-asset-store.md#h-544--a-request-for-an-unknown-hashed-name-costs-a-database-read-and-ui-has-no-request-limit): an unknown hashed
-  name below `/docs/_/` costs a database read, and `/docs` has no request limit of Quader's either.
+- [H-544](ui-asset-store.md#h-544--a-request-for-a-name-the-store-holds-costs-an-object-read-once-per-replica-and-ui-has-no-request-limit): a hashed
+  name below `/docs/_/` costs at most one read of the list of names a second, a published one an object read per replica, and `/docs` has no request limit of Quader's either.
 - [H-545](ui-asset-store.md#h-545--the-files-of-a-release-stay-servable-for-a-week-after-its-last-replica-stopped): the docs' files of a
   release stay servable for a week after its last replica stopped.
 

@@ -67,6 +67,7 @@ type Store struct {
 	blobs   Blobs
 	release string
 	log     *slog.Logger
+	names   nameSet
 }
 
 var _ webui.Shared = (*Store)(nil)
@@ -76,17 +77,25 @@ func New(db DB, blobs Blobs, release string, log *slog.Logger) *Store {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Store{db: db, blobs: blobs, release: release, log: log}
+	return &Store{db: db, blobs: blobs, release: release, log: log, names: nameSet{now: time.Now}}
 }
 
 // Asset is webui.Shared: the content of the hashed file at path under locale, read from the blob store and verified
-// against its digest. A name that is not of the hashed pattern is never looked up.
+// against its digest. A name that is not of the hashed pattern is never looked up, and one the replica's list of names lacks
+// costs no row read (nameSet).
 func (s *Store) Asset(ctx context.Context, locale, path string) ([]byte, error) {
 	if !webui.IsHashed(path) {
 		return nil, webui.ErrNotShared
 	}
+	listed, err := s.names.listed(ctx, locale+"/"+path, s.readNames)
+	if err != nil {
+		return nil, fmt.Errorf("list the names: %w", err)
+	}
+	if !listed {
+		return nil, webui.ErrNotShared
+	}
 	var rows []q.GetUIAssetRow
-	err := s.db.Read(ctx, func(tx q.DBTX) (err error) {
+	err = s.db.Read(ctx, func(tx q.DBTX) (err error) {
 		rows, err = q.New(tx).GetUIAsset(ctx, q.GetUIAssetParams{Locale: locale, Path: path})
 		return err
 	})
@@ -105,6 +114,15 @@ func (s *Store) Asset(ctx context.Context, locale, path string) ([]byte, error) 
 		return nil, fmt.Errorf("%s/%s: %w", locale, path, err)
 	}
 	return data, nil
+}
+
+// readNames reads every name of the store.
+func (s *Store) readNames(ctx context.Context) (names []string, err error) {
+	err = s.db.Read(ctx, func(tx q.DBTX) error {
+		names, err = q.New(tx).ListUIAssetNames(ctx)
+		return err
+	})
+	return names, err
 }
 
 // readVerified reads a whole blob and returns it only when its length and its SHA-256 are the row's (Q-UI-143). The
