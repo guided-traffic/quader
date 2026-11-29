@@ -257,7 +257,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 
 | Event | Recorded | Details |
 |---|---|---|
-| `audit.exported` | with the change | `filters`, `format`, `from`, `to` |
+| `audit.exported` | with the change | `filters`, `format`, `from`, `row`, `to` |
 | `bastion.contact` | after the request | `clientAddress`, `interfaceVersion`, `release`, `replica`, `responseBaseUrl` |
 | `bastion.deployments.changed` | with the change | `after`, `before`, `replica`, `responseBaseUrl` |
 | `bastion.downloads.dropped` | after the request | `count`, `expired`, `invalid`, `replica`, `reported`, `since` |

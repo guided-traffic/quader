@@ -44,7 +44,7 @@ The UI, the management API, the sign-in and the CI exchange; the login secrets m
 | `api.resources.requests.cpu` | `500m` |
 | `api.resources.requests.memory` | `512Mi` |
 | `api.resources.requests.ephemeral-storage` | `1Gi` |
-| `api.resources.limits.memory` | `1Gi`; no CPU limit by default |
+| `api.resources.limits.memory` | `1280Mi`; the default cache budgets and the replica's own 64 MiB stay below the heap gate's low-water mark; no CPU limit by default |
 | `api.autoscaling.enabled` | `false` |
 | `api.autoscaling.minReplicas` | `2` |
 | `api.autoscaling.maxReplicas` | `4` |

@@ -62,7 +62,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `auth`
 
 <details>
-<summary>44 keys</summary>
+<summary>46 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -110,6 +110,8 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `auth.tokens.sat.allow_non_expiring` `QUADER_AUTH_TOKENS_SAT_ALLOW_NON_EXPIRING` | boolean; default `false` | Lets an administrator create a service-account token without expiry. |
 | `auth.tokens.sat.default_ttl` `QUADER_AUTH_TOKENS_SAT_DEFAULT_TTL` | duration, at least 1m; default `2160h` |  |
 | `auth.tokens.sat.max_ttl` `QUADER_AUTH_TOKENS_SAT_MAX_TTL` | duration, 1m to 876000h; default `8760h` | Ceiling for the runtime setting; at most 876000h (100 years), the largest maximum the revocation journal replays. |
+| `auth.users.dormancy_period` `QUADER_AUTH_USERS_DORMANCY_PERIOD` | duration; default `2160h` | The task user-dormancy disables an active user of origin jit or admin whose last interactive sign-in (or creation) is older than this, with reason dormant; its tokens stay and work again after one OIDC sign-in. 0 switches the task off. |
+| `auth.users.dormancy_warning` `QUADER_AUTH_USERS_DORMANCY_WARNING` | duration; default `336h` | A user this long before the dormancy deadline gets one user.dormancy\_warning event per dormancy period. |
 
 </details>
 
@@ -912,11 +914,10 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `system`
 
 <details>
-<summary>4 keys</summary>
+<summary>3 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
-| `system.bootstrap_anonymous_read` `QUADER_SYSTEM_BOOTSTRAP_ANONYMOUS_READ` | boolean; default `false` | Development only: true lets anonymous callers read /api/v1/system/info and /api/v1/system/replicas on the default endpoint while it admits anonymous requests. Refused while the base URL of an endpoint is an https origin other than localhost. |
 | `system.heartbeat_interval` `QUADER_SYSTEM_HEARTBEAT_INTERVAL` | duration, at least 1s; default `10s` |  |
 | `system.heartbeat_stale_after` `QUADER_SYSTEM_HEARTBEAT_STALE_AFTER` | duration, at least 1s; default `30s` |  |
 | `system.public_version` `QUADER_SYSTEM_PUBLIC_VERSION` | boolean; default `false` | Expose the version to unauthenticated callers. |
