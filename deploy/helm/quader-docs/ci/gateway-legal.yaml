@@ -1,0 +1,40 @@
+# The Gateway API edge with its BackendTLSPolicy beside the Ingress, an existing Secret, a base path, and both legal texts.
+ingress:
+  hosts: [docs.example.com]
+  className: haproxy
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+  tls:
+    - secretName: quader-docs-public-tls
+      hosts: [docs.example.com]
+gateway:
+  enabled: true
+  parentRefs:
+    - name: shared
+      namespace: gateway-system
+      sectionName: https
+  backendTLSPolicy:
+    enabled: true
+    caConfigMapName: internal-ca
+tls:
+  existingSecret: quader-docs-tls
+site:
+  basePath: /handbook/
+legal:
+  imprint: |
+    # Impressum
+
+    Example Operations GmbH\
+    Musterstraße 1
+  privacy: |
+    # Datenschutzerklärung
+
+    Diese Seite setzt keine Cookies.
+networkPolicy:
+  ingress:
+    site:
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway-system
+    probeCIDRs: ["10.0.0.0/8"]

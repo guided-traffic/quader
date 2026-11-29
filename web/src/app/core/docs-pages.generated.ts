@@ -370,6 +370,7 @@ export interface DocPages {
     | 'tls'
     | 'what-each-part-holds'
     | 'what-is-exposed';
+  'operate/public-documentation': 'install' | 'what-it-keeps-of-a-reader' | 'what-the-site-answers';
   'operate/monitor':
     | 'alerts'
     | 'downloads-from-upstreams'
@@ -469,7 +470,7 @@ export interface DocPages {
     | 'ui'
     | 'valkey'
     | 'vulnerabilities';
-  'reference/helm-values': 'chart-quader' | 'chart-quader-bastion';
+  'reference/helm-values': 'chart-quader' | 'chart-quader-bastion' | 'chart-quader-docs';
   'reference/api':
     | 'ansible'
     | 'audit'

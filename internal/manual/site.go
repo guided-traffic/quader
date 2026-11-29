@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"strings"
 )
 
 // The slots of a document that the server fills per request (R-API-054, Q-UI-1676): the version of the binary where the caller
@@ -27,6 +28,19 @@ const (
 
 // AssetDir is the directory below the base that holds the site's styles, script and fonts, and the screenshots' pictures.
 const AssetDir = "_/"
+
+// Favicon is the name below AssetDir of the site's icon, which `npm run build:embed` copies from the UI's beside the build.
+const Favicon = "favicon.svg"
+
+// csp is the policy of a document, with a slot for the nonce (R-API-054, R-ARCH-039). The documents hold no inline script and
+// no style attribute; the nonce, which the document names in its meta element csp-nonce, is for the style element of each
+// diagram the page inlines (R-UI-276) and for one a tool adds. An installation's /docs/ and the public site send it alike.
+const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-%s'; img-src 'self' data:; font-src 'self'; " +
+	"connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; " +
+	"require-trusted-types-for 'script'; trusted-types 'none'"
+
+// ContentSecurityPolicy is the Content-Security-Policy header of a document whose NonceSlot the server filled with nonce.
+func ContentSecurityPolicy(nonce string) string { return fmt.Sprintf(csp, nonce) }
 
 //go:embed layout.html
 var layoutSource string
@@ -83,7 +97,7 @@ func (s *Site) Document(p string) (*Document, bool) {
 // NotFound is the page of an address the site does not have (404).
 func (s *Site) NotFound() *Document { return s.notFound }
 
-// SignIn is the page of a caller the installation does not show the documentation to (401).
+// SignIn is the page of a caller the installation does not show the documentation to (401); nil on the public site.
 func (s *Site) SignIn() *Document { return s.signIn }
 
 // ETag is a strong entity tag of the site: it changes with any document.
@@ -115,15 +129,25 @@ type crumb struct {
 	Title, Href string
 }
 
+// LegalPage is a page of the public site's operator, its imprint or its privacy notice (R-ARCH-039): its address below the base,
+// its title and its body as sanitized HTML.
+type LegalPage struct {
+	Path, Title, HTML string
+}
+
 // view is what the layout renders.
 type view struct {
-	Base, Stylesheet, Script string
+	Base, Stylesheet, Script, Favicon string
+	// Public is the public site (R-ARCH-039): no link into an installation, no sign-in page; Legal are its operator's pages,
+	// linked from every document's footer.
+	Public bool
+	Legal  []LegalPage
 	// SearchIndex is the address of the search index; empty on a document without the search field (the sign-in page).
 	SearchIndex            string
 	VersionSlot, ThemeSlot template.HTML
 	NonceSlot              string
 	Title, Summary         string
-	// Kind is home, section, page, not-found or sign-in.
+	// Kind is home, section, page, legal, not-found or sign-in.
 	Kind     string
 	Nav      []navEntry
 	Crumbs   []crumb
@@ -134,8 +158,28 @@ type view struct {
 	Sections []*Section
 }
 
-// NewSite lays out every page of m, the home page, the index of every section and the two error pages.
-func NewSite(m *Manual, a Assets) (*Site, error) {
+// NewSite lays out every page of m, the home page, the index of every section and the two error pages, as an installation serves
+// them under /docs/ (R-API-054).
+func NewSite(m *Manual, a Assets) (*Site, error) { return newSite(m, a, false, nil) }
+
+// NewPublicSite lays out the public site of a release (R-ARCH-039): the documents of NewSite without the parts of an installation
+// (the link that opens Quader, the sign-in page), and the operator's legal pages, each a document at its path and a link in every
+// document's footer. A path is lower-case words joined by hyphens that no section takes.
+func NewPublicSite(m *Manual, a Assets, legal []LegalPage) (*Site, error) {
+	for _, l := range legal {
+		if !idPattern.MatchString(l.Path) || strings.TrimSpace(l.Title) == "" {
+			return nil, fmt.Errorf("manual: the legal page %q lacks a path of lower-case words or a title", l.Path)
+		}
+		for _, sec := range m.sections {
+			if sec.ID == l.Path {
+				return nil, fmt.Errorf("manual: the legal page %q takes the address of a section", l.Path)
+			}
+		}
+	}
+	return newSite(m, a, true, legal)
+}
+
+func newSite(m *Manual, a Assets, public bool, legal []LegalPage) (*Site, error) {
 	tmpl, err := template.New("layout").Funcs(template.FuncMap{
 		"first3": func(ps []*Page) []*Page { return ps[:min(3, len(ps))] },
 	}).Parse(layoutSource)
@@ -149,7 +193,8 @@ func NewSite(m *Manual, a Assets) (*Site, error) {
 		return m.base + AssetDir + name
 	}
 	base := view{
-		Base: m.base, Stylesheet: asset(a.Stylesheet), Script: asset(a.Script),
+		Base: m.base, Stylesheet: asset(a.Stylesheet), Script: asset(a.Script), Favicon: m.base + AssetDir + Favicon,
+		Public: public, Legal: legal,
 		// #nosec G203 -- the two slots are constants of this package
 		VersionSlot: template.HTML(VersionSlot), ThemeSlot: template.HTML(ThemeSlot), NonceSlot: NonceSlot, Sections: m.sections,
 	}
@@ -205,11 +250,25 @@ func NewSite(m *Manual, a Assets) (*Site, error) {
 			return nil, err
 		}
 	}
+	for _, l := range legal {
+		v := base
+		v.Kind, v.Title = "legal", l.Title
+		v.Nav = navFor(m, nil, nil)
+		v.Crumbs = []crumb{{"Docs", m.base}, {l.Title, ""}}
+		v.Body = template.HTML(l.HTML) // #nosec G203 -- the operator's text, sanitized by the README renderer (R-UI-225)
+		if s.docs[l.Path], err = render(v, http.StatusOK); err != nil {
+			return nil, err
+		}
+	}
 	nf := base
 	nf.Kind, nf.Title, nf.Summary = "not-found", "Page not found", "The documentation has no page at this address."
 	nf.Nav = navFor(m, nil, nil)
 	if s.notFound, err = render(nf, http.StatusNotFound); err != nil {
 		return nil, err
+	}
+	if public {
+		s.etag = `"` + hex.EncodeToString(sum.Sum(nil)[:12]) + `"`
+		return s, nil
 	}
 	si := base
 	// The caller may not read the pages, so neither their index.

@@ -716,6 +716,7 @@ pin CI reads. Code generators are pinned once, and local builds and CI read the 
 ```text
 quader/
 ├── cmd/quader/main.go          # subcommands serve, migrate, backup, admin; flag parsing only
+├── cmd/quader-docs/main.go     # the public documentation site's server, an image of its own (R-ARCH-039)
 ├── api/openapi.yaml             # OpenAPI 3.1 source of truth, served as /api/v1/openapi.json (INV-6)
 ├── internal/
 │   ├── app/                     # composition root: builds components from config, start/stop order
@@ -803,12 +804,13 @@ quader/
 │   ├── webui/                   # the handler of an embedded build; webui/dist (package dist) embeds the main build
 │   ├── manual/                  # the documentation site: tree, rendering, layout, link check; manual/dist embeds its styles (R-API-054)
 │   ├── docserver/               # the handler of the documentation site under /docs/ (R-API-054)
+│   ├── docsite/                 # the public site of a release: the export and its handler, for cmd/quader-docs only (R-ARCH-039)
 │   ├── legaltext/               # the imprint and the privacy notice: the choice of a locale's text, standard library only (R-UI-225)
 │   ├── tools/coverage/          # requirement coverage generator (docs/coverage, Q-ROAD-4)
 │   └── archtest/
 ├── docs/manual/                 # the documentation's Markdown, nav.yaml and embed.go, which embeds them (R-API-054, Q-UI-1669)
 ├── web/                         # Angular workspace (R-ARCH-004)
-├── deploy/helm/quader/         # Helm chart (INV-13)
+├── deploy/helm/quader/         # Helm chart (INV-13); quader-bastion and quader-docs beside it
 ├── test/
 │   ├── integration/             # real PostgreSQL, PgBouncer, Valkey with Sentinel and SeaweedFS (S3) in containers (R-HA-051)
 │   └── e2e/                     # kind + Helm + real clients (npm, pnpm, yarn, dotnet)
@@ -5575,6 +5577,84 @@ Acceptance criteria:
 - A change of the exported surface of the format contract fails
   `TestR_ARCH_025_TheFrozenContractChangesOnlyWithItsSurfaceFile` (in `internal/formats`, not `test/compat`) until
   `internal/formats/testdata/contract.txt` is regenerated, and the failure names each changed line.
+
+### R-ARCH-039 · Each release publishes its documentation as a container of its own
+Priority: **P1** · Covers: quader-only
+
+The owner's decision of 2026-11-29 ("Ne, ich bin mit der Docs-Seite über GitHub unzufrieden. Ich will mittelfristig meine Abhängigkeit
+von GitHub abbauen. Muss als Container bereitgestellt werden. Impressums-Informationen von hans-fischer.com übernehmen."): the
+documentation of every release is published as the image `guidedtraffic/quader-docs:<version>` and the chart `quader-docs`, which the
+operator of the public site runs on a host of its own, apart from any installation
+([Q-ARCH-1076](#q-arch-1076--the-documentation-on-the-internet-is-an-image-of-its-own-per-release-versions-from-the-stable-release),
+[Q-ARCH-1078](#q-arch-1078--the-public-documentation-server-is-a-program-of-its-own-and-its-legal-texts-come-from-the-deployment)).
+
+```mermaid
+flowchart LR
+  accTitle: How a release's documentation reaches the internet
+  accDescr: The Containerfile's target docs builds cmd/quader-docs with the embedded sources and the docs build; the release pushes the image and the chart quader-docs; the operator's cluster serves it behind its Ingress with the legal texts of its values.
+  SRC["docs/manual + internal/manual/dist"] -->|"go:embed"| BIN["cmd/quader-docs"]
+  BIN -->|"Containerfile target docs"| IMG["guidedtraffic/quader-docs:&lt;version&gt;"]
+  IMG --> CH["chart quader-docs"]
+  VAL["the operator's values<br/>host, legal.imprint, legal.privacy"] --> CH
+  CH --> POD["2 pods · TLS · ingress rules only"]
+  R["Reader"] -->|HTTPS| E["Ingress or Gateway"] --> POD
+```
+
+- **The pages are the installation's.** [internal/docsite](../../internal/docsite/docsite.go) loads the release's embedded sources with
+  `manual.Load` and lays them out with `manual.NewPublicSite`: the same renderer, templates, links and CSP as `/docs/` of an installation
+  (R-API-054), for a base path of the site's own host (`/` by default), without the parts of an installation (the gate, the account's theme,
+  **Open Quader**, the sign-in page). The header names the release. Every document, the search index, the styles, script, fonts,
+  diagrams and screenshots, `sitemap.xml` (with the site's address), `robots.txt` and a 404 page in the layout are built once at start
+  and held in memory.
+- **The server is a program of its own** ([cmd/quader-docs](../../cmd/quader-docs/main.go)), on the release image's pinned distroless base,
+  never the product's binary: its dependency closure in this module is the site, its renderer, the README sanitizer, the TLS reloader and
+  the version (`CheckDocsSiteImports` of [internal/archtest](../../internal/archtest/docsite.go)), and the product's packages never import
+  `internal/docsite`. It holds no session, no database and no secret but its TLS key, writes nothing and dials nothing.
+- **TLS.** The site's listener (`:8443`) and the ops listener (`:8081`, `/healthz`, `/readyz`) serve the mounted pair, read again every
+  `--tls-reload-interval` (10 s by default) by the reloader of R-ARCH-035, so a renewed certificate serves new handshakes without a
+  restart. Plain HTTP only with `--plain-http` (a local run; the chart's `tls.enabled: false`). TLS 1.2 at least.
+- **Headers.** A document gets the CSP of R-API-054 as a header with a fresh nonce per response, `frame-ancestors 'none'` included; every
+  other answer `default-src 'none'; frame-ancestors 'none'; sandbox`. Every answer carries `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`.
+  A document is `Cache-Control: no-cache` with a strong entity tag, a hashed file immutable for a year; a text file is sent with gzip to a
+  client that takes it. Only `GET` and `HEAD`; another method answers `405`.
+- **Privacy by construction.** No answer sets a cookie, no page requests another host (fonts, script and pictures are the site's own; an
+  image of a legal text becomes a link), and the request log keeps the method, the path (without its query), the status, the duration and
+  the bytes, never the client's address, a forwarded header, the agent or the referrer; net/http's own lines lose the peer's address.
+- **Legal texts from the deployment.** The chart's `legal.imprint` and `legal.privacy` (Markdown, at most 64 KiB each) are a ConfigMap,
+  rendered at start under the README sanitizer, as the pages `/imprint` and `/privacy` in the site's layout and linked from every page's
+  footer; a first line `# Title` is the page's title. Without a text neither the page nor the link exists. The texts are the operator's,
+  in the operator's deployment, never in this repository (the product is white label, R-UI-225).
+- **The chart** [deploy/helm/quader-docs](../../deploy/helm/quader-docs/values.yaml): a Deployment of 2 replicas spread over hosts, a PDB,
+  a Service, an Ingress (HAProxy Ingress's backend TLS keys) and an optional HTTPRoute with a BackendTLSPolicy, a cert-manager Certificate
+  of the Service's names, a NetworkPolicy with ingress rules only (ADR-154), the restricted Pod Security Standard with a read-only root,
+  no service account token, 10m CPU and 64 MiB requested, 128 MiB limit.
+- **The release** builds the image from the Containerfile's target `docs` in the job `build` of `build.yml`, with the same builder as
+  the product's image, attests it with the SBOM generator of the pinned syft, tags it after the check, writes its SPDX file, scans it, and
+  packages the chart with `quader` and `quader-bastion` at the release's version. A release's image serves that release's documentation;
+  a version menu comes with the first stable release (Q-ARCH-1076).
+
+Acceptance criteria:
+
+- The export of a three-page site holds every document and file for its base path (`/` and `/handbook/`), every address a document
+  names resolves to one of them, no part of an installation is in it, the legal pages and their footer links are there only with their
+  texts, an image of a legal text loads nothing, and the sitemap and robots.txt name the site's address
+  (`TestR_ARCH_039_TheExportOfAThreePageSite`); the release's own documentation exports with every link resolving
+  (`TestR_ARCH_039_TheReleasesDocumentationExports`); the handler's headers, CSP with a fresh nonce and `frame-ancestors`, 404 in the
+  layout, entity tags and `304`, gzip, the redirect of a section, and no cookie on any answer (`TestR_ARCH_039_TheHandlersAnswers`); the
+  request log keeps no client address (`TestR_ARCH_039_TheRequestLogKeepsNoClientAddress`), all in
+  [internal/docsite](../../internal/docsite/docsite_test.go).
+- The server starts in process on a temporary certificate, serves the site, the imprint and the probes over TLS, takes a renewed
+  certificate without a restart, refuses TLS 1.1, logs no client address and stops on its context
+  (`TestR_ARCH_039_TheServerStartsOnATemporaryCertificate`); it refuses to start without a pair unless `--plain-http` is given
+  (`TestR_ARCH_039_TheFlagsRequireTLSUnlessAPlainRunIsAsked`), in [cmd/quader-docs](../../cmd/quader-docs/main_test.go).
+- The closure rule names a product package in the server's closure and the product importing the site
+  (`TestR_ARCH_039_DocsSiteImports`), and holds on the tree (`TestRealTree`).
+- The chart renders the site with its TLS, PDB and spreading (`TestR_ARCH_039_TheDocsChartRendersTheSite`), ingress rules only
+  (`TestR_ARCH_039_TheDocsNetworkPolicyHasIngressRulesOnly`), the legal texts as a ConfigMap whose change rolls the pods
+  (`TestR_ARCH_039_TheLegalTextsAreAConfigMapOfTheValues`), refuses an open or incomplete site
+  (`TestR_ARCH_039_TheDocsChartRefusesAnOpenOrIncompleteSite`), and the release builds, attests and publishes image and chart
+  (`TestR_ARCH_039_TheReleaseBuildsThePublicDocumentation`), in [test/chart](../../test/chart/docs_chart_test.go).
 
 ### R-ARCH-026 · Schema migrations and the compatibility gate
 Priority: **MVP** · Covers: OPS-073, OPS-074, HA-066, HA-069
@@ -13539,6 +13619,39 @@ Status: **Decided by the development agent on 2026-11-28** — selected from the
 documentation rendered once, under a second); a shot's freshness by the leg of `ui-layout` that renders its screen, as the snapshot of one
 region (milliseconds, no picture); drawing and taking run locally only (`make docs-diagrams`, seconds; `make docs-shots`, the seed and
 about 3 s per shot). A new format adds at most two shots, under a second of CI.
+
+### Q-ARCH-1076 · The documentation on the internet is an image of its own per release; versions from the stable release
+
+Status: **Decided by the owner on 2026-11-29** (about 07:05): "Ne, ich bin mit der Docs-Seite über GitHub unzufrieden. Ich will
+mittelfristig meine Abhängigkeit von GitHub abbauen. Muss als Container bereitgestellt werden. Impressums-Informationen von
+hans-fischer.com übernehmen." Revises the plan's choice of 2026-11-28 (a), which had not been built. [R-ARCH-039](#r-arch-039--each-release-publishes-its-documentation-as-a-container-of-its-own).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The release writes the site as files into the repository's GitHub Pages (`gh-pages`, beside the chart index) | No server: a static host | Refused by the owner: one more dependency on GitHub, which he leaves mid-term; GitHub Pages sends no `frame-ancestors`, a `<meta>` CSP cannot set it |
+| (b) `quader serve --role docs` in the product's image | One image | The whole product, its configuration and its code paths in an internet-facing pod for text |
+| **(c) An image of its own, `guidedtraffic/quader-docs:<version>`, and a chart `quader-docs` (chosen)** | The owner's container; the smallest internet-facing footprint (his Bastion principle); headers of our own server | One more image per release to build, attest, scan and publish: the job `build` builds it with the same builder, so it adds the Go compile of one small binary |
+
+**Choice:** (c). A release's image serves that release's documentation, at a host the operator chooses. A directory per version and a
+version menu come with the first stable release: pre-alpha releases come several a day. The imprint and the privacy notice are the
+operator's values (Q-ARCH-1078); the owner's texts go into his deployment's values, not into this repository.
+
+### Q-ARCH-1078 · The public documentation server is a program of its own, and its legal texts come from the deployment
+
+Status: **Decided by the development agent on 2026-11-29** — selected from the options below; the owner reviews it at the walkthrough.
+[R-ARCH-039](#r-arch-039--each-release-publishes-its-documentation-as-a-container-of-its-own).
+
+| Question | Options | Choice and why |
+|---|---|---|
+| Which program serves the site | (a) a small server of this repository, `cmd/quader-docs`, that renders with `internal/manual` at start and holds the site in memory; (b) static files exported at build time and served by a generic file server (nginx, Caddy); (c) the product's binary in a role | **(a)**: one renderer and one CSP with `/docs/` of an installation, a fresh nonce per response (a static host cannot give one), a request log we control (no client address), the TLS reloader of R-ARCH-035, and no third-party server to pin and patch; (b) adds a server image and its configuration, and a nonce or the CSP hashes per page; (c) is Q-ARCH-1076 (b) |
+| Rendered when | (a) once at start, before the listeners open; (b) on the first request, as an installation does (Q-OPS-157) | **(a)**: the pod is ready only with a site, a broken legal text stops the start where the operator sees it, and a start costs about a second (no other work competes in this pod) |
+| What the binary may hold | an allowlist held by `internal/archtest` | the site, `internal/manual` with the sources and the build, the README sanitizer, `internal/webui`'s hashed-name rule (standard library), the TLS reloader and the version; never the product's configuration, listeners, database, object store or outbound client |
+| Where the legal texts come from | (a) the chart's values, a ConfigMap read at start; (b) files in the repository; (c) a link to the operator's own site | **(a)**: the product is white label and the texts are the operator's (R-UI-225's rule for the instance's and the Bastion's pages); (b) would put one operator's data into every release; (c) leaves the site without its own imprint |
+| What the log keeps | method, path without its query, status, duration, bytes | so that a privacy notice can say the server records no reader; net/http's own lines lose the peer's address |
+
+**Measured** (2026-11-29, this machine, macOS arm64, Docker 28.4, one run): the image for linux/arm64 is 21.8 MB (21,837,042 bytes;
+the binary's layer about 10.3 MB compressed over the distroless base); the running container holds 43 MiB after start; the site of 61
+pages is 176 answers. The amd64 image was not built here.
 
 ## What this does not cover
 

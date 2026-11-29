@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One syft for the release image (Q-HA-166): the SPDX file of the release and the SBOM attestation in the image index
-# both come from SYFT_VERSION of tools/versions.env. `make versions-check` runs this; it exits 1 and names each place that
+# One syft for the release images (Q-HA-166; quader and quader-docs, R-ARCH-039): the SPDX files of the release and the SBOM
+# attestations in the image indexes both come from SYFT_VERSION of tools/versions.env. `make versions-check` runs this; it exits 1 and names each place that
 # could bring a second version in.
 set -euo pipefail
 
@@ -30,8 +30,16 @@ fi
 
 # The SPDX file runs the syft image of the pin (SYFT_IMAGE, Q-HA-204) on the registry tag of the release, and the attestation comes from the
 # generator, not from BuildKit's own scanner. No step downloads syft from GitHub (F-120).
-grep -qE '^\s+docker run --rm( -e SYFT_REGISTRY_AUTH_[A-Z]+)* "\$\{SYFT_IMAGE\}" "registry:guidedtraffic/quader:\$\{VERSION\}" -o spdx-json > ' "$wf" || bad "$wf: the SPDX step must run the image SYFT_IMAGE on the release tag"
-grep -qE '^\s+sbom: generator=\$\{\{ steps\.[a-z_]+\.outputs\.[a-z_]+ \}\}$' "$wf" || bad "$wf: the build step must set sbom to the generator of tools/sbom-generator"
+for image in quader quader-docs; do
+  grep -qE '^\s+docker run --rm( -e SYFT_REGISTRY_AUTH_[A-Z]+)* "\$\{SYFT_IMAGE\}" "registry:guidedtraffic/'"$image"':\$\{VERSION\}" -o spdx-json > ' "$wf" \
+    || bad "$wf: the SPDX step must run the image SYFT_IMAGE on the release tag of guidedtraffic/$image"
+done
+# Both images of the release (the product's and the documentation's, R-ARCH-039) are attested by the generator.
+[ "$(grep -cE '^\s+sbom: generator=\$\{\{ steps\.[a-z_]+\.outputs\.[a-z_]+ \}\}$' "$wf")" -eq 2 ] \
+  || bad "$wf: both build steps must set sbom to the generator of tools/sbom-generator"
+if grep -nE '^\s+sbom:' "$wf" | grep -vE 'sbom: generator=\$\{\{ steps\.[a-z_]+\.outputs\.[a-z_]+ \}\}$'; then
+  bad "$wf: a build step sets sbom to something other than the generator"
+fi
 if grep -nE 'buildkit-syft-scanner|syft-version:|anchore/sbom-action|anchore/syft/releases|^\s+sbom: (true|false)$' "$wf"; then
   bad "$wf: BuildKit's bundled scanner, a syft download or a literal syft version is in use"
 fi

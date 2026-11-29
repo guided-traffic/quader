@@ -1,0 +1,153 @@
+# ── Global ──────────────────────────────────────────────────────────────────
+global:
+  imageRegistry: ""                     # empty = image.registry
+  imagePullSecrets: []                  # example: [{name: registry-pull}]
+
+nameOverride: ""
+fullnameOverride: ""
+commonLabels: {}
+commonAnnotations: {}
+
+image:
+  registry: docker.io                   # Docker Hub, as the charts quader and quader-bastion
+  repository: guidedtraffic/quader-docs # the release's documentation and its server, nothing else
+  tag: ""                               # empty = chart appVersion
+  digest: ""                            # example: sha256:<64 hex>; wins over tag
+  pullPolicy: IfNotPresent
+
+# ── Pods ─────────────────────────────────────────────────────────────────────
+replicaCount: 2                         # two pods on two hosts: a drain or a rollout leaves one serving
+minReadySeconds: 5
+revisionHistoryLimit: 5
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+terminationGracePeriodSeconds: 30       # the server answers not ready for 5 s, then requests have 15 s to finish
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi                        # the rendered site and its compressed files are held in memory
+  limits:
+    memory: 128Mi                       # no CPU limit
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+  minAvailable: null                    # mutually exclusive with maxUnavailable
+  unhealthyPodEvictionPolicy: AlwaysAllow
+topologySpread:
+  enabled: true
+  nodeTaintsPolicy: Honor
+  zone:
+    maxSkew: 1
+    whenUnsatisfiable: ScheduleAnyway
+  host:
+    maxSkew: 1
+    whenUnsatisfiable: DoNotSchedule
+topologySpreadConstraints: []           # non-empty replaces the generated constraints
+affinity: {}
+nodeSelector: {}
+tolerations: []
+priorityClassName: ""
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  privileged: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  capabilities:
+    drop: [ALL]
+  seccompProfile:
+    type: RuntimeDefault
+
+probes:
+  startup:
+    periodSeconds: 2
+    timeoutSeconds: 2
+    failureThreshold: 30                # the site is rendered before the listeners open: about a second
+  liveness:
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  readiness:
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 2
+    successThreshold: 1
+
+# ── The site ─────────────────────────────────────────────────────────────────
+site:
+  basePath: /                           # the path the site is served under, with a trailing slash; robots.txt counts only at /
+  url: ""                               # empty = https://<the first host><basePath>, the sitemap's addresses; example: https://docs.example.com/
+  logLevel: info                        # debug | info | warn | error; a request's line holds method, path, status, duration and bytes, never the client's address
+
+# The operator's imprint and privacy notice: Markdown, at most 64 KiB each, rendered at start under the README sanitizer
+# (images become links, no raw HTML), as the pages /imprint and /privacy in the site's layout and linked from every page's footer.
+# An empty text leaves its page and its link out. The operator answers for what they say; a change rolls the pods.
+legal:
+  imprint: ""                           # example: "# Impressum\n\nExample Operations GmbH\\\nMusterstraße 1\\\n12345 Berlin"
+  privacy: ""                           # example: "# Datenschutzerklärung\n\nDiese Seite setzt keine Cookies …"
+
+# ── TLS of the pods' listeners ───────────────────────────────────────────────
+# The site and the ops listener serve this pair and read it again every reloadInterval: a renewed certificate serves new
+# handshakes without a restart. The public certificate of the host is the Ingress's or the Gateway's, not this one.
+tls:
+  enabled: true                         # false serves plain HTTP (--plain-http): a local run only
+  existingSecret: ""                    # a kubernetes.io/tls Secret with tls.crt, tls.key and ca.crt; empty = the Certificate below
+  reloadInterval: 10s
+  certManager:
+    enabled: true
+    issuerRef:
+      kind: ClusterIssuer
+      name: ""                          # required with certManager.enabled and no existingSecret; example: internal-ca
+    duration: 2160h                     # 90 days
+    renewBefore: 720h                   # 30 days
+
+service:
+  type: ClusterIP
+  port: 8443
+  annotations: {}
+  labels: {}
+
+# ── Edge ─────────────────────────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: ""                         # empty = the cluster's default class; example: haproxy
+  hosts: []                             # required with ingress or gateway; example: [docs.example.com]
+  annotations: {}                       # example: {cert-manager.io/cluster-issuer: letsencrypt}
+  labels: {}
+  tls: []                               # example: [{secretName: quader-docs-public-tls, hosts: [docs.example.com]}]
+  backendTLS:
+    verify: true                        # HAProxy Ingress verifies the pod's certificate (secure-verify-ca-secret, secure-sni)
+    caSecret: ""                        # empty = the pods' own Secret, whose ca.crt the issuer wrote
+
+gateway:
+  enabled: false                        # an HTTPRoute (gateway.networking.k8s.io/v1) to the Service; may run beside ingress.enabled
+  parentRefs: []                        # required with enabled; example: [{name: shared, namespace: gateway-system, sectionName: https}]
+  hostnames: []                         # empty = ingress.hosts
+  annotations: {}
+  labels: {}
+  backendTLSPolicy:
+    enabled: false                      # a BackendTLSPolicy that verifies the pods' certificate for the Gateway
+    caConfigMapName: ""                 # required with enabled: a ConfigMap with ca.crt (Gateway API takes no Secret here)
+
+# ── Network policy: ingress rules only ──────────────────────────────────────
+networkPolicy:
+  enabled: true
+  ingress:
+    site:
+      from: []                          # required with enabled: the ingress controller's or the Gateway's pods; example: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: haproxy-ingress}}}]
+    ops:
+      from: []                          # no peer: the ops port admits only what probeCIDRs names
+    probeCIDRs: []                      # example: ["10.0.0.0/8"] where the kubelet's probes need a rule of their own

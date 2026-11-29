@@ -1,0 +1,13 @@
+quader-docs {{ .Chart.AppVersion }}: the documentation of this release, {{ .Values.replicaCount }} pods.
+{{- with (include "quader-docs.url" .) }}
+
+  Address: {{ . }}
+{{- end }}
+{{- if not (or .Values.legal.imprint .Values.legal.privacy) }}
+
+  No imprint and no privacy notice: set legal.imprint and legal.privacy (Markdown) where the site needs them.
+{{- end }}
+{{- if and .Values.ingress.enabled .Values.tls.enabled }}
+
+  The Ingress carries HAProxy Ingress annotations for TLS to the pods; another controller needs its own in ingress.annotations.
+{{- end }}

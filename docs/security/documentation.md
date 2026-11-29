@@ -1,8 +1,9 @@
 # The documentation site
 
 Status: implemented on 2026-11-28 (R-API-054, R-UI-050 of [api-and-ui.md](../spec/api-and-ui.md#r-api-054--the-documentation-is-served-under-docs),
-[ADR-318](../decisions.md#adr-318--the-documentation-leaves-the-application)). Every installation serves its documentation under `/docs/`.
-This page says what that exposes, to whom, and what a page may run in the browser.
+[ADR-318](../decisions.md#adr-318--the-documentation-leaves-the-application)). Every installation serves its documentation under `/docs/`;
+since 2026-11-29 every release also publishes it as a public site of its own ([below](#the-public-site-of-a-release), R-ARCH-039).
+This page says what both expose, to whom, and what a page may run in the browser.
 
 It describes [internal/docserver](../../internal/docserver/docserver.go), [internal/manual](../../internal/manual/manual.go), the composition
 root's [wire_docs.go](../../internal/app/wire_docs.go) and the session path rule of the authentication stage
@@ -79,8 +80,35 @@ replica serves a hashed name its build lacks from there (R-HA-020): the store, i
 [ui-asset-store.md](ui-asset-store.md). The search index joins them once the replica's site is rendered; read from the store, it stands
 behind the same gate as the replica's own.
 
+## The public site of a release
+
+Every release publishes its documentation as the image `guidedtraffic/quader-docs` and the chart `quader-docs`, which the operator of the
+public site runs on a host of its own (R-ARCH-039 of [architecture.md](../spec/architecture.md#r-arch-039--each-release-publishes-its-documentation-as-a-container-of-its-own)).
+It is internet-facing, so its footprint is the smallest that serves text: [cmd/quader-docs](../../cmd/quader-docs/main.go) and
+[internal/docsite](../../internal/docsite/docsite.go).
+
+```text
+reader ──HTTPS (the edge's public certificate)──► Ingress / Gateway ──TLS (cert-manager pair, verified by name)──► quader-docs :8443
+                                                                                     kubelet ──TLS──► :8081 /healthz /readyz
+```
+
+| What | How it is held |
+|---|---|
+| What it exposes | The release's pages, the search index, the styles, script, fonts, diagrams and screenshots, `sitemap.xml`, `robots.txt`, a 404 page, and the operator's `/imprint` and `/privacy`: text that is public anyway, no gate. No page names an installation, a user or a setting; the generated reference shows built-in defaults only |
+| What it holds | The binary's embedded pages, rendered once at start, and its TLS key. No session, no database, no other secret; it writes nothing (read-only root, no writable volume) and dials nothing |
+| What it may link | Only the site, its renderer, the README sanitizer, the TLS reloader and the version of this module; never the product's configuration, listeners, stores or outbound client (`CheckDocsSiteImports`, [internal/archtest](../../internal/archtest/docsite.go)) |
+| Headers | A document: the CSP above as a header with a fresh nonce per response, `frame-ancestors 'none'` included. Any other answer: `default-src 'none'; frame-ancestors 'none'; sandbox`. Every answer: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`; `GET` and `HEAD` only |
+| What it keeps of a reader | Nothing: no cookie, no third-party request (an image in a legal text becomes a link), and a log line of method, path without query, status, duration and bytes; no address, forwarded header, agent or referrer, and net/http's own lines lose the peer's address (`TestR_ARCH_039_TheRequestLogKeepsNoClientAddress`) |
+| The legal texts | The operator's Markdown from the chart's values, rendered under the README sanitizer of R-UI-225 (no raw HTML the policy refuses, no external image) |
+| TLS | Both listeners serve the mounted pair, reloaded by content every 10 s (R-ARCH-035); TLS 1.2 at least; plain HTTP only with `--plain-http`. The pod admits the site's port from the edge's pods and the ops port from the probe peers only; ingress rules only (ADR-154) |
+
 ## What this does not cover
 
+- The public site's transport policy is the edge's: the redirect from HTTP to HTTPS and `Strict-Transport-Security` are set by the
+  Ingress or Gateway (HAProxy Ingress does both by default), not by `quader-docs`, which sees only TLS from the edge.
+- The public site has no request limit of its own: a flood costs the pods' CPU and nothing else, since every answer is held in memory; an
+  edge limit (HAProxy Ingress's `limit-rps` in `ingress.annotations`) bounds it where wanted.
+- What a legal text says is the operator's; the site only renders it safely.
 - [H-543](ui-asset-store.md#h-543--a-writer-of-the-database-can-make-every-ui-replica-serve-a-script-of-its-choosing): a writer of the
   database can make the replicas serve a script of its choosing under a hashed name below `/docs/_/` too.
 - [H-544](ui-asset-store.md#h-544--a-request-for-a-name-the-store-holds-costs-an-object-read-once-per-replica-and-ui-has-no-request-limit): a hashed

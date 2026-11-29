@@ -36,7 +36,7 @@ type helmGroup struct {
 // helmValuesPage is the page of every value of the charts.
 func helmValuesPage(charts []chart) ([]byte, error) {
 	d := newDoc("Helm values",
-		"Every value of the charts quader and quader-bastion of this version, with its default and its comment in values.yaml.")
+		"Every value of the charts quader, quader-bastion and quader-docs of this version, with its default and its comment in values.yaml.")
 	d.para("`helm show values quader/quader` prints the same file with its layout. The value `config` is Quader's configuration file: " +
 		"its keys, and the defaults the binary has for the keys the chart leaves out, are on [Configuration keys](configuration.md). " +
 		"How to install with these values: [Install](../operate/installation.md).")
@@ -72,7 +72,7 @@ func helmValuesPage(charts []chart) ([]byte, error) {
 			d.close()
 		}
 	}
-	return d.done("`deploy/helm/quader/values.yaml` and `deploy/helm/quader-bastion/values.yaml`"), nil
+	return d.done("`deploy/helm/quader/values.yaml`, `deploy/helm/quader-bastion/values.yaml` and `deploy/helm/quader-docs/values.yaml`"), nil
 }
 
 // helmGroups reads values.yaml: a leaf (a scalar, a list, an empty map) is a value; a map is walked, and is a value of its own only

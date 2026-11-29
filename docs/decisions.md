@@ -3601,8 +3601,8 @@ read through two operations of the management API. He wants a documentation site
   of its own with Trusted Types, and publishes its hashed files to the UI's shared asset store.
 
 **Consequences.** A reader keeps the screen they came from. The session cookie is a credential on `/docs` for GET and HEAD. The site's
-styles and script are a third project of the web workspace, built into `internal/manual/dist`. The same renderer can later write the
-site as files for the internet (D5).
+styles and script are a third project of the web workspace, built into `internal/manual/dist`. The same renderer lays out the public site of
+every release, an image of its own ([R-ARCH-039](spec/architecture.md#r-arch-039--each-release-publishes-its-documentation-as-a-container-of-its-own), 2026-11-29).
 
 **Alternatives considered.** A container role `docs` with its own Deployment (two pods, a PDB, a policy rule, a route and a certificate on
 every installation for text that changes only with a release); the same with an image of its own; a bare Angular route fed by the API (a
@@ -10222,10 +10222,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-294 questions on [spec/architecture.md](spec/architecture.md).
+296 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 294 questions</summary>
+<summary>Q-ARCH: 296 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10522,7 +10522,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1073](spec/architecture.md#q-arch-1073--the-memory-admission-test-runs-in-a-container-of-384-mib) | The memory admission test runs in a container of 384 MiB | Decided by the development agent on 2026-11-27 | (a) 384 MiB, 417 slots | — |
 | [Q-ARCH-1074](spec/architecture.md#q-arch-1074--a-memory-limit-that-leaves-the-replica-less-than-it-holds-itself-is-refused-by-the-chart-and-named-at-start) | A memory limit that leaves the replica less than it holds itself is refused by the chart and named at start | Decided by the development agent on 2026-11-27 (batch H, the fourth finding of batch F; Q-ARCH-1073's option (d) as a check instead of a change of the arithmetic) | (a) The chart refuses a serving pod whose 0.2 × `runtime.memory_limit_ratio` × `limits.memory` is below 64 MiB, naming the bytes left, the 64 MiB and the least limit (377 MiB at the default ratio); the binary logs a warning at start with the same figures for a limit set outside the chart | — |
 | [Q-ARCH-1075](spec/architecture.md#q-arch-1075--the-memory-admission-test-tells-a-shed-from-a-dependencys-503) | The memory admission test tells a shed from a dependency's 503 | Decided by the development agent on 2026-11-27 (batch H, the third finding of batch F) | (a) The test counts a `503` as shed only with the code `server_busy`, and names every other `5xx` by its status and code as a dependency's failure | — |
+| [Q-ARCH-1076](spec/architecture.md#q-arch-1076--the-documentation-on-the-internet-is-an-image-of-its-own-per-release-versions-from-the-stable-release) | The documentation on the internet is an image of its own per release; versions from the stable release | Decided by the owner on 2026-11-29 | (c). | — |
 | [Q-ARCH-1077](spec/architecture.md#q-arch-1077--the-docs-are-built-and-checked-in-existing-jobs-no-new-job-or-leg) | The docs are built and checked in existing jobs; no new job or leg | Decided by the development agent on 2026-11-28 | (a). | — |
+| [Q-ARCH-1078](spec/architecture.md#q-arch-1078--the-public-documentation-server-is-a-program-of-its-own-and-its-legal-texts-come-from-the-deployment) | The public documentation server is a program of its own, and its legal texts come from the deployment | Decided by the development agent on 2026-11-29 | — | — |
 
 </details>
 

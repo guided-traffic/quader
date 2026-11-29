@@ -2148,7 +2148,7 @@ with the tree in `nav.yaml`, embedded into the binary, so an installation serves
 | `/docs/` | The home page: a card per section |
 | `/docs/<section>/` | The section's index: its pages with their summaries; `/docs/<section>` redirects (`301`) here |
 | `/docs/<section>/<page>` | A page (R-UI-050) |
-| `/docs/_/<file>` | The site's stylesheet, script, fonts and notices; a hashed name is immutable, the notices revalidate |
+| `/docs/_/<file>` | The site's stylesheet, script, fonts, notices and icon (`favicon.svg`); a hashed name is immutable, the others revalidate |
 | `/docs/_/search-<hash>.json` | The search index (R-UI-050): behind the pages' gate, `401` without a body otherwise; gzip for a browser that takes it; `Cache-Control: private, max-age=31536000, immutable` |
 | any other path below `/docs/` | The site's 404 page, in the layout, `404` |
 
@@ -34073,7 +34073,8 @@ at least in a tab of its own with its own menu, laid out like a good documentati
 | **(c) One static site rendered by the binary, `/docs/` in the family `ui`, its own tab, exported for the internet later** | No new role, Deployment, image, port or certificate; the running version's documentation; the internet from the same renderer | A few MiB more in the image once screenshots come |
 | (d) Only a link to an external site | Nothing to build | Air-gapped installations reach no site; another version |
 
-**Choice:** (c). The export for the internet is a later package (D5).
+**Choice:** (c). The internet's part is an image of its own per release since the owner's decision of 2026-11-29
+([R-ARCH-039](architecture.md#r-arch-039--each-release-publishes-its-documentation-as-a-container-of-its-own), [Q-ARCH-1076](architecture.md#q-arch-1076--the-documentation-on-the-internet-is-an-image-of-its-own-per-release-versions-from-the-stable-release)).
 
 ### Q-UI-1670 · The site is rendered by Quader's own renderer, no static-site generator
 
@@ -34241,7 +34242,7 @@ R-UI-050.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) An index the render builds, a hashed JSON file, searched by the site's script** | Works on an installation and as static files on the internet (D5); no tool; the CSP stays as it is | The browser loads the index once per release: measured on 2026-11-29, 1,177,048 bytes, 374,880 with gzip, for 47 pages and 178,383 words |
+| **(a) An index the render builds, a hashed JSON file, searched by the site's script** | Works on an installation and in the public site's image (R-ARCH-039); no tool; the CSP stays as it is | The browser loads the index once per release: measured on 2026-11-29, 1,177,048 bytes, 374,880 with gzip, for 47 pages and 178,383 words |
 | (b) Pagefind | Ranking and stemming built in | A new binary; its WebAssembly needs `'wasm-unsafe-eval'` in `script-src` |
 | (c) A search endpoint of the `api` role | Nothing to download | Not in the static export; a query per keystroke |
 | (d) No search | Nothing to build | The header's search is the most used control of a documentation site |

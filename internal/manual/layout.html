@@ -6,8 +6,10 @@
 <meta name="color-scheme" content="light dark">
 <meta name="csp-nonce" content="{{.NonceSlot}}">
 <title>{{.Title}} · Quader Docs</title>
+{{- if .Summary}}
 <meta name="description" content="{{.Summary}}">
-<link rel="icon" href="/ui/favicon.svg" type="image/svg+xml">
+{{- end}}
+<link rel="icon" href="{{.Favicon}}" type="image/svg+xml">
 {{- if .Stylesheet}}
 <link rel="stylesheet" href="{{.Stylesheet}}">
 {{- end}}
@@ -42,7 +44,9 @@
   <span class="header-space"></span>
   {{.VersionSlot}}
   <button class="theme-toggle" type="button" aria-label="Dark colour scheme" aria-pressed="false" title="Colour scheme"><span class="icon" aria-hidden="true">dark_mode</span></button>
+  {{- if not .Public}}
   <a class="open-app" href="/ui/">Open Quader<span class="icon" aria-hidden="true">open_in_new</span></a>
+  {{- end}}
 </header>
 <div class="docs-frame">
   {{- if .Nav}}
@@ -81,7 +85,9 @@
       {{- end}}
       <article class="docs-article">
         <h1>{{.Title}}</h1>
+        {{- if .Summary}}
         <p class="lead">{{.Summary}}</p>
+        {{- end}}
         {{- if eq .Kind "home"}}
         <ul class="section-cards">
           {{- range .Sections}}
@@ -127,12 +133,25 @@
           <a class="pager-next" rel="next" href="{{$.Base}}{{.Key}}"><span class="pager-label">Next</span><span class="pager-title">{{.Title}}</span></a>
           {{- end}}
         </nav>
+        {{- else if eq .Kind "legal"}}
+        <div class="docs-content">
+{{.Body}}
+        </div>
         {{- else if eq .Kind "not-found"}}
         <p><a href="{{.Base}}">Go to the start of the documentation</a></p>
         {{- else if eq .Kind "sign-in"}}
         <p><a class="sign-in" href="/ui/">Sign in to Quader</a>, then open the documentation again.</p>
         {{- end}}
       </article>
+      {{- with .Legal}}
+      <footer class="docs-footer">
+        <ul>
+          {{- range .}}
+          <li><a href="{{$.Base}}{{.Path}}">{{.Title}}</a></li>
+          {{- end}}
+        </ul>
+      </footer>
+      {{- end}}
     </div>
     {{- if .Headings}}
     <aside class="docs-toc" aria-labelledby="toc-title">

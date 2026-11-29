@@ -1,0 +1,31 @@
+{{- /*
+The site's Service: the pods' site port, never the ops port, which only the kubelet's probes reach. sessionAffinity None: every pod
+serves the same release's pages.
+*/ -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "quader-docs.fullname" . }}
+  labels:
+    {{- include "quader-docs.labels" (dict "root" . "component" "docs") | nindent 4 }}
+    {{- with .Values.service.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- $ann := merge (dict) .Values.service.annotations .Values.commonAnnotations }}
+  {{- if $ann }}
+  annotations:
+    {{- toYaml $ann | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  sessionAffinity: None
+  ports:
+    - name: {{ include "quader-docs.portName" . }}
+      port: {{ .Values.service.port }}
+      targetPort: {{ include "quader-docs.portName" . }}
+      protocol: TCP
+      {{- if .Values.tls.enabled }}
+      appProtocol: https
+      {{- end }}
+  selector:
+    {{- include "quader-docs.selectorLabels" . | nindent 4 }}

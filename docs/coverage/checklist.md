@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,428 spec requirements:
-813 cover catalog features, 615 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,429 spec requirements:
+813 cover catalog features, 616 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>615 requirements</summary>
+<summary>616 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3147,6 +3147,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-ARCH-031 | Valkey client, Sentinel discovery, TLS, ACL and degradation | MVP | [architecture.md](../spec/architecture.md) |
 | R-ARCH-034 | Cluster-wide rate-limit counters | MVP | [architecture.md](../spec/architecture.md) |
 | R-ARCH-023 | Error model | MVP | [architecture.md](../spec/architecture.md) |
+| R-ARCH-039 | Each release publishes its documentation as a container of its own | P1 | [architecture.md](../spec/architecture.md) |
 | R-ARCH-027 | Performance targets | MVP | [architecture.md](../spec/architecture.md) |
 | R-ARCH-028 | Resource limits for untrusted package content | MVP | [architecture.md](../spec/architecture.md) |
 | R-AUTHZ-030 | Internal subjects and external users | MVP | [authorization.md](../spec/authorization.md) |

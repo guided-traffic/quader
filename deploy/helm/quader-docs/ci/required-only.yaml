@@ -1,0 +1,15 @@
+# The values a render needs: the site's host, the issuer of the pods' certificate and the ingress controller's pods. Everything
+# else is the chart's default.
+ingress:
+  hosts: [docs.example.com]
+tls:
+  certManager:
+    issuerRef:
+      name: internal-ca
+networkPolicy:
+  ingress:
+    site:
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: haproxy-ingress

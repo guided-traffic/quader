@@ -1,0 +1,53 @@
+{{- if .Values.ingress.enabled }}
+{{- /*
+The site's own host (R-ARCH-039), routed whole: path / with pathType Prefix to the Service's site port. The ops port is never
+routed. With TLS to the pods, the HAProxy Ingress keys of the Bastion's chart (R-BAS-044): secure-backends, and with
+backendTLS.verify secure-verify-ca-secret and secure-sni, so the controller verifies the pod's certificate by the Service's name;
+any other controller ignores them and takes its own from ingress.annotations.
+*/ -}}
+{{- $hp := "haproxy-ingress.github.io/" }}
+{{- $fullname := include "quader-docs.fullname" . }}
+{{- $ann := dict }}
+{{- if .Values.tls.enabled }}
+{{- $_ := set $ann (print $hp "secure-backends") "true" }}
+{{- if .Values.ingress.backendTLS.verify }}
+{{- $_ := set $ann (print $hp "secure-verify-ca-secret") (default (include "quader-docs.tlsSecretName" .) .Values.ingress.backendTLS.caSecret) }}
+{{- $_ := set $ann (print $hp "secure-sni") (printf "%s.%s.svc" $fullname .Release.Namespace) }}
+{{- end }}
+{{- end }}
+{{- $ann = merge $ann (merge (dict) .Values.ingress.annotations .Values.commonAnnotations) }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "quader-docs.labels" (dict "root" . "component" "docs") | nindent 4 }}
+    {{- with .Values.ingress.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- if $ann }}
+  annotations:
+    {{- toYaml $ann | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range .Values.ingress.hosts }}
+    - host: {{ . | quote }}
+      http:
+        paths:
+          - path: {{ $.Values.site.basePath }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}
+                port:
+                  name: {{ include "quader-docs.portName" $ }}
+    {{- end }}
+{{- end }}

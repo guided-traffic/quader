@@ -68,6 +68,8 @@ IMAGE       ?= guidedtraffic/quader:$(DEV_TAG)
 # The image of the working tree with the second UI bundle (make image-marked): the upgrade test across two bundles
 # installs it and upgrades to IMAGE (R-HA-020, Q-HA-124).
 IMAGE_MARKED ?= guidedtraffic/quader:$(DEV_TAG)-marked
+# The public documentation's image of the working tree (make image-docs, R-ARCH-039).
+IMAGE_DOCS  ?= guidedtraffic/quader-docs:$(DEV_TAG)
 UI_BUNDLE_MARK ?=
 IMAGE_ARCH  ?= $(shell go env GOARCH)
 # Runs one fetch with a wall-clock bound per attempt and three attempts, and names it when the last fails
@@ -211,6 +213,19 @@ image: ## Build the release image (IMAGE, VERSION, IMAGE_ARCH) for linux/IMAGE_A
 		--build-arg UI_BUNDLE_MARK=$(UI_BUNDLE_MARK) \
 		--label $(IMAGE_BUILD_LABEL) \
 		-f Containerfile -t $(IMAGE) .
+	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
+
+.PHONY: image-docs
+image-docs: ## Build the public documentation's image (IMAGE_DOCS, VERSION, IMAGE_ARCH) with the Containerfile's target docs, loaded into the local Docker (R-ARCH-039)
+	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs \
+		--build-arg NODE_VERSION=$(NODE_VERSION) \
+		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg COMMIT=$(COMMIT) \
+		--build-arg DATE=$(DATE) \
+		--label $(IMAGE_BUILD_LABEL) \
+		-f Containerfile -t $(IMAGE_DOCS) .
 	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
 
 .PHONY: image-marked

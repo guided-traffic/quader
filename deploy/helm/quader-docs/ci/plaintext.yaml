@@ -1,0 +1,7 @@
+# A local run without TLS to the pods and without a network policy.
+ingress:
+  hosts: [docs.localtest.me]
+tls:
+  enabled: false
+networkPolicy:
+  enabled: false

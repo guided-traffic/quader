@@ -1,12 +1,15 @@
 # check=skip=InvalidDefaultArgInFrom
 # The release image of quader (R-ARCH-003, R-HA-033): the Angular bundle embedded into a static
-# binary, on a distroless base that runs as UID 65532. Three stages:
+# binary, on a distroless base that runs as UID 65532. Its stages:
 #
-#   web    the Angular builds (build:embed) on the Node.js of web/.nvmrc, into internal/webui/dist, internal/bastion/gui/dist
-#          and the documentation site's internal/manual/dist
-#   build  the Go binary, cross-compiled for TARGETOS/TARGETARCH on the build platform, so that no
-#          emulation is needed for the other architecture (CGO_ENABLED=0)
-#   final  the distroless base of RUNTIME_BASE_IMAGE (tools/versions.env), the binary and nothing else
+#   web         the Angular builds (build:embed) on the Node.js of web/.nvmrc, into internal/webui/dist, internal/bastion/gui/dist
+#               and the documentation site's internal/manual/dist
+#   source      the module and the sources with the builds of web, on the Go of go.mod
+#   build       the Go binary, cross-compiled for TARGETOS/TARGETARCH on the build platform, so that no
+#               emulation is needed for the other architecture (CGO_ENABLED=0)
+#   docs-build  the binary quader-docs of the public documentation site (R-ARCH-039), cross-compiled the same way
+#   docs        the image guidedtraffic/quader-docs (--target docs): the same distroless base, quader-docs and nothing else
+#   final       the distroless base of RUNTIME_BASE_IMAGE (tools/versions.env), the binary and nothing else; the default target
 #
 # The analyser of the image scanning is not in this image: the scanner pods copy it from its own image, TRIVY_IMAGE of
 # tools/versions.env, with an init container of the chart (R-HA-070, ADR-229).
@@ -36,12 +39,7 @@ WORKDIR /src/web
 # optional platform package that npm skips leaves the build to fail later with "Cannot find native binding" and nothing else.
 RUN npm ci --loglevel=http && QUADER_UI_BUNDLE_MARK="$UI_BUNDLE_MARK" npm run build:embed
 
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build
-ARG TARGETOS
-ARG TARGETARCH
-ARG VERSION=dev
-ARG COMMIT=unknown
-ARG DATE=unknown
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS source
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -49,12 +47,39 @@ COPY . .
 COPY --from=web /src/internal/webui/dist/ internal/webui/dist/
 COPY --from=web /src/internal/bastion/gui/dist/ internal/bastion/gui/dist/
 COPY --from=web /src/internal/manual/dist/ internal/manual/dist/
+
+FROM source AS build
+ARG TARGETOS
+ARG TARGETARCH
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG DATE=unknown
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false \
       -ldflags "-s -w \
         -X github.com/guided-traffic/quader/internal/buildinfo.version=${VERSION} \
         -X github.com/guided-traffic/quader/internal/buildinfo.commit=${COMMIT} \
         -X github.com/guided-traffic/quader/internal/buildinfo.date=${DATE}" \
       -o /out/quader ./cmd/quader
+
+FROM source AS docs-build
+ARG TARGETOS
+ARG TARGETARCH
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG DATE=unknown
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false \
+      -ldflags "-s -w \
+        -X github.com/guided-traffic/quader/internal/buildinfo.version=${VERSION} \
+        -X github.com/guided-traffic/quader/internal/buildinfo.commit=${COMMIT} \
+        -X github.com/guided-traffic/quader/internal/buildinfo.date=${DATE}" \
+      -o /out/quader-docs ./cmd/quader-docs
+
+# The public documentation site (R-ARCH-039): one binary that serves the release's pages, 8443 with TLS, 8081 the probes.
+FROM ${RUNTIME_BASE_IMAGE} AS docs
+COPY --from=docs-build /out/quader-docs /usr/local/bin/quader-docs
+USER 65532:65532
+EXPOSE 8443 8081
+ENTRYPOINT ["/usr/local/bin/quader-docs"]
 
 FROM ${RUNTIME_BASE_IMAGE}
 COPY --from=build /out/quader /usr/local/bin/quader

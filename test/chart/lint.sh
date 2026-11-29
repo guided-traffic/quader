@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # helm lint and helm template for every value set of the chart quader (deploy/helm/quader/ci/*.yaml and
 # the dev profile's values: deploy/dev/values-dev.yaml, also with values-pooler.yaml and with values-upstream-accounts.yaml layered on
-# it, and the sizing profiles of deploy/helm/quader/profiles on test/chart/testdata/operator-minimum.yaml) and of the chart quader-bastion (deploy/helm/quader-bastion/ci/*.yaml). Needs only helm at the
+# it, and the sizing profiles of deploy/helm/quader/profiles on test/chart/testdata/operator-minimum.yaml), of the chart quader-bastion (deploy/helm/quader-bastion/ci/*.yaml) and of the chart quader-docs (deploy/helm/quader-docs/ci/*.yaml). Needs only helm at the
 # version pinned in tools/versions.env, no cluster.
 #
 # The render assertions (what the output must and must not contain) are in chart_test.go and run
@@ -11,6 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CHART="$ROOT/deploy/helm/quader"
 BASTION_CHART="$ROOT/deploy/helm/quader-bastion"
+DOCS_CHART="$ROOT/deploy/helm/quader-docs"
 # shellcheck source=/dev/null
 . "$ROOT/tools/versions.env"
 
@@ -61,6 +62,17 @@ run "deploy/dev/values-dev.yaml + values-upstream-accounts.yaml" -f "$ROOT/deplo
 
 for f in "$BASTION_CHART"/ci/*.yaml; do
   run_chart "$BASTION_CHART" quader-bastion "quader-bastion ci/$(basename "$f")" -f "$f"
+done
+
+# The public documentation site's chart (R-ARCH-039); a value set with the Gateway API is linted with the HTTPRoute off.
+for f in "$DOCS_CHART"/ci/*.yaml; do
+  if grep -q '^gateway:' "$f"; then
+    LINT_EXTRA=(--set gateway.enabled=false)
+    TEMPLATE_EXTRA=(--api-versions gateway.networking.k8s.io/v1/HTTPRoute)
+  fi
+  run_chart "$DOCS_CHART" quader-docs "quader-docs ci/$(basename "$f")" -f "$f"
+  LINT_EXTRA=()
+  TEMPLATE_EXTRA=()
 done
 
 # Offline rendering has no cluster capabilities; the kubeconform run of R-HA-028 joins with the

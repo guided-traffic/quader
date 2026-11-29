@@ -1,0 +1,19 @@
+{{- /*
+The operator's imprint and privacy notice (R-ARCH-039), from legal.imprint and legal.privacy as they were given; rendered only
+with a text, each key only with its text. The texts are the operator's deployment data: they live in the values of the operator's
+deployment, never in this repository.
+*/ -}}
+{{- with (include "quader-docs.legalData" .) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "quader-docs.fullname" $ }}-legal
+  labels:
+    {{- include "quader-docs.labels" (dict "root" $ "component" "docs") | nindent 4 }}
+  {{- with (include "quader-docs.commonAnnotations" $) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+data:
+  {{- . | trim | nindent 2 }}
+{{- end }}

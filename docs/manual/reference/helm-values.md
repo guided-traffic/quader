@@ -1,6 +1,6 @@
 # Helm values
 
-Every value of the charts quader and quader-bastion of this version, with its default and its comment in values.yaml.
+Every value of the charts quader, quader-bastion and quader-docs of this version, with its default and its comment in values.yaml.
 
 `helm show values quader/quader` prints the same file with its layout. The value `config` is Quader's configuration file: its keys, and the defaults the binary has for the keys the chart leaves out, are on [Configuration keys](configuration.md). How to install with these values: [Install](../operate/installation.md).
 
@@ -1315,4 +1315,152 @@ No egress value exists: the chart renders no egress rule; the Bastion pods' egre
 
 </details>
 
-This page is generated from `deploy/helm/quader/values.yaml` and `deploy/helm/quader-bastion/values.yaml` by `go generate ./internal/manual`; change the source, not the page.
+## Chart `quader-docs`
+
+<details>
+<summary>Global · 11 values</summary>
+
+| Value | Default and description |
+|---|---|
+| `global.imageRegistry` | `""`; empty = image.registry |
+| `global.imagePullSecrets` | `[]`; example: \[{name: registry-pull}\] |
+| `nameOverride` | `""` |
+| `fullnameOverride` | `""` |
+| `commonLabels` | `{}` |
+| `commonAnnotations` | `{}` |
+| `image.registry` | `docker.io`; Docker Hub, as the charts quader and quader-bastion |
+| `image.repository` | `guidedtraffic/quader-docs`; the release's documentation and its server, nothing else |
+| `image.tag` | `""`; empty = chart appVersion |
+| `image.digest` | `""`; example: sha256:\<64 hex\>; wins over tag |
+| `image.pullPolicy` | `IfNotPresent` |
+
+</details>
+
+<details>
+<summary>Pods · 48 values</summary>
+
+| Value | Default and description |
+|---|---|
+| `replicaCount` | `2`; two pods on two hosts: a drain or a rollout leaves one serving |
+| `minReadySeconds` | `5` |
+| `revisionHistoryLimit` | `5` |
+| `strategy.type` | `RollingUpdate` |
+| `strategy.rollingUpdate.maxSurge` | `1` |
+| `strategy.rollingUpdate.maxUnavailable` | `0` |
+| `terminationGracePeriodSeconds` | `30`; the server answers not ready for 5 s, then requests have 15 s to finish |
+| `resources.requests.cpu` | `10m` |
+| `resources.requests.memory` | `64Mi`; the rendered site and its compressed files are held in memory |
+| `resources.limits.memory` | `128Mi`; no CPU limit |
+| `podDisruptionBudget.enabled` | `true` |
+| `podDisruptionBudget.maxUnavailable` | `1` |
+| `podDisruptionBudget.minAvailable` | `null`; mutually exclusive with maxUnavailable |
+| `podDisruptionBudget.unhealthyPodEvictionPolicy` | `AlwaysAllow` |
+| `topologySpread.enabled` | `true` |
+| `topologySpread.nodeTaintsPolicy` | `Honor` |
+| `topologySpread.zone.maxSkew` | `1` |
+| `topologySpread.zone.whenUnsatisfiable` | `ScheduleAnyway` |
+| `topologySpread.host.maxSkew` | `1` |
+| `topologySpread.host.whenUnsatisfiable` | `DoNotSchedule` |
+| `topologySpreadConstraints` | `[]`; non-empty replaces the generated constraints |
+| `affinity` | `{}` |
+| `nodeSelector` | `{}` |
+| `tolerations` | `[]` |
+| `priorityClassName` | `""` |
+| `podAnnotations` | `{}` |
+| `podLabels` | `{}` |
+| `podSecurityContext.runAsNonRoot` | `true` |
+| `podSecurityContext.runAsUser` | `65532` |
+| `podSecurityContext.runAsGroup` | `65532` |
+| `podSecurityContext.fsGroup` | `65532` |
+| `podSecurityContext.seccompProfile.type` | `RuntimeDefault` |
+| `securityContext.allowPrivilegeEscalation` | `false` |
+| `securityContext.privileged` | `false` |
+| `securityContext.readOnlyRootFilesystem` | `true` |
+| `securityContext.runAsNonRoot` | `true` |
+| `securityContext.capabilities.drop` | `[ALL]` |
+| `securityContext.seccompProfile.type` | `RuntimeDefault` |
+| `probes.startup.periodSeconds` | `2` |
+| `probes.startup.timeoutSeconds` | `2` |
+| `probes.startup.failureThreshold` | `30`; the site is rendered before the listeners open: about a second |
+| `probes.liveness.periodSeconds` | `10` |
+| `probes.liveness.timeoutSeconds` | `2` |
+| `probes.liveness.failureThreshold` | `3` |
+| `probes.readiness.periodSeconds` | `5` |
+| `probes.readiness.timeoutSeconds` | `2` |
+| `probes.readiness.failureThreshold` | `2` |
+| `probes.readiness.successThreshold` | `1` |
+
+</details>
+
+<details>
+<summary>The site · 6 values</summary>
+
+| Value | Default and description |
+|---|---|
+| `site.basePath` | `/`; the path the site is served under, with a trailing slash; robots.txt counts only at / |
+| `site.url` | `""`; empty = https://\<the first host\>\<basePath\>, the sitemap's addresses; example: https://docs.example.com/ |
+| `site.logLevel` | `info`; debug \| info \| warn \| error; a request's line holds method, path, status, duration and bytes, never the client's address |
+| `legal` | The operator's imprint and privacy notice: Markdown, at most 64 KiB each, rendered at start under the README sanitizer (images become links, no raw HTML), as the pages /imprint and /privacy in the site's layout and linked from every page's footer. An empty text leaves its page and its link out. The operator answers for what they say; a change rolls the pods. |
+| `legal.imprint` | `""`; example: "# Impressum\\n\\nExample Operations GmbH\\\\\\nMusterstraße 1\\\\\\n12345 Berlin" |
+| `legal.privacy` | `""`; example: "# Datenschutzerklärung\\n\\nDiese Seite setzt keine Cookies …" |
+
+</details>
+
+<details>
+<summary>TLS of the pods' listeners · 12 values</summary>
+
+The site and the ops listener serve this pair and read it again every reloadInterval: a renewed certificate serves new handshakes without a restart. The public certificate of the host is the Ingress's or the Gateway's, not this one.
+
+| Value | Default and description |
+|---|---|
+| `tls.enabled` | `true`; false serves plain HTTP (--plain-http): a local run only |
+| `tls.existingSecret` | `""`; a kubernetes.io/tls Secret with tls.crt, tls.key and ca.crt; empty = the Certificate below |
+| `tls.reloadInterval` | `10s` |
+| `tls.certManager.enabled` | `true` |
+| `tls.certManager.issuerRef.kind` | `ClusterIssuer` |
+| `tls.certManager.issuerRef.name` | `""`; required with certManager.enabled and no existingSecret; example: internal-ca |
+| `tls.certManager.duration` | `2160h`; 90 days |
+| `tls.certManager.renewBefore` | `720h`; 30 days |
+| `service.type` | `ClusterIP` |
+| `service.port` | `8443` |
+| `service.annotations` | `{}` |
+| `service.labels` | `{}` |
+
+</details>
+
+<details>
+<summary>Edge · 15 values</summary>
+
+| Value | Default and description |
+|---|---|
+| `ingress.enabled` | `true` |
+| `ingress.className` | `""`; empty = the cluster's default class; example: haproxy |
+| `ingress.hosts` | `[]`; required with ingress or gateway; example: \[docs.example.com\] |
+| `ingress.annotations` | `{}`; example: {cert-manager.io/cluster-issuer: letsencrypt} |
+| `ingress.labels` | `{}` |
+| `ingress.tls` | `[]`; example: \[{secretName: quader-docs-public-tls, hosts: \[docs.example.com\]}\] |
+| `ingress.backendTLS.verify` | `true`; HAProxy Ingress verifies the pod's certificate (secure-verify-ca-secret, secure-sni) |
+| `ingress.backendTLS.caSecret` | `""`; empty = the pods' own Secret, whose ca.crt the issuer wrote |
+| `gateway.enabled` | `false`; an HTTPRoute (gateway.networking.k8s.io/v1) to the Service; may run beside ingress.enabled |
+| `gateway.parentRefs` | `[]`; required with enabled; example: \[{name: shared, namespace: gateway-system, sectionName: https}\] |
+| `gateway.hostnames` | `[]`; empty = ingress.hosts |
+| `gateway.annotations` | `{}` |
+| `gateway.labels` | `{}` |
+| `gateway.backendTLSPolicy.enabled` | `false`; a BackendTLSPolicy that verifies the pods' certificate for the Gateway |
+| `gateway.backendTLSPolicy.caConfigMapName` | `""`; required with enabled: a ConfigMap with ca.crt (Gateway API takes no Secret here) |
+
+</details>
+
+<details>
+<summary>Network policy: ingress rules only · 4 values</summary>
+
+| Value | Default and description |
+|---|---|
+| `networkPolicy.enabled` | `true` |
+| `networkPolicy.ingress.site.from` | `[]`; required with enabled: the ingress controller's or the Gateway's pods; example: \[{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: haproxy-ingress}}}\] |
+| `networkPolicy.ingress.ops.from` | `[]`; no peer: the ops port admits only what probeCIDRs names |
+| `networkPolicy.ingress.probeCIDRs` | `[]`; example: \["10.0.0.0/8"\] where the kubelet's probes need a rule of their own |
+
+</details>
+
+This page is generated from `deploy/helm/quader/values.yaml`, `deploy/helm/quader-bastion/values.yaml` and `deploy/helm/quader-docs/values.yaml` by `go generate ./internal/manual`; change the source, not the page.

@@ -820,6 +820,27 @@ a {
   }
 }
 
+// The public site's footer (R-ARCH-039): the operator's imprint and privacy notice, below every document.
+.docs-footer {
+  margin-block-start: var(--quader-space-8);
+  padding-block: var(--quader-space-4);
+  border-block-start: 1px solid var(--quader-border);
+  font-size: var(--quader-text-muted-size);
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--quader-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    color: var(--quader-text-muted);
+  }
+}
+
 // The home page's cards and a section's list of pages.
 .section-cards {
   display: grid;

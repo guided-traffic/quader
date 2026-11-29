@@ -2,7 +2,8 @@
 
 The chart lives in [deploy/helm/quader](../../deploy/helm/quader). This page covers its layout, what
 it renders, how its values reach the pods, how it is validated and tested, and how to extend it.
-The second chart, `quader-bastion`, has its own section at the end: [The Bastion chart](#the-bastion-chart).
+The second chart, `quader-bastion`, has its own section at the end: [The Bastion chart](#the-bastion-chart); the third,
+`quader-docs`, after it: [The documentation chart](#the-documentation-chart).
 The requirements are in [ha-and-helm.md](../spec/ha-and-helm.md) (R-HA-002, R-HA-011, R-HA-016, R-HA-019,
 R-HA-027 to R-HA-037, R-HA-042, R-HA-056, R-HA-060 to R-HA-063; the Jobs also R-BAK-012) and [endpoints.md](../spec/endpoints.md) (R-EP-008); the dev profile that installs it is described in
 [local-profile.md](local-profile.md).
@@ -1056,3 +1057,21 @@ assertion to `tests/rules_test.yaml`; `TestR_BAS_041_PromtoolRules` fails withou
 
 *Add a Secret.* Add an entry to `quader-bastion.secretMounts` and the file path to `quader-bastion.config`, the managed key to the list in
 `_validate.tpl` and to R-BAS-046's list of managed keys.
+
+## The documentation chart
+
+[deploy/helm/quader-docs](../../deploy/helm/quader-docs/values.yaml) deploys the public documentation site of a release
+([R-ARCH-039](../spec/architecture.md#r-arch-039--each-release-publishes-its-documentation-as-a-container-of-its-own)): the image
+`guidedtraffic/quader-docs` at the chart's `appVersion`, released with the other two charts at the same version. Its helpers are
+`quader-docs.*`, its idioms the Bastion chart's (`<fullname>` cut at 50 characters, fail-fast checks in `quader-docs.validate`).
+
+| Template | Renders |
+|---|---|
+| `deployment.yaml` | `<fullname>`, 2 replicas, host spreading, the restricted Pod Security Standard with a read-only root and no service account token; the args of `cmd/quader-docs`; the pair of `<fullname>-tls` and the ConfigMap `<fullname>-legal` mounted as directories; `checksum/legal` rolls the pods on a new text |
+| `service.yaml`, `ingress.yaml`, `httproute.yaml` | the Service's site port (`https`, or `http` with `tls.enabled: false`); the Ingress of `ingress.hosts` at `site.basePath` with HAProxy Ingress's backend TLS keys; the HTTPRoute and an optional BackendTLSPolicy |
+| `certificate.yaml`, `configmap.yaml`, `networkpolicy.yaml`, `pdb.yaml` | the cert-manager Certificate of the Service's names; the legal texts, only with a text; ingress rules for 8443 from `networkPolicy.ingress.site.from` (required) and 8081 from the probe peers only; the PDB |
+
+The values have a schema ([values.schema.json](../../deploy/helm/quader-docs/values.schema.json), unknown keys refused, a legal text at most
+64 KiB); the generated reference lists them ([helm-values.md](../manual/reference/helm-values.md#chart-quader-docs)). The tests are
+[docs_chart_test.go](../../test/chart/docs_chart_test.go) (`TestR_ARCH_039_*`); the value sets `ci/required-only.yaml`,
+`ci/gateway-legal.yaml` and `ci/plaintext.yaml` are linted by `make chart-lint`.

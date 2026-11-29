@@ -15,7 +15,7 @@
 // profile's Bastion (deploy/ui-dev/bastion.sh) embeds it without the main installation's build, which its dev server serves.
 //
 // The documentation site's styles, script and fonts (project docs, web/src/docs, R-API-054) are built beside them and copied to
-// ../internal/manual/dist/: every file but the notices carries a hashed name (the shared asset store publishes them, R-HA-020), the
+// ../internal/manual/dist/: every file but the notices and the icon (public/favicon.svg) carries a hashed name (the shared asset store publishes them, R-HA-020), the
 // stylesheet and the script are one file each, and the build stays within its budget in angular.json. `node scripts/build-embed.mjs
 // docs` builds and copies the site alone: the UI development profile embeds it into its backend (deploy/ui-dev/serve.sh).
 //
@@ -238,4 +238,6 @@ function embedDocs() {
   }
   cpSync(built, docs.target, { recursive: true });
   writeFileSync(join(docs.target, notices), text);
+  // The site's icon is the UI's (internal/manual Favicon); like the notices it is no hashed file and is never published to the store.
+  cpSync(join(root, 'public', 'favicon.svg'), join(docs.target, 'favicon.svg'));
 }

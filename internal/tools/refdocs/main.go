@@ -68,6 +68,7 @@ func run(root string) error {
 	for _, c := range []struct{ name, file string }{
 		{"quader", "deploy/helm/quader/values.yaml"},
 		{"quader-bastion", "deploy/helm/quader-bastion/values.yaml"},
+		{"quader-docs", "deploy/helm/quader-docs/values.yaml"},
 	} {
 		raw, err := read(c.file)
 		if err != nil {

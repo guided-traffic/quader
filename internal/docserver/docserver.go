@@ -25,7 +25,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"html"
 	"io"
 	"io/fs"
@@ -47,13 +46,6 @@ const MountPath = "/docs/"
 // StoreDir is the directory under which the replicas publish the site's hashed files to the UI's shared asset store, in place
 // of a UI locale.
 const StoreDir = "docs"
-
-// csp is the policy of a document, with a slot for the nonce. The documents hold no inline script and no style attribute; the
-// nonce, which the document names in its meta element csp-nonce, is for the style element of each diagram the page inlines
-// (R-UI-276) and for one a tool adds.
-const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-%s'; img-src 'self' data:; font-src 'self'; " +
-	"connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; " +
-	"require-trusted-types-for 'script'; trusted-types 'none'"
 
 // sharedTimeout bounds what a file from the shared store may cost a request.
 const sharedTimeout = 10 * time.Second
@@ -232,7 +224,7 @@ func (h *Handler) write(w http.ResponseWriter, r *http.Request, site *manual.Sit
 		return
 	}
 	nonce := rand.Text()
-	hd.Set("Content-Security-Policy", fmt.Sprintf(csp, nonce))
+	hd.Set("Content-Security-Policy", manual.ContentSecurityPolicy(nonce))
 	version := ""
 	if showVersion {
 		version = `<span class="docs-version" title="The version of this installation">` + html.EscapeString(h.o.Version) + "</span>"

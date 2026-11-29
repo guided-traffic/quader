@@ -234,8 +234,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1426 since a replica reports whether its limits are shared and the card shows it (R-BAS-137, one MVP requirement, P4).
 		// 1427 since the documentation's illustrations stay current (R-UI-276, one P1 requirement of the docs package D3).
 		// 1428 since the deployments of one registration share its ceiling, slots and throughput (R-BAS-138, one P1 requirement, P5).
-		if len(m.Reqs) != 1428 || count[prioMVP] != 746 || count[prioP1] != 643 || count[prioP2] != 39 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1428 (746, 643, 39)",
+		// 1429 since each release publishes its documentation as a container of its own (R-ARCH-039, one P1 requirement of the docs
+		// package D5).
+		if len(m.Reqs) != 1429 || count[prioMVP] != 746 || count[prioP1] != 644 || count[prioP2] != 39 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1429 (746, 644, 39)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

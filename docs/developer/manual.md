@@ -6,17 +6,20 @@ under `/docs/` in the family `ui`; the UI's **Documentation** link opens it in a
 [R-UI-050](../spec/api-and-ui.md#r-ui-050--the-documentation-site) (the site); decision
 [ADR-318](../decisions.md#adr-318--the-documentation-leaves-the-application) and
 [Q-UI-1669](../spec/api-and-ui.md#q-ui-1669--the-documentation-is-a-static-site-of-its-own-served-by-every-installation-under-docs-and-published-for-the-internet)
-to Q-UI-1682. What `/docs` exposes on an installation: [documentation.md](../security/documentation.md).
+to Q-UI-1682. Every release also publishes the same pages as a public site of its own, the image `guidedtraffic/quader-docs`
+([R-ARCH-039](../spec/architecture.md#r-arch-039--each-release-publishes-its-documentation-as-a-container-of-its-own)). What both expose:
+[documentation.md](../security/documentation.md).
 
 ```mermaid
 flowchart LR
   accTitle: How a page reaches the reader
-  accDescr: The Markdown pages and nav.yaml are embedded into the binary; the docs build adds styles and script; internal/manual renders the site on the first request and internal/docserver serves it under /docs, which the UI's Documentation link opens in a new tab.
+  accDescr: The Markdown pages and nav.yaml are embedded into the binary; the docs build adds styles and script; internal/manual renders the site on the first request and internal/docserver serves it under /docs, which the UI's Documentation link opens in a new tab; the image quader-docs renders the same pages at start for the public site.
   MD["docs/manual/<br/>nav.yaml, &lt;section&gt;/&lt;page&gt;.md"] -->|go:embed| M["internal/manual<br/>Load, NewSite"]
   WEB["web/src/docs/<br/>docs.scss, main.ts"] -->|"npm run build:embed"| DIST["internal/manual/dist"]
   DIST --> M
   M -->|"first request (Q-OPS-157)"| H["internal/docserver<br/>/docs/…"]
   UI["UI · Documentation ↗"] -->|new tab| H
+  M -->|"at start, NewPublicSite"| P["internal/docsite + cmd/quader-docs<br/>image quader-docs, /"]
   M -->|go generate| TS["web/src/app/core/<br/>docs-pages.generated.ts"]
   SRCS["schema.json, values.yaml,<br/>openapi.yaml, errs, audit"] -->|"go generate (refdocs)"| MD
 ```
@@ -31,14 +34,16 @@ flowchart LR
 | `docs/manual/shots/` | The screenshots, `<id>.light.png`, `<id>.dark.png`, `<id>.aria`; written by `make docs-shots` |
 | [internal/manual/manual.go](../../internal/manual/manual.go) | `Load`: the tree against the files, the pages' titles and summaries, the reading order |
 | [internal/manual/render.go](../../internal/manual/render.go) | goldmark with GFM; heading slugs (`readme.HeadingSlug`, GitHub's), links to `/docs/<section>/<page>#<slug>`, alerts, the availability box, code blocks, tables in their container; refuses every defect |
-| [internal/manual/site.go](../../internal/manual/site.go), [layout.html](../../internal/manual/layout.html) | `NewSite`: every document (home, section indexes, pages, 404, sign-in) laid out once, with the slots the server fills per request |
+| [internal/manual/site.go](../../internal/manual/site.go), [layout.html](../../internal/manual/layout.html) | `NewSite`: every document (home, section indexes, pages, 404, sign-in) laid out once, with the slots the server fills per request; `NewPublicSite`: the same without **Open Quader** and the sign-in page, with the legal pages and their footer; `ContentSecurityPolicy`, the documents' CSP for both servers |
 | [internal/manual/illustrations.go](../../internal/manual/illustrations.go) | Diagrams and screenshots: the drawing of a block by its hash, the pictures' checks and bounds, `ShotName`, `SiteAssets` (the build plus the pictures under hashed names) |
 | [internal/manual/rules.go](../../internal/manual/rules.go) | The page rules (Q-UI-1678): `measure`, `CheckRules` |
 | [internal/manual/search.go](../../internal/manual/search.go) | The search index (Q-UI-1675): `pageEntries` per page, `SearchIndexName` (`search-<hash>.json`) |
 | [internal/manual/pagesgen/](../../internal/manual/pagesgen/main.go) | `go generate ./internal/manual` writes the typed page list for the UI |
 | [internal/tools/refdocs/](../../internal/tools/refdocs/main.go), `docs/manual/reference/` | `go generate ./internal/manual` writes the section Reference from the sources, before the page list ([below](#the-generated-reference)) |
-| [internal/manual/dist/](../../internal/manual/dist/embed.go) | The docs build (`docs-<hash>.css`, `main-<hash>.js`, fonts, notices), copied by `build:embed`; git ignores all but `embed.go` |
+| [internal/manual/dist/](../../internal/manual/dist/embed.go) | The docs build (`docs-<hash>.css`, `main-<hash>.js`, fonts, notices, `favicon.svg`), copied by `build:embed`; git ignores all but `embed.go` |
 | [internal/docserver/docserver.go](../../internal/docserver/docserver.go) | The handler: gate, slots (version, theme, the CSP nonce of `<meta name="csp-nonce">`), ETag, CSP (none on a `304`), the files below `/docs/_/`, the search index behind the gate and in gzip, the shared asset store; `HashedFiles` for the publish |
+| [internal/docsite/](../../internal/docsite/docsite.go) | The public site (R-ARCH-039): `Build` lays out every document for a base path, fills the version, adds the files below `_/`, the search index, `sitemap.xml`, `robots.txt` and the legal pages (README sanitizer); `ServeHTTP` (headers, nonce, ETag, gzip, 404 in the layout); `Logged`, the request log without client address |
+| [cmd/quader-docs/](../../cmd/quader-docs/main.go), [deploy/helm/quader-docs/](../../deploy/helm/quader-docs/values.yaml) | The public site's server (flags, TLS reloader, ops listener, shutdown) and its chart; the image is the Containerfile's target `docs` (`make image-docs`) |
 | [internal/app/wire_docs.go](../../internal/app/wire_docs.go) | Builds the handler (`sync.OnceValues` render, `publicContent`, `system.public_version`, the stored theme); hands the rendered index to the store's keeper (`Keeper.Add`) |
 | [web/src/docs/](../../web/src/docs/) | Project `docs` of `angular.json`: `docs.scss` (the tokens of the app, the spinner, the diagram tokens `--docs-diagram-*`), `main.ts` with `theme.ts`, `nav.ts`, `search.ts`, `toc.ts`, `copy.ts`, `zoom.ts` (the lightbox); `docs.spec.ts`, `search.spec.ts` |
 | [web/scripts/docs-diagrams.mjs](../../web/scripts/docs-diagrams.mjs) | `make docs-diagrams`: every Mermaid block drawn in the pinned Chromium and `mermaid`, colours rewritten to the diagram tokens |
@@ -177,6 +182,9 @@ mode or category, or an operation with a tag the document does not list stops th
 | `app.spec.ts`, `help-topics` lookups in the feature specs | vitest | the Documentation link's address per screen, `target="_blank"` |
 | Renders `docs-home`, `docs-page`, `docs-section`, `docs-not-found`, `docs-illustrated`, `docs-reference`, `docs-search` | `make ui-renders GREP=docs`, 54 pictures | the six documents, both schemes, three widths; the pilot page's lightbox; a reference group open with its wide table; the search's results |
 | `staleDocsShots` in every leg of `ui-layout` | the renders, ms per shot | a shot's region whose snapshot differs from its `.aria` |
+| `TestR_ARCH_039_TheExportOfAThreePageSite`, `…_TheReleasesDocumentationExports`, `…_TheHandlersAnswers`, `…_TheRequestLogKeepsNoClientAddress` (`internal/docsite`) | unit, `fstest.MapFS` of three pages and the embedded docs, ~0.9 s | the public export for `/` and `/handbook/`, every link resolving, no part of an installation, legal pages only with texts; headers, nonce, 404, ETag, gzip, no cookie; a log line without the client |
+| `TestR_ARCH_039_TheServerStartsOnATemporaryCertificate`, `…_TheFlagsRequireTLSUnlessAPlainRunIsAsked` (`cmd/quader-docs`) | in process, a temporary CA, ~1.8 s | the site, the imprint and the probes over TLS, a renewed certificate without a restart, TLS 1.1 refused, no client address in the log |
+| `TestR_ARCH_039_TheDocsChart…`, `TestR_ARCH_039_TheReleaseBuildsThePublicDocumentation` (`test/chart`, `make chart-test`) | helm template, ~0.5 s | the chart's pods, TLS, policy, legal ConfigMap and refusals; the release's image and chart steps |
 | `TestR_UI_050_TheConfigurationReference`, `…HelmValues…`, `…API…`, `…ErrorCodes…`, `…AuditEvents…`, `…ReferencesToTheSpecificationAreLeftOut` (`internal/tools/refdocs`) | unit, a fixture each, rendered by `manual.Load`, ms | each generator's rows, groups and escapes; the forms it refuses |
 | `TestR_UI_050_TheReferenceNamesEverythingOfItsSources` | unit, the real sources, ~0.1 s | every key, value, operation, code and stored event type is on its committed page |
 
@@ -185,6 +193,5 @@ A page or heading a screen links to that is renamed fails `tsc` through the gene
 
 ## What is not done yet
 
-- No internet export (D5).
 - A Bastion serves no documentation; the one link of a view the Bastion shares (an Ansible role's "How to publish a role") opens
   `/docs/…` there, which the Bastion answers 404.
