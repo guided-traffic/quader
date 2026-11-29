@@ -45225,6 +45225,14 @@
         <source>Malware scan: this worker has no ClamAV scanner to call (malware.scanner.url is empty), so new artifacts stay unchecked.</source>
       </segment>
     </unit>
+    <unit id="system.check.malwareUpdaterFreshclam">
+      <notes>
+        <note category="location">src/app/features/system/system-status.ts:289</note>
+      </notes>
+      <segment>
+        <source>Malware signatures: this worker has no updater to fetch them from (malware.updater.url is empty), so no signature database is imported.</source>
+      </segment>
+    </unit>
     <unit id="route.system.jobs.title">
       <notes>
         <note category="location">src/app/features/system/system.routes.ts:20</note>
@@ -58650,7 +58658,7 @@
     </unit>
     <unit id="pkg.role.publish">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:109,111</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:109,112</note>
       </notes>
       <segment>
         <source>Roles come to Quader from a Galaxy. To publish a role of your own, put it into the roles directory of a collection and publish the collection.</source>
@@ -58658,7 +58666,7 @@
     </unit>
     <unit id="pkg.role.publish-how">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:112,115</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:115,119</note>
       </notes>
       <segment>
         <source>How to publish a role</source>
@@ -58666,7 +58674,7 @@
     </unit>
     <unit id="pkg.role.heading">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:153,154</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:159,160</note>
       </notes>
       <segment>
         <source>Role</source>
@@ -58674,7 +58682,7 @@
     </unit>
     <unit id="pkg.role.owner">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:156,157</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:162,163</note>
       </notes>
       <segment>
         <source>Owner</source>
@@ -58682,7 +58690,7 @@
     </unit>
     <unit id="pkg.role.name">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:158,159</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:164,165</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -58690,7 +58698,7 @@
     </unit>
     <unit id="pkg.role.upstream-downloads">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:160,162</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:166,168</note>
       </notes>
       <segment>
         <source>Downloads at the upstream</source>
@@ -58698,7 +58706,7 @@
     </unit>
     <unit id="pkg.role.not-named">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:165,167</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:171,173</note>
       </notes>
       <segment>
         <source>Not named by the upstream</source>
@@ -58706,7 +58714,7 @@
     </unit>
     <unit id="pkg.role.branch">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:170,171</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:176,177</note>
       </notes>
       <segment>
         <source>Branch</source>
@@ -58714,7 +58722,7 @@
     </unit>
     <unit id="pkg.role.dependencies">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:174,175</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:180,181</note>
       </notes>
       <segment>
         <source>Dependencies</source>
@@ -58722,7 +58730,7 @@
     </unit>
     <unit id="pkg.role.rules-name">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:177,179</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:183,185</note>
       </notes>
       <segment>
         <source>Name in rules and permissions</source>
@@ -58730,7 +58738,7 @@
     </unit>
     <unit id="pkg.role.upstream-link">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:181,183</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:187,189</note>
       </notes>
       <segment>
         <source>Delivery in the tab Upstream</source>
@@ -58738,7 +58746,7 @@
     </unit>
     <unit id="pkg.role.rules-note">
       <notes>
-        <note category="location">src/app/views/packages/ansible-role.ts:184,187</note>
+        <note category="location">src/app/views/packages/ansible-role.ts:190,193</note>
       </notes>
       <segment>
         <source>Delivery rules, include and exclude patterns and permissions name a role by the Galaxy&apos;s number, not by its owner and name.</source>

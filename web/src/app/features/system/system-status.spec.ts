@@ -185,6 +185,18 @@ describe('System status screen', () => {
     expect(checks[1]).toMatch(/^warning ?Valkey:/);
   });
 
+  it('R-UI-038 every check a replica reports degraded is a sentence, never its bare name (malwareUpdaterFreshclam without an updater)', async () => {
+    // The checks a replica reports beside its readiness (internal/app: AddReported, and the scanner's): each has its sentence.
+    const reported = ['objectStore', 'valkey', 'vulnScannerTrivy', 'malwareScannerClamav', 'malwareUpdaterFreshclam'];
+    const { root } = await render((system) => {
+      system.replicasResult = [sampleReplica({ degraded: reported })];
+    });
+    const checks = [...root.querySelectorAll('section.role tbody td.state-cell .checks > .check')].map((c) => text(c as HTMLElement));
+    expect(checks.length).toBe(reported.length);
+    for (const [i, name] of reported.entries()) expect(checks[i], name).not.toContain(name);
+    expect(checks[4]).toContain('Malware signatures: this worker has no updater to fetch them from (malware.updater.url is empty)');
+  });
+
   it('R-UI-038 two replicas on one node make the role not drain-safe', async () => {
     const { root } = await render((system) => {
       system.replicasResult = [sampleReplica({ node: 'n1' }), sampleReplica({ name: 'b', instanceUid: 'b', node: 'n1' })];

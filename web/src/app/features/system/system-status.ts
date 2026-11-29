@@ -285,6 +285,8 @@ export class SystemStatus {
         return $localize`:@@system.check.vulnScannerTrivy:Image scanning: the Trivy scanner of this replica cannot analyse images (its analyser is missing or does not run, its certificate did not load, or its working directory is not writable), so new images get no vulnerability results until it works again.`;
       case 'malwareScannerClamav':
         return $localize`:@@system.check.malwareScannerClamav:Malware scan: this worker has no ClamAV scanner to call (malware.scanner.url is empty), so new artifacts stay unchecked.`;
+      case 'malwareUpdaterFreshclam':
+        return $localize`:@@system.check.malwareUpdaterFreshclam:Malware signatures: this worker has no updater to fetch them from (malware.updater.url is empty), so no signature database is imported.`;
       default:
         return name;
     }
