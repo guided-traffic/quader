@@ -505,6 +505,15 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   the field the documentation search's test wires into the window's own document and left there with the focus; the Angular unit-test
   runner shares one document among a worker's spec files, so the order of files decides (not reproduced locally with the two files).
   Fixed: that test cleans the document after itself, the focus test starts from the body.
+- **CI read 23:0x:** `v0.180.0` released (22:57). `UI layout checks (part 2)` red on `204b37839` and `37f452012`, caused by the leading
+  columns' landing: on CI the replica is `wds18-small-runner-7frzt`; alone (no scanner tables) the role table's natural widths do not
+  fit beside the state's warnings, the rest went by what each column lacked, nearly all to the state, and the name (now `wrap-name`)
+  stood in two lines 9 px short (`cramped`). Fixed (`table-group.ts` `share`): the columns that lack least get their widest in full
+  first, the rest by what the others lack; R-UI-277 amended. Open, not chased: Settings › Storage, state `period-24h` at 1440, once in
+  four local runs with the fix (none in one run before it): `column-lines` found the period's problems' Connection 5 px beside the
+  damaged copies', neither table marked as falling back — a timing of the two tables' measurements, cause not found. `UI layout checks
+  (part 4)`: the boot spinner of `package-version-npm-used-by-none` 21 px above the middle, once. `e2e (push)` `TestE14Drain`: R-HA-059
+  rule 4 found no request after a drained pod's readiness flip, so nothing to measure (17,681 requests all 200, no failed transfer).
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
