@@ -21937,7 +21937,10 @@ definitions** made the format column 27 px wider on 2026-11-21 and the list need
 beside a scrollbar) and share the room,
 the rest is as wide as its values; inside a project the repository is the one that wraps and prefers. The token lists: the
 token and the scope share the room (Q-UI-429 revised), the times and the actions as wide as their values. The jobs: the result is
-the one that wraps and prefers; the kind and the replica stay whole. Where a value can be longer than any column, it is cut on one
+the one that wraps and prefers; the kind and the replica stay whole. The search results' packages (R-UI-098, 2026-11-30): the name
+(12 rem, as in a project's list), the project and the repository declare their least, the format, the version and the time none; their
+guessed widths made the eight columns need 1,370 px, so the list stood as blocks at 1,440 px with the side bar pinned or not; it needs
+about 1,270 px now and stands as blocks there only with the side bar pinned (1,128 px of room). Where a value can be longer than any column, it is cut on one
 line with its whole value as its title (Q-UI-568) or shortened (Q-UI-570). The sum of the least widths that the stacking of
 Q-UI-306 is reasoned on counts a column without a width at its longest value. **Rationale:** the browser divides a table by its
 content when nothing pins it, which is what the defects asked for. The development agent revisits a list whose wrapping columns
@@ -21945,8 +21948,8 @@ still break into three lines at 1440 px.
 
 **Applied in the spec:** R-UI-145, R-UI-029, R-UI-038; Q-UI-330 and Q-UI-429 revised. Code: `columns` of
 [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts),
-[token-table.ts](../../web/src/app/shared/access/token-table.ts), [job-table.ts](../../web/src/app/features/system/job-table.ts);
-the identifier rule in [_list-screens.scss](../../web/src/styles/_list-screens.scss).
+[token-table.ts](../../web/src/app/shared/access/token-table.ts), [job-table.ts](../../web/src/app/features/system/job-table.ts),
+[search-results.ts](../../web/src/app/features/search/search-results.ts); the identifier rule in [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 
 ### Q-UI-564 · A status word starts with a capital
 

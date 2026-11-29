@@ -75,6 +75,10 @@ describe('The results page of the search (R-UI-098)', () => {
     const first = r.root.querySelector('tbody tr')!;
     expect(first.querySelector('th a')!.getAttribute('href')).toBe('/projects/web/packages/npm/pkg-00');
     expect([...first.querySelectorAll('td a')].map((a) => a.getAttribute('href'))).toEqual(['/projects/web', '/projects/web/repositories/npm-local']);
+    // Only the columns that wrap declare a least (Q-UI-563): the format, the version and the time are as wide as their values.
+    const least = [...r.root.querySelectorAll<HTMLElement>('thead th')].map((th) => th.style.minInlineSize);
+    expect(least.slice(0, 5)).toEqual(['12rem', '11rem', '8rem', '', '']);
+    expect(least.at(-1)).toBe('');
     const more = [...r.root.querySelectorAll<HTMLButtonElement>('button')].find((b) => text(b) === 'Load more')!;
     more.click();
     await settle(r.fixture);

@@ -380,15 +380,18 @@ export class SearchResults {
   /** The hits carry their newest version's grade (`include=vulnerabilities`): the column **Vulnerabilities** (R-UI-094). */
   protected readonly graded = computed(() => gradesShown(this.packages.items()));
   protected readonly packageColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'name', label: $localize`:@@pkg.col.package:Package`, width: '14rem', prefer: true },
+    // The columns that wrap declare their least (Q-UI-563): the name 12 rem as in a project's list (PackageTable), the project 11 rem
+    // (its name breaks inside itself, Q-UI-425), the repository 8 rem; the format, the version and the time never break and are as wide
+    // as their values. Their guessed widths (Format 7, Latest 8, Updated 7 rem, the name 14) made the list need 1,370 px, 100 px more
+    // than its columns' least; it now needs about 1,270 px and stands as blocks at 1,440 px only with the side bar pinned (R-UI-174).
+    { id: 'name', label: $localize`:@@pkg.col.package:Package`, width: '12rem', prefer: true },
     { id: 'project', label: $localize`:@@projects.col.project:Project`, width: '11rem' },
     { id: 'repository', label: $localize`:@@repo.col.repository:Repository`, width: '8rem' },
-    { id: 'type', label: $localize`:@@pkg.col.format:Format`, width: '7rem', stackLabel: false },
+    { id: 'type', label: $localize`:@@pkg.col.format:Format`, stackLabel: false },
     {
       id: 'latest',
       label: $localize`:@@pkg.col.latest:Latest`,
       help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
-      width: '8rem',
     },
     ...(this.graded() ? [packageGradeColumn()] : []),
     ...(this.malware() ? [malwareColumn('package')] : []),
@@ -396,7 +399,6 @@ export class SearchResults {
       id: 'updatedAt',
       label: $localize`:@@pkg.col.updated:Updated`,
       help: $localize`:@@pkg.help.updated:When the latest version you may see was published.`,
-      width: '7rem',
     },
   ]);
   /** What a reader chooses an entry of the documentation by (R-ANS-058): the entry, the collection it documents, where it is. */
