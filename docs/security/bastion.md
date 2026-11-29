@@ -667,7 +667,7 @@ What it means for trust, mechanism by mechanism:
 | One origin with the package API | A browser that answered a `401` of the package API holds Basic credentials for the origin ([H-2325](#h-2325--the-web-interface-shares-its-origin-with-the-package-api)) | — |
 | A rolling upgrade | A replica answers a file of another release's bundle `404`; the page loads itself again ([H-2324](#h-2324--a-page-of-one-release-asks-a-replica-of-another-for-a-file-its-bundle-lacks)) | R-BAS-116 |
 | A generic repository's files | A public generic repository's folders and files are the main installation's views without an act (W-35's P9d): a file downloads through the Bastion's own package route, its commands are the catalogue's set-up of its path, and no upload, delete or statistic is in the bundle. The file's signatures are a badge without their report ([H-2328](#h-2328--a-generic-files-signatures-are-a-badge-alone-at-the-bastion)), and its malware verdict shows no database date ([H-2329](#h-2329--a-generic-files-malware-verdict-at-the-bastion-shows-no-date-of-its-database)) | R-UI-229, R-BAS-118 |
-| The documentation (W-35's P11) | A version's README and documentation travel only while the registration's `docs` is on and a public repository that holds the version has a public wiki; without them the version announces none (`hasReadme` false). With `docs` off the data path answers no documentation, no hit of the documentation's search and no Debian changelog or copyright at once, before the builder's next run. The search inside a version runs in the browser over the tree; the search across packages scans the replica's index ([H-2338](#h-2338--a-search-of-the-documentation-across-packages-scans-every-entry-of-the-newest-versions), [H-2339](#h-2339--a-replica-holds-every-public-packages-newest-documentation-entries-in-memory)) | R-BAS-124 to R-BAS-126 |
+| The documentation (W-35's P11) | A version's README and documentation travel only while the registration's `docs` is on and a public repository that holds the version has a public wiki; without them the version announces none (`hasReadme` false). With `docs` off the data path answers no documentation, no hit of the documentation's search and no Debian changelog or copyright at once, before the builder's next run. The search inside a version runs in the browser over the tree; the search across packages scans the replica's index ([H-2338](#h-2338--a-search-of-the-documentation-across-packages-for-a-common-word-reads-every-entry-that-holds-it), [H-2339](#h-2339--a-replica-holds-every-public-packages-newest-documentation-entries-in-memory)) | R-BAS-124 to R-BAS-126 |
 | A package's grades per version (W-35's P9e) | The document `packages/<id>/vulnerabilities` is the main installation's anonymous answer, open findings only, through the strip, which takes each grade's `checkedAt` out ([H-2407](../spec/bastion.md#h-2407--a-bastions-grade-in-a-list-says-nothing-of-when-and-against-which-database-it-was-checked)) | R-BAS-128, Q-BAS-403 |
 | Set up client (W-35's P9e) | The snippets are the catalogue's set-up documents, rendered with `credentials=none` and `bastion=<name>`: the Bastion's address, no login line, no publish step, no token field and no guide of the main installation; a repository the public set does not hold gets none | R-BAS-129, R-BAS-104 |
 | The age | A replica serves its copy whatever its age and every page says how old it is; a narrowing made during an outage stays visible until the link returns ([H-2319](#h-2319--a-narrowing-made-during-an-outage-stays-on-the-pages-until-the-link-returns)) | R-BAS-111, R-BAS-120 |
@@ -1368,22 +1368,23 @@ renderer's version and the Ansible markup converter's version are in the salt of
 document at the builder's next run (R-BAS-124, Q-BAS-419); the converter's version is raised by hand with its output. What makes it real:
 the same origin serves the package API (H-2325), so a script that ran would act with what the browser holds for the origin.
 
-### H-2338 · A search of the documentation across packages scans every entry of the newest versions
+### H-2338 · A search of the documentation across packages for a common word reads every entry that holds it
 
-Stage: `/ui/data/v1/search/documentation` (R-BAS-125, Q-BAS-421, W-35's D9). Subject: the CPU of a Bastion's replica. Every request scans
-the index of the entries of every public package's newest version in memory, matching each word of the text against each entry's search
-words, and sorts the hits. Measured once on 2026-11-26 (Apple M-series, in process): 100,000 entries of 2,000 collections, a word every
-entry holds takes 59 ms, one that few hold 8 to 17 ms. Live against the Bastion alone, as H-2326: the class `gui` bounds each address
-(20 requests a second), so one address can keep about one core busy with the broadest word; many addresses are bounded only by
-`server.max_in_flight` and the network in front. The main installation pays nothing. What would bound it: an index by word prefix, as the
-main installation's statement reads through `ansible_doc_entries_search`.
+Stage: `/ui/data/v1/search/documentation` (R-BAS-125, Q-BAS-421, W-35's D9). Subject: the CPU of a Bastion's replica. Narrowed: the index
+holds every search word in byte order, so a search reads only the entries its rarest word begins a word of, and keeps the best page in a
+bounded heap instead of sorting every match. What is left: a word that most entries hold still reads each of them. Measured once on
+2026-11-26, before the index (Apple M-series, in process, 100,000 entries of 2,000 collections): such a word took 59 ms, one that few hold
+8 to 17 ms; not measured since. Live against the Bastion alone, as H-2326: the class `gui` bounds each address (20 requests a second);
+many addresses are bounded only by `server.max_in_flight` and the network in front. The index adds a word list to the memory of H-2339.
+The main installation pays nothing.
 
 ### H-2339 · A replica holds every public package's newest documentation entries in memory
 
 Stage: the documentation index of the catalogue (R-BAS-125, Q-BAS-421). Subject: the memory of a Bastion's replica. Each round keeps, beside
 the index of packages (H-2315), every entry of the documentation tree of each public package's newest version with its search words (at
 most 4 KiB of words per entry at the main installation, `rows.MaxDocSearchText`, fewer after the reduction of Q-BAS-418). Measured once on
-2026-11-26: 100,000 entries of twenty short words take about 57 MiB. Live with docs on: no bound of its own caps it; the catalogue's share
+2026-11-26, before the word index of H-2338 added a list entry per distinct word of an entry: 100,000 entries of twenty short words took
+about 57 MiB. Live with docs on: no bound of its own caps it; the catalogue's share
 (`bastion.gui.max_bytes`) bounds the documents kept, not the index built from them. What makes it real: a public remote of a large
 Galaxy mirror, whose every collection's newest documentation enters the index.
 

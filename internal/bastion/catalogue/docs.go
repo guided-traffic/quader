@@ -1,10 +1,12 @@
 package catalogue
 
 import (
+	"container/heap"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -56,6 +58,62 @@ type docIndex struct {
 	// trees are the SHA-256 of the trees by package, so two indexes of the same trees are the same.
 	trees map[string]string
 	hits  []*DocHit
+	// words are every search word of every hit, in byte order (then by hit): the hits a query word begins a word of are one range,
+	// found by binary search, so a search reads the range of its rarest word instead of every hit.
+	words []docWord
+}
+
+// docWord is a search word of the hit at an index of docIndex.hits.
+type docWord struct {
+	word string
+	hit  int32
+}
+
+// indexWords builds the sorted list of the hits' search words, each word of a hit once.
+func (x *docIndex) indexWords() {
+	n := 0
+	for _, h := range x.hits {
+		n += len(h.words)
+	}
+	x.words = make([]docWord, 0, n)
+	for i, h := range x.hits {
+		for j, w := range h.words {
+			if !slices.Contains(h.words[:j], w) {
+				x.words = append(x.words, docWord{word: w, hit: int32(i)}) //nolint:gosec // G115: a snapshot holds far fewer hits
+			}
+		}
+	}
+	slices.SortFunc(x.words, func(a, b docWord) int {
+		if c := strings.Compare(a.word, b.word); c != 0 {
+			return c
+		}
+		return int(a.hit) - int(b.hit)
+	})
+}
+
+// prefixed is the range of words that begin with w.
+func (x *docIndex) prefixed(w string) []docWord {
+	lo := sort.Search(len(x.words), func(i int) bool { return x.words[i].word >= w })
+	rest := x.words[lo:]
+	return rest[:sort.Search(len(rest), func(i int) bool { return !strings.HasPrefix(rest[i].word, w) })]
+}
+
+// candidates are the hits, by index and each once, that some word of the entry begins with the query word of the smallest range: a
+// superset of the matches, which hitMatches then decides.
+func (x *docIndex) candidates(words []string) []int32 {
+	var best []docWord
+	for i, w := range words {
+		r := x.prefixed(w)
+		if i == 0 || len(r) < len(best) {
+			best = r
+		}
+	}
+	out := make([]int32, 0, len(best))
+	for _, d := range best {
+		out = append(out, d.hit)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // docsOf builds the documentation index of a snapshot from the trees of its packages' newest versions, reading only the trees the
@@ -121,6 +179,7 @@ func (c *Catalogue) docsOf(ctx context.Context, next, cur *snapshot, idx *index)
 		}
 	}
 	c.trees = parsed
+	out.indexWords()
 	return out
 }
 
@@ -319,12 +378,11 @@ func (c *Catalogue) SearchDocs(q DocQuery) (DocPage, error) {
 	if len(words) == 0 || s.docIndex == nil {
 		return page, nil
 	}
-	type hit struct {
-		h *DocHit
-		k docKey
-	}
-	var hits []hit
-	for _, h := range s.docIndex.hits {
+	// The best limit+1 hits after the cursor, kept in a heap whose top is the worst of them: one more than the page says whether a
+	// page follows, and a common word costs the selection, not a sort of every match.
+	best := &docHeap{}
+	for _, i := range s.docIndex.candidates(words) {
+		h := s.docIndex.hits[i]
 		if (q.Project != "" && h.Project != q.Project) || !s.visibleHit(h) || !h.hitMatches(words) {
 			continue
 		}
@@ -332,9 +390,22 @@ func (c *Catalogue) SearchDocs(q DocQuery) (DocPage, error) {
 		if from != nil && !from.less(k) {
 			continue
 		}
-		hits = append(hits, hit{h, k})
+		e := docRanked{h: h, k: k, i: i}
+		switch {
+		case best.Len() <= limit:
+			heap.Push(best, e)
+		case e.before((*best)[0]):
+			(*best)[0] = e
+			heap.Fix(best, 0)
+		}
 	}
-	sort.Slice(hits, func(i, j int) bool { return hits[i].k.less(hits[j].k) })
+	hits := []docRanked(*best)
+	slices.SortFunc(hits, func(a, b docRanked) int {
+		if a.before(b) {
+			return -1
+		}
+		return 1
+	})
 	for i, h := range hits {
 		if i == limit {
 			b, _ := json.Marshal(hits[i-1].k)
@@ -344,6 +415,34 @@ func (c *Catalogue) SearchDocs(q DocQuery) (DocPage, error) {
 		page.Items = append(page.Items, *h.h)
 	}
 	return page, nil
+}
+
+// docRanked is a match with its place in the order; i, its index in the index, breaks a tie of two equal keys.
+type docRanked struct {
+	h *DocHit
+	k docKey
+	i int32
+}
+
+func (a docRanked) before(b docRanked) bool {
+	if a.k.less(b.k) {
+		return true
+	}
+	return !b.k.less(a.k) && a.i < b.i
+}
+
+// docHeap is a heap of matches whose top is the last in the order.
+type docHeap []docRanked
+
+func (h docHeap) Len() int           { return len(h) }
+func (h docHeap) Less(i, j int) bool { return h[j].before(h[i]) }
+func (h docHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *docHeap) Push(x any)        { *h = append(*h, x.(docRanked)) } //nolint:forcetypeassert // only docRanked is pushed
+func (h *docHeap) Pop() any {
+	old := *h
+	x := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return x
 }
 
 // DocEntries implements [Reader]: every entry the documentation search could find, in the order of their packages and their tree,

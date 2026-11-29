@@ -7555,12 +7555,18 @@ Priority: **P1** · Covers: quader-only
   the package, the repository and the type. A text of 2 to 100 characters after its control characters are taken out; any other parameter,
   text or limit is `400 malformed_request`. A hit is found only while `docs` is on and the repository its tree was read from is public
   with a public wiki; otherwise the list is empty, as for a reader who may read no wiki. The replica builds the index of the trees with
-  each round, reading only a tree it has not parsed before; a tree it cannot read is left out and fetched again by the next round.
+  each round, reading only a tree it has not parsed before; a tree it cannot read is left out and fetched again by the next round. The
+  index holds every search word in byte order, so a search reads the entries of its rarest word's prefix range (binary search) and keeps
+  the best `limit+1` in a bounded heap; the answer and the cursor are a full scan's.
 - **For the sitemap.** `Reader.DocEntries` lists every entry the search could find, nothing while `docs` is off: the source of the
   sitemap's documentation entries (W-35's B.11, R-BAS-122): `docRoutes` lists each entry in the project whose repository its tree was read
   from, as its page's canonical address, the package's route with `doc=<type>/<name>` (`DocHit.Doc`) and `tab=documentation`. The
   revision of `Reader.Packages()`, by which the sitemap is kept, includes the trees of the documentation, so a changed tree builds the
   sitemap again.
+
+Acceptance criterion (unit, `internal/bastion/catalogue`, under 100 ms): the pages of the indexed search, followed to the end, are a scan's
+matches in R-ANS-058's order, for common, rare, absent and several words, with and without a project, at several page sizes
+(`TestR_BAS_125_TheIndexedSearchAnswersAsAScanOfEveryEntry`).
 
 *Built on 2026-11-26 (W-35's P11):* [docs.go](../../internal/bastion/catalogue/docs.go) (`SearchDocs`, `DocEntries`, the index built in
 `sync` and `take`), `searchDocs` of [data.go](../../internal/bastion/gui/data.go), `narrowDocTree` and `docEntryMatches` of
