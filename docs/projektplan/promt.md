@@ -288,6 +288,29 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   pre-emption tests; they need filler holds first) and H-404 (`COLLATE "C"` needs `project.key` and `repositories.key` together and a full
   integration run). Both go to the design-decision list. Started meanwhile: Valkey P3 and P4 (on main + D1 + P2), LHF-3 (21:52), LHF-9
   (22:21).
+- **Landed 2026-11-29 at 01:2x, one stack of 76 commits:** Valkey P2 to P5, LHF-7, LHF-5, LHF-9, LHF-3, Docs D3, and two fixes of the
+  landing. Gates on the stack (`54936d96b` before the rebase onto the plan commits): the thirteen gates, chart, archtest, ui-states, renders
+  of the changed screens (32 screens, 0 failed, 0 layout findings; the Bastion card's sharing line and D3's pilot page looked at by the
+  development agent) and the integration areas `bastion`, `bastionshared`, `bastionreg`, `bastioniface`, `postgres`, `audit`, `npm`,
+  `uiassets`, `api`, `debremote`, `ociremote`, `ocivirtual`, `registry`, `ansibleremote`, `mirror`, `nuget`, `packages`, `deblocal`,
+  `oci`, `ansiblelocal` each ok; the gate before it ran the 21 areas of P2, LHF-7 and LHF-5.
+  - **Found by the landing:** LHF-7's audit scrubber (H-121) redacted a token's public hint (prefix and four characters, R-AUTH-022), so
+    `token.rejected` no longer named the token (`bastionreg` `TestR_BAS_005…`, also seen by P5's builder): fixed, the token rule redacts
+    from five characters on. A gofumpt finding of LHF-3 fixed. `npm` `TestR_NPM_007_AcknowledgedRetry` failed once in the 22-area run and
+    passed alone on the stack and on main, and in the next full run: a flake under load. LHF-3 and LHF-9 both fixed H-2438; LHF-9's (with
+    the German check) kept, LHF-3's two commits left out. LHF-9's alert text fix was LHF-5's already (left out, empty).
+  - **The landing's mistake, 23:54 to 23:56:** `up.sh` of the shared integration stacks run from the landing worktree recreated them with
+    that worktree's new certificates while every builder reads the main checkout's env; fixed by copying the certificates into the main
+    checkout's `.dev/integration*/`, the builders told. Rule: `up.sh` for the stacks only from the main checkout, after the landing.
+  - **Left by the packages:** H-582, H-404 (LHF-5), H-600 (OCI manifest sizes, a fixture package; LHF-4 may take it), H-2006 (a seed
+    token row), H-766 and H-2143 rests (LHF-3), `rotate-cert.sh valkey` skips the Bastion's Valkey (P1), the `valkey` area's scan still
+    admits Bastion keys until every worktree is on this base (P1, P2). D3: docs screenshots are committed under `docs/manual/shots/`
+    (told to the owner); a crop should end at a row's edge (C1 to C8); "Signatures" twice in the nav (C3). New decisions Q-UI-1673,
+    1674, 1678, Q-ARCH-1077, ADR-319 (three format-contract additions, LHF-3), Q-BAS-533 to 540, Q-UI-1667, R-BAS-136 to 138, R-UI-276.
+- **Done, landing next with its own gate:** LHF-6 (all 9 rows), Valkey P6 (the chain's end: two deployments share ceiling, slots and
+  throughput), LHF-8 (all 7 rows and H-323: `api` memory 1280Mi, Q-HA-508; H-16: users without a sign-in for 90 days are disabled
+  after a warning, `auth.users.dormancy_period`, told to the owner). **H-80 waits for the owner:** a read-only Docker Hub token as the
+  repository secret `DOCKERHUB_READ_TOKEN`. Running: LHF-4, LHF-1, Docs D4, Docs D2; LHF-2 after LHF-1.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
