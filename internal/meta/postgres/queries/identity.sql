@@ -18,8 +18,9 @@ SELECT p.id::text AS id, p.kind, p.name, p.status, coalesce(u.is_break_glass, fa
  WHERE p.kind = sqlc.arg(kind)::text AND p.name = sqlc.arg(name)::text;
 
 -- name: IdentityGroupsOfMember :many
-SELECT DISTINCT g.group_id::text AS id, p.name
-  FROM group_membership g JOIN principal p ON p.id = g.group_id
+-- members_external: the group marks its members external (R-AUTH-044); the principal cache derives a user's status from it.
+SELECT DISTINCT g.group_id::text AS id, p.name, ug.members_external
+  FROM group_membership g JOIN principal p ON p.id = g.group_id JOIN user_group ug ON ug.principal_id = g.group_id
  WHERE g.member_id = sqlc.arg(member_id)::text::uuid
  ORDER BY p.name;
 
@@ -61,20 +62,20 @@ SELECT role FROM authz_role_binding
 -- Users ----------------------------------------------------------------------
 
 -- name: IdentityInsertUser :exec
--- external_set: the creator names the flag (POST /users with the member); otherwise the new user takes the installation's
--- newUsersExternal as it stands in this transaction (R-AUTH-044, Q-AUTH-231).
+-- external is the user's own flag (R-AUTH-044): true only when an administrator names it in POST /users, false otherwise.
 INSERT INTO app_user (principal_id, email, email_verified, display_name, origin, last_login_at, last_interactive_auth_at, external)
 VALUES (sqlc.arg(id)::text::uuid, NULLIF(sqlc.arg(email)::text, ''), sqlc.arg(email_verified)::boolean,
         NULLIF(sqlc.arg(display_name)::text, ''), sqlc.arg(origin)::text,
         CASE WHEN sqlc.arg(logged_in)::boolean THEN now() END, CASE WHEN sqlc.arg(logged_in)::boolean THEN now() END,
-        CASE WHEN sqlc.arg(external_set)::boolean THEN sqlc.arg(external)::boolean
-             ELSE coalesce((SELECT s.new_users_external FROM auth_settings s WHERE s.singleton), false) END);
+        sqlc.arg(external)::boolean);
 
 -- name: IdentityGetUser :many
 SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
        u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
        u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
+       array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
+              WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
        coalesce((SELECT i.last_claims -> 'groupClaimMissing' FROM user_identity i
                   WHERE i.user_id = u.principal_id AND i.last_claims ? 'groupClaimMissing'
                   ORDER BY (i.last_claims -> 'groupClaimMissing' ->> 'since')::timestamptz DESC NULLS LAST, i.id DESC
@@ -87,6 +88,8 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
        u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
        u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
+       array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
+              WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
        coalesce((SELECT i.last_claims -> 'groupClaimMissing' FROM user_identity i
                   WHERE i.user_id = u.principal_id AND i.last_claims ? 'groupClaimMissing'
                   ORDER BY (i.last_claims -> 'groupClaimMissing' ->> 'since')::timestamptz DESC NULLS LAST, i.id DESC
@@ -97,16 +100,23 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
 -- name: IdentityListUsers :many
 -- Keyset order by name. status is active, disabled, locked (the break-glass account
 -- while its lockout is in force, R-AUTH-038) or ''; origin and group are '' for any;
--- external_filter is 'true', 'false' or ''; admin is 'true', 'false' or '' (the user holds the role admin directly or through
+-- external_filter is 'true', 'false' or '' and compares the user's status (its own flag or a group that marks its members
+-- external, R-AUTH-044); admin is 'true', 'false' or '' (the user holds the role admin directly or through
 -- a group, or is the break-glass account).
 SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
        u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
-       u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external, 'null'::text AS group_claim_missing
+       u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
+       array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
+              WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
+       'null'::text AS group_claim_missing
   FROM principal p JOIN app_user u ON u.principal_id = p.id
  WHERE p.kind = 'user'
    AND p.name > sqlc.arg(after)::text
-   AND (sqlc.arg(external_filter)::text = '' OR u.external = (sqlc.arg(external_filter)::text = 'true'))
+   AND (sqlc.arg(external_filter)::text = '' OR (sqlc.arg(external_filter)::text = 'true') = (
+          u.external OR (NOT u.is_break_glass AND EXISTS (
+            SELECT 1 FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id
+             WHERE m.member_id = p.id AND ug.members_external))))
    AND (sqlc.arg(query)::text = '' OR p.name ILIKE '%' || sqlc.arg(query)::text || '%' OR u.email ILIKE '%' || sqlc.arg(query)::text || '%')
    AND (sqlc.arg(status)::text = ''
         OR (sqlc.arg(status)::text = 'locked' AND u.is_break_glass
@@ -273,13 +283,13 @@ INSERT INTO user_group (principal_id, description, auto_join, origin)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(description)::text, sqlc.arg(auto_join)::boolean, sqlc.arg(origin)::text);
 
 -- name: IdentityGetGroup :many
-SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.origin, p.created_at, p.revision,
+SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.members_external, g.origin, p.created_at, p.revision,
        (SELECT count(DISTINCT m.member_id) FROM group_membership m WHERE m.group_id = p.id) AS member_count
   FROM principal p JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group' AND p.name = sqlc.arg(name)::text;
 
 -- name: IdentityListGroups :many
-SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.origin, p.created_at, p.revision,
+SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.members_external, g.origin, p.created_at, p.revision,
        (SELECT count(DISTINCT m.member_id) FROM group_membership m WHERE m.group_id = p.id) AS member_count
   FROM principal p JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group' AND p.name > sqlc.arg(after)::text
@@ -291,7 +301,8 @@ SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.
 -- name: IdentityUpdateGroup :exec
 UPDATE user_group SET description = CASE WHEN sqlc.arg(set_description)::boolean THEN sqlc.arg(description)::text ELSE description END,
                       auto_join = CASE WHEN sqlc.arg(set_auto_join)::boolean THEN sqlc.arg(auto_join)::boolean ELSE auto_join END,
-                      sync_detached = CASE WHEN sqlc.arg(set_sync_detached)::boolean THEN sqlc.arg(sync_detached)::boolean ELSE sync_detached END
+                      sync_detached = CASE WHEN sqlc.arg(set_sync_detached)::boolean THEN sqlc.arg(sync_detached)::boolean ELSE sync_detached END,
+                      members_external = CASE WHEN sqlc.arg(set_members_external)::boolean THEN sqlc.arg(members_external)::boolean ELSE members_external END
  WHERE principal_id = sqlc.arg(id)::text::uuid;
 
 -- name: IdentityGroupMembers :many
@@ -359,8 +370,8 @@ SELECT p.key FROM project_member m JOIN project p ON p.id = m.project_id
 -- Locks a group's row, so that binding a role to the group and turning on its
 -- auto-join flag, which each check the other, run one after the other
 -- (R-AUTH-019, R-AUTHZ-022). No row for a principal that is not a group. The
--- flag read under the lock is the before-state of group.updated's journal entry.
-SELECT principal_id::text AS id, auto_join, sync_detached FROM user_group WHERE principal_id = sqlc.arg(id)::text::uuid FOR UPDATE;
+-- flags read under the lock are the before-state of group.updated's journal entry.
+SELECT principal_id::text AS id, auto_join, sync_detached, members_external FROM user_group WHERE principal_id = sqlc.arg(id)::text::uuid FOR UPDATE;
 
 -- name: IdentityDeleteOIDCMemberships :many
 -- Replay of a group rename (Q-AUTH-206): the memberships a group synchronization wrote, of every provider.
@@ -847,8 +858,7 @@ RETURNING id::text AS id;
 
 -- name: IdentityGetSettings :many
 -- Intervals travel as seconds; -1 is NULL (the YAML value applies).
-SELECT new_users_external,
-       coalesce(extract(epoch FROM pat_default_ttl), -1)::float8 AS pat_default_secs,
+SELECT coalesce(extract(epoch FROM pat_default_ttl), -1)::float8 AS pat_default_secs,
        coalesce(extract(epoch FROM pat_max_ttl), -1)::float8 AS pat_max_secs,
        coalesce(extract(epoch FROM sat_default_ttl), -1)::float8 AS sat_default_secs,
        coalesce(extract(epoch FROM sat_max_ttl), -1)::float8 AS sat_max_secs,
@@ -860,8 +870,7 @@ SELECT new_users_external,
 -- expected is the revision the caller loaded, or -1 for a blind write (If-Match: *);
 -- no returned row means the revision moved on.
 UPDATE auth_settings
-   SET new_users_external = sqlc.arg(new_users_external)::boolean,
-       pat_default_ttl = CASE WHEN sqlc.arg(pat_default_secs)::float8 < 0 THEN NULL ELSE make_interval(secs => sqlc.arg(pat_default_secs)::float8) END,
+   SET pat_default_ttl = CASE WHEN sqlc.arg(pat_default_secs)::float8 < 0 THEN NULL ELSE make_interval(secs => sqlc.arg(pat_default_secs)::float8) END,
        pat_max_ttl = CASE WHEN sqlc.arg(pat_max_secs)::float8 < 0 THEN NULL ELSE make_interval(secs => sqlc.arg(pat_max_secs)::float8) END,
        sat_default_ttl = CASE WHEN sqlc.arg(sat_default_secs)::float8 < 0 THEN NULL ELSE make_interval(secs => sqlc.arg(sat_default_secs)::float8) END,
        sat_max_ttl = CASE WHEN sqlc.arg(sat_max_secs)::float8 < 0 THEN NULL ELSE make_interval(secs => sqlc.arg(sat_max_secs)::float8) END,

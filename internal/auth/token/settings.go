@@ -20,13 +20,11 @@ const settingsCacheName = "auth_settings"
 // Settings is the row of auth_settings (R-AUTH-040). A nil duration means the
 // YAML value applies.
 type Settings struct {
-	// NewUsersExternal is the external flag every user created later starts with (R-AUTH-044, Q-AUTH-231).
-	NewUsersExternal bool
-	PATDefaultTTL    *time.Duration
-	PATMaxTTL        *time.Duration
-	SATDefaultTTL    *time.Duration
-	SATMaxTTL        *time.Duration
-	ExpiryNotice     *time.Duration
+	PATDefaultTTL *time.Duration
+	PATMaxTTL     *time.Duration
+	SATDefaultTTL *time.Duration
+	SATMaxTTL     *time.Duration
+	ExpiryNotice  *time.Duration
 	// Revision is the ETag number of the row: the microseconds of its last change,
 	// which every update raises by at least one (R-API-012; Q-AUTH-40).
 	Revision int64
@@ -35,22 +33,20 @@ type Settings struct {
 // Effective is what the runtime applies: the row's values within the YAML
 // ceilings.
 type Effective struct {
-	NewUsersExternal bool
-	PATDefaultTTL    time.Duration
-	PATMaxTTL        time.Duration
-	SATDefaultTTL    time.Duration
-	SATMaxTTL        time.Duration
-	ExpiryNotice     time.Duration
+	PATDefaultTTL time.Duration
+	PATMaxTTL     time.Duration
+	SATDefaultTTL time.Duration
+	SATMaxTTL     time.Duration
+	ExpiryNotice  time.Duration
 }
 
 // SettingsPatch is the request of Update; a nil field is unchanged.
 type SettingsPatch struct {
-	NewUsersExternal *bool
-	PATDefaultTTL    *time.Duration
-	PATMaxTTL        *time.Duration
-	SATDefaultTTL    *time.Duration
-	SATMaxTTL        *time.Duration
-	ExpiryNotice     *time.Duration
+	PATDefaultTTL *time.Duration
+	PATMaxTTL     *time.Duration
+	SATDefaultTTL *time.Duration
+	SATMaxTTL     *time.Duration
+	ExpiryNotice  *time.Duration
 	// Expected is the revision the caller loaded (If-Match), or errs.AnyRevision
 	// for the deliberate blind write; the update is conditional on it in the same
 	// statement and fails with errs.Stale when the row has moved on (R-API-012).
@@ -131,8 +127,7 @@ func readSettings(ctx context.Context, qs *q.Queries) (Settings, error) {
 	}
 	r := rows[0]
 	return Settings{
-		NewUsersExternal: r.NewUsersExternal,
-		PATDefaultTTL:    secs(r.PatDefaultSecs), PATMaxTTL: secs(r.PatMaxSecs),
+		PATDefaultTTL: secs(r.PatDefaultSecs), PATMaxTTL: secs(r.PatMaxSecs),
 		SATDefaultTTL: secs(r.SatDefaultSecs), SATMaxTTL: secs(r.SatMaxSecs),
 		ExpiryNotice: secs(r.ExpiryNoticeSecs), Revision: r.Revision,
 	}, nil
@@ -177,10 +172,9 @@ func (s *SettingsStore) effective(row Settings) Effective {
 		return *v
 	}
 	e := Effective{
-		NewUsersExternal: row.NewUsersExternal,
-		PATMaxTTL:        pick(row.PATMaxTTL, t.PAT.MaxTTL),
-		SATMaxTTL:        pick(row.SATMaxTTL, t.SAT.MaxTTL),
-		ExpiryNotice:     pick(row.ExpiryNotice, t.ExpiryNotice),
+		PATMaxTTL:    pick(row.PATMaxTTL, t.PAT.MaxTTL),
+		SATMaxTTL:    pick(row.SATMaxTTL, t.SAT.MaxTTL),
+		ExpiryNotice: pick(row.ExpiryNotice, t.ExpiryNotice),
 	}
 	e.PATDefaultTTL = min(pick(row.PATDefaultTTL, t.PAT.DefaultTTL), e.PATMaxTTL)
 	e.SATDefaultTTL = min(pick(row.SATDefaultTTL, t.SAT.DefaultTTL), e.SATMaxTTL)
@@ -200,9 +194,6 @@ func (s *SettingsStore) Update(ctx context.Context, c principal.Caller, p Settin
 			return err
 		}
 		after = before
-		if p.NewUsersExternal != nil {
-			after.NewUsersExternal = *p.NewUsersExternal
-		}
 		for _, f := range []struct {
 			patch *time.Duration
 			dst   **time.Duration
@@ -221,8 +212,7 @@ func (s *SettingsStore) Update(ctx context.Context, c principal.Caller, p Settin
 			return err
 		}
 		written, err := qs.IdentityUpdateSettings(ctx, q.IdentityUpdateSettingsParams{
-			NewUsersExternal: after.NewUsersExternal,
-			PatDefaultSecs:   fromSecs(after.PATDefaultTTL), PatMaxSecs: fromSecs(after.PATMaxTTL),
+			PatDefaultSecs: fromSecs(after.PATDefaultTTL), PatMaxSecs: fromSecs(after.PATMaxTTL),
 			SatDefaultSecs: fromSecs(after.SATDefaultTTL), SatMaxSecs: fromSecs(after.SATMaxTTL),
 			ExpiryNoticeSecs: fromSecs(after.ExpiryNotice), UpdatedBy: c.Actor.ID, Expected: p.Expected,
 		})
@@ -311,7 +301,7 @@ func secsOrNil(d *time.Duration) any {
 func settingsJSON(st Settings) map[string]any {
 	n := secsOrNil
 	return map[string]any{
-		"newUsersExternal": st.NewUsersExternal, "patDefaultTTLSeconds": n(st.PATDefaultTTL), "patMaxTTLSeconds": n(st.PATMaxTTL),
+		"patDefaultTTLSeconds": n(st.PATDefaultTTL), "patMaxTTLSeconds": n(st.PATMaxTTL),
 		"satDefaultTTLSeconds": n(st.SATDefaultTTL), "satMaxTTLSeconds": n(st.SATMaxTTL), "expiryNoticeSeconds": n(st.ExpiryNotice),
 	}
 }

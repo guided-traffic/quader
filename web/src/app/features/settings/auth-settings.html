@@ -11,24 +11,6 @@
       <quader-error-notice [error]="e" />
     }
 
-    <form (submit)="save($event, 'external')" novalidate>
-      <quader-checkbox
-        [checked]="newUsersExternal()"
-        [disabled]="!canWrite()"
-        [help]="newUsersExternalHelp"
-        [about]="newUsersExternalName"
-        (checkedChange)="newUsersExternal.set($event)"
-      >
-        <ng-container i18n="@@auth-settings.new-users-external">New users are external</ng-container>
-      </quader-checkbox>
-      @if (canWrite()) {
-        <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirtyExternal()" [quaderBusy]="busy()">
-          <ng-container i18n="@@auth-settings.save-changes">Save changes</ng-container>
-          <span class="visually-hidden" i18n="@@auth-settings.save-new-users-external"> (new users are external)</span>
-        </button>
-      }
-    </form>
-
     <quader-disclosure
       i18n-heading="@@auth-settings.tokens"
       heading="Token lifetimes"
@@ -36,7 +18,7 @@
       hint="In days; fractions are allowed, at least 60 seconds."
       [(expanded)]="tokensOpen"
     >
-      <form (submit)="save($event, 'tokens')" novalidate>
+      <form (submit)="save($event)" novalidate>
         <div class="form-grid">
           <h3 i18n="@@auth-settings.pat">Personal tokens</h3>
           <quader-text-field
@@ -98,7 +80,7 @@
           />
         </div>
         @if (canWrite()) {
-          <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirtyTokens()" [quaderBusy]="busy()">
+          <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()">
             <ng-container i18n="@@auth-settings.save-changes">Save changes</ng-container>
             <span class="visually-hidden" i18n="@@auth-settings.save-tokens"> (token lifetimes)</span>
           </button>

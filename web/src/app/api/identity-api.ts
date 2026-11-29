@@ -35,7 +35,7 @@ export interface UserFilters {
   readonly origin?: User['origin'];
   readonly group?: string;
   readonly admin?: boolean;
-  /** `true` keeps the users flagged external, `false` the others (R-AUTH-044). */
+  /** `true` keeps the external users (own flag or a group that marks its members external), `false` the internal ones (R-AUTH-044). */
   readonly external?: boolean;
   /** `username` (default) or `-username` (R-API-010, R-UI-024). */
   readonly sort?: 'username' | '-username';

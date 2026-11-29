@@ -72,6 +72,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'project-members', screen: 'members', kind: 'power', state: '', region: 'main quader-project-members-page' },
   { id: 'policy-editor', screen: 'policy', kind: 'power', state: '', region: 'main quader-policy-editor', height: 476 },
   { id: 'admin-user', screen: 'admin-user', kind: 'admin', state: '', region: 'main quader-user-detail', height: 530 },
+  { id: 'admin-group-external', screen: 'admin-group-external', kind: 'admin', state: '', region: 'main quader-group-detail', height: 560 },
   { id: 'admin-tokens', screen: 'admin-tokens', kind: 'admin', state: '', region: 'main quader-token-admin', height: 433 },
   {
     id: 'ci-mapping-editor',

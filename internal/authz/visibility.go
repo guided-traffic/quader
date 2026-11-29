@@ -64,7 +64,7 @@ func (p Part) String() string {
 
 // Internal reports R-AUTHZ-030: every authenticated subject - a user (or the break-glass administrator) through a session or
 // a personal token, a service account's technical token (of the instance, a project or a repository), a CI token - except a
-// user flagged external, whose tokens carry the flag with it. The anonymous subject is not internal, and neither is a Bastion
+// external user (its own flag or a group that marks its members external, R-AUTH-044), whose tokens carry the status with it. The anonymous subject is not internal, and neither is a Bastion
 // registration, which reads nothing on its own credential (Q-AUTHZ-320). The channel plays no part: a request through a
 // Bastion is decided as any other.
 func (s Subject) Internal() bool {

@@ -1,5 +1,4 @@
 import { Component, DestroyRef, LOCALE_ID, computed, inject, signal } from '@angular/core';
-import { Checkbox } from '../../shared/ui/checkbox';
 import { Disclosure } from '../../shared/ui/disclosure';
 import {
   AuthSettings as AuthSettingsModel,
@@ -24,7 +23,6 @@ import { Loading } from '../../shared/ui/loading';
 
 /** The editable form content in one object, for the draft and the conflict dialog. */
 interface Form {
-  newUsersExternal: boolean;
   patDefault: string;
   patMax: string;
   satDefault: string;
@@ -32,20 +30,16 @@ interface Form {
   expiryNotice: string;
 }
 
-/** The two groups of the document that have a save button each (Q-UI-222). */
-type Part = 'external' | 'tokens';
-
 /**
- * Authentication settings (R-UI-031, R-AUTH-040): the runtime values (the flag for new users open at the top, token
- * lifetimes per type and the expiry notice in a section) bounded by the ceilings of the installation's
- * configuration, which are shown next to them, and the read-only status of providers,
- * break-glass, sessions and client switches in a section. The two groups are one document with one ETag, and each save sends a
- * merge patch of its own group only with `If-Match`, so saving one never carries an unsaved edit of the other; a 412 opens
- * the conflict dialog; recent authentication applies (the draft survives the sign-in).
+ * Authentication settings (R-UI-031, R-AUTH-040): the runtime values (token lifetimes per type and the expiry notice, a section
+ * open from the start) bounded by the ceilings of the installation's configuration, which are shown next to them, and the
+ * read-only status of providers, break-glass, sessions and client switches in a section. The save sends a merge patch of the
+ * changed members with `If-Match`; a 412 opens the conflict dialog; recent authentication applies (the draft survives the
+ * sign-in).
  */
 @Component({
   selector: 'quader-auth-settings',
-  imports: [Loading, Busy, PageHeader, Checkbox, ErrorNotice, Needs, Disclosure, TextField],
+  imports: [Loading, Busy, PageHeader, ErrorNotice, Needs, Disclosure, TextField],
   templateUrl: './auth-settings.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -70,7 +64,6 @@ export class AuthSettings {
   protected readonly saveError = signal<ApiError | null>(null);
   protected readonly busy = signal(false);
 
-  protected readonly newUsersExternal = signal(false);
   protected readonly patDefault = signal('');
   protected readonly patMax = signal('');
   protected readonly satDefault = signal('');
@@ -79,15 +72,12 @@ export class AuthSettings {
 
   protected readonly canWrite = computed(() => this.session.has('settings:write'));
   protected readonly settings = computed<AuthSettingsModel | null>(() => this.loaded()?.settings ?? null);
-  protected readonly tokensOpen = signal(false);
-  protected readonly dirtyExternal = computed(() => this.dirtyPart('external'));
-  protected readonly dirtyTokens = computed(() => this.dirtyPart('tokens'));
-  protected readonly dirty = computed(() => this.dirtyExternal() || this.dirtyTokens());
-
-  private dirtyPart(part: Part): boolean {
+  /** The token lifetimes are the page's settings, so their section is open from the start. */
+  protected readonly tokensOpen = signal(true);
+  protected readonly dirty = computed(() => {
     const s = this.settings();
-    return s !== null && Object.keys(this.diff(s, part)).length > 0;
-  }
+    return s !== null && Object.keys(this.diff(s)).length > 0;
+  });
 
   constructor() {
     this.drafts.track(() => (this.dirty() ? this.form() : null), inject(DestroyRef));
@@ -102,7 +92,6 @@ export class AuthSettings {
       const draft = this.drafts.take<Form>();
       if (draft) {
         this.apply(draft);
-        if (this.dirtyTokens()) this.tokensOpen.set(true);
         this.notifier.status($localize`:@@auth-settings.draft:Your entries were restored. Save them again.`);
       }
     } catch (e) {
@@ -112,7 +101,6 @@ export class AuthSettings {
 
   private formOf(s: AuthSettingsModel): Form {
     return {
-      newUsersExternal: s.newUsersExternal,
       patDefault: toDays(s.tokens.pat.defaultTTLSeconds),
       patMax: toDays(s.tokens.pat.maxTTLSeconds),
       satDefault: toDays(s.tokens.sat.defaultTTLSeconds),
@@ -121,15 +109,13 @@ export class AuthSettings {
     };
   }
 
-  /** Takes the stored document and its ETag; the fields of `part` follow it, those of the other group keep their edits. */
-  private adopt(loaded: LoadedAuthSettings, part?: Part): void {
+  /** Takes the stored document and its ETag; the fields follow it. */
+  private adopt(loaded: LoadedAuthSettings): void {
     this.loaded.set(loaded);
-    this.apply(this.formOf(loaded.settings), part);
+    this.apply(this.formOf(loaded.settings));
   }
 
-  private apply(f: Form, part?: Part): void {
-    if (part !== 'tokens') this.newUsersExternal.set(f.newUsersExternal);
-    if (part === 'external') return;
+  private apply(f: Form): void {
     this.patDefault.set(f.patDefault);
     this.patMax.set(f.patMax);
     this.satDefault.set(f.satDefault);
@@ -139,7 +125,6 @@ export class AuthSettings {
 
   private form(): Form {
     return {
-      newUsersExternal: this.newUsersExternal(),
       patDefault: this.patDefault(),
       patMax: this.patMax(),
       satDefault: this.satDefault(),
@@ -148,19 +133,16 @@ export class AuthSettings {
     };
   }
 
-  /** The merge patch: only the members that differ from what was loaded, of one group or of both. */
-  private diff(s: AuthSettingsModel, part?: Part): AuthSettingsPatch {
+  /** The merge patch: only the members that differ from what was loaded. */
+  private diff(s: AuthSettingsModel): AuthSettingsPatch {
     const f = this.form();
     const patch: {
-      newUsersExternal?: boolean;
       tokens?: {
         pat?: { defaultTTLSeconds?: number; maxTTLSeconds?: number };
         sat?: { defaultTTLSeconds?: number; maxTTLSeconds?: number };
         expiryNoticeSeconds?: number;
       };
     } = {};
-    if (part !== 'tokens' && f.newUsersExternal !== s.newUsersExternal) patch.newUsersExternal = f.newUsersExternal;
-    if (part === 'external') return patch;
     const tokens: NonNullable<typeof patch.tokens> = {};
     const lifetimes = (
       kind: 'pat' | 'sat',
@@ -197,20 +179,20 @@ export class AuthSettings {
     return fieldErrorAt(this.saveError(), pointer);
   }
 
-  protected async save(event: Event, part: Part): Promise<void> {
+  protected async save(event: Event): Promise<void> {
     event.preventDefault();
     const current = this.loaded();
     if (!current) return;
-    const patch = this.diff(current.settings, part);
+    const patch = this.diff(current.settings);
     if (Object.keys(patch).length === 0) return;
     this.busy.set(true);
     this.saveError.set(null);
     try {
-      this.adopt(await this.api.patch(patch, current.etag), part);
+      this.adopt(await this.api.patch(patch, current.etag));
       this.notifier.status($localize`:@@auth-settings.saved:Settings saved.`);
     } catch (e) {
       const error = asApiError(e);
-      if (error.status === 412) await this.resolveConflict(patch, part);
+      if (error.status === 412) await this.resolveConflict(patch);
       else {
         this.saveError.set(error);
         if (error.code === 'reauthentication_required') this.drafts.keep(this.form());
@@ -227,7 +209,6 @@ export class AuthSettings {
     const byDefault = $localize`:@@auth-settings.pat-default:Default lifetime (days)`;
     const most = $localize`:@@auth-settings.pat-max:Maximum lifetime (days)`;
     return {
-      '/newUsersExternal': $localize`:@@auth-settings.new-users-external:New users are external`,
       '/patDefault': `${pat} · ${byDefault}`,
       '/patMax': `${pat} · ${most}`,
       '/satDefault': `${sat} · ${$localize`:@@auth-settings.sat-default:Default lifetime (days)`}`,
@@ -237,7 +218,7 @@ export class AuthSettings {
   }
 
   /** 412: their stored values against mine; "Overwrite" sends my patch with the ETag read now. */
-  private async resolveConflict(patch: AuthSettingsPatch, part: Part): Promise<void> {
+  private async resolveConflict(patch: AuthSettingsPatch): Promise<void> {
     const theirs = await this.api.load();
     const decision = await this.conflicts.resolve({
       mine: { ...this.form() },
@@ -246,17 +227,13 @@ export class AuthSettings {
     });
     if (decision === 'overwrite') {
       try {
-        this.adopt(await this.api.patch(patch, theirs.etag), part);
+        this.adopt(await this.api.patch(patch, theirs.etag));
         this.notifier.status($localize`:@@auth-settings.saved:Settings saved.`);
       } catch (e) {
         this.saveError.set(asApiError(e));
       }
     } else {
-      this.adopt(theirs, part);
+      this.adopt(theirs);
     }
   }
-
-  /** The switch's name and what it does, behind its help sign (R-UI-267). */
-  protected readonly newUsersExternalName = $localize`:@@auth-settings.new-users-external:New users are external`;
-  protected readonly newUsersExternalHelp = $localize`:@@auth-settings.new-users-external-note:Users created from now on start as external users; existing users keep their flag.`;
 }

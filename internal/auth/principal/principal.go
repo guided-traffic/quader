@@ -59,8 +59,8 @@ type Principal struct {
 	Kind   Kind
 	Name   string
 	Status Status
-	// External is the external flag of a user (R-AUTH-044), read with the status and the groups into the same cache entry;
-	// false for every other kind.
+	// External is the status of a user (R-AUTH-044): its own flag or a group that marks its members external, derived with the
+	// groups into the same cache entry; false for the break-glass account and every other kind.
 	External bool
 }
 

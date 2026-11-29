@@ -103,6 +103,8 @@ export function sampleUser(over: Partial<User> = {}): User {
     groupClaimMissing: null,
     avatarUrl: null,
     external: false,
+    isExternal: false,
+    externalVia: [],
     lockedUntil: null,
     lastLoginAt: '2026-10-28T09:12:00Z',
     createdAt: '2026-09-01T08:00:00Z',
@@ -215,6 +217,7 @@ export class FakeIdentityApi extends IdentityApi {
       name: 'platform',
       description: 'Platform team',
       autoJoin: false,
+      membersExternal: false,
       syncDetached: false,
       origin: 'admin',
       memberCount: 1,
@@ -226,6 +229,7 @@ export class FakeIdentityApi extends IdentityApi {
       name: 'team-web',
       description: 'Web team',
       autoJoin: false,
+      membersExternal: false,
       syncDetached: true,
       origin: 'oidc',
       memberCount: 2,
@@ -237,6 +241,7 @@ export class FakeIdentityApi extends IdentityApi {
       name: 'scim-sales',
       description: 'Managed by SCIM',
       autoJoin: false,
+      membersExternal: false,
       syncDetached: false,
       origin: 'scim',
       memberCount: 0,
@@ -253,8 +258,6 @@ export class FakeIdentityApi extends IdentityApi {
   };
   accounts: ServiceAccount[] = [sampleAccount()];
   failure: ApiError | null = null;
-  /** The `external` a user created without the member takes (the installation's `newUsersExternal`). */
-  newUsersExternal = false;
   keys: string[] = [];
   /** The `If-Match` of every guarded write, in order, for assertions. */
   readonly ifMatch: string[] = [];
@@ -290,16 +293,28 @@ export class FakeIdentityApi extends IdentityApi {
     return this.meResult;
   }
 
+  /**
+   * The status of R-AUTH-044 as the server derives it: the user's own flag (`direct`) and each of its groups whose switch marks its
+   * members external (`group:<name>`); the break-glass account never.
+   */
+  private derived(u: User): User {
+    if (u.origin === 'system') return { ...u, external: false, isExternal: false, externalVia: [] };
+    const marked = new Set(this.groupList.filter((g) => g.membersExternal).map((g) => g.name));
+    const groups = [...new Set(u.groups.map((g) => g.name))].filter((n) => marked.has(n)).sort();
+    const externalVia = [...(u.external ? ['direct'] : []), ...groups.map((n) => `group:${n}`)];
+    return { ...u, isExternal: externalVia.length > 0, externalVia };
+  }
+
   override users(filters: UserFilters): PageFetcher<User> {
     return (cursor, limit) =>
       arrayPages(() =>
         sorted(
-          this.userList.filter(
+          this.userList.map((u) => this.derived(u)).filter(
             (u) =>
               (!filters.q || u.username.includes(filters.q)) &&
               (!filters.status || u.status === filters.status) &&
               (!filters.origin || u.origin === filters.origin) &&
-              (filters.external === undefined || u.external === filters.external),
+              (filters.external === undefined || u.isExternal === filters.external),
           ),
           (u) => u.username,
           filters.sort,
@@ -310,7 +325,7 @@ export class FakeIdentityApi extends IdentityApi {
   override async user(username: string): Promise<Versioned<User>> {
     const found = this.userList.find((u) => u.username === username);
     if (!found) throw problem(404, 'not_found');
-    return { value: found, etag: this.etagOf(`user:${username}`) };
+    return { value: this.derived(found), etag: this.etagOf(`user:${username}`) };
   }
 
   override async createUser(body: NewUser, idempotencyKey: string): Promise<User> {
@@ -322,7 +337,7 @@ export class FakeIdentityApi extends IdentityApi {
       username: body.username,
       email: body.email ?? null,
       displayName: body.displayName ?? null,
-      external: body.external ?? this.newUsersExternal,
+      external: body.external ?? false,
       origin: 'admin',
       isAdmin: false,
       adminVia: [],
@@ -330,7 +345,7 @@ export class FakeIdentityApi extends IdentityApi {
       identities: (body.identities ?? []).map((i) => ({ provider: i.provider, linked: false })),
     });
     this.userList = [...this.userList, created];
-    return created;
+    return this.derived(created);
   }
 
   override async updateUser(username: string, patch: UserPatch, etag: string): Promise<Versioned<User>> {
@@ -345,7 +360,7 @@ export class FakeIdentityApi extends IdentityApi {
       external: patch.external ?? current.external,
     };
     this.userList = this.userList.map((u) => (u.username === username ? next : u));
-    return { value: next, etag: this.etagOf(`user:${username}`) };
+    return { value: this.derived(next), etag: this.etagOf(`user:${username}`) };
   }
 
   override async deleteUser(username: string): Promise<void> {
@@ -457,6 +472,7 @@ export class FakeIdentityApi extends IdentityApi {
       name: body.name,
       description: body.description ?? '',
       autoJoin: body.autoJoin ?? false,
+      membersExternal: false,
       syncDetached: false,
       origin: 'admin',
       memberCount: 0,
@@ -866,7 +882,6 @@ export function sampleAuthSettings(): LoadedAuthSettings {
   return {
     etag: '"100"',
     settings: {
-      newUsersExternal: false,
       tokens: { pat: lifetimes, sat: lifetimes, expiryNoticeSeconds: 604_800 },
       ceilings: {
         tokens: { pat: lifetimes, sat: lifetimes, expiryNoticeSeconds: 604_800 },
@@ -910,7 +925,6 @@ export class FakeAuthSettingsApi extends AuthSettingsApi {
       etag: `"${Number.parseInt(this.stored.etag.replaceAll('"', ''), 10) + 1}"`,
       settings: {
         ...s,
-        newUsersExternal: patch.newUsersExternal ?? s.newUsersExternal,
         tokens: {
           pat: { ...s.tokens.pat, ...patch.tokens?.pat },
           sat: { ...s.tokens.sat, ...patch.tokens?.sat },

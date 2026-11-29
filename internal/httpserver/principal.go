@@ -231,8 +231,8 @@ type Principal struct {
 	CI *claims.Frozen
 	// Credential is what proved the principal.
 	Credential Credential
-	// External is the user's external flag as the authentication stage resolved it with the status and the groups from the
-	// principal cache (R-AUTH-044); false for every principal that is no user. It makes the caller, through its session and
+	// External is the user's status as the authentication stage resolved it with the status and the groups from the principal
+	// cache: its own flag or a group that marks its members external (R-AUTH-044); false for every principal that is no user. It makes the caller, through its session and
 	// each of its tokens, not internal (R-AUTHZ-030).
 	External bool
 	// MinEpoch is the value of the request header Quader-Authz-Min-Epoch of an

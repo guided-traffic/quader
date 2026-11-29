@@ -25,14 +25,15 @@ A level is `private`, `internal` or `public`. A project has one; a repository ha
 another source gives (R-AUTHZ-035).
 
 The owner's rule (2026-11-20, [Q-AUTHZ-268](../spec/authorization.md#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-and-that-users-tokens)):
-`internal` admits every authenticated caller, technical ones included, except a user flagged external and that user's tokens.
+`internal` admits every authenticated caller, technical ones included, except an external user and that user's tokens. A user is
+external if its own flag is set or it is a member of a group that marks its members external (owner, 2026-11-29, R-AUTH-044).
 
 | Caller | `private` | `internal` | `public` |
 |---|---|---|---|
 | No credential (the anonymous subject), on an endpoint whose `auth.anonymous` is `true` | — | — | reads |
 | No credential, on an endpoint whose `auth.anonymous` is `false` | — | — | — (401) |
-| User through a UI session or a personal token, not flagged external | — | reads, within the token's scope | reads |
-| User flagged external (R-AUTH-044), through its session and every one of its tokens | — | — | reads |
+| User through a UI session or a personal token, not external | — | reads, within the token's scope | reads |
+| External user (R-AUTH-044), through its session and every one of its tokens | — | — | reads |
 | Technical token of a service account of the instance, of a project or of a repository | — | reads, within the token's scope | reads |
 | CI token | — | reads, within the token's scope | reads |
 | Any of these through a Bastion ([Q-BAS-148](../spec/bastion.md#q-bas-148--a-request-through-a-bastion-is-decided-as-any-other)) | as at the main door | as at the main door | as at the main door |
@@ -54,12 +55,12 @@ write: a write is always a grant's, a role's or a capability's (R-AUTHZ-033 rule
 
 | Credential | Reads by a level | Doors | Ends |
 |---|---|---|---|
-| Personal access token of a user not flagged external | every `internal` and `public` artifact, and every wiki whose level is `internal` or `public`, within the token's scope | the default endpoint; every further endpoint whose `auth.token_types` admit personal tokens and whose binding the token meets; every Bastion | revocation, within `auth.revocation_bound` at the main installation and the feed's poll interval at a Bastion (R-BAS-026); setting the external flag, within the same bounds |
+| Personal access token of a user not external | every `internal` and `public` artifact, and every wiki whose level is `internal` or `public`, within the token's scope | the default endpoint; every further endpoint whose `auth.token_types` admit personal tokens and whose binding the token meets; every Bastion | revocation, within `auth.revocation_bound` at the main installation and the feed's poll interval at a Bastion (R-BAS-026); the user becoming external, within the same bounds |
 | Technical token of a service account (instance, project or repository) | the same as a personal token | the same, for the token type `sat` | revocation, the token's expiry, disabling the account |
 | CI token | the same, within the token's stored scope | the same, for the token type `cit` | its lifetime (R-CI-016), revocation |
-| Token of a user flagged external | `public` only | every door that accepts it | — |
+| Token of an external user | `public` only | every door that accepts it | — |
 | Bastion token | nothing: it is refused by type on every route but the Bastion interface | the interface | revocation, expiry |
-| Session cookie of a user not flagged external | as a personal token, without a scope | every endpoint that accepts the session cookie; never through a Bastion, which forwards no cookie (R-BAS-003) | sign-out, session end |
+| Session cookie of a user not external | as a personal token, without a scope | every endpoint that accepts the session cookie; never through a Bastion, which forwards no cookie (R-BAS-003) | sign-out, session end |
 
 Every row is bounded by the exposure rules of the endpoint the request arrives on (R-EP-013). H-884 and H-1052 below say what makes
 a row real.
@@ -72,7 +73,7 @@ a row real.
 | The level of a project | An administrator (`projects:write`), with recent authentication | At most `public`, subject to the line above; a restricted level only with `security-settings:write` |
 | The levels of a repository | Its project's Owner or `repositories:write-config`, with recent authentication to raise | Artifacts at most the project's level, wiki at most the artifacts' (422; the database refuses the state with `AI008` and a check constraint); a restricted level only with `security-settings:write` (403) |
 | The installation's default and its restricted levels | `security-settings:write`, with recent authentication | Decide only later writes; the default is never restricted (a check constraint) |
-| Whether a user is external | `identities:write`, with recent authentication; `newUsersExternal` for users created later | No identity-provider claim, group sync or SCIM attribute writes it |
+| Whether a user is external | `identities:write`, with recent authentication: the user's own flag, and the switch `membersExternal` of any group | Who is a member of a marked group is the membership's source, the identity provider's group claim included; no claim or SCIM attribute sets the flag. H-882 closed on 2026-11-29: the window between a partner's first sign-in and an administrator's flag is gone where the identity provider carries the partners in a group, since the sign-in writes the membership in the transaction that creates the user, before its first request |
 
 No policy entry, role binding, project membership or owner record can name `anonymous` or `authenticated` (422
 `principal_not_allowed`, refused by the database with `AI009`, Q-AUTHZ-279), so no grant can open what the levels keep closed.
@@ -85,7 +86,7 @@ and for whoever reads one of its repositories that is switched on (`projectSight
 
 **Switching a registry on opens it to everyone signed in who is not external.** A preset repository is created switched off and
 `internal` (the owner's Q-REPO-388; `wellknown.PresetLevel`), so the one switch of `setUpstreamRepositoryState`, held by
-`repositories:write-config`, makes it readable by every signed-in subject that is not a user flagged external, people's pipelines and
+`repositories:write-config`, makes it readable by every signed-in subject that is not an external user, people's pipelines and
 service accounts included, directly and through every virtual repository that lists it: the technical tokens and CI tokens of every
 project read it ([H-1052](#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for)).
 An administrator who wants fewer readers lowers the level before switching on. An installation that restricts `internal` to its
@@ -101,7 +102,7 @@ applies to it as to every public remote). Through a team's virtual repository a 
 by the team's grants ([permissions.md](permissions.md#a-well-known-member-read-through-a-teams-virtual-repository)): at `internal` by every
 caller of the table above that reads `internal`, the technical tokens and CI tokens of every project included
 ([H-1052](#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for) applies to it), and not
-by a user flagged external ([authorization.md](../spec/authorization.md) R-AUTHZ-030, Q-AUTHZ-302).
+by an external user ([authorization.md](../spec/authorization.md) R-AUTHZ-030, Q-AUTHZ-302).
 
 **What a signed-in caller learns about the well-known repositories.** Which preset repositories exist is public: `GET /api/v1/formats`
 lists the presets of every format, and the keys are the same in every installation. Their state and their level are told to two kinds
@@ -112,7 +113,7 @@ project, reads the state and the level of a format's presets through `GET /api/v
 and nothing of the address, the account or which virtual repositories list it. That is no more than such a caller learns already:
 listing `upstream/<key>` in a member list answers the warning `member_inactive` on the save and the member's `upstreamState` in the
 resolution explanation, and the explanation names the member as `no-read` to a caller who cannot read it, which tells whether its
-level admits them (R-REPO-072). A reader, a user flagged external who owns no project, a service account or a CI token without an Owner's role gets
+level admits them (R-REPO-072). A reader, an external user who owns no project, a service account or a CI token without an Owner's role gets
 403, and an anonymous caller 401: they learn the state of a well-known repository only by reading it once it serves or through a
 virtual repository that lists it. That the presets are `internal` from their create tells them nothing more: the lists and the
 suggestions leave out what does not serve (Q-AUTHZ-306), and a direct request answers `404 repository_disabled`.
@@ -160,10 +161,10 @@ whose wiki the caller may not read (R-ANS-037). The shape of a repository for a 
 | Change | Path | Bound |
 |---|---|---|
 | A project's or a repository's level | The compiled grant index, through the change areas `authz` and `repo_config` (R-AUTHZ-028) | Typically 100 ms plus one build; at most `cluster.epoch_poll_interval` plus 1 s with or without Valkey; never above `authz.cache.max_staleness` plus one build |
-| A user's external flag | The principal cache of the authentication stage, through the change area `auth` (R-AUTH-023) | `auth.revocation_bound` |
-| A Bastion's kept answers | Its revocation feed: a lowered project level and a changed repository level drop every answer (`grants`), a changed flag the user's (`principal`) (R-BAS-015) | The feed's poll interval |
+| A user's external flag, a group's switch, a membership of a marked group | The principal cache of the authentication stage, which derives the status from the flag and the groups, through the change area `auth` (R-AUTH-023) | `auth.revocation_bound` |
+| A Bastion's kept answers | Its revocation feed: a lowered project level and a changed repository level drop every answer (`grants`), a set flag or a joined marked group the user's (`principal`), a switch turned on every answer (`grants`) (R-BAS-015) | The feed's poll interval |
 
-Lowering a project, a repository's level and setting the external flag are journaled narrowings: a restore to a point before them
+Lowering a project, a repository's level, setting the external flag and turning a group's switch on are journaled narrowings: a restore to a point before them
 applies them again, and never applies a raise (R-AUTHZ-036, R-AUTH-041).
 
 ## What this does not cover
@@ -183,13 +184,6 @@ are `public` and whose `cacheFillAction` is `read`. Dormant until such a reposit
 with the warning `public_populates_remote`. Then every caller on the network can make Quader download arbitrary upstream packages:
 storage growth, upstream rate limits, possibly upstream cost. The installation-wide fetch budget of R-REPO-040 bounds concurrency,
 not volume. What closes it: `cacheFillAction: deploy` on public remote repositories.
-
-### H-882 · A user is internal until an administrator flags it external
-
-Component: the external flag of R-AUTH-044. Subject: users of an identity provider that also signs in external people. Live while
-`newUsersExternal` is `false` and such a person signs in for the first time: until an administrator sets the flag, the user reads
-every `internal` repository. No claim of the identity provider sets the flag. What closes it: `newUsersExternal: true`, with
-employees flagged internal by hand instead.
 
 ### H-883 · Lowering a level withdraws nothing a caller already holds
 

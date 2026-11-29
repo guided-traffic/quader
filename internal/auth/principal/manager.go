@@ -176,8 +176,20 @@ type User struct {
 	// AvatarSHA256 is the lower-case hex SHA-256 of the user's avatar image
 	// (R-API-055), empty for a user without one.
 	AvatarSHA256 string
-	// External is the external flag (R-AUTH-044): the user reads only what it is a member of, what a grant names and what is public.
+	// External is the user's own external flag (R-AUTH-044), the one an administrator sets.
 	External bool
+	// IsExternal and ExternalVia are derived, never stored (R-AUTH-044): the user is external through its own flag ("direct") or
+	// a group that marks its members external ("group:<name>"). An external user reads only what it is a member of, what a grant
+	// names and what is public.
+	IsExternal  bool
+	ExternalVia []string
+}
+
+// setExternal fills the user's own flag and the derived status from its row.
+func (u *User) setExternal(own bool, markedGroups []string) {
+	u.External = own && !u.BreakGlass
+	u.ExternalVia = ExternalVia(u.BreakGlass, own, markedGroups)
+	u.IsExternal = len(u.ExternalVia) > 0
 }
 
 func (m *Manager) record(ctx context.Context, tx meta.Tx, ev audit.Event) error {
@@ -216,9 +228,9 @@ type NewUser struct {
 	// Origin is admin (default), scim or system.
 	Origin     string
 	Identities []PendingIdentity
-	// External is the external flag of the new user (R-AUTH-044); nil takes the installation's newUsersExternal as it stands in the
-	// creating transaction.
-	External *bool
+	// External is the new user's own external flag (R-AUTH-044); only an administrator's POST /users sets it, every other way
+	// of creating a user leaves it false.
+	External bool
 }
 
 // CreateUser creates a user with origin admin and pending identity links
@@ -281,7 +293,7 @@ func (m *Manager) createUser(ctx context.Context, tx meta.Tx, c Caller, in NewUs
 	}
 	if err := qs.IdentityInsertUser(ctx, q.IdentityInsertUserParams{
 		ID: id, Email: in.Email, EmailVerified: in.EmailVerified, DisplayName: in.DisplayName, Origin: origin,
-		ExternalSet: in.External != nil, External: in.External != nil && *in.External,
+		External: in.External,
 	}); err != nil {
 		return User{}, err
 	}
@@ -358,7 +370,7 @@ func (m *Manager) GetUserByID(ctx context.Context, id string) (User, error) {
 		r := rows[0]
 		u = userFrom(r.ID, r.Name, r.Status, r.Email, r.EmailVerified, r.DisplayName, r.Origin, r.IsBreakGlass, r.DisabledReason,
 			r.ScimExternalID, r.LastLoginAt.Time, r.CreatedAt.Time, r.Revision, r.GroupClaimMissing)
-		u.External = r.External
+		u.setExternal(r.External, r.ExternalGroups)
 		return finishUser(ctx, qs, &u)
 	})
 	if errors.Is(err, ErrNotFound) {
@@ -394,7 +406,7 @@ func loadUser(ctx context.Context, qs *q.Queries, name string) (User, error) {
 	r := rows[0]
 	u := userFrom(r.ID, r.Name, r.Status, r.Email, r.EmailVerified, r.DisplayName, r.Origin, r.IsBreakGlass, r.DisabledReason,
 		r.ScimExternalID, r.LastLoginAt.Time, r.CreatedAt.Time, r.Revision, r.GroupClaimMissing)
-	u.External = r.External
+	u.setExternal(r.External, r.ExternalGroups)
 	err = finishUser(ctx, qs, &u)
 	return u, err
 }
@@ -487,7 +499,7 @@ type UserFilter struct {
 	Status string
 	Origin string
 	Group  string
-	// External is "true" or "false" to keep the users that are external or are not (R-AUTH-044).
+	// External is "true" or "false" to keep the users that are external or are not, by their own flag or a group (R-AUTH-044).
 	External string
 	// Admin is "true" or "false" to keep the users that hold the role admin or do
 	// not.
@@ -514,7 +526,7 @@ func (m *Manager) ListUsers(ctx context.Context, f UserFilter) ([]User, error) {
 		for _, r := range rows {
 			u := userFrom(r.ID, r.Name, r.Status, r.Email, r.EmailVerified, r.DisplayName, r.Origin, r.IsBreakGlass, r.DisabledReason,
 				r.ScimExternalID, r.LastLoginAt.Time, r.CreatedAt.Time, r.Revision, "")
-			u.External = r.External
+			u.setExternal(r.External, r.ExternalGroups)
 			if err := fillUser(ctx, qs, &u); err != nil {
 				return err
 			}
@@ -973,6 +985,8 @@ func (m *Manager) PatchUserGroups(ctx context.Context, c Caller, name string, ad
 
 type groupInfo struct {
 	id, name, origin string
+	// external: the group marks its members external (R-AUTH-044).
+	external bool
 }
 
 // resolveGroups looks up the named groups; an unknown one is a 404.
@@ -989,7 +1003,7 @@ func resolveGroups(ctx context.Context, qs *q.Queries, names []string) (map[stri
 		if len(rows) == 0 {
 			return nil, NotFound("The group " + n)
 		}
-		out[n] = groupInfo{id: rows[0].ID, name: rows[0].Name, origin: rows[0].Origin}
+		out[n] = groupInfo{id: rows[0].ID, name: rows[0].Name, origin: rows[0].Origin, external: rows[0].MembersExternal}
 	}
 	return out, nil
 }

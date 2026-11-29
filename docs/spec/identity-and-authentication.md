@@ -1403,8 +1403,9 @@ role binding, membership or owner record may name ([authorization.md](authorizat
 - Users are addressed by username in paths. The record also returns the stable `id`.
 - `avatarUrl` is the path of the user's uploaded avatar, `/api/v1/avatars/<sha256>`, or `null` for a user without one (R-API-055,
   Q-API-210). It is read-only and changes the revision of the record when the avatar changes.
-- `external` says whether the user is an external user (R-AUTH-044): it reads only what it is a member of, what a grant names
-  and what is `public`, never what is `internal` ([authorization.md](authorization.md) R-AUTHZ-030).
+- `external` is the user's own flag; `isExternal` and `externalVia` are derived: the user is external through its flag (`direct`)
+  or a group that marks its members external (`group:<name>`, R-AUTH-044), and reads only what it is a member of, what a grant
+  names and what is `public`, never what is `internal` ([authorization.md](authorization.md) R-AUTHZ-030).
 
 **The catalog's per-user options (IAM-003) map to Quader as follows.** Quader has none of the
 three switches; the table fixes the behavior that replaces each:
@@ -1483,7 +1484,7 @@ API (administrator unless stated; read operations also accept the system scope
 | `GET /api/v1/users?q=&status=&origin=&group=&admin=&external=&limit=&cursor=` | — | Page of users (paging per [api-and-ui.md](api-and-ui.md)) | 200 |
 | `GET /api/v1/users/{username}` | — | User record (below) | 200, 404 |
 | `GET /api/v1/users/me` | — | Own record; any authenticated user | 200, 401 |
-| `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` defaults to `newUsersExternal` (R-AUTH-044) | User with origin `admin`; `subject: null` is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 422 `reserved_name` (reserved username, R-AUTH-007) |
+| `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` is `false` when absent (R-AUTH-044) | User with origin `admin`; `subject: null` is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 422 `reserved_name` (reserved username, R-AUTH-007) |
 | `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities`, `external` (R-AUTH-044: `identities:write`, recent authentication) | User | 200, 400, 404, 409 (`external` of the break-glass account), 412, 428 |
 | `POST /api/v1/users/{username}/disable` | `{"reason": "…", "revokeTokens": true}` | — | 204, 404, 409 (break-glass) |
 | `POST /api/v1/users/{username}/enable` | — | — | 204, 404 |
@@ -1502,6 +1503,8 @@ API (administrator unless stated; read operations also accept the system scope
   "isAdmin": false,
   "adminVia": [],
   "external": false,
+  "isExternal": false,
+  "externalVia": [],
   "identities": [{"provider": "corp", "linked": true}],
   "groups": [{"name": "team-web", "source": "oidc:corp"}],
   "lastLoginAt": "2026-10-28T09:12:00Z",
@@ -1525,47 +1528,65 @@ Acceptance criteria:
 - `POST /api/v1/users` with an existing username gets 409. With the username `me` it gets 422
   `reserved_name`, and an OIDC login whose mapped username is `me` fails with `username_invalid`.
 
-### R-AUTH-044 · The external flag of a user
+### R-AUTH-044 · Who is external: the user's own flag or a group that marks its members external
 Priority: **MVP** · Covers: quader-only
 
-Quader has a user flag `external` as GitLab has it, set by an administrator (owner, 2026-11-11): an external user sees only
-what it is a member of, what a grant names and what is `public`; the level `internal` never admits it
-([authorization.md](authorization.md) R-AUTHZ-030,
-[Q-AUTH-230](#q-auth-230--the-external-flag-is-an-attribute-of-the-user-set-by-an-administrator-and-resolved-with-the-users-status-and-groups)).
+A user is external if its own flag `external` is set or it is a member of at least one group that marks its members external;
+otherwise it is internal (owner, 2026-11-29: "Es gibt eine oder mehrere Gruppen die Personen als externe markieren, ist eine Person
+in einer dieser Gruppen, ist sie externer. Ist sie nicht in einer dieser Gruppen, ist sie interner. Genau so soll es gebaut sein!",
+and a minute after: "Schalter pro Person ebenfalls in Ordnung."). An external user reads only what it is a member of, what a grant
+names and what is `public`; the level `internal` never admits it ([authorization.md](authorization.md) R-AUTHZ-030,
+[Q-AUTH-230](#q-auth-230--a-user-is-external-through-its-own-flag-or-a-group-that-marks-its-members-external)).
 
-- **Who sets it.** A holder of `identities:write` (the roles `admin` and `security-admin`), through `PATCH
-  /api/v1/users/{username}` with `{"external": true}` or `false`, or `POST /api/v1/users`. A change needs recent
-  authentication ([api-and-ui.md](api-and-ui.md) R-API-007). The break-glass account is never external (409); a project
-  Owner cannot set it, and nothing else writes it: no identity-provider claim, no group sync and no SCIM attribute.
-- **New users.** A user created by its first OIDC login, by SCIM or by `POST /api/v1/users` without the member takes the
-  installation's `newUsersExternal` (R-AUTH-040, default `false`) as it stood when the user was created
-  ([Q-AUTH-231](#q-auth-231--a-new-user-takes-the-installations-newusersexternal-whatever-created-it)). Changing the
-  setting changes no existing user.
-- **Only users.** Service accounts, CI mappings and Bastion registrations carry no flag (owner, 2026-11-20): a service account's
-  technical token and a CI token are internal like every signed-in caller, and a Bastion registration is not internal, since it
-  reads nothing on its own credential ([authorization.md](authorization.md) R-AUTHZ-030, Q-AUTHZ-268, Q-AUTHZ-320). A group
-  carries no flag; GitLab's flag is per user, and a group of external people is their memberships.
-- **The user and its tokens.** The flag acts on every credential of the user: its sessions and each of its personal access
-  tokens, as the authentication stage resolves it for the request.
-- **Where it acts.** The authentication stage resolves the flag with the user's status and groups for every request of a UI
-  session or a personal access token, from the principal cache of R-AUTH-023, and hands it to authorization in the subject;
-  a job that continues a request reads it again before each step, as it reads the groups
-  ([authorization.md](authorization.md) Q-AUTHZ-260). A change takes effect on every replica within `auth.revocation_bound`,
-  with or without Valkey, because the write records itself in the change area `auth`.
-- **Audit and journal.** Every change writes `user.external_changed` (before, after) in its transaction. Setting the flag
-  narrows what the user reads, so the event is journaled (`journal: revocation`, R-AUTH-041): a restore to a point before the
-  change sets the flag again; clearing it is not replayed.
-- **What it does not change.** Project memberships, grants, roles, tokens and sessions stay. The flag never refuses a login.
+```mermaid
+flowchart LR
+  F["own flag external"] -->|set| E[external]
+  G["member of a group with<br/>membersExternal"] -->|at least one| E
+  F -->|not set| N{"in a marked group?"}
+  N -->|no| I[internal]
+  N -->|yes| E
+```
+
+| Input | Written by | Recent authentication | Audit event (journaled) |
+|---|---|---|---|
+| The user's `external` | `PATCH /api/v1/users/{username}`, `POST /api/v1/users` (`identities:write`) | yes, on a change | `user.external_changed` |
+| The group's `membersExternal` | `PATCH /api/v1/groups/{name}` (`identities:write`), on a group of any origin (`admin`, `oidc`, `scim`) | yes, on a change | `group.external_changed`; the members are not each logged |
+| Membership of a marked group | every membership source (manual, auto-join, group synchronization, SCIM) | as the membership | the membership's event, with `membersExternal: true` or `externalAdded: true` |
+
+- **Nothing else sets it.** A new user's flag is `false` unless an administrator names it in `POST /api/v1/users`; no
+  identity-provider claim, no SCIM attribute and no installation default writes it. The break-glass account is never external: its
+  flag answers 409 and no group makes it so. A project Owner can neither set the flag nor turn a group's switch.
+- **Only users.** Service accounts, CI mappings and Bastion registrations carry no status (owner, 2026-11-20): a service account in a
+  marked group stays internal, as its technical token and a CI token are; a Bastion registration is not internal, since it reads
+  nothing on its own credential ([authorization.md](authorization.md) R-AUTHZ-030, Q-AUTHZ-268, Q-AUTHZ-320).
+- **The user and its tokens.** The status acts on every credential of the user: its sessions and each personal access token.
+- **Where it is resolved.** The principal cache of R-AUTH-023 derives the status from the flag and the groups it reads into the same
+  entry; the authentication stage hands it to authorization in the subject, and a job reads it again before each step
+  ([authorization.md](authorization.md) Q-AUTHZ-260). A change of the flag, of a membership or of a group's switch records itself in
+  the change area `auth` and takes effect on every replica within `auth.revocation_bound`, with or without Valkey.
+- **What the screens say.** The user record carries `external` (the own flag), `isExternal` and `externalVia` (`direct`,
+  `group:<name>`, as `adminVia`); the group record carries `membersExternal`. `GET /api/v1/users?external=` filters by the status.
+- **Journal.** Setting the flag and turning a switch on narrow, so a restore to a point before either sets it again; clearing
+  either is not replayed (R-AUTH-041). An addition to a marked group is not replayed (added members never are, R-AUTH-041).
+- **What it does not change.** Project memberships, grants, roles, tokens and sessions stay. The status never refuses a login.
 
 Acceptance criteria:
 
-- `PATCH /api/v1/users/alice` with `{"external": true}` and a session older than the window of R-AUTH-011 answers 401
-  `reauthentication_required`; with a recent one 200, and `GET /api/v1/users?external=true` lists `alice`.
-- With `newUsersExternal: true`, the first OIDC login of `erin` creates her with `"external": true`; an `npm view` with her
-  personal access token through a repository whose artifacts are `internal` gets `E404`, and through one whose artifacts are
-  `public` succeeds.
-- A security administrator's token without `admin: true` and without the system item `identities:write` gets 403 on the
+- `PATCH /api/v1/groups/partners` with `{"membersExternal": true}` and a session older than the window of R-AUTH-011 answers 401
+  `reauthentication_required`; with a recent one 200, and `GET /api/v1/users?external=true` lists every member of `partners`.
+- `erin`, own flag off, signs in and the identity provider's group claim puts her in `partners`: an `npm view` with her personal
+  access token through a repository whose artifacts are `internal` gets `E404`, and through one whose artifacts are `public`
+  succeeds. Turning the switch off makes her internal on every replica within `auth.revocation_bound`.
+- `bob`, in `partners` and `vendors`, both marked: turning one off leaves him external; turning both off makes him internal.
+- `dave` with his own flag set and in no group is external (`externalVia: ["direct"]`); added to `partners` his reasons are
+  `["direct", "group:partners"]`.
+- A security administrator's token without `admin: true` and without the system item `identities:write` gets 403 on either
   `PATCH`; a project Owner gets 403.
+
+Built in [external.go](../../internal/auth/principal/external.go) (the rule), the store's `fillEntry` in
+[store.go](../../internal/auth/principal/store.go), `UpdateGroup` in [groups.go](../../internal/auth/principal/groups.go),
+migration `00166_groups_mark_external.sql`; tests `TestR_AUTH_044_*` in [external_test.go](../../internal/auth/principal/external_test.go)
+and [external_test.go](../../test/integration/identity/external_test.go).
 
 
 ### R-AUTH-017 · Self-service profile
@@ -1616,8 +1637,8 @@ Priority: **MVP** · Covers: IAM-013, IAM-014, IAM-016, IAM-018, ADMAPI-013, ADM
 **Group record:**
 
 - Group names match `^[a-z0-9][a-z0-9._-]{0,127}$`.
-- Groups have a description, an `autoJoin` flag (R-AUTH-019) and an origin: `admin`, `oidc` or
-  `scim`.
+- Groups have a description, an `autoJoin` flag (R-AUTH-019), a `membersExternal` switch that makes every member external
+  (R-AUTH-044) and an origin: `admin`, `oidc` or `scim`.
 - `syncDetached` (default `false`) is set only by a journal replay of a rename (R-AUTH-041,
   [Q-AUTH-206](#q-auth-206--a-group-renamed-after-the-restore-point-is-detached-from-group-synchronization-not-renamed)): group
   synchronization (R-AUTH-008) neither fills nor creates a group that carries it, and the replay removed its `oidc:*`
@@ -1645,7 +1666,7 @@ the remaining sources, so the caller sees why the member is still in the group.
 **Ownership and administrator rights:**
 
 - Groups with origin `scim` are owned by the IdP. Renaming them, deleting them or changing their
-  members through the API answers 409 `managed_by_scim`.
+  members through the API answers 409 `managed_by_scim`; their `membersExternal` is Quader's and changes as on any group.
 - Administrator rights and other administration roles come from role bindings in
   [authorization.md](authorization.md) (IAM-016). The group record shows them read-only as
   `roles`.
@@ -1663,7 +1684,8 @@ CREATE TABLE user_group (
   auto_join         boolean NOT NULL DEFAULT false,
   origin            text    NOT NULL CHECK (origin IN ('admin', 'oidc', 'scim')),
   scim_external_id  text UNIQUE,
-  sync_detached     boolean NOT NULL DEFAULT false   -- set by a replayed rename (Q-AUTH-206)
+  sync_detached     boolean NOT NULL DEFAULT false,  -- set by a replayed rename (Q-AUTH-206)
+  members_external  boolean NOT NULL DEFAULT false   -- R-AUTH-044, migration 00166
 );
 
 CREATE TABLE group_membership (
@@ -1683,7 +1705,7 @@ API (administrator; read operations also accept `identities:read`):
 | `POST /api/v1/groups` | `{"name": "team-web", "description": "…", "autoJoin": false, "members": ["alice", "sa:ci-bot"]}` | Group | 201, 400, 404 (unknown member; nothing created), 409 |
 | `GET /api/v1/groups?q=&origin=&limit=&cursor=` | — | Page of groups with member counts | 200 |
 | `GET /api/v1/groups/{name}` | — | Group, including `roles` (read-only) | 200, 404 |
-| `PATCH /api/v1/groups/{name}` | Any of `description`, `autoJoin`, `name` (rename), `syncDetached` (only `false`) | Group | 200, 400, 404, 409, 412, 422, 428 |
+| `PATCH /api/v1/groups/{name}` | Any of `description`, `autoJoin`, `name` (rename), `membersExternal` (R-AUTH-044: recent authentication on a change), `syncDetached` (only `false`) | Group | 200, 400, 401, 404, 409, 412, 422, 428 |
 | `DELETE /api/v1/groups/{name}` | — | — | 204, 404, 409 (`managed_by_scim`) |
 | `GET /api/v1/groups/{name}/members?source=&limit=&cursor=` | — | `{"items": [{"principal": "alice", "kind": "user", "sources": ["manual", "oidc:corp"]}]}` | 200, 404 |
 | `PATCH /api/v1/groups/{name}/members` | `{"add": ["bob"], "remove": ["sa:old-bot"]}` | Resulting member page | 200, 404 (unknown member; nothing applied), 409 |
@@ -1718,8 +1740,8 @@ Priority: **P1** · Covers: IAM-015
 - CI tokens never pick up auto-join groups. Their principal is a CI mapping, not a user, so the
   catalog's widening of CI tokens through default groups (TOK-015) cannot occur.
 - The visibility level `internal` ([authorization.md](authorization.md) R-AUTHZ-030, R-AUTHZ-033) draws a wider line than
-  auto-join groups: it admits every authenticated caller - users, service accounts' technical tokens, CI tokens - except a user
-  flagged external (R-AUTH-044) and that user's tokens. It is how an installation gives `read` to every signed-in caller of the
+  auto-join groups: it admits every authenticated caller - users, service accounts' technical tokens, CI tokens - except an
+  external user (R-AUTH-044) and that user's tokens. It is how an installation gives `read` to every signed-in caller of the
   organization; an auto-join group still covers users only.
 
 Acceptance criteria:
@@ -3694,7 +3716,6 @@ token with `admin: true`; `If-Match` with the `ETag` of the `GET`, Q-AUTH-50) ac
 
 ```json
 {
-  "newUsersExternal": false,
   "tokens": {
     "pat": {"defaultTTLSeconds": 7776000, "maxTTLSeconds": 31536000},
     "sat": {"defaultTTLSeconds": 7776000, "maxTTLSeconds": 31536000},
@@ -3707,13 +3728,10 @@ token with `admin: true`; `If-Match` with the `ETag` of the `GET`, Q-AUTH-50) ac
 
 - Each value must be at most its YAML ceiling, and each default at most its maximum. Otherwise
   400 `exceeds_ceiling` or 400 `default_above_maximum`.
-- `newUsersExternal` (default `false`) is the `external` flag every user created later starts with (R-AUTH-044); it changes
-  no existing user.
 - Every change writes `settings.auth.changed` with the before and after values, and records
   itself in the change area `auth` in the same transaction, so every replica applies it within
   the revocation bound of R-AUTH-023. Its journal entry carries the two runtime maxima
-  (`tokens.pat.maxTTLSeconds`, `tokens.sat.maxTTLSeconds`) before and after (R-AUTH-041); `newUsersExternal` decides only
-  users created later and is not part of it.
+  (`tokens.pat.maxTTLSeconds`, `tokens.sat.maxTTLSeconds`) before and after (R-AUTH-041).
 
 The declarative configuration-as-code file (P1,
 [operations-and-observability.md](operations-and-observability.md)) may set these values. It
@@ -3724,7 +3742,6 @@ Data model:
 ```sql
 CREATE TABLE auth_settings (
   singleton            boolean     PRIMARY KEY DEFAULT true CHECK (singleton),
-  new_users_external   boolean     NOT NULL DEFAULT false,      -- R-AUTH-044; migration 00074 drops anonymous_access
   pat_default_ttl      interval,   -- NULL = YAML value
   pat_max_ttl          interval,
   sat_default_ttl      interval,
@@ -3739,8 +3756,7 @@ Acceptance criteria:
 
 - `PATCH` with `maxTTLSeconds` above the YAML ceiling gets 400 `exceeds_ceiling`.
 - `PATCH` with `{"anonymousAccess": true}` answers 400: the member does not exist (R-API-003).
-- Setting `newUsersExternal` to `true` records one `settings.auth.changed`; the next first login creates an external user,
-  and every user that existed keeps its flag.
+- `PATCH` with `{"newUsersExternal": true}` answers 400: the member does not exist; who is external is R-AUTH-044.
 
 ### R-AUTH-041 · Authentication audit events
 Priority: **MVP** · Covers: OPS-022, OPS-023
@@ -3786,7 +3802,7 @@ or authorization codes.
 | `user.groups.claim_missing` | R-AUTH-008, with provider, reason (`absent`, `wrong_type`, `overage`), the previous reason when the reason changed, and `onMissingClaim`; outcome `warning` | yes, once per change of the identity's state to missing or to another reason (Q-AUTH-400), not at every login; the metric counts every login |
 | `user.groups.claim_returned` | R-AUTH-008, with provider, the reason the claim was missing for, `missingSince` and `onMissingClaim`; outcome `success` | yes, once when a login of an identity whose claim was missing delivers it again (Q-AUTH-401) |
 | `user.groups.result_skipped` | R-AUTH-008, with provider, `skipped` (at most 20 results of the group rules that are no group name, each cut to 128 characters) and `count`; outcome `warning`, reason `invalid_group_name` | yes, once per change of the identity's set of skipped results to another set that is not empty ([Q-AUTH-422](#q-auth-422--a-skipped-result-of-a-group-rule-is-an-event-of-its-own-recorded-when-the-identitys-set-of-them-changes)), not at every login |
-| `group.created`, `group.updated`, `group.deleted`, `group.members.changed` | R-AUTH-018, R-AUTH-039 | yes |
+| `group.created`, `group.updated`, `group.deleted`, `group.members.changed` | R-AUTH-018, R-AUTH-039; `group.members.changed` carries `membersExternal: true` for a group that marks its members external, `user.groups.synced` `externalAdded: true` when the user joined one (R-AUTH-044) | yes |
 | `serviceaccount.created`, `serviceaccount.updated`, `serviceaccount.disabled`, `serviceaccount.deleted` | R-AUTH-020, R-AUTH-046; `details.level` (`instance`, `project`, `repository`), `details.repository` for a repository's account, `details.actions` on a change of its rights, `details.moved` with the old and new name when its repository moved | yes |
 | `technicaltoken.created`, `technicaltoken.updated`, `technicaltoken.deleted` | R-AUTH-045: the account, the token's ID and name; `token.created` and `token.revoked` of its secrets carry `technicalToken` | yes |
 | `bastion.created`, `bastion.updated`, `bastion.disabled`, `bastion.enabled`, `bastion.deleted` | R-BAS-004 ([bastion.md](bastion.md)); the token events of a Bastion token (`token.created`, `token.revoked`) carry `resource_type` `bastion` | yes; `bastion.disabled` and `bastion.deleted` carry a journal entry (Q-BAS-145, R-BAS-133), `bastion.updated` one when it removed networks (R-BAS-017) |
@@ -3795,6 +3811,7 @@ or authorization codes.
 | `cli_login.poll_refused` | R-AUTH-034 address binding, with the refused and the requesting address | yes, once per change of the refused address within a login, decided under the row's lock (R-AUTH-034) |
 | `settings.auth.changed` | R-AUTH-040 | yes |
 | `user.external_changed` | R-AUTH-044: the user's ID and name, `external` before and after | yes |
+| `group.external_changed` | R-AUTH-044: the group's ID and name, `membersExternal` before and after; the members are not each logged | yes |
 
 **Revocation journal (MVP).** A database restore to time *t* undoes every access removal made
 after *t* (H-37 in [ha-and-helm.md](ha-and-helm.md)). The events below are therefore flagged
@@ -3821,8 +3838,9 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
 | `bastion.updated` | The registration's principal ID and name, and the networks removed, only when the change removed some ([bastion.md](bastion.md) R-BAS-017) | Remove those networks from the registration's list |
 | `group.members.changed` | The group, and the removed memberships, each with its member and source (`manual`, `auto`, `scim`) | Remove each removed membership with its source |
 | `user.groups.synced` | The user, and the removed memberships, each with its group and source `oidc:<providerId>` | Remove each removed membership with its source |
-| `settings.auth.changed` | On every change: `tokens.pat.maxTTLSeconds` and `tokens.sat.maxTTLSeconds` before and after (`null` is the YAML value); the defaults, the expiry notice and `newUsersExternal` are not part of the entry | Update rule with the comparators below, value by value ([Q-AUTH-207](#q-auth-207--the-token-lifetime-maxima-are-journaled-and-the-replay-lowers-each-to-the-smaller-value)) |
+| `settings.auth.changed` | On every change: `tokens.pat.maxTTLSeconds` and `tokens.sat.maxTTLSeconds` before and after (`null` is the YAML value); the defaults and the expiry notice are not part of the entry | Update rule with the comparators below, value by value ([Q-AUTH-207](#q-auth-207--the-token-lifetime-maxima-are-journaled-and-the-replay-lowers-each-to-the-smaller-value)) |
 | `user.external_changed` | Principal ID and username; `external` before and after (R-AUTH-044) | Update rule with the comparator below: set the flag, never clear it |
+| `group.external_changed` | Principal ID and name of the group; `membersExternal` before and after (R-AUTH-044) | The same comparator on the switch: turn it on, never off |
 
 - **Replay never deletes a user or service account.** A replayed deletion disables the principal,
   which already makes its tokens fail with `principal_disabled` (R-AUTH-016, R-AUTH-020), and
@@ -3832,10 +3850,10 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
   of the two membership events, including `PATCH /api/v1/users/{username}/groups` (as
   `group.members.changed`) and SCIM group changes. Added memberships are not part of the entry and
   are never replayed.
-- **Comparator for the external flag** (R-AUTH-044). `narrows(current, after)` is true when `after.external` is `true`
-  (external narrows internal) or equals the current flag of the user of the journaled ID, and false when `after` is `false`
-  while the current flag is `true`. Replay can therefore set the flag but never clear it; an entry that cleared it is skipped
-  under case 2 of R-HA-054.
+- **Comparator for the external flag and a group's switch** (R-AUTH-044). `narrows(current, after)` is true when `after` is
+  `true` (external narrows internal) or equals the current value of the user or group of the journaled ID, and false when `after`
+  is `false` while the current value is `true`. Replay can therefore set either but never clear it; an entry that cleared it is
+  skipped under case 2 of R-HA-054.
 - **Comparator for the actions of a repository's account** (R-AUTHZ-039). `narrows(current, after)` is true when every action of
   `after` is in `current`.
 - **Comparator for the auto-join flag** (R-AUTH-019). The same order: `narrows(current, after)` is
@@ -3867,7 +3885,7 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
   number of tokens (Q-AUTH-198).
 - **Not journaled.** The break-glass account's `enabled` state, the YAML ceilings of R-AUTH-026 and the
   endpoints' `auth.anonymous` live in the configuration file, not in PostgreSQL, so a restore does not
-  change them; `newUsersExternal` decides only users created later. The runtime default lifetimes and the expiry notice bound nothing a caller can ask for (a request may name any
+  change them. The runtime default lifetimes and the expiry notice bound nothing a caller can ask for (a request may name any
   lifetime up to the maximum), and a profile change of `email` or `displayName` matches no identity (R-AUTH-007).
 
 **Metrics.** Proposed names, which the operations page may rename:
@@ -5202,7 +5220,7 @@ session shows; the UI shell shows the groups of the principal (R-API-021).
 
 ### Q-AUTH-45 · The settings document can be sent back
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Changed by [Q-AUTH-232](#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)**: the runtime values at the top are `newUsersExternal` and `tokens`.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Changed by [Q-AUTH-232](#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)** and [Q-AUTH-230](#q-auth-230--a-user-is-external-through-its-own-flag-or-a-group-that-marks-its-members-external): the runtime value at the top is `tokens`.
 
 R-AUTH-040 lists three groups for `GET` and a flat body for `PATCH`.
 
@@ -6229,49 +6247,33 @@ Tests: `TestR_AUTH_028_TheOwnersRoleIsShownOnlyWithIdentitiesRead` and `TestR_AU
 in [tokens_admin_fact_test.go](../../internal/api/v1/tokens_admin_fact_test.go); the token administration's spec in
 [token-admin.spec.ts](../../web/src/app/features/tokens/token-admin.spec.ts).
 
-### Q-AUTH-230 · The external flag is an attribute of the user, set by an administrator and resolved with the user's status and groups
+### Q-AUTH-230 · A user is external through its own flag or a group that marks its members external
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That
-Quader has a user flag set by an administrator, as GitLab has it, is the owner's decision of 2026-11-11; the options below decide
-its form.
+Status: **Decided by the owner on 2026-11-29** — (b) together with the user's flag of (a).
 
-| Option | What it means | For | Against |
-|---|---|---|---|
-| (a) A column of `app_user`, written by `identities:write`, resolved by the stage with status and groups (chosen) | R-AUTH-044 | As GitLab; one place to look; it takes the path a disable takes, so its bound is the revocation bound; a job re-reads it with the groups | Set by hand for each user (H-882) |
-| (b) Groups marked external | A user in such a group is external | One flag for many people; the IdP's group claim can carry it | Not what the owner asked; a user leaves "external" by leaving a group, which the IdP decides |
-| (c) Set from an identity-provider claim at every login | Automatic | No administrator step | The flag follows the IdP's mapping, not Quader's administrator, and a token used between logins keeps the old value |
+The correction. The owner's rule of 2026-11-11 was recorded here as "a user flag set by an administrator, as GitLab has it", with
+option (b), groups marked external, refused as "not what the owner asked"; the development agent then added the installation
+setting `newUsersExternal` on its own (the former Q-AUTH-231). Both were wrong. The owner on 2026-11-29: "newUsersExternal ist eine
+absolute Schwachsinnsoption, die du allein entschieden hast. Komplett Ausbau dieses Parameters. Es wird genau so gebaut wie ich es
+damals geschrieben habe. Es gibt eine oder mehrere Gruppen die Personen als externe markieren, ist eine Person in einer dieser
+Gruppen, ist sie externer. Ist sie nicht in einer dieser Gruppen, ist sie interner. Genau so soll es gebaut sein!" A minute after:
+"Schalter pro Person ebenfalls in Ordnung."
 
-**Choice:** (a).
+| Option | What it means |
+|---|---|
+| (a) A flag of the user, written by `identities:write` | Kept beside (b): "Schalter pro Person ebenfalls in Ordnung" |
+| (b) One or more groups mark their members external | The owner's rule: a member of such a group is external |
+| (c) Set from an identity-provider claim at every login | Not asked for; a group the provider fills does it through (b) |
+| `newUsersExternal`, an installation default for new users | Removed: never asked for |
 
-**Rationale:** the owner chose the GitLab user flag. Its value belongs where the user's status lives, and the stage already
-resolves status and groups per request from the principal cache, so the flag reaches authorization with the same freshness as a
-disable. (c) stays possible later as a source of the same column. The development agent would revisit this if partners are
-onboarded through the same identity provider in numbers that make the hand-set flag a burden; `newUsersExternal` (Q-AUTH-231)
-covers the first step.
+**Choice:** a user is external if its own flag is set or it is a member of at least one group whose switch `membersExternal` is on;
+otherwise internal. Any number of groups may carry the switch, a group of any origin; the switch is set by a holder of
+`identities:write` with recent authentication, as the flag. The status is derived where the groups are resolved (the principal
+cache, R-AUTH-023), so it follows a change of the flag, of a membership and of a switch within the revocation bound.
 
-**Applied in the spec:** R-AUTH-044, R-AUTH-016 (`external`, the API, the data model), R-AUTH-041;
-[authorization.md](authorization.md) R-AUTHZ-030.
-
-### Q-AUTH-231 · A new user takes the installation's `newUsersExternal`, whatever created it
-
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
-
-Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
-
-| Option | What it means | For | Against |
-|---|---|---|---|
-| (a) A runtime setting `newUsersExternal` of the authentication settings, default `false` (chosen) | GitLab's "new users set to external" | An installation whose identity provider serves partners closes the window between a first login and the administrator's flag; small | One more setting |
-| (b) Every new user internal | No setting | Simplest | Between a partner's first login and the flag, the partner reads every internal repository |
-| (c) Every new user external | No setting, the other default | Fail closed | Every employee needs an administrator before reading anything internal |
-
-**Choice:** (a), on `PATCH /api/v1/settings/auth` (R-AUTH-040), applied by every path that creates a user: the first OIDC login,
-SCIM and `POST /api/v1/users` without `external`.
-
-**Rationale:** the default `false` matches GitLab and keeps the usual installation, where the identity provider holds employees,
-usable on day one; the setting gives the other installations a fail-closed start. The development agent would revisit this if
-GitLab's internal-users email pattern is needed, which would be a second input of the same choice.
-
-**Applied in the spec:** R-AUTH-040, R-AUTH-044, R-AUTH-016.
+**Applied in the spec:** R-AUTH-044, R-AUTH-016 (the user and group records, the API, the data model), R-AUTH-018, R-AUTH-040 (the
+setting is gone), R-AUTH-041; [authorization.md](authorization.md) R-AUTHZ-030; [api-and-ui.md](api-and-ui.md) R-UI-025, R-UI-031,
+R-UI-056; [visibility.md](../security/visibility.md) (H-882 closed).
 
 ### Q-AUTH-232 · The default endpoint's `auth.anonymous` is the operator's ceiling of public content, and the runtime switch goes
 
@@ -6319,14 +6321,17 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The insert of the user reads `newUsersExternal` in its own statement when the creator names no value; a change moves `principal.revision`; the recent-authentication gate is called when the value would change (chosen) | One statement for the admin API, the first OIDC login and SCIM; the user's ETag reflects the flag | No path can create a user without the default; a body obtained by `GET` and sent back does not ask again | The trigger of the revision lists one more column |
-| (b) The creators read the setting and pass the value | Each path decides | No SQL logic | A new creation path that forgets it creates an internal user under `newUsersExternal: true` |
+| (a) The insert of the user writes the creator's value, `false` unless `POST /api/v1/users` names `true`; a change moves `principal.revision`; the recent-authentication gate is called when the value would change (chosen) | One statement for the admin API, the first OIDC login and SCIM; the user's ETag reflects the flag | A body obtained by `GET` and sent back does not ask again | The trigger of the revision lists one more column |
+| (b) The flag in a table of its own | A row per external user | The user row stays as it was | One more join on every principal load |
 
 **Choice:** (a), migrations `00074_external_users.sql`. A change records `user.external_changed` with the user by ID and the value before and
-after (journaled), notifies the change area `auth`, and the stage reads the flag with the status and the groups from the principal cache
-for every request of a session or a token; a job that continues a request reads it again with the groups.
+after (journaled), notifies the change area `auth`, and the principal cache derives the status from the flag and the groups for every
+request of a session or a token (R-AUTH-044); a job that continues a request reads it again with the groups. A group's switch
+(`user_group.members_external`, migration `00166_groups_mark_external.sql`) takes the same path: it moves the group's revision, asks the
+same gate, records `group.external_changed` and flushes the principal cache (change kind `group`).
 
-**Rationale:** R-AUTH-044 says the default is the setting as it stood when the user was created, whatever created it.
+**Rationale:** the flag belongs where the user's status lives, and the cache that holds the groups is the one place that can derive
+the status from both.
 
 **Applied in the spec:** R-AUTH-044, R-AUTH-040.
 

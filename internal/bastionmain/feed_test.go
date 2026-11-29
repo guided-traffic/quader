@@ -54,6 +54,19 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		},
 		{"group.members.changed that only added members widens", FeedEvent{Action: audit.EventGroupMembersChanged, Details: []byte(`{"added":[{"member":"carol","source":"api"}],"removed":[]}`)}, nil},
 		{
+			"R-AUTH-044 an addition to a group that marks its members external narrows the added member",
+			FeedEvent{
+				Action:  audit.EventGroupMembersChanged,
+				Details: []byte(`{"added":[{"member":"carol","source":"manual"}],"removed":[{"member":"alice","source":"manual"}],"membersExternal":true}`),
+			},
+			[]rawEntry{{kind: iface.FeedPrincipal, names: []string{"alice", "carol"}}},
+		},
+		{
+			"R-AUTH-044 user.groups.synced that joined a group marking its members external narrows the user",
+			FeedEvent{Action: audit.EventUserGroupsSynced, ResourceID: u1, Details: []byte(`{"added":["partners"],"removed":[],"externalAdded":true}`)},
+			[]rawEntry{{kind: iface.FeedPrincipal, principals: []string{u1}}},
+		},
+		{
 			"authz.role.unbound from a user",
 			FeedEvent{Action: "authz.role.unbound", Details: []byte(`{"role":"admin","principal":"user:alice","principalId":"` + u1 + `"}`)},
 			[]rawEntry{{kind: iface.FeedPrincipal, principals: []string{u1}}},
@@ -104,7 +117,7 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		}, []rawEntry{{kind: iface.FeedSettings}}},
 		{"settings.auth.changed asks the handshake again and drops nothing", FeedEvent{
 			Action:  audit.EventSettingsAuthChanged,
-			Details: []byte(`{"before":{"newUsersExternal":false},"after":{"newUsersExternal":true}}`),
+			Details: []byte(`{"before":{"expiryNoticeSeconds":null},"after":{"expiryNoticeSeconds":3600}}`),
 		}, []rawEntry{{kind: iface.FeedSettings}}},
 		{"R-BAS-093 a Bastion's configuration changed: every Bastion handshakes again and drops nothing", FeedEvent{
 			Action: audit.EventBastionConfigurationChanged, Details: []byte(`{"parts":["mode"],"before":{"mode":"enforce"},"after":{"mode":"audit"}}`),
@@ -131,6 +144,12 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		{"a user whose external flag is cleared widens only", FeedEvent{
 			Action: audit.EventUserExternalChanged, ResourceID: u1,
 			Details: []byte(`{"before":true,"after":false}`),
+		}, nil},
+		{"R-AUTH-044 a group that marks its members external drops every permission answer", FeedEvent{
+			Action: audit.EventGroupExternalChanged, Details: []byte(`{"before":false,"after":true}`),
+		}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"R-AUTH-044 a group whose switch is turned off widens only", FeedEvent{
+			Action: audit.EventGroupExternalChanged, Details: []byte(`{"before":true,"after":false}`),
 		}, nil},
 		{"npm.unpublish names the repository", FeedEvent{Action: audit.EventNPMUnpublish, Repository: "web/npm-local"}, []rawEntry{{kind: iface.FeedContent, repository: "web/npm-local"}}},
 		{"package.deleted names the repository", FeedEvent{Action: audit.EventPackageDeleted, Repository: "web/nuget-local"}, []rawEntry{{kind: iface.FeedContent, repository: "web/nuget-local"}}},

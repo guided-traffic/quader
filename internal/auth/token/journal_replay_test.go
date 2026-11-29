@@ -77,10 +77,10 @@ func TestR_AUTH_041_SettingsEntriesAreReadPartByPart(t *testing.T) {
 		}
 	}
 	for name, bad := range map[string]string{
-		"not an object": `[]`,
-		"nothing":       `{}`,
-		"all dropped":   `{"tokens":{"pat":` + maxOf(`5`) + `,"sat":null}}`,
-		"only a flag":   `{"newUsersExternal":{"before":false,"after":true}}`,
+		"not an object":          `[]`,
+		"nothing":                `{}`,
+		"all dropped":            `{"tokens":{"pat":` + maxOf(`5`) + `,"sat":null}}`,
+		"only an unknown member": `{"unknown":{"before":false,"after":true}}`,
 	} {
 		o := journal.Object{Event: audit.EventSettingsAuthChanged, Entry: json.RawMessage(bad)}
 		if _, ok := readSettingsEntry(o); ok {

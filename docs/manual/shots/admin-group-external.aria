@@ -1,0 +1,55 @@
+- heading "partners" [level=1]
+- text: Group Name
+- textbox "Name": partners
+- text: Origin
+- textbox "Origin": Created by an administrator
+- text: Created
+- textbox "Created": <time>
+- text: Description
+- textbox "Description": People of partner companies under a contract.
+- checkbox "Every user joins this group automatically"
+- text: Every user joins this group automatically
+- button "Save changes" [disabled]
+- checkbox "Members are external" [checked]
+- text: Members are external
+- button "About Members are external"
+- button "Save changes (members are external)" [disabled]
+- heading "Members (1)" [level=2]:
+  - button "Members (1)" [expanded]
+- paragraph: Who is in the group and where each membership comes from.
+- text: Source
+- combobox "Source":
+  - option "All sources" [selected]
+  - option "Manual"
+  - option "Auto-join"
+- region "Members":
+  - table "Members and where each membership comes from":
+    - caption: Members and where each membership comes from
+    - rowgroup:
+      - row "Member Sources Actions":
+        - columnheader "Member"
+        - columnheader "Sources"
+        - columnheader "Actions"
+    - rowgroup:
+      - row "Pia Partner @pia.partner Manual Remove pia.partner":
+        - rowheader "Pia Partner @pia.partner":
+          - link "Pia Partner":
+            - /url: /ui/admin/users/pia.partner
+          - text: "@pia.partner"
+        - cell "Manual"
+        - cell "Remove pia.partner":
+          - button "Remove pia.partner"
+- text: Add a member
+- combobox "Add a member"
+- paragraph: "A user or a service account: type its name."
+- status
+- button "Add" [disabled]
+- heading "System roles" [level=2]:
+  - button "System roles"
+- paragraph: The roles bound to this group.
+- heading "Permission policies naming this group" [level=2]:
+  - button "Permission policies naming this group"
+- paragraph: "Read only: the policies that grant to this group."
+- heading "Advanced" [level=2]:
+  - button "Advanced"
+- paragraph: Delete this group.

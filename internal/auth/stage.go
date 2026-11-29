@@ -535,9 +535,10 @@ func (s *Stage) groups(ctx context.Context, id string) ([]principal.GroupRef, er
 	return g, nil
 }
 
-// external is the user's external flag as the principal cache holds it (R-AUTH-044), read with the status and the groups of
-// the same entry, so a change reaches the next request of a session or a personal access token within auth.revocation_bound
-// (R-AUTH-023). A principal the cache does not know is not external; the kinds that carry no flag read false.
+// external is the user's status as the principal cache derives it (R-AUTH-044): its own flag or a group that marks its members
+// external, read with the status and the groups of the same entry, so a change of the flag, of a membership or of a group's switch
+// reaches the next request of a session or a personal access token within auth.revocation_bound (R-AUTH-023). A principal the
+// cache does not know is not external; the kinds that carry no status read false.
 func (s *Stage) external(ctx context.Context, id string) (bool, error) {
 	p, err := s.o.Principals.ByID(ctx, id)
 	switch {

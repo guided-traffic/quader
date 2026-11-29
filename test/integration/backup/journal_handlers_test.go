@@ -443,6 +443,35 @@ func TestR_AUTH_044_ExternalFlagReplay(t *testing.T) {
 	}
 }
 
+// TestR_AUTH_044_GroupExternalReplay: group.external_changed turns a group's switch on again when the entry turned it on and never
+// turns it off.
+func TestR_AUTH_044_GroupExternalReplay(t *testing.T) {
+	e := newJEnv(t)
+	e.stack.User("zoe", "partners", "vendors")
+	group := func(name string) testenv.Person {
+		return testenv.Person{ID: e.count("SELECT id::text FROM principal WHERE kind = 'group' AND name = $1", name), Name: name, Kind: "group"}
+	}
+	partners, vendors := group("partners"), group("vendors")
+	e.stack.Exec("UPDATE user_group SET members_external = true WHERE principal_id = $1::uuid", vendors.ID)
+	entry := func(id string, before, after bool) ev {
+		return ev{"group.external_changed", fmt.Sprintf(`{"principalId":%q,"before":%t,"after":%t}`, id, before, after)}
+	}
+	_, out := e.replayEvents(
+		entry(partners.ID, false, true),
+		entry(partners.ID, false, true),
+		entry(vendors.ID, true, false),
+		entry("0192f1c4-0000-7000-8000-00000000dead", false, true),
+		ev{"group.external_changed", fmt.Sprintf(`{"principalId":%q}`, partners.ID)},
+	)
+	e.want(out, journal.Applied, journal.AlreadyInEffect, journal.Skipped, journal.SubjectUnknown, journal.Skipped)
+	marked := func(id string) string {
+		return e.count("SELECT members_external::text FROM user_group WHERE principal_id = $1::uuid", id)
+	}
+	if marked(partners.ID) != "true" || marked(vendors.ID) != "true" {
+		t.Errorf("partners %s, vendors %s: the switch is turned on, never off", marked(partners.ID), marked(vendors.ID))
+	}
+}
+
 // TestR_AUTHZ_036_RepositoryLevelsReplay: authz.settings.changed names the two levels of a repository as visibility.artifacts and
 // visibility.wiki (R-AUTHZ-036). A lowering is applied, one that is in effect is reported so, one that opens content is skipped,
 // and the wiki never stays above the artifacts.

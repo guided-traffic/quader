@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/tables"
 )
 
-// TestVisibilityMigrations checks 00073_visibility, 00074_external_users and 00075_principal_builtins (R-AUTHZ-033, R-AUTH-044,
+// TestVisibilityMigrations checks 00073_visibility, 00074_external_users, 00075_principal_builtins and 00166_groups_mark_external (R-AUTHZ-033, R-AUTH-044,
 // Q-AUTHZ-276, Q-AUTHZ-279): the columns and the rules of the container in the database, the external flag, and the guards that
 // keep a grant from naming the anonymous principal.
 func TestVisibilityMigrations(t *testing.T) {
@@ -71,14 +71,24 @@ func TestVisibilityMigrations(t *testing.T) {
 		}
 	})
 
-	t.Run("R-AUTH-044 the external flag of a user and the setting new users take", func(t *testing.T) {
+	t.Run("R-AUTH-044 the external flag of a user and the switch of a group", func(t *testing.T) {
 		mustExec(t, admin, "INSERT INTO quader.principal (id, kind, name) VALUES (gen_random_uuid(), 'user', 'erin')")
 		mustExec(t, admin, "INSERT INTO quader.app_user (principal_id, origin) SELECT id, 'admin' FROM quader.principal WHERE name = 'erin'")
 		if scalar[bool](t, admin, "SELECT external FROM quader.app_user u JOIN quader.principal p ON p.id = u.principal_id WHERE p.name = 'erin'") {
 			t.Error("a user is external by default")
 		}
-		if scalar[bool](t, admin, "SELECT new_users_external FROM quader.auth_settings WHERE singleton") {
-			t.Error("new users are external by default")
+		if scalar[bool](t, admin, "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'quader' AND table_name = 'auth_settings' AND column_name = 'new_users_external')") {
+			t.Error("auth_settings still holds the setting new users took")
+		}
+		mustExec(t, admin, "INSERT INTO quader.principal (id, kind, name) VALUES (gen_random_uuid(), 'group', 'partners')")
+		mustExec(t, admin, "INSERT INTO quader.user_group (principal_id, origin) SELECT id, 'admin' FROM quader.principal WHERE name = 'partners'")
+		if scalar[bool](t, admin, "SELECT members_external FROM quader.user_group g JOIN quader.principal p ON p.id = g.principal_id WHERE p.name = 'partners'") {
+			t.Error("a group marks its members external by default")
+		}
+		before := scalar[int64](t, admin, "SELECT revision FROM quader.principal WHERE name = 'partners'")
+		mustExec(t, admin, "UPDATE quader.user_group SET members_external = true WHERE principal_id = (SELECT id FROM quader.principal WHERE name = 'partners')")
+		if scalar[int64](t, admin, "SELECT revision FROM quader.principal WHERE name = 'partners'") == before {
+			t.Error("turning the switch does not move the group's revision")
 		}
 		if scalar[bool](t, admin, "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'quader' AND table_name = 'auth_settings' AND column_name = 'anonymous_access')") {
 			t.Error("auth_settings still holds the anonymous switch")

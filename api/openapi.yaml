@@ -2186,7 +2186,8 @@ paths:
       description: |
         Users ordered by username (R-AUTH-016). `status=locked` lists the break-glass account while its lockout is
         in force (R-AUTH-038); `admin=true` keeps the users that hold the role `admin` directly or through a group;
-        `external=true` keeps the users flagged external (R-AUTH-044). Cursor pagination (R-API-010) over `username`.
+        `external=true` keeps the external users, by their own flag or a group that marks its members external (R-AUTH-044).
+        Cursor pagination (R-API-010) over `username`.
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -2216,7 +2217,7 @@ paths:
             type: boolean
         - name: external
           in: query
-          description: "`true` keeps the users flagged external, `false` the others (R-AUTH-044)."
+          description: "`true` keeps the external users (own flag or a marked group), `false` the internal ones (R-AUTH-044)."
           schema:
             type: boolean
         - name: sort
@@ -2254,8 +2255,8 @@ paths:
       tags: [users]
       summary: Create a user
       description: |
-        Creates a user with origin `admin`. `external` takes the installation's `newUsersExternal` when the body omits it
-        (R-AUTH-044). A pending identity link (`subject: null`) is completed by the user's first
+        Creates a user with origin `admin`; `external` sets the user's own external flag (R-AUTH-044, default `false`).
+        A pending identity link (`subject: null`) is completed by the user's first
         login at that provider (R-AUTH-007). A username that is reserved, such as `me` or the break-glass account's,
         answers `422 reserved_name`; an existing one `409`. Optional `Idempotency-Key`.
       x-quader-permission:
@@ -2541,7 +2542,7 @@ paths:
       summary: Correct a user's profile data
       description: |
         An administrator can correct `displayName`, `email` and the pending `identities` until the user's next login
-        overwrites the first two (R-AUTH-016), and sets the `external` flag (R-AUTH-044): a change of `external` needs recent
+        overwrites the first two (R-AUTH-016), and sets the user's own `external` flag (R-AUTH-044): a change of it needs recent
         authentication (`401 reauthentication_required`), writes `user.external_changed` and answers `409` for the break-glass
         account. The body is a JSON merge patch; the read-only members of the user
         record are accepted and ignored, so a body obtained by `GET` can be sent back.
@@ -2951,10 +2952,12 @@ paths:
       tags: [groups]
       summary: Change a group
       description: |
-        `description`, `autoJoin`, `name` (a rename) and `syncDetached`, which accepts only `false` and attaches a detached group
-        to group synchronization again; `true` answers `422 validation_failed` with the pointer `/syncDetached`
-        (R-AUTH-018, Q-AUTH-206). A group owned by the identity provider's SCIM client answers
-        `409 managed_by_scim`; auto-join on a group with an administration role binding answers
+        `description`, `autoJoin`, `name` (a rename), `membersExternal` and `syncDetached`, which accepts only `false` and
+        attaches a detached group to group synchronization again; `true` answers `422 validation_failed` with the pointer
+        `/syncDetached` (R-AUTH-018, Q-AUTH-206). `membersExternal` marks every member of the group external (R-AUTH-044); a
+        change of it needs recent authentication (`401 reauthentication_required`), writes `group.updated` and is accepted on
+        every group, also one owned by the identity provider. A change of `name` or `description` of a group owned by the
+        identity provider's SCIM client answers `409 managed_by_scim`; auto-join on a group with an administration role binding answers
         `409 auto_join_admin_conflict` (R-AUTH-018, R-AUTH-019); auto-join on a group that is a member of a project answers
         `409 auto_join_member_conflict` and names the projects (R-AUTHZ-026). JSON merge patch; read-only members are ignored.
       x-quader-permission:
@@ -5680,7 +5683,7 @@ paths:
       tags: [auth-settings]
       summary: Change the runtime authentication settings
       description: |
-        JSON merge patch of `newUsersExternal` and the token lifetimes (R-AUTH-040). Each value must be at most its YAML
+        JSON merge patch of the token lifetimes (R-AUTH-040). Each value must be at most its YAML
         ceiling (`400 exceeds_ceiling`) and each default at most its maximum (`400 default_above_maximum`). A session needs a recent authentication (`401 reauthentication_required`). The change is in force on
         every replica within the revocation bound and writes `settings.auth.changed`.
       x-quader-recent-auth: true
@@ -26552,9 +26555,11 @@ components:
           description: What the latest login did with the memberships synchronized from the provider.
     User:
       type: object
-      description: A user (R-AUTH-016). `isAdmin`, `adminVia` and `lockedUntil` are derived and read only.
+      description: |
+        A user (R-AUTH-016). `isAdmin`, `adminVia`, `isExternal`, `externalVia` and `lockedUntil` are derived and read only.
       required: [id, username, email, emailVerified, displayName, origin, status, disabledReason, isAdmin, adminVia,
-                 identities, groups, groupClaimMissing, lockedUntil, lastLoginAt, createdAt, avatarUrl, external]
+                 identities, groups, groupClaimMissing, lockedUntil, lastLoginAt, createdAt, avatarUrl, external, isExternal,
+                 externalVia]
       properties:
         id:
           type: string
@@ -26584,9 +26589,17 @@ components:
           description: "`admin`, `dormant` or `scim` while the user is disabled."
         external:
           type: boolean
+          description: The user's own external flag, set by an administrator (R-AUTH-044).
+        isExternal:
+          type: boolean
           description: |
-            The user is flagged external (R-AUTH-044): it reads only what it is a member of, what a grant names and what is
-            `public`; the level `internal` never admits it. Set by an administrator.
+            The user is external (R-AUTH-044): its own flag is set or it is a member of a group that marks its members external.
+            It reads only what it is a member of, what a grant names and what is `public`; the level `internal` never admits it.
+        externalVia:
+          type: array
+          description: "Why the user is external: `direct` (its own flag) and `group:<name>` for each marked group; empty for an internal user."
+          items:
+            type: string
         isAdmin:
           type: boolean
         adminVia:
@@ -26624,6 +26637,8 @@ components:
         displayName: Alice Example
         avatarUrl: null
         external: false
+        isExternal: false
+        externalVia: []
         origin: jit
         status: active
         disabledReason: null
@@ -26669,7 +26684,7 @@ components:
           type: [string, "null"]
         external:
           type: boolean
-          description: The external flag (R-AUTH-044). Absent takes the installation's `newUsersExternal`.
+          description: The user's own external flag (R-AUTH-044); absent is `false`.
         identities:
           type: array
           items:
@@ -26689,7 +26704,7 @@ components:
           type: [string, "null"]
         external:
           type: boolean
-          description: The external flag (R-AUTH-044); a change needs recent authentication.
+          description: The user's own external flag (R-AUTH-044); a change needs recent authentication.
         identities:
           type: array
           description: Replaces the pending links; a linked identity stays.
@@ -26732,7 +26747,7 @@ components:
     Group:
       type: object
       description: A group (R-AUTH-018). `roles`, `memberCount` and `syncDetached` are read only here; `syncDetached` is cleared with `PATCH`.
-      required: [id, name, description, autoJoin, syncDetached, origin, memberCount, roles, createdAt]
+      required: [id, name, description, autoJoin, membersExternal, syncDetached, origin, memberCount, roles, createdAt]
       properties:
         id:
           type: string
@@ -26743,6 +26758,11 @@ components:
           type: string
         autoJoin:
           type: boolean
+        membersExternal:
+          type: boolean
+          description: |
+            Every member of the group is external (R-AUTH-044): a user is external when its own flag is set or it is a member of
+            at least one group with this switch on.
         syncDetached:
           type: boolean
           description: |
@@ -26767,6 +26787,7 @@ components:
         name: team-web
         description: Web team
         autoJoin: false
+        membersExternal: false
         syncDetached: false
         origin: admin
         memberCount: 3
@@ -26815,6 +26836,9 @@ components:
           type: string
         autoJoin:
           type: boolean
+        membersExternal:
+          type: boolean
+          description: Marks the members external (R-AUTH-044); a change needs recent authentication.
         syncDetached:
           type: boolean
           enum: [false]
@@ -28306,11 +28330,8 @@ components:
         The runtime authentication settings (R-AUTH-040): the effective runtime values, the YAML ceilings they
         are bound by, and read-only status. The runtime members have the shape `PATCH` takes, so a body
         obtained by `GET` can be sent back; `ceilings` and `status` are ignored then.
-      required: [newUsersExternal, tokens, ceilings, status]
+      required: [tokens, ceilings, status]
       properties:
-        newUsersExternal:
-          type: boolean
-          description: The `external` flag every user created later starts with (R-AUTH-044); it changes no existing user.
         tokens:
           $ref: "#/components/schemas/AuthSettingsTokens"
         ceilings:
@@ -28318,7 +28339,6 @@ components:
         status:
           $ref: "#/components/schemas/AuthSettingsStatus"
       example:
-        newUsersExternal: false
         tokens:
           pat: {defaultTTLSeconds: 7776000, maxTTLSeconds: 31536000}
           sat: {defaultTTLSeconds: 7776000, maxTTLSeconds: 31536000}
@@ -28337,8 +28357,6 @@ components:
       type: object
       description: Only the runtime members are writable; `ceilings` and `status` are accepted and ignored. A lifetime is at least 60 seconds.
       properties:
-        newUsersExternal:
-          type: boolean
         tokens:
           type: object
           properties:

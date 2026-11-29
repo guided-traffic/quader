@@ -158,9 +158,8 @@ func (s *PGStore) loadByID(ctx context.Context, id string) (entry, error) {
 			return ErrNotFound
 		}
 		r := rows[0]
-		e.p = Principal{ID: r.ID, Kind: KindFromRow(r.Kind, r.IsBreakGlass), Name: r.Name, Status: Status(r.Status), External: r.External}
-		e.groups, err = groupsOf(ctx, qs, e.p)
-		return err
+		e.p = Principal{ID: r.ID, Kind: KindFromRow(r.Kind, r.IsBreakGlass), Name: r.Name, Status: Status(r.Status)}
+		return fillEntry(ctx, qs, &e, r.External)
 	})
 	return e, mapLoadErr("principal.load", err)
 }
@@ -177,14 +176,29 @@ func (s *PGStore) loadByName(ctx context.Context, dbKind, name string, wantBreak
 			return ErrNotFound
 		}
 		r := rows[0]
-		e.p = Principal{ID: r.ID, Kind: KindFromRow(r.Kind, r.IsBreakGlass), Name: r.Name, Status: Status(r.Status), External: r.External}
-		e.groups, err = groupsOf(ctx, qs, e.p)
-		return err
+		e.p = Principal{ID: r.ID, Kind: KindFromRow(r.Kind, r.IsBreakGlass), Name: r.Name, Status: Status(r.Status)}
+		return fillEntry(ctx, qs, &e, r.External)
 	})
 	return e, mapLoadErr("principal.load", err)
 }
 
-func groupsOf(ctx context.Context, qs *q.Queries, p Principal) ([]GroupRef, error) {
+// fillEntry reads the groups of the entry's principal and derives its external status from them and its own flag (R-AUTH-044):
+// the status lives in the same entry as the groups, so a membership change and a change of a group's switch, which each evict the
+// entry, reach both together.
+func fillEntry(ctx context.Context, qs *q.Queries, e *entry, own bool) error {
+	groups, err := groupsOf(ctx, qs, e.p)
+	if err != nil {
+		return err
+	}
+	e.groups = make([]GroupRef, 0, len(groups))
+	for _, g := range groups {
+		e.groups = append(e.groups, g.ref)
+	}
+	e.p.External = externalOf(e.p.Kind, own, groups)
+	return nil
+}
+
+func groupsOf(ctx context.Context, qs *q.Queries, p Principal) ([]memberGroup, error) {
 	if p.Kind == KindGroup || p.Kind == KindAnonymous {
 		return nil, nil
 	}
@@ -192,9 +206,9 @@ func groupsOf(ctx context.Context, qs *q.Queries, p Principal) ([]GroupRef, erro
 	if err != nil {
 		return nil, err
 	}
-	out := make([]GroupRef, 0, len(rows))
+	out := make([]memberGroup, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, GroupRef{ID: r.ID, Name: r.Name})
+		out = append(out, memberGroup{ref: GroupRef{ID: r.ID, Name: r.Name}, external: r.MembersExternal})
 	}
 	return out, nil
 }

@@ -360,9 +360,17 @@ func (p *PGProvisioner) syncGroups(ctx context.Context, tx meta.Tx, qs *q.Querie
 	for _, n := range removed {
 		entry.Removed = append(entry.Removed, removedRef{Group: n, GroupID: have[n], Source: source})
 	}
+	d := map[string]any{"provider": c.Provider, "added": orEmpty(added), "removed": orEmpty(removed)}
+	if ext, err := addedMarkedGroup(ctx, qs, userID, added); err != nil {
+		return err
+	} else if ext {
+		// The user joined a group that marks its members external (R-AUTH-044): the addition narrows, so a Bastion drops what it
+		// keeps for the user.
+		d["externalAdded"] = true
+	}
 	return p.rec.RecordTx(ctx, tx, audit.Event{
 		Type: audit.EventUserGroupsSynced, Outcome: audit.Success, Actor: actor, Source: c.Source, Subject: subject,
-		Details: details(map[string]any{"provider": c.Provider, "added": orEmpty(added), "removed": orEmpty(removed)}),
+		Details: details(d),
 		Journal: details(entry),
 	})
 }
@@ -410,4 +418,21 @@ func validGroupNames(in []string) []string {
 		}
 	}
 	return out
+}
+
+// addedMarkedGroup reports whether one of the groups the user was added to marks its members external (R-AUTH-044).
+func addedMarkedGroup(ctx context.Context, qs *q.Queries, userID string, added []string) (bool, error) {
+	if len(added) == 0 {
+		return false, nil
+	}
+	rows, err := qs.IdentityGroupsOfMember(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	for _, r := range rows {
+		if r.MembersExternal && slices.Contains(added, r.Name) {
+			return true, nil
+		}
+	}
+	return false, nil
 }

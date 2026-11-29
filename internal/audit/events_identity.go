@@ -43,10 +43,13 @@ const (
 	EventGroupUpdated        = "group.updated"
 	EventGroupDeleted        = "group.deleted"
 	EventGroupMembersChanged = "group.members.changed"
-	EventSACreated           = "serviceaccount.created"
-	EventSAUpdated           = "serviceaccount.updated"
-	EventSADisabled          = "serviceaccount.disabled"
-	EventSADeleted           = "serviceaccount.deleted"
+	// EventGroupExternalChanged is a change of a group's switch that marks its members external (R-AUTH-044): before and after.
+	// Turning it on narrows what every member reads, so the event is journaled (R-AUTH-041); the members are not each logged.
+	EventGroupExternalChanged = "group.external_changed"
+	EventSACreated            = "serviceaccount.created"
+	EventSAUpdated            = "serviceaccount.updated"
+	EventSADisabled           = "serviceaccount.disabled"
+	EventSADeleted            = "serviceaccount.deleted"
 	// The technical tokens of a service account (R-AUTH-045): a named line of secrets with a stable ID.
 	EventTechnicalTokenCreated = "technicaltoken.created"
 	EventTechnicalTokenUpdated = "technicaltoken.updated"
@@ -59,7 +62,7 @@ const (
 	eventSchemaMemberships    = `{"type":"array","maxItems":1000,"items":{"type":"object","properties":{"group":{"type":"string"},"member":{"type":"string"},"source":{"type":"string"}}}}`
 	eventSchemaNames          = `{"type":"array","maxItems":1000,"items":{"type":"string"}}`
 	eventSchemaScope          = `{"type":"object"}`
-	eventSchemaSettingsValues = `{"type":"object","properties":{"newUsersExternal":{"type":"boolean"},"patDefaultTTLSeconds":{"type":["integer","null"]},"patMaxTTLSeconds":{"type":["integer","null"]},"satDefaultTTLSeconds":{"type":["integer","null"]},"satMaxTTLSeconds":{"type":["integer","null"]},"expiryNoticeSeconds":{"type":["integer","null"]}}}`
+	eventSchemaSettingsValues = `{"type":"object","properties":{"patDefaultTTLSeconds":{"type":["integer","null"]},"patMaxTTLSeconds":{"type":["integer","null"]},"satDefaultTTLSeconds":{"type":["integer","null"]},"satMaxTTLSeconds":{"type":["integer","null"]},"expiryNoticeSeconds":{"type":["integer","null"]}}}`
 )
 
 func init() {
@@ -106,7 +109,7 @@ func init() {
 	ident(EventUserAvatarRemoved, NoJournal, `{"type":"object","properties":{`+avatarSource+`,"sha256":{"type":"string"}}}`)
 	ident(EventUserDormancyWarning, NoJournal, `{"type":"object","properties":{"deadline":{"type":"string"}}}`)
 	ident(EventUserGroupsSynced, JournalRevocation, `{"type":"object","properties":{`+
-		`"provider":{"type":"string"},"added":`+eventSchemaNames+`,"removed":`+eventSchemaNames+`}}`)
+		`"provider":{"type":"string"},"added":`+eventSchemaNames+`,"removed":`+eventSchemaNames+`,"externalAdded":{"type":"boolean"}}}`)
 	claimReason := `{"type":"string","enum":["absent","wrong_type","overage"]}`
 	onMissing := `"onMissingClaim":{"type":"string","enum":["clear","keep"]}`
 	Register(EventType{
@@ -134,8 +137,10 @@ func init() {
 	// narrowing by a bug (Q-AUTH-198, as Q-AUTH-18 for the anonymous switch).
 	ident(EventGroupUpdated, JournalRevocation, `{"type":"object","properties":{"fields":`+eventSchemaNames+`}}`)
 	ident(EventGroupDeleted, JournalRevocation, `{"type":"object","properties":{"membershipsDeleted":{"type":"integer"}}}`)
+	// membersExternal is present and true when the group marks its members external (R-AUTH-044): an addition then narrows too.
 	ident(EventGroupMembersChanged, JournalRevocation, `{"type":"object","properties":{`+
-		`"added":`+eventSchemaMemberships+`,"removed":`+eventSchemaMemberships+`}}`)
+		`"added":`+eventSchemaMemberships+`,"removed":`+eventSchemaMemberships+`,"membersExternal":{"type":"boolean"}}}`)
+	ident(EventGroupExternalChanged, JournalRevocation, `{"type":"object","properties":{"before":{"type":"boolean"},"after":{"type":"boolean"}},"required":["before","after"]}`)
 
 	// project is the key of the project of a project or repository service account (Q-AUTHZ-169), absent for a global one;
 	// level is instance, project or repository, repository the key of a repository's account (R-AUTH-046); actions are the

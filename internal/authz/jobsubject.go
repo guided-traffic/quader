@@ -49,8 +49,8 @@ type Standing struct {
 	Kind   principal.Kind
 	Name   string
 	Groups []principal.GroupRef
-	// External is the user's external flag as the principal cache holds it now (R-AUTH-044): a flag set after the request was
-	// queued narrows the job as it narrows a request.
+	// External is the user's status as the principal cache derives it now (R-AUTH-044): a flag set or a marked group joined
+	// after the request was queued narrows the job as it narrows a request.
 	External bool
 	Scope    *scope.Scope
 	CI       *claims.Frozen

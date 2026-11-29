@@ -564,6 +564,21 @@ export async function seedRegistryPresets(admin: Api): Promise<void> {
   await expectStatus(res, [200], 'the registries of this installation');
 }
 
+/** The group of partners, marked external, with one member (R-AUTH-044); the switch needs a recent sign-in, which the seed's is. */
+async function seedExternalGroup(admin: Api): Promise<void> {
+  await expectStatus(
+    await admin.post('/api/v1/users', { username: externalUser, displayName: 'Pia Partner', email: 'pia@partner.example' }),
+    [201, 409],
+    `user ${externalUser}`,
+  );
+  await expectStatus(
+    await admin.post('/api/v1/groups', { name: externalGroup, description: 'People of partner companies under a contract.', members: [externalUser] }),
+    [201, 409],
+    `group ${externalGroup}`,
+  );
+  await expectStatus(await admin.patch(`/api/v1/groups/${externalGroup}`, { membersExternal: true }, { 'If-Match': '*' }), [200], `${externalGroup} marks its members external`);
+}
+
 /** The memberships and the administrator's role; the users exist from their first sign-in (R-AUTH-007). */
 export async function seedGrants(admin: Api): Promise<void> {
   for (const m of memberships) {
@@ -582,6 +597,7 @@ export async function seedGrants(admin: Api): Promise<void> {
     headers: { 'X-CSRF-Token': admin.csrfToken, Origin: admin.originUrl },
   });
   await expectStatus(members, [200], `members of ${group}`);
+  await seedExternalGroup(admin);
   await expectStatus(
     await admin.post('/api/v1/service-accounts', { name: serviceAccount, description: 'Reads the backups for the restore drill.' }),
     [201, 409],
@@ -652,6 +668,12 @@ async function seedTechnicalTokens(admin: Api): Promise<void> {
 }
 
 export const group = 'web-team';
+/**
+ * A group that marks its members external (R-AUTH-044) and a person of a partner company in it, created by the administrator before
+ * the first sign-in: none of the kinds of user the renders sign in as, so no other screen changes.
+ */
+export const externalGroup = 'partners';
+export const externalUser = 'pia.partner';
 export const serviceAccount = 'backup-reader';
 export const projectServiceAccount = 'release-pipeline';
 /** A repository's service account with a long name (R-AUTH-046): the rows and the heading that hold it are looked at. */

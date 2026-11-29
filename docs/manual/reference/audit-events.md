@@ -57,7 +57,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `identity`
 
 <details>
-<summary>46 events</summary>
+<summary>47 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -83,7 +83,8 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ci.mapping.updated` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
 | `group.created` | with the change | `autoJoin`, `members`, `origin` |
 | `group.deleted` | with the change | `membershipsDeleted` |
-| `group.members.changed` | with the change | `added`, `removed` |
+| `group.external_changed` | with the change | `after`, `before` |
+| `group.members.changed` | with the change | `added`, `membersExternal`, `removed` |
 | `group.updated` | with the change | `fields` |
 | `serviceaccount.created` | with the change | `actions`, `admin`, `level`, `project`, `repository`, `source` |
 | `serviceaccount.deleted` | with the change | `level`, `membershipsDeleted`, `project`, `repository`, `repositoryDeleted`, `tokensDeleted` |
@@ -103,7 +104,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `user.groups.claim_missing` | with the change | `onMissingClaim`, `previousReason`, `provider`, `reason` |
 | `user.groups.claim_returned` | with the change | `missingSince`, `onMissingClaim`, `provider`, `reason` |
 | `user.groups.result_skipped` | with the change | `count`, `provider`, `skipped` |
-| `user.groups.synced` | with the change | `added`, `provider`, `removed` |
+| `user.groups.synced` | with the change | `added`, `externalAdded`, `provider`, `removed` |
 | `user.rename_conflict` | with the change | `source`, `wanted` |
 | `user.renamed` | with the change | `from`, `source`, `to` |
 | `user.updated` | with the change | `fields`, `source` |

@@ -183,6 +183,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.group.created:Group created`;
     case 'group.deleted':
       return $localize`:@@audit.action.group.deleted:Group deleted`;
+    case 'group.external_changed':
+      return $localize`:@@audit.action.group.external_changed:Group's switch Members are external changed`;
     case 'group.members.changed':
       return $localize`:@@audit.action.group.members.changed:Group members changed`;
     case 'group.updated':

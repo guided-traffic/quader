@@ -101,29 +101,27 @@ func TestR_AUTH_001_StageAgainstTheRealStores(t *testing.T) {
 	})
 }
 
-func TestR_AUTH_040_NewUsersExternalReachesEveryReplica(t *testing.T) {
+func TestR_AUTH_040_RuntimeSettingsReachEveryReplica(t *testing.T) {
 	for _, mode := range []vkMode{vkLive, vkDead} {
 		t.Run(mode.String(), func(t *testing.T) {
 			e := newEnv(t)
 			a, b := e.newReplica("a", replicaOpts{valkey: mode}), e.newReplica("b", replicaOpts{valkey: mode})
-			external := func(r *replica) bool {
+			notice := func(r *replica) time.Duration {
 				eff, err := r.settings.Effective(context.Background())
 				if err != nil {
 					t.Fatal(err)
 				}
-				return eff.NewUsersExternal
+				return eff.ExpiryNotice
 			}
-			if external(a) || external(b) {
-				t.Fatal("new users are internal by default")
-			}
-			if _, err := a.settings.Update(context.Background(), admin, token.SettingsPatch{Expected: errs.AnyRevision, NewUsersExternal: ptr(true)}); err != nil {
+			yaml := notice(b)
+			if _, err := a.settings.Update(context.Background(), admin, token.SettingsPatch{Expected: errs.AnyRevision, ExpiryNotice: ptr(time.Hour)}); err != nil {
 				t.Fatal(err)
 			}
-			waitFor(t, "newUsersExternal on replica B", revocationBound, func() bool { return external(b) })
-			if _, err := a.settings.Update(context.Background(), admin, token.SettingsPatch{Expected: errs.AnyRevision, NewUsersExternal: ptr(false)}); err != nil {
+			waitFor(t, "the expiry notice on replica B", revocationBound, func() bool { return notice(b) == time.Hour })
+			if _, err := a.settings.Update(context.Background(), admin, token.SettingsPatch{Expected: errs.AnyRevision, ExpiryNotice: ptr(yaml)}); err != nil {
 				t.Fatal(err)
 			}
-			waitFor(t, "newUsersExternal off on replica B", revocationBound, func() bool { return !external(b) })
+			waitFor(t, "the expiry notice back on replica B", revocationBound, func() bool { return notice(b) == yaml })
 			evs := a.rec.named(audit.EventSettingsAuthChanged)
 			if len(evs) != 2 || len(evs[0].Journal) == 0 {
 				t.Fatalf("%d settings.auth.changed events", len(evs))

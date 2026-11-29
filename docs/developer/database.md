@@ -407,12 +407,12 @@ long reader).
 | Table | Purpose | Key columns other areas reference | Class |
 |---|---|---|---|
 | `principal` | Every principal kind in one table (R-AUTH-016): `user`, `group`, `service_account`, `anonymous`, `ci_mapping`, `bastion` | `id uuid`, `kind`, `name` (`UNIQUE (kind, name)`), `status`; the built-in row of `anonymous` is seeded, the row and the kind `authenticated` went with 00075 (a trigger refuses any grant, role, membership or owner record that names `anonymous`, `AI009`). Every other table that names a principal references `principal (id)` | data (`CycleBreak created_by`) |
-| `app_user` | The user record | `principal_id` (PK, kind `user`), `origin`, `is_break_glass` (at most one true), `external` (R-AUTH-044, 00074), `scim_external_id`, `last_interactive_auth_at`, `disabled_reason` | data |
-| `user_group` | The group record | `principal_id` (PK, kind `group`), `auto_join`, `sync_detached` (set by the replay of a rename, cleared by `PATCH` with `false`; migration 00052), `origin` | data |
+| `app_user` | The user record | `principal_id` (PK, kind `user`), `origin`, `is_break_glass` (at most one true), `external` (the user's own flag, R-AUTH-044, 00074), `scim_external_id`, `last_interactive_auth_at`, `disabled_reason` | data |
+| `user_group` | The group record | `principal_id` (PK, kind `group`), `auto_join`, `sync_detached` (set by the replay of a rename, cleared by `PATCH` with `false`; migration 00052), `members_external` (marks every member external, R-AUTH-044, 00166), `origin` | data |
 | `group_membership` | Memberships with a source | `(group_id, member_id, source)`; member is a user or a service account; source `manual`, `auto`, `scim` or `oidc:<providerId>` | data |
 | `service_account` | The service account record | `principal_id` (PK, kind `service_account`) | data |
 | `api_token` | PAT, SAT and CIT; only `secret_sha256` is stored (R-AUTH-023) | `id`, `type`, `secret_sha256` (unique, 32 bytes), `principal_id`, `scope jsonb`, `expires_at`, `revoked_at`, `revocation_reason`, `rotated_from` and `derived_from` (plain uuid, Q-AUTH-15), `rejection_logged_at`, `expiry_notified_at`, `ci_context` | data |
-| `auth_settings` | The runtime authentication settings, one seeded row (R-AUTH-040); NULL means the YAML value | `new_users_external` (00074), `pat_*_ttl`, `sat_*_ttl`, `expiry_notice` | data |
+| `auth_settings` | The runtime authentication settings, one seeded row (R-AUTH-040); NULL means the YAML value | `pat_*_ttl`, `sat_*_ttl`, `expiry_notice` | data |
 | `visibility_settings` | The installation's default visibility level and its restricted levels, one seeded row (R-API-056, 00073; R-AUTHZ-037, 00077) | `default_level`, `restricted_levels` (never holding the default: a check constraint), `version` (the ETag of `PATCH /settings/visibility`) | data |
 | `registry_presets` | The installation's registry presets, one seeded row (R-REPO-076, 00091) | `presets jsonb` (the list as the API answers it, validated by `internal/repository`; no credential), `version` (the ETag of `PUT /settings/registry-presets`, a registered revision column), `updated_by` | data |
 

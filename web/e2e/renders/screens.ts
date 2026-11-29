@@ -8,6 +8,8 @@ import {
   deepFolder,
   emptyProject,
   exposureRule,
+  externalGroup,
+  externalUser,
   factsImages,
   group,
   longDebKey,
@@ -4068,6 +4070,9 @@ export const screens: readonly Screen[] = [
   { id: 'admin-user-advanced', path: '/ui/admin/users/sam', kinds: admins, walk: advancedOpen },
   { id: 'admin-groups', path: '/ui/admin/groups', kinds: admins, walk: filtersOpen() },
   { id: 'admin-group', path: `/ui/admin/groups/${group}`, kinds: admins, walk: principalSearch('Add a member', 'ad') },
+  // A group that marks its members external (R-AUTH-044): the switch on; its member's page names it under the box.
+  { id: 'admin-group-external', path: `/ui/admin/groups/${externalGroup}`, kinds: admins },
+  { id: 'admin-user-external', path: `/ui/admin/users/${externalUser}`, kinds: admins },
   { id: 'admin-service-accounts', path: '/ui/admin/service-accounts', kinds: admins, walk: searched('release') },
   { id: 'admin-service-account', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: admins, walk: technicalTokens },
   { id: 'admin-service-account-menu', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: ['admin'], walk: rowMenuOpen },

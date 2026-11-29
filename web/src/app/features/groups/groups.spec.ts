@@ -75,7 +75,10 @@ describe('Groups (R-UI-025)', () => {
     const note = root.querySelector('[data-testid="group-scim-note"]')!;
     expect(note.classList).toContain('muted');
     expect(note.classList).not.toContain('warn');
-    expect(root.textContent).not.toContain('Save changes');
+    // The one save left is the switch that marks the members external, which every group takes (R-AUTH-044).
+    expect([...root.querySelectorAll('button')].filter((b) => b.textContent?.includes('Save changes')).map((b) => text(b))).toEqual([
+      'Save changes (members are external)',
+    ]);
     expect(root.textContent).not.toContain('Add a member');
     expect(await seriousViolations(root)).toEqual([]);
   });

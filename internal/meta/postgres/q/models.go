@@ -263,16 +263,15 @@ type AuthLockout struct {
 }
 
 type AuthSetting struct {
-	Singleton        bool
-	PatDefaultTtl    pgtype.Interval
-	PatMaxTtl        pgtype.Interval
-	SatDefaultTtl    pgtype.Interval
-	SatMaxTtl        pgtype.Interval
-	ExpiryNotice     pgtype.Interval
-	UpdatedAt        pgtype.Timestamptz
-	UpdatedBy        pgtype.UUID
-	Revision         int64
-	NewUsersExternal bool
+	Singleton     bool
+	PatDefaultTtl pgtype.Interval
+	PatMaxTtl     pgtype.Interval
+	SatDefaultTtl pgtype.Interval
+	SatMaxTtl     pgtype.Interval
+	ExpiryNotice  pgtype.Interval
+	UpdatedAt     pgtype.Timestamptz
+	UpdatedBy     pgtype.UUID
+	Revision      int64
 }
 
 type AuthzPolicy struct {
@@ -2207,12 +2206,13 @@ type UserAvatar struct {
 }
 
 type UserGroup struct {
-	PrincipalID    pgtype.UUID
-	Description    string
-	AutoJoin       bool
-	Origin         string
-	ScimExternalID pgtype.Text
-	SyncDetached   bool
+	PrincipalID     pgtype.UUID
+	Description     string
+	AutoJoin        bool
+	Origin          string
+	ScimExternalID  pgtype.Text
+	SyncDetached    bool
+	MembersExternal bool
 }
 
 type UserIdentity struct {

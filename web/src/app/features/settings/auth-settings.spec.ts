@@ -1,6 +1,6 @@
 import { AuthSettingsApi } from '../../api/auth-settings-api';
 import { FakeAuthSettingsApi, problem, sampleAuthSettings } from '../../api/testing/access-fakes';
-import { browserStorage, button, buttonByText, helpSigns, renderScreen, settle, text, typeInto, sleep } from '../../testing/screen';
+import { browserStorage, button, buttonByText, renderScreen, settle, text, typeInto, sleep } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { AuthSettings } from './auth-settings';
 
@@ -17,7 +17,9 @@ describe('Authentication settings (R-UI-031)', () => {
   it('R-UI-031 shows the runtime values with their ceilings and the read-only status, and passes axe', async () => {
     const { root } = await renderScreen(AuthSettings);
     const t = text(root);
-    expect(t).toContain('New users are external');
+    // R-AUTH-044: no setting for new users; a group or the user's own flag makes a person external.
+    expect(t).not.toContain('New users are external');
+    expect(root.querySelector('quader-checkbox')).toBeNull();
     expect(t).not.toContain('without a credential');
     expect(t).toContain('Ceiling from the Helm configuration: 365 days');
     expect(t).toContain('Corporate SSO');
@@ -73,37 +75,19 @@ describe('Authentication settings (R-UI-031)', () => {
     expect(api.stored.etag).toBe('"101"');
   });
 
-  it('R-UI-031 each group has its own Save changes: saving one sends only its members and keeps the other group\'s edits', async () => {
-    const { fixture, root, get } = await renderScreen(AuthSettings);
-    const api = get(AuthSettingsApi) as FakeAuthSettingsApi;
-    expect(saveButton(root, 'new users are external').disabled).toBe(true);
+  it('R-UI-031 the token lifetimes are open from the start and Save changes waits for an edit', async () => {
+    const { fixture, root } = await renderScreen(AuthSettings);
+    expect(root.querySelector('quader-disclosure [aria-expanded]')?.getAttribute('aria-expanded')).toBe('true');
     expect(saveTokens(root).disabled).toBe(true);
-    root.querySelector<HTMLInputElement>('quader-checkbox input')!.click();
     typeInto(root, 'Default lifetime (days)', '30');
     await settle(fixture);
-    expect(saveButton(root, 'new users are external').disabled).toBe(false);
     expect(saveTokens(root).disabled).toBe(false);
-
-    saveButton(root, 'new users are external').click();
-    await settle(fixture);
-    expect(api.patches).toHaveLength(1);
-    expect(api.patches[0]).toEqual({ patch: { newUsersExternal: true }, etag: '"100"' });
-    expect(saveButton(root, 'new users are external').disabled).toBe(true);
-    expect(saveTokens(root).disabled).toBe(false);
-    expect(root.querySelector<HTMLInputElement>('input[name="patDefault"]')!.value).toBe('30');
-
-    saveTokens(root).click();
-    await settle(fixture);
-    expect(api.patches[1]).toEqual({ patch: { tokens: { pat: { defaultTTLSeconds: 2_592_000 } } }, etag: '"101"' });
   });
 
-  it('R-AUTH-044 without settings:write the flag for new users is shown but cannot be changed', async () => {
+  it('R-AUTH-040 without settings:write the lifetimes are shown but cannot be changed', async () => {
     const { root } = await renderScreen(AuthSettings, { capabilities: ['settings:read'] });
-    expect(root.querySelector<HTMLInputElement>('quader-checkbox input')!.disabled).toBe(true);
-    // What the flag does is the help of its box, for a reader too (R-UI-267).
-    expect(helpSigns(root.querySelector('quader-checkbox')!)).toEqual([
-      ['About New users are external', 'Users created from now on start as external users; existing users keep their flag.'],
-    ]);
+    expect(root.querySelector<HTMLInputElement>('input[name="patDefault"]')!.readOnly).toBe(true);
+    expect(() => saveTokens(root)).toThrow();
   });
 
   it('R-UI-042 a 412 opens the conflict dialog; Overwrite sends my patch with the ETag read now', async () => {

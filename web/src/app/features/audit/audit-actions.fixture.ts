@@ -93,6 +93,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'endpoint.exposure.updated',
   'group.created',
   'group.deleted',
+  'group.external_changed',
   'group.members.changed',
   'group.updated',
   'limits.assignment.created',

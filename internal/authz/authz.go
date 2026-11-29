@@ -136,8 +136,8 @@ type Subject struct {
 	// AuthMethod is how the credential was presented (session, bearer, basic,
 	// api_key), for the actor of an audit event; empty when unknown.
 	AuthMethod string
-	// External is the user's external flag as the authentication stage resolved it with the status and the groups
-	// (R-AUTH-044); it makes a user subject, through its session and through each of its tokens, not internal (R-AUTHZ-030).
+	// External is the user's status as the authentication stage resolved it with the status and the groups: its own flag or
+	// a group that marks its members external (R-AUTH-044); it makes a user subject, through its session and through each of its tokens, not internal (R-AUTHZ-030).
 	// Set by edge.SubjectOf only.
 	External bool
 	// MinEpoch is the value of the Quader-Authz-Min-Epoch header (R-AUTHZ-032); zero

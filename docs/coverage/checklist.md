@@ -3017,7 +3017,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-UI-055 | The visibility of a repository | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-140 | The restricted visibility levels in the general settings | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-141 | A level the caller cannot choose is disabled where a level is chosen | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
-| R-UI-056 | The external flag on the user page | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-056 | The external flag on the user page and the switch on the group page | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-057 | What the UI shows of the wiki and of public content | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-042 | Errors, conflicts and feedback | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-043 | Secrets in the browser | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
@@ -3380,7 +3380,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-HA-051 | Local development profile | MVP | [ha-and-helm.md](../spec/ha-and-helm.md) |
 | R-HA-052 | Failure-injection test suite | MVP | [ha-and-helm.md](../spec/ha-and-helm.md) |
 | R-AUTH-012 | CSRF protection for cookie-authenticated requests | MVP | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
-| R-AUTH-044 | The external flag of a user | MVP | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
+| R-AUTH-044 | Who is external: the user's own flag or a group that marks its members external | MVP | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-AUTH-021 | Dormant-user deactivation | P1 | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-AUTH-043 | Scheduled authentication tasks | MVP | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-IMP-001 | The command, and what it is | P1 | [import.md](../spec/import.md) |

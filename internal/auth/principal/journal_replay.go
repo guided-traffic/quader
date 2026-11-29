@@ -22,7 +22,9 @@ import (
 //     account's tokens fail all the same (R-AUTH-016, R-AUTH-020);
 //   - a deleted group is deleted, which removes its memberships and the role bindings and policy entries that named it;
 //   - a removed membership is removed with its source; added members are never replayed;
-//   - a group update clears the auto-join flag when the entry cleared it, and never sets it (R-AUTH-019, Q-AUTH-198).
+//   - a group update clears the auto-join flag when the entry cleared it, and never sets it (R-AUTH-019, Q-AUTH-198);
+//   - a user's external flag and a group's switch that marks its members external are set again when the entry set them, and
+//     never cleared (R-AUTH-044).
 //
 // Every entry names its principals by ID. The break-glass account lives in the configuration, is never journaled and is never
 // touched by a replay (a forged entry naming it is skipped).
@@ -33,6 +35,7 @@ func init() {
 			audit.EventUserDisabled, audit.EventUserDeleted, audit.EventUserUpdated, audit.EventUserExternalChanged, audit.EventSADisabled, audit.EventSADeleted,
 			audit.EventSAUpdated,
 			audit.EventGroupDeleted, audit.EventGroupMembersChanged, audit.EventUserGroupsSynced, audit.EventGroupUpdated,
+			audit.EventGroupExternalChanged,
 		},
 		Apply: replayPrincipal,
 	})
@@ -55,6 +58,8 @@ func replayPrincipal(ctx context.Context, tx meta.Tx, env journal.Env, o journal
 		return replayAccountActions(ctx, tx, env, o)
 	case audit.EventGroupUpdated:
 		return replayGroupUpdated(ctx, tx, env, o)
+	case audit.EventGroupExternalChanged:
+		return replayGroupExternal(ctx, tx, env, o)
 	case audit.EventGroupDeleted:
 		return replayDeleteGroup(ctx, tx, env, o)
 	case audit.EventGroupMembersChanged:
@@ -523,4 +528,41 @@ func replayUserExternal(ctx context.Context, tx meta.Tx, env journal.Env, o jour
 		return journal.Result{}, err
 	}
 	return o.Result(journal.Applied, u.Name), NotifyPrincipals(env, tx, ChangePrincipal, u.ID)
+}
+
+// replayGroupExternal replays group.external_changed (R-AUTH-044, R-AUTH-041). Turning the switch on narrows what every member
+// reads, so an entry whose after-value is true turns it on again; turning it off widens and is never replayed. The members'
+// status lives in the principal cache, so the group change flushes it on every replica.
+func replayGroupExternal(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
+	var e struct {
+		PrincipalID string `json:"principalId"`
+		After       *bool  `json:"after"`
+	}
+	if !o.Into(&e) || !journal.IsUUID(e.PrincipalID) || e.After == nil {
+		return o.Malformed("principalId or after is missing"), nil
+	}
+	qs := Queries(tx)
+	g, found, err := principalOf(ctx, qs, e.PrincipalID, KindGroup)
+	if err != nil {
+		return journal.Result{}, err
+	}
+	if !found {
+		return o.Result(journal.SubjectUnknown, e.PrincipalID), nil
+	}
+	if !*e.After {
+		return o.Result(journal.Skipped, g.Name), nil // turning the switch off widens
+	}
+	locked, err := qs.IdentityLockGroup(ctx, g.ID)
+	switch {
+	case err != nil:
+		return journal.Result{}, err
+	case len(locked) == 0:
+		return o.Result(journal.SubjectUnknown, g.Name), nil
+	case locked[0].MembersExternal:
+		return o.Result(journal.AlreadyInEffect, g.Name), nil
+	}
+	if err := qs.IdentityUpdateGroup(ctx, q.IdentityUpdateGroupParams{ID: g.ID, SetMembersExternal: true, MembersExternal: true}); err != nil {
+		return journal.Result{}, err
+	}
+	return o.Result(journal.Applied, g.Name), NotifyPrincipals(env, tx, ChangeGroup, g.ID)
 }

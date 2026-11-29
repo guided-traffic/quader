@@ -123,6 +123,44 @@ func TestIdentityRepresentations(t *testing.T) {
 	})
 }
 
+// TestR_AUTH_044_TheExternalStatusInTheAPI: the installation's newUsersExternal is gone, so the settings patch refuses it as an
+// unknown member; a group's switch is a member of its patch and its record; the user record says the status and why.
+func TestR_AUTH_044_TheExternalStatusInTheAPI(t *testing.T) {
+	var in settingsPatchBody
+	if err := StrictUnmarshal([]byte(`{"newUsersExternal":true}`), &in); err == nil || asProblem(t, err).Status() != 400 {
+		t.Fatalf("newUsersExternal was accepted: %v", err)
+	}
+	var gp groupPatchBody
+	if err := StrictUnmarshal([]byte(`{"membersExternal":true}`), &gp); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := patchBool(gp.MembersExternal, "/membersExternal"); err != nil || v == nil || !*v {
+		t.Fatalf("%v %v", v, err)
+	}
+	raw, _ := json.Marshal(toGroup(principal.Group{ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11", Name: "partners", MembersExternal: true}))
+	if !strings.Contains(string(raw), `"membersExternal":true`) {
+		t.Fatalf("%s", raw)
+	}
+	u := principal.User{
+		ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "erin", Status: principal.StatusActive, Origin: "jit",
+		IsExternal: true, ExternalVia: []string{"group:partners"},
+	}
+	raw, _ = json.Marshal(toUser(u))
+	for _, want := range []string{`"external":false`, `"isExternal":true`, `"externalVia":["group:partners"]`} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%s missing in %s", want, raw)
+		}
+	}
+	raw, _ = json.Marshal(toUser(principal.User{ID: u.ID, Name: "alice", Status: principal.StatusActive, Origin: "jit"}))
+	if !strings.Contains(string(raw), `"externalVia":[]`) {
+		t.Errorf("an internal user's reasons are not an empty list: %s", raw)
+	}
+	var up userPatchBody
+	if err := StrictUnmarshal([]byte(`{"external":true,"isExternal":true,"externalVia":["direct"]}`), &up); err != nil {
+		t.Fatalf("a body obtained by GET is refused: %v", err)
+	}
+}
+
 func TestIdentityErrors(t *testing.T) {
 	t.Run("R-AUTH-016 the break-glass refusal is a 409 break_glass_immutable", func(t *testing.T) {
 		if e := asProblem(t, identityErr(principal.ErrBreakGlass)); e.Status() != 409 || e.Code != errs.CodeBreakGlassImmutable {

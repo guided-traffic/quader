@@ -5,11 +5,11 @@ package identity
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
-	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -132,9 +132,9 @@ func TestR_AUTH_044_TheBreakGlassAccountIsNeverExternal(t *testing.T) {
 	}
 }
 
-// TestR_AUTH_044_ANewUserTakesTheInstallationsDefault: a user created without the member takes newUsersExternal as it stands in the
-// creating transaction, whatever created it; the member wins; the setting changes no existing user (Q-AUTH-231).
-func TestR_AUTH_044_ANewUserTakesTheInstallationsDefault(t *testing.T) {
+// TestR_AUTH_044_ANewUserStartsInternal: a new user's own flag is false whatever created it, unless an administrator names it in
+// POST /users; nothing else sets it.
+func TestR_AUTH_044_ANewUserStartsInternal(t *testing.T) {
 	e := newEnv(t)
 	a := e.newReplica("a", replicaOpts{valkey: vkDead})
 	ctx := context.Background()
@@ -145,58 +145,196 @@ func TestR_AUTH_044_ANewUserTakesTheInstallationsDefault(t *testing.T) {
 		}
 		return u.External
 	}
-	before := a.user("before")
-	if _, err := a.settings.Update(ctx, admin, token.SettingsPatch{Expected: errs.AnyRevision, NewUsersExternal: ptr(true)}); err != nil {
+	a.user("plain")
+	if _, err := a.manager.CreateUser(ctx, admin, principal.NewUser{Name: "named", External: true}); err != nil {
 		t.Fatal(err)
 	}
-	a.user("later")
-	if _, err := a.manager.CreateUser(ctx, admin, principal.NewUser{Name: "named-internal", External: ptr(false)}); err != nil {
+	if _, err := a.provisioner.SignIn(ctx, claims("erin", "sub-erin")); err != nil {
 		t.Fatal(err)
 	}
-	if flag(before.Name) || !flag("later") || flag("named-internal") {
-		t.Errorf("before=%v later=%v named-internal=%v, want false true false", flag(before.Name), flag("later"), flag("named-internal"))
-	}
-	if _, err := a.settings.Update(ctx, admin, token.SettingsPatch{Expected: errs.AnyRevision, NewUsersExternal: ptr(false)}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := a.manager.CreateUser(ctx, admin, principal.NewUser{Name: "named-external", External: ptr(true)}); err != nil {
-		t.Fatal(err)
-	}
-	a.user("last")
-	if !flag("later") || !flag("named-external") || flag("last") {
-		t.Errorf("later=%v named-external=%v last=%v, want true true false", flag("later"), flag("named-external"), flag("last"))
+	if flag("plain") || !flag("named") || flag("erin") {
+		t.Errorf("plain=%v named=%v erin=%v, want false true false", flag("plain"), flag("named"), flag("erin"))
 	}
 	if len(a.rec.named(audit.EventUserExternalChanged)) != 0 {
 		t.Error("creating a user with the flag recorded a change of the flag")
 	}
 }
 
-// TestR_AUTH_044_TheFirstLoginTakesTheInstallationsDefault: a user created by its first OIDC login takes newUsersExternal as it
-// stands in that transaction; a later login changes nothing (Q-AUTH-231).
-func TestR_AUTH_044_TheFirstLoginTakesTheInstallationsDefault(t *testing.T) {
+// TestR_AUTH_044_AGroupMarksItsMembersExternal: a user is external if its own flag is set or it is a member of at least one group
+// with the switch on; the stage of every replica follows a change of the switch and of a membership within auth.revocation_bound.
+// Turning the switch records group.external_changed with a journal entry and no event per member.
+func TestR_AUTH_044_AGroupMarksItsMembersExternal(t *testing.T) {
 	e := newEnv(t)
-	a := e.newReplica("a", replicaOpts{valkey: vkDead})
+	a, b := e.newReplica("a", replicaOpts{valkey: vkDead}), e.newReplica("b", replicaOpts{valkey: vkDead})
 	ctx := context.Background()
-	external := func(name string) bool {
+	for _, g := range []string{"partners", "vendors"} {
+		if _, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: g}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	alice, bob, carol := a.user("alice"), a.user("bob"), a.user("carol")
+	pats := map[string]string{"alice": a.pat(alice).Secret, "bob": a.pat(bob).Secret, "carol": a.pat(carol).Secret}
+	external := func(r *replica, name string) bool {
+		res, err := r.bearer(pats[name], "/api/v1/auth/whoami")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Principal.External
+	}
+	member := func(group string, add ...string) {
+		if _, err := a.manager.PatchMembers(ctx, admin, group, "", add, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mark := func(group string, on bool) {
+		if _, err := a.manager.UpdateGroup(ctx, admin, group, principal.GroupPatch{Expected: errs.AnyRevision, MembersExternal: ptr(on)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	via := func(name string) []string {
 		u, err := a.manager.GetUser(ctx, name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return u.External
+		if u.IsExternal != (len(u.ExternalVia) > 0) {
+			t.Fatalf("%s: isExternal %v with reasons %q", name, u.IsExternal, u.ExternalVia)
+		}
+		return u.ExternalVia
 	}
-	if _, err := a.provisioner.SignIn(ctx, claims("dana", "sub-dana")); err != nil {
+	member("partners", "alice", "bob")
+	member("vendors", "bob")
+	if external(b, "alice") || external(b, "bob") {
+		t.Fatal("a member of a group without the switch is internal")
+	}
+
+	mark("partners", true)
+	waitFor(t, "alice and bob external on replica B", revocationBound, func() bool { return external(b, "alice") && external(b, "bob") })
+	if external(b, "carol") {
+		t.Error("a user in no marked group became external")
+	}
+	evs := a.rec.named(audit.EventGroupExternalChanged)
+	if len(evs) != 1 || len(evs[0].Journal) == 0 || len(a.rec.named(audit.EventUserExternalChanged)) != 0 {
+		t.Fatalf("%d group.external_changed events, want 1 with a journal entry and no event per member", len(evs))
+	}
+	g, err := a.manager.GetGroup(ctx, "partners")
+	if err != nil || !g.MembersExternal {
+		t.Fatalf("the group record: %+v %v", g, err)
+	}
+
+	t.Run("two marked groups: one turned off leaves the member external, both off make it internal", func(t *testing.T) {
+		mark("vendors", true)
+		if got := via("bob"); !slices.Equal(got, []string{"group:partners", "group:vendors"}) {
+			t.Errorf("bob: %q", got)
+		}
+		mark("partners", false)
+		waitFor(t, "alice internal on replica B", revocationBound, func() bool { return !external(b, "alice") })
+		if !external(b, "bob") {
+			t.Error("bob is internal while vendors still marks him")
+		}
+		mark("vendors", false)
+		waitFor(t, "bob internal on replica B", revocationBound, func() bool { return !external(b, "bob") })
+	})
+	t.Run("joining a marked group makes the member external", func(t *testing.T) {
+		mark("partners", true)
+		member("partners", "carol")
+		waitFor(t, "carol external on replica B", revocationBound, func() bool { return external(b, "carol") })
+		changed := a.rec.named(audit.EventGroupMembersChanged)
+		var d struct {
+			MembersExternal bool `json:"membersExternal"`
+		}
+		if err := json.Unmarshal(changed[len(changed)-1].Details, &d); err != nil || !d.MembersExternal {
+			t.Errorf("the membership change of a marked group does not say so: %s", changed[len(changed)-1].Details)
+		}
+	})
+	t.Run("own flag set in no group, flag off in a marked group, and both", func(t *testing.T) {
+		dave := a.user("dave")
+		if _, err := a.manager.UpdateUser(ctx, admin, "dave", principal.UserPatch{Expected: errs.AnyRevision, External: ptr(true)}); err != nil {
+			t.Fatal(err)
+		}
+		if got := via("dave"); !slices.Equal(got, []string{"direct"}) {
+			t.Errorf("own flag, no group: %q", got)
+		}
+		if got := via("carol"); !slices.Equal(got, []string{"group:partners"}) {
+			t.Errorf("flag off, marked group: %q", got)
+		}
+		member("partners", "dave")
+		if got := via("dave"); !slices.Equal(got, []string{"direct", "group:partners"}) {
+			t.Errorf("both: %q", got)
+		}
+		pats["dave"] = a.pat(dave).Secret
+		if !external(b, "dave") {
+			t.Error("dave is internal")
+		}
+	})
+	t.Run("the list filters by the status", func(t *testing.T) {
+		rows, err := a.manager.ListUsers(ctx, principal.UserFilter{External: "true", Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, u := range rows {
+			names = append(names, u.Name)
+		}
+		if !slices.Equal(names, []string{"alice", "bob", "carol", "dave"}) {
+			t.Errorf("external=true: %v", names)
+		}
+	})
+	t.Run("the gate of a recent authentication refuses a change of the switch and is not asked for a repeat", func(t *testing.T) {
+		asked := 0
+		refuse := func(context.Context) error {
+			asked++
+			return errs.E(errs.Unauthenticated, errs.CodeReauthenticationRequired, "Sign in again.")
+		}
+		_, err := a.manager.UpdateGroup(ctx, admin, "partners", principal.GroupPatch{Expected: errs.AnyRevision, MembersExternal: ptr(false), MembersExternalGate: refuse})
+		wantCode(t, err, 401, errs.CodeReauthenticationRequired)
+		if _, err := a.manager.UpdateGroup(ctx, admin, "partners", principal.GroupPatch{Expected: errs.AnyRevision, MembersExternal: ptr(true), MembersExternalGate: refuse}); err != nil {
+			t.Fatalf("a repeat was asked for a recent authentication: %v", err)
+		}
+		if asked != 1 {
+			t.Errorf("asked %d times", asked)
+		}
+	})
+	t.Run("a group synchronized from the identity provider takes the switch, and its members follow at sign-in", func(t *testing.T) {
+		sync := func(c *principal.LoginClaims) { c.Groups, c.CreateGroups = []string{"contractors"}, true }
+		if _, err := a.provisioner.SignIn(ctx, claims("frank", "sub-frank", sync)); err != nil {
+			t.Fatal(err)
+		}
+		mark("contractors", true)
+		if got := via("frank"); !slices.Equal(got, []string{"group:contractors"}) {
+			t.Errorf("frank: %q", got)
+		}
+		if _, err := a.provisioner.SignIn(ctx, claims("gina", "sub-gina", sync)); err != nil {
+			t.Fatal(err)
+		}
+		synced := a.rec.named(audit.EventUserGroupsSynced)
+		var d struct {
+			ExternalAdded bool `json:"externalAdded"`
+		}
+		if err := json.Unmarshal(synced[len(synced)-1].Details, &d); err != nil || !d.ExternalAdded {
+			t.Errorf("joining a marked group at sign-in does not say so: %s", synced[len(synced)-1].Details)
+		}
+	})
+}
+
+// TestR_AUTH_044_TheBreakGlassAccountIsInNoMarkedGroup: whatever group the break-glass account would be in, it is never external.
+func TestR_AUTH_044_TheBreakGlassAccountIsInNoMarkedGroup(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("a", replicaOpts{valkey: vkDead})
+	ctx := context.Background()
+	bg := e.insertBreakGlass("breakglass")
+	if _, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "partners"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.settings.Update(ctx, admin, token.SettingsPatch{Expected: errs.AnyRevision, NewUsersExternal: ptr(true)}); err != nil {
+	e.exec("INSERT INTO group_membership (group_id, member_id, source) SELECT principal_id, $1::uuid, 'manual' FROM user_group", bg)
+	if _, err := a.manager.UpdateGroup(ctx, admin, "partners", principal.GroupPatch{Expected: errs.AnyRevision, MembersExternal: ptr(true)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.provisioner.SignIn(ctx, claims("erin", "sub-erin")); err != nil {
-		t.Fatal(err)
+	u, err := a.manager.GetUser(ctx, "breakglass")
+	if err != nil || u.IsExternal || len(u.ExternalVia) != 0 {
+		t.Fatalf("the break-glass account: %+v %v", u, err)
 	}
-	if _, err := a.provisioner.SignIn(ctx, claims("dana", "sub-dana")); err != nil {
-		t.Fatal(err)
-	}
-	if external("dana") || !external("erin") {
-		t.Errorf("dana %v erin %v, want false true: the setting is read when the user is created and changes no existing user", external("dana"), external("erin"))
+	p, err := a.principals.ByID(ctx, bg)
+	if err != nil || p.External {
+		t.Fatalf("the principal cache: %+v %v", p, err)
 	}
 }

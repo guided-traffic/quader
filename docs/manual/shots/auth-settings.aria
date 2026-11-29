@@ -1,11 +1,26 @@
 - heading "Authentication settings" [level=1]
-- checkbox "New users are external"
-- text: New users are external
-- button "About New users are external"
-- button "Save changes (new users are external)" [disabled]
 - heading "Token lifetimes" [level=2]:
-  - button "Token lifetimes"
+  - button "Token lifetimes" [expanded]
 - paragraph: In days; fractions are allowed, at least <time>.
+- heading "Personal tokens" [level=3]
+- text: Default lifetime (days)
+- spinbutton "Default lifetime (days)": "90"
+- paragraph: "Ceiling from the Helm configuration: <time>"
+- text: Maximum lifetime (days)
+- spinbutton "Maximum lifetime (days)": "365"
+- paragraph: "Ceiling from the Helm configuration: <time>"
+- heading "Service account tokens" [level=3]
+- text: Default lifetime (days)
+- spinbutton "Default lifetime (days)": "90"
+- paragraph: "Ceiling from the Helm configuration: <time>"
+- text: Maximum lifetime (days)
+- spinbutton "Maximum lifetime (days)": "365"
+- paragraph: "Ceiling from the Helm configuration: <time>"
+- heading "Expiry notice" [level=3]
+- text: Notify this many days before a token expires
+- spinbutton "Notify this many days before a token expires": "7"
+- paragraph: "Ceiling from the Helm configuration: <time>"
+- button "Save changes (token lifetimes)" [disabled]
 - heading "Status" [level=2]:
   - button "Status"
 - paragraph: "Read only: these values come from the Helm configuration."

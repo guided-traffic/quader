@@ -283,12 +283,15 @@ func (e *Env) AuthzEpoch() int64 {
 	return e.Number("SELECT epoch FROM cluster_epoch WHERE area = 'authz'")
 }
 
-// externalOf reads the external flag of a user (R-AUTH-044); false for any other principal.
+// externalOf reads the status of a user (R-AUTH-044); false for any other principal.
 func (e *Env) externalOf(ctx context.Context, id string) (bool, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	var external bool
-	err := e.admin.QueryRow(ctx, "SELECT coalesce((SELECT external FROM app_user WHERE principal_id = $1::uuid), false)", id).Scan(&external)
+	// The rule of R-AUTH-044, as the principal cache derives it: the user's own flag or a group that marks its members external.
+	err := e.admin.QueryRow(ctx, `SELECT coalesce((SELECT u.external OR (NOT u.is_break_glass AND EXISTS (
+		SELECT 1 FROM group_membership m JOIN user_group g ON g.principal_id = m.group_id
+		 WHERE m.member_id = u.principal_id AND g.members_external)) FROM app_user u WHERE u.principal_id = $1::uuid), false)`, id).Scan(&external)
 	return external, err
 }
 

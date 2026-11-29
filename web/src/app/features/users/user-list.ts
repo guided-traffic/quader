@@ -13,15 +13,16 @@ import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { UserCreateDialog } from './user-create-dialog';
-import { originLabel } from './user-labels';
+import { externalReason, originLabel } from './user-labels';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PrincipalField, choiceFromRef, refOf } from '../../shared/ui/principal-field';
 import { QuaderAvatar } from '../../shared/ui/avatar';
+import { Tooltip } from '../../shared/ui/tooltip';
 
 /**
  * Users (R-UI-024): username, display name, email, origin, status and last sign-in; the search by name or email above the list,
- * the filters status, origin, group, administrator and external in the drawer, the ones that are set as chips (Q-UI-420), and the badge External next to the name of an external user
- * (R-UI-056); the user name column sorts through
+ * the filters status, origin, group, administrator and external in the drawer, the ones that are set as chips (Q-UI-420), and the badge External next to the name of an external user,
+ * whose tooltip says why (R-UI-056, R-AUTH-044); the user name column sorts through
  * the API's `sort` parameter; cursor paging with "Load more". "Add user"
  * pre-provisions a user linked to an identity-provider identity; there are no password fields.
  */
@@ -39,6 +40,7 @@ import { QuaderAvatar } from '../../shared/ui/avatar';
     SelectField,
     NoValue,
     TimeAgo,
+    Tooltip,
   ],
   templateUrl: './user-list.html',
   styleUrl: '../../shared/access/access.scss',
@@ -46,6 +48,12 @@ import { QuaderAvatar } from '../../shared/ui/avatar';
   styles: `
     .email {
       white-space: nowrap;
+    }
+    .name-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-2);
     }
   `,
 })
@@ -127,6 +135,7 @@ export class UserList {
     { value: 'false', label: $localize`:@@users.external.no:Not external` },
   ];
   protected readonly originLabel = originLabel;
+  protected readonly externalReason = externalReason;
 
   constructor() {
     void this.apply();

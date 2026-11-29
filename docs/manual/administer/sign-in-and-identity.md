@@ -14,7 +14,7 @@ break-glass account covers recovery.
 | Providers, claims, group synchronization | `auth.oidc` | When a replica starts; a client secret file when it changes |
 | Sessions, sign-in page, break-glass account | `auth.sessions`, `auth.login_page`, `auth.break_glass` | When a replica starts |
 | Default and restricted visibility levels | **Admin area › Settings › General** | For every level set from then on |
-| **New users are external**, token lifetimes | **Admin area › Settings › Authentication** | Within seconds, on every replica |
+| Token lifetimes | **Admin area › Settings › Authentication** | Within seconds, on every replica |
 | Users, groups, service accounts | **Admin area › Identity** | Within seconds, on every replica |
 
 Every key with its default is in the reference ([`auth`](../reference/configuration.md#auth)).
@@ -174,9 +174,12 @@ opens without a sign-in and offers **Continue without signing in**.
 
 ## Internal and external users
 
-**Internal** admits every signed-in person and every token, but external users with all their tokens. **External user** on a user's
-page sets the flag (`identities:write`); **New users are external** in **Authentication settings** sets it for every user created
-later. An external user reads what it is a member of, what a policy grants it and what is **Public**.
+**Internal** admits every signed-in person and every token, but external users with their tokens. An external user reads what it
+is a member of, what a policy grants it and what is **Public**. A user is external when its own **External user** is ticked or it
+is in a group with **Members are external** (`identities:write`, a recent sign-in). Tick it on the identity provider's group of
+partners: they are external from their first sign-in.
+
+![A group's page with Members are external ticked](../shots/admin-group-external.light.png)
 
 ## Users, groups and service accounts
 

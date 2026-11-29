@@ -19,7 +19,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { QuaderAvatar } from '../../shared/ui/avatar';
 import { TokenManager, TokenOwnerScope } from '../tokens/token-manager';
-import { isLocked, originLabel } from './user-labels';
+import { externalGroups, isLocked, originLabel } from './user-labels';
 import { PageHeader } from '../../shared/ui/page-header';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { PrincipalField, choiceFromRef } from '../../shared/ui/principal-field';
@@ -140,6 +140,11 @@ export class UserDetail {
   /** The break-glass account is never external (R-AUTH-044); every other user's flag is edited with `identities:write`. */
   protected readonly canEditExternal = this.canEdit;
   protected readonly neverExternal = $localize`:@@user.external-system:The break-glass account is never external.`;
+  /** The groups that mark the user external (R-AUTH-044), named under the box: they make the user external whatever it says. */
+  protected readonly markedGroups = computed(() => {
+    const u = this.user();
+    return u === null ? [] : externalGroups(u);
+  });
 
   constructor() {
     effect(() => {

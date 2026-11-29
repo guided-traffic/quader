@@ -14,7 +14,7 @@
            stays visible, since it says why nothing here changes it (Q-UI-1628). -->
       <p class="muted" data-testid="group-scim-note">
         <span class="material-icons" aria-hidden="true">lock</span>
-        <ng-container i18n="@@group.scim-note">This group is managed by SCIM and cannot be changed here.</ng-container>
+        <ng-container i18n="@@group.scim-note">This group is managed by SCIM: its name, description and members cannot be changed here.</ng-container>
       </p>
     }
     @if (g.syncDetached) {
@@ -43,6 +43,29 @@
       </quader-checkbox>
       @if (canWrite() && !readOnly()) {
         <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()" i18n="@@group.save-changes">Save changes</button>
+      }
+    </form>
+
+    <!-- The switch of R-AUTH-044 has a save of its own, on every group whatever its origin: a group the identity provider fills or SCIM
+         owns is marked here as well (Q-AUTH-230). What it does is its help (R-UI-267). -->
+    <form (submit)="saveExternal($event)" novalidate>
+      @if (externalError(); as e) {
+        <quader-error-notice [error]="e" />
+      }
+      <quader-checkbox
+        [checked]="membersExternal()"
+        [disabled]="!canWrite()"
+        [help]="membersExternalHelp"
+        [about]="membersExternalName"
+        (checkedChange)="membersExternal.set($event)"
+      >
+        <ng-container i18n="@@group.members-external">Members are external</ng-container>
+      </quader-checkbox>
+      @if (canWrite()) {
+        <button class="btn btn-confirm" type="submit" [disabled]="busy() || !externalDirty()" [quaderBusy]="busy()">
+          <ng-container i18n="@@group.save-changes">Save changes</ng-container>
+          <span class="visually-hidden" i18n="@@group.save-members-external"> (members are external)</span>
+        </button>
       }
     </form>
 

@@ -9392,6 +9392,9 @@ wiki level apart from the artifacts, and a user flag `external`.
   Q-AUTHZ-269). Amended by the owner on 2026-11-20: an internal subject is every authenticated subject - users, service accounts'
   technical tokens, CI tokens - except a user flagged external and that user's tokens, through every door, a Bastion included; the
   rule built until then (a user through a session or a personal token, not flagged external, not through a Bastion) is gone.
+  Amended by the owner on 2026-11-29: a user is external if its own flag is set or it is a member of at least one group that
+  marks its members external, otherwise internal; the installation setting `newUsersExternal`, which the development agent had
+  added on its own, is gone (Q-AUTH-230).
 - The wiki is the documentation Quader serves or shows apart from the files; one coordinate part decides it, asked through
   `formats.Route.Wiki`, `Host.WikiReadable`, `x-quader-part: wiki` and `authz.ReadScope.MayReadWiki`; a caller who reads the
   artifacts but not the wiki gets the refusal of a read on a wiki route and documents without the wiki members (R-AUTHZ-034,
@@ -9399,7 +9402,7 @@ wiki level apart from the artifacts, and a user flag `external`.
 - The switch, its ceiling, `requireAuthentication` and the principal `authenticated` are removed; no policy entry, binding,
   membership or owner record names `anonymous` or `authenticated` (422 `principal_not_allowed`, SQLSTATE `AI009`); the default
   endpoint's `auth.anonymous` is the operator's ceiling of `public` ([spec/identity-and-authentication.md](spec/identity-and-authentication.md)
-  R-AUTH-037, R-AUTH-044, Q-AUTH-230 to Q-AUTH-233; Q-AUTHZ-279).
+  R-AUTH-037, R-AUTH-044, Q-AUTH-230, Q-AUTH-232, Q-AUTH-233; Q-AUTHZ-279).
 - The levels are columns (`project.visibility`, `repositories.visibility_artifacts`, `repositories.visibility_wiki`) with the
   container rule in the database (`AI008`); migrations `00073_visibility.sql`, `00074_external_users.sql`,
   `00075_principal_builtins.sql` (Q-AUTHZ-276).
@@ -9413,14 +9416,15 @@ level cannot hide documentation shipped inside an artifact (H-880 in [security/v
 
 **Alternatives considered.** Levels compiled into policy entries for `anonymous` and `authenticated` (two places that can disagree);
 levels beside the switch (the second mechanism the owner ruled out); live inheritance of the project's level (a raise of a project
-opens repositories nobody chose to open); groups marked external (not the owner's flag).
+opens repositories nobody chose to open). Groups marked external were first refused here as "not the owner's flag"; that was
+wrong, and since 2026-11-29 they stand beside the flag (Q-AUTH-230).
 
 **Revisit condition:** the owner wants per-principal anonymous exceptions, Owners who open their own projects, or public
 documentation of internal packages.
 
 **Spec:** [spec/authorization.md](spec/authorization.md) R-AUTHZ-003, R-AUTHZ-030, R-AUTHZ-033 to R-AUTHZ-036, Q-AUTHZ-263 to
 Q-AUTHZ-279; [spec/identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-037, R-AUTH-040, R-AUTH-044,
-Q-AUTH-230 to Q-AUTH-233; [spec/api-and-ui.md](spec/api-and-ui.md) R-API-056 to R-API-058, R-UI-053 to R-UI-057.
+Q-AUTH-230, Q-AUTH-232, Q-AUTH-233; [spec/api-and-ui.md](spec/api-and-ui.md) R-API-056 to R-API-058, R-UI-053 to R-UI-057.
 
 ### ADR-198 · The format catalog names a format's upstream presets, and the contract is at version 4
 
@@ -10531,10 +10535,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-106 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+105 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 106 questions</summary>
+<summary>Q-AUTH: 105 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10618,8 +10622,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-207](spec/identity-and-authentication.md#q-auth-207--the-token-lifetime-maxima-are-journaled-and-the-replay-lowers-each-to-the-smaller-value) | The token lifetime maxima are journaled, and the replay lowers each to the smaller value | Decided by the development agent | (b) The two maxima, before and after, replayed value by value to the smaller | — |
 | [Q-AUTH-208](spec/identity-and-authentication.md#q-auth-208--a-shared-credential-lookup-belongs-to-no-request) | A shared credential lookup belongs to no request | Decided by the development agent | (b) The lookup runs on its own and every request waits under its own context, as Q-AUTH-181 | — |
 | [Q-AUTH-209](spec/identity-and-authentication.md#q-auth-209--a-token-and-a-service-account-state-whether-the-owner-holds-the-administrator-role) | A token and a service account state whether the owner holds the administrator role | Decided by the development agent | (a) The records carry the fact: `Token.ownerIsAdmin` and `ServiceAccount.isAdmin`, derived from the role bindings at the time of the read | — |
-| [Q-AUTH-230](spec/identity-and-authentication.md#q-auth-230--the-external-flag-is-an-attribute-of-the-user-set-by-an-administrator-and-resolved-with-the-users-status-and-groups) | The external flag is an attribute of the user, set by an administrator and resolved with the user's status and groups | Decided by the development agent | (a) A column of `app_user`, written by `identities:write`, resolved by the stage with status and groups | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
-| [Q-AUTH-231](spec/identity-and-authentication.md#q-auth-231--a-new-user-takes-the-installations-newusersexternal-whatever-created-it) | A new user takes the installation's `newUsersExternal`, whatever created it | Decided by the development agent | (a), on `PATCH /api/v1/settings/auth` (R-AUTH-040), applied by every path that creates a user: the first OIDC login, SCIM and `POST /api/v1/users` without `external`. | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
+| [Q-AUTH-230](spec/identity-and-authentication.md#q-auth-230--a-user-is-external-through-its-own-flag-or-a-group-that-marks-its-members-external) | A user is external through its own flag or a group that marks its members external | Decided by the owner on 2026-11-29 | a user is external if its own flag is set or it is a member of at least one group whose switch `membersExternal` is on; otherwise internal. | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-AUTH-232](spec/identity-and-authentication.md#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes) | The default endpoint's `auth.anonymous` is the operator's ceiling of public content, and the runtime switch goes | Decided by the development agent | (a) Drop `auth.anonymous.allowed` and `anonymousAccess`; the default endpoint's `auth.anonymous` is the ceiling | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-AUTH-233](spec/identity-and-authentication.md#q-auth-233--the-built-in-row-of-authenticated-goes-the-row-of-anonymous-stays-as-an-actor) | The built-in row of `authenticated` goes, the row of `anonymous` stays as an actor | Decided by the development agent | (a), with the guard `AI009` ([authorization.md](spec/authorization.md) Q-AUTHZ-279). | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-AUTH-234](spec/identity-and-authentication.md#q-auth-234--the-external-flag-is-created-with-the-users-row-moves-the-users-etag-and-asks-its-gate-only-when-it-changes) | The external flag is created with the user's row, moves the user's ETag, and asks its gate only when it changes | Decided by the development agent | (a), migrations `00074_external_users.sql`. | — |

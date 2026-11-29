@@ -22,7 +22,7 @@ func toGroup(g principal.Group) gen.Group {
 		roles = []string{}
 	}
 	return gen.Group{
-		Id: uuidOf(g.ID), Name: g.Name, Description: g.Description, AutoJoin: g.AutoJoin, Origin: gen.GroupOrigin(g.Origin),
+		Id: uuidOf(g.ID), Name: g.Name, Description: g.Description, AutoJoin: g.AutoJoin, MembersExternal: g.MembersExternal, Origin: gen.GroupOrigin(g.Origin),
 		SyncDetached: g.SyncDetached, MemberCount: g.MemberCount, Roles: roles, CreatedAt: utc(g.CreatedAt),
 	}
 }
@@ -109,6 +109,8 @@ type groupPatchBody struct {
 	Name        json.RawMessage `json:"name"`
 	Description json.RawMessage `json:"description"`
 	AutoJoin    json.RawMessage `json:"autoJoin"`
+	// MembersExternal marks the members external (R-AUTH-044); a change needs a recent authentication.
+	MembersExternal json.RawMessage `json:"membersExternal"`
 	// SyncDetached accepts false only; the Manager refuses true (Q-AUTH-206).
 	SyncDetached json.RawMessage `json:"syncDetached"`
 
@@ -139,6 +141,7 @@ func (s *Server) UpdateGroup(w http.ResponseWriter, r *http.Request, name string
 			func() (e error) { p.Name, e = patchRequiredString(in.Name, "/name"); return },
 			func() (e error) { p.Description, e = patchString(in.Description, "/description"); return },
 			func() (e error) { p.AutoJoin, e = patchBool(in.AutoJoin, "/autoJoin"); return },
+			func() (e error) { p.MembersExternal, e = patchBool(in.MembersExternal, "/membersExternal"); return },
 			func() (e error) { p.SyncDetached, e = patchBool(in.SyncDetached, "/syncDetached"); return },
 		)
 	}
@@ -146,6 +149,8 @@ func (s *Server) UpdateGroup(w http.ResponseWriter, r *http.Request, name string
 		httpserver.Problem(w, r, err)
 		return
 	}
+	// A change of the switch asks for a recent authentication (R-AUTH-044); the manager calls this when the value would change.
+	p.MembersExternalGate = func(context.Context) error { return s.requireRecentAuth(r) }
 	g, err := s.o.Auth.Manager.UpdateGroup(r.Context(), s.caller(r), name, p)
 	if err != nil {
 		failIdentity(w, r, err)

@@ -43,6 +43,16 @@
       <ng-container i18n="@@user.external">External user</ng-container>
     </quader-checkbox>
     <!-- What the flag means is its help (R-UI-267); why the box cannot change is its tooltip (R-UI-270, Q-UI-1654). -->
+    @if (markedGroups().length > 0) {
+      <!-- A group that marks its members external makes the user external whatever the box says (R-AUTH-044): the groups are named. -->
+      <p class="muted" data-testid="user-external-groups">
+        <span class="material-icons inline" aria-hidden="true">group</span>
+        <ng-container i18n="@@user.external-groups">External as a member of</ng-container>&ngsp;
+        @for (g of markedGroups(); track g) {
+          <a [routerLink]="['/admin/groups', g]" translate="no">{{ g }}</a>{{ $last ? '.' : ', ' }}
+        }
+      </p>
+    }
     @if (canEditExternal()) {
       <button class="btn btn-confirm" type="submit" [disabled]="busy() || !externalDirty()" [quaderBusy]="busy()">
         <ng-container i18n="@@user.save-changes">Save changes</ng-container>

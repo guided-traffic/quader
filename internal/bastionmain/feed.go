@@ -54,7 +54,7 @@ func feedActions() []string {
 		audit.EventCIIssuerUpdated, audit.EventCIIssuerDisabled, audit.EventCIIssuerDeleted,
 		audit.EventCIMappingUpdated, audit.EventCIMappingDisabled, audit.EventCIMappingDeleted,
 		"endpoint.exposure.updated", "endpoint.exposure.deleted",
-		audit.EventSettingsAuthChanged, audit.EventProjectVisibilityChanged, audit.EventUserExternalChanged,
+		audit.EventSettingsAuthChanged, audit.EventProjectVisibilityChanged, audit.EventUserExternalChanged, audit.EventGroupExternalChanged,
 		eventRepositoryMoved, eventProjectMemberRemoved, eventProjectMemberChanged,
 		audit.EventRepositoryDisabled, eventRepositoryDeleted, audit.EventRepositoryNarrowed, eventClaimsChanged,
 		audit.EventNPMUnpublish, audit.EventPackageDeleted,
@@ -173,9 +173,13 @@ type detailsDoc struct {
 	PrincipalID string          `json:"principalId"`
 	Endpoint    string          `json:"endpoint"`
 	Removed     json.RawMessage `json:"removed"`
-	// Added is the claims a repository.claims_changed event added, read by claimsEntries only: the other events that
-	// carry the member shape it differently.
+	// Added is the claims a repository.claims_changed event added (claimsEntries) or the members a group.members.changed event
+	// added (mapMembersChanged, read only when MembersExternal is set); each reader knows its event's shape.
 	Added json.RawMessage `json:"added"`
+	// MembersExternal is true in the details of group.members.changed for a group that marks its members external, and
+	// ExternalAdded in those of user.groups.synced when the user joined such a group (R-AUTH-044): an addition then narrows.
+	MembersExternal bool `json:"membersExternal"`
+	ExternalAdded   bool `json:"externalAdded"`
 	// Block is "set" in the details of a finding event that set a download block (R-VULN-013).
 	Block string `json:"block"`
 	// Before and After are the old and the new value of a change event (a level, a flag).
@@ -211,6 +215,7 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		audit.EventTimeFormatChanged:        mapSettings,
 		audit.EventProjectVisibilityChanged: mapVisibility,
 		audit.EventUserExternalChanged:      mapExternal,
+		audit.EventGroupExternalChanged:     mapGroupExternal,
 		audit.EventRepositoryNarrowed:       mapRepository,
 		eventClaimsChanged:                  mapRepository,
 		audit.EventNPMUnpublish:             mapWithdrawal,
@@ -283,16 +288,26 @@ func mapPrincipal(ev FeedEvent, _ *detailsDoc, _ string) []rawEntry {
 	return []rawEntry{{kind: iface.FeedPrincipal, principals: []string{ev.ResourceID}}}
 }
 
-// mapGroupsSynced: the subject is the user whose groups were synchronized; additions only widen.
+// mapGroupsSynced: the subject is the user whose groups were synchronized; additions only widen, except one to a group that marks
+// its members external (R-AUTH-044).
 func mapGroupsSynced(ev FeedEvent, d *detailsDoc, _ string) []rawEntry {
-	if !hasEntries(d.Removed) {
+	if !hasEntries(d.Removed) && !d.ExternalAdded {
 		return nil
 	}
 	return mapPrincipal(ev, d, "")
 }
 
+// mapMembersChanged: a removed member loses the group's grants; an added member of a group that marks its members external becomes
+// external (R-AUTH-044). Other additions only widen.
 func mapMembersChanged(_ FeedEvent, d *detailsDoc, _ string) []rawEntry {
 	members := removedMembers(d.Removed)
+	if d.MembersExternal {
+		for _, m := range removedMembers(d.Added) {
+			if !slices.Contains(members, m) {
+				members = append(members, m)
+			}
+		}
+	}
 	if len(members) == 0 {
 		return nil
 	}
@@ -379,6 +394,16 @@ func mapExternal(ev FeedEvent, d *detailsDoc, _ string) []rawEntry {
 		return nil
 	}
 	return mapPrincipal(ev, d, "")
+}
+
+// mapGroupExternal: a group that marks its members external makes every member external (R-AUTH-044); the entry cannot list them,
+// so a Bastion drops every permission answer. Turning the switch off only widens.
+func mapGroupExternal(_ FeedEvent, d *detailsDoc, _ string) []rawEntry {
+	var after bool
+	if json.Unmarshal(d.After, &after) == nil && !after {
+		return nil
+	}
+	return grantsEntry()
 }
 
 func mapRepository(ev FeedEvent, d *detailsDoc, _ string) []rawEntry {
@@ -548,7 +573,7 @@ func hasEntries(raw json.RawMessage) bool {
 	return json.Unmarshal(raw, &a) == nil && len(a) > 0
 }
 
-// removedMembers reads the member names of the removed list of group.members.changed.
+// removedMembers reads the member names of the removed (or added) list of group.members.changed.
 func removedMembers(raw json.RawMessage) []string {
 	var refs []struct {
 		Member string `json:"member"`

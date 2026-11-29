@@ -33,7 +33,6 @@ func (s *Server) authSettings(r *http.Request, row token.Settings) (gen.AuthSett
 	cfg := s.o.Auth.Config
 	eff := s.o.Auth.Settings.Resolve(row)
 	out := gen.AuthSettings{
-		NewUsersExternal: eff.NewUsersExternal,
 		Tokens: gen.AuthSettingsTokens{
 			Pat: lifetimes(eff.PATDefaultTTL, eff.PATMaxTTL), Sat: lifetimes(eff.SATDefaultTTL, eff.SATMaxTTL), ExpiryNoticeSeconds: seconds(eff.ExpiryNotice),
 		},
@@ -140,8 +139,7 @@ func (s *Server) GetAuthSettings(w http.ResponseWriter, r *http.Request, _ gen.G
 // settingsPatchBody is a merge patch of the runtime settings; ceilings and status
 // are the read-only groups of the representation and are ignored.
 type settingsPatchBody struct {
-	NewUsersExternal *bool `json:"newUsersExternal"`
-	Tokens           *struct {
+	Tokens *struct {
 		PAT                 *lifetimePatch `json:"pat"`
 		SAT                 *lifetimePatch `json:"sat"`
 		ExpiryNoticeSeconds *int           `json:"expiryNoticeSeconds"`
@@ -182,7 +180,7 @@ func (s *Server) UpdateAuthSettings(w http.ResponseWriter, r *http.Request, _ ge
 		failIdentity(w, r, err)
 		return
 	}
-	p := token.SettingsPatch{NewUsersExternal: in.NewUsersExternal}
+	var p token.SettingsPatch
 	if t := in.Tokens; t != nil {
 		p.ExpiryNotice = duration(t.ExpiryNoticeSeconds)
 		if t.PAT != nil {

@@ -23,7 +23,7 @@ func toUser(u principal.User) gen.User {
 		Origin: gen.UserOrigin(u.Origin), Status: gen.UserStatus(u.Status), DisabledReason: optString(u.DisabledReason),
 		IsAdmin: u.IsAdmin, AdminVia: orEmptyStrings(u.AdminVia), Identities: []gen.UserIdentity{}, Groups: []gen.UserGroupMembership{},
 		LockedUntil: optTime(u.LockedUntil), LastLoginAt: optTime(u.LastLoginAt), CreatedAt: utc(u.CreatedAt),
-		AvatarUrl: avatarURL(u.AvatarSHA256), External: u.External,
+		AvatarUrl: avatarURL(u.AvatarSHA256), External: u.External, IsExternal: u.IsExternal, ExternalVia: orEmptyStrings(u.ExternalVia),
 	}
 	for _, i := range u.Identities {
 		out.Identities = append(out.Identities, gen.UserIdentity{Provider: i.Provider, Linked: i.Linked})
@@ -137,7 +137,7 @@ func (s *Server) CreateUser(w http.ResponseWriter, r *http.Request, _ gen.Create
 	c := s.caller(r)
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 		u, err := s.o.Auth.Manager.CreateUserTx(ctx, tx, c, principal.NewUser{
-			Name: in.Username, Email: derefString(in.Email), DisplayName: derefString(in.DisplayName), Identities: pending, External: in.External,
+			Name: in.Username, Email: derefString(in.Email), DisplayName: derefString(in.DisplayName), Identities: pending, External: in.External != nil && *in.External,
 		})
 		if err != nil {
 			return Outcome{}, identityErr(err)
@@ -212,6 +212,8 @@ type userPatchBody struct {
 	Identities  json.RawMessage `json:"identities"`
 	External    json.RawMessage `json:"external"`
 
+	IsExternal        json.RawMessage `json:"isExternal"`
+	ExternalVia       json.RawMessage `json:"externalVia"`
 	ID                json.RawMessage `json:"id"`
 	Username          json.RawMessage `json:"username"`
 	EmailVerified     json.RawMessage `json:"emailVerified"`

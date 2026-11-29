@@ -358,7 +358,7 @@ operations that require it when called with a session; the OpenAPI document mark
 | Command-line login | Approving or denying an `npm login` or a device-code login (P1; R-AUTH-034, R-AUTH-036) |
 | Permissions | Creating, replacing and deleting permission policies; binding and unbinding system roles (R-API-033) |
 | Projects | Replacing and deleting a project, adding a member, changing a member's role and removing a member ([authorization.md](authorization.md) R-AUTHZ-026); moving a repository to another project ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-060) |
-| Visibility | Setting a project's level, a repository write that raises a level, changing the installation's visibility settings ([authorization.md](authorization.md) R-AUTHZ-033, R-AUTHZ-037, R-API-056, R-API-057, R-API-075); changing a user's `external` flag ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-044) |
+| Visibility | Setting a project's level, a repository write that raises a level, changing the installation's visibility settings ([authorization.md](authorization.md) R-AUTHZ-033, R-AUTHZ-037, R-API-056, R-API-057, R-API-075); changing a user's `external` flag or a group's `membersExternal` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-044) |
 | Package ownership | Adding and removing package owners, releasing a name ([authorization.md](authorization.md) R-AUTHZ-019, Q-AUTHZ-157) |
 | CI identity | Creating, replacing and deleting CI issuers, identity mappings and delegations (R-API-035) |
 | Settings | Changing authentication settings (R-API-037); changing the mode or the block time of the download limits (`updateLimitSettings`, [usage-and-limits.md](usage-and-limits.md) R-LIM-026: the whole operation is marked, the block time with the mode, [Q-API-350](#q-api-350--the-settings-of-the-download-limits-need-recent-authentication-as-one-operation)) |
@@ -3199,7 +3199,7 @@ settings screens (R-UI-031 to R-UI-034) call:
 
 | Setting | Where | Owner |
 |---|---|---|
-| New users external, token default and maximum lifetimes, expiry notices (ADMAPI-042, ADMAPI-047) | `GET`, `PATCH /api/v1/settings/auth`, bounded by YAML ceilings | R-AUTH-040, R-AUTH-044 |
+| Token default and maximum lifetimes, expiry notices (ADMAPI-042, ADMAPI-047) | `GET`, `PATCH /api/v1/settings/auth`, bounded by YAML ceilings | R-AUTH-040 |
 | The installation's default visibility level, its restricted levels, whether `public` is available, what is `public` | `GET`, `PATCH /api/v1/settings/visibility`; the levels a caller may choose in `GET /api/v1/visibility-choices` | R-API-056, R-API-075, R-API-076, [authorization.md](authorization.md) R-AUTHZ-033, R-AUTHZ-037 |
 | Break-glass lockout (ADMAPI-050), client authentication switches including Basic (ADMAPI-055) | YAML; read-only in `GET /api/v1/settings/auth` | R-AUTH-038, R-AUTH-040 |
 | Public base URL (ADMAPI-071) | YAML `server.base_url`; read-only in `GET /api/v1/system/info` | R-OPS-005 |
@@ -5217,7 +5217,8 @@ Priority: **MVP** · Covers: UI-037
   their sources (manual, identity provider, SCIM) where only manual ones are editable, role bindings
   of the group (read-only with link to `/admin/roles`), the policies naming the group (read-only
   links), "Explain" (P1).
-- A group managed by SCIM is read-only with the reason shown.
+- A group managed by SCIM is read-only with the reason shown, except its switch **Members are external**, which is Quader's.
+- **Members are external** (R-AUTH-044, R-UI-056) is a box with its help and its own **Save changes**, on every group.
 - Name, origin (read-only), description and auto-join are fields in one column with **Save changes**, disabled until something changed; **Delete group**
   is under **Advanced** ([Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-a-sections-save-button-is-called)).
 - A group a restore detached from group synchronization (`syncDetached`, [identity-and-authentication.md](identity-and-authentication.md)
@@ -5404,15 +5405,14 @@ Acceptance criteria:
 ### R-UI-031 · Authentication settings
 Priority: **MVP** · Covers: UI-043
 
-`/admin/settings/auth` (the sidebar's **Settings › Authentication**, Q-UI-326) renders `GET /api/v1/settings/auth`: **New users are external** (`newUsersExternal`, a checkbox whose help
-behind its sign is "Users created from now on start as external users; existing users keep their flag.", R-AUTH-044, R-UI-267), token default
+`/admin/settings/auth` (the sidebar's **Settings › Authentication**, Q-UI-326) renders `GET /api/v1/settings/auth`: token default
 and maximum lifetimes per token type, expiry notices, and the read-only status block (providers and discovery state, break-glass state, session
 timeouts, client switches including Basic, the command-line login poll binding mode, SCIM state).
 YAML-pinned and ceiling-bounded values show their source. Hiding unauthorized resources
 (`authz.hide_existence`) is shown read-only. Save sends `PATCH` with `If-Match`; recent
 authentication applies. The page is one column ([Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-a-sections-save-button-is-called)):
-**New users are external** is open at the top, the token lifetimes and the read-only status are sections, and each group with a
-save button sends the members of its own group only. Who may read without signing in is the visibility of the general settings
+the token lifetimes are a section open from the start, the read-only status a section below it. Who is external is no setting of this
+page: a user's own flag and a group's switch (R-AUTH-044, R-UI-056). Who may read without signing in is the visibility of the general settings
 (R-UI-053).
 
 The status block shows the two poll-binding warnings that the answer carries (R-AUTH-034,
@@ -5425,7 +5425,6 @@ the mode, each with icon and text:
 
 Acceptance criteria:
 
-- Ticking **New users are external** and saving makes the next user who signs in for the first time an external user.
 - With the default poll binding and an empty `server.trusted_proxies`, the screen shows the
   trusted-proxy warning; with `poll_binding.mode: off`, it shows the `off` warning.
 
@@ -6137,8 +6136,17 @@ Acceptance criteria (`repository-visibility.spec.ts`, `project-visibility.spec.t
 - In an internal project the option Public names the project, not the restriction.
 - The creation form of an Owner has the option Public disabled with the reason and still one level group.
 
-### R-UI-056 · The external flag on the user page
+### R-UI-056 · The external flag on the user page and the switch on the group page
 Priority: **MVP** · Covers: quader-only
+
+A user is external through its own flag or a group that marks its members external (R-AUTH-044); the screens show both and say why.
+
+| Screen | What it shows | Who changes it |
+|---|---|---|
+| User page | The box **External user** (the own flag) with its save; under it, while groups mark the user, "External as a member of" and the groups, linked | `identities:write`, recent authentication |
+| Group page | The box **Members are external** with its own **Save changes** and its help, on a group of any origin (SCIM's included) | `identities:write`, recent authentication |
+| Users list | The badge **External** for every external user; its tooltip says why ("Set on the person", "By the groups …", or both); the filter External filters by the status | — |
+| New user | The box **External user**, unticked | the creator |
 
 - The user detail (R-UI-024) gains the checkbox **External user** whose help behind its sign (R-UI-267, [Q-UI-1628](#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status))
   is "Sees only the projects it is a member of, what a policy grants it, and what is public. Internal projects and repositories stay
@@ -6148,14 +6156,16 @@ Priority: **MVP** · Covers: quader-only
   greyed out with "The break-glass account is never external." as its tooltip (R-UI-270, Q-UI-1654).
 - The users list shows a badge **External** next to the name of an external user and has the filter External (yes, no) in its
   filter drawer (`external=`).
-- **New user** has the same checkbox, preset to the installation's `newUsersExternal` (R-UI-031).
+- **New user** has the same checkbox, unticked: nothing presets it (R-AUTH-044).
 
 Acceptance criteria:
 
 - An administrator ticks External on `alice` and saves; the list shows her badge, `?external=true` lists her, and her next
   request to an internal repository is refused (R-AUTHZ-030).
+- An administrator ticks **Members are external** on `partners` and saves; `erin`, a member, shows the badge with "By the groups
+  partners", and her page names `partners` under the unticked box.
 
-Built as Q-UI-232: [user-detail.ts](../../web/src/app/features/users/user-detail.ts), [user-list.ts](../../web/src/app/features/users/user-list.ts), [user-create-dialog.ts](../../web/src/app/features/users/user-create-dialog.ts); test [user-external.spec.ts](../../web/src/app/features/users/user-external.spec.ts).
+Built as Q-UI-232: [user-detail.ts](../../web/src/app/features/users/user-detail.ts), [user-list.ts](../../web/src/app/features/users/user-list.ts), [user-create-dialog.ts](../../web/src/app/features/users/user-create-dialog.ts), [group-detail.ts](../../web/src/app/features/groups/group-detail.ts); test [user-external.spec.ts](../../web/src/app/features/users/user-external.spec.ts).
 
 ### R-UI-057 · What the UI shows of the wiki and of public content
 Priority: **MVP** · Covers: quader-only
@@ -17715,9 +17725,11 @@ Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-lev
 **Choice:** (a).
 
 **Rationale:** the owner asked for the flag as GitLab has it; GitLab edits it in place and badges it in the list. The development
-agent records no revisit condition.
+agent records no revisit condition. Since the owner's rule of 2026-11-29 (R-AUTH-044) a group's switch makes its members external
+too: the same box sits on the group page, the badge stands for the derived status and its tooltip says why, and the user page names
+the groups under the box.
 
-**Applied in the spec:** R-UI-056, R-UI-024.
+**Applied in the spec:** R-UI-056, R-UI-024, R-UI-025.
 
 ### Q-UI-233 · The visibility of a project is a section of its settings page, closed by default, with its own save
 

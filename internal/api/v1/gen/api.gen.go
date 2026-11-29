@@ -10576,9 +10576,6 @@ type AuthSettings struct {
 	// Ceilings The YAML values the runtime values are bound by.
 	Ceilings AuthSettingsCeilings `json:"ceilings"`
 
-	// NewUsersExternal The `external` flag every user created later starts with (R-AUTH-044); it changes no existing user.
-	NewUsersExternal bool `json:"newUsersExternal"`
-
 	// Status Read-only status (R-AUTH-040). The break-glass password and the issuer details are not part of it.
 	Status AuthSettingsStatus `json:"status"`
 	Tokens AuthSettingsTokens `json:"tokens"`
@@ -10597,8 +10594,7 @@ type AuthSettingsLifetimes struct {
 
 // AuthSettingsPatch Only the runtime members are writable; `ceilings` and `status` are accepted and ignored. A lifetime is at least 60 seconds.
 type AuthSettingsPatch struct {
-	NewUsersExternal *bool `json:"newUsersExternal,omitempty"`
-	Tokens           *struct {
+	Tokens *struct {
 		ExpiryNoticeSeconds *int `json:"expiryNoticeSeconds,omitempty"`
 		Pat                 *struct {
 			DefaultTTLSeconds *int `json:"defaultTTLSeconds,omitempty"`
@@ -13694,8 +13690,12 @@ type Group struct {
 	Description string             `json:"description"`
 	Id          openapi_types.UUID `json:"id"`
 	MemberCount int                `json:"memberCount"`
-	Name        string             `json:"name"`
-	Origin      GroupOrigin        `json:"origin"`
+
+	// MembersExternal Every member of the group is external (R-AUTH-044): a user is external when its own flag is set or it is a member of
+	// at least one group with this switch on.
+	MembersExternal bool        `json:"membersExternal"`
+	Name            string      `json:"name"`
+	Origin          GroupOrigin `json:"origin"`
 
 	// Roles The system roles bound to the group; empty on the list.
 	Roles []string `json:"roles"`
@@ -13777,7 +13777,10 @@ type GroupMembersChangeSource string
 type GroupPatch struct {
 	AutoJoin    *bool   `json:"autoJoin,omitempty"`
 	Description *string `json:"description,omitempty"`
-	Name        *string `json:"name,omitempty"`
+
+	// MembersExternal Marks the members external (R-AUTH-044); a change needs recent authentication.
+	MembersExternal *bool   `json:"membersExternal,omitempty"`
+	Name            *string `json:"name,omitempty"`
 
 	// SyncDetached Only `false` is accepted; it attaches a detached group to group synchronization again.
 	SyncDetached *GroupPatchSyncDetached `json:"syncDetached,omitempty"`
@@ -15678,7 +15681,7 @@ type NewUser struct {
 	DisplayName *string `json:"displayName,omitempty"`
 	Email       *string `json:"email,omitempty"`
 
-	// External The external flag (R-AUTH-044). Absent takes the installation's `newUsersExternal`.
+	// External The user's own external flag (R-AUTH-044); absent is `false`.
 	External   *bool              `json:"external,omitempty"`
 	Identities *[]PendingIdentity `json:"identities,omitempty"`
 
@@ -22125,7 +22128,7 @@ type UsageUtilisation struct {
 	Ratio float32    `json:"ratio"`
 }
 
-// User A user (R-AUTH-016). `isAdmin`, `adminVia` and `lockedUntil` are derived and read only.
+// User A user (R-AUTH-016). `isAdmin`, `adminVia`, `isExternal`, `externalVia` and `lockedUntil` are derived and read only.
 type User struct {
 	// AdminVia Why the user is an administrator: `direct`, `group:<name>` or `break-glass`.
 	AdminVia []string `json:"adminVia"`
@@ -22142,15 +22145,21 @@ type User struct {
 	Email          *string `json:"email"`
 	EmailVerified  bool    `json:"emailVerified"`
 
-	// External The user is flagged external (R-AUTH-044): it reads only what it is a member of, what a grant names and what is
-	// `public`; the level `internal` never admits it. Set by an administrator.
-	External          bool                  `json:"external"`
+	// External The user's own external flag, set by an administrator (R-AUTH-044).
+	External bool `json:"external"`
+
+	// ExternalVia Why the user is external: `direct` (its own flag) and `group:<name>` for each marked group; empty for an internal user.
+	ExternalVia       []string              `json:"externalVia"`
 	GroupClaimMissing *GroupClaimMissing    `json:"groupClaimMissing"`
 	Groups            []UserGroupMembership `json:"groups"`
 	Id                openapi_types.UUID    `json:"id"`
 	Identities        []UserIdentity        `json:"identities"`
 	IsAdmin           bool                  `json:"isAdmin"`
-	LastLoginAt       *time.Time            `json:"lastLoginAt"`
+
+	// IsExternal The user is external (R-AUTH-044): its own flag is set or it is a member of a group that marks its members external.
+	// It reads only what it is a member of, what a grant names and what is `public`; the level `internal` never admits it.
+	IsExternal  bool       `json:"isExternal"`
+	LastLoginAt *time.Time `json:"lastLoginAt"`
 
 	// LockedUntil The end of the lockout of the break-glass account while it is in force (R-AUTH-038).
 	LockedUntil *time.Time `json:"lockedUntil"`
@@ -22202,7 +22211,7 @@ type UserPatch struct {
 	DisplayName *string `json:"displayName,omitempty"`
 	Email       *string `json:"email,omitempty"`
 
-	// External The external flag (R-AUTH-044); a change needs recent authentication.
+	// External The user's own external flag (R-AUTH-044); a change needs recent authentication.
 	External *bool `json:"external,omitempty"`
 
 	// Identities Replaces the pending links; a linked identity stays.
@@ -25636,7 +25645,7 @@ type ListUsersParams struct {
 	Group *string `form:"group,omitempty" json:"group,omitempty"`
 	Admin *bool   `form:"admin,omitempty" json:"admin,omitempty"`
 
-	// External `true` keeps the users flagged external, `false` the others (R-AUTH-044).
+	// External `true` keeps the external users (own flag or a marked group), `false` the internal ones (R-AUTH-044).
 	External *bool `form:"external,omitempty" json:"external,omitempty"`
 
 	// Sort `username` is the default; a leading `-` reverses the order.

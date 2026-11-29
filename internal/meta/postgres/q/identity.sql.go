@@ -628,22 +628,23 @@ func (q *Queries) IdentityEndSessions(ctx context.Context, arg IdentityEndSessio
 }
 
 const identityGetGroup = `-- name: IdentityGetGroup :many
-SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.origin, p.created_at, p.revision,
+SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.members_external, g.origin, p.created_at, p.revision,
        (SELECT count(DISTINCT m.member_id) FROM group_membership m WHERE m.group_id = p.id) AS member_count
   FROM principal p JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group' AND p.name = $1::text
 `
 
 type IdentityGetGroupRow struct {
-	ID           string
-	Name         string
-	Description  string
-	AutoJoin     bool
-	SyncDetached bool
-	Origin       string
-	CreatedAt    pgtype.Timestamptz
-	Revision     int64
-	MemberCount  int64
+	ID              string
+	Name            string
+	Description     string
+	AutoJoin        bool
+	SyncDetached    bool
+	MembersExternal bool
+	Origin          string
+	CreatedAt       pgtype.Timestamptz
+	Revision        int64
+	MemberCount     int64
 }
 
 func (q *Queries) IdentityGetGroup(ctx context.Context, name string) ([]IdentityGetGroupRow, error) {
@@ -661,6 +662,7 @@ func (q *Queries) IdentityGetGroup(ctx context.Context, name string) ([]Identity
 			&i.Description,
 			&i.AutoJoin,
 			&i.SyncDetached,
+			&i.MembersExternal,
 			&i.Origin,
 			&i.CreatedAt,
 			&i.Revision,
@@ -739,8 +741,7 @@ func (q *Queries) IdentityGetServiceAccount(ctx context.Context, name string) ([
 
 const identityGetSettings = `-- name: IdentityGetSettings :many
 
-SELECT new_users_external,
-       coalesce(extract(epoch FROM pat_default_ttl), -1)::float8 AS pat_default_secs,
+SELECT coalesce(extract(epoch FROM pat_default_ttl), -1)::float8 AS pat_default_secs,
        coalesce(extract(epoch FROM pat_max_ttl), -1)::float8 AS pat_max_secs,
        coalesce(extract(epoch FROM sat_default_ttl), -1)::float8 AS sat_default_secs,
        coalesce(extract(epoch FROM sat_max_ttl), -1)::float8 AS sat_max_secs,
@@ -750,7 +751,6 @@ SELECT new_users_external,
 `
 
 type IdentityGetSettingsRow struct {
-	NewUsersExternal bool
 	PatDefaultSecs   float64
 	PatMaxSecs       float64
 	SatDefaultSecs   float64
@@ -771,7 +771,6 @@ func (q *Queries) IdentityGetSettings(ctx context.Context) ([]IdentityGetSetting
 	for rows.Next() {
 		var i IdentityGetSettingsRow
 		if err := rows.Scan(
-			&i.NewUsersExternal,
 			&i.PatDefaultSecs,
 			&i.PatMaxSecs,
 			&i.SatDefaultSecs,
@@ -794,6 +793,8 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
        u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
        u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
+       array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
+              WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
        coalesce((SELECT i.last_claims -> 'groupClaimMissing' FROM user_identity i
                   WHERE i.user_id = u.principal_id AND i.last_claims ? 'groupClaimMissing'
                   ORDER BY (i.last_claims -> 'groupClaimMissing' ->> 'since')::timestamptz DESC NULLS LAST, i.id DESC
@@ -817,6 +818,7 @@ type IdentityGetUserRow struct {
 	LastLoginAt       pgtype.Timestamptz
 	ScimExternalID    string
 	External          bool
+	ExternalGroups    []string
 	GroupClaimMissing string
 }
 
@@ -844,6 +846,7 @@ func (q *Queries) IdentityGetUser(ctx context.Context, name string) ([]IdentityG
 			&i.LastLoginAt,
 			&i.ScimExternalID,
 			&i.External,
+			&i.ExternalGroups,
 			&i.GroupClaimMissing,
 		); err != nil {
 			return nil, err
@@ -861,6 +864,8 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
        u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
        u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
+       array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
+              WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
        coalesce((SELECT i.last_claims -> 'groupClaimMissing' FROM user_identity i
                   WHERE i.user_id = u.principal_id AND i.last_claims ? 'groupClaimMissing'
                   ORDER BY (i.last_claims -> 'groupClaimMissing' ->> 'since')::timestamptz DESC NULLS LAST, i.id DESC
@@ -884,6 +889,7 @@ type IdentityGetUserByIDRow struct {
 	LastLoginAt       pgtype.Timestamptz
 	ScimExternalID    string
 	External          bool
+	ExternalGroups    []string
 	GroupClaimMissing string
 }
 
@@ -911,6 +917,7 @@ func (q *Queries) IdentityGetUserByID(ctx context.Context, id string) ([]Identit
 			&i.LastLoginAt,
 			&i.ScimExternalID,
 			&i.External,
+			&i.ExternalGroups,
 			&i.GroupClaimMissing,
 		); err != nil {
 			return nil, err
@@ -1153,17 +1160,19 @@ func (q *Queries) IdentityGroupsByName(ctx context.Context, names []string) ([]I
 }
 
 const identityGroupsOfMember = `-- name: IdentityGroupsOfMember :many
-SELECT DISTINCT g.group_id::text AS id, p.name
-  FROM group_membership g JOIN principal p ON p.id = g.group_id
+SELECT DISTINCT g.group_id::text AS id, p.name, ug.members_external
+  FROM group_membership g JOIN principal p ON p.id = g.group_id JOIN user_group ug ON ug.principal_id = g.group_id
  WHERE g.member_id = $1::text::uuid
  ORDER BY p.name
 `
 
 type IdentityGroupsOfMemberRow struct {
-	ID   string
-	Name string
+	ID              string
+	Name            string
+	MembersExternal bool
 }
 
+// members_external: the group marks its members external (R-AUTH-044); the principal cache derives a user's status from it.
 func (q *Queries) IdentityGroupsOfMember(ctx context.Context, memberID string) ([]IdentityGroupsOfMemberRow, error) {
 	rows, err := q.db.Query(ctx, identityGroupsOfMember, memberID)
 	if err != nil {
@@ -1173,7 +1182,7 @@ func (q *Queries) IdentityGroupsOfMember(ctx context.Context, memberID string) (
 	items := []IdentityGroupsOfMemberRow{}
 	for rows.Next() {
 		var i IdentityGroupsOfMemberRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name, &i.MembersExternal); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1481,8 +1490,7 @@ INSERT INTO app_user (principal_id, email, email_verified, display_name, origin,
 VALUES ($1::text::uuid, NULLIF($2::text, ''), $3::boolean,
         NULLIF($4::text, ''), $5::text,
         CASE WHEN $6::boolean THEN now() END, CASE WHEN $6::boolean THEN now() END,
-        CASE WHEN $7::boolean THEN $8::boolean
-             ELSE coalesce((SELECT s.new_users_external FROM auth_settings s WHERE s.singleton), false) END)
+        $7::boolean)
 `
 
 type IdentityInsertUserParams struct {
@@ -1492,13 +1500,11 @@ type IdentityInsertUserParams struct {
 	DisplayName   string
 	Origin        string
 	LoggedIn      bool
-	ExternalSet   bool
 	External      bool
 }
 
 // Users ----------------------------------------------------------------------
-// external_set: the creator names the flag (POST /users with the member); otherwise the new user takes the installation's
-// newUsersExternal as it stands in this transaction (R-AUTH-044, Q-AUTH-231).
+// external is the user's own flag (R-AUTH-044): true only when an administrator names it in POST /users, false otherwise.
 func (q *Queries) IdentityInsertUser(ctx context.Context, arg IdentityInsertUserParams) error {
 	_, err := q.db.Exec(ctx, identityInsertUser,
 		arg.ID,
@@ -1507,7 +1513,6 @@ func (q *Queries) IdentityInsertUser(ctx context.Context, arg IdentityInsertUser
 		arg.DisplayName,
 		arg.Origin,
 		arg.LoggedIn,
-		arg.ExternalSet,
 		arg.External,
 	)
 	return err
@@ -1543,7 +1548,7 @@ func (q *Queries) IdentityIsProjectServiceAccount(ctx context.Context, id string
 }
 
 const identityListGroups = `-- name: IdentityListGroups :many
-SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.origin, p.created_at, p.revision,
+SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.members_external, g.origin, p.created_at, p.revision,
        (SELECT count(DISTINCT m.member_id) FROM group_membership m WHERE m.group_id = p.id) AS member_count
   FROM principal p JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group' AND p.name > $1::text
@@ -1561,15 +1566,16 @@ type IdentityListGroupsParams struct {
 }
 
 type IdentityListGroupsRow struct {
-	ID           string
-	Name         string
-	Description  string
-	AutoJoin     bool
-	SyncDetached bool
-	Origin       string
-	CreatedAt    pgtype.Timestamptz
-	Revision     int64
-	MemberCount  int64
+	ID              string
+	Name            string
+	Description     string
+	AutoJoin        bool
+	SyncDetached    bool
+	MembersExternal bool
+	Origin          string
+	CreatedAt       pgtype.Timestamptz
+	Revision        int64
+	MemberCount     int64
 }
 
 func (q *Queries) IdentityListGroups(ctx context.Context, arg IdentityListGroupsParams) ([]IdentityListGroupsRow, error) {
@@ -1592,6 +1598,7 @@ func (q *Queries) IdentityListGroups(ctx context.Context, arg IdentityListGroups
 			&i.Description,
 			&i.AutoJoin,
 			&i.SyncDetached,
+			&i.MembersExternal,
 			&i.Origin,
 			&i.CreatedAt,
 			&i.Revision,
@@ -1964,11 +1971,17 @@ const identityListUsers = `-- name: IdentityListUsers :many
 SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
        u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
-       u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external, 'null'::text AS group_claim_missing
+       u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
+       array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
+              WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
+       'null'::text AS group_claim_missing
   FROM principal p JOIN app_user u ON u.principal_id = p.id
  WHERE p.kind = 'user'
    AND p.name > $1::text
-   AND ($2::text = '' OR u.external = ($2::text = 'true'))
+   AND ($2::text = '' OR ($2::text = 'true') = (
+          u.external OR (NOT u.is_break_glass AND EXISTS (
+            SELECT 1 FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id
+             WHERE m.member_id = p.id AND ug.members_external))))
    AND ($3::text = '' OR p.name ILIKE '%' || $3::text || '%' OR u.email ILIKE '%' || $3::text || '%')
    AND ($4::text = ''
         OR ($4::text = 'locked' AND u.is_break_glass
@@ -2014,12 +2027,14 @@ type IdentityListUsersRow struct {
 	LastLoginAt       pgtype.Timestamptz
 	ScimExternalID    string
 	External          bool
+	ExternalGroups    []string
 	GroupClaimMissing string
 }
 
 // Keyset order by name. status is active, disabled, locked (the break-glass account
 // while its lockout is in force, R-AUTH-038) or ”; origin and group are ” for any;
-// external_filter is 'true', 'false' or ”; admin is 'true', 'false' or ” (the user holds the role admin directly or through
+// external_filter is 'true', 'false' or ” and compares the user's status (its own flag or a group that marks its members
+// external, R-AUTH-044); admin is 'true', 'false' or ” (the user holds the role admin directly or through
 // a group, or is the break-glass account).
 func (q *Queries) IdentityListUsers(ctx context.Context, arg IdentityListUsersParams) ([]IdentityListUsersRow, error) {
 	rows, err := q.db.Query(ctx, identityListUsers,
@@ -2054,6 +2069,7 @@ func (q *Queries) IdentityListUsers(ctx context.Context, arg IdentityListUsersPa
 			&i.LastLoginAt,
 			&i.ScimExternalID,
 			&i.External,
+			&i.ExternalGroups,
 			&i.GroupClaimMissing,
 		); err != nil {
 			return nil, err
@@ -2107,19 +2123,20 @@ func (q *Queries) IdentityLockAdminBindings(ctx context.Context) error {
 }
 
 const identityLockGroup = `-- name: IdentityLockGroup :many
-SELECT principal_id::text AS id, auto_join, sync_detached FROM user_group WHERE principal_id = $1::text::uuid FOR UPDATE
+SELECT principal_id::text AS id, auto_join, sync_detached, members_external FROM user_group WHERE principal_id = $1::text::uuid FOR UPDATE
 `
 
 type IdentityLockGroupRow struct {
-	ID           string
-	AutoJoin     bool
-	SyncDetached bool
+	ID              string
+	AutoJoin        bool
+	SyncDetached    bool
+	MembersExternal bool
 }
 
 // Locks a group's row, so that binding a role to the group and turning on its
 // auto-join flag, which each check the other, run one after the other
 // (R-AUTH-019, R-AUTHZ-022). No row for a principal that is not a group. The
-// flag read under the lock is the before-state of group.updated's journal entry.
+// flags read under the lock are the before-state of group.updated's journal entry.
 func (q *Queries) IdentityLockGroup(ctx context.Context, id string) ([]IdentityLockGroupRow, error) {
 	rows, err := q.db.Query(ctx, identityLockGroup, id)
 	if err != nil {
@@ -2129,7 +2146,12 @@ func (q *Queries) IdentityLockGroup(ctx context.Context, id string) ([]IdentityL
 	items := []IdentityLockGroupRow{}
 	for rows.Next() {
 		var i IdentityLockGroupRow
-		if err := rows.Scan(&i.ID, &i.AutoJoin, &i.SyncDetached); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.AutoJoin,
+			&i.SyncDetached,
+			&i.MembersExternal,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3742,18 +3764,21 @@ func (q *Queries) IdentityTouchTokensLastUsed(ctx context.Context, arg IdentityT
 const identityUpdateGroup = `-- name: IdentityUpdateGroup :exec
 UPDATE user_group SET description = CASE WHEN $1::boolean THEN $2::text ELSE description END,
                       auto_join = CASE WHEN $3::boolean THEN $4::boolean ELSE auto_join END,
-                      sync_detached = CASE WHEN $5::boolean THEN $6::boolean ELSE sync_detached END
- WHERE principal_id = $7::text::uuid
+                      sync_detached = CASE WHEN $5::boolean THEN $6::boolean ELSE sync_detached END,
+                      members_external = CASE WHEN $7::boolean THEN $8::boolean ELSE members_external END
+ WHERE principal_id = $9::text::uuid
 `
 
 type IdentityUpdateGroupParams struct {
-	SetDescription  bool
-	Description     string
-	SetAutoJoin     bool
-	AutoJoin        bool
-	SetSyncDetached bool
-	SyncDetached    bool
-	ID              string
+	SetDescription     bool
+	Description        string
+	SetAutoJoin        bool
+	AutoJoin           bool
+	SetSyncDetached    bool
+	SyncDetached       bool
+	SetMembersExternal bool
+	MembersExternal    bool
+	ID                 string
 }
 
 func (q *Queries) IdentityUpdateGroup(ctx context.Context, arg IdentityUpdateGroupParams) error {
@@ -3764,6 +3789,8 @@ func (q *Queries) IdentityUpdateGroup(ctx context.Context, arg IdentityUpdateGro
 		arg.AutoJoin,
 		arg.SetSyncDetached,
 		arg.SyncDetached,
+		arg.SetMembersExternal,
+		arg.MembersExternal,
 		arg.ID,
 	)
 	return err
@@ -3785,19 +3812,17 @@ func (q *Queries) IdentityUpdateServiceAccount(ctx context.Context, arg Identity
 
 const identityUpdateSettings = `-- name: IdentityUpdateSettings :many
 UPDATE auth_settings
-   SET new_users_external = $1::boolean,
-       pat_default_ttl = CASE WHEN $2::float8 < 0 THEN NULL ELSE make_interval(secs => $2::float8) END,
-       pat_max_ttl = CASE WHEN $3::float8 < 0 THEN NULL ELSE make_interval(secs => $3::float8) END,
-       sat_default_ttl = CASE WHEN $4::float8 < 0 THEN NULL ELSE make_interval(secs => $4::float8) END,
-       sat_max_ttl = CASE WHEN $5::float8 < 0 THEN NULL ELSE make_interval(secs => $5::float8) END,
-       expiry_notice = CASE WHEN $6::float8 < 0 THEN NULL ELSE make_interval(secs => $6::float8) END,
-       revision = revision + 1, updated_at = now(), updated_by = NULLIF($7::text, '')::uuid
- WHERE singleton AND ($8::bigint < 0 OR revision = $8::bigint)
+   SET pat_default_ttl = CASE WHEN $1::float8 < 0 THEN NULL ELSE make_interval(secs => $1::float8) END,
+       pat_max_ttl = CASE WHEN $2::float8 < 0 THEN NULL ELSE make_interval(secs => $2::float8) END,
+       sat_default_ttl = CASE WHEN $3::float8 < 0 THEN NULL ELSE make_interval(secs => $3::float8) END,
+       sat_max_ttl = CASE WHEN $4::float8 < 0 THEN NULL ELSE make_interval(secs => $4::float8) END,
+       expiry_notice = CASE WHEN $5::float8 < 0 THEN NULL ELSE make_interval(secs => $5::float8) END,
+       revision = revision + 1, updated_at = now(), updated_by = NULLIF($6::text, '')::uuid
+ WHERE singleton AND ($7::bigint < 0 OR revision = $7::bigint)
 RETURNING revision
 `
 
 type IdentityUpdateSettingsParams struct {
-	NewUsersExternal bool
 	PatDefaultSecs   float64
 	PatMaxSecs       float64
 	SatDefaultSecs   float64
@@ -3811,7 +3836,6 @@ type IdentityUpdateSettingsParams struct {
 // no returned row means the revision moved on.
 func (q *Queries) IdentityUpdateSettings(ctx context.Context, arg IdentityUpdateSettingsParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, identityUpdateSettings,
-		arg.NewUsersExternal,
 		arg.PatDefaultSecs,
 		arg.PatMaxSecs,
 		arg.SatDefaultSecs,

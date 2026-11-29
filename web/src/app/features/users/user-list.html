@@ -48,12 +48,16 @@
       <th scope="row" class="person">
         <quader-avatar class="avatar" aria-hidden="true" [seed]="u.id" [imageUrl]="u.avatarUrl" />
         <span class="who">
-          <a [routerLink]="['/admin/users', u.username]" translate="no">{{ u.displayName || u.username }}</a>
+          <!-- The badge stands on the name's line, its middle on the name's (the layout check off-line). -->
+          <span class="name-line">
+            <a [routerLink]="['/admin/users', u.username]" translate="no">{{ u.displayName || u.username }}</a>
+            @if (u.isExternal) {
+              <!-- Why is the badge's tooltip: set on the person, by groups, or both (R-UI-056, R-AUTH-044). -->
+              <span class="badge" tabindex="0" [quaderTooltip]="externalReason(u)" i18n="@@users.external-badge">External</span>
+            }
+          </span>
           <span class="secondary" translate="no">&#64;{{ u.username }}</span>
         </span>
-        @if (u.external) {
-          <span class="badge" i18n="@@users.external-badge">External</span>
-        }
       </th>
       <td class="email" translate="no">
         @if (u.email) {

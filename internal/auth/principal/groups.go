@@ -20,6 +20,8 @@ type Group struct {
 	Name        string
 	Description string
 	AutoJoin    bool
+	// MembersExternal marks every member of the group external (R-AUTH-044).
+	MembersExternal bool
 	// SyncDetached is set by the replay of a rename and cleared by an administrator: group synchronization neither
 	// fills nor creates the group (R-AUTH-008, R-AUTH-018).
 	SyncDetached bool
@@ -137,8 +139,11 @@ func (m *Manager) createGroup(ctx context.Context, tx meta.Tx, c Caller, in NewG
 	return loadGroup(ctx, qs, in.Name)
 }
 
-func groupFrom(id, name, desc string, autoJoin, syncDetached bool, origin string, created time.Time, members, revision int64) Group {
-	return Group{Revision: revision, ID: id, Name: name, Description: desc, AutoJoin: autoJoin, SyncDetached: syncDetached, Origin: origin, CreatedAt: created, MemberCount: int(members)}
+func groupFrom(id, name, desc string, autoJoin, syncDetached, membersExternal bool, origin string, created time.Time, members, revision int64) Group { //nolint:revive // flag arguments mirror the row
+	return Group{
+		Revision: revision, ID: id, Name: name, Description: desc, AutoJoin: autoJoin, SyncDetached: syncDetached, MembersExternal: membersExternal,
+		Origin: origin, CreatedAt: created, MemberCount: int(members),
+	}
 }
 
 // GetGroup returns the group, or a 404.
@@ -165,7 +170,7 @@ func loadGroup(ctx context.Context, qs *q.Queries, name string) (Group, error) {
 		return Group{}, ErrNotFound
 	}
 	r := rows[0]
-	g := groupFrom(r.ID, r.Name, r.Description, r.AutoJoin, r.SyncDetached, r.Origin, r.CreatedAt.Time, r.MemberCount, r.Revision)
+	g := groupFrom(r.ID, r.Name, r.Description, r.AutoJoin, r.SyncDetached, r.MembersExternal, r.Origin, r.CreatedAt.Time, r.MemberCount, r.Revision)
 	roles, err := qs.IdentityGroupRoles(ctx, r.ID)
 	if err != nil {
 		return Group{}, err
@@ -194,7 +199,7 @@ func (m *Manager) ListGroups(ctx context.Context, f GroupFilter) ([]Group, error
 		}
 		out = out[:0]
 		for _, r := range rows {
-			out = append(out, groupFrom(r.ID, r.Name, r.Description, r.AutoJoin, r.SyncDetached, r.Origin, r.CreatedAt.Time, r.MemberCount, r.Revision))
+			out = append(out, groupFrom(r.ID, r.Name, r.Description, r.AutoJoin, r.SyncDetached, r.MembersExternal, r.Origin, r.CreatedAt.Time, r.MemberCount, r.Revision))
 		}
 		return nil
 	})
@@ -213,6 +218,12 @@ type GroupPatch struct {
 	// SyncDetached attaches a detached group to group synchronization again when false; true is refused, because only
 	// a journal replay detaches a group (R-AUTH-018, Q-AUTH-206).
 	SyncDetached *bool
+	// MembersExternal turns the switch that marks the group's members external on or off (R-AUTH-044). It is accepted on every
+	// group, whatever its origin.
+	MembersExternal *bool
+	// MembersExternalGate is called, in the transaction, when the switch would change; it returns the refusal that asks for a
+	// recent authentication (R-API-007), or nil.
+	MembersExternalGate func(context.Context) error
 	// Expected is the revision the caller loaded (If-Match) or errs.AnyRevision
 	// for the deliberate blind write; the zero value matches no revision
 	// (R-API-012).
@@ -246,6 +257,9 @@ func (m *Manager) UpdateGroup(ctx context.Context, c Caller, name string, p Grou
 		if g.Origin == "scim" && (p.Name != nil || p.Description != nil) {
 			return managedBySCIM()
 		}
+		if err := m.checkMembersExternal(ctx, p, g.MembersExternal); err != nil {
+			return err
+		}
 		// The lock that binding a role to the group takes too: the auto-join check
 		// below and the binding's check of the flag cannot both pass (R-AUTH-019).
 		locked, err := qs.IdentityLockGroup(ctx, g.ID)
@@ -273,6 +287,9 @@ func (m *Manager) UpdateGroup(ctx context.Context, c Caller, name string, p Grou
 			return err
 		}
 		fields = append(fields, changed...)
+		if err := m.recordMembersExternal(ctx, tx, c, p, g.ID, name, locked[0].MembersExternal); err != nil {
+			return err
+		}
 		if p.Name != nil && *p.Name != name {
 			if !ValidGroupName(*p.Name) {
 				return errs.E(errs.Invalid, errs.CodeValidation, "The group name does not match ^[a-z0-9][a-z0-9._-]{0,127}$.")
@@ -294,7 +311,7 @@ func (m *Manager) UpdateGroup(ctx context.Context, c Caller, name string, p Grou
 			}
 		}
 		if len(fields) == 0 {
-			return nil
+			return nil // a change of the switch alone is recorded by its own event, group.external_changed
 		}
 		autoJoinAfter := autoJoinBefore
 		if p.AutoJoin != nil {
@@ -340,7 +357,7 @@ func checkAutoJoinTarget(ctx context.Context, qs *q.Queries, id string) error {
 // of syncDetached, in one statement; it returns the names of the fields it wrote. The clear widens (the provider fills the
 // group again), so it is no part of the journal entry (Q-AUTH-206).
 func updateGroupFields(ctx context.Context, qs *q.Queries, id string, p GroupPatch, clearDetached bool) ([]string, error) {
-	if p.Description == nil && p.AutoJoin == nil && !clearDetached {
+	if p.Description == nil && p.AutoJoin == nil && p.MembersExternal == nil && !clearDetached {
 		return nil, nil
 	}
 	var fields []string
@@ -357,7 +374,38 @@ func updateGroupFields(ctx context.Context, qs *q.Queries, id string, p GroupPat
 		arg.SetAutoJoin, arg.AutoJoin = true, *p.AutoJoin
 		fields = append(fields, "autoJoin")
 	}
+	if p.MembersExternal != nil {
+		arg.SetMembersExternal, arg.MembersExternal = true, *p.MembersExternal
+	}
 	return fields, qs.IdentityUpdateGroup(ctx, arg)
+}
+
+// checkMembersExternal asks for the recent authentication when the patch would turn the switch of R-AUTH-044 (current is the
+// value read before the lock; recordMembersExternal compares again with the locked one).
+func (m *Manager) checkMembersExternal(ctx context.Context, p GroupPatch, current bool) error {
+	if p.MembersExternal == nil || *p.MembersExternal == current || p.MembersExternalGate == nil {
+		return nil
+	}
+	return p.MembersExternalGate(ctx)
+}
+
+// recordMembersExternal writes group.external_changed when the patch turned the switch of R-AUTH-044, journaled with the group by
+// ID: a restore to a point before the switch was turned on turns it on again. The group's members change status, so the principal
+// cache is flushed on every replica (ChangeGroup); the members are not each logged.
+func (m *Manager) recordMembersExternal(ctx context.Context, tx meta.Tx, c Caller, p GroupPatch, id, name string, before bool) error {
+	if p.MembersExternal == nil || *p.MembersExternal == before {
+		return nil
+	}
+	if err := NotifyPrincipals(m.notify, tx, ChangeGroup, id); err != nil {
+		return err
+	}
+	after := *p.MembersExternal
+	return m.record(ctx, tx, audit.Event{
+		Type: audit.EventGroupExternalChanged, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
+		Subject: audit.Subject{Kind: "group", ID: id, Name: name},
+		Details: details(map[string]any{"before": before, "after": after}),
+		Journal: details(map[string]any{"principalId": id, "name": name, "before": before, "after": after}),
+	})
 }
 
 // DeleteGroup deletes a group with its memberships and bindings. A group with
@@ -513,7 +561,7 @@ func (m *Manager) PatchMembers(ctx context.Context, c Caller, group, source stri
 		if len(rows) == 0 {
 			return NotFound("The group")
 		}
-		g := groupInfo{id: rows[0].ID, name: rows[0].Name, origin: rows[0].Origin}
+		g := groupInfo{id: rows[0].ID, name: rows[0].Name, origin: rows[0].Origin, external: rows[0].MembersExternal}
 		var changes []memberChange
 		for _, ref := range add {
 			id, kind, err := memberRef(ctx, qs, ref)
@@ -626,10 +674,16 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 		GroupID string          `json:"groupId"`
 		Removed []journalMember `json:"removed"`
 	}
+	d := map[string]any{"added": orEmpty(added), "removed": orEmpty(removed)}
+	if g.external {
+		// An addition to a group that marks its members external narrows what the member reads (R-AUTH-044): a Bastion drops what
+		// it keeps for the added members too.
+		d["membersExternal"] = true
+	}
 	return m.record(ctx, tx, audit.Event{
 		Type: audit.EventGroupMembersChanged, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
 		Subject: audit.Subject{Kind: "group", ID: g.id, Name: g.name},
-		Details: details(map[string]any{"added": orEmpty(added), "removed": orEmpty(removed)}),
+		Details: details(d),
 		Journal: details(entry{Group: g.name, GroupID: g.id, Removed: orEmpty(removedIDs)}),
 	})
 }

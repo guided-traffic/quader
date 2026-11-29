@@ -25,7 +25,8 @@ import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
 
 /**
- * One group (R-UI-025): name, description and auto-join; members with their sources, where only
+ * One group (R-UI-025): name, description and auto-join; the switch that marks the members external with its own save, on a group of
+ * every origin (R-AUTH-044); members with their sources, where only
  * manual members change; the system roles bound to the group (read only, linked to the roles
  * screen); the policies that name the group (read only links). A group managed by SCIM is
  * read-only and says why. A group a restore detached from group synchronization says so and
@@ -96,6 +97,16 @@ export class GroupDetail {
   protected readonly newName = signal('');
   protected readonly description = signal('');
   protected readonly autoJoin = signal(false);
+  /** The switch that marks every member external (R-AUTH-044), with its own save. */
+  protected readonly membersExternal = signal(false);
+  protected readonly externalError = signal<ApiError | null>(null);
+  protected readonly externalDirty = computed(() => {
+    const g = this.group();
+    return g !== null && g.membersExternal !== this.membersExternal();
+  });
+  /** The switch's name and what it does, behind its help sign (R-UI-267). */
+  protected readonly membersExternalName = $localize`:@@group.members-external:Members are external`;
+  protected readonly membersExternalHelp = $localize`:@@group.members-external-note:Every member is an external user: sees only the projects it is a member of, what a policy grants it, and what is public. A user is external if any of its groups says so or its own flag is set.`;
   /** The member to add, chosen from the shared field (R-UI-150): a user or an instance-wide service account (Q-AUTHZ-175). */
   protected readonly newMember = signal<readonly string[]>([]);
   protected readonly memberKinds = ['user', 'service_account'] as const;
@@ -161,6 +172,7 @@ export class GroupDetail {
     this.newName.set(loaded.value.name);
     this.description.set(loaded.value.description);
     this.autoJoin.set(loaded.value.autoJoin);
+    this.membersExternal.set(loaded.value.membersExternal);
   }
 
   protected async loadPolicies(): Promise<void> {
@@ -201,6 +213,38 @@ export class GroupDetail {
   protected async attach(): Promise<void> {
     const g = this.group();
     if (g) await this.apply(g, { syncDetached: false });
+  }
+
+  /**
+   * The switch of R-AUTH-044 has a save of its own; recent authentication applies (R-API-007), so a 401 is answered by the sign-in
+   * dialog.
+   */
+  protected async saveExternal(event: Event): Promise<void> {
+    event.preventDefault();
+    const g = this.group();
+    if (!g || g.membersExternal === this.membersExternal()) return;
+    const patch: GroupPatch = { membersExternal: this.membersExternal() };
+    this.busy.set(true);
+    this.externalError.set(null);
+    try {
+      const result = await this.conflicts.save<Group>({
+        etag: this.etag,
+        patch,
+        fields: { '/membersExternal': this.membersExternalName },
+        send: (etag) => this.api.updateGroup(g.name, patch, etag),
+        reload: () => this.api.group(g.name),
+      });
+      if (result.outcome === 'dismissed') return;
+      // Only the switch follows the answer: an unsaved edit of the name or the description stays (Q-UI-222).
+      this.etag = result.current.etag;
+      this.group.set(result.current.value);
+      this.membersExternal.set(result.current.value.membersExternal);
+      if (result.outcome === 'saved') this.notifier.status($localize`:@@group.saved:Group saved.`);
+    } catch (e) {
+      this.externalError.set(asApiError(e));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   private async apply(g: Group, patch: GroupPatch): Promise<void> {

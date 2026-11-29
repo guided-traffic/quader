@@ -195,7 +195,7 @@ func TestM1Migrations(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-040 the settings row exists from the start and there is only one", func(t *testing.T) {
-		if n := scalar[int](t, admin, "SELECT count(*) FROM quader.auth_settings WHERE singleton AND NOT new_users_external"); n != 1 {
+		if n := scalar[int](t, admin, "SELECT count(*) FROM quader.auth_settings WHERE singleton"); n != 1 {
 			t.Fatalf("settings rows = %d", n)
 		}
 		wantState(t, admin, "23505", "INSERT INTO quader.auth_settings (singleton) VALUES (true)")
