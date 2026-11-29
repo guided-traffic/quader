@@ -1133,9 +1133,9 @@ and kit check 19 holds every format's error shape to the rendering that applies 
 interface or a finding carry their forward text (R-BAS-029's table of what a forward relays), and every status of 500 or more that is
 no rate limit reads the neutral text of its status unless its error vouches for its own, so a server's failure fails closed
 ([Q-BAS-386](../spec/bastion.md#q-bas-386--every-5xx-of-a-forward-reads-the-neutral-text-of-its-status-unless-its-error-vouches-for-its-own)).
-What stays live is a 4xx text written after P8 ([H-2323](#h-2323--a-4xx-text-written-later-reaches-a-forward-as-written-until-it-is-given-its-forward-text)),
-and a writer of errors that renders a request's problem with `errs.ProblemOf` instead of `errs.ProblemFor`, which would bypass the rule;
-none outside the formats exists today, and the formats are held by the kit.
+What stays live is a 4xx text written after P8 ([H-2323](#h-2323--a-4xx-text-written-later-reaches-a-forward-as-written-until-it-is-given-its-forward-text)).
+A writer that renders a request's problem with `errs.ProblemOf` instead of `errs.ProblemFor` fails a unit test: the two files that may
+call it answer no forwarded route (`TestR_BAS_114_AnErrorAnswerRendersThroughProblemFor`).
 
 ### H-2296 · An administrator's or an author's words in content are passed on
 
