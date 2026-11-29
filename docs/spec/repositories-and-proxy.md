@@ -714,12 +714,10 @@ Priority: **MVP** · Covers: REPO-007, REPO-057, REPO-058, API-060, API-061
   `offline`, `assumed-offline`). Holders of `repositories:read-config` also get the upstream URL.
 - `view=full` returns complete documents (the catalog's "all configurations").
 - Class and format values are spelled as in configuration documents (lower case).
-- The list is sorted by project key, then key, in byte order (`ORDER BY p.key COLLATE "C", r.key COLLATE "C"`),
-  whatever the collation the database was created with, because the cursor is the last (project, key) pair of a page
-  compared byte by byte: under
-  `en_US.UTF-8` the hyphen weighs nothing at the first level, so `weba` sorted before `web-b` and the
-  page after `weba` skipped `web-b` (`TestR_REPO_012_ListPagesEveryKeyOnceInByteOrder`). The key column
-  itself carries the database's collation ([H-404](#h-404--the-repository-key-column-carries-the-databases-collation)).
+- The list is sorted by project key, then key, in byte order: both key columns are `COLLATE "C"`, whatever the collation
+  the database was created with, because the cursor is the last (project, key) pair of a page compared byte by byte. Under
+  `en_US.UTF-8` the hyphen weighs nothing at the first level, so `weba` would sort before `web-b` and the page after `weba`
+  would skip `web-b` (`TestR_REPO_012_ListPagesEveryKeyOnceInByteOrder`).
 - `lastActivityAt` is the latest upload to or download from the repository. Each replica MUST
   aggregate activity in memory and write it at most once per minute per repository, so downloads do
   not turn into database writes. No request reads that buffer; it is flushed at shutdown
@@ -10980,18 +10978,6 @@ remains, live with the MVP:
   before thereby reaches the upstream operator once. Claiming the internal prefix beforehand
   (`@acme/*`, `Acme.*`) removes the probe: with a claim of the publishing repository the check does
   not run, and with a claim in effect in the virtual repository nothing there is exposed.
-
-### H-404 · The repository key column carries the database's collation
-
-Component: `repositories.key` (migration `00002_storage_core.sql`, `text NOT NULL UNIQUE`) and its unique index. Subject: the
-index that makes keys unique and finds a repository by key. [ha-and-helm.md](ha-and-helm.md) says that text columns which carry
-indexed keys, repository keys among them, are declared with `COLLATE "C"`; this one is not, so the column takes the collation
-the database was created with (`en_US.utf8` in the integration stack, the PostgreSQL image's default). The list's order no longer
-depends on it (R-REPO-012, the query sorts with `COLLATE "C"`). Dormant: a collation update of the database server's operating
-system (the glibc 2.28 change of how punctuation sorts) changes the order of keys with `-` and `.` under an existing index, which
-can then miss a key or admit a duplicate until it is rebuilt. What makes it real: an operating-system upgrade of the database
-server without `REINDEX` on a database created with a libc collation. Mitigation: create the database with the `C` collation
-(`initdb --locale=C`), or reindex after such an upgrade; the fix is an expand migration that declares the column `COLLATE "C"`.
 
 ### H-503 · A mirror stores a malicious version before anyone asked for it
 

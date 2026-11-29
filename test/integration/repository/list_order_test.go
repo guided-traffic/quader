@@ -12,10 +12,10 @@ import (
 )
 
 // TestR_REPO_012_ListPagesEveryKeyOnceInByteOrder: the list sorts in the order its
-// cursor compares in, whatever collation the database was created with. The cursor
-// is the last key of a page compared byte by byte; a database collation such as
-// en_US.UTF-8 ignores the hyphen at the first level and sorts weba before web-b, so
-// an ORDER BY in that collation skipped web-b on the next page.
+// cursor compares in, whatever collation the database was created with: both key
+// columns are COLLATE "C". The cursor is the last key of a page compared byte by
+// byte; a database collation such as en_US.UTF-8 ignores the hyphen at the first
+// level and sorts weba before web-b, so an ORDER BY in it skipped web-b.
 func TestR_REPO_012_ListPagesEveryKeyOnceInByteOrder(t *testing.T) {
 	e := newStackEnv(t)
 	rep := e.newReplica("order", stackOpts{})
@@ -29,6 +29,12 @@ func TestR_REPO_012_ListPagesEveryKeyOnceInByteOrder(t *testing.T) {
 	want := slices.Clone(keys)
 	slices.Sort(want) // byte order: web-a web-b web-c web.d weba webc
 
+	t.Run("R-REPO-012 the project and repository key columns are COLLATE C", func(t *testing.T) {
+		if n := e.scalar(`SELECT count(*) FROM information_schema.columns WHERE table_schema = 'quader'
+		                     AND table_name IN ('project', 'repositories') AND column_name = 'key' AND collation_name = 'C'`); n != 2 {
+			t.Fatalf("key columns with collation C = %d, want 2", n)
+		}
+	})
 	t.Run("R-REPO-012 one page lists the keys in byte order", func(t *testing.T) {
 		res, err := rep.svc.List(ctx, repository.ListFilter{})
 		if err != nil {

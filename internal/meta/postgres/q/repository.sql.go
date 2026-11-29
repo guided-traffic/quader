@@ -226,7 +226,7 @@ SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.l
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = $1::text
- ORDER BY r.key COLLATE "C"
+ ORDER BY r.key
 `
 
 // The repositories of one project by key in byte order (Q-REPO-212).
@@ -273,7 +273,7 @@ const listRepositories = `-- name: ListRepositories :many
 SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision
   FROM repositories r
   JOIN project p ON p.id = r.project_id
- ORDER BY p.key COLLATE "C", r.key COLLATE "C"
+ ORDER BY p.key, r.key
 `
 
 // Queries of the repository model (R-REPO-001 to R-REPO-013). The repository
@@ -283,11 +283,9 @@ SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.l
 // package reads its pgtype fields through their methods and never imports the
 // driver. Statements that return at most one row are :many, so the caller never
 // meets the driver's no-rows error.
-// Every repository of the installation, by project key and key in byte order,
-// whatever the database's collation: the list's cursor is the last (project, key)
-// of a page compared in Go, byte by byte (R-REPO-012). Under en_US.UTF-8 the hyphen
-// weighs nothing at the first level, so `weba` sorted before `web-b` and the page
-// after `weba` skipped `web-b`.
+// Every repository of the installation, by project key and key in byte order (both
+// columns are COLLATE "C", 00165): the list's cursor is the last (project, key) of a
+// page compared in Go, byte by byte (R-REPO-012).
 func (q *Queries) ListRepositories(ctx context.Context) ([]Repository, error) {
 	rows, err := q.db.Query(ctx, listRepositories)
 	if err != nil {

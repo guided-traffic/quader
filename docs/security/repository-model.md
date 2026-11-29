@@ -183,7 +183,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-7](../spec/repositories-and-proxy.md#h-7--claimed-names-are-observable): claimed names are observable.
 - [H-9](../spec/repositories-and-proxy.md#h-9--member-scoped-claims-do-not-protect-other-virtual-repositories): member-scoped claims do not protect other virtual repositories.
 - [H-10](../spec/repositories-and-proxy.md#h-10--deploy-on-a-local-member-shadows-public-packages-for-every-consumer): deploy on a local member shadows public packages for every consumer.
-- [H-404](../spec/repositories-and-proxy.md#h-404--the-repository-key-column-carries-the-databases-collation): the repository key column carries the database's collation.
 
 ### H-1026 · Switching a well-known repository on widens every virtual repository that lists it
 

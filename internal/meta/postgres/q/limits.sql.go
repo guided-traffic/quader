@@ -675,7 +675,7 @@ SELECT m.project_id::text AS project_id, pr.key AS project_key, p.key AS profile
   FROM limit_project_maximum m
   JOIN limit_profile p ON p.id = m.profile_id
   JOIN project pr ON pr.id = m.project_id
- ORDER BY pr.key COLLATE "C"
+ ORDER BY pr.key
 `
 
 type LimitProjectMaximaRow struct {

@@ -7,15 +7,13 @@
 -- meets the driver's no-rows error.
 
 -- name: ListRepositories :many
--- Every repository of the installation, by project key and key in byte order,
--- whatever the database's collation: the list's cursor is the last (project, key)
--- of a page compared in Go, byte by byte (R-REPO-012). Under en_US.UTF-8 the hyphen
--- weighs nothing at the first level, so `weba` sorted before `web-b` and the page
--- after `weba` skipped `web-b`.
+-- Every repository of the installation, by project key and key in byte order (both
+-- columns are COLLATE "C", 00165): the list's cursor is the last (project, key) of a
+-- page compared in Go, byte by byte (R-REPO-012).
 SELECT r.*
   FROM repositories r
   JOIN project p ON p.id = r.project_id
- ORDER BY p.key COLLATE "C", r.key COLLATE "C";
+ ORDER BY p.key, r.key;
 
 -- name: ListProjectRepositories :many
 -- The repositories of one project by key in byte order (Q-REPO-212).
@@ -23,7 +21,7 @@ SELECT r.*
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = sqlc.arg(project)::text
- ORDER BY r.key COLLATE "C";
+ ORDER BY r.key;
 
 -- name: GetRepositoryByName :many
 -- A repository is named by its project key and its key (Q-REPO-212).

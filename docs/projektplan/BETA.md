@@ -378,8 +378,8 @@ Bastion serves those parties. Phase 5 then maps GitLab pipelines into projects.
   that answer; test `TestR_AUTHZ_026_AssignNamesTheExpectedOwner` and the dialog's component test
 - 🟢 (code review, predates the phase) · `repository.Service.List` ordered in SQL and compared its cursor bytewise in Go;
   under the integration database's `en_US.utf8` it lost `web-b`, `web-c` and `web.d` across pages
-  (`TestR_REPO_012_ListPagesEveryKeyOnceInByteOrder`). Fixed: `ORDER BY key COLLATE "C"`; the column itself is not
-  `COLLATE "C"` yet (H-404)
+  (`TestR_REPO_012_ListPagesEveryKeyOnceInByteOrder`). Fixed: `ORDER BY key COLLATE "C"`; since migration 00165 both key
+  columns are `COLLATE "C"` themselves
 
 ## Phase 5 · GitLab CI OIDC (M4)
 

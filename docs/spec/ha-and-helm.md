@@ -1967,10 +1967,11 @@ Routing reads to replicas is Deferred.
 
 - Quader sets `TimeZone=UTC` and its `search_path` per session and stores time as `timestamptz`, so
   the server's time zone setting does not matter.
-- Text columns that carry indexed keys (project and repository keys, package names, paths) are declared with
-  `COLLATE "C"`. Byte-wise ordering is stable, so an operating-system collation update on the
-  database server cannot corrupt these indexes. Case-insensitive matching (NuGet IDs) uses
-  normalized columns computed in Go, not database collations.
+- Project and repository keys and item paths are declared with `COLLATE "C"`: byte-wise ordering is stable, so an
+  operating-system collation update on the database server cannot corrupt their indexes. Other indexed text columns
+  (package names, principal names) still carry the database's collation; the package list orders names through an
+  index of their `COLLATE "C"` form. Case-insensitive matching (NuGet IDs) uses normalized columns computed in Go, not
+  database collations.
 - **Network locality (HA-008).** The database MUST be in the same region as the replicas. Each
   request makes several sequential round trips, so the round-trip time to the primary adds
   directly to request latency. Below 2 ms is recommended. Cross-region primaries are not

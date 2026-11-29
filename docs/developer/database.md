@@ -459,6 +459,11 @@ settings of a repository (`cacheFillAction`, `packageOwnership`, `hideExistence`
 `project.visibility` (00073): the wiki never above the artifacts is a check constraint, the artifacts never above the project is a
 deferred constraint trigger that raises `AI008` at commit (R-AUTHZ-033).
 
+[00165_key_collation](../../internal/meta/postgres/migrations/00165_key_collation.sql) declares `repositories.key` and `project.key`
+`COLLATE "C"`, so their unique indexes and every `ORDER BY` of a key follow the bytes, not the database's locale. A trigger naming a column in
+`UPDATE OF` blocks the change of its type, so the step drops `project_key_fixed` and `repositories_upstream_fixed` and creates them again.
+Every other operand that meets a key is a parameter, a literal or the other key, so no statement mixes two collations.
+
 ### 00011 · Authorization (WP1.3)
 
 | Table | Purpose | Key columns other areas reference | Class |
