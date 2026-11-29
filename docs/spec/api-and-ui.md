@@ -4892,14 +4892,20 @@ werden und damit auch das Menü bekommen". The site of R-API-054, opened in a br
   the version, the theme toggle, **Open Quader**); the navigation of every section (its icon, its pages, the current section open, the
   current page `aria-current`), 16 rem, sticky, a scroll of its own as a navigation column (R-UI-215, Q-UI-1112), a drawer below
   1,024 px; breadcrumbs; the title as the one `h1`, the summary as the lead; the text column at most 52 rem with body text of 16 px on
-  1.6, tables (in a container that scrolls sideways when wider), code (its language and a copy button), alerts and the availability box
-  the full column; "On this page" from the `h2` and `h3`, beside the text with scroll-spy from 1,200 px and a closed disclosure under
+  1.6, tables (in a container that scrolls sideways when wider; inline code in a cell wraps, in the first column only on a phone),
+  code (its language and a copy button), alerts and the availability box the full column; "On this page" from the `h2` and `h3`, beside the text with scroll-spy from 1,200 px and a closed disclosure under
   the title below; the previous and the next page.
 - **Home and index.** The home page shows a card per section (icon, title, its line, its first three pages); a section's index lists
   its pages with their summaries. The 404 page is in the layout with the navigation; the sign-in page has none.
 - **Tree** ([Q-UI-1677](#q-ui-1677--the-tree-by-task-and-audience-one-page-per-format)): Get started, Use, Formats, Security and
-  compliance, Administer, Bastion, Install and operate. Developer, spec, decision and security pages stay on GitHub
+  compliance, Administer, Bastion, Install and operate, Reference. Developer, spec, decision and security pages stay on GitHub
   ([Q-UI-1679](#q-ui-1679--developer-spec-decision-feature-and-security-pages-stay-on-github)).
+- **Reference** ([Q-UI-1681](#q-ui-1681--the-reference-is-generated-from-the-codes-sources)). `go generate ./internal/manual` writes
+  its pages (kind `reference`, no word bound) from the sources and they are committed: every configuration key of `schema.json` and
+  `bastion.schema.json` (type with its bounds, default, variable, description), every value of both charts' `values.yaml` (default,
+  comment, the commented-out examples), every operation of `api/openapi.yaml` by tag (method, path, summary, permission), every problem
+  code by status, and every event type the audit log stores by category (how it is recorded, the members of its details). A group is a
+  closed `<details>` under its heading; a bracket of a source's text that holds only identifiers of the specification is left out.
 - **Script.** The site's script (project `docs` of `web/angular.json`, `web/src/docs/`) sets the scheme before the page is drawn (the
   reader's own choice in this browser over the account's theme over the browser's setting), and runs the drawer, the scroll-spy and
   the copy buttons; it builds every element with `textContent`, as Trusted Types require.
@@ -4915,7 +4921,14 @@ Acceptance criteria:
   twice, the neighbours, the availability box, the alerts, code with its language, tables in their container, `<details>`, and no
   style attribute (`TestR_UI_050_PageLayout`); the drawer, the scroll-spy, the scheme and the copy button
   ([docs.spec.ts](../../web/src/docs/docs.spec.ts)).
-- The renders `docs-home`, `docs-page`, `docs-section` and `docs-not-found` show the four documents in both schemes at the three widths.
+- The renders `docs-home`, `docs-page`, `docs-section` and `docs-not-found` show the four documents in both schemes at the three widths;
+  `docs-reference` a page of the reference with its first group open.
+- Each generator of the reference writes its rows, groups and escapes from a fixture, and the page loads in the site's renderer; an
+  unknown permission form, audit mode or category, or a tag the document does not list, stops it (`TestR_UI_050_TheConfigurationReference`,
+  `…_TheHelmValuesReference`, `…_TheAPIReference`, `…_TheErrorCodesReference`, `…_TheAuditEventsReference`,
+  `…_ReferencesToTheSpecificationAreLeftOut`); every key, value, operation, code and stored event type of the real sources is on its
+  committed page (`TestR_UI_050_TheReferenceNamesEverythingOfItsSources`), and `make generate-check` fails on a page that differs from
+  its regeneration.
 
 ### R-UI-020 · Repository list
 Priority: **MVP** · Covers: UI-030, REPO-007
@@ -34101,7 +34114,7 @@ R-UI-050.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The site holds the manual (later a generated reference and a "Security overview" that links the security pages)** | The site is for those who use and run Quader | A contributor reads on GitHub |
+| **(a) The site holds the manual and the generated reference (later a "Security overview" that links the security pages)** | The site is for those who use and run Quader | A contributor reads on GitHub |
 | (b) Everything | One place | Millions of words of contributor material with requirement IDs and paths |
 | (c) The security pages too | Operators find them | The open gaps one click from the home page of a public site; they stay public on GitHub |
 
@@ -34182,6 +34195,22 @@ R-UI-276.
 | (c) A prose linter (Vale) | Many rules | A new tool for four rules a Go test checks |
 
 **Choice:** (a). Words count prose and tables, not code and diagrams; a sentence ends at a full stop, a question or an exclamation mark.
+
+### Q-UI-1681 · The reference is generated from the code's sources
+
+Status: **Decided by the development agent on 2026-11-29** — selected from the options below; the owner reviews it at the walkthrough.
+R-UI-050.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `go generate ./internal/manual` writes `docs/manual/reference/` from `schema.json`, `values.yaml`, `api/openapi.yaml`, `internal/errs` and `internal/audit`; committed, held by `make generate-check`** | The running version's reference, also air-gapped; it cannot drift from the code; GitHub shows the same pages | Generated pages in the diff of every change of a source |
+| (b) Links to the root README on GitHub, as before | Nothing to build | `main` instead of the running version; unreachable when air-gapped |
+| (c) Hand-written copies | Free wording | Drift from the first change on |
+
+**Choice:** (a). The generator is a developer tool (`internal/tools/refdocs`), never in the binary. The Bastion's tree and the chart
+`quader-bastion` are on the same pages; the audit page lists the event types the log stores (`internal/audit` holds them in one
+registry, `audit.Types()`), not the ones registered only for other uses. The duration and size bounds, which no JSON Schema keyword
+holds, are written into the schema as `x-quader-minimum`/`x-quader-maximum`.
 
 ## What this does not cover
 

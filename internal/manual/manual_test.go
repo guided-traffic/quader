@@ -21,7 +21,7 @@ func TestR_API_054_TheSiteLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Sections()) != 7 {
+	if len(m.Sections()) != 8 {
 		t.Fatalf("got %d sections", len(m.Sections()))
 	}
 	for _, p := range m.Pages() {

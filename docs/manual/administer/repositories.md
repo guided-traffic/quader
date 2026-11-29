@@ -291,7 +291,7 @@ curl -X PATCH https://quader.example.com/api/v1/projects/web/repositories/npm-al
   --data '{"virtual": {"members": ["npm-internal", "npm-registry"], "deployTarget": "npm-internal"}}'
 ```
 
-The token needs a scope that allows repository configuration; see [Managing tokens](tokens.md). The full document is in the [management API reference](https://github.com/guided-traffic/quader/blob/main/README.md#-full-reference).
+The token needs a scope that allows repository configuration; see [Managing tokens](tokens.md). Every operation is in the [Management API](../reference/api.md) reference.
 
 ### npm remote: the upstream
 

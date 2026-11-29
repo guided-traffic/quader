@@ -1,0 +1,338 @@
+# Audit events
+
+Every event type the audit log of this version stores, by category, with the details each event carries.
+
+The log is under **Admin area › System › Audit log** (the capability `audit:read`); [Monitor](../operate/operations.md#the-audit-log) says how to filter and export it. An event names its actor, outcome, source and target beside the details listed here.
+
+| Recorded | Meaning |
+|---|---|
+| with the change | In the transaction of the change: the change and its event are stored together or not at all |
+| after the request | Through a buffer of the replica; while the buffer is full, the event reaches only the log stream, as the log `audit` |
+
+`artifact.downloaded` is recorded only while `audit.record_downloads` is on, and `authz.denied` of an anonymous caller only while `audit.record_anonymous_denials` is on ([Configuration keys](configuration.md#audit)).
+
+## `auth`
+
+<details>
+<summary>17 events</summary>
+
+| Event | Recorded | Details |
+|---|---|---|
+| `auth.breakglass.locked` | with the change | `failures`, `locked_until` |
+| `auth.breakglass.login` | after the request | `session_id`, `usernameMatched` |
+| `auth.breakglass.unlocked` | with the change | `was_locked` |
+| `auth.csrf_failed` | after the request | `check`, `method`, `path`, `session_id` |
+| `auth.login.failed` | after the request | `idp_error`, `issuer`, `method`, `provider`, `purpose` |
+| `auth.login.succeeded` | after the request | `issuer`, `method`, `provider`, `purpose`, `session_id` |
+| `auth.logout` | after the request | `rp_initiated`, `session_id` |
+| `auth.registry_token.denied` | after the request | `count`, `credential`, `reason`, `repeat_of` |
+| `auth.session.ended` | with the change | `count`, `reason`, `session_ids`, `withdrawn_count`, `withdrawn_ids` |
+| `ci.exchange.denied` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
+| `ci.exchange.repeated` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
+| `ci.exchange.replayed` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
+| `ci.exchange.succeeded` | with the change | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
+| `ci.job_token.lookup` | after the request | `gitlabStatus`, `issuer`, `latencyMs`, `outcome` |
+| `ci.keys.refresh_failed` | with the change | `changed`, `errorClass`, `host`, `httpStatus`, `issuer`, `kids`, `trigger` |
+| `ci.keys.refreshed` | with the change | `changed`, `errorClass`, `host`, `httpStatus`, `issuer`, `kids`, `trigger` |
+| `npm.trusted_publishing.exchange` | with the change | `issuer`, `mapping`, `package` |
+
+</details>
+
+## `token`
+
+<details>
+<summary>6 events</summary>
+
+| Event | Recorded | Details |
+|---|---|---|
+| `ci.token.revoked` | with the change | `cause`, `filter`, `issuer`, `mapping`, `tokenIds` |
+| `token.created` | with the change | `bastion`, `ciClaims`, `ciIssuer`, `ciMappings`, `createdVia`, `derivedFrom`, `description`, `expiresAt`, `owner`, `project`, `rotatedFrom`, `scope`, `technicalToken`, `tokenId`, `type` |
+| `token.expiring` | with the change | `description`, `expiresAt`, `hint`, `owner` |
+| `token.rejected` | after the request | `hint`, `owner`, `reason`, `refusal`, `tokenType` |
+| `token.revoked` | with the change | `bastion`, `cascaded`, `owner`, `project`, `reason`, `technicalToken`, `tokenId` |
+| `token.rotated` | with the change | `overlapSeconds`, `predecessor`, `predecessorExpiresAt` |
+
+</details>
+
+## `identity`
+
+<details>
+<summary>46 events</summary>
+
+| Event | Recorded | Details |
+|---|---|---|
+| `bastion.configuration.changed` | with the change | `after`, `before`, `parts` |
+| `bastion.created` | with the change | `description`, `source` |
+| `bastion.deleted` | with the change | `tokensRevoked` |
+| `bastion.disabled` | with the change | `mode` |
+| `bastion.enabled` | with the change |  |
+| `bastion.handover.disabled` | with the change |  |
+| `bastion.handover.enabled` | with the change |  |
+| `bastion.project.allowed` | with the change | `project`, `projectId`, `repositories` |
+| `bastion.project.removed` | with the change | `project`, `projectId`, `repositories` |
+| `bastion.updated` | with the change | `fields`, `reason`, `tokenId` |
+| `ci.issuer.created` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.deleted` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.disabled` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.enabled` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.updated` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.created` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.deleted` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.disabled` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.enabled` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.updated` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `group.created` | with the change | `autoJoin`, `members`, `origin` |
+| `group.deleted` | with the change | `membershipsDeleted` |
+| `group.members.changed` | with the change | `added`, `removed` |
+| `group.updated` | with the change | `fields` |
+| `serviceaccount.created` | with the change | `actions`, `admin`, `level`, `project`, `repository`, `source` |
+| `serviceaccount.deleted` | with the change | `level`, `membershipsDeleted`, `project`, `repository`, `repositoryDeleted`, `tokensDeleted` |
+| `serviceaccount.disabled` | with the change | `level`, `project`, `repository`, `tokensRevoked` |
+| `serviceaccount.updated` | with the change | `actions`, `fields`, `level`, `moved`, `project`, `repository` |
+| `technicaltoken.created` | with the change | `account`, `fields`, `level`, `name`, `project`, `repository`, `secretsRevoked`, `technicalToken` |
+| `technicaltoken.deleted` | with the change | `account`, `fields`, `level`, `name`, `project`, `repository`, `secretsRevoked`, `technicalToken` |
+| `technicaltoken.updated` | with the change | `account`, `fields`, `level`, `name`, `project`, `repository`, `secretsRevoked`, `technicalToken` |
+| `user.avatar.removed` | with the change | `sha256`, `source` |
+| `user.avatar.set` | with the change | `sha256`, `size`, `source` |
+| `user.created` | with the change | `provider`, `source` |
+| `user.deleted` | with the change | `identitiesDeleted`, `membershipsDeleted`, `sessionsEnded`, `source`, `tokensDeleted` |
+| `user.disabled` | with the change | `note`, `reason`, `sessionsEnded`, `source`, `tokensRevoked` |
+| `user.dormancy_warning` | with the change | `deadline` |
+| `user.enabled` | with the change | `source` |
+| `user.external_changed` | with the change | `after`, `before`, `source` |
+| `user.groups.claim_missing` | with the change | `onMissingClaim`, `previousReason`, `provider`, `reason` |
+| `user.groups.claim_returned` | with the change | `missingSince`, `onMissingClaim`, `provider`, `reason` |
+| `user.groups.result_skipped` | with the change | `count`, `provider`, `skipped` |
+| `user.groups.synced` | with the change | `added`, `provider`, `removed` |
+| `user.rename_conflict` | with the change | `source`, `wanted` |
+| `user.renamed` | with the change | `from`, `source`, `to` |
+| `user.updated` | with the change | `fields`, `source` |
+
+</details>
+
+## `authz`
+
+<details>
+<summary>25 events</summary>
+
+| Event | Recorded | Details |
+|---|---|---|
+| `authz.denied` | after the request | `actions`, `class`, `count`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `permission`, `reason`, `repeat_of`, `replica`, `repository`, `required_action`, `status` |
+| `authz.ownership.added` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository` |
+| `authz.ownership.claimed` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository` |
+| `authz.ownership.released` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository` |
+| `authz.ownership.removed` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository` |
+| `authz.policy.created` | with the change | `after`, `before`, `epoch` |
+| `authz.policy.deleted` | with the change | `after`, `before`, `epoch` |
+| `authz.policy.updated` | with the change | `after`, `before`, `epoch` |
+| `authz.project.created` | with the change | `after`, `before`, `epoch`, `policiesDeleted`, `project`, `projectId`, `version` |
+| `authz.project.deleted` | with the change | `after`, `before`, `epoch`, `policiesDeleted`, `project`, `projectId`, `version` |
+| `authz.project.member_added` | with the change | `after`, `before`, `epoch`, `principal`, `principalId`, `project`, `projectId`, `role` |
+| `authz.project.member_changed` | with the change | `after`, `before`, `epoch`, `principal`, `principalId`, `project`, `projectId`, `role` |
+| `authz.project.member_removed` | with the change | `after`, `before`, `epoch`, `principal`, `principalId`, `project`, `projectId`, `role` |
+| `authz.project.updated` | with the change | `after`, `before`, `epoch`, `policiesDeleted`, `project`, `projectId`, `version` |
+| `authz.project.visibility_changed` | with the change | `after`, `before`, `epoch`, `lowered`, `project`, `projectId` |
+| `authz.read.allowed` | after the request | `actions`, `credential`, `endpoint`, `epoch`, `package`, `path`, `reason`, `replica`, `repository`, `sources` |
+| `authz.role.bound` | with the change | `epoch`, `previousSource`, `principal`, `principalId`, `role`, `source` |
+| `authz.role.unbound` | with the change | `epoch`, `previousSource`, `principal`, `principalId`, `role`, `source` |
+| `authz.settings.changed` | with the change | `after`, `before`, `cause`, `epoch`, `repository`, `repositoryId` |
+| `authz.write.allowed` | with the change | `actions`, `credential`, `endpoint`, `epoch`, `package`, `path`, `reason`, `replica`, `repository`, `sources`, `unit` |
+| `ci.package_ownership.claimed` | with the change | `epoch`, `owner`, `owners`, `package`, `repository`, `tokenId` |
+| `ci.package_ownership.conflict` | after the request | `epoch`, `owner`, `owners`, `package`, `repository`, `tokenId` |
+| `endpoint.exposure.created` | with the change | `after`, `before`, `cause`, `changes`, `endpoint`, `epoch`, `name`, `repository`, `revision` |
+| `endpoint.exposure.deleted` | with the change | `after`, `before`, `cause`, `changes`, `endpoint`, `epoch`, `name`, `repository`, `revision` |
+| `endpoint.exposure.updated` | with the change | `after`, `before`, `cause`, `changes`, `endpoint`, `epoch`, `name`, `repository`, `revision` |
+
+</details>
+
+## `repository`
+
+<details>
+<summary>44 events</summary>
+
+| Event | Recorded | Details |
+|---|---|---|
+| `ansible.hub.exchange_failed` | after the request | `reason`, `status` |
+| `deb.signing_key.created` | with the change | `fingerprint`, `origin`, `state` |
+| `deb.signing_key.promoted` | with the change | `newFingerprint`, `oldFingerprint` |
+| `deb.signing_key.reinstated` | with the change | `fingerprint`, `state` |
+| `deb.signing_key.retired` | with the change | `fingerprint` |
+| `deb.upstream_signature_invalid` | after the request | `dir`, `reason` |
+| `mirror.bound_reached` | after the request | `bound`, `limitBytes`, `usedBytes` |
+| `mirror.pass_completed` | after the request | `bytesStored`, `discoveryComplete`, `itemsStored`, `job`, `kind`, `method`, `outcome`, `packages`, `packagesFailed` |
+| `mirror.pass_failed` | after the request | `code`, `failures`, `job`, `nextPassAt` |
+| `mirror.pass_requested` | with the change | `full`, `job` |
+| `mirror.rate_limited` | after the request | `hinted`, `host`, `reason`, `status`, `waitSeconds` |
+| `npm.remote.version_removed` | with the change | `integrity`, `package`, `version` |
+| `proxy.egress_denied` | after the request | `address`, `host`, `rule` |
+| `proxy.integrity_mismatch` | after the request | `announced`, `computedSha256`, `path` |
+| `proxy.tls_untrusted` | after the request | `host` |
+| `proxy.upstream_digest_changed` | after the request | `announced`, `cachedSha256`, `fetchedSha256`, `path` |
+| `proxy.upstream_gone` | with the change | `path`, `variant` |
+| `remote.download.cancelled` | with the change | `bounds`, `bulk`, `count`, `level`, `row`, `subject`, `sync`, `version` |
+| `remote.download.retried` | with the change | `bounds`, `bulk`, `count`, `level`, `row`, `subject`, `sync`, `version` |
+| `remote.download.started` | with the change | `bounds`, `bulk`, `count`, `level`, `row`, `subject`, `sync`, `version` |
+| `remote.request.allowed` | with the change | `name`, `reason`, `requestId`, `version` |
+| `remote.request.created` | with the change | `name`, `reason`, `requestId`, `version` |
+| `remote.request.declined` | with the change | `name`, `reason`, `requestId`, `version` |
+| `remote.request.withdrawn` | with the change | `name`, `reason`, `requestId`, `version` |
+| `remote.rule.created` | with the change | `effect`, `kind`, `note`, `previousEffect`, `previousRange`, `range`, `requestId`, `ruleId`, `subject` |
+| `remote.rule.deleted` | with the change | `effect`, `kind`, `note`, `previousEffect`, `previousRange`, `range`, `requestId`, `ruleId`, `subject` |
+| `remote.rule.updated` | with the change | `effect`, `kind`, `note`, `previousEffect`, `previousRange`, `range`, `requestId`, `ruleId`, `subject` |
+| `remote.sync.created` | with the change | `bounds`, `level`, `subject`, `sync` |
+| `remote.sync.deleted` | with the change | `bounds`, `level`, `subject`, `sync` |
+| `remote.sync.paused` | with the change | `bounds`, `level`, `subject`, `sync` |
+| `remote.sync.resumed` | with the change | `bounds`, `level`, `subject`, `sync` |
+| `repository.bastion.added` | with the change | `bastion`, `bastionId`, `cause` |
+| `repository.bastion.removed` | with the change | `bastion`, `bastionId`, `cause` |
+| `repository.cache_invalidated` | with the change | `count`, `path`, `scope` |
+| `repository.claims_changed` | with the change | `added`, `claimsVersion`, `removed`, `source` |
+| `repository.created` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
+| `repository.deleted` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
+| `repository.disabled` | with the change | `class`, `format`, `project` |
+| `repository.moved` | with the change | `configVersion`, `epoch`, `from`, `fromId`, `repository`, `repositoryId`, `to`, `toId` |
+| `repository.moved_in` | with the change | `configVersion`, `epoch`, `from`, `fromId`, `repository`, `repositoryId`, `to`, `toId` |
+| `repository.narrowed` | with the change | `class`, `format`, `parts`, `project` |
+| `repository.remote_package_shadowed` | with the change | `exposure`, `package` |
+| `repository.updated` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
+| `vulnerability.claimed_name_match` | after the request | `advisory`, `claimRepository`, `kind`, `package` |
+
+</details>
+
+## `content`
+
+<details>
+<summary>41 events</summary>
+
+| Event | Recorded | Details |
+|---|---|---|
+| `ansible.import_task.failed` | after the request | `code`, `name`, `reason`, `version` |
+| `ansible.signature.added` | with the change | `fingerprint`, `name`, `replaced`, `version` |
+| `ansible.signature.removed` | with the change | `fingerprint`, `name`, `version` |
+| `ansible.tombstone.cleared` | with the change | `name`, `version` |
+| `ansible.version.deleted` | with the change | `name`, `sha256`, `stored`, `unit`, `version` |
+| `artifact.delete_stopped` | after the request | `job`, `path`, `reason`, `removed` |
+| `artifact.deleted` | with the change | `package`, `path`, `sha256`, `size`, `unit`, `version` |
+| `artifact.deployed` | with the change | `overwritten`, `package`, `path`, `sha256`, `size`, `unit`, `version` |
+| `artifact.downloaded` | after the request | `bastion`, `connection`, `delivery`, `encrypted`, `linkExpiresAt`, `origin`, `package`, `path`, `replica`, `sha256`, `size`, `unit`, `version` |
+| `bastion.data_key.handed` | with the change | `bastion`, `connection`, `linkExpiresAt`, `package`, `replica`, `sha256`, `storageKeyId`, `unit`, `version` |
+| `deb.coordinates.changed` | with the change | `added`, `path`, `removed` |
+| `deb.coordinates.removed` | with the change | `path`, `removed`, `sha256` |
+| `deb.package.deleted` | with the change | `architecture`, `package`, `path`, `sha256`, `unit`, `version` |
+| `deb.reinstate` | with the change | `path`, `sha256` |
+| `malware.cleared` | with the change | `database`, `sha256`, `signature` |
+| `malware.download_blocked` | after the request | `path`, `reason`, `sha256` |
+| `malware.found` | with the change | `database`, `part`, `repositories`, `repositoryCount`, `sha256`, `signature` |
+| `malware.release.granted` | with the change | `limit`, `reason`, `reason_code`, `sha256`, `signature`, `state` |
+| `malware.release.withdrawn` | with the change | `reason`, `sha256` |
+| `npm.deprecate` | with the change | `message`, `package`, `version` |
+| `npm.dist_tag.delete` | with the change | `package`, `previous`, `tag`, `version` |
+| `npm.dist_tag.set` | with the change | `package`, `previous`, `tag`, `version` |
+| `npm.publish` | with the change | `claim`, `integrity`, `latest_guard`, `package`, `shadowCheck`, `tag`, `tag_held`, `unit`, `version` |
+| `npm.publish.manifest_mismatch` | after the request | `fields`, `mode`, `package`, `version` |
+| `npm.reinstate` | with the change | `integrity`, `journal_entry`, `package`, `version` |
+| `npm.unpublish` | with the change | `integrity`, `package`, `unit`, `version` |
+| `oci.manifest.deleted` | with the change | `deleted`, `digest`, `name`, `unit` |
+| `oci.reinstate` | with the change | `digest`, `name` |
+| `package.deleted` | with the change | `package`, `unit`, `version` |
+| `package.metadata_changed` | with the change | `alternatePackage`, `change`, `message`, `package`, `reasons`, `version` |
+| `package.published` | with the change | `claim`, `files`, `format`, `package`, `shadowCheck`, `unit`, `version` |
+| `remote.delivery.refused` | after the request | `kind`, `package`, `path`, `reason`, `version` |
+| `remote.examination.discarded` | with the change | `cause`, `files`, `name`, `version` |
+| `signature.download_by_writer` | after the request | `artifact`, `path`, `reason`, `repository`, `sha256` |
+| `signature.download_refused` | after the request | `path`, `reason`, `repository`, `sha256` |
+| `signature.invalid` | with the change | `object`, `reason`, `repositories`, `repositoryCount`, `role`, `scheme`, `signer`, `subject`, `subjectName` |
+| `signature.release.granted` | with the change | `reason`, `refusedReason`, `repository`, `sha256` |
+| `signature.release.withdrawn` | with the change | `reason`, `repository`, `sha256` |
+| `vulnerability.download_blocked` | after the request | `advisory`, `enforced`, `missingData`, `package`, `reason`, `scanError`, `stored`, `version` |
+| `vulnerability.finding.reopened` | with the change | `advisory`, `block`, `change`, `finding` |
+| `vulnerability.finding.status_changed` | with the change | `advisory`, `block`, `bulk`, `cause`, `finding`, `from`, `package`, `reason`, `to`, `version` |
+
+</details>
+
+## `system`
+
+<details>
+<summary>36 events</summary>
+
+| Event | Recorded | Details |
+|---|---|---|
+| `audit.exported` | with the change | `filters`, `format`, `from`, `to` |
+| `bastion.contact` | after the request | `clientAddress`, `interfaceVersion`, `release`, `replica`, `responseBaseUrl` |
+| `bastion.deployments.changed` | with the change | `after`, `before`, `replica`, `responseBaseUrl` |
+| `bastion.downloads.dropped` | after the request | `count`, `expired`, `invalid`, `replica`, `reported`, `since` |
+| `malware.database.failed` | after the request | `code`, `detail` |
+| `malware.database.imported` | with the change | `builtAt`, `files`, `version` |
+| `signature.trust_root.failed` | after the request | `code`, `detail` |
+| `signature.trust_root.updated` | with the change | `targets`, `tufVersion` |
+| `signing.failed` | after the request | `code`, `count`, `kind` |
+| `storage.blob.rechecked` | with the change | `contentStatus`, `copies`, `sha256` |
+| `storage.finding.acknowledged` | with the change | `connection`, `finding`, `note`, `sha256` |
+| `system.backup.completed` | with the change | `backupId`, `blobsCopied`, `damaged`, `databaseBytes`, `outcome` |
+| `system.backup.deleted` | with the change | `backupId`, `reason` |
+| `system.backup.failed` | with the change | `backupId`, `code` |
+| `system.backup.target_adopted` | with the change | `previousIncarnation` |
+| `system.banner_changed` | with the change | `changes` |
+| `system.deletions_paused` | with the change | `reason` |
+| `system.deletions_resumed` | with the change | `pausedAt`, `reason` |
+| `system.job.cancelled` | with the change | `jobId`, `kind` |
+| `system.maintenance_mode_changed` | with the change | `from`, `message`, `to` |
+| `system.restore.journal_replayed` | with the change | `alreadyInEffect`, `applied`, `revived`, `skipped`, `subjectUnknown`, `suspended`, `unreadable` |
+| `system.restored` | with the change | `backupId`, `journal`, `snapshotAt`, `source` |
+| `system.storage.blob_damaged` | after the request | `sha256`, `status` |
+| `system.storage.connection_added` | with the change | `connection` |
+| `system.storage.connection_drained` | with the change | `connection`, `copiesDeleted` |
+| `system.storage.connection_forgotten` | with the change | `blobsMissing`, `connection`, `copies`, `queued` |
+| `system.storage.key_generation_added` | with the change | `connection`, `generation`, `keyId`, `retiredKeyId` |
+| `system.storage.keys_destroyed` | with the change | `backupListing`, `connection`, `exports`, `keyIds`, `retainedHoldingSealed` |
+| `system.storage.keys_exported` | with the change | `connection`, `keyIds`, `keys`, `rootKeyIds` |
+| `system.storage.keys_imported` | with the change | `connections`, `destroyed`, `inserted`, `kept`, `otherInstallation`, `sourceInstallation`, `stillSealed` |
+| `system.storage.versions_restored` | with the change | `before`, `markersRemoved`, `remaining`, `restored` |
+| `system.task_triggered` | with the change | `args`, `jobId`, `task` |
+| `system.time_format_changed` | with the change | `from`, `to` |
+| `vulnerability.advisory.kind_changed` | with the change | `advisory`, `ecosystem`, `from`, `members`, `previous`, `to` |
+| `vulnerability.source.failed` | after the request | `code`, `ecosystem`, `source` |
+| `vulnerability.source.imported` | with the change | `acceptShrink`, `deployedBy`, `ecosystem`, `sha256`, `source` |
+
+</details>
+
+## `config`
+
+<details>
+<summary>29 events</summary>
+
+| Event | Recorded | Details |
+|---|---|---|
+| `limits.assignment.created` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |
+| `limits.assignment.deleted` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |
+| `limits.assignment.updated` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |
+| `limits.block.lifted` | with the change | `block`, `limit`, `place`, `refused`, `subject`, `until` |
+| `limits.block.started` | after the request | `block`, `limit`, `place`, `refused`, `subject`, `until` |
+| `limits.ceiling.changed` | with the change | `after`, `before`, `project`, `repository` |
+| `limits.mode.changed` | with the change | `after`, `before`, `project`, `repository` |
+| `limits.profile.created` | with the change | `changes`, `key` |
+| `limits.profile.deleted` | with the change | `changes`, `key` |
+| `limits.profile.updated` | with the change | `changes`, `key` |
+| `limits.project_maximum.changed` | with the change | `after`, `before`, `project`, `repository` |
+| `limits.settings.changed` | with the change | `after`, `before`, `project`, `repository` |
+| `malware.settings.changed` | with the change | `after`, `before` |
+| `settings.auth.changed` | with the change | `after`, `before` |
+| `settings.registry_presets.changed` | with the change | `after`, `before` |
+| `settings.visibility.changed` | with the change | `after`, `before` |
+| `signature.anchor.created` | with the change | `fingerprints`, `id`, `kind`, `project`, `scope`, `title` |
+| `signature.anchor.removed` | with the change | `fingerprints`, `id`, `project`, `scope` |
+| `signature.anchor.updated` | with the change | `after`, `before`, `id` |
+| `signature.settings.changed` | with the change | `after`, `before` |
+| `signature.signer.blocked` | with the change | `id`, `issuer`, `kind`, `reason`, `value` |
+| `signature.signer.unblocked` | with the change | `id`, `issuer`, `kind`, `value` |
+| `signing.identity.installed` | with the change | `fingerprint`, `id`, `issuer`, `notAfter`, `npmKeyId`, `source`, `state`, `subject` |
+| `signing.identity.key_created` | with the change | `id`, `keySha256`, `names`, `subject` |
+| `signing.identity.refused` | after the request | `check`, `fingerprint`, `reason` |
+| `signing.identity.removed` | with the change | `fingerprint`, `id` |
+| `signing.identity.retired` | with the change | `fingerprint`, `id`, `signatures` |
+| `signing.identity.switched` | with the change | `id`, `previous` |
+| `storage.download_links.changed` | with the change | `after`, `before` |
+
+</details>
+
+This page is generated from the event registry of `internal/audit` by `go generate ./internal/manual`; change the source, not the page.

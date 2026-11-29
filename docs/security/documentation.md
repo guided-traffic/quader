@@ -17,7 +17,9 @@ root's [wire_docs.go](../../internal/app/wire_docs.go) and the session path rule
 | `/docs/_/<file>` | everyone | the site's stylesheet, script, fonts and their notices, and the screenshots' pictures (`shots/<id>.<scheme>-<hash>.png`): the binary's own files, no secret |
 
 The text is the binary's own, rendered from `docs/manual` at the first request; no request, setting or database row changes it, and no
-page names an installation's address, user or setting. The gate is that of the management API's public reads (Q-UI-1676), so `/docs`
+page names an installation's address, user or setting. The section Reference is generated from the version's sources (the configuration
+schema, the charts' `values.yaml`, the OpenAPI document, the problem catalog, the audit registry): it shows built-in defaults and names,
+never the configuration an installation runs with. The gate is that of the management API's public reads (Q-UI-1676), so `/docs`
 tells an anonymous caller nothing that `publicContent: false` hides elsewhere. `/docs` belongs to the family `ui`: an endpoint whose surface
 leaves `ui` out answers it like any unknown path (R-EP-005).
 
@@ -37,7 +39,9 @@ handler answers `405`.
 ## The version and the theme
 
 - **Version.** The header names the binary's version where `GET /api/v1/system/version` would answer the caller: a caller with a
-  credential, or anyone with `system.public_version`. An anonymous reader of a public installation without that switch sees no version.
+  credential, or anyone with `system.public_version`. An anonymous reader of a public installation without that switch sees no version
+  label; the pages themselves, the reference's operations, keys and codes most of all, differ between releases as
+  `/api/v1/openapi.json` does, which needs no sign-in, so the switch hides the label, not what tells one release from another.
 - **Theme.** The root element carries the theme stored in the signed-in user's preferences (`light`, `dark` or nothing), read with a 2 s
   bound; a failed read gives the browser's scheme. It is the caller's own preference and is written into the caller's own answer only.
 

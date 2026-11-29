@@ -208,7 +208,7 @@ Tokens are not affected: a client with a valid token keeps working whatever happ
 
 ## Error codes
 
-Each code with its status and meaning. `GET /api/v1/problems/<code>` gives the description of any code, including those an administrator meets.
+The codes you meet most, with their status and meaning; every code is in [Error codes](../reference/error-codes.md), and `GET /api/v1/problems/<code>` describes any of them.
 
 <details>
 <summary>Error codes you can meet as a user</summary>

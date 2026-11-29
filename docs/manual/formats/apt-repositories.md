@@ -208,7 +208,7 @@ The same state is `GET …/deb/index`, with `?waitFor=<suite>:<changeSeq>` to wa
 | `deb.virtual_index_interval` | `60s` | The least time between two builds of a virtual repository that a member's publication triggers, 10 s to 1 h |
 | `maintenance.tasks.deb-index-refresh` | `{enabled: true, schedule: "* * * * *"}` | Queues the builds, the retention and the housekeeping of remotes that are due; deletes nothing itself |
 
-The complete reference is in the [full reference](https://github.com/guided-traffic/quader/blob/main/README.md#-full-reference). What the format records:
+Every key is in the [configuration reference](../reference/configuration.md#deb). What the format records:
 
 - Metrics: `quader_deb_index_builds_total{class, outcome}`, `quader_deb_index_build_seconds` and `quader_deb_index_delay_seconds` for the builds, by the class of the repository (`local` or `virtual`); `quader_deb_upstream_signature_failures_total{repo, reason}`, `quader_deb_release_rollbacks_total{repo}` and `quader_deb_unverified_fills_total{repo}` for the remotes.
 - Audit events: `deb.package.deleted`, `deb.coordinates.removed`, `deb.signing_key.promoted` and `deb.signing_key.retired` (recorded in the revocation journal), `deb.coordinates.changed`, `deb.signing_key.created`, `deb.signing_key.reinstated`, `deb.reinstate`, and the security event `deb.upstream_signature_invalid`.

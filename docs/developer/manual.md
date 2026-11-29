@@ -18,6 +18,7 @@ flowchart LR
   M -->|"first request (Q-OPS-157)"| H["internal/docserver<br/>/docs/…"]
   UI["UI · Documentation ↗"] -->|new tab| H
   M -->|go generate| TS["web/src/app/core/<br/>docs-pages.generated.ts"]
+  SRCS["schema.json, values.yaml,<br/>openapi.yaml, errs, audit"] -->|"go generate (refdocs)"| MD
 ```
 
 ## Files
@@ -34,6 +35,7 @@ flowchart LR
 | [internal/manual/illustrations.go](../../internal/manual/illustrations.go) | Diagrams and screenshots: the drawing of a block by its hash, the pictures' checks and bounds, `ShotName`, `SiteAssets` (the build plus the pictures under hashed names) |
 | [internal/manual/rules.go](../../internal/manual/rules.go) | The page rules (Q-UI-1678): `measure`, `CheckRules` |
 | [internal/manual/pagesgen/](../../internal/manual/pagesgen/main.go) | `go generate ./internal/manual` writes the typed page list for the UI |
+| [internal/tools/refdocs/](../../internal/tools/refdocs/main.go), `docs/manual/reference/` | `go generate ./internal/manual` writes the section Reference from the sources, before the page list ([below](#the-generated-reference)) |
 | [internal/manual/dist/](../../internal/manual/dist/embed.go) | The docs build (`docs-<hash>.css`, `main-<hash>.js`, fonts, notices), copied by `build:embed`; git ignores all but `embed.go` |
 | [internal/docserver/docserver.go](../../internal/docserver/docserver.go) | The handler: gate, slots (version, theme, the CSP nonce of `<meta name="csp-nonce">`), ETag, CSP (none on a `304`), the files below `/docs/_/`, the shared asset store; `HashedFiles` for the publish |
 | [internal/app/wire_docs.go](../../internal/app/wire_docs.go) | Builds the handler (`sync.OnceValues` render, `publicContent`, `system.public_version`, the stored theme) |
@@ -115,6 +117,25 @@ seed, about 3 s a shot) and commit the three files. A picture is at most 120 KiB
 moves its region's text or structure fails the leg of `ui-layout` that renders it ("docs shot `<id>` is stale"): take the shot again in
 the same change. A change of `_tokens.scss` takes them all again (`make docs-shots`).
 
+## The generated reference
+
+The section **Reference** ([Q-UI-1681](../spec/api-and-ui.md#q-ui-1681--the-reference-is-generated-from-the-codes-sources)) is written by
+`go generate ./internal/manual` ([refdocs](../../internal/tools/refdocs/main.go), a developer tool, never in the binary) and committed;
+never edit its pages. A change of a source changes its page in the same commit, and `make generate-check` fails on a page that does not
+match.
+
+| Page | Source | One row per |
+|---|---|---|
+| `configuration.md` | `internal/config/schema.json`, `bastion.schema.json` | key: type with its bounds, default, variable, `doc` tag; a closed group per top-level key |
+| `helm-values.md` | `values.yaml` of both charts | value: default as YAML, its line and head comment; a group per banner `# ── Title ──`, commented-out blocks as examples |
+| `api.md` | `api/openapi.yaml` | operation: method and path, summary, `x-quader-permission` in words; a group per tag |
+| `error-codes.md` | `errs.Codes()` | code: title, meaning; a group per status |
+| `audit-events.md` | `audit.Types()` | stored event type: how it is recorded, the members of its details; a group per category |
+
+A bracket that holds only identifiers or page names of the specification (`(R-ANS-009)`, `(storage.md R-STOR-027)`) is left out of a
+cell; an identifier in running text stays, so write a source's text for its reader. A new form of `x-quader-permission`, a new audit
+mode or category, or an operation with a tag the document does not list stops the generator until `refdocs` describes it.
+
 ## Add a page
 
 1. Write `docs/manual/<section>/<page>.md` by the rules above.
@@ -139,15 +160,17 @@ the same change. A change of `_tokens.scss` takes them all again (`make docs-sho
 | `TestR_AUTH_001_SessionRules` (the `/docs` case) | unit, ms | the session cookie is a credential on `/docs` for GET and HEAD only |
 | [docs.spec.ts](../../web/src/docs/docs.spec.ts) | vitest, jsdom, ms | the drawer, the scroll-spy, the scheme, the copy button |
 | `app.spec.ts`, `help-topics` lookups in the feature specs | vitest | the Documentation link's address per screen, `target="_blank"` |
-| Renders `docs-home`, `docs-page`, `docs-section`, `docs-not-found`, `docs-illustrated` | `make ui-renders GREP=docs`, 42 pictures | the five documents, both schemes, three widths; the pilot page's lightbox |
+| Renders `docs-home`, `docs-page`, `docs-section`, `docs-not-found`, `docs-illustrated`, `docs-reference` | `make ui-renders GREP=docs`, 48 pictures | the six documents, both schemes, three widths; the pilot page's lightbox; a reference group open with its wide table |
 | `staleDocsShots` in every leg of `ui-layout` | the renders, ms per shot | a shot's region whose snapshot differs from its `.aria` |
+| `TestR_UI_050_TheConfigurationReference`, `…HelmValues…`, `…API…`, `…ErrorCodes…`, `…AuditEvents…`, `…ReferencesToTheSpecificationAreLeftOut` (`internal/tools/refdocs`) | unit, a fixture each, rendered by `manual.Load`, ms | each generator's rows, groups and escapes; the forms it refuses |
+| `TestR_UI_050_TheReferenceNamesEverythingOfItsSources` | unit, the real sources, ~0.1 s | every key, value, operation, code and stored event type is on its committed page |
 
 A page or heading a screen links to that is renamed fails `tsc` through the generated types; `make generate-check` fails on a stale
-`docs-pages.generated.ts`.
+`docs-pages.generated.ts` or a stale page of the reference.
 
 ## What is not done yet
 
-- No search (D2), no generated reference (D4), no internet export (D5); the pages but the pilot
+- No search (D2), no internet export (D5); the pages but the pilot
   [Curating a remote repository](../manual/security/remote-curation.md) are today's, moved, not yet rewritten (C1 to C8).
 - A Bastion serves no documentation; the one link of a view the Bastion shares (an Ansible role's "How to publish a role") opens
   `/docs/…` there, which the Bastion answers 404.

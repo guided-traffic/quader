@@ -10,6 +10,8 @@
 // rules of length and illustration are CheckRules (rules.go).
 package manual
 
+// The generated reference first (docs/manual/reference, Q-UI-1681), then the typed page list, which names its pages and headings.
+//go:generate go run ../tools/refdocs -root ../..
 //go:generate go run ./pagesgen -out ../../web/src/app/core/docs-pages.generated.ts
 
 import (

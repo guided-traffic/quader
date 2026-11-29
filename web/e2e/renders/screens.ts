@@ -260,6 +260,13 @@ async function* docsLightbox(page: Page): AsyncGenerator<string> {
   }
 }
 
+/** The first group of a page of the generated reference opened (Q-UI-1681): a table wider than the text column in its container. */
+async function* docsReferenceGroupOpen(page: Page): AsyncGenerator<string> {
+  await page.locator('.docs-article details:not(.toc-inline) > summary').first().click();
+  await expect(page.locator('.docs-article details[open]:not(.toc-inline) table').first()).toBeVisible();
+  yield '';
+}
+
 async function* rowMenuOpen(page: Page): AsyncGenerator<string> {
   const trigger = page.locator('main td.actions button[aria-haspopup="menu"]').first();
   await trigger.click();
@@ -3864,7 +3871,8 @@ export const screens: readonly Screen[] = [
   // A page with every illustration (R-UI-276): its diagram, its screenshot, its tables, alerts and availability boxes, then the
   // diagram and the screenshot each large in the lightbox.
   { id: 'docs-illustrated', path: '/docs/security/remote-curation', kinds: ['plain'], walk: docsLightbox },
-  { id: 'profile', path: '/ui/profile', kinds: all, de: true },
+  // A page of the generated reference (Q-UI-1681): its groups closed under their headings, the first one open with its wide table.
+  { id: 'docs-reference', path: '/docs/reference/configuration', kinds: ['plain'], walk: docsReferenceGroupOpen },  { id: 'profile', path: '/ui/profile', kinds: all, de: true },
   // Where a load stands (R-UI-252, loading.ts): the first screen while the session is read, the Profile page's first load, and its load
   // below the error of a 503, each measured by the check loading-place.
   { id: 'page-loads', path: '/ui/profile', kinds: ['plain'], walk: pageLoadWalk, expected: pageLoadExpected, notices: pageLoadNotices, de: true },

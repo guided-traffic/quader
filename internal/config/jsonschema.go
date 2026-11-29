@@ -122,7 +122,14 @@ func (k Key) schemaNode() map[string]any {
 
 func applyBound(n map[string]any, t reflect.Type, r rule) {
 	if t == durTyp || t == sizeTyp {
-		return // text forms; the loader enforces the bound
+		// Text forms, which no JSON Schema keyword bounds: the loader enforces the bound, the schema names it as written for
+		// the generated reference of the documentation (R-UI-050).
+		key := "x-quader-minimum"
+		if r.op == "max" {
+			key = "x-quader-maximum"
+		}
+		n[key] = r.text
+		return
 	}
 	var lo, hi string
 	switch t.Kind() {

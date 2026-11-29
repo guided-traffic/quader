@@ -13,6 +13,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_ANSIBLE_IMPORT_TASK_KEEP",
+          "x-quader-maximum": "8760h",
+          "x-quader-minimum": "24h",
           "x-quader-type": "duration"
         },
         "max_archive_bytes": {
@@ -23,6 +25,8 @@
             "integer"
           ],
           "x-quader-env": "QUADER_ANSIBLE_MAX_ARCHIVE_BYTES",
+          "x-quader-maximum": "16GiB",
+          "x-quader-minimum": "1MiB",
           "x-quader-type": "bytes"
         },
         "role_archive_max_bytes": {
@@ -33,6 +37,8 @@
             "integer"
           ],
           "x-quader-env": "QUADER_ANSIBLE_ROLE_ARCHIVE_MAX_BYTES",
+          "x-quader-maximum": "4GiB",
+          "x-quader-minimum": "1MiB",
           "x-quader-type": "bytes"
         }
       },
@@ -62,6 +68,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_API_IDEMPOTENCY_RETENTION",
+          "x-quader-minimum": "1m",
           "x-quader-type": "duration"
         },
         "max_configuration_body_bytes": {
@@ -72,6 +79,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_API_MAX_CONFIGURATION_BODY_BYTES",
+          "x-quader-minimum": "1KiB",
           "x-quader-type": "bytes"
         },
         "max_request_body_bytes": {
@@ -82,6 +90,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_API_MAX_REQUEST_BODY_BYTES",
+          "x-quader-minimum": "1KiB",
           "x-quader-type": "bytes"
         },
         "page_size_default": {
@@ -207,6 +216,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_AUDIT_DENIAL_DEDUP_WINDOW",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         },
         "record_anonymous_denials": {
@@ -230,6 +240,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_AUDIT_TOKEN_REJECTION_DEDUP_WINDOW",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         }
       },
@@ -246,6 +257,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_BREAK_GLASS_ABSOLUTE_TIMEOUT",
+              "x-quader-maximum": "168h",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "check_interval": {
@@ -254,6 +267,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_BREAK_GLASS_CHECK_INTERVAL",
+              "x-quader-maximum": "5m",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "enabled": {
@@ -267,6 +282,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_BREAK_GLASS_IDLE_TIMEOUT",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "lockout": {
@@ -277,6 +294,8 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_AUTH_BREAK_GLASS_LOCKOUT_DURATION",
+                  "x-quader-maximum": "24h",
+                  "x-quader-minimum": "1m",
                   "x-quader-type": "duration"
                 },
                 "threshold": {
@@ -291,6 +310,8 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_AUTH_BREAK_GLASS_LOCKOUT_WINDOW",
+                  "x-quader-maximum": "24h",
+                  "x-quader-minimum": "1m",
                   "x-quader-type": "duration"
                 }
               },
@@ -315,6 +336,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_BREAK_GLASS_ROTATION_HOLD",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             },
             "show_on_login_page": {
@@ -416,6 +439,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_RATE_LIMIT_RECENT_TOKEN_WINDOW",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "starts_per_address": {
@@ -434,6 +459,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_AUTH_REVOCATION_BOUND",
+          "x-quader-maximum": "10s",
+          "x-quader-minimum": "500ms",
           "x-quader-type": "duration"
         },
         "sessions": {
@@ -445,6 +472,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_SESSIONS_ABSOLUTE_TIMEOUT",
+              "x-quader-maximum": "168h",
+              "x-quader-minimum": "5m",
               "x-quader-type": "duration"
             },
             "idle_timeout": {
@@ -453,6 +482,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_SESSIONS_IDLE_TIMEOUT",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "5m",
               "x-quader-type": "duration"
             },
             "max_per_user": {
@@ -469,6 +500,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_SESSIONS_RECENT_AUTH_WINDOW",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             }
           },
@@ -486,6 +519,7 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_AUTH_TOKENS_BST_DEFAULT_TTL",
+                  "x-quader-minimum": "1h",
                   "x-quader-type": "duration"
                 },
                 "max_ttl": {
@@ -494,6 +528,7 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_AUTH_TOKENS_BST_MAX_TTL",
+                  "x-quader-minimum": "1h",
                   "x-quader-type": "duration"
                 }
               },
@@ -505,6 +540,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_TOKENS_CACHE_TTL",
+              "x-quader-maximum": "60s",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "cit": {
@@ -516,6 +553,8 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_AUTH_TOKENS_CIT_MAX_TTL",
+                  "x-quader-maximum": "6h",
+                  "x-quader-minimum": "1m",
                   "x-quader-type": "duration"
                 }
               },
@@ -527,6 +566,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_TOKENS_EXPIRY_NOTICE",
+              "x-quader-minimum": "1h",
               "x-quader-type": "duration"
             },
             "last_used_granularity": {
@@ -535,6 +575,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_TOKENS_LAST_USED_GRANULARITY",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "max_active_per_principal": {
@@ -586,6 +628,7 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_AUTH_TOKENS_PAT_DEFAULT_TTL",
+                  "x-quader-minimum": "1m",
                   "x-quader-type": "duration"
                 },
                 "max_ttl": {
@@ -594,6 +637,8 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_AUTH_TOKENS_PAT_MAX_TTL",
+                  "x-quader-maximum": "876000h",
+                  "x-quader-minimum": "1m",
                   "x-quader-type": "duration"
                 }
               },
@@ -605,6 +650,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_TOKENS_RETENTION_AFTER_END",
+              "x-quader-minimum": "1h",
               "x-quader-type": "duration"
             },
             "sat": {
@@ -621,6 +667,7 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_AUTH_TOKENS_SAT_DEFAULT_TTL",
+                  "x-quader-minimum": "1m",
                   "x-quader-type": "duration"
                 },
                 "max_ttl": {
@@ -629,6 +676,8 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_AUTH_TOKENS_SAT_MAX_TTL",
+                  "x-quader-maximum": "876000h",
+                  "x-quader-minimum": "1m",
                   "x-quader-type": "duration"
                 }
               },
@@ -691,6 +740,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTHZ_CACHE_MAX_STALENESS",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "safety_ttl": {
@@ -699,6 +749,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_AUTHZ_CACHE_SAFETY_TTL",
+              "x-quader-minimum": "10s",
               "x-quader-type": "duration"
             }
           },
@@ -767,6 +818,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_BACKUP_COPY_BYTES_PER_SECOND",
+              "x-quader-minimum": "0",
               "x-quader-type": "bytes"
             },
             "check_existing": {
@@ -793,6 +845,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_BACKUP_COPY_PART_SIZE",
+              "x-quader-minimum": "5MiB",
               "x-quader-type": "bytes"
             },
             "server_side": {
@@ -817,6 +870,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_BACKUP_DATABASE_LOCK_TIMEOUT",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "migration_wait": {
@@ -825,6 +879,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_BACKUP_DATABASE_MIGRATION_WAIT",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "parallel": {
@@ -842,6 +897,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_BACKUP_DATABASE_PART_SIZE",
+              "x-quader-minimum": "5MiB",
               "x-quader-type": "bytes"
             }
           },
@@ -865,6 +921,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_BACKUP_EXPECTED_INTERVAL",
+          "x-quader-minimum": "1m",
           "x-quader-type": "duration"
         },
         "finalize_timeout": {
@@ -873,6 +930,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_BACKUP_FINALIZE_TIMEOUT",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "heartbeat_interval": {
@@ -880,6 +938,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_BACKUP_HEARTBEAT_INTERVAL",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "lease_duration": {
@@ -887,6 +946,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_BACKUP_LEASE_DURATION",
+          "x-quader-minimum": "5s",
           "x-quader-type": "duration"
         },
         "manual_run": {
@@ -917,6 +977,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_BACKUP_RECOVERY_WINDOW",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         },
         "retention": {
@@ -934,6 +995,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_BACKUP_RETENTION_KEEP_WITHIN",
+              "x-quader-minimum": "0",
               "x-quader-type": "duration"
             },
             "sweep_interval": {
@@ -942,6 +1004,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_BACKUP_RETENTION_SWEEP_INTERVAL",
+              "x-quader-minimum": "1h",
               "x-quader-type": "duration"
             }
           },
@@ -961,6 +1024,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_BACKUP_REVOCATION_JOURNAL_REPLAY_MARGIN",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "ship_interval": {
@@ -968,6 +1032,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -979,6 +1044,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_BACKUP_RUN_HISTORY",
+          "x-quader-minimum": "1h",
           "x-quader-type": "duration"
         },
         "source": {
@@ -1035,6 +1101,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_BACKUP_STALL_TIMEOUT",
+          "x-quader-minimum": "1m",
           "x-quader-type": "duration"
         },
         "target": {
@@ -1225,6 +1292,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_BASTIONS_DOWNLOADS_MAX_AGE",
+              "x-quader-minimum": "1h",
               "x-quader-type": "duration"
             },
             "max_batch": {
@@ -1247,6 +1315,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_BASTIONS_FEED_LOOKBACK",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "30s",
               "x-quader-type": "duration"
             },
             "max_page": {
@@ -1282,6 +1352,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_CACHE_RENDITION_BYTES",
+          "x-quader-minimum": "0",
           "x-quader-type": "bytes"
         },
         "snapshot_safety_ttl": {
@@ -1290,6 +1361,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_CACHE_SNAPSHOT_SAFETY_TTL",
+          "x-quader-minimum": "10s",
           "x-quader-type": "duration"
         },
         "unknown_repo_keys": {
@@ -1391,6 +1463,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_ISSUANCES_RETENTION",
+              "x-quader-maximum": "87600h",
+              "x-quader-minimum": "24h",
               "x-quader-type": "duration"
             }
           },
@@ -1504,6 +1578,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_MAPPINGS_CACHE_SAFETY_TTL",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "10s",
               "x-quader-type": "duration"
             },
             "max_per_issuer": {
@@ -1534,6 +1610,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_REPLAY_RETENTION_AFTER_EXPIRY",
+              "x-quader-maximum": "168h",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "warn_after_exchanges": {
@@ -1555,6 +1633,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_SIGNING_KEYS_CACHE_SAFETY_TTL",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "10s",
               "x-quader-type": "duration"
             },
             "default_refresh_interval": {
@@ -1563,6 +1643,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_SIGNING_KEYS_DEFAULT_REFRESH_INTERVAL",
+              "x-quader-maximum": "168h",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "fetch_timeout": {
@@ -1571,6 +1653,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_SIGNING_KEYS_FETCH_TIMEOUT",
+              "x-quader-maximum": "60s",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "max_refresh_interval": {
@@ -1579,6 +1663,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_SIGNING_KEYS_MAX_REFRESH_INTERVAL",
+              "x-quader-maximum": "168h",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "max_response_bytes": {
@@ -1595,6 +1681,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_SIGNING_KEYS_MAX_STALE",
+              "x-quader-maximum": "720h",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "min_refresh_interval": {
@@ -1603,6 +1691,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_SIGNING_KEYS_MIN_REFRESH_INTERVAL",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "10s",
               "x-quader-type": "duration"
             },
             "unknown_kid_refresh_interval": {
@@ -1611,6 +1701,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_SIGNING_KEYS_UNKNOWN_KID_REFRESH_INTERVAL",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -1625,6 +1717,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_TOKEN_DEFAULT_TTL",
+              "x-quader-maximum": "6h",
+              "x-quader-minimum": "30s",
               "x-quader-type": "duration"
             },
             "max_ttl": {
@@ -1633,6 +1727,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_TOKEN_MAX_TTL",
+              "x-quader-maximum": "6h",
+              "x-quader-minimum": "30s",
               "x-quader-type": "duration"
             },
             "min_ttl": {
@@ -1641,6 +1737,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_CI_TOKEN_MIN_TTL",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -1658,6 +1756,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_CLUSTER_CHANGE_RETENTION",
+          "x-quader-minimum": "1m",
           "x-quader-type": "duration"
         },
         "epoch_max_staleness": {
@@ -1666,6 +1765,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_CLUSTER_EPOCH_MAX_STALENESS",
+          "x-quader-minimum": "15s",
           "x-quader-type": "duration"
         },
         "epoch_poll_interval": {
@@ -1673,6 +1773,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_CLUSTER_EPOCH_POLL_INTERVAL",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
         "flight_lock_ttl": {
@@ -1681,6 +1782,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_CLUSTER_FLIGHT_LOCK_TTL",
+          "x-quader-minimum": "3s",
           "x-quader-type": "duration"
         },
         "lease_retry_interval": {
@@ -1688,6 +1790,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_CLUSTER_LEASE_RETRY_INTERVAL",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "signal_coalesce_window": {
@@ -1695,6 +1798,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_CLUSTER_SIGNAL_COALESCE_WINDOW",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         }
       },
@@ -1731,6 +1835,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_DATABASE_CONNECT_TIMEOUT",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
         "control_host": {
@@ -1797,6 +1902,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_DATABASE_LEASE_CHECK_INTERVAL",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "lease_pool_size": {
@@ -1824,6 +1930,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_DATABASE_POOL_HEALTH_CHECK_PERIOD",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "max_conn_idle_time": {
@@ -1831,6 +1938,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_DATABASE_POOL_MAX_CONN_IDLE_TIME",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "max_conn_lifetime": {
@@ -1838,6 +1946,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_DATABASE_POOL_MAX_CONN_LIFETIME",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "max_conn_lifetime_jitter": {
@@ -1845,6 +1954,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_DATABASE_POOL_MAX_CONN_LIFETIME_JITTER",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             },
             "max_conns": {
@@ -1945,6 +2055,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_DATABASE_REQUEST_STATEMENT_TIMEOUT",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
         "retry": {
@@ -1955,6 +2066,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_DATABASE_RETRY_INITIAL_BACKOFF",
+              "x-quader-minimum": "1ms",
               "x-quader-type": "duration"
             },
             "max_backoff": {
@@ -1962,6 +2074,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_DATABASE_RETRY_MAX_BACKOFF",
+              "x-quader-minimum": "1ms",
               "x-quader-type": "duration"
             },
             "max_elapsed": {
@@ -1970,6 +2083,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_DATABASE_RETRY_MAX_ELAPSED",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -2015,6 +2129,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_DATABASE_SESSION_CLIENT_CONNECTION_CHECK_INTERVAL",
+              "x-quader-minimum": "100ms",
               "x-quader-type": "duration"
             },
             "idle_in_transaction_session_timeout": {
@@ -2116,6 +2231,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_DEB_BY_HASH_KEEP",
+          "x-quader-maximum": "168h",
+          "x-quader-minimum": "10m",
           "x-quader-type": "duration"
         },
         "index_delay": {
@@ -2124,6 +2241,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_DEB_INDEX_DELAY",
+          "x-quader-maximum": "60s",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "index_wait_max": {
@@ -2132,6 +2251,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_DEB_INDEX_WAIT_MAX",
+          "x-quader-maximum": "120s",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "virtual_index_interval": {
@@ -2140,6 +2261,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_DEB_VIRTUAL_INDEX_INTERVAL",
+          "x-quader-maximum": "1h",
+          "x-quader-minimum": "10s",
           "x-quader-type": "duration"
         }
       },
@@ -2153,6 +2276,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_HEALTH_CHECK_INTERVAL",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
         "check_timeout": {
@@ -2160,6 +2284,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_HEALTH_CHECK_TIMEOUT",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
         "database_outage_grace": {
@@ -2168,6 +2293,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_HEALTH_DATABASE_OUTAGE_GRACE",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         },
         "failure_threshold": {
@@ -2188,6 +2314,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         },
         "success_threshold": {
@@ -2202,6 +2329,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_HEALTH_WATCHDOG_TIMEOUT",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         }
       },
@@ -2224,6 +2352,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_JOBS_BACKGROUND_MIGRATIONS_PAUSE_BETWEEN_BATCHES",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             }
           },
@@ -2243,6 +2372,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_JOBS_HEARTBEAT_INTERVAL",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "lease_duration": {
@@ -2250,6 +2380,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_JOBS_LEASE_DURATION",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "poll_interval": {
@@ -2257,6 +2388,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_JOBS_POLL_INTERVAL",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
         "queues": {
@@ -2274,6 +2406,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_JOBS_RETENTION",
+          "x-quader-minimum": "1h",
           "x-quader-type": "duration"
         },
         "schedule_tick": {
@@ -2281,6 +2414,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_JOBS_SCHEDULE_TICK",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "workers": {
@@ -2368,6 +2502,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_LIMITS_FLUSH_INTERVAL",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
         "pacing": {
@@ -2392,6 +2527,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_LIMITS_PARALLEL_LEASE",
+              "x-quader-minimum": "10s",
               "x-quader-type": "duration"
             },
             "wait": {
@@ -2414,6 +2550,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_LIMITS_USAGE_FLUSH_INTERVAL",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "max_buffered_keys": {
@@ -2429,6 +2566,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_LIMITS_USAGE_SUMMARY_RETENTION",
+              "x-quader-minimum": "24h",
               "x-quader-type": "duration"
             }
           },
@@ -2476,6 +2614,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_LOG_OVERRIDE_MAX_DURATION",
+          "x-quader-minimum": "1m",
           "x-quader-type": "duration"
         },
         "request": {
@@ -2529,6 +2668,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_LOG_RING_BUFFER_BYTES",
+          "x-quader-minimum": "0",
           "x-quader-type": "bytes"
         },
         "ring_buffer_records": {
@@ -2659,6 +2799,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_MALWARE_DATABASE_MAX_FILE_SIZE",
+              "x-quader-minimum": "1MiB",
               "x-quader-type": "bytes"
             },
             "repository": {
@@ -2683,6 +2824,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_MALWARE_DATABASE_STALE_AFTER",
+              "x-quader-maximum": "8760h",
+              "x-quader-minimum": "1h",
               "x-quader-type": "duration"
             }
           },
@@ -2694,6 +2837,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_MALWARE_DOWNLOAD_WAIT",
+          "x-quader-maximum": "60s",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         },
         "enabled": {
@@ -2718,6 +2863,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_MALWARE_MAX_SIZE",
+          "x-quader-minimum": "1KiB",
           "x-quader-type": "bytes"
         },
         "max_waiting": {
@@ -2734,6 +2880,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_MALWARE_READ_TIMEOUT",
+          "x-quader-maximum": "1h",
+          "x-quader-minimum": "1m",
           "x-quader-type": "duration"
         },
         "run_slice": {
@@ -2742,6 +2890,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_MALWARE_RUN_SLICE",
+          "x-quader-maximum": "24h",
+          "x-quader-minimum": "10s",
           "x-quader-type": "duration"
         },
         "scan_listener": {
@@ -2798,6 +2948,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_MALWARE_SCANNER_MAX_FILE_SIZE",
+              "x-quader-minimum": "1KiB",
               "x-quader-type": "bytes"
             },
             "max_scan_size": {
@@ -2808,6 +2959,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_MALWARE_SCANNER_MAX_SCAN_SIZE",
+              "x-quader-minimum": "1KiB",
               "x-quader-type": "bytes"
             },
             "max_uncompressed_size": {
@@ -2818,6 +2970,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_MALWARE_SCANNER_MAX_UNCOMPRESSED_SIZE",
+              "x-quader-minimum": "1KiB",
               "x-quader-type": "bytes"
             },
             "scan_timeout": {
@@ -2826,6 +2979,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_MALWARE_SCANNER_SCAN_TIMEOUT",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "10s",
               "x-quader-type": "duration"
             },
             "server_name": {
@@ -2913,6 +3068,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_METRICS_DB_GAUGE_INTERVAL",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "db_query_histograms": {
@@ -2962,6 +3118,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_METRICS_SLOW_QUERY_THRESHOLD",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         }
       },
@@ -2976,6 +3133,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_MIGRATE_ADVISORY_LOCK_WAIT",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "ddl_lock_retries": {
@@ -2989,6 +3147,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_MIGRATE_DDL_LOCK_TIMEOUT",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         }
       },
@@ -3009,6 +3168,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_NPM_DOCUMENT_MAX_AGE",
+          "x-quader-maximum": "24h",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         },
         "publish": {
@@ -3040,6 +3201,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_NPM_PUBLISH_MAX_TARBALL_SIZE",
+              "x-quader-minimum": "1KiB",
               "x-quader-type": "bytes"
             },
             "max_unpacked_size": {
@@ -3050,6 +3212,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_NPM_PUBLISH_MAX_UNPACKED_SIZE",
+              "x-quader-minimum": "1KiB",
               "x-quader-type": "bytes"
             },
             "retry_window": {
@@ -3058,6 +3221,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_NPM_PUBLISH_RETRY_WINDOW",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             }
           },
@@ -3096,6 +3261,8 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_NUGET_ARCHIVE_MAX_NUSPEC_BYTES",
+              "x-quader-maximum": "1MiB",
+              "x-quader-minimum": "1KiB",
               "x-quader-type": "bytes"
             },
             "max_uncompressed_bytes": {
@@ -3106,6 +3273,8 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_NUGET_ARCHIVE_MAX_UNCOMPRESSED_BYTES",
+              "x-quader-maximum": "1TiB",
+              "x-quader-minimum": "1MiB",
               "x-quader-type": "bytes"
             }
           },
@@ -3166,6 +3335,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_NUGET_SEARCH_REMOTE_RESULT_TTL",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             },
             "virtual_merge_window": {
@@ -3191,6 +3362,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_OCI_TOKEN_LIFETIME",
+          "x-quader-maximum": "3600s",
+          "x-quader-minimum": "60s",
           "x-quader-type": "duration"
         },
         "unreferenced_blob_grace": {
@@ -3199,6 +3372,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_OCI_UNREFERENCED_BLOB_GRACE",
+          "x-quader-minimum": "1m",
           "x-quader-type": "duration"
         }
       },
@@ -3261,6 +3435,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_PROXY_CATALOGUE_CACHE_BYTES",
+              "x-quader-minimum": "0",
               "x-quader-type": "bytes"
             },
             "cache_ttl": {
@@ -3269,6 +3444,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_PROXY_CATALOGUE_CACHE_TTL",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             },
             "max_document_bytes": {
@@ -3279,6 +3456,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_PROXY_CATALOGUE_MAX_DOCUMENT_BYTES",
+              "x-quader-minimum": "1KiB",
               "x-quader-type": "bytes"
             },
             "requests_per_minute": {
@@ -3303,6 +3481,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_PROXY_CATALOGUE_TIMEOUT",
+              "x-quader-maximum": "5m",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -3361,6 +3541,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_PROXY_DELIVERY_REQUEST_RETENTION",
+              "x-quader-minimum": "1h",
               "x-quader-type": "duration"
             }
           },
@@ -3383,6 +3564,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_PROXY_DOWNLOADS_DONE_RETENTION",
+              "x-quader-minimum": "1h",
               "x-quader-type": "duration"
             },
             "failed_retention": {
@@ -3391,6 +3573,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_PROXY_DOWNLOADS_FAILED_RETENTION",
+              "x-quader-minimum": "1h",
               "x-quader-type": "duration"
             },
             "max_attempts": {
@@ -3409,6 +3592,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_PROXY_DOWNLOADS_MAX_BYTES_PER_BULK",
+              "x-quader-minimum": "1MiB",
               "x-quader-type": "bytes"
             },
             "max_syncs_per_repository": {
@@ -3476,6 +3660,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_PROXY_MAX_ARTIFACT_BYTES",
+          "x-quader-minimum": "1KiB",
           "x-quader-type": "bytes"
         },
         "max_concurrent_fetches": {
@@ -3494,6 +3679,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_PROXY_MAX_METADATA_BYTES",
+          "x-quader-minimum": "1KiB",
           "x-quader-type": "bytes"
         },
         "max_redirects": {
@@ -3512,6 +3698,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_PROXY_MERGED_METADATA_CACHE_BYTES",
+          "x-quader-minimum": "0",
           "x-quader-type": "bytes"
         },
         "metadata_cache_bytes": {
@@ -3522,6 +3709,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_PROXY_METADATA_CACHE_BYTES",
+          "x-quader-minimum": "0",
           "x-quader-type": "bytes"
         },
         "negative_l1_entries": {
@@ -3615,6 +3803,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_PROXY_QUERY_CACHE_BYTES",
+          "x-quader-minimum": "0",
           "x-quader-type": "bytes"
         },
         "queue_timeout_seconds": {
@@ -3634,6 +3823,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_PROXY_UPSTREAM_DOWNLOADS_PUBLISH_INTERVAL",
+              "x-quader-maximum": "30s",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -3651,6 +3842,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_REPOSITORIES_LOOKUP_WAIT",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
         "max_virtual_members": {
@@ -3681,6 +3873,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_RUNTIME_MEMORY_LIMIT_BYTES",
+          "x-quader-minimum": "0",
           "x-quader-type": "bytes"
         },
         "memory_limit_ratio": {
@@ -3697,6 +3890,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         }
       },
@@ -3895,6 +4089,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_SERVER_OPS_TLS_RELOAD_INTERVAL",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -3905,6 +4100,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_SERVER_READ_HEADER_TIMEOUT",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "replica_header": {
@@ -3940,6 +4136,8 @@
             "integer"
           ],
           "x-quader-env": "QUADER_SERVER_SEND_BUFFER",
+          "x-quader-maximum": "64MiB",
+          "x-quader-minimum": "0",
           "x-quader-type": "bytes"
         },
         "shutdown_timeout": {
@@ -3948,6 +4146,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_SERVER_SHUTDOWN_TIMEOUT",
+          "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         },
         "tls": {
@@ -4013,6 +4212,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_SERVER_TLS_RELOAD_INTERVAL",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -4052,6 +4252,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_SIGNATURES_CHECK_TIMEOUT",
+          "x-quader-maximum": "5m",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
         "concurrency": {
@@ -4077,6 +4279,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_SIGNATURES_GATE_DOWNLOAD_WAIT",
+              "x-quader-maximum": "60s",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             },
             "max_waiting": {
@@ -4101,6 +4305,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_SIGNATURES_GATE_REFUSALS_RETENTION",
+              "x-quader-maximum": "8760h",
+              "x-quader-minimum": "1h",
               "x-quader-type": "duration"
             }
           },
@@ -4130,6 +4336,7 @@
             "integer"
           ],
           "x-quader-env": "QUADER_SIGNATURES_MAX_CONTENT_SIZE",
+          "x-quader-minimum": "1MiB",
           "x-quader-type": "bytes"
         },
         "max_object_size": {
@@ -4140,6 +4347,8 @@
             "integer"
           ],
           "x-quader-env": "QUADER_SIGNATURES_MAX_OBJECT_SIZE",
+          "x-quader-maximum": "1MiB",
+          "x-quader-minimum": "1KiB",
           "x-quader-type": "bytes"
         },
         "max_per_subject": {
@@ -4167,6 +4376,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_SIGNATURES_REMOTE_REFRESH_AFTER",
+              "x-quader-maximum": "8760h",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "requests_per_hour": {
@@ -4186,6 +4397,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_SIGNATURES_RUN_SLICE",
+          "x-quader-maximum": "24h",
+          "x-quader-minimum": "10s",
           "x-quader-type": "duration"
         },
         "trust_root": {
@@ -4233,6 +4446,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_SIGNING_ATTESTATIONS_WAIT_FOR_CHECKS",
+              "x-quader-maximum": "168h",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             }
           },
@@ -4261,6 +4476,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_SIGNING_IDENTITY_ANNOUNCE_PERIOD",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             },
             "ca_file": {
@@ -4288,6 +4505,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_SIGNING_IDENTITY_RELOAD_INTERVAL",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -4492,6 +4711,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_STORAGE_DOWNLOAD_BUFFER_SIZE",
+              "x-quader-minimum": "4KiB",
               "x-quader-type": "bytes"
             },
             "hold_back": {
@@ -4502,6 +4722,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_STORAGE_DOWNLOAD_HOLD_BACK",
+              "x-quader-minimum": "1KiB",
               "x-quader-type": "bytes"
             },
             "verify": {
@@ -4533,6 +4754,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_GC_DELETE_SETTLE",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "grace_period": {
@@ -4540,6 +4762,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_GC_GRACE_PERIOD",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             },
             "handover_delay": {
@@ -4547,6 +4770,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_GC_HANDOVER_DELAY",
+              "x-quader-minimum": "0s",
               "x-quader-type": "duration"
             }
           },
@@ -4561,6 +4785,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_HISTORY_RETENTION",
+              "x-quader-maximum": "26280h",
+              "x-quader-minimum": "2208h",
               "x-quader-type": "duration"
             }
           },
@@ -4583,6 +4809,7 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_CIRCUIT_BREAKER_OPEN_DURATION",
+                  "x-quader-minimum": "100ms",
                   "x-quader-type": "duration"
                 }
               },
@@ -4596,6 +4823,7 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_HTTP_DIAL_TIMEOUT",
+                  "x-quader-minimum": "100ms",
                   "x-quader-type": "duration"
                 },
                 "idle_conn_timeout": {
@@ -4644,6 +4872,8 @@
                     "integer"
                   ],
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_HTTP_RECEIVE_WINDOW",
+                  "x-quader-maximum": "1GiB",
+                  "x-quader-minimum": "16KiB",
                   "x-quader-type": "bytes"
                 },
                 "response_header_timeout": {
@@ -4651,6 +4881,7 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_HTTP_RESPONSE_HEADER_TIMEOUT",
+                  "x-quader-minimum": "1s",
                   "x-quader-type": "duration"
                 },
                 "tls_handshake_timeout": {
@@ -4658,6 +4889,7 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_HTTP_TLS_HANDSHAKE_TIMEOUT",
+                  "x-quader-minimum": "100ms",
                   "x-quader-type": "duration"
                 }
               },
@@ -4687,6 +4919,7 @@
                     "integer"
                   ],
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_MULTIPART_PART_SIZE",
+                  "x-quader-minimum": "5MiB",
                   "x-quader-type": "bytes"
                 },
                 "threshold": {
@@ -4696,6 +4929,7 @@
                     "integer"
                   ],
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_MULTIPART_THRESHOLD",
+                  "x-quader-minimum": "5MiB",
                   "x-quader-type": "bytes"
                 }
               },
@@ -4715,6 +4949,7 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_RETRY_MAX_BACKOFF",
+                  "x-quader-minimum": "100ms",
                   "x-quader-type": "duration"
                 }
               },
@@ -4737,6 +4972,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_ORPHANS_MIN_AGE",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "multipart_max_age": {
@@ -4744,6 +4980,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_ORPHANS_MULTIPART_MAX_AGE",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -4778,6 +5015,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_STORAGE_RECONCILE_BYTES_PER_SECOND",
+              "x-quader-minimum": "1MiB",
               "x-quader-type": "bytes"
             },
             "concurrency": {
@@ -4799,6 +5037,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_RECONCILE_RETRY_MAX_BACKOFF",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "run_duration": {
@@ -4807,6 +5046,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_RECONCILE_RUN_DURATION",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "server_side": {
@@ -4845,6 +5085,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_SCRUB_RUN_DURATION",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             }
           },
@@ -4858,6 +5099,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_SIDECARS_PENDING_TTL",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             }
           },
@@ -4879,6 +5121,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_STORAGE_SPOOL_MAX_BYTES",
+              "x-quader-minimum": "1MiB",
               "x-quader-type": "bytes"
             },
             "memory_threshold": {
@@ -4888,6 +5131,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_STORAGE_SPOOL_MEMORY_THRESHOLD",
+              "x-quader-minimum": "0",
               "x-quader-type": "bytes"
             },
             "min_free_bytes": {
@@ -4897,6 +5141,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_STORAGE_SPOOL_MIN_FREE_BYTES",
+              "x-quader-minimum": "0",
               "x-quader-type": "bytes"
             },
             "warn_percent": {
@@ -4920,6 +5165,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_STATS_FLUSH_INTERVAL",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -4933,6 +5179,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_UPLOAD_BLOB_WAIT_TIMEOUT",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "commit_attempts": {
@@ -4946,6 +5193,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_UPLOAD_COMMIT_DEADLINE",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "max_size": {
@@ -4956,6 +5204,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_STORAGE_UPLOAD_MAX_SIZE",
+              "x-quader-minimum": "1MiB",
               "x-quader-type": "bytes"
             }
           },
@@ -4978,6 +5227,8 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_STORAGE_UPLOADS_PART_SIZE",
+              "x-quader-maximum": "5GiB",
+              "x-quader-minimum": "5MiB",
               "x-quader-type": "bytes"
             },
             "session_max_age": {
@@ -4985,6 +5236,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_UPLOADS_SESSION_MAX_AGE",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "session_ttl": {
@@ -4992,6 +5244,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_UPLOADS_SESSION_TTL",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "writer_lease": {
@@ -5000,6 +5253,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_UPLOADS_WRITER_LEASE",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -5013,6 +5267,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_STORAGE_USAGE_FOLD_INTERVAL",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             }
           },
@@ -5029,6 +5284,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_SYSTEM_HEARTBEAT_INTERVAL",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "heartbeat_stale_after": {
@@ -5036,6 +5292,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_SYSTEM_HEARTBEAT_STALE_AFTER",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "public_version": {
@@ -5149,6 +5406,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_UI_CLIENT_SETUP_TOKEN_TTL",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             }
           },
@@ -5165,6 +5423,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_UI_DEPLOY_MAX_UPLOAD_BYTES",
+              "x-quader-minimum": "0",
               "x-quader-type": "bytes"
             }
           },
@@ -5236,6 +5495,8 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_UI_README_MAX_SOURCE_BYTES",
+              "x-quader-maximum": "16MiB",
+              "x-quader-minimum": "1KiB",
               "x-quader-type": "bytes"
             }
           },
@@ -5274,6 +5535,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_VALKEY_CIRCUIT_BREAKER_OPEN_DURATION",
+              "x-quader-minimum": "100ms",
               "x-quader-type": "duration"
             }
           },
@@ -5284,6 +5546,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_VALKEY_COMMAND_TIMEOUT",
+          "x-quader-minimum": "10ms",
           "x-quader-type": "duration"
         },
         "connect_timeout": {
@@ -5291,6 +5554,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_VALKEY_CONNECT_TIMEOUT",
+          "x-quader-minimum": "10ms",
           "x-quader-type": "duration"
         },
         "health_check_interval": {
@@ -5298,6 +5562,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_VALKEY_HEALTH_CHECK_INTERVAL",
+          "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
         "key_prefix": {
@@ -5310,6 +5575,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_VALKEY_MAX_CONN_LIFETIME",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "mode": {
@@ -5336,6 +5602,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_VALKEY_RECONNECT_INITIAL_BACKOFF",
+              "x-quader-minimum": "1ms",
               "x-quader-type": "duration"
             },
             "max_backoff": {
@@ -5343,6 +5610,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_VALKEY_RECONNECT_MAX_BACKOFF",
+              "x-quader-minimum": "1ms",
               "x-quader-type": "duration"
             }
           },
@@ -5378,6 +5646,7 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_VALKEY_SENTINEL_REFRESH_INTERVAL",
+              "x-quader-minimum": "1s",
               "x-quader-type": "duration"
             },
             "tls": {
@@ -5400,6 +5669,7 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_VALKEY_SENTINEL_QUERY_TIMEOUT",
+          "x-quader-minimum": "10ms",
           "x-quader-type": "duration"
         },
         "startup_answer_timeout": {
@@ -5408,6 +5678,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_VALKEY_STARTUP_ANSWER_TIMEOUT",
+          "x-quader-maximum": "5m",
+          "x-quader-minimum": "0",
           "x-quader-type": "duration"
         },
         "tls": {
@@ -5502,6 +5774,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_VULNERABILITIES_FINDINGS_RESOLVED_RETENTION",
+              "x-quader-maximum": "87600h",
+              "x-quader-minimum": "1h",
               "x-quader-type": "duration"
             }
           },
@@ -5541,6 +5815,7 @@
                     "integer"
                   ],
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_DATABASE_DIR_BUDGET",
+                  "x-quader-minimum": "1MiB",
                   "x-quader-type": "bytes"
                 },
                 "image": {
@@ -5557,6 +5832,7 @@
                     "integer"
                   ],
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_DATABASE_MAX_ARCHIVE_SIZE",
+                  "x-quader-minimum": "1MiB",
                   "x-quader-type": "bytes"
                 },
                 "repository": {
@@ -5571,6 +5847,8 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_DATABASE_TIMEOUT",
+                  "x-quader-maximum": "24h",
+                  "x-quader-minimum": "10s",
                   "x-quader-type": "duration"
                 }
               },
@@ -5605,6 +5883,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_MAX_IMAGE_SIZE",
+              "x-quader-minimum": "1MiB",
               "x-quader-type": "bytes"
             },
             "max_layers": {
@@ -5622,6 +5901,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_MAX_UNCOMPRESSED_SIZE",
+              "x-quader-minimum": "1MiB",
               "x-quader-type": "bytes"
             },
             "memory_limit": {
@@ -5632,6 +5912,7 @@
                 "integer"
               ],
               "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_MEMORY_LIMIT",
+              "x-quader-minimum": "64MiB",
               "x-quader-type": "bytes"
             },
             "pull_timeout": {
@@ -5640,6 +5921,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_PULL_TIMEOUT",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "1m",
               "x-quader-type": "duration"
             },
             "registry": {
@@ -5672,6 +5955,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_RUN_SLICE",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "10s",
               "x-quader-type": "duration"
             },
             "scan_delay": {
@@ -5680,6 +5965,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_SCAN_DELAY",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "0",
               "x-quader-type": "duration"
             },
             "scan_dir": {
@@ -5726,6 +6013,8 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_TIMEOUT",
+              "x-quader-maximum": "24h",
+              "x-quader-minimum": "10s",
               "x-quader-type": "duration"
             }
           },
@@ -5845,6 +6134,7 @@
                     "integer"
                   ],
                   "x-quader-env": "QUADER_VULNERABILITIES_SOURCES_OSV_MAX_ARCHIVE_SIZE",
+                  "x-quader-minimum": "1MiB",
                   "x-quader-type": "bytes"
                 },
                 "max_record_size": {
@@ -5855,6 +6145,8 @@
                     "integer"
                   ],
                   "x-quader-env": "QUADER_VULNERABILITIES_SOURCES_OSV_MAX_RECORD_SIZE",
+                  "x-quader-maximum": "64MiB",
+                  "x-quader-minimum": "1KiB",
                   "x-quader-type": "bytes"
                 },
                 "max_shrink": {
@@ -5882,6 +6174,8 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_SOURCES_OSV_OVERLAP",
+                  "x-quader-maximum": "168h",
+                  "x-quader-minimum": "0",
                   "x-quader-type": "duration"
                 },
                 "repository": {
@@ -5896,6 +6190,8 @@
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_SOURCES_OSV_TIMEOUT",
+                  "x-quader-maximum": "24h",
+                  "x-quader-minimum": "10s",
                   "x-quader-type": "duration"
                 }
               },
@@ -5910,6 +6206,8 @@
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_VULNERABILITIES_STALE_AFTER",
+          "x-quader-maximum": "8760h",
+          "x-quader-minimum": "1m",
           "x-quader-type": "duration"
         }
       },

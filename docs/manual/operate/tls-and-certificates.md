@@ -195,7 +195,7 @@ Each kind's Secret rotates on its own and reaches its pods without a restart: th
 | `secrets.valkeyClientCert` | `tls.crt`, `tls.key` | `/var/run/secrets/quader/valkey-client/` | client certificate to Valkey |
 | `secrets.storageConnections[].ca` (one per connection, by `connectionId`) | `ca.crt` | `/var/run/secrets/quader/s3-<id>-ca/ca.crt` | the `ca_file` of that connection's element in `storage.connections` |
 
-The chart sets these file paths in the configuration itself; setting the same keys under `config` fails the render. The complete list of values is in the [full reference](https://github.com/guided-traffic/quader/blob/main/README.md#-full-reference).
+The chart sets these file paths in the configuration itself; setting the same keys under `config` fails the render. Every value is in [Helm values](../reference/helm-values.md).
 
 </details>
 

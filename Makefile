@@ -220,7 +220,7 @@ image-marked: ## Build IMAGE_MARKED: make image with the second UI bundle (UI_BU
 ##@ Code generation
 
 .PHONY: generate
-generate: ## Run every go:generate directive (config schemas and the Bastion chart files derived from them, sqlc, oapi-codegen)
+generate: ## Run every go:generate directive (config schemas and the Bastion chart files derived from them, sqlc, oapi-codegen, the documentation's generated reference and typed page list)
 	go generate $(PKGS)
 
 .PHONY: shipped-anchors
@@ -230,7 +230,7 @@ shipped-anchors: ## Refresh the release's snapshot of the public Sigstore TUF re
 .PHONY: generate-check
 generate-check: generate ## Generate, then fail when the tree differs from the committed files (CI: E0.1)
 	git diff --exit-code
-	@untracked="$$(git ls-files --others --exclude-standard | grep -E '(^|/)(gen|q)/|schema\.json$$|chart-managed-keys\.yaml$$' || true)"; \
+	@untracked="$$(git ls-files --others --exclude-standard | grep -E '(^|/)(gen|q)/|schema\.json$$|chart-managed-keys\.yaml$$|^docs/manual/reference/' || true)"; \
 	  if [ -n "$$untracked" ]; then echo "generated files are not committed:"; echo "$$untracked"; exit 1; fi
 
 ##@ Quality

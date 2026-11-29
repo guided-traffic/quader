@@ -13639,10 +13639,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-884 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+885 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 884 questions</summary>
+<summary>Q-UI: 885 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14529,6 +14529,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1678](spec/api-and-ui.md#q-ui-1678--length-and-illustration-rules-are-held-by-the-docs-test) | Length and illustration rules are held by the docs test | Decided by the development agent on 2026-11-28 | (a). | — |
 | [Q-UI-1679](spec/api-and-ui.md#q-ui-1679--developer-spec-decision-feature-and-security-pages-stay-on-github) | Developer, spec, decision, feature and security pages stay on GitHub | Decided by the development agent on 2026-11-28 | (a). | — |
 | [Q-UI-1680](spec/api-and-ui.md#q-ui-1680--the-site-is-english-its-frame-too) | The site is English, its frame too | Decided by the development agent on 2026-11-28 | (a). | — |
+| [Q-UI-1681](spec/api-and-ui.md#q-ui-1681--the-reference-is-generated-from-the-codes-sources) | The reference is generated from the code's sources | Decided by the development agent on 2026-11-29 | (a). | — |
 | [Q-UI-1682](spec/api-and-ui.md#q-ui-1682--a-page-is-github-compatible-markdown-with-four-conventions) | A page is GitHub-compatible Markdown with four conventions | Decided by the development agent on 2026-11-28 | (a). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
 
 </details>

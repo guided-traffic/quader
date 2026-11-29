@@ -286,12 +286,13 @@ a {
   }
 }
 
-// The text. A long word or address breaks rather than push the page sideways; inline code in running text too, code in a table cell
-// stays whole (its table scrolls in its container).
+// The text. A long word or address breaks rather than push the page sideways; inline code in running text and in a table cell too
+// (but the first column's, below), so a path or a default of the generated reference wraps in its column instead of pressing the
+// description into a sliver; a table still scrolls in its container when its words alone are wider.
 .docs-article {
   overflow-wrap: break-word;
 
-  :is(p, li, dd, blockquote, summary) > code {
+  :is(p, li, dd, blockquote, summary, td) > code {
     overflow-wrap: anywhere;
   }
 
@@ -392,6 +393,16 @@ a {
     border-block-end: 1px solid var(--quader-border);
     text-align: start;
     vertical-align: top;
+  }
+
+  // Code in the first column names the row (a key, a value, a code) and stays whole, the column as wide as its longest name; on a
+  // phone it breaks too, or the name alone would fill the screen and push every other column out of sight.
+  td:first-child > code {
+    overflow-wrap: break-word;
+
+    @media (max-width: 599.98px) {
+      overflow-wrap: anywhere;
+    }
   }
 
   th {
