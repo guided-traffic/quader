@@ -686,10 +686,11 @@ func (a *App) startClient() error {
 // upstreamTests is the budget of upstream tests per principal, nil on a replica without the limiter set (an interface holding a nil
 // limiter would not be nil).
 func (a *App) upstreamTests() v1.UpstreamTestLimiter {
-	if l := part[limitsArea](a.parts).upstreamTests; l != nil {
-		return l
+	l := part[limitsArea](a.parts).upstreamTests
+	if l == nil {
+		return nil
 	}
-	return nil
+	return l
 }
 
 // apiOptions are the handlers' options of the management API: every endpoint's, with the services of the Bastion interface its own

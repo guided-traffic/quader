@@ -34,6 +34,17 @@ func egressEntry(id, name string, before, after []netip.Prefix) json.RawMessage 
 	return mustJSON(map[string]any{"principalId": id, "name": name, "removed": removed})
 }
 
+// networks reports whether every entry is a network in its masked form, as egressEntry writes it.
+func networks(entries []string) bool {
+	for _, s := range entries {
+		p, err := netip.ParsePrefix(s)
+		if err != nil || p.Masked() != p {
+			return false
+		}
+	}
+	return true
+}
+
 func init() {
 	journal.Register(journal.Handler{Domain: "bastion", Events: []string{audit.EventBastionUpdated}, Apply: replayEgressRemoved})
 }
@@ -49,10 +60,8 @@ func replayEgressRemoved(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 	if len(e.Removed) == 0 || len(e.Removed) > MaxEgress {
 		return o.Malformed("removed names no network or more than a list holds"), nil
 	}
-	for _, s := range e.Removed {
-		if p, err := netip.ParsePrefix(s); err != nil || p.Masked() != p {
-			return o.Malformed("removed holds an entry that is no network"), nil
-		}
+	if !networks(e.Removed) {
+		return o.Malformed("removed holds an entry that is no network"), nil
 	}
 	qs := principal.Queries(tx)
 	rows, err := qs.IdentityPrincipalByID(ctx, e.PrincipalID)
