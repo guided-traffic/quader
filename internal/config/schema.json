@@ -3755,6 +3755,16 @@
                   },
                   "type": "array",
                   "x-quader-env": "QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_DENY_CIDRS"
+                },
+                "nat64_prefixes": {
+                  "default": [
+                    "64:ff9b::/96"
+                  ],
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "x-quader-env": "QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_NAT64_PREFIXES"
                 }
               },
               "type": "object"

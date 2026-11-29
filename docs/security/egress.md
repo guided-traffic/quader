@@ -49,8 +49,9 @@ The order of the rules in `check` ([policy.go](../../internal/outbound/policy.go
 2. An **IPv4-mapped** IPv6 address is unmapped and checked as the IPv4 address (`::ffff:127.0.0.1` is checked as `127.0.0.1`).
 3. An **allow** rule that contains the address permits it, even inside a denied range.
 4. A **deny** rule that contains it refuses it.
-5. An address of the **NAT64 prefix** `64:ff9b::/96` that is not decided by 1 to 4 is checked as the IPv4 address in its last
-   32 bits (`64:ff9b::a9fe:a9fe` is checked as `169.254.169.254`).
+5. An address of a **NAT64 prefix** of `address_policy.nat64_prefixes` (default the well-known `64:ff9b::/96`; a network-specific
+   `/96` of the cluster's DNS64 is added there) that is not decided by 1 to 4 is checked as the IPv4 address in its last 32 bits
+   (`64:ff9b::a9fe:a9fe` is checked as `169.254.169.254`).
 
 Everything else is permitted. A refusal is an `EgressDeniedError` that names the address and the rule, and it counts in
 `quader_outbound_egress_denied_total{kind}`. The proxy engine maps it to `502 egress_denied` ([classify.go](../../internal/proxy/classify.go)),
@@ -81,8 +82,7 @@ IPv6 addresses are refused before it is consulted, so an allow entry cannot open
 
 ## What is not covered by the check
 
-- The NAT64 prefix is fixed at `64:ff9b::/96`. A cluster whose NAT64 gateway uses another prefix is not covered by step 5: see
-  [H-78](#h-78--the-nat64-check-knows-only-the-well-known-prefix).
+- A NAT64 prefix shorter than `/96`, which embeds the IPv4 address elsewhere: see [H-78](#h-78--a-nat64-prefix-shorter-than-96-is-not-checked).
 - The object store and the backup target, by design ([H-56](../spec/architecture.md#h-56--the-object-store-endpoint-skips-the-egress-address-policy)).
 - The OTLP span export ([H-53](../spec/operations-and-observability.md#h-53--span-export-bypasses-the-egress-address-policy)).
 - The connection a proxy makes after Quader checked the target ([H-40](../spec/operations-and-observability.md#h-40--outbound-address-checks-are-weaker-through-an-outbound-proxy)).
@@ -243,16 +243,14 @@ Stage: the reconcile of `quader migrate` ([repositories-and-proxy.md](../spec/re
 - What makes it real: a release with a wrong or hijacked registry host. An administrator's override keeps the old address until it is
   reset.
 
-### H-78 · The NAT64 check knows only the well-known prefix
+### H-78 · A NAT64 prefix shorter than /96 is not checked
 
 Stage: the address check of every checked client after DNS resolution ([policy.go](../../internal/outbound/policy.go), `nat64`).
 
-Dormant: live only in a cluster whose NAT64 gateway translates a prefix other than `64:ff9b::/96`, and where a name that the
-gateway resolves to such an address leads to an internal IPv4 address. The check then sees an address outside the deny list
-and permits it. Subject: the metadata and internal addresses that the deny list protects, reached through a translated address.
-
-What makes it real: a network-specific NAT64 prefix in the cluster's DNS64 setup, together with an upstream name that resolves to
-an internal IPv4 address through it. The fix is a configuration key for the prefix, which does not exist yet.
+Dormant: `address_policy.nat64_prefixes` takes `/96` prefixes, whose IPv4 address is the last 32 bits. RFC 6052 also allows `/32` to
+`/64`, which place it elsewhere and skip bits 64 to 71; a cluster whose DNS64 uses one is not covered by step 5. Subject: the metadata
+and internal addresses that the deny list protects, reached through a translated address. What makes it real: such a prefix together
+with an upstream name that resolves to an internal IPv4 address through it.
 
 ### H-282 · The upstream test tells a holder of `repositories:write-config` what it sees of an address
 

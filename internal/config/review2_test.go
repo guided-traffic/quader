@@ -5,6 +5,20 @@ import (
 	"testing"
 )
 
+// TestR_REPO_038_ANAT64PrefixIsAnIPv6Slash96: a NAT64 prefix of the address policy that is not an IPv6 /96 is refused at load, because
+// the IPv4 address is read from its last 32 bits; a network-specific /96 is taken.
+func TestR_REPO_038_ANAT64PrefixIsAnIPv6Slash96(t *testing.T) {
+	for _, p := range []string{"64:ff9b::/64", "10.0.0.0/8", "nonsense"} {
+		_, err := loadEdge(t, "proxy:\n  outbound:\n    address_policy:\n      nat64_prefixes: [\""+p+"\"]\n")
+		if err == nil || !strings.Contains(err.Error(), "nat64_prefixes") {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+	if _, err := loadEdge(t, "proxy:\n  outbound:\n    address_policy:\n      nat64_prefixes: [\"64:ff9b::/96\", \"2001:db8:64::/96\"]\n"); err != nil {
+		t.Errorf("a network-specific /96: %v", err)
+	}
+}
+
 func TestTracingTransport(t *testing.T) {
 	refused := func(t *testing.T, file, want string) {
 		t.Helper()

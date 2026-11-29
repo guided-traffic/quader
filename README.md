@@ -1842,6 +1842,7 @@ proxy:
     address_policy:
       deny_cidrs: [127.0.0.0/8, ::1/128, 0.0.0.0/8, ::/128, ::/96, 169.254.0.0/16, fe80::/10, fd00:ec2::254/128, 100.100.100.200/32, 168.63.129.16/32, 224.0.0.0/4, ff00::/8, 255.255.255.255/32]   # default
       allow_cidrs: []                   # default; permitted even inside a denied range; zoned IPv6 is refused regardless
+      nat64_prefixes: ["64:ff9b::/96"]  # default: /96 prefixes whose last 32 bits are checked as the IPv4 address; add the cluster's DNS64 prefix
 ```
 
 </details>

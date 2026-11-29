@@ -155,6 +155,9 @@ func New(cfg config.Outbound, opts ...Option) *Factory {
 	if f.policy.allow, err = parsePrefixes(cfg.AddressPolicy.AllowCIDRs); err != nil {
 		errs = append(errs, fmt.Errorf("proxy.outbound.address_policy.allow_cidrs: %w", err))
 	}
+	if f.policy.nat64, err = parsePrefixes(cfg.AddressPolicy.NAT64Prefixes); err != nil {
+		errs = append(errs, fmt.Errorf("proxy.outbound.address_policy.nat64_prefixes: %w", err))
+	}
 	f.setupErr = errors.Join(errs...)
 	return f
 }

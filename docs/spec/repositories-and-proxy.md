@@ -3873,10 +3873,10 @@ Priority: **MVP** · Covers: quader-only
 - Before any CIDR rule runs: a zoned IPv6 address (`fe80::1%eth0`, `::1%1`, any address with a zone) is refused,
   whatever `allow_cidrs` says, because a zone scopes an address to an interface of this host and no prefix
   contains a zoned address ([Q-REPO-10](#q-repo-10--zoned-ipv6-and-the-nat64-prefix-in-the-egress-rules)).
-  An IPv4-mapped IPv6 address is checked as the IPv4 address it maps to. An address of the NAT64 prefix
-  `64:ff9b::/96` that no rule decides is checked as the IPv4 address in its last 32 bits, so
-  `64:ff9b::a9fe:a9fe` is refused like `169.254.169.254`. The NAT64 prefix is the well-known one; a
-  network-specific prefix is not checked ([H-78](../security/egress.md#h-78--the-nat64-check-knows-only-the-well-known-prefix)).
+  An IPv4-mapped IPv6 address is checked as the IPv4 address it maps to. An address of a NAT64 prefix of
+  `nat64_prefixes` (the well-known `64:ff9b::/96` by default, `/96` only) that no rule decides is checked as
+  the IPv4 address in its last 32 bits, so `64:ff9b::a9fe:a9fe` is refused like `169.254.169.254`; a shorter
+  prefix is not checked ([H-78](../security/egress.md#h-78--a-nat64-prefix-shorter-than-96-is-not-checked)).
 - Private ranges ([RFC 1918](https://www.rfc-editor.org/rfc/rfc1918)), shared address space and
   unique-local IPv6 are permitted by default, unlike for webhooks
   ([R-OPS-042](operations-and-observability.md)): remote URLs are set by repository administrators,
@@ -3910,6 +3910,7 @@ proxy:
         - 255.255.255.255/32
       allow_cidrs: []             # default (proposed)
       # allow_cidrs: [127.0.0.1/32]  # example: a local sidecar registry
+      nat64_prefixes: ["64:ff9b::/96"]   # default; add the cluster's network-specific /96, e.g. 2001:db8:64::/96
 ```
 
 Acceptance criteria:
@@ -5814,14 +5815,15 @@ address in the NAT64 prefix can stand for an internal IPv4 address that the deny
 | (c) Make the NAT64 prefix a setting, with no default | the operator names the prefix | exact for every network | a cluster without the setting is unprotected by default |
 
 **Choice:** (a). The deny list adds `::/96`, `100.100.100.200/32` and `168.63.129.16/32`, the deprecated IPv4-compatible range and
-two metadata addresses of other clouds. A configurable prefix (c) is the next step if a network uses another one.
+two metadata addresses of other clouds. *Amended on 2026-11-29:* the prefixes are a setting with the well-known one as its default,
+`proxy.outbound.address_policy.nat64_prefixes` (`/96` only), so (c)'s exactness comes without (c)'s unprotected default.
 
 **Rationale:** A zoned address is a local-host address and no remote repository needs one, so refusing it costs nothing. The NAT64
 check follows the translation of the well-known prefix, which is the one the cluster DNS64 setups use by default. The development
 agent would revisit this when a network uses a different NAT64 prefix in a supported setup.
 
-**Applied in the spec:** R-REPO-038 (the zoned and NAT64 rules, the deny list); the default of
-`proxy.outbound.address_policy.deny_cidrs` in [config/outbound.go](../../internal/config/outbound.go) and in
+**Applied in the spec:** R-REPO-038 (the zoned and NAT64 rules, the deny list); the defaults of
+`proxy.outbound.address_policy.deny_cidrs` and `nat64_prefixes` in [config/outbound.go](../../internal/config/outbound.go) and in
 [security/egress.md](../security/egress.md).
 
 ### Q-REPO-11 · Repository columns added in M1

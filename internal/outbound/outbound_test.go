@@ -39,6 +39,11 @@ func defaultCfg() config.Outbound {
 				panic(err)
 			}
 		}
+		if k.Path == "proxy.outbound.address_policy.nat64_prefixes" {
+			if err := json.Unmarshal([]byte(k.Default), &c.AddressPolicy.NAT64Prefixes); err != nil {
+				panic(err)
+			}
+		}
 	}
 	if len(c.AddressPolicy.DenyCIDRs) == 0 {
 		panic("proxy.outbound.address_policy.deny_cidrs has no default")
@@ -311,6 +316,24 @@ func TestEgressPolicy(t *testing.T) {
 		cfg.AddressPolicy.AllowCIDRs = []string{"64:ff9b::a9fe:a9fe/128"}
 		if err := New(cfg).CheckAddr(netip.MustParseAddr("64:ff9b::a9fe:a9fe")); err != nil {
 			t.Errorf("an explicit allow of the NAT64 address is not honoured: %v", err)
+		}
+	})
+
+	t.Run("R-REPO-038 an address of a network-specific NAT64 prefix is checked as the IPv4 address it reaches", func(t *testing.T) {
+		cfg := defaultCfg()
+		cfg.AddressPolicy.NAT64Prefixes = []string{"64:ff9b::/96", "2001:db8:64::/96"}
+		f := New(cfg)
+		for _, a := range []string{"2001:db8:64::a9fe:a9fe", "64:ff9b::7f00:1"} {
+			var ed *EgressDeniedError
+			if err := f.CheckAddr(netip.MustParseAddr(a)); !errors.As(err, &ed) || !strings.Contains(ed.Rule, "NAT64") {
+				t.Errorf("%s: %v", a, err)
+			}
+		}
+		if err := f.CheckAddr(netip.MustParseAddr("2001:db8:64::808:808")); err != nil {
+			t.Errorf("a public IPv4 address through the prefix: %v", err)
+		}
+		if err := New(defaultCfg()).CheckAddr(netip.MustParseAddr("2001:db8:64::a9fe:a9fe")); err != nil {
+			t.Errorf("a prefix that is not configured is no NAT64 prefix: %v", err)
 		}
 	})
 
