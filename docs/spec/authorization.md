@@ -989,7 +989,8 @@ The npm package document is written by two requests, and the path says which. Th
 document lacks and needs `delete`; the dist-tags in that document are not a write of tags, they
 follow the rule of an unpublish ([formats/npm.md](formats/npm.md) R-NPM-017). Dist-tag writes have
 their own endpoints and need `deploy`. The unrevisioned `PUT {name}` is a publish (`deploy`);
-without an attachment it is the metadata update of `npm deprecate` and needs `deploy` (Q-AUTHZ-166).
+without an attachment it is the metadata update of `npm deprecate`, which needs `deploy` on each version
+it changes (Q-AUTHZ-166).
 
 NuGet:
 
@@ -1045,8 +1046,8 @@ the action:
 
 | Row | npm | NuGet |
 |---|---|---|
-| Dist-tag add and remove, deprecate | applies; deprecate is not built: the metadata update answers 404 with every action (R-NPM-043), and the test pins that answer so that it fails the day deprecation is built | not applicable: NuGet has neither dist-tags nor deprecation |
-| Search | not built: `-/v1/search` answers 404 (R-NPM-043); pinned the same way | applies |
+| Dist-tag add and remove, deprecate | applies | not applicable: NuGet has neither dist-tags nor deprecation |
+| Search | not built: `-/v1/search` answers 404 with every action (R-NPM-043), and the test pins that answer so that it fails the day search is built | applies |
 | Autocomplete | not applicable | not built (P1, R-NUGET-011): answers 501 `nuget_not_implemented` with every action; pinned the same way |
 | Metadata recalculation | not built: the endpoint (R-REPO-016, R-API-024) answers `405 not_applicable` for npm, whose rebuild of the derived rows is not built | no row in the NuGet table; the NuGet reindex (R-NUGET-025) is covered by R-REPO-016 |
 | `npm whoami` (and `npm ping`) | applies: an authenticated subject who may read the repository (Q-AUTHZ-167) | not applicable |
