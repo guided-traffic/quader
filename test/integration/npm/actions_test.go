@@ -98,6 +98,11 @@ func TestR_AUTHZ_007_NPMActionMap(t *testing.T) {
 		{"npm dist-tag rm: deploy", e.readDeploy, e.readDelete, 403, func(n, tok string) testenv.Answer {
 			return e.send(r, "DELETE", "npm-act", "-/package/"+n+"/dist-tags/stable", tok, nil)
 		}},
+		{"npm deprecate: deploy", e.readDeploy, e.readDelete, 403, func(n, tok string) testenv.Answer {
+			_, doc := e.revOf(r, n)
+			doc["versions"].(map[string]any)["1.0.0"].(map[string]any)["deprecated"] = "use 1.1.0"
+			return e.send(r, "PUT", "npm-act", n, tok, doc)
+		}},
 	}
 	for _, c := range cases {
 		t.Run("R-AUTHZ-007 "+c.row, func(t *testing.T) {
@@ -157,17 +162,9 @@ func TestR_AUTHZ_007_NPMActionMap(t *testing.T) {
 		}
 	})
 
-	// The rows below name operations the npm format does not implement yet: with every action held, the
+	// The row below names an operation the npm format does not implement yet: with every action held, the
 	// answer is the 404 of an unimplemented endpoint (R-NPM-043), so the action map has nothing to show.
-	// The assertion fails the day one is built, and then gains the with/without pair of the other rows.
-	t.Run("R-AUTHZ-007 npm deprecate is not built: 404 with every action", func(t *testing.T) {
-		n := e.fresh(r)
-		_, doc := e.revOf(r, n)
-		doc["versions"].(map[string]any)["1.0.0"].(map[string]any)["deprecated"] = "use 1.1.0"
-		if a := e.send(r, "PUT", "npm-act", n, e.setup, doc); a.Status != 404 {
-			t.Fatalf("%d %s", a.Status, a.Body)
-		}
-	})
+	// The assertion fails the day it is built, and then gains the with/without pair of the other rows.
 	t.Run("R-AUTHZ-007 npm search is not built: 404 with every action", func(t *testing.T) {
 		if a := e.get(r, "npm-act", "-/v1/search?text=act", e.setup); a.Status != 404 {
 			t.Fatalf("%d %s", a.Status, a.Body)

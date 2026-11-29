@@ -989,8 +989,7 @@ The npm package document is written by two requests, and the path says which. Th
 document lacks and needs `delete`; the dist-tags in that document are not a write of tags, they
 follow the rule of an unpublish ([formats/npm.md](formats/npm.md) R-NPM-017). Dist-tag writes have
 their own endpoints and need `deploy`. The unrevisioned `PUT {name}` is a publish (`deploy`);
-without an attachment it is the metadata update of `npm deprecate`, which is not built and answers
-404 whatever the actions (R-NPM-043); once it is built it needs `deploy` (Q-AUTHZ-166).
+without an attachment it is the metadata update of `npm deprecate` and needs `deploy` (Q-AUTHZ-166).
 
 NuGet:
 
