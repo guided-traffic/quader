@@ -52,6 +52,6 @@ for (const shot of docsShots) {
       await shootRegion(page, region, join(shotDir, `${shot.id}.${scheme}.png`), shot.height ?? MAX_SHOT_HEIGHT);
     }
     await page.emulateMedia({ colorScheme: 'light' });
-    writeFileSync(join(shotDir, `${shot.id}.aria`), await ariaOf(region));
+    writeFileSync(join(shotDir, `${shot.id}.aria`), await ariaOf(region, shot));
   });
 }

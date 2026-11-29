@@ -25,6 +25,8 @@ export interface DocsShot {
   readonly region: string;
   /** The most of the region's height the picture shows, from its top, in CSS px; the default is MAX_SHOT_HEIGHT. */
   readonly height?: number;
+  /** Whether the snapshot masks numbers and their size units too: for a screen whose figures the seed derives from the time it runs. */
+  readonly maskNumbers?: boolean;
 }
 
 /** The default bound of a shot's height: a picture stays a part of a screen, and within the docs' 120 KiB. */
@@ -50,7 +52,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'packages-install', screen: 'packages-row-menu', kind: 'plain', state: 'row-menu', region: 'body' },
   { id: 'package-version', screen: 'package-version-npm', kind: 'plain', state: '', region: 'main' },
   { id: 'tokens-list', screen: 'profile-tokens', kind: 'plain', state: '', region: 'main quader-profile-tokens' },
-  { id: 'usage-page', screen: 'profile-usage', kind: 'plain', state: '', region: 'main quader-profile-usage' },
+  { id: 'usage-page', screen: 'profile-usage', kind: 'plain', state: '', region: 'main section[aria-labelledby="own-limits"]', maskNumbers: true },
 ];
 
 /**
@@ -80,21 +82,21 @@ export async function shootRegion(page: Page, region: Locator, path: string, hei
 export const shotDir = join(root, 'docs', 'manual', 'shots');
 
 /**
- * The accessibility snapshot of a region with what changes from run to run masked: clock times, dates, relative times and digests.
+ * The accessibility snapshot of a region with what changes from run to run masked: clock times, dates, relative times, digests, the
+ * public hints of the seed's tokens (a new random token every run), and with `maskNumbers` every number.
  */
-export async function ariaOf(region: Locator): Promise<string> {
+export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers'>): Promise<string> {
   const raw = await region.ariaSnapshot();
-  return (
-    raw
-      .replace(/\b(sha256|sha512|sha1):[0-9a-f]{8,}\b/gi, '<digest>')
-      .replace(/\b[0-9a-f]{12,}\b/gi, '<digest>')
-      .replace(/\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g, '<time>')
-      .replace(/\b\d{1,2}\.\d{1,2}\.\d{4}(?: \d{1,2}:\d{2}(?::\d{2})?)?(?: \([A-Z][a-z]{1,2}\.\))?/g, '<time>')
-      .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, '<time>')
-      .replace(/\b(?:in )?(?:an?|\d+) (?:second|minute|hour|day|week|month|year)s?(?: ago| from now)?\b/g, '<time>')
-      .replace(/\b(?:yesterday|today|tomorrow|just now)\b/gi, '<time>')
-      .trimEnd() + '\n'
-  );
+  const masked = raw
+    .replace(/\bqdr_([a-z]{2,8})_[0-9A-Za-z]{4}\b/g, 'qdr_$1_<hint>')
+    .replace(/\b(sha256|sha512|sha1):[0-9a-f]{8,}\b/gi, '<digest>')
+    .replace(/\b[0-9a-f]{12,}\b/gi, '<digest>')
+    .replace(/\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g, '<time>')
+    .replace(/\b\d{1,2}\.\d{1,2}\.\d{4}(?: \d{1,2}:\d{2}(?::\d{2})?)?(?: \([A-Z][a-z]{1,2}\.\))?/g, '<time>')
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, '<time>')
+    .replace(/\b(?:in )?(?:an?|\d+) (?:second|minute|hour|day|week|month|year)s?(?: ago| from now)?\b/g, '<time>')
+    .replace(/\b(?:yesterday|today|tomorrow|just now)\b/gi, '<time>');
+  return (shot?.maskNumbers ? masked.replace(/\d[\d,.]*/g, '<n>').replace(/<n> (?:[KMGT]i?)?B\b/g, '<n> <unit>') : masked).trimEnd() + '\n';
 }
 
 /**
@@ -115,7 +117,7 @@ export async function staleDocsShots(page: Page, screen: string, kind: Kind, sta
       out.push(`docs shot ${shot.id}: its region ${shot.region} is not one element on the screen: fix docs-shots.ts`);
       continue;
     }
-    if ((await ariaOf(region)) !== readFileSync(file, 'utf8')) {
+    if ((await ariaOf(region, shot)) !== readFileSync(file, 'utf8')) {
       out.push(`docs shot ${shot.id} is stale: run make docs-shots GREP=${shot.id}`);
     }
   }
