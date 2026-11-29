@@ -420,10 +420,32 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   in the long render run and fresh when re-taken alone (`tokens-list` twice now, `signatures-version`, `vulnerabilities-version` before its
   mask): a state that an earlier screen of the same run changes; to be chased. Running: the version and file pages follow a rescan
   (`.dev/briefs/overview-newest-3.md`, H-2310, H-2329).
-- **Landed at 10:5x:** a Bastion's version page and generic file page follow a rescan as their rows do (catalogue/4: the version states
+- **Landed at 10:2x:** a Bastion's version page and generic file page follow a rescan as their rows do (catalogue/4: the version states
   and the moved files' descriptions are rewritten with the lists; a new signature set still writes nothing). H-2329 closed, H-2310
   narrowed to the other kinds' times. Its builder ran every gate and `bastion`, `bastionreg` on a tree equal to main's but for the plan.
   Left: a package with very many versions reads each version's document on a rescan (a per-version digest if a measurement shows it).
+- **The public docs run (11:1x):** release 0.176.0 published the image `guidedtraffic/quader-docs` (amd64, arm64) and the chart; the
+  owner's "Ich will den Doku Container" was his word for the Flux commit (`wds18-flux-apps` `2bded1d`, namespace `quader-docs`). Read
+  from outside: https://quader-docs.guided-traffic.com answers `/`, a page, `/imprint`, `/privacy` 200, an unknown page 404 in the
+  layout, `robots.txt`, `sitemap.xml`; CSP with `frame-ancestors 'none'`, HSTS from the edge, no Set-Cookie, no request to another host,
+  no console error; two pods on two nodes; looked at in both schemes at 1,440 and 390 px. The owner's installation follows to 0.176.0
+  (`quader`, `quader-bastion`). Started meanwhile: the findings package (`.dev/briefs/findings-1129.md`), and a planner that orders and
+  works out the design-decision tickets (`.dev/decisions-queue.md`).
+- **The design decisions begin (11:3x):** the planner's queue (`.dev/decisions-queue.md`, from main `1e29a0deb`): of 168 items 4 closed
+  (H-2446, H-2329, H-404, H-1194), 8 narrowed, 164 open in 130 positions, six themes (access, integrity, availability, data loss,
+  operator burden, polish), the first twelve worked out. **D1 (H-882), the owner:** "newUsersExternal ist eine absolute
+  Schwachsinnsoption, die du allein entschieden hast. Komplett Ausbau dieses Parameters. Es wird genau so gebaut wie ich es damals
+  geschrieben habe. Es gibt eine oder mehrere Gruppen die Personen als externe markieren, ist eine Person in einer dieser Gruppen, ist
+  sie externer. Ist sie nicht in einer dieser Gruppen, ist sie interner. Genau so soll es gebaut sein!" and a minute later "Schalter pro
+  Person ebenfalls in Ordnung." The development agent had recorded his rule of 2026-11-11 as a flag set by an administrator alone
+  (Q-AUTH-230 (a), his groups marked "not what the owner asked") and added `newUsersExternal` on its own (Q-AUTH-231): both wrong.
+  Built now: external = the person's own flag OR membership in a group marked "Members are external"; `newUsersExternal` removed
+  (`.dev/briefs/external-by-groups.md`, one builder).
+  **Landed at 12:2x** (gate: the thirteen, chart, archtest, ui-states, the users, groups and settings screens, integration `identity`,
+  `authz`, `login`, `postgres`, `backup` ok): migration 00166, `externalOf`, the group switch with its audit event; H-882 closed, the
+  restore gap H-2460 named. **D2 (H-281), the owner: "Option A klingt gut"** — a secret reference names `<domain>/<file>` and goes only
+  to that domain (`.dev/briefs/d2-secret-domains.md`, building). **D3 (H-48), the owner: "Option A, ein Backup muss nicht verschlüsselt
+  sein."** — R-BAK-027 built as specified, optional, no switch that refuses plaintext (`.dev/briefs/d3-backup-encryption.md`, building).
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
