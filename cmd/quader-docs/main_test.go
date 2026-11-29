@@ -116,6 +116,10 @@ func TestR_ARCH_039_TheServerStartsOnATemporaryCertificate(t *testing.T) {
 		_ = conn.Close()
 		t.Error("a TLS 1.1 handshake was accepted")
 	}
+	// The client sees the refusal before the server's connection goroutine logs it: wait for the line before the stop.
+	for deadline := time.Now().Add(5 * time.Second); !strings.Contains(stderr.String(), "handshake error from a client:") && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+	}
 	cancel()
 	select {
 	case err := <-done:
