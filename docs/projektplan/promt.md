@@ -488,6 +488,19 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   seed has one role). Left, built next (`.dev/briefs/aligned-tables-2.md`): the role tables and the scanner tables on System status agree
   on Name, Node, Version, State but are two groups, about 10 px apart — tables that agree on their leading columns line those up, and a
   render of System status with three roles.
+- **Landed 22:3x: tables that agree on their leading columns line those up (R-UI-277 amended).** `groupLines` in `table-group.ts`: tables
+  of one group whose first n ≥ 2 column ids agree share those widths, each lays out the rest in what is left; a shared `prefer` column
+  takes the room for the whole group, the other sets' remaining columns counted as one stand-in. Fallback in three steps: all tables, then
+  only tables of the same columns (`data-lines-columns`), then each its own (`data-lines-own`). System status: role and scanner tables in
+  one group, Name, Node, Version, State and the fifth column at the same x (render `admin-system-roles`: `api` 3, `packages` 2,
+  `worker` 4 replicas, answered in the browser; looked at 1440 light); role names and nodes, and storage connection names, wrap after a
+  hyphen to fit. Settings › Storage: the period's damaged copies and problems in a group `storage-period`. `column-lines` compares leading
+  columns too. With longer pod or node names than the render's, System status falls back to per-set lines — "wenn möglich".
+- **CI read 22:0x:** `bd3e5e926` red in `UI layout checks (part 2)`: the docs shot `vulnerabilities-version` counted its region at once
+  after the settle, before the report opened the Vulnerabilities tab (`388708a02`: the check waits up to 90 s for one element). The
+  gate of the next step showed the scrub shots' `settled` wait of `758357185` to be wrong: "Checking · Scrub 89 %" is the share of blobs
+  read in the window, not a running job, and stays until the hourly scrub; the two shots mask `Integrity Checking|Verified` instead and
+  the wait is gone.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
