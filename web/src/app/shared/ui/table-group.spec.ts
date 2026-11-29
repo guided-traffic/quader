@@ -21,10 +21,12 @@ describe('Table groups', () => {
     expect(widths!.reduce((a, b) => a + b, 0)).toBe(1000);
   });
 
-  it('R-UI-277 where the natural widths do not fit, each column keeps its least and the rest goes by what it lacks', () => {
+  it('R-UI-277 where the natural widths do not fit, each column keeps its least, the one that lacks least gets it in full, the rest by what they lack', () => {
     const widths = groupWidths([table(400, [100, 400], [100, 100]), table(400, [150, 300], [50, 200])]);
-    // Least 150 + 100, natural 400 + 200: 150 px to share, lacking 250 and 100.
-    expect(widths).toEqual([258, 142]);
+    // Least 150 + 100, natural 400 + 200: 150 px to share, lacking 250 and 100; the second column's 100 first, the first gets the 50 left.
+    expect(widths).toEqual([200, 200]);
+    // Three columns, 130 px to share, lacking 9, 60 and 500: the 9 and the 60 in full, the 61 left to the third.
+    expect(groupWidths([table(530, [100, 109], [100, 160], [200, 700])])).toEqual([109, 160, 261]);
   });
 
   it("R-UI-277 the column that prefers the room takes what the others leave at their natural widths, and keeps its least where they do not fit", () => {
@@ -130,11 +132,12 @@ describe('Table groups', () => {
       [640, 120, 100, 140],
       [640, 120, 100, 80, 60],
     ]);
-    // 400 px: the name keeps its least (120, one px of the rounding), the others share the rest by what they lack, and each set's own
-    // columns keep their least in what is left (the scanner's 50 and 40 px get 64 and 49).
+    // 400 px: the name keeps its least (120, one px of the rounding); of the 70 px left over the others' least, the state, lacking 40,
+    // gets it in full and the node and the stand-in of each set's own columns share the 30 left by what they lack; each set's own
+    // columns keep their least in what is left (the role's heartbeat its natural 90 and more, the scanner's 50 and 40 px get 58 and 45).
     expect(groupLines([role(400), scanner(400)]).map((l) => l.widths)).toEqual([
-      [121, 88, 78, 113],
-      [121, 88, 78, 64, 49],
+      [121, 76, 100, 103],
+      [121, 76, 100, 58, 45],
     ]);
   });
 

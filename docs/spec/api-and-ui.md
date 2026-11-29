@@ -12502,7 +12502,8 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
 - **Measured, not set by the page.** Each table measures its columns at its least width and at its widest and reports them; the group
   takes for each column the largest of both and shares the narrowest table's room as a single table shares it: the column that
   `prefer`s the room (R-UI-275) takes what the others leave, else each column gains in proportion to its natural width; where the natural
-  widths do not fit, each column keeps its least and the rest goes by what it lacks. A table in an indented section (a disclosure's
+  widths do not fit, each column keeps its least, the columns that lack least for their widest value get it in full first (a short
+  name stands in one line beside a column of long warnings), and the rest goes by what they lack. A table in an indented section (a disclosure's
   body) counts from the group's leftmost table and has its first column narrower by its indent; a table with more room gives the rest to
   its last column. So every column but the first starts at the same x on the page. No page sets a width in pixels for this.
 - **Leading columns, how.** The shared columns are laid out as one table whose last column stands for each set's remaining columns

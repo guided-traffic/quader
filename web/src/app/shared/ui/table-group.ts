@@ -27,8 +27,9 @@ export function groupStart(tables: readonly TableExtents[]): number {
  * A column's least is the largest least of the group's tables, and its natural width the largest natural width, so each table's widest
  * value fits the column in every table. The room is the smallest of the tables'. The widths are shared as the browser shares a table's
  * room: where the natural widths fit, the column that prefers the room (`prefer`, Q-UI-1660) takes what the others leave, or, without
- * one, each column gains in proportion to its natural width; where they do not fit, each column keeps its least and the rest goes to
- * the columns in proportion to what they lack. The whole px left over by the rounding goes to the preferring or the widest column.
+ * one, each column gains in proportion to its natural width; where they do not fit, each column keeps its least, the columns that lack
+ * least for their widest value get it in full first, and the rest goes to the others in proportion to what they lack. The whole px left
+ * over by the rounding goes to the preferring or the widest column.
  *
  * A table that starts further right than the group's leftmost (one in an indented section) counts as if its first column began there:
  * the first width is counted from the group's start (`groupStart`), and that table's first column is narrower by its indent, so every
@@ -83,10 +84,21 @@ function share(min: readonly number[], max: readonly number[], room: number): nu
     if (natural === 0) return max.map(() => extra / Math.max(1, max.length));
     return max.map((m) => m + (extra * m) / natural);
   }
+  // What a column lacks for its widest value: the columns that lack least get it in full first, so a short value stands in one line;
+  // shared in proportion alone, a name 9 px short stayed in two lines beside a column of warnings that took nearly all of the rest
+  // (System status, a replica named wds18-small-runner-7frzt). What is left after them goes to the others by what they lack.
   const lack = max.map((m, i) => m - min[i]!);
-  const lacking = sum(lack);
-  const free = room - sum(min);
-  return min.map((m, i) => m + (lacking > 0 ? (free * lack[i]!) / lacking : 0));
+  const widths = [...min];
+  let free = room - sum(min);
+  const open = lack.map((_, i) => i).sort((a, b) => lack[a]! - lack[b]!);
+  while (open.length > 0 && lack[open[0]!]! <= free) {
+    const i = open.shift()!;
+    widths[i] = max[i]!;
+    free -= lack[i]!;
+  }
+  const lacking = sum(open.map((i) => lack[i]!));
+  for (const i of open) widths[i] = min[i]! + (lacking > 0 ? (free * lack[i]!) / lacking : 0);
+  return widths;
 }
 
 function sum(values: readonly number[]): number {
