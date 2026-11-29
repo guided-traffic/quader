@@ -5,6 +5,7 @@ package ansiblevirtual
 import (
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -245,6 +246,9 @@ func TestR_ANS_022_TheDiscoveryDocumentListsV1OnlyWhenARemoteMemberHasIt(t *test
 	}
 }
 
+// servedRoleID is the id a virtual repository serves for a member's role: the member's tag and the upstream's numeric id.
+var servedRoleID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9]{1,12}$`)
+
 func TestR_ANS_022_ARoleIdNamesItsMemberAndTheVersionsAndTheArchiveFollowIt(t *testing.T) {
 	e := newEnv(t, options{})
 	a := e.get(rVirtual, "v1/roles/?owner__username=geerlingguy&name=pip", e.reader)
@@ -257,9 +261,10 @@ func TestR_ANS_022_ARoleIdNamesItsMemberAndTheVersionsAndTheArchiveFollowIt(t *t
 	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &found) != nil || len(found.Results) != 1 {
 		t.Fatalf("lookup: %d %s", a.Status, a.Body)
 	}
+	// The id tells the member apart by a tag of its row id and never names the member's key (R-ANS-022).
 	id := found.Results[0].ID
-	if !strings.HasPrefix(id, rGalaxy+"-") {
-		t.Fatalf("id = %q, want %q followed by the upstream's id", id, rGalaxy+"-")
+	if !servedRoleID.MatchString(id) || strings.Contains(id, rGalaxy) {
+		t.Fatalf("id = %q, want a member tag of 8 hex digits, \"-\" and the upstream's id", id)
 	}
 	vs := e.get(rVirtual, "v1/roles/"+id+"/versions/?page_size=50", e.reader)
 	var versions struct {
