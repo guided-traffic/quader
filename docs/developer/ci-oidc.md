@@ -136,15 +136,13 @@ Order: W2 first (pure), then W1 and W3, then W4, then W5 and W6; W7 throughout.
 
 ### The manual pages
 
-The behaviour is documented for users while it is built (owner, 2026-11-02): [admin/gitlab-ci.md](../manual/administer/gitlab-ci.md) (issuers,
-the Owner's how-tos, dry run, issuances, revocation, every refusal reason, rate limits, the `ci.*` keys) and
-[use/gitlab-ci-pipelines.md](../manual/use/gitlab-ci-pipelines.md) (`id_tokens:`, the exchange, `scope`, npm and NuGet, the closing
-revocation). A work package that changes a documented path, field, code, default or rule updates the page in the same change.
-The notes "Not available in this version yet" of both pages and the "not released yet" wording of [tokens.md](../manual/administer/tokens.md),
-[permissions.md](../manual/administer/permissions.md), [projects.md](../manual/administer/projects.md), [limitations.md](../manual/operate/limitations.md),
-[configuration.md](../manual/operate/configuration.md), [client-setup.md](../manual/formats/client-setup.md) and [sign-in-and-find-your-way.md](../manual/get-started/sign-in-and-find-your-way.md)
-were removed by W7, which shipped the exchange; the admin page has a section for the screens (**In the administration area**). The open point on pinning a group with subgroups
-(admin page, "Groups with subgroups") is updated with the result of the check against a real GitLab (Q-CI-25).
+[administer/gitlab-ci.md](../manual/administer/gitlab-ci.md) holds the administrator's and the Owner's side (issuers, how mappings
+are evaluated, a publish and a read mapping, the dry run, issuances, revocation, the common refusal reasons) and
+[use/gitlab-ci-pipelines.md](../manual/use/gitlab-ci-pipelines.md) the pipeline's (`id_tokens:`, the exchange, `scope`, npm and NuGet,
+the closing revocation). The fields of an issuer and the `ci.*` keys are in the generated reference: an issuer field's meaning and
+default are the `doc` tag of `config.CIIssuer` ([ci.go](../../internal/config/ci.go)), so a change of a field updates that tag and
+`go generate ./internal/config ./internal/manual`. A change of a documented path, code, default or rule updates the pages in the same
+change.
 
 ## Tests that pass now
 

@@ -36,7 +36,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/project/vulnerabilities', 'security/vulnerabilities'],
   // <<< M4b vulnerabilities
   ['/project/policies', 'administer/permissions'],
-  ['/project/service-accounts', 'administer/sign-in-and-identity'],
+  ['/project/service-accounts', 'administer/projects'],
   // >>> M4 ci
   ['/project/ci', 'administer/gitlab-ci'],
   // <<< M4 ci

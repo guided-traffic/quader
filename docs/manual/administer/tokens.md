@@ -1,175 +1,128 @@
-# Managing tokens
+# Tokens
 
-How administrators oversee the tokens of an installation: the Tokens screen, the tokens of users and service accounts, scopes, lifetime limits and their defaults, binding tokens to endpoints and the credentials each endpoint accepts, revocation and how fast it takes effect, the audit events of tokens, and the protection against guessing credentials.
+Oversee the tokens of the installation: list and revoke them, give service accounts technical tokens, set lifetimes and bind tokens to endpoints.
+
+![The Tokens screen of the admin area at 1,024 px: each token with its owner, scope, expiry, last use and Revoke](../shots/admin-tokens.light.png)
 
 ## Token types
 
 | Type | Prefix | Owner | Created by |
 |---|---|---|---|
-| Personal access token (`pat`) | `qdr_pat_` | A user | The user, under **Personal tokens**; nobody creates one for somebody else |
-| Service-account token (`sat`) | `qdr_sat_` | A service account | An administrator, on the service account's screen or with the command line; for a service account of a project, also an Owner of the project |
-| CI token (`cit`) | `qdr_cit_` | A CI pipeline | The token exchange of a GitLab CI job (`POST /api/v1/auth/oidc/token`), which lives minutes and is revoked as the job ends. See [GitLab CI federation](gitlab-ci.md) |
+| Personal access token | `qdr_pat_` | A user | The user alone ([Personal access tokens](../use/access-tokens.md)) |
+| Service-account token | `qdr_sat_` | A service account | An administrator; for an account of a project or repository also its Owners |
+| CI token | `qdr_cit_` | A GitLab CI job | The token exchange, for minutes ([GitLab CI federation](gitlab-ci.md)) |
 
-A token acts as its owner and its scope can only narrow the owner's permissions. Quader stores the SHA-256 of a token, never the value; no event, log line or answer except the one that creates it holds the value. [Personal access tokens](../use/access-tokens.md) is the users' view of the same mechanisms.
+A token acts as its owner and its scope only narrows that. Quader keeps its SHA-256, never the value.
 
 ## The Tokens screen
 
-**Admin area › Identity › Tokens** opens **Tokens**, the list of every token of the installation: **Token** (the description and the hint, which starts with the type), **Owner**, **Scope**, **Expires**, **Last used**, and **Revoke** for an active token or its state for the others; in a narrower window each token is a block. It needs the permission to read tokens (the roles admin, security-admin and auditor); revoking needs the permission to revoke tokens (admin and security-admin).
+**Who:** `admin`, `security-admin` and `auditor` read; `admin` and `security-admin` revoke
 
-**Filters** opens a panel from the right that narrows the list; each filter that is set stands as a chip beside the button, and its cross removes it:
+**Admin area › Identity › Tokens** lists every token. **Filters** narrows by **Owner**, **Type**, **State** (**Active** first),
+**Expires before** and **Not used for (days)**, which also lists tokens never used. The last use is written at most every
+`auth.tokens.last_used_granularity` (5 minutes), so it may lag a little.
 
-| Filter | Values |
-|---|---|
-| **Owner** | `me`, a user name, or `sa:<name>` for a service account of no project |
-| **Type** | **Any**, **Personal (pat)**, **Service account (sat)**, **Pipeline (cit)** |
-| **State** | **Active** (the default), **Expired**, **Revoked**, **All** |
-| **Expires before** | A date |
-| **Not used for (days)** | A number of days |
-
-**Not used for (days)** lists the tokens whose last use is older than that many days, and the tokens that were never used. Quader records the last use of a token (time and client address) when the token authenticates a request, in batches: each replica flushes every 60 seconds and at shutdown, and a token's row changes at most once per `auth.tokens.last_used_granularity` (default `5m`), so the time can be a few minutes behind and a replica that is killed loses at most one interval of uses. A token that has not been used since this was introduced shows no last use.
-
-A token with administrator scope whose owner does not hold the administrator role now shows **Administrator rights inactive: the owner is no administrator now** in its scope cell; the token is not revoked, and its rights are back when the owner holds the role again. To revoke, choose **Revoke** on a row, or tick active tokens and choose **Revoke selected**; both ask for confirmation. **Revoke by value** takes a leaked token: paste it into **Token value** and choose **Revoke token**. The field is cleared whatever the answer. An administrator is told whose token was revoked. Anyone else, and anyone who pastes a value that is not a token, gets the same neutral message that the request was accepted: it does not say whether the value was a token, so the screen cannot be used to test guesses.
+- **Revoke** on a row, or **Revoke selected**, after a confirmation.
+- **Revoke by value** takes a leaked token's value. Only an administrator learns whose it was; anyone else gets the same neutral answer,
+  so the field tests no guesses.
+- A token with the administrator scope whose owner lost the role shows **Administrator rights inactive**; it works again when the role
+  returns.
 
 ## Tokens of users and service accounts
 
-- **A user's screen** (**Admin area › Identity › Users**) lists the user's tokens in the section **Tokens** (open when the user holds a token; it stays open after the last one is revoked), with **Revoke**; **Revoke all tokens** is a red button in the section **Advanced** at the end of the screen. Nobody creates or rotates a personal token for another user. Disabling a user offers **Also revoke all tokens of this user**; without it the tokens remain but answer `401` `principal_disabled` while the user is disabled. Deleting a user removes the tokens.
-- **A service account's screen** (**Admin area › Identity › Service accounts**) has a section **Technical tokens** (open when the account holds one): one technical token for each system that uses the account, each with a name of its own and a download limit of its own. **New technical token** opens a form with **Name** first (the system, for example `nightly-mirror`; lower-case letters, digits and `-`, unique in the account, it cannot be changed), **Description (optional)**, and then the fields of a personal token plus the lifetime **Never expires** (see [Lifetime limits and defaults](#lifetime-limits-and-defaults)). The value is shown once. The tokens with a live secret are listed with the hint of their secret and when it expires, their **Limit**, under it what the token downloaded in the last 24 hours ("95,695 requests · 518.8 GB in 24 h", or "Not used in 24 h"), and with **Rotate** and **Revoke**; the limit ("Default (Technical)", or the profile of the token's own rule) opens the rule dialog where you may set limits: **Set limit**, or **Change limit** with **Remove limit** for a token with a rule of its own. The rule is set where the account lives (the instance, its project, its repository); an Owner's rule is bounded as every Owner's rule is ([Download limits](download-limits.md)). The limit shows to whoever reads the download limits (an administrator, an auditor, a security administrator, the Owners of the account's project), its line of the last 24 hours to whoever reads the usage; the ones whose secret expired or was revoked are listed below under **Expired and revoked**, with when and how they ended (without their limit, which shows again with a new secret), and offer **Issue new secret**, which gives the same token a new value and keeps its name and its limit. **Revoke** ends the token's secret; the token stays, ended. **Revoke all tokens** is a red button in the section **Advanced** at the end of the screen. **Administrator: everything on this installation** is offered only for an account of no project that holds the administrator role itself (the account's **Details** say so); for any other account the choice would take effect nowhere. The token then carries `inherit` with `admin`, and works as an administrator only while the account holds the role. The section needs the permission to read identities. Creating a technical token, issuing a secret and rotating need the administrator role and a recent sign-in, or a token of the account itself; the buttons therefore appear for the administrator role only, not for a holder of the permission to change identities alone (for example a security administrator), whom the server would refuse. An account holds at most 100 technical tokens (`auth.tokens.max_technical_tokens_per_account`), of which at most the active-token limit of service accounts have a live secret. Disabling the account offers **Also revoke all tokens of this account**; deleting it removes its tokens. The menu at the end of each token's row offers **Edit description** (the name cannot change) and **Delete**, which asks first, revokes the token's live secret and removes the token; both need the permission to change identities, or the role Owner of the account's project (`PATCH` and `DELETE` on `/api/v1/service-accounts/<name>/technical-tokens/<tokenName>` for scripts).
-- **A project's service account** (`sa:<projectKey>/<name>`, on the project page) and **a repository's service account** (`sa:<projectKey>/<repositoryKey>/<name>`, in the repository's settings) are managed by the Owners of the project without any system role; see [Service accounts of a project](projects.md#service-accounts-of-a-project) and [Service accounts of a repository](projects.md#service-accounts-of-a-repository). Their screen is the one above. Owners create technical tokens with `POST /api/v1/projects/<projectKey>/service-accounts/<name>/technical-tokens` (`…/repositories/<repositoryKey>/service-accounts/<name>/technical-tokens` for a repository's account), issue a new secret with `POST …/technical-tokens/<tokenName>/secrets`, revoke, and revoke all tokens of a project's account with `DELETE /api/v1/projects/<projectKey>/service-accounts/<name>/tokens`; they do not rotate: they revoke and issue a new secret. A token an Owner creates always expires, at most after the maximum lifetime of **Service account tokens** (a longer lifetime is refused with `ttl_exceeds_maximum`, a non-expiring one is refused too); its scope has no administrator scope and names no system item (`invalid_scope`), and it cannot rotate itself (`selfRotatable: true` is refused). An Owner may bind it to endpoints like any service-account token. An administrator of Quader creates the tokens of a project's service account under the rules of every service account.
+A user's page lists the user's tokens with **Revoke**, and **Revoke all tokens** under **Advanced**. Nobody creates a personal token
+for somebody else. A disabled user's tokens answer `401 principal_disabled` until the user is enabled, unless they were revoked with it.
 
-A rotation creates a new value with the same scope and gives the old one an overlap of **Not at all (revoked now)**, **One hour** or **One day** (the API accepts up to 86,400 seconds). If the token is bound to an endpoint that no longer accepts its type (the endpoint's `auth.token_types` changed, or the token was bound before Quader checked this), the rotation is refused with `invalid_scope` naming the endpoint, because the new token would work nowhere; the old token stays as it is and can be revoked.
+A service account has one **technical token** per system that uses it, under **Technical tokens** on its page:
 
-### From the command line
+| Act | What it does |
+|---|---|
+| **New technical token** | A name (fixed, such as `nightly-mirror`), a description and the fields of a personal token; the value is shown once |
+| **Rotate** | A new secret; the old one ends **Not at all (revoked now)**, after **One hour** or **One day** |
+| **Revoke** | Ends the secret; the token stays, listed under **Expired and revoked technical tokens** |
+| **Issue new secret** | A new value for an ended token, same name and download limit |
+| **Set limit** | The token's own download limit ([Download limits](download-limits.md)) |
 
-The `quader` binary creates and revokes service-account tokens without the UI, with the installation's configuration (`--config`) and its own database connection. It records the actor `admin-cli` in the audit trail.
+An account holds at most 100 technical tokens. Creating, rotating and issuing need the `admin` role and a recent sign-in, or a token of
+the account itself.
+
+**Tokens an Owner issues** (for a project's or repository's account) always expire, within the maximum of service-account tokens, carry
+no administrator scope and no system item, and never rotate themselves: an Owner revokes and issues a new secret.
+
+From the command line, with the installation's configuration:
 
 ```shell
-quader admin service-account create ci-builds --description "CI builds"   # example
-quader admin token create --service-account ci-builds --ttl 720h --scope-file scope.json
-quader admin token revoke --id 0192f1d2-7c4e-7a51-9b0c-3f2e4d5c6b7a          # example ID
+# example; prints only the value
+quader admin token create --service-account ci-builds \
+  --ttl 720h --scope-file scope.json
 quader admin token revoke --value-stdin < leaked.txt
 ```
 
-`token create` prints only the value, so `T=$(quader admin token create …)` captures it; its lifetime is 15 minutes unless `--ttl` says otherwise, at most the service-account maximum. Without `--scope-file` the token has all repository permissions of the account. The value is a secret of the account's technical token `--name` (default `admin-cli`): a new technical token of that name, or a new secret of it when its secret has ended; while it has a live secret the command refuses and says so; `--replace` revokes that secret and issues the new one (for a lost token or a second bootstrap), and another `--name` is the token of another system. `--service-account` takes an account of no project (`ci-builds`), of a project (`web/partner`) or of a repository (`web/npm-internal/release`); `service-account create` creates accounts of no project only, the others are created through the API and the screens.
+`token create` lives 15 minutes unless `--ttl` says otherwise; `--service-account` also takes `web/partner` or
+`web/npm-internal/release`, and `--replace` replaces a live secret.
 
 ## Scopes
 
-A scope is a ceiling on the owner's permissions; it never grants anything. Its members in the API (`POST /api/v1/tokens`, `POST …/service-accounts/<name>/technical-tokens` and `…/secrets` at the instance, a project or a repository) and in a scope file:
+A scope is a ceiling on the owner's permissions; it never grants. Its members:
 
 | Member | Meaning |
 |---|---|
-| `inherit` | All repository permissions of the owner; excludes `repositories` |
-| `repositories` | Up to 50 grants, each with `repositories`, optional `packages` and `paths` (`include` and `exclude` patterns) and `actions`. A scope is read outside any project, so a repository names its project: `web/npm-internal`, a pattern `web/npm-*` or `*/npm-*` (`*` and `?` never cross the `/`), or a class such as `@any` or `@any-local:npm`, which covers the repositories of every project. A key without its project (`npm-internal`) answers `400` `invalid_scope` |
-| `admin` | The token exercises the owner's system roles, as long as the owner holds the administrator role when the token is used, and the owner's administration of the projects it is an Owner of. Without it, an Owner acts through the token as a Maintainer of the project: every repository action, no administration |
-| `system` | System capabilities the token may exercise, of those the owner's roles grant |
-| `endpoints` | Up to 16 endpoint names the token is valid on; empty means unbound |
+| `inherit` | All repository permissions of the owner |
+| `repositories` | Up to 50 grants of repositories (always with their project, `web/npm-internal`, `*/npm-*`, `@any`), package or path patterns, actions |
+| `admin` | The owner's system roles while the owner holds `admin`, and its Owner role in projects |
+| `system` | Listed capabilities of those the owner's roles grant, such as `content:metadata-read` |
+| `endpoints` | Up to 16 endpoints the token is valid on |
 
-A scope document holds at most 16 KiB; an unknown member, action, capability or endpoint answers `400` `invalid_scope`. The form of the UI offers `inherit` (**All repository permissions of the owner, without administration**), for an administrator's personal token `inherit` with `admin` (**Administrator: everything on this installation**), or one grant with repositories, package patterns and actions; it sets neither `system` nor `paths`, and `endpoints` only through the field **Endpoints** (see [Binding tokens to endpoints](#binding-tokens-to-endpoints)). A token from the form therefore never exercises a system role, and never the administration of a project.
-
-A token can create another token of the same type and owner through the API. The new one has a scope no broader, an expiry no later and, if its parent is bound to endpoints, a subset of them (`403` `derivation_exceeds_parent` otherwise); it is revoked with its parent.
-
-A scope without `inherit` names no right over the owner's own account. Such a token, also one with `admin: true`, cannot change the owner's avatar or preferences, list or end the owner's sessions, or revoke all the owner's tokens (`403` `forbidden`). Of the owner's tokens it lists, reads, revokes and rotates only itself and the tokens created from it, also those created by the token it replaced in a rotation; any other token of the owner answers `404`, as if it did not exist, unless the scope holds `tokens:read` (it then sees it, but rotating it is `403` `forbidden`) or `tokens:revoke` (it then revokes it, as anyone's). The same holds for the tokens of a service account. It cancels a job its owner started only with `settings:write` in the scope, and it changes the owners of a package name its owner owns only where the scope lists `manage` on the repository and the name. A session, and a token with `inherit`, keep all of this. These limits take away no capability the scope names: an administrator's token with `admin: true`, or a scope that names `identities:read`, `identities:write` or `tokens:revoke`, still reaches the owner's sessions, avatar and tokens through `/api/v1/users/<own username>/…`, as it reaches every user's.
+The token form offers `inherit`, `inherit` with `admin` for an administrator, or one grant. A scope without `inherit` reaches nothing of
+the owner's own account but itself and the tokens created from it. A token can create a token of the same owner with no broader scope,
+no later expiry and no more endpoints (`403 derivation_exceeds_parent`); it is revoked with its parent.
 
 ## Lifetime limits and defaults
 
-**Admin area › Settings › Authentication** opens **Authentication settings**: the checkbox **New users are external** is open at the top, and **Token lifetimes** and **Status** are sections you open. Each of the first two has its own **Save changes** button, which sends only the values of its own group. **Token lifetimes** holds, for **Personal tokens** and **Service account tokens**, the **Default lifetime (days)** and the **Maximum lifetime (days)**, and under **Expiry notice** the period **Notify this many days before a token expires**. Values are in days, fractions allowed, at least 60 seconds. Each field shows its ceiling from the Helm configuration, which it cannot exceed (`exceeds_ceiling`), and a default cannot exceed its maximum (`default_above_maximum`). **Save changes** needs the permission to change settings and a recent sign-in; the change applies on every replica and is recorded as `settings.auth.changed`. A **Maximum lifetime** you lower stays lowered after a restore to an earlier point: the restore applies the shorter of the restored and the recorded maximum, and lowers a default that would then exceed it. The defaults and the expiry notice are not recorded, and a maximum you raised is not restored.
+**Admin area › Settings › Authentication**, section **Token lifetimes**, holds for **Personal tokens** and **Service account tokens**
+the **Default lifetime (days)** and **Maximum lifetime (days)**, and the **Expiry notice**. The ceilings come from the configuration:
 
-The ceilings and the other token limits are configuration keys:
+| Key | Default |
+|---|---|
+| `auth.tokens.pat.default_ttl`, `auth.tokens.sat.default_ttl` | `2160h` (90 days) |
+| `auth.tokens.pat.max_ttl`, `auth.tokens.sat.max_ttl` | `8760h` (one year), the ceiling of the screen's maximum |
+| `auth.tokens.sat.allow_non_expiring` | `false`; only an administrator creates such a token |
+| `auth.tokens.max_active_per_principal` | `pat: 50`, `sat: 20` |
 
-```yaml
-auth:
-  revocation_bound: 2s                  # default; how long a revocation may take to reach every replica
-  tokens:
-    cache_ttl: 15s                      # default
-    retention_after_end: 2160h          # default; a token row is deleted this long after expiry or revocation
-    expiry_notice: 168h                 # default; ceiling of the expiry notice
-    pat:
-      default_ttl: 2160h                # default
-      max_ttl: 8760h                    # default; ceiling of the runtime maximum
-      allowed_groups: []                # default: every user may create personal tokens
-    sat:
-      default_ttl: 2160h                # default
-      max_ttl: 8760h                    # default
-      allow_non_expiring: false         # default
-    max_active_per_principal:
-      pat: 50                           # default
-      sat: 20                           # default
-ui:
-  client_setup:
-    token_env_var: QUADER_TOKEN          # default; the variable the snippets and guides read the token from
-    token_ttl: 720h                     # default; lifetime of a token created on the page Set up client
-```
-
-What a create request may ask for:
-
-- A lifetime of at least 60 seconds, as `ttlSeconds` or `expiresAt`, not both (`400` `invalid_ttl`). Without one, the default of the type applies.
-- Nothing above the effective maximum: the request is refused with `400` `ttl_exceeds_maximum`, never shortened.
-- A non-expiring token (`ttlSeconds: 0`) only for a service account, only while `allow_non_expiring` is true (`400` `non_expiring_not_allowed`), and only by an administrator (`403` `non_expiring_restricted`).
-- At most the number of active tokens of `max_active_per_principal` (`409` `token_limit_reached`). With `allowed_groups` set, only members of those groups create personal tokens (`403` `pat_not_allowed`).
-
-The [configuration reference](https://github.com/guided-traffic/quader#configuration-keys) lists every key; [Configuration](../operate/configuration.md) explains how to set them.
+A lifetime above the maximum is refused (`ttl_exceeds_maximum`), never shortened. A lowered maximum survives a restore to an earlier
+point. All keys: [`auth`](../reference/configuration.md#auth).
 
 ## Binding tokens to endpoints
 
 Each endpoint decides which credentials it accepts, under `server.endpoints.<name>.auth`:
 
-| Key | Default endpoint (`default`) | Further endpoint |
+| Key | Endpoint `default` | Further endpoints |
 |---|---|---|
 | `token_types` | `[pat, sat, cit]` | `[sat]` |
-| `bound_tokens_only` | `false` | `true`: only tokens bound to this endpoint |
-| `anonymous` | `true` (the ceiling of **Public** content) | `false` |
+| `bound_tokens_only` | `false` | `true` |
+| `anonymous` | `true`, the ceiling of **Public** | `false` |
 
-A token whose `endpoints` list is not empty works only on the endpoints it names; list `default` too if it should also work on the main address. The names are checked against the configuration when the token is created and kept on rotation. If an endpoint is later removed from the configuration, the token lists show **Bound to an endpoint that is not configured:** with the name; the token is valid on none of them.
-
-The token form shows the field **Endpoints** when you may read endpoints: one checkbox per configured endpoint that accepts the type of the token (personal tokens: the endpoints that list `pat` under `auth.token_types`; service-account tokens: those that list `sat`). Tick the endpoints the token is valid on; tick none and the token is unbound. The binding is part of the scope, so it cannot be changed afterwards and rotation keeps it. Without the permission to read endpoints the field is missing and the token is created unbound. The same binding is possible with the `--scope-file` of `quader admin token create`, or with `POST /api/v1/service-accounts/<name>/technical-tokens` (`POST /api/v1/projects/<projectKey>/service-accounts/<name>/technical-tokens` for a project's service account, `…/repositories/<repositoryKey>/service-accounts/<name>/technical-tokens` for a repository's) and the scope as its `scope` member. The API caller is an administrator with a recent sign-in, an Owner of the account's project for a project's or a repository's service account, or a token of the service account itself under the derivation rule above; an administrator's personal token from the UI form exercises no role and is refused. A binding to an endpoint that does not accept the type of the token answers `400` `invalid_scope` and names the endpoint, in the API and in `quader admin token create` alike: such a token would be refused on that endpoint by its type and on every other by its binding. A scope for a customer endpoint `customers` (example values):
-
-```json
-{
-  "repositories": [
-    {"repositories": ["web/npm-customers", "web/npm-internal", "web/npmjs"], "actions": ["read"]}
-  ],
-  "endpoints": ["customers"]
-}
-```
-
-A virtual repository needs its members in the grant as well, as above. A refused credential answers `401` `invalid_token` like an unknown one. Quader counts each refusal in `quader_endpoint_credentials_refused_total` by endpoint and reason (`token_type`, `token_binding`, `anonymous`) and records a refused token as `token.rejected` with the reason `endpoint_not_accepted`; these refusals do not count towards the protection below. [Endpoints and exposure rules](../operate/endpoints.md) describes the rest of the endpoint configuration.
+A token with `endpoints` works only there; list `default` to keep the main address. The form shows **Endpoints** to whoever may read
+them, offering those that accept the token's type; the binding is fixed and kept on rotation. A binding to an endpoint that refuses the
+type answers `400 invalid_scope`. A refused credential answers `401 invalid_token`
+([Endpoints](../operate/endpoints.md)).
 
 ## Revocation and its propagation
 
-A token is revoked by its owner, by a holder of the permission to revoke tokens, by value through `POST /api/v1/tokens/revoke` (open to anyone who has the value), or with `quader admin token revoke`. Revoking is final and idempotent.
+A token is revoked by its owner, a holder of `tokens:revoke`, anyone with its value (`POST /api/v1/tokens/revoke`) or
+`quader admin token revoke`. It is final.
 
-- **Cascade.** Tokens created with the revoked token are revoked with it. A revocation by value also follows rotations forward, in case the value was rotated by whoever found it.
-- **Propagation.** Every replica refuses a revoked token within `auth.revocation_bound`, 2 seconds by default, also while Valkey is unavailable: the replicas learn of the change from PostgreSQL, and a replica that cannot confirm it is up to date checks every token in PostgreSQL instead of its cache.
-- **Storage failures** answer `503`, never `401`, so clients keep their working tokens while the database is unreachable.
-- **Retention.** The task `token-cleanup` deletes a token row `retention_after_end` after its expiry or revocation; the token is then unknown, and the audit trail keeps its history.
+- Tokens created from it go with it; a revocation by value also follows its rotations.
+- Every replica refuses it within `auth.revocation_bound` (2 seconds), also without Valkey.
+- A storage failure answers `503`, never `401`, so clients keep working tokens.
+- Its row is deleted `auth.tokens.retention_after_end` (90 days) after it ended; the audit log keeps its history.
 
-## Audit of token events
+Token events (`token.created`, `token.rotated`, `token.revoked`, `token.expiring`, `token.rejected`) never hold a value
+([Audit events](../reference/audit-events.md#token)). The expiry notice is an event, not a mail.
 
-The token events appear under **Admin area › System › Audit log**. None of them holds a token value.
+## Protection against guessing
 
-| Event | Recorded when | Details |
-|---|---|---|
-| `token.created` | A token is created | Type, owner, scope, expiry, creation path, description, parent token |
-| `token.rotated` | A token is rotated | The predecessor, the overlap |
-| `token.revoked` | A token is revoked, one event per token of a cascade | Reason: `owner`, `admin`, `rotated`, `leaked`, `principal_disabled`, `parent_revoked` |
-| `token.expiring` | The task `token-expiry-notice` (daily by default) finds a token within the expiry notice period, once per token | Owner, hint, description, expiry |
-| `token.rejected` | A revoked or expired token is presented (at most once per token and hour), or an endpoint refuses a token | Reason: `revoked`, `expired`, `endpoint_not_accepted` |
-
-The expiry notice is this event; this version sends no mail. The token lists also mark a token **Expires soon** in its last seven days.
-
-## Protection against guessing credentials
-
-Quader counts rejected credentials per client address across all replicas: malformed, unknown, revoked and expired tokens. A disabled owner, a storage failure and an endpoint's type or binding refusal do not count.
-
-```yaml
-auth:
-  clients:
-    basic:
-      enabled: true                     # default; a token as the password of HTTP Basic authentication
-  rate_limit:
-    failures_per_address: 300           # default; rejected credentials per minute and client address
-    starts_per_address: 30              # default; per minute and address, including the revocation by value
-    recent_token_window: 10m            # default
-    exempt_cidrs: []                    # default; example: ["10.42.0.0/24"]
-```
-
-When an address reaches `failures_per_address`, it is throttled: a token this replica has cached, or one that any replica validated within `recent_token_window`, still works; every other credential from that address gets `429` `rate_limited` with `Retry-After: 60` without being checked. Addresses in `exempt_cidrs`, such as a build farm behind one address, are never throttled. While Valkey is unavailable each replica applies its share of the budget. The lockout of the local break-glass account is separate; see [Sign-in and identities](sign-in-and-identity.md).
+Rejected credentials are counted per client address across all replicas. Above `auth.rate_limit.failures_per_address` (300 a
+minute) an address gets `429 rate_limited` for credentials not seen recently, while tokens validated within
+`recent_token_window` keep working. List a build farm behind one address in `auth.rate_limit.exempt_cidrs`. A token as the password of
+HTTP Basic works while `auth.clients.basic.enabled` is on (the default).

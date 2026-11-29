@@ -1,0 +1,59 @@
+- region "Condition":
+  - heading "Condition" [level=2]
+  - paragraph: The mapping applies to a job when this is true of the claims of its ID token. Pin a project or namespace by its ID, which a rename cannot change.
+  - group "View":
+    - button "Builder" [pressed]
+    - button "JSON"
+  - group "All of these":
+    - text: Match
+    - combobox "Match":
+      - option "all of these" [selected]
+      - option "any of these"
+    - button "Add condition"
+    - button "Add group"
+    - button "Add negation"
+    - text: Claim
+    - combobox "Claim": project_id
+    - text: Operator
+    - combobox "Operator":
+      - option "equals" [selected]
+      - option "is one of"
+      - option "matches glob"
+      - option "matches regex"
+      - option "presence"
+    - text: Value
+    - textbox "Value": "4711"
+    - checkbox "Ignore case"
+    - text: Ignore case
+    - button "Remove this condition": Remove
+    - text: Claim
+    - combobox "Claim": ref_type
+    - text: Operator
+    - combobox "Operator":
+      - option "equals" [selected]
+      - option "is one of"
+      - option "matches glob"
+      - option "matches regex"
+      - option "presence"
+    - text: Value
+    - textbox "Value": tag
+    - checkbox "Ignore case"
+    - text: Ignore case
+    - button "Remove this condition": Remove
+    - text: Claim
+    - combobox "Claim": ref_protected
+    - text: Operator
+    - combobox "Operator":
+      - option "equals" [selected]
+      - option "is one of"
+      - option "matches glob"
+      - option "matches regex"
+      - option "presence"
+    - text: Value
+    - textbox "Value": "true"
+    - checkbox "Ignore case"
+    - text: Ignore case
+    - button "Remove this condition": Remove
+  - paragraph:
+    - text: "Reads as:"
+    - code: project_id = 4711 and ref_type = tag and ref_protected = true

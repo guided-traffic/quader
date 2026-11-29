@@ -1,0 +1,86 @@
+- heading "sam" [level=1]
+- text: User Display name
+- textbox "Display name": Sam Taylor
+- text: Email
+- textbox "Email": sam@ui-dev.invalid
+- paragraph: Name and email come from the identity provider and are replaced at the user's next sign-in.
+- button "Save changes" [disabled]
+- checkbox "External user"
+- text: External user
+- button "About External user"
+- button "Save changes (external user)" [disabled]
+- text: ID
+- textbox "ID": 01a22515-08c6-7ca4-9154-<digest>
+- text: Origin
+- textbox "Origin": Identity provider
+- heading "Details" [level=2]:
+  - button "Details"
+- paragraph: Avatar, status, administrator role, last sign-in and creation.
+- heading "Identities" [level=2]:
+  - button "Identities"
+- paragraph: The identity providers linked to this user.
+- heading "Groups" [level=2]:
+  - button "Groups" [expanded]
+- paragraph: Group memberships and where each comes from.
+- status: Since <time>, sign-ins through ui-dev carry no group claim. The groups synchronized from it are removed at each of them.
+- table "Group memberships and their sources":
+  - caption: Group memberships and their sources
+  - rowgroup:
+    - row "Group Source Actions":
+      - columnheader "Group"
+      - columnheader "Source"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "web-team Manual Remove web-team":
+      - rowheader "web-team":
+        - link "web-team":
+          - /url: /ui/admin/groups/web-team
+      - cell "Manual"
+      - cell "Remove web-team":
+        - button "Remove web-team"
+- text: Add to group
+- combobox "Add to group"
+- status
+- button "Add" [disabled]
+- heading "System roles" [level=2]:
+  - button "System roles"
+- paragraph: The system roles bound to this principal.
+- heading "Tokens" [level=2]:
+  - button "Tokens" [expanded]
+- paragraph: The personal tokens of this user.
+- checkbox "Show revoked and expired tokens"
+- text: Show revoked and expired tokens
+- table "Tokens":
+  - caption: Tokens
+  - rowgroup:
+    - row "Token Scope About the column Scope Expires Last used About the column Last used Actions":
+      - columnheader "Token"
+      - columnheader "Scope About the column Scope":
+        - text: Scope
+        - button "About the column Scope"
+      - columnheader "Expires"
+      - columnheader "Last used About the column Last used":
+        - text: Last used
+        - button "About the column Last used"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "laptop qdr_pat_uBNk Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Created <time> Revoke laptop":
+      - rowheader "laptop qdr_pat_uBNk":
+        - text: laptop
+        - code: qdr_pat_uBNk
+      - cell "Scope All repository permissions of the owner, without administration"
+      - cell "Expires <time>":
+        - text: Expires
+        - time: <time>
+      - cell "Last used Not used yet"
+      - cell "Created <time>":
+        - text: Created
+        - time: <time>
+      - cell "Revoke laptop":
+        - button "Revoke laptop"
+- heading "Sessions" [level=2]:
+  - button "Sessions"
+- paragraph: Open sessions of this user.
+- heading "Advanced" [level=2]:
+  - button "Advanced"
+- paragraph: Revoke all tokens, disable, unlock or delete this account.

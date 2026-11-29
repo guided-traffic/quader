@@ -11,7 +11,6 @@ import (
 // notRewritten are the pages the content packages have not yet rewritten to the page rules (Q-UI-1678): each takes its pages off
 // this list, and the last one removes it. A page on it that keeps every rule fails the test until it leaves.
 var notRewritten = []string{
-	"administer/projects", "administer/permissions", "administer/sign-in-and-identity", "administer/tokens", "administer/gitlab-ci",
 	"administer/repositories", "administer/remote-downloads", "administer/upstream-registries", "administer/import",
 	"administer/download-limits", "administer/download-links", "administer/dashboard",
 	"bastion/bastion", "bastion/browsing-a-bastion",

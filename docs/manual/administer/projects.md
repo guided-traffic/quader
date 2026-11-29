@@ -1,12 +1,20 @@
-# Projects and delegated administration
+# Projects
 
-Every repository belongs to a project, and a project lets a team hold and administer its own repositories, permission policies, service accounts and CI mappings without a system role. This page explains what a project is, its members and their roles, what an Owner may and may not do, how a repository moves to another project, and what to do when an action is refused.
+Give a team a project of its own: its members and their roles, its repositories, policies, service accounts and CI mappings.
+
+![The Members of a project: each account with its source and role, Filter members and Add member above the list](../shots/project-members.light.png)
 
 ## What a project is
 
-- A project has a **Key**, a **Display name** and a **Description**. The key matches `^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters: lower-case letters, digits and hyphens, starting with a letter and ending with a letter or digit) and cannot be changed; the display name has 1 to 128 characters, the description at most 1024.
-- **Every repository belongs to exactly one project** and is addressed inside it. The key of a repository is unique within its project only: projects `web` and `mobile` can each have a repository `npm-remote`. No repository is shared between projects; a public registry is proxied by a remote repository in each project that needs it, and the blob store keeps the content once.
-- The project is part of every address of a repository:
+| Part | Rule |
+|---|---|
+| **Key** | 2 to 32 lower-case letters, digits and hyphens, starting with a letter; fixed once created |
+| **Display name**, **Description** | 1 to 128 characters; at most 1,024 |
+| Repositories | Every repository belongs to exactly one project; its key is unique within the project only |
+| **Visibility** | **Private**, **Internal** or **Public**, set by an administrator ([Visibility levels](permissions.md#visibility-levels)) |
+| **Storage** | The logical size of its files, each counted in full even where the store keeps the content once; shown, never enforced |
+
+The project is part of every address of a repository:
 
 | Address | Example |
 |---|---|
@@ -14,198 +22,117 @@ Every repository belongs to a project, and a project lets a team hold and admini
 | Raw files | `https://quader.example.com/files/web/generic-local/docs/guide.pdf` |
 | Management API | `https://quader.example.com/api/v1/projects/web/repositories/npm-internal` |
 
-- A repository is named outside its project as `<projectKey>/<repoKey>`, for example `web/npm-internal`: in a global permission policy, a token scope, an exposure rule and the configuration. Inside its project it is named by its key alone.
-- A project holds its repositories, its members, its permission policies, its service accounts and the GitLab CI mappings of the tier `project:<projectKey>`. The names of its policies, service accounts and CI mappings are unique within the project; the same name may exist in another project and once outside every project.
-- A project is **charged the logical size of the files it holds**: the sizes of all files in its repositories added up, each file counted in full even when another repository or another project holds the same content. The figure is `logicalBytes` in the project's representation (`GET /api/v1/projects` and `GET /api/v1/projects/<projectKey>`), shown as **Storage** on the project's **Settings** and, for a holder of the permission to read projects, as a column of the start page that **Show Owners and storage** adds. It is updated within a few seconds of an upload or a delete, and a repository that moves to another project takes its share along. The projects' figures add up to more than the object store keeps, because the store keeps shared content once; what the store keeps is the **Stored content** on the [dashboard](dashboard.md). The figure is reported only: no upload is refused because of it.
-- A project has a **visibility level**, **Private**, **Internal** or **Public**, which decides who besides its members and the principals a policy names can find the project and, through the levels of its repositories, read it ([Visibility levels](permissions.md#visibility-levels)). A project created without a level takes the installation's default, **Private** after installation.
-- Only an administrator of Quader (the `admin` role, which holds `projects:write`) creates and deletes projects, names their first Owners and sets their visibility level.
+Outside its project a repository is named `<projectKey>/<repoKey>`, such as `web/npm-internal`: in a global policy, a token scope, an
+exposure rule and the configuration. Inside it the key alone names it. No repository is shared between projects; a public registry
+is proxied by a remote repository in each project that needs it, and the store keeps its content once.
 
 ## Members and roles
 
-Users and groups are the members of a project, each with one role. A service account, a CI mapping, a Bastion registration, `anonymous`, `authenticated` and a group that every user joins automatically are never members (`principal_not_allowed`): a service account reaches a project's repositories through the project's permission policies.
+**Who:** Owners of the project and administrators change members; every member reads the list
 
-Each role holds what the role before it holds:
+Users and groups are members, each with one role. Each role holds what the role above it holds:
 
 | Role | On every repository of the project | In the project |
 |---|---|---|
-| **Reader** | `read` | Reads the project, its members and its repositories |
-| **Developer** | `read`, `annotate`, `deploy` | As Reader |
-| **Maintainer** | Every action: also `overwrite`, `delete` and `manage` (package owners, cache invalidation, namespace claims, a mirror pass) | As Reader |
-| **Owner** | Every action | Administers the project (next section) |
+| **Reader** | `read` | Reads the project, its members and repositories |
+| **Developer** | also `annotate`, `deploy` | As Reader |
+| **Maintainer** | Every action, also `overwrite`, `delete` and `manage` | As Reader |
+| **Owner** | Every action | Administers the project ([below](#what-an-owner-may-do)) |
 
-On a virtual repository a role gives `read` and `manage`; a publish through a virtual repository is decided on its deployment target.
+On a virtual repository a role gives `read` and `manage`; a publish through it is decided on its deployment target.
 
-- A user's role in a project is the highest role among its own membership and the memberships of its groups. A user that is no member and in no member group has no role there; unless a level or a policy admits it, the project and everything below it answer `404` to it, exactly like a project that does not exist. A member whose role is too low gets `403`.
-- A role is decided from the membership when a request is evaluated, never stored as a grant. It adds to what global and project permission policies grant; the explanation of a decision names it as `role:<projectKey>:<role>`.
-- A role acts through the member's browser session and its personal access tokens, within the token's scope. The Owner's administration needs a browser session or a token with the administrator scope (`admin: true`); through a token without it, an Owner acts as a Maintainer. Service-account and CI tokens never carry a role.
-- A publish through a role makes the publishing user the package owner, as a grant does.
-- A project keeps at least one Owner: removing or demoting the last one answers `409 last_owner`, unless the caller is an administrator of Quader, who may leave a project without an Owner and administers it alone.
+- A user's role is the highest of its own membership and its groups'. To a non-member the project answers `404`, like one that
+  does not exist, unless a visibility level or a policy admits it; a member whose role is too low gets `403`.
+- A role acts through the member's browser session and personal tokens. An Owner administers only through a session or a token with
+  the administrator scope; through any other token it acts as a Maintainer.
+- A service account, a CI mapping, `anonymous`, `authenticated` and a group every user joins are never members
+  (`principal_not_allowed`).
+- A project keeps one Owner at least (`409 last_owner`); only an administrator may remove the last one.
 
-The page **Members** of a project lists every member with its role; the number of members stands after the heading. **Filter
-members** above the list keeps the members whose name contains what you type; select the heading **Account** or **Role** to sort
-by it, **Role** with the Owners first. An Owner adds a member with **Add member**: type part of the person's name or username, or of a
-group's name, choose the match (each shows the avatar, the full name and the username) and its role ([Choosing a person, a group or a
-service account](permissions.md#choosing-a-person-a-group-or-a-service-account)). A person who has never signed in cannot be found
-yet. The Owner changes a role in the member's row and removes a member with **Remove** at the end of the row.
-
-The members are read with `GET /api/v1/projects/<projectKey>/members` and written with one request per member:
-
-```sh
-# Add a member or change its role: 201 when it became a member, 200 when its role was set.
-curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"role": "developer"}' \
-  https://quader.example.com/api/v1/projects/web/members/group:web-devs
-
-# Remove a member: 204.
-curl -X DELETE -H "Authorization: Bearer $TOKEN" \
-  https://quader.example.com/api/v1/projects/web/members/user:dave
-```
-
-A member is named `user:<name>` or `group:<name>`; the role is `reader`, `developer`, `maintainer` or `owner` (`422 invalid_role` otherwise). Adding, changing and removing a member need a recent sign-in, and take effect on every replica at once.
+To add a member, an Owner selects **Add member**, types part of a name, chooses the person or group from the matches and its role.
+A person who never signed in cannot be found yet. A role changes in the member's row; **Remove** ends a membership. Each change needs
+a recent sign-in.
 
 ## What an Owner may do
 
-| Area | Allows, in the project and nowhere else |
+**Who:** Owners of the project, without any system role
+
+| Area | In this project and nowhere else |
 |---|---|
-| Members | Add users and groups, change their roles and remove them. Look up users, groups and the project's service accounts by the start of their name or of a word of it with `GET /api/v1/projects/<projectKey>/principals?q=` (at least two characters, at most 20 matches; a user with its display name and avatar, never its e-mail address); this is the search behind the fields **Add member** and **Principal** of the project |
-| Repositories | Create, change and delete the project's repositories of every class: local, remote and virtual. Read their full configuration, never a secret value. Test the saved and the unsaved upstream of a remote repository. Move a repository to another project of which it is Owner too |
-| Permission policies | Create, change and delete the project's policies, granting any action to users, groups, the project's service accounts, service accounts of no project and CI mappings, never to `anonymous`, `authenticated` or an automatically joined group |
-| Service accounts | Create, change, disable, enable and delete the project's service accounts; issue and revoke their tokens within the limits below |
-| CI mappings | Manage the GitLab CI mappings of the tier `project:<projectKey>`, dry-run them and read the issuances of tokens through them ([GitLab CI federation](gitlab-ci.md)) |
-| Settings | Change the display name and the description in place with **Save changes** (`PUT /api/v1/projects/<projectKey>` with `If-Match`); **Visibility** shows the level read-only with the reason that only an administrator of Quader sets it; **Details** shows the facts of the project and **Advanced** its deletion |
+| Members | Add, change and remove users and groups |
+| Repositories | Create, change and delete repositories of every class; test a remote's upstream; move one to another project it owns |
+| Permission policies | Grant any action to users, groups, the project's service accounts and CI mappings |
+| Service accounts | Create and manage them and their technical tokens ([Tokens](tokens.md#tokens-of-users-and-service-accounts)) |
+| CI mappings | Manage the project's mappings, test them, read their issuances ([GitLab CI federation](gitlab-ci.md)) |
+| **Settings** | Change the display name and description; **Visibility** is shown read-only |
 
-An Owner cannot create or delete projects, bind system roles, see global permission policies (unless it holds the permission to read policies), see or change anything of a project in which its role does not allow it, create users, groups or service accounts of no project, or add an entry for `anonymous` or `authenticated`.
-
-The system roles act in every project as they do outside projects: `admin` and `repository-admin` create, change, delete and move the repositories of every project; `admin`, `security-admin`, `repository-admin` and `auditor` read every project with its members and roles. The `auditor` sees every project, its policies, service accounts and repositories, and changes nothing.
-
-## Repositories of a project
-
-A repository is created in its project: `POST /api/v1/projects/<projectKey>/repositories`, with the key of the repository in the body. Its key matches `^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$` (2 to 64 characters) and is unique within the project; a key the project already holds answers `409 already_exists`. The members and the deployment target of a virtual repository are repositories of the same project, named by their bare keys; a repository of another project cannot be a member (`invalid_member`).
+An Owner creates no project, binds no system role and sees no global policy. The system roles act in every project as elsewhere:
+`admin` and `repository-admin` change every project's repositories; `security-admin` and `auditor` read every project.
 
 ### Remote repositories of an Owner
 
-An Owner without the permission to change repository configuration sets up the project's remote repositories and tests their upstream. Three things stay with the administrators of Quader, so that a project's remote repository never sends a secret of the installation to a host the project chose:
+An Owner without `repositories:write-config` sets up remote repositories, but sends no secret of the installation to a host it chose:
 
-- **Passwords and tokens are entered, not referenced.** The Owner types the upstream password or token itself. A reference to a file or variable of the installation (`secretRef`) is refused, in a save and in the upstream test of an unsaved configuration (`secret_value_required`). A reference that an administrator of Quader set stays when the repository is saved unchanged.
-- **A stored password does not follow a new address.** Changing the upstream **URL**, adding an extra host that receives credentials, or turning on forwarding credentials on redirects needs the password or token again in the same save (`secret_value_required`).
-- **The outbound path is the installation's.** A project's remote repository uses the installation's outbound proxy (mode **default**) and no source network of its own (`outbound_path_restricted`).
-
-The mirror settings of a remote repository in mode `mirror` stay as an administrator of Quader set them (`mirror_restricted`); the Owner can pause and resume the mirror and turn the mode back to `pullThrough`.
-
-### Move a repository to another project
-
-A repository changes project only through a move:
-
-```sh
-curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"project": "mobile"}' \
-  https://quader.example.com/api/v1/projects/web/repositories/npm-libs/move
-```
-
-- An administrator of Quader (or a holder of the permission to change repository configuration) moves to any project; an Owner moves only between two projects of which it is Owner. A target project the caller is no member of answers `404`, a target in which its role is below Owner `403`. The move needs a recent sign-in.
-- The answer is `200` with the repository document at its new address (`Location: /api/v1/projects/mobile/repositories/npm-libs`).
-- **Every address of the repository changes.** From the move on, `…/api/npm/web/npm-libs/` answers `404` and `…/api/npm/mobile/npm-libs/` serves the same packages; update the registry URL of every client. Content, packages, claims, package owners, findings and mirror state stay with the repository; nothing is copied.
-- The roles and policies of the source project stop reaching the repository, those of the target project reach it. A global policy that names the repository by its key follows it and reads back the new name; a pattern such as `web/*` no longer matches it.
-- **Nothing of the source project may name it.** While a virtual repository of the source project lists it as a member, a pin rule or its deployment target, a policy of the source project names its key, or a CI mapping of the source project names it in an inline grant, the move answers `409 repository_in_use` with the list of the referencing objects in `references`. Remove the references and move again; Quader rewrites nothing for you. A virtual repository moves only without members and deployment target.
-- A target project that already has the key answers `409 already_exists`, also when that repository is being deleted.
-
-## Permission policies of a project
-
-A project policy is addressed under its project, `/api/v1/projects/<projectKey>/policies/<name>`, and covers the repositories of its project only. Its selectors name repositories by their bare key, a key pattern or a class:
-
-| Selector | Matches |
+| Refused | When |
 |---|---|
-| `npm-internal` | The repository `npm-internal` of the project; a key the project does not hold answers `422 unknown_repository` |
-| `npm-*`, `npm-*:npm` | The project's repositories whose key matches, optionally of one format |
-| `@any-local`, `@any-remote`, `@any-virtual`, `@any` | The project's repositories of the class |
+| `secret_value_required` | A reference to a file or variable of the installation, or a stored password kept while the URL or a credential host changes |
+| `outbound_path_restricted` | Another outbound path than the installation's proxy |
+| `mirror_restricted` | A change of the mirror settings; pausing, resuming and back to pull-through stay allowed |
+| `vulnerability_weakening_refused` | Scanning made less strict; stricter is allowed |
 
-A selector with a `/`, such as `mobile/npm-internal`, answers `422 invalid_pattern`: a project policy never reaches another project. Global policies keep applying to the project's repositories, and they name them qualified, such as `web/npm-internal` or `web/npm-*`; the effect is the union of global policies, project policies and roles ([Permissions](permissions.md)).
+## Move a repository to another project
 
-The entries of a project policy may name users, groups, service accounts of no project, CI mappings and the service accounts of the same project. A service account of another project is refused (`principal_outside_project`), and so are `anonymous`, `authenticated` and an automatically joined group.
+In the repository's settings, **Advanced › Move to another project**: choose the **Target project** and select **Move repository**.
 
-## Service accounts of a project
+- An Owner moves only between projects it owns; an administrator or a holder of `repositories:write-config` moves anywhere. It needs a
+  recent sign-in.
+- **Every address changes.** `…/api/npm/web/npm-libs/` answers `404` and `…/api/npm/mobile/npm-libs/` serves the same packages: update
+  every client. Content, owners, findings, mirror state and the repository's service accounts go along.
+- The source project's roles and policies stop reaching it. A global policy that names it follows; a pattern such as `web/*` does not.
+- While something of the source project names it (a virtual repository, a policy, a CI mapping's inline grant), the move answers
+  `409 repository_in_use` with the list in `references`. Remove them first; nothing is rewritten for you.
 
-A project service account is addressed as `/api/v1/projects/<projectKey>/service-accounts/<name>` and referenced as `sa:<projectKey>/<name>`, for example `sa:web/partner` in a policy entry. Its project is fixed at creation. A service account of no project is referenced as `sa:<name>` and is created only by an administrator of Quader.
+## Policies and service accounts of a project
 
-A project service account is granted only by the policies of its project. It cannot be a group member (`project_account_not_groupable`), a project member (`principal_not_allowed`) or hold a system role (`role_not_allowed`), and a global policy or another project's policy cannot name it (`principal_outside_project`), so no grant of a global group ever reaches it.
+A project's policy covers its own repositories only and names them by bare key, key pattern or class
+([Resources](permissions.md#resources)). It may name users, groups, CI mappings, service accounts of no project and the project's own.
 
-An Owner gives it a technical token for each system that uses it, on the account's page (**Technical tokens › New technical token**) or with `POST /api/v1/projects/<projectKey>/service-accounts/<name>/technical-tokens`, and a new secret of an ended token with **Issue new secret** (`POST …/technical-tokens/<tokenName>/secrets`); see [Managing tokens](tokens.md#tokens-of-users-and-service-accounts). The limits:
+| Service account | Reference | Granted by |
+|---|---|---|
+| Of the project | `sa:web/partner` | The project's policies only |
+| Of one repository | `sa:web/npm-internal/release` | The rights chosen on that repository, nothing else; it moves and is deleted with the repository |
 
-- The token always expires, at most after the maximum lifetime of service-account tokens (see [Managing tokens](tokens.md#lifetime-limits-and-defaults)).
-- The token has no administrator scope and names no system item (`invalid_scope`).
-- The token can be bound to endpoints, as any service-account token.
-- The token cannot rotate itself: a request with `selfRotatable: true` is refused, because each rotation would give it its full lifetime again. An Owner does not rotate it either: revoke the secret and issue a new one when it nears its end.
-
-Disabling the account makes all of its tokens fail. Deleting it removes its tokens.
-
-## Service accounts of a repository
-
-A system that needs one repository only (a release pipeline that publishes to it, a mirror that reads it) gets a service account of that repository. Open the repository's **Settings**, section **Service accounts**, and choose **New service account**: a name, an optional description and the **Rights on this repository** (**read**, **annotate**, **deploy**, **overwrite**, **delete**, **manage**). The account is referenced as `sa:<projectKey>/<repositoryKey>/<name>`, for example `sa:web/npm-internal/release`, and its page has the same **Technical tokens** as every service account. Like every service account it also reads what is **Internal** anywhere in the installation; give its technical token a scope that names its repository when it should read nothing else. The API is `/api/v1/projects/<projectKey>/repositories/<repositoryKey>/service-accounts[/<name>]` with `actions` in the body (`read` alone when the body names none).
-
-- Its rights are the ones chosen, on this repository and nowhere else. A policy, a role, a group or another repository's package owner cannot name it (`principal_outside_repository`, `role_not_allowed`, `project_account_not_groupable`).
-- It is managed by the Owners of the project and by administrators of Quader, like a project's account, and its tokens have the same limits.
-- **It follows its repository.** When the repository moves to another project, the account moves with it and becomes `sa:<newProject>/<repositoryKey>/<name>`; its rights and tokens stay. When the repository is deleted, the account and its tokens are deleted with it; while a deletion with content runs as a job, the tokens still sign in but reach nothing.
-- An account of a virtual repository holds **read** and **manage** only; the other rights take effect nowhere there.
+Neither joins a group, becomes a member or holds a system role. Like every signed-in caller they read what is **Internal**: give
+their tokens a scope that names their repositories. A repository's accounts are on its settings, section **Service accounts**.
 
 ## Create and delete a project
 
-An administrator of Quader creates a project with **New project** on the start page (**Projects** under **Your work**): the dialog asks for the key, the display name, the description, the visibility level and the first Owners, and opens the new project's settings. Through the API it is `POST /api/v1/projects`:
+**Who:** administrators (`projects:write`)
 
-```json
-{
-  "key": "web",
-  "displayName": "Web shop",
-  "description": "Packages of the web shop team",
-  "owners": ["group:web-leads"]
-}
-```
+**New project** on **Projects** asks for the key, display name, description, visibility and **First Owners**. Without an Owner,
+an administrator adds one as a member.
 
-`key` and `displayName` are required; `description` defaults to the empty string; `visibility` (`private`, `internal` or `public`) defaults to the installation's default level. `owners` names the users and groups that become the first Owners in the same transaction; without it the project has no Owner, and an administrator of Quader adds one as a member. A key that exists answers `409 already_exists`.
+**Settings › Visibility** changes the level. Lowering it lowers the repositories above the new level after a confirmation; raising
+lowers nothing. **Public** is disabled while the installation admits no request without a credential.
 
-`GET /api/v1/projects` lists every project to a holder of the permission to read projects, and otherwise the projects the caller is a member of, each with the caller's role, then the other projects the caller's level admits (internal projects to an internal user, public ones to everyone, also to a request without a credential), each without a role; `membership=true` keeps the first group. `GET /api/v1/authz/me` lists the caller's memberships under `projects`, with the role in force for the credential.
+**Delete project** on **Settings** works only when no repository, service account or CI mapping is left (`409 project_not_empty`);
+the project's policies go with it.
 
-Only an administrator of Quader deletes a project, with **Delete project** on the project's **Settings**, and only when no repository, in any state, no service account and no CI mapping belongs to it (`409 project_not_empty`). The project's permission policies are deleted with it, each through the policy store, and its member entries go.
+## The Projects list
 
-### The visibility of a project
+**Projects** under **Your work** lists your projects first, with your role, then the others your level admits. Holders of
+`projects:read` see every project and **Show Owners and storage**, which adds **Owners** and **Storage**. The admin area has no list
+of projects.
 
-**Settings › Visibility** of the project shows the three levels as a group of radio buttons, each with its icon (a lock, a shield, a globe) and a sentence. An administrator of Quader (`projects:write`) chooses a level and selects **Save changes**; the change is its own request, `PUT /api/v1/projects/<projectKey>/visibility` with `{"level": "internal"}` and the `ETag` of the project, and needs a recent sign-in. **Lowering the level asks first**: the dialog lists the repositories whose levels are above the new one and lowers them with the project, the success message names how many; raising asks nothing and does not raise any repository. The option **Public** is disabled while the installation admits no request without a credential. A level in **Restricted visibility levels** of the general settings shows the note "Restricted: only administrators can choose this level."; a token without `security-settings:write` is refused it (`visibility_level_restricted`, see [Visibility levels](permissions.md#visibility-levels)). The **New project** dialog has the same group, preset to the installation's default. The project lists, the project switcher and the start page show the level's icon before the project's name, with the level as its accessible name. The change is recorded as `authz.project.visibility_changed` and applies on every replica within seconds.
+The project's side bar holds **Repositories**, **Packages**, **Vulnerabilities**, **Access** (**Members**, **Permission policies**,
+**Service accounts**, **Usage**, **CI identity**) and **Settings**, each as your role allows; a Reader sees neither **Members** nor
+**Settings**.
 
-## The Projects screen
+The management API is in the reference ([projects](../reference/api.md#projects)); every code with its meaning in
+[Error codes](../reference/error-codes.md).
 
-The start page, **Projects** under **Your work**, lists the projects you are a member of first, with your role, then the other projects your level admits, with none; **Your projects** shows the first group alone. A visitor without an account sees the public ones. Each row shows the project's **Visibility**, your role, the number of **Repositories** and of **Members**. An administrator of Quader and the holders of the permission to read projects see every project, the `auditor` read-only, and find **Show Owners and storage** in the head of the list: it adds the columns **Owners** and **Storage** (the logical size the project is charged), and the browser keeps the choice for you. The admin area has no list of projects: an administrator finds them where everyone does. Select a project's name to open it; its display name and description are edited on its **Settings**.
+## Limits
 
-## Where the project's screens are
-
-The project is the context of its screens. Open it from the start page or with the project switcher at the top of any project's side bar; its address is `/projects/<key>/…`. The side bar of a project holds **Repositories** (where the project opens; a repository's files are on its page), **Packages**, **Vulnerabilities**, **Members**, **Permission policies**, **Service accounts**, **CI identity** and **Settings**, each only if your role or permission allows it. The top bar has no project filter. **New policy** in a project's **Permission policies** creates a policy of that project; **New policy** in the admin area's list creates a global policy. The policy editor says which one it is: **Global policy — applies to every repository**, or **Project policy of** the key. **Repositories** under **Your work** lists the repositories you can see in every project, and the admin area's lists (service accounts, permission policies, audit log) name the project of each item in a **Project** column.
-
-## For a member without a system role
-
-A member has no admin area. After you sign in you see the start page or, with one project, that project; its side bar holds the screens your role allows, among them **Members**, **Permission policies**, **Service accounts**, **CI identity** and **Settings** for an Owner. The global lists, such as **Users**, are not offered.
-
-## When an action is refused
-
-| Code | What it means |
-|---|---|
-| `404` on a project or below it | The project does not exist, or you are no member of it |
-| `403` on a project you are a member of | Your role is too low for the action, or you act as Owner through a token without the administrator scope |
-| `last_owner` | The member is the last Owner; add another Owner first, or ask an administrator of Quader |
-| `principal_not_allowed` | Only users and groups are members; a service account, a CI mapping, `anonymous`, `authenticated` or an automatically joined group is not |
-| `already_exists` | The project key, a repository key in the project, or a policy name is taken; a move whose target project already has the key |
-| `repository_in_use` | A move while something of the source project names the repository; `references` lists what |
-| `unknown_repository` | A selector of a project policy names a key the project does not hold |
-| `invalid_pattern` | A selector of the wrong form: a `/` in a project policy, a bare key in a global policy |
-| `invalid_member` | A member or deployment target of a virtual repository that is not a repository of the same project |
-| `principal_outside_project` | A service account of another project, or `anonymous`, `authenticated` or an automatically joined group, in a project policy; a project service account in a global policy |
-| `project_account_not_groupable` | A project service account as a group member |
-| `project_not_empty` | The project still has repositories, service accounts or CI mappings |
-| `secret_value_required` | A reference of the installation, or a stored password kept while the URL or a credential host changes |
-| `outbound_path_restricted` | A direct connection or a source network chosen by an Owner without the permission to change repository configuration |
-| `mirror_restricted` | A change of the mirror settings that stays with an administrator of Quader |
-| `vulnerability_weakening_refused` (`403`) | Switching `vulnerabilities.enabled` off, matching fewer public advisories, turning `blockMalicious` off or `onMissingData` from `block` to `allow` lifts download blocks, which needs the permission to write configuration or the triage capability; an Owner may make the scanning stricter |
-| `repository_referenced` | A delete while a virtual repository of the project still lists the repository; delete with `detach=true` to remove it from the virtual repositories in the same step |
-
-## Limits of this version
-
-- The four roles are fixed. Custom project roles, environments and repository sharing do not exist. A project's storage is shown, not limited: there is no project quota, and files in the trash are not counted separately because the trash can does not exist yet.
-- Delegating CI mappings to a group outside a project does not exist.
-- The lookup of users and groups finds any name by its start, so an Owner can enumerate names by prefix; it returns no e-mail address and no membership.
+- The four roles are fixed; there are no custom roles and no repository sharing.
+- A project's storage has no quota.
+- The lookup behind **Add member** finds names by their start, so an Owner can list names by prefix; it shows no e-mail address.

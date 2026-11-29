@@ -1,346 +1,204 @@
 # Sign-in and identities
 
-This page explains how people and machines become known to Quader. It covers the OpenID Connect sign-in, how the identity provider's claims become users and group memberships, how sessions behave, the local break-glass administrator, anonymous access and the protection against password and token guessing. It also describes the Users, Groups and Service accounts screens and the commands for recovery.
+Connect an OpenID Connect provider, turn its claims into users and groups, keep a break-glass administrator, and manage users, groups and service accounts.
+
+![A user's page in the admin area: name and e-mail from the identity provider, External user, its ID and origin, then its sections](../shots/admin-user.light.png)
 
 ## Where the settings live
 
-Quader has no password database. People sign in through an OpenID Connect identity provider such as Keycloak, Dex or GitLab; the one exception is the break-glass administrator. Machines use tokens of a service account.
+People sign in through an OpenID Connect provider such as Keycloak, Dex or GitLab; machines use service-account tokens; one local
+break-glass account covers recovery.
 
-| What | Where it is set | When a change applies |
+| What | Where | Applies |
 |---|---|---|
-| Identity providers, claim mapping, group synchronization | Configuration file, `auth.oidc` | When a replica starts |
-| Login page behaviour | Configuration file, `auth.login_page` | When a replica starts |
-| Session lifetimes and the recent sign-in window | Configuration file, `auth.sessions` | When a replica starts |
-| Break-glass account | Configuration file, `auth.break_glass` | When a replica starts; the password file is re-read when it changes |
-| Whether requests without a credential are admitted at all (the ceiling of **Public**) | Configuration file, `endpoints.default.auth.anonymous` | When a replica starts |
-| Default project visibility and restricted visibility levels | **Admin area › Settings › General** | With the next write that sets a level, on every replica |
-| New users are external, token lifetimes | **Admin area › Settings › Authentication** | Within seconds, on every replica |
-| Users, groups, memberships, service accounts | **Admin area › Identity** | Within seconds, on every replica |
+| Providers, claims, group synchronization | `auth.oidc` | When a replica starts; a client secret file when it changes |
+| Sessions, sign-in page, break-glass account | `auth.sessions`, `auth.login_page`, `auth.break_glass` | When a replica starts |
+| Default and restricted visibility levels | **Admin area › Settings › General** | For every level set from then on |
+| **New users are external**, token lifetimes | **Admin area › Settings › Authentication** | Within seconds, on every replica |
+| Users, groups, service accounts | **Admin area › Identity** | Within seconds, on every replica |
 
-The **Authentication settings** screen under **Admin area › Settings › Authentication** also shows a read-only **Status (read only)** section: each identity provider with **discovery document loaded** or **not available on this replica**, whether the break-glass account is enabled or locked and, when it is enabled but cannot verify a password, an error that says why (see [The break-glass administrator](#the-break-glass-administrator)), the session timeouts and whether HTTP Basic with a token is allowed. Reading the screen needs the `settings:read` capability, saving needs `settings:write` and a recent sign-in. The token lifetimes on the same screen are described in [Managing tokens](tokens.md).
+Every key with its default is in the reference ([`auth`](../reference/configuration.md#auth)).
 
-## Configure an OpenID Connect provider
+## Connect an OpenID Connect provider
 
-### Register Quader at the provider
+**Who:** the operator, in the configuration or the Helm values
 
-1. Set `server.base_url` to the address people use, for example `https://quader.example.com`. A provider cannot be configured without it.
-2. At the identity provider, create a confidential client for the authorization code flow.
-3. Register the redirect URI `https://quader.example.com/auth/oidc/<provider-id>/callback`, where `<provider-id>` is the key of the provider in `auth.oidc.providers`.
-4. Register the post-logout redirect URI `https://quader.example.com/ui/logged-out` if the provider supports RP-initiated logout.
-5. Make sure the ID token or the userinfo answer carries the username claim and, for group synchronization, a groups claim.
-
-Quader uses the authorization code flow with PKCE, `state` and `nonce`, and checks `iss` on the callback. The specification is [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html).
-
-### Provider settings
+1. Set `server.base_url` to the address people use.
+2. At the provider, create a confidential client for the authorization code flow with the redirect URI
+   `https://quader.example.com/auth/oidc/<provider-id>/callback` and, for sign-out, `https://quader.example.com/ui/logged-out`.
+3. Make the ID token or the userinfo answer carry the username claim and, for group synchronization, a groups claim.
+4. Configure the provider, then check **Admin area › Settings › Authentication**: each provider shows **discovery document loaded**.
 
 ```yaml
-server:
-  base_url: https://quader.example.com            # example
 auth:
   login_page:
-    auto_redirect: true                          # default: go straight to the provider when exactly one is configured; /ui/login?auto_sign_in=false shows the page anyway
+    # default: straight to the provider when it is the only one;
+    # /ui/login?auto_sign_in=false shows the page anyway
+    auto_redirect: true
   oidc:
     providers:
-      corp:                                      # example: the provider ID, ^[a-z0-9][a-z0-9-]{0,31}$
-        order: 0                                 # default: sorts the sign-in buttons
-        display_name: Corporate SSO              # example; required
-        issuer: https://login.example.com/realms/acme   # example; required, https
-        client_id: quader                         # example; required
-        client_secret_file: /var/run/secrets/quader/oidc-corp/client-secret  # example
-        client_auth_method: client_secret_basic  # default: client_secret_basic | client_secret_post | none
-        scopes: [openid, profile, email]         # default; must contain openid
-        rp_initiated_logout: true                # default
+      corp:                    # example: the ID, ^[a-z0-9][a-z0-9-]{0,31}$
+        display_name: Corporate SSO # example; required: the button's text
+        issuer: https://login.example.com/realms/acme  # example; required
+        client_id: quader           # example; required
+        # example; re-read when it changes (or client_secret_env)
+        client_secret_file: /var/run/secrets/quader/oidc-corp/client-secret
+        # default; or client_secret_post, none
+        client_auth_method: client_secret_basic
+        # default; add the scope that releases the groups claim
+        scopes: [openid, profile, email]
+        order: 0                    # default: the position of the button
+        extra_auth_params: {}       # default
+        # default; none and HS* are always refused
+        allowed_signing_algs: [RS256, PS256, ES256]
+        trusted_audiences: []       # default: audiences besides client_id
+        clock_skew: 60s             # default; 0s to 5m
+        max_id_token_age: 10m       # default; 1m to 24h
+        use_user_info: true         # default
+        discovery_refresh: 24h      # default
+        rp_initiated_logout: true   # default: end the provider session
+        claims:
+          username: preferred_username  # default; a.b reads a nested claim
+          email: email              # default
+          display_name: name        # default
+          groups: groups            # default
+        username_prefix: ""         # default
+        sync_username: true         # default: rename when the claim changes
+        jit: true                   # default: create users at first sign-in
+        require_verified_email: false  # default
+        login_requires_groups: []   # default: admit only these group values
+        # default; gitlab.com and accounts.google.com are always public
+        public_issuer: false
 ```
 
-<details><summary>All provider keys</summary>
+With the Helm chart, list the provider under `secrets.oidc` with its Kubernetes Secret: the chart mounts it and sets
+`client_secret_file` ([Configuration](../operate/configuration.md)). Quader uses the code flow with PKCE, `state` and `nonce`.
 
-| Key | Default | Meaning |
-|---|---|---|
-| `order` | `0` | Position of the sign-in button; equal values sort by ID |
-| `display_name` | none, required | Text of the **Sign in with** button |
-| `issuer` | none, required | The issuer URL; `https` (plain `http` only for a loopback host), no query, no fragment |
-| `client_id` | none, required | The client ID at the provider |
-| `client_secret_file`, `client_secret_env` | none | The client secret, as a file path or the name of an environment variable; exactly one for `client_secret_basic` and `client_secret_post`, none for `none` |
-| `client_auth_method` | `client_secret_basic` | How Quader authenticates at the token endpoint |
-| `scopes` | `[openid, profile, email]` | Requested scopes; add the scope that releases the groups claim if your provider needs one |
-| `extra_auth_params` | `{}` | Extra authorization request parameters; the parameters Quader sets itself are refused |
-| `allowed_signing_algs` | `[RS256, PS256, ES256]` | Accepted ID token algorithms; supported are `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`; `none` and `HS*` are always refused |
-| `trusted_audiences` | `[]` | Audiences besides the client ID that the ID token may carry |
-| `clock_skew` | `60s` | Tolerance for `exp` and `nbf`, 0s to 5m |
-| `max_id_token_age` | `10m` | Oldest accepted `iat`, 1m to 24h |
-| `use_user_info` | `true` | Read the userinfo endpoint; claims missing from the ID token are taken from it |
-| `discovery_refresh` | `24h` | How often the discovery document is fetched again, at least 1m |
-| `rp_initiated_logout` | `true` | On sign-out, send the browser to the provider's end-session endpoint when it advertises one |
-| `claims.username`, `claims.email`, `claims.display_name`, `claims.groups` | `preferred_username`, `email`, `name`, `groups` | Claim names; a dotted path reads nested objects, for example `realm_access.roles` |
-| `username_prefix` | empty | Put in front of every mapped username |
-| `sync_username` | `true` | Rename the user when the mapped username changes |
-| `jit` | `true` | Create a user at the first sign-in |
-| `require_verified_email` | `false` | Refuse a sign-in whose `email_verified` is not true |
-| `login_requires_groups` | `[]` | Admit only identities whose group claim holds one of these values |
-| `public_issuer` | `false` | Mark an issuer where anyone can register; `https://gitlab.com` and `https://accounts.google.com` count as public always |
-| `group_sync.enabled` | `true` | Synchronize group memberships at every sign-in |
-| `group_sync.on_missing_claim` | `clear` | `clear`, `keep` or `deny` when the groups claim is missing or unusable |
-| `group_sync.create_groups` | `false` | Create Quader groups that a rule names but that do not exist |
-| `group_sync.rules` | `[]` | Rules that map claim values to Quader group names |
+## Users from claims
 
-</details>
+The username claim is prefixed, normalized to lower case and must match `^[a-z0-9][a-z0-9._@+-]{0,127}$`. E-mail and display name are
+updated at every sign-in. A first sign-in resolves in this order:
 
-### The client secret
+1. The identity (issuer and subject) is linked to a user: that user signs in.
+2. A user pre-provisioned with this username and a pending link to this provider: the link completes.
+3. Another user holds the username: refused (`username_taken`).
+4. `jit` is on: a new user, joining every group with auto-join.
+5. Otherwise refused (`not_provisioned`).
 
-The secret is never written into the configuration file. `client_secret_file` is read again whenever the file changes, so a rotated secret applies without a restart; `client_secret_env` is read at start. With the Helm chart, list the provider under `secrets.oidc` with the Kubernetes Secret that holds the value: the chart mounts it on the web pods and sets `client_secret_file` for you. See [Configuration](../operate/configuration.md).
+For a public issuer Quader refuses to start with `jit` on and `login_requires_groups` empty, since anyone could become a user; there a
+`match_regex` rule starts with a literal namespace such as `acme/`.
 
-### Check the provider
+A user of the identity provider or created by an administrator who has not signed in for `auth.users.dormancy_period` (90 days) is
+warned in the audit log (`user.dormancy_warning`) and then disabled by the nightly task `user-dormancy`. The tokens stay and answer
+`401 principal_disabled`; the next sign-in through the provider enables the user again. The last administrator is never disabled.
 
-Open **Admin area › Settings › Authentication**. Under **Identity providers**, every provider should show **discovery document loaded**. A provider whose discovery failed shows **not available on this replica**, and its button on the sign-in screen is disabled with **Currently unavailable**.
+## Group synchronization
 
-## Map claims to users and groups
-
-### Usernames and profiles
-
-At every sign-in Quader reads the username claim, puts `username_prefix` in front, normalizes it to Unicode NFC lower case and checks it: it must match `^[a-z0-9][a-z0-9._@+-]{0,127}$` and must not be `anonymous`, `authenticated`, `system`, `me` or the break-glass username. Email and display name are updated from the claims at every sign-in, which replaces corrections an administrator made.
-
-The first sign-in of an identity is resolved in this order:
-
-1. The identity (issuer and subject) is already linked to a user: that user signs in.
-2. An administrator pre-provisioned a user with the same username and a pending link to this provider: the link is completed.
-3. The username is taken by another user: the sign-in fails with `username_taken`.
-4. `jit` is true: a new user is created and joins every group with auto-join.
-5. Otherwise the sign-in fails with `not_provisioned`.
-
-When the mapped username of a known identity changes and `sync_username` is true, the user is renamed if the new name is free. Grants follow the user, because policies reference principals by ID.
-
-### Who may sign in
-
-- `require_verified_email: true` refuses identities whose email is not verified.
-- `login_requires_groups` admits only identities whose groups claim contains one of the listed values, compared exactly.
-- For a public issuer, Quader refuses to start if `jit` is true and `login_requires_groups` is empty, because every account of that issuer would become a user. A `match_regex` rule must then start with a literal namespace ending in `/`, such as `acme/`, because anyone can create groups there.
-- A disabled user cannot sign in, except one disabled for dormancy: a user who has not signed in to the UI for `auth.users.dormancy_period` (90 days) is disabled every night at 04:30 UTC, keeps the tokens, and the next sign-in enables the account again. Its tokens answer `401 principal_disabled` with that hint meanwhile.
-
-### Group synchronization
-
-The groups claim may be a string or a list; the first 1000 values are read. Each rule maps claim values to a Quader group name. A rule has exactly one of `match` (exact, case-sensitive) and `match_regex` (anchored to the whole value; `group` may use `$1` or `${name}`). Without rules, no group is synchronized.
+At every sign-in, the user's memberships from a provider become exactly the groups its rules produce. A rule has `match` (exact) or
+`match_regex` (the whole value; `$1` in `group`). Manual and auto-join memberships stay untouched; without rules nothing is synchronized.
 
 ```yaml
 auth:
   oidc:
     providers:
       corp:
-        claims:
-          groups: groups                         # default
         group_sync:
-          enabled: true                          # default
-          on_missing_claim: clear                # default: clear | keep | deny
-          create_groups: false                   # default
+          enabled: true                  # default
+          # default: clear removes the provider's memberships,
+          # keep leaves them, deny refuses the sign-in
+          on_missing_claim: clear
+          create_groups: false      # default: join only existing groups
           rules:
-            - match: quader-admins                # example: exact claim value
-              group: platform-admins             # example: Quader group name
-            - match_regex: "acme/team-(.+)"      # example
-              group: "team-$1"                   # example
+            - match: quader-admins       # example: a claim value
+              group: platform-admins     # example: a Quader group
+            - match_regex: "acme/team-(.+)"   # example
+              group: "team-$1"           # example
 ```
 
-At every sign-in, the user's memberships from this provider become exactly the groups the rules produce. Only groups that already exist are joined, unless `create_groups` is true. Memberships added by hand or by auto-join are never touched. A result that is not a valid group name (lower-case letters, digits, `.`, `_` and `-`, at most 128 characters) gives no membership and creates no group; the audit log records it (below). When the claim is missing, `clear` removes the provider's memberships, `keep` leaves them, and `deny` refuses the sign-in.
+| What happens | Shown as |
+|---|---|
+| The groups claim stops arriving | **Group claim missing at sign-in** (`user.groups.claim_missing`), once per user and reason; a warning on the user's **Groups** |
+| It is back | **Group claim back at sign-in** (`user.groups.claim_returned`) |
+| A rule yields no valid group name | **Invalid group name skipped at sign-in** (`user.groups.result_skipped`), the user gets no group for it |
 
-**When a provider stops sending groups.** With `clear` the users of that provider silently lose the memberships it gave them; with `keep` they keep memberships the provider may have taken away. Quader records it once per user and provider, not at every sign-in:
-
-- The audit log shows **Group claim missing at sign-in** (`user.groups.claim_missing`) with the outcome **warning** at the first sign-in without a usable claim, and again when the reason changes (no claim, a claim of the wrong type, too many groups for the token). Further sign-ins in the same state add nothing.
-- It shows **Group claim back at sign-in** (`user.groups.claim_returned`) at the first sign-in that carries the claim again, with the time since which it was missing.
-- The user's page in **Admin area › Users** opens **Groups** with a warning that names the provider, the reason, since when, and whether the memberships are removed or kept; the user sees the same on the profile. It goes away with the next sign-in that carries the claim.
-- The metric `quader_auth_group_claim_missing_total{name,reason}` counts every sign-in without a usable claim. Alert on its rate if you want to hear of every such sign-in; filter the audit log by the outcome **warning** to see when it began.
-- With `deny` every refused sign-in is a failed sign-in (`auth.login.failed`, reason `groups_claim_missing`) in the audit log, each attempt.
-- With `group_sync.enabled: false` nothing is recorded.
-
-**When a rule gives a name that is no group name.** A rule such as `match_regex: "acme/team-(.+)"` with `group: "team-$1"` turns the value `acme/team-Web Shop` into `team-Web Shop`, which is no group name: the user gets no group for it, and nothing on the sign-in page says so. The audit log shows **Invalid group name skipped at sign-in** (`user.groups.result_skipped`) with the outcome **warning**, the provider and the names (at most 20, each cut to 128 characters, with the count of all). It is recorded once per user and provider when the set of skipped names changes, not at every sign-in. Correct the rule, or the group's name at the provider; the next sign-in then records the new membership as **Group memberships synchronised**.
-
-A group that a restore marked as **detached** (below) is neither filled nor created by the sync: a rule that produces its name adds no member and, with `create_groups`, creates no second group; the sign-in goes on.
-
-A membership change at the provider reaches Quader only at the user's next sign-in. The sync can remove the last member of a group that holds the `admin` role; keep the break-glass account or a service account with `admin` for recovery.
+A membership change at the provider reaches Quader at the user's next sign-in.
 
 ## Administrators from the Helm values
 
-To decide in your GitOps repository which group of your identity provider administers Quader, list the role bindings under `config.authz.role_bindings` in the chart values. The migration Job (`quader migrate`) applies the list on every `helm install` and `helm upgrade`, after the schema steps and in one transaction. The group name is the Quader group your group-sync rule produces, not the claim value.
+`config.authz.role_bindings` declares which Quader group, user or service account holds a system role; `quader migrate` applies the
+list at every install and upgrade.
 
 ```yaml
 config:
-  auth:
-    oidc:
-      providers:
-        dex:                                          # example: the provider ID
-          group_sync:
-            rules:
-              - match: wds18:k8s-main-admins          # example: the value the provider sends in the groups claim
-                group: gh-wds18-k8s-main-admins       # example: the Quader group
   authz:
     role_bindings:
-      - role: admin                                   # example: admin | security-admin | auditor | repository-admin | webhook-admin
-        group: gh-wds18-k8s-main-admins               # example; or user: <name>, or service_account: <name>; exactly one
+      # example; or security-admin, auditor, repository-admin, webhook-admin
+      - role: admin
+        # example: the Quader group a sync rule produces;
+        # or user: or service_account:, exactly one
+        group: platform-admins
 ```
 
-- A group that does not exist yet is created as a local group, so the binding holds before anyone has signed in. At sign-in, group synchronization puts the members in; `create_groups` is not needed.
-- A declared user or service account must exist. If it does not, the Job fails and its log names the entry: `kubectl -n quader logs job/quader-migrate`.
-- An unknown role, an entry with two principals or none, and `anonymous` or `authenticated` (they are no principals) fail the Job before it touches the database, and the message names the key, for example `authz.role_bindings[0].role "root" is not a system role`.
-- **Admin area › Access › System roles** shows these bindings with the source **Helm configuration** and without **Unbind**; the API answers `409 role_binding_managed_by_configuration`. Bindings you made on that screen stay as they are. A binding you made there and then add to the list is taken over by the configuration.
-- An entry you remove from the list is unbound at the next upgrade. The Job refuses to remove the last administrator while the break-glass account is disabled (`last_admin`). To hand administration from one group to another, add the new group first and remove the old one in a later upgrade, after a member of the new group has signed in, or keep `secrets.breakGlass` set.
-- A group with auto-join cannot be declared (`auto_join_admin_conflict`).
-- Deleting a declared user or group on the **Users** or **Groups** screen removes its binding until the next upgrade, which creates a declared group again (empty until its members sign in) and fails for a declared user.
-- Every change is in the audit log as `authz.role.bound` or `authz.role.unbound` with the actor `system:configuration`.
-
-Whoever can change the membership of the declared group at your identity provider decides who administers Quader. With a GitHub team behind Dex, that is the team's maintainers and the organization's owners. A membership change there reaches Quader at the member's next sign-in.
-
-To check an upgrade, look for the line `role bindings of the configuration applied` in the Job's log, then sign in as a member of the group: the **Admin** button appears in the top bar.
+- A missing group is created empty, so the binding holds before anyone signs in; a missing user or service account fails the Job.
+- **System roles** shows these bindings as **Helm configuration**, without **Unbind**; an entry removed from the list is unbound at the
+  next upgrade, but never the last administrator while the break-glass account is disabled.
+- Whoever changes the group at the provider decides who administers Quader. After an upgrade, the Job's log says `role bindings of the
+  configuration applied`.
 
 ## Sessions
 
-A browser sign-in creates a server-side session. The session cookie and the CSRF cookie are `__Host-` cookies; the session lives in PostgreSQL, so any replica can serve the next request.
-
-```yaml
-auth:
-  sessions:
-    idle_timeout: 1h                             # default; 5m to 24h
-    absolute_timeout: 12h                        # default; 5m to 168h
-    max_per_user: 20                             # default; one more ends the oldest
-    recent_auth_window: 1h                       # default; 1m to 24h
-```
-
-- **Idle and absolute timeout.** A session ends after `idle_timeout` without a request, and `absolute_timeout` after its creation, whichever comes first. `idle_timeout` must not exceed `absolute_timeout`.
-- **Recent sign-in.** Actions that mint credentials or widen permissions need a sign-in within `recent_auth_window`: creating and rotating tokens (service account tokens included), changing permission policies and role bindings, changing exposure rules, changing the authentication settings, deleting a repository and changing package owners. Otherwise the UI shows **Confirm it is you** and **Sign in again**; what you entered is kept. Callers with a token are not asked.
-- **CSRF.** Every unsafe request authenticated by the session cookie needs the `X-CSRF-Token` header and a same-origin `Origin`. The UI sends both. Scripts should use a token instead of the cookie.
-- **Sign-out.** Signing out ends the session and, with `rp_initiated_logout`, also sends the browser to the provider's end-session endpoint. The browser ends on **Signed out**.
-- **Ending sessions.** People see and end their own sessions on their profile. An administrator ends all sessions of a user with **End all sessions** on the user's page (`identities:write`). Disabling or deleting a user ends the sessions too. Every end is in force on all replicas within `auth.revocation_bound` (2 seconds by default).
+A browser session ends after `auth.sessions.idle_timeout` (1 hour) without a request or `absolute_timeout` (12 hours). Minting
+credentials, changing policies, roles, exposure rules or authentication settings, deleting a repository and changing package owners
+need a sign-in within `recent_auth_window` (1 hour): **Confirm it is you** keeps what you entered. An ended session holds on all
+replicas within `auth.revocation_bound` (2 seconds).
 
 ## The break-glass administrator
 
-The break-glass account is the one local account. It holds the `admin` role without a role binding and exists for the first setup and for outages of the identity provider.
+The one local account, `admin` by default, holds the `admin` role for the first setup and outages of the provider.
 
-1. Create a Kubernetes Secret that holds a plaintext password of at least 20 characters or an Argon2id hash in PHC string format.
-2. Name it in the Helm value `secrets.breakGlass.existingSecret`. Without it, the chart sets `auth.break_glass.enabled: false`.
-3. Sign in at `https://quader.example.com/ui/login?auto_sign_in=false`, or set `show_on_login_page: true` to show the username and password form on the sign-in screen.
+1. Put a password of 20 characters or more, or an Argon2id hash, in a Kubernetes Secret and name it in `secrets.breakGlass.existingSecret`;
+   without it the account is disabled.
+2. Sign in at `https://quader.example.com/ui/login?auto_sign_in=false`.
+3. Remove the Secret once an administrator signs in through the provider.
 
-```yaml
-auth:
-  break_glass:
-    enabled: true                                # default
-    username: admin                              # default
-    password_file: /var/run/secrets/quader/break-glass/password   # example; the chart sets it
-    show_on_login_page: false                    # default
-    idle_timeout: 15m                            # default
-    absolute_timeout: 1h                         # default
-    rotation_hold: 2m                            # default
-    lockout:
-      threshold: 5                               # default
-      window: 15m                                # default
-      duration: 15m                              # default
-```
-
-- **Lockout.** `threshold` failed attempts within `window`, from any address, lock the account for `duration`; during the lock even the right password is refused. Anyone who can reach the sign-in can keep the account locked, so keep it disabled outside recovery or restrict `/auth/local/` at your edge. An administrator clears a lock with **Unlock** on the account's user page, or with `quader admin break-glass unlock`.
-- **In the audit log.** No event of the account is a success: every sign-in with it (**Break-glass sign-in**, `auth.breakglass.login`), every lock (**Break-glass account locked**) and every unlock (**Break-glass account unlocked**) has the outcome **warning**, and a refused sign-in **failure**. Filter the audit log by the action `auth.breakglass.*` to see when the account was used and from which address.
-- **Rotation.** Replace the password in the Secret. When a replica notices the new file, all break-glass sessions end and local sign-in is refused for `rotation_hold`. A file without a usable password refuses every local sign-in.
-- **No password file.** An enabled account without `password_file` starts, logs a warning and refuses every local sign-in. The settings screen shows **Enabled.** and, below it, the error **No password is configured: `auth.break_glass.password_file` is empty.** The API field is `status.breakGlass.passwordStatus` of `GET /api/v1/settings/auth`: `ok`, `not_configured`, `unusable` (a rotated file that holds no usable password; the screen says **The password file is not usable on this replica**) or `not_applicable` (the account is disabled). The value describes the replica that answers; a replica that has not yet noticed a rotation can still say `ok`. Test a local sign-in before you rely on the account.
-- **Disable it** once an administrator can sign in through the identity provider: remove `secrets.breakGlass` and roll the release.
+- Five failed attempts in 15 minutes lock it for 15 minutes, from any address; **Unlock** on its user page or
+  `quader admin break-glass unlock` ends that. Keep it disabled outside recovery.
+- Every sign-in, lock and unlock is a **warning** in the audit log (`auth.breakglass.*`). A rotated password ends its sessions.
+- **Authentication settings** shows whether the account can verify a password; an enabled account without a file refuses every sign-in.
 
 ## Public content and requests without a credential
 
-A request without a credential acts as the anonymous subject. It reads exactly what a **Public** level admits: the artifacts of a repository whose artifacts are **Public** and the wiki of one whose wiki is **Public**, in a project that is **Public** ([Visibility levels](permissions.md#visibility-levels)). With the artifacts it reads their vulnerability grades and open findings, without the triage ([Vulnerabilities without signing in](../security/vulnerabilities.md#without-signing-in)): making a repository of images **Public** shows everyone their open findings. It is admitted only when the endpoint the request arrives on admits requests without a credential, that is, `auth.anonymous` of the endpoint is `true`; see [Endpoints and exposure rules](../operate/endpoints.md). The `auth.anonymous` of the default endpoint is also the ceiling of **Public**: while it is `false`, no level can be set to **Public** and the option is disabled with the reason.
-
-Anonymous callers only read: on the management API they get safe methods only, and a refused request answers `401` so that a client retries with its credentials. There is no switch and no policy entry for `anonymous`: an entry that names it answers `principal_not_allowed`. While some repository is **Public**, `GET /api/v1/auth/login-options` reports `publicContent: true`: the application opens without asking for a sign-in, shows the public projects and offers **Sign in**, and the sign-in screen shows **Continue without signing in**. With no public content a visitor is sent to the sign-in screen.
+A request without a credential reads only what is **Public** in a **Public** project, with its open vulnerability findings, and only on
+an endpoint with `auth.anonymous: true`. It never writes; a refused request answers `401`. While something is public, the application
+opens without a sign-in and offers **Continue without signing in**.
 
 ## Internal and external users
 
-The level **Internal** admits everyone who signs in or presents a token: a person through a browser session or a personal access token, a service account through a technical token, a CI job through its CI token. Only a user flagged external is left out, with its session and every one of its tokens; the anonymous caller is not internal either. A request through a Bastion is decided as the same request at Quader's own address. A level only lets its readers read: writing always needs a policy, a project role or a system role.
+**Internal** admits every signed-in person and every token, but external users with all their tokens. **External user** on a user's
+page sets the flag (`identities:write`); **New users are external** in **Authentication settings** sets it for every user created
+later. An external user reads what it is a member of, what a policy grants it and what is **Public**.
 
-- **Flag a user as external** with **External user** on the user's page (**Admin area › Identity › Users**), then **Save changes**; it needs `identities:write` and a recent sign-in. The break-glass account is never external. The users list shows the badge **External** and has the filter **External**; the API filter is `external=true`.
-- **What an external user reads.** The projects it is a member of, what a policy grants it, and what is **Public**. Internal projects and repositories stay hidden: they are not listed and answer `404`. The change reaches every replica within `auth.revocation_bound`, and a Bastion drops what it keeps for the user within the poll interval of its feed.
-- **Service accounts and CI tokens have no such flag.** Every service account, of the instance, of a project or of a repository, and every CI job a mapping matches reads what is **Internal**. Give a technical token a scope that names its repositories when it should read no more; keep content that such callers must not read **Private** and grant it to the people who read it.
-- **Users created later.** **New users are external** in **Authentication settings** sets the flag for every user created from then on, whatever created it (first sign-in, SCIM or **New user**); existing users keep theirs, and **New user** has the same checkbox, preset to it. No claim of the identity provider, no group and no SCIM attribute sets the flag. It is off on a fresh installation, so a person who signs in for the first time reads every **Internal** repository until an administrator flags them; switch it on if your identity provider also signs in people from outside the organization, and flag the employees by hand.
+## Users, groups and service accounts
 
-## Brute-force protection
+**Who:** holders of `identities:write` change; `identities:read` reads
 
-| Key | Default | Effect |
-|---|---|---|
-| `auth.rate_limit.failures_per_address` | `300` | Rejected credentials per minute and client address, cluster-wide; above it, credentials not seen recently get 429 |
-| `auth.rate_limit.recent_token_window` | `10m` | A token validated within this window is still checked while its address is throttled |
-| `auth.rate_limit.starts_per_address` | `30` | Sign-in starts and local sign-in attempts per minute and address; above it, 429 |
-| `auth.rate_limit.max_pending_flows` | `100000` | Unfinished sign-ins across the cluster; above it, 503 `too_many_pending_logins` |
-| `auth.rate_limit.exempt_cidrs` | `[]` | Addresses or CIDRs that are never throttled |
-
-An IPv6 address counts per `/64`. The break-glass lockout applies on top of these limits.
-
-## The Users screen
-
-**Admin area › Identity › Users** lists every user with **User** (the avatar, the display name and the `@username` under it), **Email**, **Origin**, **Status** and **Last sign-in**. **Filter users** above the list searches the name and the email; **Filters** opens a panel from the right with **Status** (**Active**, **Disabled**, **Locked**), **Origin**, **Group**, **Administrator** and **External**, and each filter that is set stands as a chip beside the button. **Origin** is **Identity provider** for users created at first sign-in, **Created by an administrator**, or **Break-glass**. Reading needs `identities:read`, changing needs `identities:write`.
-
-To pre-provision a user, select **New user**, fill in the form below and select **Create user**:
-
-| Field | Meaning |
+| Screen | What you do |
 |---|---|
-| **User name** | Required; lower-case letters, digits and `. _ @ + -`. It must equal the username the provider will map |
-| **Display name**, **Email** | Optional; replaced at the first sign-in |
-| **Link to the identity provider** | Shown when providers are configured; creates a pending link that the first sign-in completes. **No link yet** leaves it unlinked |
+| **Users** | **New user** pre-provisions an account with a pending link; a user's page corrects name and e-mail, has **Add to group** and **End all sessions**, and under **Advanced** disables (**Also revoke all tokens of this user**), unlocks or deletes |
+| **Groups** | **New group**; **Add a member** from a search. A group with **Every user joins this group automatically** holds no role and joins no project |
+| **Service accounts** | Accounts of no project, `sa:<name>`, with their technical tokens ([Tokens](tokens.md#tokens-of-users-and-service-accounts)); project accounts are their Owners' ([Projects](projects.md#policies-and-service-accounts-of-a-project)) |
 
-A user's page shows **Attributes**, **Identities** (**Linked** or **Pending first sign-in**), **Groups** with the **Source** of each membership (**Manual**, **Auto-join**, **Identity provider**), the user's system roles, **Tokens** and **Sessions**. You can:
+Nobody disables or deletes themself, nor the last administrator while the break-glass account is disabled (`last_admin`). A group a
+restore marks **detached** is no longer filled by the provider until **Attach to group synchronization again**.
 
-- correct **Display name** and **Email** in place with **Save changes** (disabled until you change something; the ID and the origin are read-only fields). The identities, groups and sessions are sections you open, and **Disable**, **Unlock** and **Delete** are in the section **Advanced** at the end. **Groups** opens by itself while the user's sign-ins through a provider carry no usable group claim, with a warning that says since when ([Group synchronization](#group-synchronization));
-- remove a pending link by saving the list of links without it. The removal is journaled with the change (`user.updated` lists the provider), so a restore to an earlier point removes the link again and the provider's account of that username cannot take the user over through it. A link that is already **Linked** is never removed this way, and the replay never removes one;
-- add a manual membership with **Add to group**, or **Remove** a manual one; memberships from the provider or auto-join cannot be removed here;
-- **Disable** the user: sessions end, tokens stop working, and **Also revoke all tokens of this user** (checked by default) revokes them for good. **Enable** reverses a disable, but not a revocation;
-- **Delete** the user with tokens, sessions, identity links, memberships, policy entries and role bindings. A later sign-in of the same identity creates a new user with no grants, if `jit` allows it;
-- **End all sessions**.
-- **Remove avatar** (next to the user's avatar under **Attributes**, shown while the user has uploaded one; needs `identities:write`): after a confirmation the user shows the generated robot again. You cannot set another user's avatar; the user uploads a new one on their profile.
+For recovery, `quader admin` works on the database: `break-glass unlock`, `sessions end`, `service-account create`, `user disable`.
 
-Nobody can disable or delete their own account here. Disabling or deleting the last active holder of `admin` is refused with `last_admin` while the break-glass account is disabled. Changing a user or group that holds a system role needs `roles:write` as well.
+Every sign-in is recorded as `auth.login.succeeded` or `auth.login.failed`, whose reason the page **Sign-in failed** shows too:
 
-## The Groups screen
-
-**Admin area › Identity › Groups** lists **Name**, **Description**, **Origin** and **Members**. Select **New group** and enter:
-
-| Field | Meaning |
+| Reason | Cause |
 |---|---|
-| **Name** | Required; lower-case letters, digits and `. _ -`, at most 128 characters |
-| **Description** | Optional |
-| **Every user joins this group automatically** | Auto-join: users created afterwards become members with source **Auto-join**; existing users are not added |
-
-A group's page lets you rename it and change the description and auto-join flag in place (**Save changes**, disabled until something changed; the origin is shown read-only), add members with **Add a member** (type part of a name and choose the user or the service account of no project from the matches; a service account of a project never joins a group, `project_account_not_groupable`), and **Remove** manual memberships. Each member's row shows the avatar, the full name and the username, a service account its icon. **Delete group** is in the section **Advanced**, at the end of the page. It also lists the group's **System roles** and the **Permission policies naming this group**. A group that holds a system role cannot be auto-join (`auto_join_admin_conflict`), and an auto-join group cannot be made a member of a project (`principal_not_allowed`): every user is in it.
-
-**Detached groups.** Group synchronization finds a group by its name, so renaming a group cuts it off from the provider's group of the old name. A restore to a point before the rename would bring the old name back and let the next sign-in fill the group, with its role bindings, from the provider again. The restore therefore does not rename the group back: it keeps the restored name, marks the group **detached** and removes its memberships from the identity provider. The manual memberships, the role bindings and the policies stay. The group's page then says that the identity provider no longer fills the group and offers **Attach to group synchronization again**, which sends `{"syncDetached": false}`; use it when the provider may fill the group again. The API refuses `true`: only a restore detaches a group, and a rename leaves the mark as it is. The restore output lists the entry as `applied` and, for a detached group that holds a role binding, names the roles in its line. If that leaves nobody with the `admin` role (the administrators reached it only through the group), the output says that no enabled administrator is left: sign in with the break-glass administrator and attach the group again. See [Operations](../operate/operations.md).
-
-## The Service accounts screen
-
-A service account is a non-human principal for CI systems and automation. Its tokens act as the account, not as a person; it is never a member of a project, and it reads what is **Internal** like every signed-in caller ([Internal and external users](#internal-and-external-users)). A service account belongs to no project, `sa:<name>`, or to one project for good, `sa:<projectKey>/<name>`; the name is unique among the accounts of its project, and among those of no project, so `sa:partner` and `sa:web/partner` are two accounts.
-
-**Admin area › Identity › Service accounts** lists **Name**, **Description** and **Status**. Select **New service account** and enter a **Name** (lower-case letters, digits and `-`, two to 63 characters) and a **Description**. On the account's page you can change the **Description** in place (**Save changes**), see the account's status, whether it holds the administrator role, and when it was created under **Details**, see its system roles, manage its **Tokens**, and under **Advanced** **Disable** (with **Also revoke all tokens of this account**, unchecked by default), **Enable** or **Delete** the account with its tokens; see [Managing tokens](tokens.md). Grant it rights with a permission policy entry `sa:<name>`, or add it to a group.
-
-A service account of a project is created and managed by the Owners of the project, and by holders of `identities:write`, under `/api/v1/projects/<projectKey>/service-accounts/<name>`; it is granted only by its project's policies and holds no system role. `GET /api/v1/service-accounts` lists the accounts of every project too, each with its `project`, and filters by `project=`; the operations on `/api/v1/service-accounts/<name>` address the accounts of no project only. See [Service accounts of a project](projects.md#service-accounts-of-a-project).
-
-## Commands for bootstrap and recovery
-
-The `quader admin` commands run against the database with the replica's configuration and write their own audit events.
-
-| Command | Purpose |
-|---|---|
-| `quader admin break-glass status`, `unlock`, `end-sessions` | Inspect, unlock or sign out the break-glass account |
-| `quader admin sessions end --user <username>` or `--all` | End sessions |
-| `quader admin service-account create <name> [--description <text>] [--admin]` | Create a service account, optionally with the `admin` role |
-| `quader admin token create --service-account <name\|project/name> [--name admin-cli] [--replace] [--ttl 15m] [--scope-file <file>]` | Print a token of a service account; `<project>/<name>` names the account of a project |
-| `quader admin user disable <username> [--keep-tokens]` | Disable a user |
-
-<details><summary>Reasons on the "Sign-in failed" page</summary>
-
-| Reason | Meaning |
-|---|---|
-| `flow_expired` | The sign-in took longer than 10 minutes or the link was used twice |
-| `browser_mismatch`, `provider_mismatch`, `issuer_mismatch` | The callback does not belong to the sign-in this browser started |
-| `idp_error` | The provider answered with an error, shown on the page |
-| `token_exchange_failed`, `userinfo_failed` | The provider's token or userinfo endpoint failed |
-| `id_token_invalid`, `id_token_expired`, `nonce_mismatch`, `userinfo_mismatch` | The ID token failed a check; compare `allowed_signing_algs`, `clock_skew` and the clocks |
-| `username_invalid` | The username claim is missing or maps to an invalid or reserved name |
-| `username_taken` | Another user holds the mapped name |
-| `not_provisioned` | `jit` is false and no user is pre-provisioned |
-| `user_disabled` | The user is disabled |
-| `email_unverified` | `require_verified_email` refused the identity |
-| `not_in_allowed_group` | `login_requires_groups` refused the identity |
-| `groups_claim_missing` | `on_missing_claim: deny` and no usable groups claim |
-| `reauth_user_mismatch` | A recent sign-in was confirmed with a different identity |
-| `provider_unavailable`, `unavailable`, `provisioning_failed` | The provider's discovery or Quader's database did not answer |
-
-Every attempt is recorded as `auth.login.succeeded` or `auth.login.failed` in the audit log.
-
-</details>
+| `flow_expired`, `browser_mismatch`, `provider_mismatch`, `issuer_mismatch` | The sign-in took over 10 minutes, or its callback belongs to another browser's sign-in |
+| `id_token_invalid`, `id_token_expired`, `nonce_mismatch`, `userinfo_mismatch` | Compare `allowed_signing_algs`, `clock_skew` and the clocks |
+| `username_invalid`, `username_taken`, `not_provisioned` | A missing or reserved username, another user's name, or `jit` off without a pre-provisioned user |
+| `email_unverified`, `not_in_allowed_group`, `groups_claim_missing` | `require_verified_email`, `login_requires_groups`, `on_missing_claim: deny` |
+| `idp_error`, `token_exchange_failed`, `userinfo_failed`, `provider_unavailable` | The provider answered with an error, or not at all |

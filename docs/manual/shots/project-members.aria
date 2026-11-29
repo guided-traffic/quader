@@ -1,0 +1,38 @@
+- heading "Members 2" [level=1]
+- paragraph: Users and groups with their role in the project. The role decides what a member may do in the project's repositories.
+- button "Add member"
+- search "Filter members":
+  - searchbox "Filter members"
+- table "Members of the project":
+  - caption: Members of the project
+  - rowgroup:
+    - row "Account Source Role Actions":
+      - columnheader "Account":
+        - button "Account"
+      - columnheader "Source"
+      - columnheader "Role":
+        - button "Role"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "Priya Raman It's you @priya Direct member Owner Remove user:priya":
+      - rowheader "Priya Raman It's you @priya"
+      - cell "Direct member"
+      - cell "Owner":
+        - combobox "Role of user:priya" [disabled]:
+          - option "Reader" [disabled]
+          - option "Developer" [disabled]
+          - option "Maintainer" [disabled]
+          - option "Owner" [disabled] [selected]
+      - cell "Remove user:priya":
+        - button "Remove user:priya" [disabled]
+    - row "Sam Taylor @sam Direct member Reader Remove user:sam":
+      - rowheader "Sam Taylor @sam"
+      - cell "Direct member"
+      - cell "Reader":
+        - combobox "Role of user:sam":
+          - option "Reader" [selected]
+          - option "Developer"
+          - option "Maintainer"
+          - option "Owner"
+      - cell "Remove user:sam":
+        - button "Remove user:sam"

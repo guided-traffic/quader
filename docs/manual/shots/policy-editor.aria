@@ -1,0 +1,167 @@
+- heading "release-pipeline-readers-of-the-customer-portal" [level=1]
+- text: Permission policy
+- paragraph: Project policy of web-frontend
+- navigation "Sections of this policy":
+  - list:
+    - listitem:
+      - button "General"
+    - listitem:
+      - button "Principals and actions"
+    - listitem:
+      - button "Repositories and patterns"
+    - listitem:
+      - button "Preview"
+- region "General":
+  - heading "General" [level=2]
+  - text: Description
+  - textbox "Description": Lets the release pipeline and the web team read the internal packages and the released files of the customer portal.
+- heading "Principals and actions" [level=2]:
+  - button "Principals and actions" [expanded]
+- paragraph: "Each entry gives one principal a set of actions. Actions are independent: holding one never implies another."
+- term: read
+- definition: Download and list.
+- term: annotate
+- definition: Change metadata such as tags and deprecation.
+- term: deploy
+- definition: Publish new files and versions.
+- term: overwrite
+- definition: Replace what is already published.
+- term: delete
+- definition: Delete files and versions.
+- term: manage
+- definition: "Administer content: package owners, the shadowing override, namespace claims and cache operations. Repository settings need repositories:write-config."
+- group "Entry 1":
+  - text: Entry 1 Principal
+  - list "Chosen for Principal":
+    - listitem:
+      - text: ci:gitlab-internal/web-frontend/web-frontend-release-tags CI identity
+      - button "Remove ci:gitlab-internal/web-frontend/web-frontend-release-tags"
+  - paragraph: "A user, a group or a service account: type its name."
+  - status
+  - checkbox "read" [checked]
+  - text: read
+  - checkbox "annotate"
+  - text: annotate
+  - checkbox "deploy"
+  - text: deploy
+  - checkbox "overwrite"
+  - text: overwrite
+  - checkbox "delete"
+  - text: delete
+  - checkbox "manage"
+  - text: manage
+  - group "Preset":
+    - button "Preset read"
+    - button "Preset write"
+    - button "Preset maintain"
+    - button "Preset full"
+  - button "Remove entry 1"
+- group "Entry 2":
+  - text: Entry 2 Principal
+  - list "Chosen for Principal":
+    - listitem:
+      - text: web-team Group
+      - button "Remove web-team"
+  - paragraph: "A user, a group or a service account: type its name."
+  - status
+  - checkbox "read" [checked]
+  - text: read
+  - checkbox "annotate"
+  - text: annotate
+  - checkbox "deploy"
+  - text: deploy
+  - checkbox "overwrite"
+  - text: overwrite
+  - checkbox "delete"
+  - text: delete
+  - checkbox "manage"
+  - text: manage
+  - group "Preset":
+    - button "Preset read"
+    - button "Preset write"
+    - button "Preset maintain"
+    - button "Preset full"
+  - button "Remove entry 2"
+- group "Entry 3":
+  - text: Entry 3 Principal
+  - list "Chosen for Principal":
+    - listitem:
+      - text: web-frontend/release-pipeline Service account of web-frontend
+      - button "Remove web-frontend/release-pipeline"
+  - paragraph: "A user, a group or a service account: type its name."
+  - status
+  - checkbox "read" [checked]
+  - text: read
+  - checkbox "annotate" [checked]
+  - text: annotate
+  - checkbox "deploy" [checked]
+  - text: deploy
+  - checkbox "overwrite"
+  - text: overwrite
+  - checkbox "delete"
+  - text: delete
+  - checkbox "manage"
+  - text: manage
+  - group "Preset":
+    - button "Preset read"
+    - button "Preset write"
+    - button "Preset maintain"
+    - button "Preset full"
+  - button "Remove entry 3"
+- group "Entry 4":
+  - text: Entry 4 Principal
+  - list "Chosen for Principal":
+    - listitem:
+      - text: sam @sam
+      - button "Remove sam"
+  - paragraph: "A user, a group or a service account: type its name."
+  - status
+  - checkbox "read" [checked]
+  - text: read
+  - checkbox "annotate"
+  - text: annotate
+  - checkbox "deploy"
+  - text: deploy
+  - checkbox "overwrite"
+  - text: overwrite
+  - checkbox "delete"
+  - text: delete
+  - checkbox "manage"
+  - text: manage
+  - group "Preset":
+    - button "Preset read"
+    - button "Preset write"
+    - button "Preset maintain"
+    - button "Preset full"
+  - button "Remove entry 4"
+- button "Add principal"
+- heading "Repositories and patterns" [level=2]:
+  - button "Repositories and patterns" [expanded]
+- paragraph: Which repositories, package names and paths the entries apply to.
+- text: Repository selectors
+- textbox "Repository selectors": npm-internal assets npm-*
+- paragraph: "One per line: a key (npm-internal), a pattern (npm-team-*) or a class (@any-local, @any-remote, @any-virtual, @any), optionally with a format (@any-local:npm)."
+- status: "Repositories covered now: 4"
+- group "Repositories of the project":
+  - text: "Repositories of the project:"
+  - button "Add selector assets"
+  - button "Add selector deb-docs-cache"
+  - button "Add selector images"
+  - button "Add selector npm"
+  - button "Add selector npm-docs-cache"
+  - button "Add selector npm-internal"
+  - button "Add selector npm-vendor"
+  - button "Add selector npmjs"
+  - button "Add selector release-candidates-for-the-customer-portal-frontend"
+  - button "Add selector scratch"
+- paragraph: A project policy covers the repositories of its project only; its selectors are bare keys, never project/key.
+- heading "Limit to package names or paths" [level=2]:
+  - button "Limit to package names or paths"
+- paragraph: Patterns that narrow the entries to some package names or paths, and a tester for them.
+- heading "Advanced" [level=2]:
+  - button "Advanced"
+- paragraph: Delete this policy.
+- complementary "Preview":
+  - heading "Preview" [level=2]
+  - button "Show preview"
+- button "Review and save" [disabled]
