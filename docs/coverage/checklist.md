@@ -3138,7 +3138,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-UI-274 | A Bastion with hidden repositories | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-275 | A list's description is bounded and opens downward, and the name takes only the room the other columns leave | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-276 | The documentation's illustrations stay current | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
-| R-UI-277 | Tables of the same columns on one page share their column lines | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-277 | Tables stacked on one page share the column lines they agree on | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-220 | The page of a name: a namespace, a scope or a path prefix, in every format that has one | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-ARCH-037 | The scan listener of `packages` | P1 | [architecture.md](../spec/architecture.md) |
 | R-ARCH-003 | Go module and package layout | MVP | [architecture.md](../spec/architecture.md) |

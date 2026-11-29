@@ -1,9 +1,11 @@
-import { TableExtents, TableGroups, groupStart, groupWidths } from './table-group';
+import { GroupTable, LineScope, TableExtents, TableGroups, groupLines, groupStart, groupWidths, leadingCount } from './table-group';
 
 const table = (room: number, ...columns: [number, number][]): TableExtents => ({
   room,
   columns: columns.map(([min, max]) => ({ min, max })),
 });
+
+const member = (ids: string, extents: TableExtents, prefer = -1): GroupTable => ({ ids: ids.split(' '), extents, prefer });
 
 describe('Table groups', () => {
   it("R-UI-277 every table of a group gets the same widths: each column's largest least and natural width, the room shared by them", () => {
@@ -43,20 +45,20 @@ describe('Table groups', () => {
 
   it('R-UI-277 a table stacks by its own columns and shares nothing; tables that cannot share in the narrowest room lay out their own', () => {
     const groups = new TableGroups();
-    const got = new Map<string, [readonly number[] | null, boolean]>();
+    const got = new Map<string, [readonly number[] | null, LineScope]>();
     const tables: Record<string, object> = { narrow: {}, wide: {}, other: {} };
     const report = (name: string, t: TableExtents): void =>
-      groups.report('g\na b', tables[name]!, t, -1, (w, _start, own) => got.set(name, [w, own]));
+      groups.report('g', tables[name]!, member('a b', t), (w, _start, scope) => got.set(name, [w, scope]));
     report('narrow', { ...table(200, [150, 150], [100, 100]), stacks: true });
     report('wide', table(1000, [300, 300], [100, 100]));
     // The table that stacks takes no widths, and the one that fits is not narrowed by its room.
-    expect(got.get('narrow')).toEqual([null, false]);
-    expect(got.get('wide')).toEqual([[750, 250], false]);
+    expect(got.get('narrow')).toEqual([null, 'group']);
+    expect(got.get('wide')).toEqual([[750, 250], 'group']);
     // Two tables that fit alone but not together in the narrower one's room (400 + 120 in 500): each its own, marked so.
     report('other', table(500, [100, 100], [120, 120]));
     report('wide', table(1000, [400, 400], [100, 100]));
-    expect(got.get('other')).toEqual([[227, 273], true]);
-    expect(got.get('wide')![1]).toBe(true);
+    expect(got.get('other')).toEqual([[227, 273], 'table']);
+    expect(got.get('wide')![1]).toBe('table');
   });
 
   it("R-UI-277 a hidden column (a narrow column given away) keeps no room; the px of the rounding go to the widest column", () => {
@@ -84,16 +86,70 @@ describe('Table groups', () => {
     const b: (readonly number[] | null)[] = [];
     const ta = {};
     const tb = {};
-    groups.report('replicas\nname node', ta, table(300, [100, 100], [50, 50]), -1, (w) => a.push(w));
-    groups.report('replicas\nname node', tb, table(300, [150, 150], [50, 50]), -1, (w) => b.push(w));
+    groups.report('replicas', ta, member('name node', table(300, [100, 100], [50, 50])), (w) => a.push(w));
+    groups.report('replicas', tb, member('name node', table(300, [150, 150], [50, 50])), (w) => b.push(w));
     // The second report gives both tables the widths of both.
     expect(a.at(-1)).toEqual(b.at(-1));
     expect(a.at(-1)).toEqual([225, 75]);
-    // Another group (other columns) is not touched.
-    groups.report('replicas\nname state', {}, table(300, [10, 10], [10, 10]), -1, () => undefined);
+    // Another group is not touched; a table of the group that agrees with it on one column only shares nothing with it.
+    groups.report('keys', {}, member('name node', table(300, [10, 10], [10, 10])), () => undefined);
     expect(a).toHaveLength(2);
-    groups.leave('replicas\nname node', tb);
+    groups.report('replicas', {}, member('name state', table(300, [280, 280], [10, 10])), () => undefined);
+    expect(a.at(-1)).toEqual([225, 75]);
+    groups.leave('replicas', tb);
     expect(a.at(-1)).toEqual([200, 100]);
-    expect(b).toHaveLength(1);
+    // The table that left is handed nothing more.
+    expect(b).toHaveLength(2);
+  });
+
+  it('R-UI-277 tables of a group that agree on their first two or more columns share those widths and lay out the rest in what is left', () => {
+    expect(leadingCount([['name', 'node', 'state', 'beat'], ['name', 'node', 'state', 'since', 'tool']])).toBe(3);
+    expect(leadingCount([['a', 'b'], ['a', 'b']])).toBe(2);
+    // A role's table and a scanner kind's: name, node and state shared, then a heartbeat, or a time and a tool.
+    const role = member('name node state beat', table(1000, [100, 200], [50, 80], [60, 100], [70, 90]));
+    const scanner = member('name node state since tool', table(1000, [120, 150], [60, 120], [60, 60], [50, 80], [40, 60]));
+    const [r, s] = groupLines([role, scanner]);
+    // The shared columns at their largest least and natural widths (120–200, 60–120, 60–100) beside the largest of the remaining
+    // columns' (the scanner's 90–140), 560 px in 1,000: each gains in proportion, the px of the rounding to the widest.
+    expect(r).toEqual({ widths: [358, 214, 178, 250], start: 0, scope: 'group' });
+    // The scanner's own two columns share its 250 px in proportion to their natural widths.
+    expect(s).toEqual({ widths: [358, 214, 178, 143, 107], start: 0, scope: 'group' });
+    // Tables of the same columns behave as before: the same widths as `groupWidths` gives them.
+    const again = groupLines([role, role, scanner]);
+    expect(again[1]).toEqual(again[0]);
+    expect(groupLines([role, role])[0]!.widths).toEqual(groupWidths([role.extents, role.extents]));
+  });
+
+  it("R-UI-277 a shared column that one set of a group prefers takes what every table's other columns leave, and keeps its least", () => {
+    const role = (room: number): GroupTable => member('name node state beat', table(room, [100, 200], [50, 80], [60, 100], [70, 90]));
+    const scanner = (room: number): GroupTable =>
+      member('name node state since tool', table(room, [120, 150], [60, 120], [60, 60], [50, 80], [40, 60]), 0);
+    // Room for the natural widths: the name takes 1,000 - 120 - 100 - 140 px, and every other column of both tables has its natural width
+    // at least (the role's heartbeat 140 of 90, the scanner's 80 and 60).
+    expect(groupLines([role(1000), scanner(1000)]).map((l) => l.widths)).toEqual([
+      [640, 120, 100, 140],
+      [640, 120, 100, 80, 60],
+    ]);
+    // 400 px: the name keeps its least (120, one px of the rounding), the others share the rest by what they lack, and each set's own
+    // columns keep their least in what is left (the scanner's 50 and 40 px get 64 and 49).
+    expect(groupLines([role(400), scanner(400)]).map((l) => l.widths)).toEqual([
+      [121, 88, 78, 113],
+      [121, 88, 78, 64, 49],
+    ]);
+  });
+
+  it('R-UI-277 where the shared columns do not fit beside every set, each set of columns shares its own lines; below two, nothing', () => {
+    // Alone each fits its 300 px; the shared columns at 150 + 100 leave 50 px, the second set's own column needs 90.
+    const a = member('a b c', table(300, [150, 150], [100, 100], [50, 50]));
+    const b = member('a b d', table(300, [100, 100], [100, 100], [90, 90]));
+    expect(groupLines([a, a, b])).toEqual([
+      { widths: [150, 100, 50], start: 0, scope: 'columns' },
+      { widths: [150, 100, 50], start: 0, scope: 'columns' },
+      { widths: [104, 103, 93], start: 0, scope: 'columns' },
+    ]);
+    // Tables that agree on their first column only are apart, as tables of other groups.
+    const c = member('a e f', table(300, [100, 100], [100, 100], [90, 90]));
+    expect(groupLines([a, c]).map((l) => l.scope)).toEqual(['group', 'group']);
+    expect(groupLines([a, c])[1]!.widths).toEqual([104, 103, 93]);
   });
 });

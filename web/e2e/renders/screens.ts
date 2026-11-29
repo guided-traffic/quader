@@ -46,6 +46,7 @@ import { controllerAtWork, controllerIdle, coverageCounted, scannersWithCalls } 
 import { markedFile, markedFolder, markedList, markedNewest, markedVersion } from './malware-marks';
 import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage } from './scan-states';
 import { trivyDatabases } from './scanners';
+import { threeRoles } from './role-replicas';
 import { gradeDetailsWaiting, vulnScanningSettings } from './vuln-scanning';
 import { signedFile, signedImage, signedVersions } from './signatures';
 import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
@@ -4142,6 +4143,8 @@ export const screens: readonly Screen[] = [
   // The auditor reads the sources (settings:read).
   { id: 'admin-advisory-sources-read', path: '/ui/admin/advisory-sources', kinds: ['auditor'] },
   { id: 'admin-system', path: '/ui/admin/system', kinds: admins, walk: systemScanners },
+  // The owner's page (R-UI-277): three roles of several replicas each, their tables and the scanner kinds' on shared column lines.
+  { id: 'admin-system-roles', path: '/ui/admin/system', kinds: admins, walk: threeRoles },
   // The auditor reads the replicas and the scanner replicas (settings:read, R-OPS-048).
   { id: 'admin-system-read', path: '/ui/admin/system', kinds: ['auditor'] },
   { id: 'admin-system-jobs', path: '/ui/admin/system/jobs', kinds: admins, de: true },

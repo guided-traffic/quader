@@ -12478,28 +12478,49 @@ Acceptance criteria:
 - Rendered: `docs-illustrated` (the pilot page) in both schemes at the three widths, and its lightbox open; every leg of `ui-layout`
   checks the fingerprints of the shots of its screens.
 
-### R-UI-277 · Tables of the same columns on one page share their column lines
+### R-UI-277 · Tables stacked on one page share the column lines they agree on
 Priority: **P1** · Covers: quader-only
 
 The owner on 2026-11-29, at System status › Replicas by role (a table each for `api`, `packages` and `worker`, one under the other, each
 with its own column widths): "Kannst du bitte ein Auge darauf haben, dass Tabellen-Columns wenn möglich zueinander korrekt ausgerichtet
 sind? Ich meine, 3 Tabellen mit ähnlichem Inhalt, unter einander, und trotzdem hast du sie unterschiedlich ausgerichtet. Das finde ich
-schade, einfach verschenkt". A rule for every page.
+schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wenn möglich" take in tables that agree only at the start.
 
-- **One group, one set of column lines.** Data tables of the same columns stacked on one page (one per role, pool, kind, part or
-  section) name one `group` of `<quader-data-table>`, and each column has the same width in every table of the group, so it starts at
-  the same x in each. Tables of the group whose columns differ (their ids) share nothing.
+- **One group, one set of column lines.** Data tables stacked on one page (one per role, pool, kind, part or section) name one `group`
+  of `<quader-data-table>`. Tables of the same columns give each column the same width, so it starts at the same x in each.
+- **Leading columns shared.** Tables of the group whose columns differ but agree on their first n ≥ 2 column ids share those n widths
+  (System status: the roles' tables and the scanner kinds' share name, node, version and state); each lays out its remaining columns in
+  what is left of its room. Below two shared columns they share nothing. The roles' names and nodes wrap after a hyphen, as the scanner
+  tables' names do and their nodes now too: unbroken, a pod's and a node's name left no room at 1,440 px for the scanner tables' own
+  columns beside the shared ones.
+
+  | Columns | Shared |
+  |---|---|
+  | the same | every width |
+  | the same first n ≥ 2, then others | the first n widths; the rest each set's own, in what is left |
+  | the same first column only, or none | nothing |
 - **Measured, not set by the page.** Each table measures its columns at its least width and at its widest and reports them; the group
   takes for each column the largest of both and shares the narrowest table's room as a single table shares it: the column that
   `prefer`s the room (R-UI-275) takes what the others leave, else each column gains in proportion to its natural width; where the natural
   widths do not fit, each column keeps its least and the rest goes by what it lacks. A table in an indented section (a disclosure's
   body) counts from the group's leftmost table and has its first column narrower by its indent; a table with more room gives the rest to
   its last column. So every column but the first starts at the same x on the page. No page sets a width in pixels for this.
+- **Leading columns, how.** The shared columns are laid out as one table whose last column stands for each set's remaining columns
+  (each set: the tables of one set of columns), at the largest least and natural width any set's remaining columns have together; then
+  each set shares what is left of its narrowest room over its remaining columns by the rule above. A shared column that one set
+  `prefer`s (the scanner tables' name) prefers the room for all: it takes what the other columns of every table leave at their natural
+  widths, or keeps its least where they do not fit and the others share the rest by what they lack. So every column of every table keeps
+  at least its least width wherever the group fits at all, and a set without a preferring column (the roles') has its remaining
+  columns at their natural widths at least.
 - **Stacking stays each table's.** A table stacks its rows where its own columns do not fit (R-UI-174) and then shares nothing; the
-  others share. Where those cannot fit their shared lines into the narrowest room (at 1,024 px a project's repositories just fit, its
-  system repositories 24 px further right in their section do not), each lays out its own columns as a table rather than stacking one
-  whose columns fit, and is marked so (`data-lines-own`).
-- **Where.** System status: the replicas of every role and pool, and the scanner replicas of every kind; the Bastions' cards (their
+  others share. Where the leading columns do not fit beside every set's remaining columns, the tables of each set share only among
+  themselves (`data-lines-columns`); where those cannot fit their lines into the narrowest room (at 1,024 px a project's repositories
+  just fit, its system repositories 24 px further right in their section do not), each lays out its own columns as a table rather than
+  stacking one whose columns fit (`data-lines-own`).
+- **Where.** System status: the replicas of every role and pool together with the scanner replicas of every kind (one group); the
+  scanner tables of Settings › Malware scanning (the updater's columns are the scanners' first four); Settings › Storage: the damaged
+  copies of the period and its problems (When, Connection, whose names now wrap after a hyphen as in the integrity table; found by
+  `column-lines` once it compared leading columns); the Bastions' cards (their
   replicas, their tokens); the repositories of a project and its system repositories; a package version's image content per platform,
   and an image's environment and labels, layers and history per platform; an Ansible entry's parameters and return values; a version's
   vulnerabilities per repository; a package's versions opened in several rows; the items of the downloads opened in the audit log;
@@ -12508,21 +12529,26 @@ schade, einfach verschenkt". A rule for every page.
 
 *Built on 2026-11-29 (aligned tables):* [table-group.ts](../../web/src/app/shared/ui/table-group.ts), `group`, `measureGrouped` and
 `take` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), and `group` on the tables of the places above; the check
-`column-lines` of [layout.ts](../../web/e2e/renders/layout.ts).
+`column-lines` of [layout.ts](../../web/e2e/renders/layout.ts). *Leading columns built on 2026-11-29 (aligned tables, second step):*
+`groupLines` of table-group.ts, the System page's role and scanner tables in one group, and the render screen `admin-system-roles`
+([role-replicas.ts](../../web/e2e/renders/role-replicas.ts): three roles of several replicas, answered in the browser).
 
 Acceptance criteria:
 
 - Unit ([table-group.spec.ts](../../web/src/app/shared/ui/table-group.spec.ts), milliseconds, no layout): the shared widths with and
-  without room for the natural widths, the preferring column, a group that stacks, a hidden column, and the groups' reports and leaving
-  (`R-UI-277 …`, six tests); ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts), jsdom with the browser's widths
-  given): `R-UI-277 tables of one group and the same columns share their column widths; a table of other columns keeps its own`.
+  without room for the natural widths, the preferring column, a group that stacks, a hidden column, the groups' reports and leaving,
+  the leading columns shared, a shared preferring column, and the fall back to each set's lines (`R-UI-277 …`, eleven tests);
+  ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts), jsdom with the browser's widths given): `R-UI-277 tables of one
+  group and the same columns share their column widths; a table of other columns keeps its own`.
 - Layout fixture ([layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts), `make ui-layout-test`, under a second each in
   three engines): `R-UI-277 the owner's three tables of the same columns, each laid out by its own values, are found; with shared widths
-  they pass` and `R-UI-277 tables whose headers differ are not compared, and a sort arrow does not make a column another`.
-- Rendered (rule 11): every screen of `make ui-renders`; the check `column-lines` fails a screen where two tables shown as tables, in the
-  page or one overlay, whose headers read the same start a column but the first more than a pixel apart, whether they forgot their group
-  or their group failed (it found the system roles' tables of holders, one per role, which had no group). `cramped` counts the room a
-  column leaves in one table of a group as used where a row of another uses it.
+  they pass`, `R-UI-277 a role's table and a scanner kind's agree on their first four columns: found where those start apart, pass when
+  shared` and `R-UI-277 tables whose headers differ are not compared, and a sort arrow does not make a column another`.
+- Rendered (rule 11): every screen of `make ui-renders`, `admin-system-roles` the owner's page; the check `column-lines` fails a screen
+  where two tables shown as tables, in the page or one overlay, whose headers read the same in their first n ≥ 2 columns start one of
+  those but the first, or the column after them, more than a pixel apart, whether they forgot their group or their group failed (it
+  found the system roles' tables of holders, one per role, which had no group). `cramped` counts the room a shared column leaves in one
+  table of a group as used where a row of another uses it.
 
 ## Deferred
 

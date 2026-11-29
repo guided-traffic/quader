@@ -43,7 +43,7 @@ export function scannerReasonText(reason: string): string | null {
  * **Working on** what each of its calls checks now and since when, from its own report (R-MAL-041, Q-UI-1527): the file where the page
  * knows it (`callItems`, the controller's queue for a reader with `content:metadata-read`), else the blob's digest. A kind without a replica says why in a sentence:
  * none reported, the scan listener cannot tell the kind, or no scanner is configured. The kinds' tables on one page share their column
- * lines where their columns are the same (R-UI-277). Every value is the scanner's own statement,
+ * lines, on the System page with the roles' tables, whose first four columns are theirs (R-UI-277). Every value is the scanner's own statement,
  * bounded by the server (H-1161), and is bound as text.
  */
 @Component({
@@ -53,11 +53,13 @@ export function scannerReasonText(reason: string): string | null {
     @if (group(); as g) {
       @if (g.rows.length > 0) {
         @if (view() === 'system') {
-          <quader-data-table [caption]="caption()" [columns]="systemColumns()" group="scanner-replicas">
+          <!-- The System page's group of replicas: these tables line up their name, node, version and state with the roles' (R-UI-277). -->
+          <quader-data-table [caption]="caption()" [columns]="systemColumns()" group="replicas">
             @for (r of g.rows; track r.instanceUid) {
               <tr>
                 <th scope="row" class="wrap-name" translate="no">{{ r.name }}</th>
-                <td translate="no">
+                <!-- A node's name wraps after a hyphen, as in the roles' tables, whose node column this one shares (R-UI-277). -->
+                <td class="wrap" translate="no">
                   @if (r.node; as n) {
                     {{ n }}
                   } @else {

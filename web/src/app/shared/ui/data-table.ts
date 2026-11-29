@@ -6,7 +6,7 @@ import { ErrorNotice } from '../error-notice';
 import { EmptyState } from './empty-state';
 import { Loading } from './loading';
 import { Busy } from './busy';
-import { TableGroups } from './table-group';
+import { LineScope, TableGroups } from './table-group';
 
 /** One column of a `<quader-data-table>`. The label is the translated header text. */
 export interface TableColumn {
@@ -97,7 +97,8 @@ const REMEASURE = 'quader-remeasure';
  * Sorting is a request, not a reordering: the table emits `sortChange` and the screen restarts its
  * list with the sort the API understands. A column is `sortable` only where that is true.
  *
- * Tables of the same columns on one page name one `group` and share their column lines (R-UI-277, `TableGroups`).
+ * Tables stacked on one page whose columns are the same, or agree at the start, name one `group` and share those column lines
+ * (R-UI-277, `TableGroups`).
  */
 @Component({
   selector: 'quader-data-table',
@@ -219,7 +220,7 @@ export class DataTable {
   /**
    * The group of tables this one shares its column lines with (R-UI-277): the tables of the same columns stacked on one page (one per
    * role, per pool, per kind, per part) name the same group, and each column gets the same width in all of them, so it starts at the
-   * same place in each. Tables of the group whose columns differ do not share.
+   * same place in each. Tables of the group whose columns differ share the leading columns they all agree on, two at least.
    */
   readonly group = input<string | null>(null);
 
@@ -358,8 +359,8 @@ export class DataTable {
     if (times && times.childElementCount > 0) host.style.setProperty('--quader-time-width', `${Math.ceil(times.getBoundingClientRect().width)}px`);
     const table = host.querySelector<HTMLElement>('table.data');
     const region = host.querySelector<HTMLElement>('.table-scroll');
-    // A table that shows no rows or is not laid out (a closed section, a tab not shown), or whose group or columns changed, leaves the
-    // group it was in (R-UI-277): its room would narrow the others'. It measures again when its width comes back.
+    // A table that shows no rows or is not laid out (a closed section, a tab not shown), or whose group changed, leaves the group it was
+    // in (R-UI-277): its room would narrow the others'. It measures again when its width comes back.
     const laidOut = !!table && !!region && region.getBoundingClientRect().width > 0;
     const key = laidOut ? this.groupKey() : null;
     if (this.joined !== null && this.joined !== key) {
@@ -405,18 +406,15 @@ export class DataTable {
     this.place(host, region, stacked, was);
   }
 
-  /** The group this table is in (R-UI-277): its name with its columns' ids, or null. */
+  /** The group this table is in (R-UI-277), or null. */
   private groupKey(): string | null {
-    const name = untracked(() => this.group());
-    if (!name) return null;
-    const ids = untracked(() => this.columns()).map((c) => c.id);
-    return `${name}\n${ids.join(' ')}`;
+    return untracked(() => this.group()) || null;
   }
 
   /**
-   * A table of a group measures its columns, each at the table's least width and at its widest, and reports them to the group, which
-   * hands every table of it the shared widths (R-UI-277, `take`). The table is measured as a table and given back its state in the
-   * same task, as above; a declared width that a preferring column makes the others keep (`kept`) stays part of the measurement.
+   * A table of a group measures its columns, each at the table's least width and at its widest, and reports them with their ids to the
+   * group, which hands every table of it the shared widths (R-UI-277, `take`). The table is measured as a table and given back its state
+   * in the same task, as above; a declared width that a preferring column makes the others keep (`kept`) stays part of the measurement.
    */
   private measureGrouped(host: HTMLElement, table: HTMLElement, region: HTMLElement, key: string): void {
     const columns = untracked(() => this.columns());
@@ -437,30 +435,35 @@ export class DataTable {
       key,
       this,
       {
-        columns: least.map((min, i) => ({ min, max: widest[i] ?? min })),
-        room: region.clientWidth,
-        start: region.getBoundingClientRect().left,
-        // A table stacks by its own columns (R-UI-174), never because another table of its group needs more room.
-        stacks: this.stack() && need > region.clientWidth + 0.5,
+        ids: columns.map((c) => c.id),
+        extents: {
+          columns: least.map((min, i) => ({ min, max: widest[i] ?? min })),
+          room: region.clientWidth,
+          start: region.getBoundingClientRect().left,
+          // A table stacks by its own columns (R-UI-174), never because another table of its group needs more room.
+          stacks: this.stack() && need > region.clientWidth + 0.5,
+        },
+        prefer: columns.findIndex((c) => c.prefer),
       },
-      columns.findIndex((c) => c.prefer),
-      (widths, start, own) => this.take(host, widths, start, own),
+      (widths, start, scope) => this.take(host, widths, start, scope),
     );
   }
 
   /**
-   * The group's widths, applied to this table's header cells (R-UI-277): each column at the same width in every table of the group, so
-   * a column starts at the same place in each. Null where this table's own columns do not fit: its rows stack. `own` marks widths that
-   * are this table's alone (`data-lines-own`), where the group's tables could not share their lines without stacking one that fits.
+   * The group's widths, applied to this table's header cells (R-UI-277): each column the group shares at the same width in every table
+   * of it, so the column starts at the same place in each. Null where this table's own columns do not fit: its rows stack. A table whose
+   * group could not share its lines over all its tables without stacking one that fits says how far it shares them: only with the
+   * tables of its own columns (`data-lines-columns`), or with none (`data-lines-own`).
    */
-  private take(host: HTMLElement, widths: readonly number[] | null, start: number, own: boolean): void {
+  private take(host: HTMLElement, widths: readonly number[] | null, start: number, scope: LineScope): void {
     const table = host.querySelector<HTMLElement>('table.data');
     const region = host.querySelector<HTMLElement>('.table-scroll');
     if (!table || !region) return;
     const columns = untracked(() => this.columns());
     const heads = Array.from(table.querySelectorAll<HTMLElement>(':scope > thead > tr > th'));
     const stacked = this.stack() && widths === null;
-    host.toggleAttribute('data-lines-own', own && !stacked);
+    host.toggleAttribute('data-lines-own', scope === 'table' && !stacked);
+    host.toggleAttribute('data-lines-columns', scope === 'columns' && !stacked);
     const shared = widths !== null && !stacked && widths.length === heads.length ? [...widths] : null;
     // A table that starts right of the group's start (in an indented section) has its first column narrower by its indent.
     if (shared && shared.length > 0) shared[0] = shared[0]! - Math.max(0, region.getBoundingClientRect().left - start);

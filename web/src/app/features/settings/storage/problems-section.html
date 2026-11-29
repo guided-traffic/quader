@@ -15,9 +15,11 @@
   <quader-loading i18n="@@storage.problems.history-loading">Loading the cells.</quader-loading>
 }
 
+<!-- When and Connection line up with the damaged copies' list of the section Integrity above (R-UI-277). -->
 <quader-data-table
   [caption]="caption"
   [columns]="columns"
+  group="storage-period"
   [loaded]="list.loaded()"
   [loading]="list.loading()"
   [loadingText]="loadingText"
@@ -31,7 +33,8 @@
   @for (p of list.items(); track p.kind + p.connection + p.startedAt) {
     <tr>
       <th scope="row" class="when">{{ p.startedAt | time }}</th>
-      <td translate="no">{{ p.connection }}</td>
+      <!-- A connection's name wraps after a hyphen, as in the damaged copies' list, whose column this one shares (R-UI-277). -->
+      <td class="wrap" translate="no">{{ p.connection }}</td>
       <td class="lines-cell">
         <div class="lines">
           <span class="line" [class.bad]="p.tone === 'error'" [class.warn]="p.tone === 'warning'"

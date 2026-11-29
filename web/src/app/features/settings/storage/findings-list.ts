@@ -38,9 +38,11 @@ export type FindingsShown = 'open' | 'all';
         <button class="btn btn-default btn-sm" type="button" [attr.aria-pressed]="shown() === 'all'" (click)="show('all')" i18n="@@storage.findings.all">All</button>
       </div>
     </div>
+    <!-- When and Connection line up with the problems' list of the section Problems below (R-UI-277). -->
     <quader-data-table
       [caption]="caption"
       [columns]="columns()"
+      group="storage-period"
       [loaded]="list.loaded()"
       [loading]="list.loading()"
       [loadingText]="loadingText"
@@ -55,7 +57,7 @@ export type FindingsShown = 'open' | 'all';
         @let st = state(f);
         <tr>
           <th scope="row" class="when">{{ f.detectedAt | time }}</th>
-          <td translate="no">{{ f.connection }}</td>
+          <td class="wrap" translate="no">{{ f.connection }}</td>
           <!-- The digest on its line, the first item that holds the blob under it; a path breaks anywhere (R-UI-174). -->
           <td class="item-cell lines-cell">
             <div class="lines">

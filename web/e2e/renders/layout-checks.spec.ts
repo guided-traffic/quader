@@ -1041,6 +1041,51 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(only(indented, 'column-lines'), describe(indented)).toEqual([]);
   });
 
+  test("R-UI-277 a role's table and a scanner kind's agree on their first four columns: found where those start apart, pass when shared", async ({
+    page,
+  }) => {
+    const roleHeads = ['Name', 'Node', 'Version', 'State', 'Heartbeat', 'Valkey'];
+    const scannerHeads = ['Name', 'Node', 'Version', 'State', 'State changed', 'Heartbeat', 'Tool'];
+    const role = (widths: readonly string[] = []): string => roleTable('api', 'node-a', widths, roleHeads);
+    const scanner = (widths: readonly string[] = []): string =>
+      roleTable('clamav', 'worker-node-with-a-long-name-03', widths, scannerHeads);
+    // The cells' widths and their padding of 16 px fill 1,400 px exactly, so the browser lays them out as given.
+    const wide = (html: string): string => `<div style="inline-size:1400px">${html}</div>`;
+    // Each laid out by its own values: the scanner's node pushes its version and state to the right.
+    const apart = await check(page, wide(role() + scanner()), '', true);
+    expect(
+      only(apart, 'column-lines').map((f) => f.text),
+      describe(apart),
+    ).toEqual(['Replicas of clamav']);
+    // The four shared widths in both, the rest of each its own.
+    const shared = await check(
+      page,
+      wide(
+        role(['200px', '260px', '90px', '150px', '254px', '254px']) + scanner(['200px', '260px', '90px', '150px', '160px', '158px', '158px']),
+      ),
+      '',
+      true,
+    );
+    expect(only(shared, 'column-lines'), describe(shared)).toEqual([]);
+    // The state wider in the scanner's table: its first four columns start together, the column after them does not.
+    const wider = await check(
+      page,
+      wide(
+        role(['200px', '260px', '90px', '150px', '254px', '254px']) + scanner(['200px', '260px', '90px', '170px', '140px', '158px', '158px']),
+      ),
+      '',
+      true,
+    );
+    expect(
+      only(wider, 'column-lines').map((f) => f.detail.slice(0, 22)),
+      describe(wider),
+    ).toEqual(['column 5 (State change']);
+    // Tables whose group shares their lines only within their own columns (the shared ones did not fit) are compared only with tables
+    // of the same columns.
+    const own = await check(page, wide(role() + scanner().replace('data-table-group="replicas"', 'data-table-group="replicas" data-lines-columns')), '', true);
+    expect(only(own, 'column-lines'), describe(own)).toEqual([]);
+  });
+
   test('R-UI-277 tables whose headers differ are not compared, and a sort arrow does not make a column another', async ({ page }) => {
     const found = await check(
       page,
@@ -1314,6 +1359,24 @@ test.describe('a short text cramped beside a column with room to spare (R-UI-173
   }) => {
     const found = await check(page, versions('4 minutes ago'), css('auto'));
     expect(only(found, 'cramped'), describe(found)).toEqual([]);
+  });
+
+  test("R-UI-277 room after the leading columns a group shares with tables of other columns is not room for a shared column", async ({
+    page,
+  }) => {
+    // The System page at 1,440 px (2026-11-29): a role's node in two lines beside its Heartbeat and Valkey with room, while the scanner
+    // tables' columns after the shared ones need that line where it is.
+    const replicas = (group: string, heads: readonly string[], cells: readonly string[]): string =>
+      `<div class="quader-data-table" data-table-group="${group}"><div class="table-frame"><div class="table-scroll">` +
+      `<table class="data" style="inline-size:700px"><thead><tr>${heads.map((h, i) => `<th scope="col"${i === 1 ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead>` +
+      `<tbody><tr><th scope="row">quader-api-6d8b9c7f5</th>${cells.map((c, i) => `<td${i === 0 ? ' class="n"' : ''}>${c}</td>`).join('')}</tr></tbody></table></div></div></div>`;
+    const css = 'th[scope="row"] { white-space: nowrap; } thead th:first-child { inline-size: 1px; } .n { inline-size: 80px; }';
+    const role = replicas('replicas', ['Name', 'Node', 'Heartbeat'], ['worker node large 02', '12:00']);
+    const scanner = (group: string): string => replicas(group, ['Name', 'Node', 'State changed', 'Tool'], ['n1', '3 hours ago', 'ClamAV 1.5.5']);
+    const apart = await check(page, role + scanner('scanners'), css);
+    expect(only(apart, 'cramped').map((f) => f.text), describe(apart)).toEqual(['worker node large 02']);
+    const shared = await check(page, role + scanner('replicas'), css);
+    expect(only(shared, 'cramped'), describe(shared)).toEqual([]);
   });
 
   test('R-UI-173 a wrapped grade beside a column whose own text wraps has no room to take, and passes', async ({

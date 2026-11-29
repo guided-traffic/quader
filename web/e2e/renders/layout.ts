@@ -1203,32 +1203,44 @@ export function layoutFindings(): LayoutFinding[] {
           shown(row) &&
           Array.from(row.cells).every((c) => c.colSpan === 1),
       );
-    // A table of a group shares its column widths with the group's other tables of the same columns (R-UI-277): room a column of this
-    // table leaves is used by a row of another, and is no room to give.
+    // A table of a group shares its column widths with the group's other tables of the same columns, and its leading columns with those
+    // whose headers read the same there (R-UI-277): room a shared column of this table leaves is used by a row of another, and is no
+    // room to give. A mate's cells count in the columns it shares.
     const host = table.closest('.quader-data-table[data-table-group]');
-    const heads = table.tHead?.rows[0]?.cells.length ?? 0;
+    const labelsOf = (t: HTMLTableElement): string[] => {
+      const cells = t.tHead?.rows[0]?.cells;
+      return cells ? Array.from(cells).map(primaryText) : [];
+    };
+    const own = labelsOf(table);
+    const shares = (t: HTMLTableElement): number => {
+      const labels = labelsOf(t);
+      if (labels.length === own.length && labels.every((l, i) => l === own[i])) return own.length;
+      let n = 0;
+      while (n < own.length && labels[n] === own[n]) n++;
+      return n >= 2 ? n : 0;
+    };
     const mates = host
       ? Array.from(
           document.querySelectorAll<HTMLTableElement>(
             `.quader-data-table[data-table-group="${CSS.escape(host.getAttribute('data-table-group') ?? '')}"] table.data`,
           ),
-        ).filter(
-          (t) =>
-            t !== table &&
-            shown(t) &&
-            getComputedStyle(t).display === 'table' &&
-            (t.tHead?.rows[0]?.cells.length ?? -1) === heads,
         )
+          .filter((t) => t !== table && shown(t) && getComputedStyle(t).display === 'table')
+          .map((t) => ({ t, upto: shares(t) }))
+          .filter((m) => m.upto > 0)
       : [];
-    const rows = [...rowsOf(table), ...mates.flatMap(rowsOf)];
+    const rows = [
+      ...rowsOf(table).map((row) => ({ row, upto: Infinity })),
+      ...mates.flatMap((m) => rowsOf(m.t).map((row) => ({ row, upto: m.upto }))),
+    ];
     const columns = new Map<
       number,
       { width: number; used: number; wraps: boolean; long: boolean; name: string }
     >();
     const candidates: { cell: Element; column: number; text: string }[] = [];
-    for (const row of rows) {
+    for (const { row, upto } of rows) {
       Array.from(row.cells).forEach((cell, i) => {
-        if (!shown(cell)) return;
+        if (i >= upto || !shown(cell)) return;
         const box = contentBox(cell);
         const col = columns.get(i) ?? {
           width: box.width,
@@ -1258,10 +1270,12 @@ export function layoutFindings(): LayoutFinding[] {
       });
     }
     if (candidates.length === 0) continue;
-    // The room the other columns have and use in no row, in a column without a wrapped text of its own.
+    // The room the other columns have and use in no row, in a column without a wrapped text of its own. Where the table shares only its
+    // leading columns with tables of other columns, the line after them is the group's: room on one side of it is not room for the other.
+    const lead = Math.min(own.length, ...mates.map((m) => m.upto));
     const givers = (except: number): { name: string; px: number }[] =>
       [...columns]
-        .filter(([i, c]) => i !== except && !c.wraps && c.width - c.used >= 1)
+        .filter(([i, c]) => i !== except && (i < lead) === (except < lead) &&!c.wraps && c.width - c.used >= 1)
         .map(([i, c]) => ({ name: c.name || `column ${i + 1}`, px: c.width - c.used }));
     // One cell per column: the one that needs the most room for its one line.
     const measured = new Map<number, { cell: Element; text: string; need: number }>();
@@ -1722,13 +1736,15 @@ export function layoutFindings(): LayoutFinding[] {
     }
   }
 
-  // Tables of the same columns on one page share their column lines (R-UI-277, the owner on 2026-11-29: "3 Tabellen mit ähnlichem
-  // Inhalt, unter einander, und trotzdem hast du sie unterschiedlich ausgerichtet"): two data tables shown as tables whose headers
-  // read the same, in the page or in one overlay, start each column but the first within a pixel of the same x. The headers' words
-  // are compared without their icons (a sort arrow says the sort, not the column), so a table that forgot its group is found as one
-  // whose group failed. A table in a block of a stacked list stands by that list's rules and is not compared, nor is one its group
-  // marks as laid out alone (`data-lines-own`: the group's tables do not fit their shared lines into the narrowest room).
-  const lineSets = new Map<string, { host: Element; starts: number[]; labels: string[] }[]>();
+  // Tables stacked on one page share the column lines of the columns they agree on (R-UI-277, the owner on 2026-11-29: "3 Tabellen mit
+  // ähnlichem Inhalt, unter einander, und trotzdem hast du sie unterschiedlich ausgerichtet"): two data tables shown as tables whose
+  // headers read the same in their first n ≥ 2 columns, in the page or in one overlay, start each of those columns but the first, and
+  // the column after them where both have one, within a pixel of the same x. The headers' words are compared without their icons (a
+  // sort arrow says the sort, not the column), so a table that forgot its group is found as one whose group failed. A table in a block
+  // of a stacked list stands by that list's rules and is not compared, nor is one its group marks as laid out alone (`data-lines-own`:
+  // the group's tables do not fit their shared lines into the narrowest room); one that shares its lines only with the tables of its
+  // own columns (`data-lines-columns`) is compared only with tables whose headers read the same throughout.
+  const lineTables: { host: Element; context: string; starts: number[]; labels: string[]; columnsOnly: boolean }[] = [];
   const headWords = (th: Element): string => {
     const words: string[] = [];
     const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
@@ -1747,28 +1763,38 @@ export function layoutFindings(): LayoutFinding[] {
       host.querySelectorAll(':scope > .table-frame > .table-scroll > table.data > thead > tr > th'),
     ).filter((th) => th.getBoundingClientRect().width > 1);
     if (heads.length < 2) continue;
-    const labels = heads.map(headWords);
     const overlay = host.closest('.cdk-overlay-pane');
-    const key = `${overlay ? pathOf(overlay) : 'page'}\n${labels.join('\n')}`;
-    const set = lineSets.get(key) ?? [];
-    set.push({ host, labels, starts: heads.map((th) => th.getBoundingClientRect().left) });
-    lineSets.set(key, set);
+    lineTables.push({
+      host,
+      context: overlay ? pathOf(overlay) : 'page',
+      labels: heads.map(headWords),
+      starts: heads.map((th) => th.getBoundingClientRect().left),
+      columnsOnly: host.hasAttribute('data-lines-columns'),
+    });
   }
-  for (const set of lineSets.values()) {
-    const first = set[0]!;
-    for (const other of set.slice(1)) {
-      // The first column starts where its table does: a table in an indented section starts further right by design.
-      const at = other.starts.findIndex((x, i) => i > 0 && Math.abs(x - first.starts[i]!) > 1);
+  lineTables.forEach((other, k) => {
+    for (const first of lineTables.slice(0, k)) {
+      if (first.context !== other.context) continue;
+      let n = 0;
+      while (n < first.labels.length && first.labels[n] === other.labels[n]) n++;
+      const same = n === first.labels.length && n === other.labels.length;
+      if (n < 2 || ((first.columnsOnly || other.columnsOnly) && !same)) continue;
+      // The first column starts where its table does: a table in an indented section starts further right by design. The column after
+      // the shared ones starts where the last of them ends.
+      const upto = Math.min(n + 1, first.starts.length, other.starts.length);
+      const at = other.starts.findIndex((x, i) => i > 0 && i < upto && Math.abs(x - first.starts[i]!) > 1);
       if (at < 0) continue;
       add(
         'column-lines',
         other.host,
         other.host.querySelector('caption')?.textContent ?? '',
-        `column ${at + 1} (${other.labels[at] || 'unnamed'}) starts at ${Math.round(other.starts[at]!)} px, in the table of the same ` +
-          `columns above at ${Math.round(first.starts[at]!)} px: the tables share no column lines (group them, R-UI-277)`,
+        `column ${at + 1} (${other.labels[at] || 'unnamed'}) starts at ${Math.round(other.starts[at]!)} px, in the table above whose ` +
+          `${same ? 'columns read the same' : `first ${n} columns read the same`} at ${Math.round(first.starts[at]!)} px: the tables ` +
+          `share no column lines (group them, R-UI-277)`,
       );
+      return;
     }
-  }
+  });
 
   return [...found.values()];
 }

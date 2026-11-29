@@ -221,12 +221,15 @@
                 </p>
               }
               @if (p.replicas.length > 0) {
-                <!-- One table per role and pool, the same columns: they share their column lines (R-UI-277). -->
+                <!-- One table per role and pool, the same columns: they share their column lines, the first four with the scanner
+                     kinds' tables below too (R-UI-277). -->
                 <quader-data-table [caption]="replicasCaption(g.role, p.pool)" [columns]="replicaColumns" group="replicas">
                   @for (r of p.replicas; track r.instanceUid) {
                     <tr>
-                      <th scope="row" translate="no">{{ r.name }}</th>
-                      <td translate="no">
+                      <!-- The name and the node wrap after a hyphen, as the scanner tables' do: their columns are shared with those,
+                           and an unbroken pod or node name would leave no room for the lines to fit together (R-UI-277). -->
+                      <th scope="row" class="wrap-name" translate="no">{{ r.name }}</th>
+                      <td class="wrap" translate="no">
                         @if (r.node; as v) {
                           {{ v }}
                         } @else {
