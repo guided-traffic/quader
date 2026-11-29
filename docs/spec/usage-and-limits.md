@@ -1078,8 +1078,8 @@ R-REPO-025 gains a step between 9 and 10:
 > engine forwards, a forwarded search): the caller's budget key must have room in `upstreamRequestsPerHour` and
 > `uncachedBytesPerHour`, and the remote's ceiling of the caller's class room in both of its figures. The upstream request is
 > counted here, for the budget key and the ceiling, in the same step as the decision and only when it is admitted: an upstream
-> request a figure or the parallel lease refuses is counted nowhere ([Q-LIM-110](#q-lim-110--an-upstream-request-step-9a-refuses-is-counted-nowhere-and-a-request-stage-7-refuses-is-given-back-to-the-endpoints-class)).
-> Without room: an existing expired document is served
+> request a figure or the parallel lease refuses is counted nowhere ([Q-LIM-110](#q-lim-110--an-upstream-request-step-9a-refuses-is-counted-nowhere-and-a-request-stage-7-refuses-is-given-back-to-the-endpoints-class)),
+> and one the remote engine then does not send is given back. Without room: an existing expired document is served
 > stale within `cache.maxStaleSeconds` (R-REPO-029) without contacting the upstream; otherwise 429 `upstream_limit_reached`. No
 > negative entry is written, the circuit is not touched.
 
@@ -1092,8 +1092,20 @@ R-REPO-025 gains a step between 9 and 10:
   after waiting passes 9a then.
 - Background requests (`proxy.PriorityBackground`) skip 9a; W-25's background download passes it for its triggering caller
   (R-LIM-037).
-- The hook is `(*Engine).mayFetch` beside `mayFill` in [internal/proxy/engine.go](../../internal/proxy/engine.go), called from
-  `Artifact` after `mayFill` and from `beforeFetch` in [metadata.go](../../internal/proxy/metadata.go).
+- The take returns the admitted request (`limits.Fetch`). The remote engine gives it back with `Fetch.NotSent` when it sends
+  nothing after all:
+
+  | Exit after 9a | Sent | Upstream request |
+  |---|---|---|
+  | slot queue timed out (`proxy.queue_timeout_seconds`) | no | given back |
+  | circuit open, or its state unreadable | no | given back |
+  | connect or transport failure | attempted | counted |
+  | any answer of the upstream | yes | counted |
+
+  The give-back is `OpGiveBack` of Q-LIM-110; the usage store does not learn the request unless a flush took it already. A
+  give-back that misses Valkey leaves the unit counted until its window ends.
+- Step 9a runs in `fetcher.run` ([fetch.go](../../internal/proxy/fetch.go)), `queryFetch` ([query.go](../../internal/proxy/query.go))
+  and `head` ([artifact.go](../../internal/proxy/artifact.go)), each before the slot and the circuit.
 
 Acceptance criteria:
 
@@ -1105,6 +1117,8 @@ Acceptance criteria:
   request; a request the ceiling refuses leaves the caller's own window untouched, one the caller's figure refuses the ceiling's, and
   a download the parallel lease refuses gives its upstream request back, in Valkey and on the replica's share
   (`TestR_LIM_022_ARefusedUpstreamRequestIsCountedNowhere`).
+- At `upstreamRequestsPerHour` 1, requests the open circuit or a timed-out slot queue answer leave the figure untouched
+  (`TestR_LIM_022_AnUpstreamRequestTheRemoteEngineDoesNotSendIsGivenBack`).
 
 ### R-LIM-023 · Slowing a download down
 Priority: **MVP** · Covers: BEYOND-030
@@ -3466,8 +3480,9 @@ its endpoint budget too. Decision 19's reason holds for both: a waiting client m
 **Choice:** (a). The give-back (`OpGiveBack`) runs in the script of the take: it subtracts the units from each current counter that
 still holds them, never below 0 and never in a counter that has expired, and skips a window that was only checked. On the replica's
 share the take and the give-back run on its memory (`MemoryLimits.Return`); a class's token bucket is refunded. A request a later stage
-refuses (the decision point, a 404, the remote engine's queue or circuit after 9a admitted the fetch) stays counted, as at stage 7: what
-counts is decided by the step that counts it (H-1600 names the cost of that for a circuit that is open).
+refuses (the decision point, a 404) stays counted, as at stage 7: what counts is decided by the step that counts it. The one
+exception is an upstream request 9a admitted that the remote engine then does not send (its queue or circuit): it is given back
+(R-LIM-022).
 
 **Rationale:** decision 19 is a rule about the caller, not about one window, so it holds wherever a refusal counted. The take of 9a costs
 nothing more than the transaction it replaces; the endpoint's class stays the one check every request of the endpoint meets, which is
@@ -4077,16 +4092,6 @@ Component: the key family `lim` (R-LIM-017). Subject: every mechanism in Valkey 
 Live in both modes, since Audit counts too. What makes it real: requests from very many anonymous prefixes create keys of up to 48
 hours' life; with `maxmemory-policy allkeys-lru` Valkey evicts the least recently used keys of every family, which costs duplicate
 upstream fetches (INV-11), not correctness.
-
-### H-1600 · An upstream request step 9a admitted counts also when the remote engine then sends nothing
-
-Component: step 9a and the remote engine after it (R-LIM-022, Q-LIM-110; [proxy/fetch.go](../../internal/proxy/fetch.go) `fetcher.run`,
-`fetcher.inSlot`, [query.go](../../internal/proxy/query.go), [artifact.go](../../internal/proxy/artifact.go) `head`). Subject: every
-budget key and ceiling with `upstreamRequestsPerHour`. Live in `enforce` and `audit`. What makes it real: 9a counts the upstream request
-when it admits it, before the fetch takes its slot and asks the circuit; a fetch the queue times out
-(`proxy.queue_timeout_seconds`) or the open circuit answers as assumed offline sends nothing upstream, and its upstream request stays
-counted. A client that retries against a remote whose upstream is down spends its upstream budget without reaching the upstream, and
-finds it used up when the upstream is back.
 
 ### H-1861 · The built-in limit profiles read in English in a German installation
 

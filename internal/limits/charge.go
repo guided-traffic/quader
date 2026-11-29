@@ -366,12 +366,13 @@ func (c *Charge) Admit(ctx context.Context) error {
 	return c.e.Admit(ctx, c)
 }
 
-// MayFetch is [Engine.MayFetch] for the charge: step 9a of R-REPO-025. A nil charge passes.
-func (c *Charge) MayFetch(ctx context.Context, repoID int64, artifactGet bool) error {
+// MayFetch is [Engine.MayFetch] for the charge: step 9a of R-REPO-025. It returns the admitted upstream request, which the
+// caller gives back with [Fetch.NotSent] when it then sends nothing. A nil charge passes with a nil fetch.
+func (c *Charge) MayFetch(ctx context.Context, repoID int64, artifactGet bool) (*Fetch, error) {
 	if c == nil || c.e == nil {
-		return nil
+		return nil, nil
 	}
-	return c.e.MayFetch(ctx, c, repoID, artifactGet)
+	return c.e.mayFetch(ctx, c, repoID, artifactGet)
 }
 
 // Reader is [Engine.Reader] for the charge: the counted and paced upstream body. A nil charge counts nothing.

@@ -88,6 +88,9 @@ type fetcher struct {
 	// (R-LIM-006). Nil counts nothing. exchanges counts the upstream requests the fetch sent; step 9a counted the first.
 	charge    *limits.Charge
 	exchanges int
+	// admitted is the upstream request step 9a admitted for the fetch, given back when the fetch then sends nothing (nil for a
+	// background request).
+	admitted *limits.Fetch
 }
 
 // exchanged returns the repository's share of the fetch's slot: its upstream exchange has ended.
@@ -134,16 +137,19 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		f.charge = e.o.Limits.System(rem.id)
 		defer f.charge.Done()
 	default:
-		if err := f.charge.MayFetch(ctx, rem.id, rq.Kind == Artifact && f.st.get); err != nil {
+		adm, err := f.charge.MayFetch(ctx, rem.id, rq.Kind == Artifact && f.st.get)
+		if err != nil {
 			f.st.budget = err
 			return flightResult{own: err}
 		}
+		f.admitted = adm
 	}
 	// The fetch charges its leader's budget key also after the leader's client left (a detached fetch, Q-LIM-5).
 	f.charge.Hold()
 	defer f.charge.Release()
 	cl, err := e.o.Clients.For(ctx, rem.Repo, rem.Settings)
 	if err != nil {
+		f.admitted.NotSent(ctx)
 		return flightResult{err: err}
 	}
 	f.cl = cl
@@ -159,6 +165,7 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		var hold *slotHold
 		var err error
 		if ctx, hold, err = e.acquireSlot(ctx, rq, f.fl); err != nil {
+			f.admitted.NotSent(ctx) // the queue timed out: nothing was sent (R-LIM-022)
 			return resultOf(err)
 		}
 		defer hold.release()
@@ -190,9 +197,11 @@ func (f *fetcher) inSlot(ctx context.Context) flightResult {
 	} else {
 		adm, err := e.circuitAdmit(ctx, rem)
 		if err != nil {
+			f.admitted.NotSent(ctx)
 			return flightResult{err: err}
 		}
 		if adm.open {
+			f.admitted.NotSent(ctx) // the open circuit answers: nothing was sent (R-LIM-022)
 			return flightResult{err: assumedOffline(adm.retryAfter)}
 		}
 		defer adm.release()

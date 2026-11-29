@@ -351,21 +351,25 @@ func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) er
 	}
 	f.cl = cl
 	// Step 9a: the HEAD the engine forwards is an upstream request of the caller (R-LIM-006, R-LIM-022).
-	if err := limits.FromContext(ctx).MayFetch(ctx, rem.id, false); err != nil {
+	fetch, err := limits.FromContext(ctx).MayFetch(ctx, rem.id, false)
+	if err != nil {
 		return withStatus(err, CacheStatus{})
 	}
 	hold, wait, err := e.slots.acquire(ctx, rem.id, rem.Settings.Limits.MaxConcurrentFetches, e.o.Config.QueueTimeout())
 	e.m.queueWait.WithLabelValues(rem.Repo.Name.String()).Observe(wait.Seconds())
 	if err != nil {
+		fetch.NotSent(ctx) // nothing was sent: the upstream request is given back (R-LIM-022)
 		return err
 	}
 	defer hold.release()
 	f.wait, f.hasWait = wait, true
 	adm, err := e.circuitAdmit(ctx, rem)
 	if err != nil {
+		fetch.NotSent(ctx)
 		return err
 	}
 	if adm.open {
+		fetch.NotSent(ctx)
 		return assumedOffline(adm.retryAfter)
 	}
 	defer adm.release()

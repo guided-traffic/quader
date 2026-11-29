@@ -270,21 +270,25 @@ func (e *Engine) queryFetch(ctx context.Context, rq QueryRequest, cl *upstream.C
 		charge: limits.FromContext(ctx),
 	}
 	// Step 9a: a forwarded search is an upstream request of its caller (R-LIM-006, R-LIM-022).
-	if err := f.charge.MayFetch(ctx, rem.id, false); err != nil {
+	fetch, err := f.charge.MayFetch(ctx, rem.id, false)
+	if err != nil {
 		return nil, err
 	}
 	hold, wait, err := e.slots.acquire(ctx, rem.id, rem.Settings.Limits.MaxConcurrentFetches, e.o.Config.QueueTimeout())
 	e.m.queueWait.WithLabelValues(rem.Repo.Name.String()).Observe(wait.Seconds())
 	if err != nil {
+		fetch.NotSent(ctx) // nothing was sent: the upstream request is given back (R-LIM-022)
 		return nil, err
 	}
 	defer hold.release()
 	f.wait, f.hasWait = wait, true
 	adm, err := e.circuitAdmit(ctx, rem)
 	if err != nil {
+		fetch.NotSent(ctx)
 		return nil, err
 	}
 	if adm.open {
+		fetch.NotSent(ctx)
 		return nil, assumedOffline(adm.retryAfter)
 	}
 	defer adm.release()

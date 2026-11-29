@@ -779,8 +779,42 @@ func (e *Engine) sentUnsent(ds []unsentDrop) {
 // parallel lease refuses after the take admitted it is given back (Q-LIM-110). A nil charge (a background request, a replica
 // without the limits) passes.
 func (e *Engine) MayFetch(ctx context.Context, c *Charge, repoID int64, artifactGet bool) error {
+	_, err := e.mayFetch(ctx, c, repoID, artifactGet)
+	return err
+}
+
+// Fetch is an upstream request step 9a admitted. The remote engine gives it back with NotSent when it then sends nothing.
+type Fetch struct {
+	c     *Charge
+	op    cluster.LimitOp
+	taken bool // the take added to its windows; one audit let through without room added nothing
+	local bool
+	once  sync.Once
+}
+
+// NotSent gives back the upstream request step 9a admitted, when the remote engine sends nothing after all: the slot queue timed
+// out or the circuit answered open (R-LIM-022). The windows lose the take as with a refusal by the parallel lease (Q-LIM-110), and
+// the usage store does not learn the request unless a flush took it already. A second call, and one on a nil fetch, does nothing.
+func (f *Fetch) NotSent(ctx context.Context) {
+	if f == nil || f.c == nil {
+		return
+	}
+	f.once.Do(func() {
+		if f.taken {
+			f.c.e.giveBack(ctx, f.op, f.local)
+		}
+		for {
+			n := f.c.upstreamCounted.Load()
+			if n <= 0 || f.c.upstreamCounted.CompareAndSwap(n, n-1) {
+				return
+			}
+		}
+	})
+}
+
+func (e *Engine) mayFetch(ctx context.Context, c *Charge, repoID int64, artifactGet bool) (*Fetch, error) {
 	if c == nil || c.Subject.Kind == KindSystem {
-		return nil
+		return nil, nil
 	}
 	x := e.index()
 	f := c.Figures()
@@ -835,25 +869,30 @@ func (e *Engine) MayFetch(ctx context.Context, c *Charge, repoID int64, artifact
 	}
 	res, local, err := e.run(ctx, &b)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if takeOp >= 0 {
 		if err := e.decideFetch(ctx, c, res[takeOp], chks, class, el, local); err != nil {
-			return err
+			return nil, err
 		}
 	}
+	taken := takeOp >= 0 && res[takeOp].Admitted
 	if parOp >= 0 {
 		if err := e.parallel(ctx, c, res[parOp].Count, local); err != nil {
-			if takeOp >= 0 && res[takeOp].Admitted {
+			if taken {
 				e.giveBack(ctx, b.Ops[takeOp], local)
 			}
-			return err
+			return nil, err
 		}
 	}
 	// Only an upstream request that goes on is one (R-LIM-006): the usage store and the metric learn it now.
 	e.m.upstream(c.Subject.Kind)
 	c.upstreamCounted.Add(1)
-	return nil
+	adm := &Fetch{c: c, taken: taken, local: local}
+	if taken {
+		adm.op = b.Ops[takeOp]
+	}
+	return adm, nil
 }
 
 // fetchCheck is one figure of step 9a: its window's index in the take, its limit, and whether it is the remote's ceiling.

@@ -735,6 +735,74 @@ func TestR_LIM_022_ARefusedUpstreamRequestIsCountedNowhere(t *testing.T) {
 			}
 		}
 	})
+	t.Run("an upstream request the remote engine then does not send is given back, in Valkey and on the replica's share", func(t *testing.T) {
+		notSent := func(r *rig, addr string, repo int64, times int) {
+			c := r.e.Begin(anonCaller(addr), qname.Repo{})
+			defer r.e.Finish(c)
+			adm, err := c.MayFetch(ctx, repo, false)
+			if err != nil {
+				t.Fatalf("the request that is not sent: %v", err)
+			}
+			for range times {
+				adm.NotSent(ctx)
+			}
+		}
+		for _, down := range []bool{false, true} {
+			f := two
+			if down {
+				f[UpstreamRequestsPerHour] = 4 // a share of 2 on each of 2 replicas
+			}
+			r := newRig(t, ModeEnforce, f)
+			r.store.down.Store(down)
+			if err := fetch(r, "198.51.100.43", 5); err != nil {
+				t.Fatal(err)
+			}
+			for range 5 {
+				notSent(r, "198.51.100.43", 5, 2) // a second NotSent gives back nothing more
+			}
+			if err := fetch(r, "198.51.100.43", 5); err != nil {
+				t.Fatalf("down %v, the second upstream request after five not sent: %v", down, err)
+			}
+			if err := fetch(r, "198.51.100.43", 5); codeOf(err) != CodeUpstreamLimitReached {
+				t.Fatalf("down %v, a third upstream request: %v", down, err)
+			}
+			r.e.Flush(ctx)
+			if _, _, _, _, up, _ := r.usage.sum(); up != 2 {
+				t.Fatalf("down %v, the usage store counts %d upstream requests, want the 2 sent", down, up)
+			}
+		}
+		r := newRig(t, ModeEnforce, two) // the anonymous ceiling of repository 21 is 3 an hour
+		for i := range 4 {
+			notSent(r, "203.0.113."+strconv.Itoa(80+i), 21, 1)
+		}
+		for i := range 3 {
+			if err := fetch(r, "203.0.113."+strconv.Itoa(90+i), 21); err != nil {
+				t.Fatalf("the ceiling's request %d after four not sent: %v", i, err)
+			}
+		}
+	})
+	t.Run("in audit a request admitted without room gives back nothing it did not add", func(t *testing.T) {
+		r := newRig(t, ModeAudit, two)
+		for range 2 {
+			if err := fetch(r, "198.51.100.44", 5); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c := r.e.Begin(anonCaller("198.51.100.44"), qname.Repo{})
+		adm, err := c.MayFetch(ctx, 5, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		adm.NotSent(ctx)
+		r.e.Finish(c)
+		if err := fetch(r, "198.51.100.44", 5); err != nil {
+			t.Fatal(err)
+		}
+		r.e.Flush(ctx)
+		if _, _, _, _, up, ev := r.usage.sum(); up != 3 || ev["audit:upstreamRequestsPerHour"] != 2 {
+			t.Fatalf("audit: %d upstream requests, events %v; want 3 and two would-limits", up, ev)
+		}
+	})
 	t.Run("in audit the request goes upstream and is counted where it went, its would-limit recorded", func(t *testing.T) {
 		r := newRig(t, ModeAudit, two)
 		for i := range 4 {

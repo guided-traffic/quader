@@ -45,7 +45,7 @@ func (c *Charge) StartBackground(ctx context.Context, repoID int64) (t Ticket, o
 		return Ticket{}, false, nil
 	}
 	bg := c.Background(repoID)
-	if err := bg.MayFetch(ctx, repoID, false); err != nil {
+	if _, err := bg.MayFetch(ctx, repoID, false); err != nil {
 		bg.pendBg.Store(0)
 		bg.Done()
 		return Ticket{}, true, err
