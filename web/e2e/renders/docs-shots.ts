@@ -46,7 +46,8 @@ export const docsShots: readonly DocsShot[] = [
   },
   // Security and compliance (docs/manual/security/): one region of the screen each page works on.
   { id: 'vulnerabilities-report', screen: 'vulnerabilities', kind: 'plain', state: '', region: 'main quader-vulnerability-report' },
-  { id: 'vulnerabilities-version', screen: 'package-version-npm-graded', kind: 'plain', state: '', region: 'main quader-package-vulnerabilities' },
+  // Findings of one severity follow the order the scan job wrote them, which differs per seed: the advisories' numbers are masked.
+  { id: 'vulnerabilities-version', screen: 'package-version-npm-graded', kind: 'plain', state: '', region: 'main quader-package-vulnerabilities', maskNumbers: true },
   { id: 'security-dashboard', screen: 'security', kind: 'auditor', state: '', region: 'main quader-vulnerability-report' },
   { id: 'signatures-version', screen: 'package-version-signatures', kind: 'plain', state: '', region: 'main quader-version-signatures' },
   // Its figures count every artifact of the instance and its scans, which grow with whatever the instance has stored before the run.
