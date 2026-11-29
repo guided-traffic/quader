@@ -385,7 +385,7 @@ describe('App shell', () => {
     expect(help()?.getAttribute('href')).toBe('/docs/formats/files');
     await TestBed.inject(Router).navigateByUrl('/admin/system/jobs');
     await fixture.whenStable();
-    expect(help()?.getAttribute('href')).toBe('/docs/operate/operations');
+    expect(help()?.getAttribute('href')).toBe('/docs/operate/monitor');
     await TestBed.inject(Router).navigateByUrl('/admin/system/backups');
     await fixture.whenStable();
     expect(help()?.getAttribute('href')).toBe('/docs/operate/backup-and-restore');

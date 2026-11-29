@@ -1,0 +1,27 @@
+- region "Status":
+  - heading "Status" [level=2]
+  - term: Last success
+  - definition: No backup yet
+  - term: Expected interval
+  - definition: 1 d
+- region "Runs":
+  - heading "Runs" [level=2]
+  - button "Filters"
+  - paragraph: There is no backup run yet.
+- region "Stored backups":
+  - heading "Stored backups" [level=2]
+  - paragraph: No run has listed the target yet.
+  - term: Target
+  - definition: –
+  - term: Expected interval
+  - definition: 1 d
+- region "Start a backup now":
+  - heading "Start a backup now" [level=2]
+  - paragraph: "No button on this screen starts a backup. Run this command with access to the cluster:"
+  - text: kubectl -n <namespace> create job --from=cronjob/<cronjob> <cronjob>-manual-1795921655
+  - button "Copy the command"
+  - paragraph: The installation does not say its namespace or its CronJob name. Replace the placeholders in angle brackets.
+  - list:
+    - listitem: The run appears in the list below once its pod has started.
+    - listitem: It records the trigger schedule, like a scheduled run, and is told apart by its pod name, which is the name of the Job.
+    - listitem: One backup runs at a time. A run started while another is active ends without writing.

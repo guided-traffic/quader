@@ -1,0 +1,10 @@
+- heading "Maintenance mode" [level=2]:
+  - button "Maintenance mode" [expanded]
+- paragraph: Refuse every write during a migration or an incident.
+- paragraph: In read-only mode every write is refused with 503 and the message below, for example during a storage migration or an incident. Downloads, sign-in, creating and revoking tokens, and this switch keep working.
+- paragraph: "Normal mode: writes are accepted."
+- group "Maintenance mode settings":
+  - text: Maintenance mode settings
+  - checkbox "Read-only maintenance mode"
+  - text: Read-only maintenance mode
+- button "Save changes (maintenance mode)" [disabled]

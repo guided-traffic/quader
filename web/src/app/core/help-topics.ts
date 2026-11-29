@@ -71,7 +71,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/admin/groups', 'administer/sign-in-and-identity'],
   ['/admin/service-accounts', 'administer/sign-in-and-identity'],
   ['/admin/settings', 'administer/sign-in-and-identity'],
-  ['/admin/settings/general', 'operate/operations'],
+  ['/admin/settings/general', 'operate/maintenance'],
   // >>> malware
   ['/admin/settings/malware', 'security/malware-scanning'],
   ['/security/malware', 'security/malware-scanning'],
@@ -89,9 +89,9 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/admin/permissions', 'administer/permissions'],
   ['/admin/roles', 'administer/permissions'],
   ['/admin/dashboard', 'administer/dashboard'],
-  ['/admin/system', 'operate/operations'],
+  ['/admin/system', 'operate/monitor'],
   ['/admin/system/backups', 'operate/backup-and-restore'],
-  ['/admin/audit', 'operate/operations'],
+  ['/admin/audit', 'operate/audit-log'],
   // >>> M4b vulnerabilities
   ['/admin/advisory-sources', 'security/vulnerability-sources'],
   // <<< M4b vulnerabilities

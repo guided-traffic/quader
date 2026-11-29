@@ -23,7 +23,7 @@ func loads(t *testing.T, name string, text []byte) *manual.Page {
 	fsys := fstest.MapFS{
 		"nav.yaml": {Data: []byte("sections:\n" +
 			"  - {id: operate, title: Operate, icon: dns, summary: Run it., pages: [" +
-			"{id: configuration, kind: task}, {id: installation, kind: task}, {id: troubleshooting, kind: runbook}, {id: operations, kind: task}]}\n" +
+			"{id: configuration, kind: task}, {id: installation, kind: task}, {id: troubleshooting, kind: runbook}, {id: audit-log, kind: task}]}\n" +
 			"  - {id: administer, title: Administer, icon: shield, summary: Run it., pages: [{id: permissions, kind: task}]}\n" +
 			"  - {id: reference, title: Reference, icon: menu_book, summary: Look it up., pages: [" +
 			"{id: configuration, kind: reference}, {id: helm-values, kind: reference}, {id: api, kind: reference}, " +
@@ -31,7 +31,7 @@ func loads(t *testing.T, name string, text []byte) *manual.Page {
 		"operate/configuration.md":   stub("Configuration", ""),
 		"operate/installation.md":    stub("Install", ""),
 		"operate/troubleshooting.md": stub("Troubleshooting", ""),
-		"operate/operations.md":      stub("Operations", "## The audit log\n"),
+		"operate/audit-log.md":       stub("Audit log", ""),
 		"administer/permissions.md":  stub("Permissions", ""),
 		"reference/configuration.md": stub("Configuration keys", "## `audit`\n"),
 		"reference/helm-values.md":   stub("Helm values", ""),

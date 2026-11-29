@@ -97,6 +97,24 @@ export const docsShots: readonly DocsShot[] = [
     state: 'sections',
     region: 'main quader-format-settings >> nth=0',
   },
+  // Operate (docs/manual/operate/): the seeded scanner pods of System status (the replicas of the profile name its machine), the audit
+  // log's rows, the section Maintenance mode opened, the Backups tab.
+  {
+    id: 'system-status',
+    screen: 'admin-system',
+    kind: 'admin',
+    state: 'scanners-current',
+    region: 'main [data-testid="scanner-replicas"]',
+  },
+  { id: 'audit-log', screen: 'admin-audit-rows', kind: 'admin', state: 'rows', region: 'main quader-audit-log', height: 520 },
+  {
+    id: 'general-maintenance',
+    screen: 'admin-settings-general-sections',
+    kind: 'admin',
+    state: 'sections',
+    region: 'main quader-disclosure >> nth=3',
+  },
+  { id: 'backups', screen: 'admin-system-backups', kind: 'admin', state: '', region: 'main quader-backups-page' },
 ];
 
 /**

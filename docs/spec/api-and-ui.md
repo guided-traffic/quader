@@ -9824,7 +9824,7 @@ download** clears it.
 Priority: **P1** · Covers: quader-only
 
 *Built* (T-26 package B): the same files as R-UI-211; the manual's section
-[Downloads from upstreams](../manual/operate/operations.md#downloads-from-upstreams).
+[Downloads from upstreams](../manual/operate/monitor.md#downloads-from-upstreams).
 
 - **The section Finished (n)**, under Running, newest first, at most 100. Each row:
   - Line 1: as a running row; with an outcome other than `completed`, a badge after the name: **Failed** (error, with its icon) with
@@ -17046,7 +17046,7 @@ the attempt line is.
 the room they take is room where it is needed. The development agent would revisit this if lists with many long details become hard
 to scan, with a clamp to a few lines and a control to expand.
 **Applied:** R-UI-038 (the Jobs bullet); [operations-and-observability.md](operations-and-observability.md) Q-OPS-186 types the
-members. Code: `web/src/app/features/system/job-table.ts`; the manual page [operations.md](../manual/operate/operations.md#jobs).
+members. Code: `web/src/app/features/system/job-table.ts`; the manual page [monitor.md](../manual/operate/monitor.md#jobs).
 
 ### Q-UI-173 · The slowest accepted avatar is measured against the decode deadline and pinned in the performance run
 

@@ -12103,7 +12103,7 @@ time of a Valkey it does not run. Revisit when a start during an ordinary failov
 Sentinels fail over), or when the measured failover times change (a new Valkey operator, other Sentinel settings).
 
 **Applied:** R-HA-056 (the configuration block); [README.md](../../README.md) (the configuration reference);
-[operations.md](../manual/operate/operations.md). The chart passes `config.valkey.startup_answer_timeout` through like every other
+[monitor.md](../manual/operate/monitor.md). The chart passes `config.valkey.startup_answer_timeout` through like every other
 key of the section; no chart file changes.
 
 ### Q-HA-333 · The Bastion does not wait for Valkey's first answer
@@ -13202,7 +13202,7 @@ neither the README's sizing table nor the manual said how much memory the primar
 **Choice:** (a). **Rationale:** the preflight checks what it can read, and it can read `max_connections` but not the memory the server
 has. The figure is one measurement on the development profile; it is replaced when a reference load test measures the profiles
 ([H-803](#h-803--the-sizing-profiles-are-not-measured)). **Applied in the spec:** R-HA-016; the [README](../../README.md)'s sizing
-profiles and the manual's [operations](../manual/operate/operations.md#scaling-api-packages-and-worker).
+profiles and the manual's [maintenance](../manual/operate/maintenance.md#scale-the-roles).
 
 ### Q-HA-487 · The Valkey outage with a replaced packages pod runs in the nightly's npm-ha, not only in the closing run
 

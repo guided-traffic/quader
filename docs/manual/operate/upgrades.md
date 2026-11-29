@@ -30,7 +30,7 @@ This ends with the first stable release.
 ## Before you upgrade
 
 1. Read the release notes, as above, and adjust your values file to any renamed or removed key.
-2. Back up the PostgreSQL database with the tools of your database platform, such as the backups of [CloudNativePG](https://cloudnative-pg.io/documentation/). Migrations are not reversible. Quader's own backup ([Backups](operations.md#backups)) restores into a new, empty installation and is no rollback of an upgrade, so back up the database here as well. The object store needs no extra step: migrations do not touch it.
+2. Back up the PostgreSQL database with the tools of your database platform, such as the backups of [CloudNativePG](https://cloudnative-pg.io/documentation/). Migrations are not reversible. Quader's own backup ([Backups](backup-and-restore.md#the-backups-tab)) restores into a new, empty installation and is no rollback of an upgrade, so back up the database here as well. The object store needs no extra step: migrations do not touch it.
 3. Check that the new chart accepts your values. Rendering runs the chart's schema and its checks without changing anything:
 
    ```shell
@@ -133,7 +133,7 @@ A correction of stored data runs after the upgrade as a job on a worker, not in 
 5. **Admin area › System › System status** shows **All ready**; every replica in the replica table shows the new **Version**, and the **Database** part shows the new **Schema version**.
 6. Sign in, open a repository and download a file, as a quick check of the full request path.
 
-[Monitoring and operations](operations.md) describes the metrics and logs to watch.
+[Monitor](monitor.md) describes the metrics and logs to watch.
 
 ## Bastions
 

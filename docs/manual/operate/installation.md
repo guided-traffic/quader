@@ -182,7 +182,7 @@ config:
       bucket: quader-backups        # example: a bucket of its own, not the bucket of an object-store connection
 ```
 
-By default the backup pods reach the target with the default credential chain of their pod, such as a workload identity on their ServiceAccount (`backup.serviceAccount.annotations`); for static keys, set `config.backup.target.credentials.source: static` and name the Secret in `secrets.backupTarget.existingSecret`. When a connection uses static keys (`credentials_source: static`), the backup pods also need the `backupSource` of its entry in `secrets.storageConnections`, a login that may only read its bucket. [Backups](operations.md#backups) shows the runs.
+By default the backup pods reach the target with the default credential chain of their pod, such as a workload identity on their ServiceAccount (`backup.serviceAccount.annotations`); for static keys, set `config.backup.target.credentials.source: static` and name the Secret in `secrets.backupTarget.existingSecret`. When a connection uses static keys (`credentials_source: static`), the backup pods also need the `backupSource` of its entry in `secrets.storageConnections`, a login that may only read its bucket. [Backups](backup-and-restore.md#the-backups-tab) shows the runs.
 
 ## Install
 
@@ -243,7 +243,7 @@ Every command that changes something writes an audit event with the actor `admin
 4. In the UI, **Admin area › System › System status** shows **All ready** when every replica is ready and none is degraded, and lists the **Installation** version, the **Replicas by role**, the **Database** schema version, the **Valkey** connection and the **Stored-secret keys** each replica holds.
 5. The effective configuration of a pod: `kubectl -n quader exec deploy/quader-api -- /usr/local/bin/quader admin config validate`.
 
-[Monitoring and operations](operations.md) describes the metrics and the day-to-day checks.
+[Monitor](monitor.md) describes the metrics and the day-to-day checks.
 
 ## Remove an installation
 

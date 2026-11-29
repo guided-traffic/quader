@@ -2,7 +2,7 @@
 
 Every event type the audit log of this version stores, by category, with the details each event carries.
 
-The log is under **Admin area › System › Audit log** (the capability `audit:read`); [Monitor](../operate/operations.md#the-audit-log) says how to filter and export it. An event names its actor, outcome, source and target beside the details listed here.
+The log is under **Admin area › System › Audit log** (the capability `audit:read`); [Audit log](../operate/audit-log.md) says how to filter and export it. An event names its actor, outcome, source and target beside the details listed here.
 
 | Recorded | Meaning |
 |---|---|

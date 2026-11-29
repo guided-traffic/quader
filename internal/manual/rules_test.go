@@ -13,8 +13,7 @@ import (
 var notRewritten = []string{
 	"bastion/bastion", "bastion/browsing-a-bastion",
 	"operate/overview", "operate/installation", "operate/configuration", "operate/tls-and-certificates", "operate/endpoints",
-	"operate/storage", "operate/upgrades", "operate/operations", "operate/backup-and-restore", "operate/runbook",
-	"operate/troubleshooting", "operate/limitations",
+	"operate/storage", "operate/upgrades",
 }
 
 // TestR_UI_276_TheManualKeepsThePageRules: every page of the embedded documentation but those not yet rewritten keeps the page rules
