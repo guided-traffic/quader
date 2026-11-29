@@ -6,12 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/common/expfmt"
+
 	"github.com/guided-traffic/quader/internal/bastion/handover"
 	"github.com/guided-traffic/quader/internal/bastion/maintest"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outbound"
-	"github.com/prometheus/common/expfmt"
 )
 
 // TestR_BAS_075_TheStoresAnswersCountUnderTheHandoversPurpose: the link client and the client of the main installation share the

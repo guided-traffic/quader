@@ -443,14 +443,14 @@ func versionSpellings(in ExposureRuleInput, canon catalog.VersionCanon, format, 
 			ptr := fmt.Sprintf("%s%s/%d", prefix, l.ptr, i)
 			if lit, ok := pat.Literal(); ok {
 				if c, ok := canon.Canonical(lit); ok && c != lit {
-					ps = append(ps, ProblemField{Pointer: ptr, Code: errs.CodeInvalidPattern,
-						Detail: fmt.Sprintf("%s compares versions in their canonical form; write %q as %q", format, v, c)})
+					detail := fmt.Sprintf("%s compares versions in their canonical form; write %q as %q", format, v, c)
+					ps = append(ps, ProblemField{Pointer: ptr, Code: errs.CodeInvalidPattern, Detail: detail})
 				}
 				continue
 			}
 			if lower && HasUpperCase(v) {
-				ps = append(ps, ProblemField{Pointer: ptr, Code: errs.CodeInvalidPattern,
-					Detail: fmt.Sprintf("%s compares versions in lower case; write %q in lower case, as it is applied", format, v)})
+				detail := fmt.Sprintf("%s compares versions in lower case; write %q in lower case, as it is applied", format, v)
+				ps = append(ps, ProblemField{Pointer: ptr, Code: errs.CodeInvalidPattern, Detail: detail})
 			}
 		}
 	}
