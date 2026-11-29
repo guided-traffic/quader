@@ -87,6 +87,24 @@ var signatureObjectRE = regexp.MustCompile(`/api/v1/signatures/objects/([0-9a-f]
 // Prepare post-processes one rendered answer. A JSON answer is decoded, stripped and encoded again with its members in name order;
 // any other text has its links rewritten; bytes that are neither are kept as they are (a signature object).
 func Prepare(body []byte, contentType string, rw Rewrite) (Prepared, error) {
+	return prepare(body, contentType, rw, nil)
+}
+
+// newestCheckRE names the facts of the malware check of a package's newest version in a page of a list of packages: when it was
+// checked and under which set (malware-scanning.md Q-MAL-133 as the owner revised it on 2026-11-29, R-UI-255).
+var newestCheckRE = regexp.MustCompile(`^/items/\d+/malware/(scannedAt|database|databaseBuiltAt)$`)
+
+// PreparePackages post-processes a page of a list of packages, an index page (R-BAS-113, R-BAS-130): as Prepare, but each package's
+// malware member, its newest version's, keeps when it was checked and under which set, so that a list's mark at a Bastion says how
+// current the check is (the owner, 2026-11-29: "Im Allgemeinen sollen auf der Übersichtsseite immer die Vulnerabilities und
+// Malware-Analyse der neusten veröffentlichten Version stehen"). The three change only with a new check of that version, never with a
+// new set alone; which part decides stays out (decidedBy), since it changes as the set in use ages the checks.
+func PreparePackages(body []byte, rw Rewrite) (Prepared, error) {
+	return prepare(body, "application/json", rw, newestCheckRE.MatchString)
+}
+
+// prepare is Prepare; a time member whose pointer keep matches stays in the document instead of leaving it for the state.
+func prepare(body []byte, contentType string, rw Rewrite, keep func(string) bool) (Prepared, error) {
 	refs := signatureRefs(body)
 	switch {
 	case isJSON(contentType):
@@ -98,6 +116,14 @@ func Prepare(body []byte, contentType string, rw Rewrite) (Prepared, error) {
 		}
 		times := map[string]any{}
 		v = strip(v, "", times, rw)
+		if keep != nil {
+			for ptr, val := range times {
+				if keep(ptr) {
+					putBack(v, ptr, val)
+					delete(times, ptr)
+				}
+			}
+		}
 		if top, ok := v.(map[string]any); ok {
 			delete(top, "nextCursor") // the main installation's cursor names nothing at a Bastion
 		}
@@ -305,6 +331,32 @@ func (rw Rewrite) text(s string) string {
 		s = strings.ReplaceAll(s, q, q[:1]+dataPath)
 	}
 	return s
+}
+
+// putBack sets the member a JSON pointer (RFC 6901) of the strip names, where its parent is an object; the pointer's segments are
+// member names and array indexes, as strip writes them.
+func putBack(doc any, ptr string, val any) {
+	parts := strings.Split(ptr, "/")[1:]
+	at := doc
+	for i, p := range parts {
+		p = strings.ReplaceAll(strings.ReplaceAll(p, "~1", "/"), "~0", "~")
+		switch x := at.(type) {
+		case map[string]any:
+			if i == len(parts)-1 {
+				x[p] = val
+				return
+			}
+			at = x[p]
+		case []any:
+			n, err := strconv.Atoi(p)
+			if err != nil || n < 0 || n >= len(x) || i == len(parts)-1 {
+				return
+			}
+			at = x[n]
+		default:
+			return
+		}
+	}
 }
 
 // escapePointer escapes a member name for a JSON pointer (RFC 6901).

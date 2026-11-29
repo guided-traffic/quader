@@ -1528,9 +1528,9 @@ signatures' dates and the bounds alone ([Q-MAL-138](../spec/malware-scanning.md#
 a much-downloaded artifact whose check the main installation calls due reads "under older signatures" at the Bastion, and the part that
 decides a unit's word is the main installation's choice, made with demand. Live by design for every public artifact that is downloaded. The
 mark never says more than the dates show: "Checked" and "No malware found" are the main installation's verdict either way, and the details
-name the set then and today with their dates. A list at a Bastion carries no time of a check and its mark no class at all
+name the set then and today with their dates. A list of versions at a Bastion carries no time of a check and its mark no class at all
 ([Q-MAL-139](../spec/malware-scanning.md#q-mal-139--a-list-at-a-bastion-names-no-class-the-versions-page-does)); the version's page says
-it. What would close it: the main installation's class in each version's state, which changes every public version's state at every new
+it. A list of packages carries its newest version's check (Q-MAL-133 as revised on 2026-11-29) and is classed like a version's page. What would close it: the main installation's class in each version's state, which changes every public version's state at every new
 set and carries a trace of demand to the Bastion (W-36's B.15, option b).
 
 ### H-2356 · The anonymous ceiling is a share per replica without Valkey, and requests in flight pass its hour

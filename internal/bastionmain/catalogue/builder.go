@@ -590,7 +590,9 @@ func (r *run) indexPages(ctx context.Context, target string, at func(int) iface.
 		if err != nil {
 			return nil, nil, err
 		}
-		p, err := Prepare(doc, "application/json", r.rw)
+		// A row keeps its newest version's check facts (PreparePackages); the fingerprint's summary (index) does not, so a rescan that
+		// finds the same writes the pages it changed and renders no package again.
+		p, err := PreparePackages(doc, r.rw)
 		if err != nil {
 			return nil, nil, err
 		}

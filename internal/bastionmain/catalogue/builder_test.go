@@ -97,7 +97,10 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 			return `{"items":[]}`, true
 		}
 		return `{"items":[{"id":"` + pkgID + `","format":"npm","name":"left-pad","latestVersion":"` + f.latest + `","downloadCount":51,
-			"vulnerabilityGrade":{"grade":"B","checkedAt":"` + f.now + `"}}],"nextCursor":null}`, true
+			"vulnerabilityGrade":{"grade":"B","checkedAt":"` + f.now + `"},
+			"malware":{"state":"clean","scannedAt":"` + f.now + `","database":"27001","databaseBuiltAt":"2026-11-26T07:58:00Z","files":1,
+				"currentFiles":1,"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"},"engine":"1.5.5","age":"current",
+				"pressure":3,"due":false}}],"nextCursor":null}`, true
 	case "/api/v1/packages/" + pkgID:
 		return `{"id":"` + pkgID + `","name":"left-pad","downloadCount":51,"latestVersion":"` + f.latest + `"}`, true
 	case "/api/v1/packages/" + pkgID + "/vulnerabilities":
@@ -273,6 +276,16 @@ func TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck(t *testing.T) {
 		if p == "state" || strings.HasSuffix(p, "/state") {
 			continue
 		}
+		// A page of a list of packages keeps its newest version's check (the owner, 2026-11-29; Q-MAL-133 as revised): when and under
+		// which set, so that the list's mark classes it; the rest of the strip holds there too.
+		if p == "index/0" || strings.HasSuffix(p, "/index/0") {
+			row := string(d)
+			if !strings.Contains(row, `"scannedAt":"2026-11-26T10:00:00Z"`) || !strings.Contains(row, `"database":"27001"`) ||
+				!strings.Contains(row, `"databaseBuiltAt":"2026-11-26T07:58:00Z"`) {
+				t.Errorf("%s lost its newest version's check: %s", p, d)
+			}
+			d = []byte(strings.NewReplacer(`"scannedAt"`, "", `"database"`, "", `"databaseBuiltAt"`, "").Replace(row))
+		}
 		// Nor what a malware state says of the main installation's scanners, its demand or the set in use (B.15, R-MAL-039); the part that
 		// decides a unit moves with its check. A grade's database moves with its check, and the analyser's version is the main
 		// installation's (R-VULN-051, Q-VULN-296).
@@ -297,18 +310,32 @@ func TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck(t *testing.T) {
 }
 
 // TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged: a second run renders no unit whose fingerprint is unchanged, even though a
-// rescan moved every time; a changed fingerprint renders the package again, and a document whose bytes are equal is not written;
-// a package gone from the index is deleted whole.
+// rescan moved every time, and writes only the pages of the lists of packages, whose rows keep their newest version's check (Q-MAL-133
+// as revised); a run after it writes nothing; a changed fingerprint renders the package again, and a document whose bytes are equal is
+// not written; a package gone from the index is deleted whole.
 func TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged(t *testing.T) {
 	store, api := cataloguetest.New(), newFake()
 	key := catalogue.PackageKey{Format: "npm", Name: "left-pad"}
 	store.Packages[key] = "f1"
 	b := builder(store, api)
 	run(t, b, reg(true, true))
-	seq := store.Seq(regID)
+	pages := 0
+	for p := range store.Raw(regID) {
+		if p == "index/0" || strings.HasSuffix(p, "/index/0") {
+			pages++
+		}
+	}
 
 	api.set(func(f *fakeAPI) { f.now = "2026-11-26T11:00:00Z" })
 	rep := run(t, b, reg(true, true))
+	if rep.Rendered != 0 || rep.Documents != pages {
+		t.Fatalf("a rescan: %+v (want no package rendered and only the %d pages of the lists written)", rep, pages)
+	}
+	if i := string(store.Raw(regID)["index/0"]); !strings.Contains(i, `"scannedAt":"2026-11-26T11:00:00Z"`) {
+		t.Fatalf("the index kept the older check: %s", i)
+	}
+	seq := store.Seq(regID)
+	rep = run(t, b, reg(true, true))
 	if rep.Rendered != 0 || rep.Documents != 0 || store.Seq(regID) != seq {
 		t.Fatalf("an unchanged catalogue was written: %+v, seq %d to %d", rep, seq, store.Seq(regID))
 	}

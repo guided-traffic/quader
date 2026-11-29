@@ -6632,7 +6632,10 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
   Q-MAL-133; revised on 2026-11-26 by W-36's P3): a malware member's `engine`, `scannerInstance`, `age`, `pressure`, `due`,
   `nextCheckInDays`, `downloadsSince` and `currentFiles` are dropped from every document, and its `decidedBy` moves into the version's
   `state` with the check's `scannedAt`, `database` and `databaseBuiltAt`: the engine and the replica are facts of the main installation's
-  infrastructure, the rest changes with every set and carries a trace of demand (Q-BAS-358).
+  infrastructure, the rest changes with every set and carries a trace of demand (Q-BAS-358). One exception (Q-MAL-133 as revised on
+  2026-11-29): a page of an index (`index/<n>`, a project's and a repository's) keeps the three facts of each package's newest version,
+  so that a list's mark says how current its check is; they change with a new check of that version, not with a set, and the package's
+  fingerprint is taken without them, so a rescan writes the pages of the index it changed and renders no package again.
 - **Nor the database or the analyser's version of a grade** ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-051,
   Q-VULN-296; W-36's P7): a grade's `database` moves into the version's `state` with its `checkedAt`, as a scanned manifest's does with
   its `scannedAt`, since it changes with every rescan under a new database; `scannerVersion` is dropped from every document, as a malware
