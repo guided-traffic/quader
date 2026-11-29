@@ -909,70 +909,31 @@ Acceptance criteria:
 ### R-BAS-014 · Writes through a Bastion are refused by the main installation
 Priority: **MVP** · Covers: quader-only
 
-*Superseded on 2026-11-26 by the owner's [Q-BAS-336](#q-bas-336--the-bastion-refuses-a-write-itself):* a Bastion refuses a write itself, before it reads the
-body and without a request to the main installation, with `403 read_only` and a detail that names nothing of the main installation
-([R-BAS-095](#r-bas-095--writes-are-refused-by-the-bastion-itself), R-BAS-099). The probe below, the main installation's admission of a
-probe as the anonymous caller for routing (Q-BAS-118), the headers `Quader-Bastion-Probe` and `Quader-Bastion-Route` and the detail that
-names the main installation's URL go; the main installation's refusal of a forwarded write stays as R-BAS-095's backstop with the neutral
-detail, and the forward of a path outside the package families keeps answering `404`. *Built by E15 on 2026-11-26:* the probe below,
-`bastionmain.IsProbe`, the probe's admission in `BastionRouteAuth` and the probes' replay cache at the Bastion are gone; the requirement is
-R-BAS-095's. *Checked by W-35's P8 on 2026-11-26:* the Bastion's refusal and the main installation's backstop both answer
-`errs.ReadOnlyDetail`, "This address is read-only: it serves downloads and accepts no uploads.", which names no address; the paragraphs
-below that say the refusal points at the main installation describe the interface up to version 7. *Revised on 2026-11-26 by E7 (interface version 8,
-[Q-BAS-351](#q-bas-351--until-e15-a-probe-is-recognized-by-its-form-and-a-read-route-with-a-body-is-the-format-tables)):* the headers
-`Quader-Bastion-Probe` and `Quader-Bastion-Route` are gone. The Bastion forwards a request that matches a read route with a body of the
-format table (`readWithBody`, R-BAS-095) at once, with its body and the caller's credential, and probes every other request of a method
-other than `GET` and `HEAD`; the main installation recognizes a probe by its form, a forward of such a method without a body and without a
-caller's credential (`bastionmain.IsProbe`), and refuses every probe at the route match, a read route's as well (H-2293), so it answers no
-`204` any more. The bullets below that name the two headers or the `204` describe the interface up to version 7.
+A Bastion refuses every write itself and sends none to the main installation ([R-BAS-095](#r-bas-095--writes-are-refused-by-the-bastion-itself),
+the owner's [Q-BAS-336](#q-bas-336--the-bastion-refuses-a-write-itself)). This requirement is the main installation's side: two backstops
+for a forward that should not reach it, so that a defect of a Bastion writes nothing. *Corrected to the code on 2026-11-29:* until then the
+text described the write probe of the interface up to version 8 (Q-BAS-38, Q-BAS-81, Q-BAS-108, Q-BAS-118, Q-BAS-351), which E15 removed
+on 2026-11-26 with `bastionmain.IsProbe`, the probe's admission for routing and the probes' replay cache at the Bastion.
 
-The Bastion is read-only for package content (owner, [Q-BAS-2](#q-bas-2--the-bastion-is-read-only-for-package-content)). It
-answers a write in the client's protocol shape and points at the main installation, without format knowledge of its own
-([Q-BAS-38](#q-bas-38--writes-are-refused-by-the-main-installation-from-a-bodiless-probe)):
+| A forward (Bastion token in `Quader-Bastion-Authorization`) | Answer | Where |
+|---|---|---|
+| a path outside `/api/<format>/`, `/files/` and the registry root `/v2/`, judged as the router decodes it segment by segment (`/api/%76%31/tokens` is `/api/v1/tokens`), any method, any credential | `404 not_found` as problem details, before authentication; never `bastion_token_invalid` ([Q-BAS-115](#q-bas-115--a-request-with-quader-bastion-authorization-is-a-forward-and-a-forward-reaches-only-the-package-families)) | the recognition, `bastionmain` |
+| a write without a credential where the endpoint refuses anonymous requests | `401`, the authentication stage's, as for a read | the authentication stage |
+| a method other than `GET` and `HEAD` on a route whose kind is `Upload`, `Delete` or `Admin`, or whose coarse action is not `read` ([Q-BAS-74](#q-bas-74--a-write-is-a-route-of-a-writing-kind-or-a-coarse-action-other-than-read)) | `403 read_only` in the format's error shape (R-ARCH-023) with `errs.ReadOnlyDetail`, "This address is read-only: it serves downloads and accepts no uploads.", which names no address; after the route match, before any decision, handler or body read; marked `pass` | the marking stage's route observer, `bastionmark` |
+| a read route that takes a body (`readWithBody`: npm's bulk audit, the registry's `POST /v2/_token`) | served as the caller's own request | the format's handler |
 
-- A request with a method other than `GET` and `HEAD` is first sent to the main installation as a **probe**: the same method,
-  path and query, the request headers of R-BAS-021, `Content-Length: 0`, no body, no caller credential, and
-  `Quader-Bastion-Probe: 1`. The Bastion reads none of the caller's body while it waits.
-- The probe carries no credential of a caller by design. The authentication stage admits a recognized probe as the anonymous caller
-  for routing only, whatever the anonymous switches say, so that it reaches the route match ([Q-BAS-118](#q-bas-118--a-write-probe-is-admitted-as-the-anonymous-caller-for-routing-only));
-  every route below `/api/<format>/`, `/files/` and `/v2/` tells the marking stage its kind there first (the registry's version check
-  answers `GET` and `HEAD` only and decides nothing), and the probe goes no further; no other route may serve below the families
-  (`httpserver.CheckDoors` at start-up).
-- The main installation's middleware answers a Bastion probe after routing and before any handler or body read:
-  - a route whose `RouteKind` is `Upload`, `Delete` or `Admin`, or whose coarse action is not `read`: `403` with the problem
-    code `read_only` in the format's error shape (R-ARCH-023), whose detail names no address: `This address is read-only: it
-    serves downloads and accepts no uploads.` (R-BAS-099 row 1; until E16 it named the main installation's URL of the addressed
-    repository);
-  - a read route that takes a body (npm's `POST …/-/npm/v1/security/advisories/bulk`): `204` with `Quader-Bastion-Route:
-    read-with-body`;
-  - no route: the format's or the core's `404`.
-- The Bastion reads `Quader-Bastion-Route` of the probe answer before its client removes the `Quader-Bastion-` headers
-  ([Q-BAS-108](#q-bas-108--the-route-of-a-probe-answer-is-read-before-the-marking-is-stripped)).
-- The Bastion replays a `403` or `404` probe answer to the caller and keeps it per method and path for
-  `bastion.cache.metadata_revalidate_after`. After a `204` it forwards the real request with its body (at most
-  `bastion.main.max_forwarded_body`; a larger body answers `413` from the Bastion) and the caller's credential; the answer is
-  `pass`. A request with a body above the limit is refused before the probe. The credential of the real request is checked after the `204` ([Q-BAS-81](#q-bas-81--a-write-is-decided-by-the-probe-first-its-credential-is-checked-only-if-the-real-request-is-forwarded)).
-- A forward of any path outside `/api/<format>/`, `/files/` and the registry root `/v2/` (R-BAS-051) - judged on the path as the router decodes it, segment by segment, so
-  `/api/%76%31/tokens` is `/api/v1/tokens` - answers `404 not_found` as problem details of the management API before authentication,
-  whatever its method and credential: a forward reaches no route of the management API, the login tree or the UI ([Q-BAS-115](#q-bas-115--a-request-with-quader-bastion-authorization-is-a-forward-and-a-forward-reaches-only-the-package-families)).
-- A forwarded non-probe write that reaches the main installation anyway (a defect) is refused the same way, since the
-  Bastion token makes every write `read_only`.
-- The test is the route's kind and action, not the method alone ([Q-BAS-74](#q-bas-74--a-write-is-a-route-of-a-writing-kind-or-a-coarse-action-other-than-read)):
-  a `PUT`, `DELETE` or `POST` on an `Upload`, `Delete` or `Admin` route, or on any route whose coarse action is not `read`, is
-  refused whoever sent it; npm's family of unimplemented endpoints (`Admin`, whatever the method) is therefore `403
-  read_only` to a Bastion, where a direct client gets its `404` or `501`. The real request of a read route that takes a
-  body (npm's audit) is served.
+The test is the route's kind and action, not the method: npm's family of unimplemented endpoints (`Admin`, whatever the method) is `403
+read_only` to a forward, where a direct client gets its `404` or `501`.
 
 Acceptance criteria:
 
-- `npm publish` against the Bastion prints `E403` with the read-only sentence and without the main installation's URL in the message,
-  and `dotnet nuget push` exits non-zero with `403`; the main installation records no `package.published`, and the Bastion's byte counter shows that less than
-  64 KiB of the upload body were read.
-- `npm audit` through the Bastion returns the main installation's answer.
-- 1,000 `PUT` requests to one path within a minute cause one probe to the main installation.
-- With nothing `public`, the probe of `npm publish` answers `403 read_only` with the read-only sentence through the
-  real authentication stage, the probe of `npm audit` `403` too (since interface version 8), a forward with a body is no probe, and no
-  handler runs (`TestR_BAS_014_AProbeIsAnsweredThroughTheRealAuthenticationStage`).
+- A forward of the management API, the interface, the login tree or the UI, plainly or with escapes the router decodes, answers `404
+  not_found` and runs no stage behind the recognition (`TestR_BAS_014_AForwardReachesOnlyThePackageFamilies`), through the real chain too
+  (`TestR_BAS_014_AForwardOutsideThePackageFamiliesReachesNoRoute`, `test/integration/bastioniface`).
+- A forwarded write with a credential is refused `403 read_only` with the neutral detail and reaches no handler, in the fake format and in
+  the real ones (`TestR_BAS_095_TheBackstopRefusesAForwardedWrite`, `TestR_BAS_095_TheBackstopInRealFormats`); without a credential and
+  with anonymous access off it is the authentication stage's `401` (`TestR_BAS_095_AForwardedWriteIsTheAuthenticationStagesAndThenTheBackstops`).
+- A write to `/files/` is refused by the observer before any decision (`TestR_BAS_014_FilesWritesAreRefusedByTheObserver`).
 
 ### R-BAS-015 · Revocation feed
 Priority: **MVP** · Covers: RMT-040
