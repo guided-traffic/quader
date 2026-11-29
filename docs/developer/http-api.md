@@ -421,7 +421,8 @@ transaction of its own. With it:
 6. `Run` returning an `*errs.Error` below 500 is stored as above (replayed like any outcome); any other error rolls everything
    back and stores nothing.
 7. A response with a secret sets `Outcome.SecretID`: the body is sent to this client and never stored; a replay calls
-   `IdempotentOp.SecretReplay` (the identity area answers 409 `token_already_issued` with `tokenId`).
+   `IdempotentOp.SecretReplay` (the identity area answers 409 `token_already_issued` with `tokenId`). A body that holds a Quader token
+   without it is rolled back with a `500` (`holdsToken`), never stored.
 8. A value that exists only after the commit hooks ran, such as the epoch of a write (`Quader-Authz-Epoch`, raised by the change
    log just before `COMMIT`), is set by `Outcome.Finish`. `Do` registers it as a `Before` hook after the ones `Run` registered, so
    it sees their results, and the stored outcome, and with it every replay, carries the value.

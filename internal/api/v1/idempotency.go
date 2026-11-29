@@ -8,8 +8,10 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -267,6 +269,11 @@ func (i *Idempotency) run(w http.ResponseWriter, r *http.Request, req idemReques
 			if err != nil {
 				return err
 			}
+			if out.SecretID == "" && holdsToken(body) {
+				// An operation that returns a token without declaring it would store the token in plaintext for the
+				// retention period: the operation is rolled back instead (R-API-014).
+				return errs.Wrap(errors.New("an idempotent answer holds a Quader token without Outcome.SecretID: "+req.route), "api.idempotency")
+			}
 			bodyText, err = qs.CompleteIdempotencyKey(ctx, q.CompleteIdempotencyKeyParams{
 				PrincipalID: req.principal, IdemKey: req.key, Status: int16(out.Status), //nolint:gosec // 200..204
 				Headers: hdr, Body: storedBody(body, out.SecretID), SecretID: out.SecretID,
@@ -400,6 +407,24 @@ func encodeOutcome(out Outcome) (headers, body string, err error) {
 	}
 	bb, err := json.Marshal(out.Body)
 	return string(hb), string(bb), err
+}
+
+// holdsToken reports whether a body that is about to be stored holds a Quader token: a "qdr_" followed by the rest of a token
+// whose checksum holds (token.Check), so a token in any member of any operation's answer is found and nothing else is.
+func holdsToken(body string) bool {
+	for i := strings.Index(body, "qdr_"); i >= 0; {
+		if i+token.Length <= len(body) {
+			if _, err := token.Check(body[i : i+token.Length]); err == nil {
+				return true
+			}
+		}
+		next := strings.Index(body[i+1:], "qdr_")
+		if next < 0 {
+			return false
+		}
+		i += next + 1
+	}
+	return false
 }
 
 func storedBody(body, secretID string) string {

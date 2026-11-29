@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
+	"github.com/guided-traffic/quader/internal/auth/token"
 )
 
 func newWidgetTable(e *env) { e.exec(widgetSchema) }
@@ -98,6 +99,24 @@ func TestIdempotentCreate(t *testing.T) {
 		}
 		if b := send(t, e.cluster(nodes[1]), "POST", "/test/widgets", map[string]any{"name": "rolled-back"}, h...); b.Status != 201 || b.Header.Get("Idempotency-Replayed") != "" {
 			t.Fatalf("%d %s", b.Status, b.Body)
+		}
+	})
+
+	t.Run("R-API-014 an answer that holds a token it does not declare is rolled back and never stored", func(t *testing.T) {
+		raw, err := token.Generate(token.TypePAT)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := append(append([]string{}, caller...), "Idempotency-Key", "k-token")
+		body := map[string]any{"name": "leaks-a-token", "labels": map[string]string{"note": raw}}
+		if a := send(t, e.cluster(nodes[0]), "POST", "/test/widgets", body, h...); a.Status != 500 {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		if n := e.scalar("SELECT count(*) FROM quader.widgets WHERE name = 'leaks-a-token'"); n != 0 {
+			t.Fatal("the operation was not rolled back")
+		}
+		if n := e.scalar("SELECT count(*) FROM quader.api_idempotency_keys WHERE idem_key = 'k-token'"); n != 0 {
+			t.Fatal("the answer with the token was stored")
 		}
 	})
 

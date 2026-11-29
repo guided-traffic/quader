@@ -78,7 +78,8 @@ held a frame and a pointer string per level, memory in proportion to the square 
 outcome, keyed by principal and key. The key is scoped to the authenticated principal, so one caller cannot replay or probe
 another caller's key; a replay requires the same method, route and request body hash. An outcome that contains a secret is
 declared by the operation (`Outcome.SecretID`): its body is sent once and never stored, and the table keeps only the secret's
-identifier. Rows are read and written on the request pool and removed hourly by `idempotency-cleanup`.
+identifier. An outcome that holds a Quader token (`qdr_`, the length and the checksum of `token.Check`) without the declaration is not
+stored: `Idempotency.Do` rolls the operation back and answers `500`. Rows are read and written on the request pool and removed hourly by `idempotency-cleanup`.
 
 ## What this does not cover
 
@@ -117,14 +118,12 @@ Live when `server.trusted_proxies` does not name the proxy in front of Quader: e
 the anonymous class (5 requests per second, burst 20 by default) is spent by all of them together. With the proxy trusted, one
 NAT in front of many users does the same for those users.
 
-### H-115 · Nothing detects an operation that returns a secret without declaring it
+### H-115 · Nothing detects an operation that returns a secret other than a Quader token without declaring it
 
-Live for every idempotent operation that returns a secret. The three that do today declare it with `Outcome.SecretID`, so
-their bodies are sent once and never stored: the creation of a token ([tokens_api.go](../../internal/api/v1/tokens_api.go)), of a
-service account's technical token ([technical_tokens_api.go](../../internal/api/v1/technical_tokens_api.go)) and of a Bastion
-registration's token ([bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go)). Nothing detects an operation that forgets the declaration: its secret is stored in plaintext JSON in `api_idempotency_keys`
-for the retention period. The check for it is a review item and the E1.2 database dump scan, not code in `Idempotency.Do`. What makes
-it real: a new operation that returns a credential behind an `Idempotency-Key` without the declaration.
+Dormant: the operations that return a secret return Quader tokens and declare them (`Outcome.SecretID`), and an undeclared Quader token
+is refused before it is stored (above). A secret of another kind (a generated password, a key) that a later operation returns behind an
+`Idempotency-Key` without the declaration would be stored in plaintext JSON in `api_idempotency_keys` for the retention period. The check
+for it is a review item. What makes it real: such an operation.
 
 ### H-809 · A write path that does not pass the four doors of the read-only mode is not refused
 

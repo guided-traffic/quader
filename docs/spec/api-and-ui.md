@@ -754,7 +754,8 @@ the server accepts 1 to 255 printable ASCII characters. The header is optional.
 - The row is the only state, and it lives in PostgreSQL, so a retry behaves the same on every
   replica (INV-18). A first request whose replica is cut off during a drain or crash rolls back
   and stores nothing, and its retry, on whichever replica it reaches, runs again.
-- Responses that contain a secret are never stored. A replayed token creation answers 409
+- Responses that contain a secret are never stored; an answer that holds a Quader token its operation did not declare is rolled
+  back and answers 500. A replayed token creation answers 409
   `token_already_issued` with the extension `tokenId`, so the client can revoke that token and
   retry with a new key; the secret is not reproduced.
 
