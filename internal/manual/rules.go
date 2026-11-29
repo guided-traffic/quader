@@ -99,9 +99,8 @@ func measure(doc ast.Node, src []byte) pageStats {
 	return st
 }
 
-// CheckRules checks every page against the page rules of its kind, except the pages notRewritten names (`<section>/<page>`),
-// which are held to the rules once they are rewritten: a page of that list that keeps every rule must leave it, so the list only
-// shrinks.
+// CheckRules checks every page against the page rules of its kind, except the pages notRewritten names (`<section>/<page>`, the
+// fixtures' plain pages; the manual itself names none): a page of that list that keeps every rule must leave it.
 func CheckRules(m *Manual, notRewritten []string) []error {
 	var problems []error
 	for _, key := range notRewritten {

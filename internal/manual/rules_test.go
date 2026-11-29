@@ -8,19 +8,13 @@ import (
 	docs "github.com/guided-traffic/quader/docs/manual"
 )
 
-// notRewritten are the pages the content packages have not yet rewritten to the page rules (Q-UI-1678): each takes its pages off
-// this list, and the last one removes it. A page on it that keeps every rule fails the test until it leaves.
-var notRewritten = []string{
-}
-
-// TestR_UI_276_TheManualKeepsThePageRules: every page of the embedded documentation but those not yet rewritten keeps the page rules
-// of its kind, and none of those not yet rewritten keeps them all.
+// TestR_UI_276_TheManualKeepsThePageRules: every page of the embedded documentation keeps the page rules of its kind (Q-UI-1678).
 func TestR_UI_276_TheManualKeepsThePageRules(t *testing.T) {
 	m, err := Load(docs.Files, "/docs/")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range CheckRules(m, notRewritten) {
+	for _, p := range CheckRules(m, nil) {
 		t.Error(p)
 	}
 }

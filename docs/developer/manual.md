@@ -103,8 +103,8 @@ R-UI-276. Where the text explains a flow, a decision or a sequence, draw it; whe
 | runbook | 2,500 | a table |
 
 Every page: a summary of one sentence, at most 25 words, not "This page …"; no sentence over 40 words outside tables and code; a table,
-diagram or screenshot. A page not yet rewritten is on `notRewritten` of [rules_test.go](../../internal/manual/rules_test.go); take it off
-when you rewrite it.
+diagram or screenshot. The docs test holds every page of the manual to these rules
+([rules_test.go](../../internal/manual/rules_test.go)).
 
 **A diagram.** Write the block with `accTitle:` and `accDescr:` (one line each; `%% accTitle:` for `block-beta`, which has no such
 statement), then `make docs-diagrams` (seconds, no stack) and commit the new `_diagrams/<hash>.svg` and `manifest.json`. A changed block
@@ -185,7 +185,6 @@ A page or heading a screen links to that is renamed fails `tsc` through the gene
 
 ## What is not done yet
 
-- No internet export (D5); the pages on `notRewritten` of [rules_test.go](../../internal/manual/rules_test.go) are
-  today's, moved, not yet rewritten (the Bastion's, C6).
+- No internet export (D5).
 - A Bastion serves no documentation; the one link of a view the Bastion shares (an Ansible role's "How to publish a role") opens
   `/docs/…` there, which the Bastion answers 404.
