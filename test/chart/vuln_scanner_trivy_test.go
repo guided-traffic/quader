@@ -493,8 +493,8 @@ func TestR_HA_042_TheLinksAdmitTheirOneSender(t *testing.T) {
 	}
 }
 
-// Q-VULN-185, Q-HA-347: the dev profile lets the chart issue its pairs, and the manual's example of named Secrets gives the worker and the
-// two scanners client authentication and each kind its name, which the links check.
+// Q-VULN-185, Q-HA-347: the dev profile lets the chart issue its pairs, and the manual names a Secret per kind and says which name each
+// kind's pair carries and that the worker and the scanners allow client authentication, which the links check.
 func TestR_HA_066_TheDocumentedPairsAllowTheLinksOfEachKind(t *testing.T) {
 	read := func(t *testing.T, path string) string {
 		t.Helper()
@@ -512,11 +512,15 @@ func TestR_HA_066_TheDocumentedPairsAllowTheLinksOfEachKind(t *testing.T) {
 	}
 	manual := read(t, "docs/manual/operate/tls-and-certificates.md")
 	for _, kind := range []string{"worker", "vuln-scanner-trivy", "malware-scanner-clamav", "malware-updater-freshclam"} {
-		if !strings.Contains(manual, "  name: quader-tls-"+kind+"\n") || !strings.Contains(manual, "- quader-"+kind+".quader.svc\n") {
-			t.Errorf("the manual's example of named Secrets lacks the pair of %s with its name", kind)
+		if !strings.Contains(manual, "    "+kind+": quader-tls-"+kind+" ") {
+			t.Errorf("the manual's example of named Secrets lacks the Secret of %s", kind)
 		}
 	}
-	if !strings.Contains(manual, "usages: [digital signature, server auth, client auth]") {
-		t.Fatal("the manual's example does not give the worker and the scanners client authentication, which their links need")
+	prose := strings.Join(strings.Fields(manual), " ")
+	if !strings.Contains(prose, "A pair names `<fullname>-<kind>.<namespace>.svc`") {
+		t.Error("the manual does not say which name each kind's pair carries, which the links check")
+	}
+	if !strings.Contains(prose, "those of the worker and the scanners also allow `client auth`") {
+		t.Error("the manual does not give the worker and the scanners client authentication, which their links need")
 	}
 }
