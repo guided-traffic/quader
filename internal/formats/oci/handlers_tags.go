@@ -2,6 +2,8 @@ package oci
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -24,6 +26,35 @@ func jsonReply(w http.ResponseWriter, status int, contentType string, v any) err
 	h.Set("Content-Type", contentType)
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
+	_, err = w.Write(body)
+	return err
+}
+
+// tagsReply answers a page of a tags list with a strong ETag of its body and its Link, or 304 when If-None-Match names that ETag: a
+// Bastion, or any client, revalidates the page instead of fetching it whole (R-BAS-023, R-BAS-058). The page is the caller's, filtered
+// by what it may read, so is its tag. The caller sets Link before.
+func tagsReply(w http.ResponseWriter, rq *formats.Request, doc tagsDoc) error {
+	body, err := json.Marshal(doc)
+	if err != nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "The registry could not encode its answer.", errs.WithCause(err))
+	}
+	h := w.Header()
+	sum := sha256.New()
+	sum.Write(body)
+	sum.Write([]byte{0})
+	sum.Write([]byte(h.Get("Link")))
+	etag := hex.EncodeToString(sum.Sum(nil)[:16])
+	h.Set("ETag", `"`+etag+`"`)
+	if matchesETag(rq.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return nil
+	}
+	h.Set("Content-Type", "application/json")
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
+	if rq.Method == http.MethodHead {
+		return nil
+	}
 	_, err = w.Write(body)
 	return err
 }
@@ -107,7 +138,7 @@ func (f *Format) handleTagsList(ctx context.Context, rq *formats.Request, w http
 	if next != "" {
 		w.Header().Set("Link", tagsListLink(rq, n, next))
 	}
-	return jsonReply(w, http.StatusOK, "application/json", doc)
+	return tagsReply(w, rq, doc)
 }
 
 // tagsScanBudget bounds the tags one request reads past without listing them (the ones the caller may not read).

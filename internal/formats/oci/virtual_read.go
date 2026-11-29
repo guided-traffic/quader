@@ -491,7 +491,7 @@ func (f *Format) virtualTagsList(ctx context.Context, rq *formats.Request, w htt
 	if next != "" {
 		w.Header().Set("Link", tagsListLink(rq, n, next))
 	}
-	return jsonReply(w, http.StatusOK, "application/json", doc)
+	return tagsReply(w, rq, doc)
 }
 
 // pageVisible takes the first n tags of the sorted union that the caller may read on the virtual repository itself (its exposure and the

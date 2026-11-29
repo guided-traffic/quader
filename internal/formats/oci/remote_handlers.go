@@ -378,7 +378,7 @@ func (f *Format) remoteTagsList(ctx context.Context, rq *formats.Request, w http
 	}
 	doc := tagsDoc{Name: rq.Host.Links(rq).ClientName(clientName), Tags: []string{}}
 	if n == 0 {
-		return jsonReply(w, http.StatusOK, "application/json", doc)
+		return tagsReply(w, rq, doc)
 	}
 	d, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: TaglistPath(name)}, "")
 	if err != nil {
@@ -408,7 +408,7 @@ func (f *Format) remoteTagsList(ctx context.Context, rq *formats.Request, w http
 	if next != "" {
 		w.Header().Set("Link", tagsListLink(rq, n, next))
 	}
-	return jsonReply(w, http.StatusOK, "application/json", doc)
+	return tagsReply(w, rq, doc)
 }
 
 // tagSource is the tags a page is filled from: the stored document's window after `last`, and, when the upstream cut its answer, the

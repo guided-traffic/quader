@@ -179,8 +179,8 @@ func (w *statusWriter) Flush() { _ = http.NewResponseController(w.ResponseWriter
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // handleRoot answers a GET on the registry URL with 200 {} (R-NPM-001).
-func (f *Format) handleRoot(_ context.Context, _ *formats.Request, w http.ResponseWriter) error {
-	return writeJSON(w, http.StatusOK, struct{}{})
+func (f *Format) handleRoot(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	return writeTaggedJSON(w, rq, struct{}{})
 }
 
 // handleDeferred answers the endpoints npm defines and quader does not implement.

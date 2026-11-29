@@ -3,6 +3,8 @@ package npm
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/npm/document"
 	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 	"github.com/guided-traffic/quader/internal/formats/npm/publish"
@@ -428,6 +431,36 @@ func writePublished(w http.ResponseWriter, pkg, rev string) error {
 }
 
 // writeJSON writes a JSON body with its status.
+// writeTaggedJSON writes a document a Bastion keeps (R-BAS-023, R-BAS-058) with writeTagged.
+func writeTaggedJSON(w http.ResponseWriter, rq *formats.Request, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return writeTagged(w, rq, b)
+}
+
+// writeTagged answers 200 with a JSON body and a strong ETag of its bytes, or 304 when If-None-Match holds that ETag: a Bastion,
+// or any client, revalidates the document instead of fetching it whole. The body is the caller's, so is its tag: a filtered body
+// hashes differently.
+func writeTagged(w http.ResponseWriter, rq *formats.Request, body []byte) error {
+	sum := sha256.Sum256(body)
+	etag := `"` + hex.EncodeToString(sum[:16]) + `"`
+	h := w.Header()
+	h.Set("ETag", etag)
+	if document.IfNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return nil
+	}
+	h.Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	if rq.Method == http.MethodHead {
+		return nil
+	}
+	_, err := w.Write(body)
+	return err
+}
+
 func writeJSON(w http.ResponseWriter, status int, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {

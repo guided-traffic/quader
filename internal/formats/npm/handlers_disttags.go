@@ -53,7 +53,7 @@ func (f *Format) handleDistTags(ctx context.Context, rq *formats.Request, w http
 			return notFound()
 		}
 		w.Header().Set("Cache-Control", "private, no-cache")
-		return writeJSON(w, http.StatusOK, p.Tags)
+		return writeTaggedJSON(w, rq, p.Tags)
 	}
 	// <<< WP2.9 exposure
 	tags, found, err := st.DistTags(ctx, rq.RepoRef().ID, n.String())
@@ -64,7 +64,7 @@ func (f *Format) handleDistTags(ctx context.Context, rq *formats.Request, w http
 		return notFound()
 	}
 	w.Header().Set("Cache-Control", "private, no-cache")
-	return writeJSON(w, http.StatusOK, tags.Tags)
+	return writeTaggedJSON(w, rq, tags.Tags)
 }
 
 // handleDistTagSet is PUT -/package/{name}/dist-tags/{tag} with a JSON string: the tag

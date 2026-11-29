@@ -136,7 +136,9 @@ before any lookup ([repositories-and-proxy.md](../repositories-and-proxy.md) R-R
 | GET | `-/npm/v1/tokens…`, `-/npm/v1/user`, `-/org/…`, `-/team/…`, `-/package/{name}/access`, `-/package/{name}/visibility`, `-/package/{name}/collaborators`, `-/all` | Deferred | 404 | 404 | 404 |
 | POST | `-/stage/package/{name}` | Deferred | 501 | 501 | 501 |
 
-The web-login poll URL lives outside the registry URL (R-NPM-020).
+The web-login poll URL lives outside the registry URL (R-NPM-020). The registry URL's `{}`, a local repository's dist-tags, the keys and
+the attestations carry a strong `ETag` of their body and answer `If-None-Match` with `304` (`writeTagged`), as the package document does with
+its own validator, so a client or a Bastion revalidates them ([bastion.md](../bastion.md) R-BAS-058).
 
 </details>
 

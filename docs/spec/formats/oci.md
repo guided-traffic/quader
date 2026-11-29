@@ -697,6 +697,8 @@ Priority: **P1** · Covers: PKG-DOCKER-022, PKG-OCI-006
 - A name the repository holds no tag of, but some manifest of, answers an empty list; a name it holds nothing of answers 404
   `NAME_UNKNOWN`.
 - Only tags the caller may read are listed (R-OCI-006).
+- A page carries a strong `ETag` of its body and its `Link` and answers `If-None-Match` with `304`, so a client or a Bastion
+  revalidates it ([bastion.md](../bastion.md) R-BAS-058).
 
 Acceptance criteria:
 

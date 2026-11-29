@@ -3955,7 +3955,9 @@ The contract a format keeps so that every Bastion serves it without a decision o
   (`Content-Length`, `Content-Range`, `Accept-Ranges`, `Date`, `Age`, `X-Request-Id`, `X-Quader-Replica`, `Cache-Status`, `Retry-After`,
   `Quader-Resolved-From`). The header duty judges the `200`, `206` and `304` of `Download`, `Metadata` and `Computed` routes, the answers a
   Bastion keeps. `Fixture.NoBastion` exempts a route from the content-address and the conditional duty with a reason, never from the header
-  duty; npm's root, dist-tags, keys and attestations and OCI's tags list are listed there with [H-1249](#h-1249--five-documents-of-npm-and-oci-carry-no-validator-so-a-bastion-fetches-them-whole-once-per-metadata-period).
+  duty; no route of npm or OCI is listed. Their documents rendered per caller (npm's root, local dist-tags, keys and attestations, OCI's tags
+  list) carry a strong `ETag` of the body (the tags list: of the body and its `Link`) and answer `If-None-Match` with `304`
+  (`writeTagged` of npm, `tagsReply` of OCI), so a Bastion revalidates them; the main installation still renders to hash.
   Register refuses a declaration that breaks the rules above (`catalog.BastionFacts`); `catalog.Facts.BoundPrefixes()` is `/v2/` for the
   registry root ([Q-BAS-183](#q-bas-183--the-bound-host-prefixes-are-derived-from-the-registry-root-not-declared)).
 
@@ -17678,21 +17680,6 @@ on the new binding, so nothing is read that the caller may not read; a `full` an
 the old repository's bytes to a caller who reads it in full until the next handshake. What makes it real: an administrator who moves a
 bound host to another repository while clients pull through the Bastion. What closes it: a `settings` feed entry for a change of
 `host_roots`, which is configuration and journals nothing today.
-
-### H-1249 · Five documents of npm and OCI carry no validator, so a Bastion fetches them whole once per metadata period
-
-Stage: R-BAS-023, the revalidation of a shared document, for npm's routes `npm.root`, `npm.disttags.get`, `npm.keys.get` and
-`npm.attestations.get` and OCI's `oci.tags.list`. Subject: the request and transfer load on the main installation, not a confidentiality
-property.
-
-Live on every Bastion that serves npm or OCI (the registry root is served, R-BAS-051). Kit check 19 found that these routes answer
-without an `ETag` (R-BAS-058, [Q-BAS-184](#q-bas-184--kit-check-19-judges-what-a-bastion-keeps-and-a-route-is-exempt-from-two-duties-only-with-a-reason));
-their fixtures list them in `NoBastion` with this gap as the reason. A Bastion keeps such a document as any other, but its revalidation
-after `metadata_revalidate_after` cannot be conditional, so the main installation renders and sends the whole document again: a few
-hundred bytes for the root, the dist-tags and the keys, a few KiB for the attestations of a version, and up to a page of 1,000 names for a
-tags list. The cost is one transfer per document, period and replica, not per caller. What makes it real: many repositories of these
-formats read through a Bastion, where the documents add up. What closes it: an `ETag` and an answer of `If-None-Match` with `304` in each
-of the five handlers, after which their `NoBastion` entries are removed and check 19 holds them.
 
 ### H-1290 · A miss passed through during an outage of the object store is marked as counted
 

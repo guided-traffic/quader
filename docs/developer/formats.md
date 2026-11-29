@@ -331,9 +331,9 @@ duties join the four above, and kit check 19 holds them with the first:
 The facts reach every Bastion in the handshake's format table ([R-BAS-057](../spec/bastion.md#r-bas-057--format-facts-at-the-bastion-the-handshakes-format-table-and-bound-hosts)),
 with `catalog.Facts.BoundPrefixes()`, which is `/v2/` for the format that declares the registry root
 ([Q-BAS-183](../spec/bastion.md#q-bas-183--the-bound-host-prefixes-are-derived-from-the-registry-root-not-declared)). A route whose answers
-cannot meet the content-address or the conditional duty is listed in the fixture's `NoBastion` with the reason; npm's root, dist-tags, keys
-and attestations and OCI's tags list are, because they carry no `ETag` yet
-([H-1249](../spec/bastion.md#h-1249--five-documents-of-npm-and-oci-carry-no-validator-so-a-bastion-fetches-them-whole-once-per-metadata-period)).
+cannot meet the content-address or the conditional duty is listed in the fixture's `NoBastion` with the reason. A document rendered per
+caller meets the conditional duty with an `ETag` of its body and `304` to `If-None-Match`, as npm's `writeTagged`
+([publish.go](../../internal/formats/npm/publish.go)) and OCI's `tagsReply` ([handlers_tags.go](../../internal/formats/oci/handlers_tags.go)) do.
 A format that needs a path family INV-6 does not have, or a host root beyond the bound-host prefixes of R-EP-006, needs a decision.
 
 **Read shapes per package: kit check 21.** A Bastion will serve a reader of one package that package's documents and artifacts from its

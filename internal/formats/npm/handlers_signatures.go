@@ -169,7 +169,7 @@ func (f *Format) handleKeys(ctx context.Context, rq *formats.Request, w http.Res
 	if doc.Keys == nil {
 		doc.Keys = []json.RawMessage{}
 	}
-	return writeJSON(w, http.StatusOK, doc)
+	return writeTaggedJSON(w, rq, doc)
 }
 
 // virtualKeys is the union of the members' keys by keyid, in member order (R-SIG-028, Q-SIG-34, R-SIG-050): a remote member's upstream
@@ -302,13 +302,7 @@ func (f *Format) handleAttestations(ctx context.Context, rq *formats.Request, w 
 		}
 		body = doc
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	if rq.Method == http.MethodHead {
-		return nil
-	}
-	_, err = w.Write(body)
-	return err
+	return writeTagged(w, rq, body)
 }
 
 // localAttestations is the attestations document of a local version: its provenance bundle, when the trust step vouches that it
