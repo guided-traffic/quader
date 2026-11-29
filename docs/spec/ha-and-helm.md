@@ -1969,8 +1969,9 @@ Routing reads to replicas is Deferred.
   the server's time zone setting does not matter.
 - Project and repository keys and item paths are declared with `COLLATE "C"`: byte-wise ordering is stable, so an
   operating-system collation update on the database server cannot corrupt their indexes. Other indexed text columns
-  (package names, principal names) still carry the database's collation; the package list orders names through an
-  index of their `COLLATE "C"` form. Case-insensitive matching (NuGet IDs) uses normalized columns computed in Go, not
+  (package names, principal names) still carry the database's collation
+  ([H-2459](#h-2459--indexed-text-columns-other-than-keys-and-paths-carry-the-databases-collation)); the package list
+  orders names through an index of their `COLLATE "C"` form. Case-insensitive matching (NuGet IDs) uses normalized columns computed in Go, not
   database collations.
 - **Network locality (HA-008).** The database MUST be in the same region as the replicas. Each
   request makes several sequential round trips, so the round-trip time to the primary adds
@@ -13766,3 +13767,12 @@ being rescheduled looks like for seconds, so they count as silence; every new re
 `valkey.startup_answer_timeout` and then becomes ready with the `valkey` check `degraded` (`no_sentinel` or `connecting`), and a
 rollout replaces every working replica with a degraded one, 30 s per pod, instead of stalling. `QuaderValkeyUnavailable` fires
 once every replica has been degraded for 2 minutes, and the WARN line of each start names the bound and the reason.
+
+### H-2459 · Indexed text columns other than keys and paths carry the database's collation
+
+Component: the schema of `internal/meta/postgres/migrations`. Subject: 167 indexed text columns, among them `packages.name`,
+`principal.name` and `limit_profile.key`. Dormant until the database server's operating system updates its collation library under
+an existing index: an index ordered by the old rules then misses or duplicates rows, a unique one included, until it is rebuilt
+(`REINDEX`). Project and repository keys and item paths are `COLLATE "C"` since migration 00165. Closing it changes the columns of
+unique constraints first; changing `packages.name` also changes the package list's order (case before bytes), which is the owner's
+decision.
