@@ -4093,17 +4093,6 @@ Live in both modes, since Audit counts too. What makes it real: requests from ve
 hours' life; with `maxmemory-policy allkeys-lru` Valkey evicts the least recently used keys of every family, which costs duplicate
 upstream fetches (INV-11), not correctness.
 
-### H-1861 · The built-in limit profiles read in English in a German installation
-
-Component: the five built-in profiles of the download limits (`unlimited`, `standard`, `technical`, `restricted`, `anonymous`), which
-[migration 00081](../../internal/meta/postgres/migrations/00081_limits.sql) writes with an English name and description; the tab
-**Profiles** of **Download limits** ([limits-profiles-tab.ts](../../web/src/app/features/limits/limits-profiles-tab.ts)). Subject: every
-reader of the tab in German (administrators, auditors). Live today: the German page shows "Standard", "Technical" and "Technical tokens
-and CI projects without a rule of their own." as the installation stored them. Both are stored and an administrator may rewrite them, so
-the screen shows them as written (`translate="no"`, R-UI-214) and the German render pass does not count them as a server's sentence.
-What would end it: the screen says a built-in profile's first name and description from its key in its language, and shows the stored
-text only once an administrator changed it; that needs the API to tell a changed text from the first one, which it does not.
-
 ### H-2260 · A technical token's transfers can hold most of a further endpoint's request slots on one replica
 
 Component: the parallel transfers (R-LIM-024) with the built-in Technical figure of 1,000 (Q-LIM-294), and the request slots of a

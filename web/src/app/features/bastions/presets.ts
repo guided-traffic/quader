@@ -2,6 +2,7 @@ import { Bastion, BastionPreset } from '../../api/bastions-api';
 import { CallerKind, LimitProfile, LimitRule } from '../../api/limits-api';
 import { everyLabel } from '../limits/callers';
 import { formatCount } from '../limits/figures';
+import { profileName } from '../limits/builtin-profiles';
 
 /** A registration's limits (R-BAS-093) and the parts of it the screens read. */
 export type BastionLimits = Bastion['limits'];
@@ -82,7 +83,10 @@ export function presetChanges(
   preset: BastionPreset,
   locale: string,
 ): PresetChanges {
-  const name = (key: string): string => profiles.find((p) => p.key === key)?.name ?? key;
+  const name = (key: string): string => {
+    const p = profiles.find((p) => p.key === key);
+    return p ? profileName(p.key, p.name) : key;
+  };
   const kindChanges: PresetChange[] = [];
   for (const kind of PRESET_KINDS) {
     const rule = rules.find((r) => r.who.kind === 'every' && r.who.callerKind === kind);

@@ -205,7 +205,9 @@ describe('Download limits in the admin area (R-UI-177 to R-UI-182)', () => {
     buttonByText(root, 'Save changes').click();
     await settle(fixture);
     const api = get(LimitsApi) as FakeLimitsApi;
-    const body = api.bodies[0] as { figures: Record<string, number | null> };
+    const body = api.bodies[0] as { name: string; description: string; figures: Record<string, number | null> };
+    // The built-in profile's texts stay the stored ones, which the fields show in the reader's language.
+    expect([body.name, body.description]).toEqual(['Standard', 'Signed-in users without a rule of their own.']);
     expect(body.figures['cachedBytesPerHour']).toBe(250_000_000_000);
     expect(body.figures['refusedPerHour']).toBeNull();
     expect(api.ifMatch).toEqual(['"1"']);

@@ -11,6 +11,7 @@ import { FigureFields, FigureTexts, readTexts, textsOf } from './figure-fields';
 import { FIGURES, compactFigures } from './figures';
 import { overridesOf } from './rule-dialog';
 import { Busy } from '../../shared/ui/busy';
+import { byShownName, profileName } from './builtin-profiles';
 
 export interface MaximumDialogData {
   /** The project; absent for **Add maximum**, which asks for it first. */
@@ -115,7 +116,7 @@ export class LimitMaximumDialog {
   protected readonly profile = computed(() => this.profiles()?.find((p) => p.key === this.profileKey()) ?? null);
   protected readonly profileOptions = computed<readonly SelectOption[]>(() => [
     ...(this.profileKey() ? [] : [{ value: '', label: $localize`:@@limits.rule.choose-profile:Choose a profile` }]),
-    ...(this.profiles() ?? []).map((p) => ({ value: p.key, label: p.name })),
+    ...(this.profiles() ?? []).map((p) => ({ value: p.key, label: profileName(p.key, p.name) })),
   ]);
   protected readonly texts = signal<FigureTexts>(textsOf(null));
   protected readonly overridden = signal<ReadonlySet<Figure>>(new Set());
@@ -136,7 +137,7 @@ export class LimitMaximumDialog {
 
   protected async loadProfiles(): Promise<void> {
     try {
-      const list = await this.api.profiles();
+      const list = byShownName(await this.api.profiles(), this.locale);
       this.profilesFailure.set(null);
       this.profiles.set(list);
       const start = list.find((p) => p.key === this.profileKey());

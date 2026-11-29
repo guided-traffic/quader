@@ -4,6 +4,7 @@ import { everyPhrase, placeLabel, placeText, whoView } from '../limits/callers';
 import { figureName, formatBytes, formatCount, limitText, unitOf } from '../limits/figures';
 import { UsageMeter } from './usage-meter';
 import { stateOfRatio } from './usage-words';
+import { profileName } from '../limits/builtin-profiles';
 
 /** The windowed figures with a meter, and the rates as text, in the order of R-UI-184. */
 export const WINDOWED: readonly (keyof BudgetFigures)[] = [
@@ -166,7 +167,7 @@ export class UsageBudgets {
   }
 
   protected sentence(b: UsageBudget): string {
-    return ruleSentence(b.rule, b.place, b.rule?.profileName ?? '', this.own());
+    return ruleSentence(b.rule, b.place, b.rule ? profileName(b.rule.profile, b.rule.profileName) : '', this.own());
   }
 
   protected stateOf(ratio: number | null) {

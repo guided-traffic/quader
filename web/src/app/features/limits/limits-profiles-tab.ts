@@ -11,6 +11,7 @@ import { RowDescription } from '../../shared/ui/row-description';
 import { NoValue } from '../../shared/ui/no-value';
 import { compactFigures, formatCount } from './figures';
 import { Busy } from '../../shared/ui/busy';
+import { byShownName, profileDescription, profileName } from './builtin-profiles';
 
 /** "4 rules, 1 project maximum", "Nothing" (R-UI-178). */
 export function usedByText(p: LimitProfile, locale: string): string {
@@ -60,7 +61,7 @@ export function usedByText(p: LimitProfile, locale: string): string {
         <tr>
           <th scope="row">
             <span class="name-line">
-              <a [routerLink]="['/admin/limits/profiles', p.key]" translate="no">{{ p.name }}</a>
+              <a [routerLink]="['/admin/limits/profiles', p.key]" translate="no">{{ name(p) }}</a>
               @if (p.builtin) {
                 <span class="badge" i18n="@@limits.rules.builtin">Built-in</span>
               }
@@ -68,9 +69,9 @@ export function usedByText(p: LimitProfile, locale: string): string {
           </th>
           <td>
             @if (p.description) {
-              <!-- A profile's description is stored and an administrator may rewrite it, a built-in profile's too, as its name: it
-                   is shown as written (R-UI-214); the built-in profiles' first texts are English (H-1861). -->
-              <quader-row-description [text]="p.description" [of]="p.name" />
+              <!-- A profile's description is stored and an administrator may rewrite it, a built-in profile's too, as its name: a
+                   built-in profile's unchanged text is said in the reader's language, every other as written (R-UI-214). -->
+              <quader-row-description [text]="description(p)" [of]="name(p)" />
             } @else {
               <quader-no-value />
             }
@@ -150,7 +151,7 @@ export class LimitsProfilesTab {
 
   protected async load(): Promise<void> {
     try {
-      this.profiles.set(await this.api.profiles());
+      this.profiles.set(byShownName(await this.api.profiles(), this.locale));
       this.failure.set(null);
     } catch (e) {
       this.failure.set(asApiError(e));
@@ -159,6 +160,14 @@ export class LimitsProfilesTab {
 
   protected compact(p: LimitProfile): string {
     return compactFigures(p.figures, this.locale);
+  }
+
+  protected name(p: LimitProfile): string {
+    return profileName(p.key, p.name);
+  }
+
+  protected description(p: LimitProfile): string {
+    return profileDescription(p.key, p.description);
   }
 
   protected usedBy(p: LimitProfile): string {

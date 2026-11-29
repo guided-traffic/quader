@@ -16,6 +16,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { FigureFields, FigureTexts, readTexts, textsOf } from './figure-fields';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { profileDescription, profileName } from './builtin-profiles';
 
 /** A profile's key (R-LIM-010). */
 export const PROFILE_KEY_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
@@ -45,7 +46,7 @@ export function keyFromName(name: string): string {
     @if (isNew()) {
       <quader-page-header heading="New profile" i18n-heading="@@limits.profile.new-title" />
     } @else {
-      <quader-page-header [heading]="stored()?.value?.name ?? key() ?? ''" [name]="true">
+      <quader-page-header [heading]="heading()" [name]="true">
         <span meta class="badge" i18n="@@limits.profile.badge">Download limit profile</span>
       </quader-page-header>
     }
@@ -138,6 +139,16 @@ export class LimitProfileEditor {
   protected readonly stored = signal<Versioned<LimitProfile> | null>(null);
   protected readonly name = signal('');
   protected readonly keyText = signal('');
+  /** The page's heading: a built-in profile's unchanged name in the reader's language (R-UI-178). */
+  protected readonly heading = computed(() => {
+    const v = this.stored()?.value;
+    return v ? profileName(v.key, v.name) : (this.key() ?? '');
+  });
+  /** The name and description the fields show for the stored ones: a built-in profile's unchanged texts in the reader's language. */
+  private readonly shown = computed(() => {
+    const v = this.stored()?.value;
+    return v ? { name: profileName(v.key, v.name), description: profileDescription(v.key, v.description) } : null;
+  });
   private readonly keyTyped = signal(false);
   protected readonly description = signal('');
   protected readonly texts = signal<FigureTexts>(textsOf(null));
@@ -157,7 +168,7 @@ export class LimitProfileEditor {
     return JSON.stringify(this.texts()) !== JSON.stringify(textsOf(s?.value.figures ?? null));
   });
   protected readonly dirty = computed(() => {
-    const s = this.stored()?.value;
+    const s = this.shown();
     if (!s) return true;
     return this.name().trim() !== s.name || this.description().trim() !== s.description || this.dirtyFigures();
   });
@@ -185,9 +196,20 @@ export class LimitProfileEditor {
 
   private show(p: Versioned<LimitProfile>): void {
     this.stored.set(p);
-    this.name.set(p.value.name);
-    this.description.set(p.value.description);
+    this.name.set(profileName(p.value.key, p.value.name));
+    this.description.set(profileDescription(p.value.key, p.value.description));
     this.texts.set(textsOf(p.value.figures));
+  }
+
+  /** The name and description to store: a field that still shows a built-in profile's text in the reader's language keeps the
+   * stored text, so a save in German neither stores the German words nor counts as a change of them. */
+  private storedTexts(): { name: string; description: string } {
+    const name = this.name().trim();
+    const description = this.description().trim();
+    const v = this.stored()?.value;
+    const s = this.shown();
+    if (!v || !s) return { name, description };
+    return { name: name === s.name ? v.name : name, description: description === s.description ? v.description : description };
   }
 
   protected setName(value: string): void {
@@ -224,7 +246,7 @@ export class LimitProfileEditor {
     this.attempted.set(true);
     const read = readTexts(this.texts());
     if (this.nameError() || (this.isNew() && this.keyError()) || Object.keys(read.errors).length > 0) return;
-    const body: LimitProfileWrite = { name: this.name().trim(), description: this.description().trim(), figures: read.figures };
+    const body: LimitProfileWrite = { ...this.storedTexts(), figures: read.figures };
     this.busy.set(true);
     this.failure.set(null);
     try {

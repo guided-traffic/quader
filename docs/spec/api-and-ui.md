@@ -8951,6 +8951,18 @@ req/h · 250 parallel transfers · 1,000 GB/day · 500 refused/h"; an unlimited 
 ("4 rules, 1 project maximum"). **New profile** in the head and a row's **Edit** open the editor; **Delete** is offered for an own
 profile that nothing uses, else shown disabled with the reason ("Used by 3 rules").
 
+A built-in profile's name and description are stored in English and an administrator may rewrite both. Every screen that names a
+profile (this list, the editor's heading, the rules, the project maximums, the Bastion presets, a caller's usage) says them by the
+profile's key in the reader's language while the stored text is the shipped one, and as written once it was changed
+(`profileName`, `profileDescription` of [builtin-profiles.ts](../../web/src/app/features/limits/builtin-profiles.ts)), and so do the
+editor's fields; a save that leaves such a field as shown keeps the stored text, and lists sort by the shown name. The API carries no flag for it: the key is the built-in profile's, and the shipped texts are those of
+migrations 00081 and 00147, held to the table by `TestR_UI_178_TheScreensKnowTheShippedTextsOfTheBuiltinProfiles`.
+
+| Stored text | German screen |
+|---|---|
+| `Technical`, the shipped name | Technisch |
+| `CI and robots`, an administrator's | CI and robots |
+
 The editor is a page (`/admin/limits/profiles/new`, `/admin/limits/profiles/{key}`), one column as the style guide's settings pages:
 
 - **Name**, **Key** (on create only; filled from the name, editable, the pattern's help "Lower case letters, digits and hyphens"),
@@ -9986,8 +9998,8 @@ server knows, it sends as a code with its parameters
   a package's description in a repository's list, the descriptions of a project, a repository and a package among the search's
   hits and in the project list, a download limit profile's description, an advisory's summary among the findings, and a
   package's README), so that the German pass tells it from a server's sentence. The built-in project's description is the UI's own
-  and is not marked; a built-in limit profile's name and description are stored and editable, English as the installation first
-  writes them ([usage-and-limits.md](usage-and-limits.md) H-1861). A problem whose code the screen
+  and is not marked; a built-in limit profile's unchanged name and description are said in the reader's language, a changed one as
+  written (R-UI-178). A problem whose code the screen
   does not know is said from its status; its English `detail` is a fact of the notice, marked `lang="en" translate="no"`, with the
   request ID (R-UI-216).
 - **A name the server makes is not stored** ([Q-UI-1653](#q-ui-1653--the-server-stores-no-phrase-it-makes-up-the-screen-words-the-thing-from-a-fact-of-the-api)).

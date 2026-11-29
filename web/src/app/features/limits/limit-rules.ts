@@ -13,6 +13,7 @@ import { whoRank, whoSortName, whoView } from './callers';
 import { FIGURES, figureName, limitText, overridesSummary } from './figures';
 import { LimitRuleDialog, RuleDialogData } from './rule-dialog';
 import { Busy } from '../../shared/ui/busy';
+import { profileName } from './builtin-profiles';
 
 /** The rules in the order resolution tries them (R-LIM-013, Q-UI-751): single callers and addresses, groups, kinds; by name within. */
 export function orderRules(rules: readonly LimitRule[]): LimitRule[] {
@@ -201,7 +202,8 @@ export class LimitRules {
   }
 
   protected profileName(key: string): string {
-    return this.profiles().find((p) => p.key === key)?.name ?? key;
+    const p = this.profiles().find((p) => p.key === key);
+    return p ? profileName(p.key, p.name) : key;
   }
 
   protected overrides(r: LimitRule): string[] {

@@ -120,12 +120,13 @@ function profile(key: string, name: string, builtin: boolean, f: Figures, assign
   return { key, name, description, builtin, figures: f, usedBy: { assignments, projectMaximums: 0 }, ...STAMP };
 }
 
+/** The profiles of a fresh installation (the built-in ones with their shipped texts, migration 00081) and one of an administrator. */
 export function sampleProfiles(): LimitProfile[] {
   return [
-    profile('unlimited', 'Unlimited', true, PROFILE_FIGURES['unlimited']!, 1, 'No limit at all; administrators get it.'),
-    profile('standard', 'Standard', true, PROFILE_FIGURES['standard']!, 1, 'Every signed-in user without a rule of their own.'),
-    profile('technical', 'Technical', true, PROFILE_FIGURES['technical']!, 2, 'Technical tokens and CI jobs.'),
-    profile('restricted', 'Restricted', true, PROFILE_FIGURES['restricted']!, 2),
+    profile('unlimited', 'Unlimited', true, PROFILE_FIGURES['unlimited']!, 1, 'No limit on any figure.'),
+    profile('standard', 'Standard', true, PROFILE_FIGURES['standard']!, 1, 'Signed-in users without a rule of their own.'),
+    profile('technical', 'Technical', true, PROFILE_FIGURES['technical']!, 2, 'Technical tokens and CI projects without a rule of their own.'),
+    profile('restricted', 'Restricted', true, PROFILE_FIGURES['restricted']!, 2, 'A narrow budget for callers that need little.'),
     profile('anonymous', 'Anonymous', true, PROFILE_FIGURES['anonymous']!, 1, 'Callers without a credential, per address.'),
     profile('partners', 'Partners with a contract for the nightly mirrors', false, PROFILE_FIGURES['restricted']!, 0, 'External partners with a contract for nightly mirrors'),
   ];

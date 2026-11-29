@@ -8,6 +8,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { ApiError } from '../../api/problem';
 import { LimitRules } from './limit-rules';
+import { profileName } from './builtin-profiles';
 
 /** The title line of a closed section: "2 rules", "1 rule", with the maximum where there is one. */
 export function rulesNote(count: number | null, maximum: string | null): string {
@@ -92,7 +93,9 @@ export class ProjectLimitsSection {
   private readonly profiles = signal<readonly LimitProfile[]>([]);
   protected readonly maximumName = computed(() => {
     const m = this.maximum()?.value;
-    return m ? (this.profiles().find((p) => p.key === m.profile)?.name ?? m.profile) : null;
+    if (!m) return null;
+    const p = this.profiles().find((p) => p.key === m.profile);
+    return p ? profileName(p.key, p.name) : m.profile;
   });
   protected readonly note = computed(() => rulesNote(this.count(), this.maximumName()));
   protected readonly canWrite = computed(() => this.session.has('limits:write') || this.session.isOwnerOf(this.project()));

@@ -26,6 +26,7 @@ import { everyLabel, whoView } from './callers';
 import { FigureFields, FigureTexts, readTexts, textsOf } from './figure-fields';
 import { FIGURES, compactFigures, limitConflictFields, limitText } from './figures';
 import { Busy } from '../../shared/ui/busy';
+import { byShownName, profileName } from './builtin-profiles';
 
 /** What "Applies to" offers (R-UI-179). */
 export type WhoChoice = 'user' | 'group' | 'technicalToken' | 'ciProject' | 'address' | 'every';
@@ -277,7 +278,7 @@ export class LimitRuleDialog {
 
   protected readonly profileOptions = computed<readonly SelectOption[]>(() => [
     ...(this.profileKey() ? [] : [{ value: '', label: $localize`:@@limits.rule.choose-profile:Choose a profile` }]),
-    ...(this.profiles() ?? []).map((p) => ({ value: p.key, label: p.name })),
+    ...(this.profiles() ?? []).map((p) => ({ value: p.key, label: profileName(p.key, p.name) })),
   ]);
 
   protected readonly kindOptions = computed<readonly SelectOption[]>(() => {
@@ -311,7 +312,7 @@ export class LimitRuleDialog {
 
   protected async loadProfiles(): Promise<void> {
     try {
-      const list = await this.api.profiles();
+      const list = byShownName(await this.api.profiles(), this.locale);
       this.profilesFailure.set(null);
       this.profiles.set(list);
       const rule = this.data.rule;

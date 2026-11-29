@@ -17,12 +17,14 @@ import { ProjectMark } from '../../shared/ui/project-mark';
 import { formatCount } from './figures';
 import { LimitMaximumDialog, MaximumDialogData } from './maximum-dialog';
 import { Busy } from '../../shared/ui/busy';
+import { profileName } from './builtin-profiles';
 
 /** "Technical", "Technical + 2 changes", "None" (R-UI-177). */
 export function maximumText(row: ProjectLimitsRow, profiles: readonly LimitProfile[]): string {
   const m = row.maximum?.value;
   if (!m) return $localize`:@@limits.projects.none:None`;
-  const name = profiles.find((p) => p.key === m.profile)?.name ?? m.profile;
+  const p = profiles.find((p) => p.key === m.profile);
+  const name = p ? profileName(p.key, p.name) : m.profile;
   const n = Object.keys(m.overrides).length;
   if (n === 0) return name;
   return n === 1
