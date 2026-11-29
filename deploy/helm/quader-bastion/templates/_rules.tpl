@@ -156,6 +156,21 @@ spec page used min() for "every replica", which fires on one replica.
     summary: The Bastion's Valkey carries the main installation's mark, and the Bastion does not use it.
     description: The replicas count their limits per replica. The Bastion reaches the main installation's Valkey, which its network policy should prevent; give the Bastion a Valkey of its own and roll it out (R-BAS-136).
 {{- end }}
+- alert: QuaderBastionTLSCertificateExpiring
+  expr: min by (kind, listener, name) (quader_tls_certificate_expiry_timestamp_seconds{ {{ $s }} }) - time() < 14 * 86400 > 0
+  for: 1h
+  labels:
+    severity: warning
+  annotations:
+    summary: A TLS certificate {{ "{{ $labels.name }}" }} ({{ "{{ $labels.kind }}" }}) ends within 14 days.
+    description: Its renewal has not reached the file; Quader loads a renewed certificate without a restart (R-ARCH-035), and serves this one past its end, which verifying clients refuse (H-66). Check that cert-manager renews the Certificate (kubectl describe certificate) and that the Secret is mounted; quader_tls_reload_errors_total counts a renewal that did not load.
+- alert: QuaderBastionTLSCertificateExpired
+  expr: min by (kind, listener, name) (quader_tls_certificate_expiry_timestamp_seconds{ {{ $s }} }) - time() < 0
+  labels:
+    severity: critical
+  annotations:
+    summary: A TLS certificate {{ "{{ $labels.name }}" }} ({{ "{{ $labels.kind }}" }}) has ended and is still served.
+    description: Clients that verify the certificate refuse every connection it serves (H-66). Renew it at once (kubectl describe certificate, the issuer's state); Quader loads the new one without a restart (R-ARCH-035).
 - alert: QuaderBastionReplicasNotReady
   expr: {{ $replicas }}
   for: 5m
@@ -168,5 +183,5 @@ spec page used min() for "every replica", which fires on one replica.
 
 {{/* The names of every alert the chart can render, for the check of disabledAlerts. */}}
 {{- define "quader-bastion.rules.names" -}}
-{{- toJson (list "QuaderBastionInterfaceMismatch" "QuaderBastionMainUnreachable" "QuaderBastionMainUnreachableSingleReplica" "QuaderBastionGraceExhausted" "QuaderBastionBaseURLMismatch" "QuaderBastionTokenExpiresSoon" "QuaderBastionTokenRefused" "QuaderBastionFeedStale" "QuaderBastionMainBudgetSaturated" "QuaderBastionAuditEventsDropped" "QuaderBastionCacheCorrupt" "QuaderBastionHandoverFailing" "QuaderBastionCatalogueStale" "QuaderBastionCatalogueMissing" "QuaderBastionCatalogueOverBound" "QuaderBastionValkeyUnavailable" "QuaderBastionValkeyRefused" "QuaderBastionReplicasNotReady") -}}
+{{- toJson (list "QuaderBastionInterfaceMismatch" "QuaderBastionMainUnreachable" "QuaderBastionMainUnreachableSingleReplica" "QuaderBastionGraceExhausted" "QuaderBastionBaseURLMismatch" "QuaderBastionTokenExpiresSoon" "QuaderBastionTokenRefused" "QuaderBastionFeedStale" "QuaderBastionMainBudgetSaturated" "QuaderBastionAuditEventsDropped" "QuaderBastionCacheCorrupt" "QuaderBastionHandoverFailing" "QuaderBastionCatalogueStale" "QuaderBastionCatalogueMissing" "QuaderBastionCatalogueOverBound" "QuaderBastionValkeyUnavailable" "QuaderBastionValkeyRefused" "QuaderBastionTLSCertificateExpiring" "QuaderBastionTLSCertificateExpired" "QuaderBastionReplicasNotReady") -}}
 {{- end -}}

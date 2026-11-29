@@ -82,8 +82,8 @@ Registered once per process (`tlsfiles.NewMetrics`, in `internal/app` telemetry)
 | `quader_tls_reloads_total` | changed content that was loaded and swapped in (the first load is not counted) |
 | `quader_tls_reload_errors_total` | content that did not load, once per distinct content or read error; exported at 0 from the start. An empty file read from a piece that has loaded before waits one pass, because a writer that truncates and then writes can be read in between; an empty file that stays empty is counted on the next pass |
 
-An expiry alert is `quader_tls_certificate_expiry_timestamp_seconds - time() < 14 * 86400`; a failed rotation is
-`increase(quader_tls_reload_errors_total[15m]) > 0`.
+Both charts alert on the expiry gauge: `QuaderTLSCertificateExpiring` (14 days left, warning) and `QuaderTLSCertificateExpired`
+(critical), `QuaderBastion…` in the Bastion's chart. A failed rotation shows as `increase(quader_tls_reload_errors_total[15m]) > 0`.
 
 ## TLS on the listeners
 

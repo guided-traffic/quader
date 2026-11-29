@@ -2741,6 +2741,8 @@ The chart's PrometheusRule (`metrics.prometheusRule.enabled`) holds these alerts
 | `QuaderBastionCatalogueOverBound` | `max(quader_bastion_catalogue_bytes) > max(quader_bastion_catalogue_max_bytes)` (R-BAS-110) | 15m | warning |
 | `QuaderBastionValkeyUnavailable` | `max(quader_valkey_available) == 0 unless max(quader_bastion_shared_state{state="refused"}) == 1` (rendered only with Valkey configured) | 5m | warning |
 | `QuaderBastionValkeyRefused` | `max(quader_bastion_shared_state{state="refused"}) == 1`: the Valkey carries the main installation's mark (R-BAS-136; rendered only with Valkey configured) | 1m | critical |
+| `QuaderBastionTLSCertificateExpiring` | `min by (kind, listener, name) (quader_tls_certificate_expiry_timestamp_seconds) - time() < 14 * 86400 > 0` ([security/transport-encryption.md](../security/transport-encryption.md) H-66) | 1h | warning |
+| `QuaderBastionTLSCertificateExpired` | the same `- time() < 0` | 0m | critical |
 | `QuaderBastionReplicasNotReady` | `min(kube_deployment_status_replicas_available{deployment=~"<fullname>"}) < 2` (or the StatefulSet's) | 5m | warning |
 
 Expressions are sketches. Two things differ from them in the chart ([Q-BAS-57](#q-bas-57--the-rule-tests-run-with-a-pinned-promtool-and-the-rules-are-scoped-to-the-release)):

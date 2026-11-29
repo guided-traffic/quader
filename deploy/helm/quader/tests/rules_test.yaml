@@ -1133,6 +1133,45 @@ tests:
               summary: "The spool of a replica is more than 90 percent used."
               description: "What the spool holds is more than nine times what its volume has left; the label role names the unit (R-STOR-004, Q-OPS-237). On api, packages and worker the spool holds running uploads, and new uploads are refused with 503 once the budget or the minimum free space is exceeded; on vuln-scanner-trivy it holds the images being scanned, and a scan that does not fit is put off (scanner_busy, spool_too_small). Raise spool.sizeLimit of the role or of vulnScannerTrivy, or lower config.storage.spool.max_bytes; look for uploads or scans that do not end."
 
+  # --- QuaderTLSCertificateExpiring and QuaderTLSCertificateExpired (H-66) ----------------------------------
+  # p1 serves a certificate that ends at 1,000,000 s (11.6 days after the test's start), p2 the same file; the alert is one per file.
+  - name: QuaderTLSCertificateExpiring fires an hour after a served certificate has less than 14 days left
+    interval: 1m
+    input_series:
+      - {series: 'quader_tls_certificate_expiry_timestamp_seconds{namespace="default",kind="listener",listener="client",name="/etc/quader/tls/tls.crt",pod="p1"}', values: '1000000x200'}
+      - {series: 'quader_tls_certificate_expiry_timestamp_seconds{namespace="default",kind="listener",listener="client",name="/etc/quader/tls/tls.crt",pod="p2"}', values: '1000000x200'}
+    alert_rule_test:
+      - {eval_time: 30m, alertname: QuaderTLSCertificateExpiring, exp_alerts: []}
+      - {eval_time: 70m, alertname: QuaderTLSCertificateExpired, exp_alerts: []}
+      - eval_time: 70m
+        alertname: QuaderTLSCertificateExpiring
+        exp_alerts:
+          - exp_labels: {severity: warning, kind: listener, listener: client, name: "/etc/quader/tls/tls.crt"}
+            exp_annotations:
+              summary: "A TLS certificate /etc/quader/tls/tls.crt (listener) ends within 14 days."
+              description: "Its renewal has not reached the file; Quader loads a renewed certificate without a restart (R-ARCH-035), and serves this one past its end, which verifying clients refuse (H-66). Check that cert-manager renews the Certificate (kubectl describe certificate) and that the Secret is mounted; quader_tls_reload_errors_total counts a renewal that did not load."
+  - name: QuaderTLSCertificateExpired fires at once when a served certificate has ended, and the warning stops
+    interval: 1m
+    input_series:
+      - {series: 'quader_tls_certificate_expiry_timestamp_seconds{namespace="default",kind="listener",listener="client",name="/etc/quader/tls/tls.crt",pod="p1"}', values: '600x40'}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: QuaderTLSCertificateExpired, exp_alerts: []}
+      - {eval_time: 20m, alertname: QuaderTLSCertificateExpiring, exp_alerts: []}
+      - eval_time: 20m
+        alertname: QuaderTLSCertificateExpired
+        exp_alerts:
+          - exp_labels: {severity: critical, kind: listener, listener: client, name: "/etc/quader/tls/tls.crt"}
+            exp_annotations:
+              summary: "A TLS certificate /etc/quader/tls/tls.crt (listener) has ended and is still served."
+              description: "Clients that verify the certificate refuse every connection it serves (H-66). Renew it at once (kubectl describe certificate, the issuer's state); Quader loads the new one without a restart (R-ARCH-035)."
+  - name: QuaderTLSCertificateExpiring and QuaderTLSCertificateExpired are quiet while the certificate has more than 14 days left
+    interval: 1m
+    input_series:
+      - {series: 'quader_tls_certificate_expiry_timestamp_seconds{namespace="default",kind="listener",listener="client",name="/etc/quader/tls/tls.crt",pod="p1"}', values: '9000000x200'}
+    alert_rule_test:
+      - {eval_time: 120m, alertname: QuaderTLSCertificateExpiring, exp_alerts: []}
+      - {eval_time: 120m, alertname: QuaderTLSCertificateExpired, exp_alerts: []}
+
   # The last run ended at 1000 s: older than 172800 s from 2897 minutes on, and the alert holds an hour first.
   - name: "QuaderGCStale fires when the last successful run is older than two days for an hour, and stays silent without a series"
     interval: 1m

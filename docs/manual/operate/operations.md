@@ -353,6 +353,8 @@ With `metrics.prometheusRule.enabled` the chart renders one PrometheusRule with 
 | `QuaderLeaseLost` | a singleton task lost its lease more than three times in 15 minutes | at once | warning |
 | `QuaderMixedVersions` | replicas of more than one version run for two hours: an upgrade is stuck | 2h | warning |
 | `QuaderSpoolNearlyFull` | what a replica's spool holds (running uploads, or the images a scanner pod scans) is more than nine times the free space of its volume; one alert per unit, named by its label `role` | 10m | warning |
+| `QuaderTLSCertificateExpiring` | a certificate or CA file Quader serves or trusts ends within 14 days; one alert per file | 1h | warning |
+| `QuaderTLSCertificateExpired` | it has ended and Quader still serves it, so verifying clients refuse the connection | at once | critical |
 | `QuaderGCStale` | the last garbage-collection run that ended without error is more than two days old. A worker that has not completed a run since it started reports nothing, so a freshly started installation does not fire | 1h | warning |
 | `QuaderValkeyUnavailable` | every replica runs without Valkey | 2m | critical |
 | `QuaderValkeyUnavailableSingleReplica` | some replicas lost Valkey, others did not | 5m | warning |

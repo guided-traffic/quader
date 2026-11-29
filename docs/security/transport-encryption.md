@@ -220,12 +220,12 @@ terminate sessions.
 
 Stage: the listener's certificate after its notAfter ([tlsfiles/reloader.go](../../internal/tlsfiles/reloader.go), `passPiece`).
 
-Live when a renewal does not happen. The reloader checks expiry only when the content changes; an unchanged pair stays in
-service after its notAfter, and no pass re-checks it. Verifying clients then refuse the handshake, so the effect is an
-outage. The probes do not verify the certificate and keep answering. Subject: the availability of every client of the
-listener. The signals are the expiry gauge and the alert suggested in [tls.md](../developer/tls.md).
+Live when a renewal does not happen. An unchanged pair stays in service after its notAfter; verifying clients then refuse the
+handshake, an outage, while the probes keep answering. Refusing to serve it would be the same outage. Both charts announce it:
+`QuaderTLSCertificateExpiring` 14 days ahead and `QuaderTLSCertificateExpired` once it has ended (`QuaderBastion…` in the Bastion's
+chart, [tls.md](../developer/tls.md)). Subject: the availability of every client of the listener.
 
-What makes it real: a renewal that stops producing new content, with the gauge not alerted.
+What makes it real: a renewal that stops, with the alerts disabled or not routed to anyone.
 
 ### H-67 · No revocation check for client certificates
 

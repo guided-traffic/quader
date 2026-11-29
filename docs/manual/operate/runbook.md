@@ -215,9 +215,9 @@ The image scanning works in the scanner pods. Their spool holds the analyses and
 
 ## A certificate that does not rotate
 
-**What you see.** A new certificate is in the Secret but clients still get the old one; `quader_tls_reload_errors_total` rises; an expiry alert fires; or a client refuses an expired certificate.
+**What you see.** A new certificate is in the Secret but clients still get the old one; `quader_tls_reload_errors_total` rises; `QuaderTLSCertificateExpiring` or `QuaderTLSCertificateExpired` fires; or a client refuses an expired certificate.
 
-**What it means.** Quader re-reads every certificate and CA file and keeps the old material in service when a new file does not load, so a broken renewal shows as an old certificate, not as an outage. The kubelet updates a mounted Secret only after its sync period, and a mount with `subPath` is never updated. A certificate keeps being served after it expires; only the expiry metric warns.
+**What it means.** Quader re-reads every certificate and CA file and keeps the old material in service when a new file does not load, so a broken renewal shows as an old certificate, not as an outage. The kubelet updates a mounted Secret only after its sync period, and a mount with `subPath` is never updated. A certificate keeps being served after it expires; the two alerts warn 14 days ahead and when it has ended.
 
 **What to do.**
 
@@ -330,6 +330,8 @@ The chart's PrometheusRule holds the alerts below when `metrics.prometheusRule.e
 | `QuaderLeaseLost` | warning | A singleton task lost its lease more than three times in 15 minutes | A transaction-mode pooler on the session endpoint, idle timeouts, resets between the worker and the database |
 | `QuaderMixedVersions` | warning | Two Quader versions have run side by side for two hours | The image of each Deployment; a stuck rollout |
 | `QuaderSpoolNearlyFull` | warning | A replica's spool is over 90 % used | [Disk or spool full](#disk-or-spool-full) |
+| `QuaderTLSCertificateExpiring` | warning | A certificate file ends within 14 days | [A certificate that does not rotate](#a-certificate-that-does-not-rotate) |
+| `QuaderTLSCertificateExpired` | critical | A certificate file has ended and is still served | [A certificate that does not rotate](#a-certificate-that-does-not-rotate) |
 | `QuaderGCStale` | warning | No garbage-collection run has succeeded for two days | The `gc` jobs and the object store |
 | `QuaderValkeyUnavailable` | critical | Every replica runs without Valkey | [Valkey](#valkey-unavailable-or-failing-over) |
 | `QuaderValkeyUnavailableSingleReplica` | warning | Some replicas lost Valkey | The path of those pods, on `quader_valkey_available` |

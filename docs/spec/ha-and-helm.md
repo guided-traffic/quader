@@ -6249,9 +6249,9 @@ Priority: **MVP** · Covers: HA-055
 which it stays silent per alert. It carries the eight alerts of the vulnerability scanning ([vulnerability-scanning.md](vulnerability-scanning.md)
 R-VULN-024, Q-VULN-55, Q-VULN-122): `QuaderVulnerabilityDataStale`, `QuaderVulnerabilitySyncFailing`, `QuaderVulnerabilityRecordsRejected` (warning), `QuaderVulnerabilityRecordsInvalid` (warning), `QuaderVulnerabilityMaliciousRecordRejected` (critical), `QuaderVulnerabilityClaimedNameMalicious`, `QuaderVulnerabilityImageScansFailing` and `QuaderVulnerabilityImageScannerUnavailable` (warning, R-VULN-041); the two of the
 mirror mode (R-OPS-046); `QuaderBlobMissing` (severity `critical`, summed over the replicas, [storage.md](storage.md)
-Q-STOR-152); and these sixteen rows of the table below: `QuaderReplicasNotReady`, `QuaderDatabaseUnreachable`, `QuaderObjectStoreUnreachable`,
+Q-STOR-152); and these eighteen rows of the table below: `QuaderReplicasNotReady`, `QuaderDatabaseUnreachable`, `QuaderObjectStoreUnreachable`,
 `QuaderObjectStoreUnreachableSingleReplica`, `QuaderDatabasePoolSaturated`, `QuaderControlConnectionWaits`, `QuaderJobsStuck`, `QuaderLeaseLost`,
-`QuaderMixedVersions`, `QuaderSpoolNearlyFull`, `QuaderGCStale`, `QuaderValkeyUnavailable`, `QuaderValkeyUnavailableSingleReplica`,
+`QuaderMixedVersions`, `QuaderSpoolNearlyFull`, `QuaderTLSCertificateExpiring`, `QuaderTLSCertificateExpired`, `QuaderGCStale`, `QuaderValkeyUnavailable`, `QuaderValkeyUnavailableSingleReplica`,
 `QuaderValkeySentinelsDegraded`, `QuaderValkeyFailoverFlapping` and `QuaderValkeyPrimaryDisagreement`. The object-store alerts are per
 connection ([storage.md](storage.md) R-STOR-060, R-HA-072): `QuaderObjectStoreUnreachable` for every connection down on every replica,
 `QuaderObjectStoreConnectionUnreachable` for one of several (Q-HA-391), `QuaderObjectStoreUnreachableSingleReplica` per connection,
@@ -6334,6 +6334,8 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderLeaseLost` | `increase(quader_lease_lost_total[15m]) > 3` | 0m | warning |
 | `QuaderMixedVersions` | `count(count by (version) (quader_build_info)) > 1` | 2h | warning |
 | `QuaderSpoolNearlyFull` | `max by (role) (quader_spool_used_bytes / (quader_spool_used_bytes + quader_spool_free_bytes)) > 0.9`: one alert per unit, the scanner's spool included ([operations-and-observability.md](operations-and-observability.md) Q-OPS-237) | 10m | warning |
+| `QuaderTLSCertificateExpiring` | `min by (kind, listener, name) (quader_tls_certificate_expiry_timestamp_seconds) - time() < 14 * 86400 > 0`: a served certificate or CA bundle ends within 14 days, one alert per file ([security/transport-encryption.md](../security/transport-encryption.md) H-66) | 1h | warning |
+| `QuaderTLSCertificateExpired` | the same `- time() < 0`: it has ended and is still served | 0m | critical |
 | `QuaderBlobMissing` | `increase(quader_storage_blobs_damaged_total{status="missing"}[1h]) > 0`: no connection holds the blob any more | 0m | critical |
 | `QuaderBlobCorrupt` | `increase(quader_storage_blobs_damaged_total{status="corrupt"}[1h]) > 0`: no connection holds the blob whole ([storage.md](storage.md) R-STOR-052) | 0m | critical |
 | `QuaderGCStale` | `time() - max(quader_gc_last_success_timestamp_seconds) > 172800` | 1h | warning |

@@ -325,6 +325,45 @@ tests:
         alertname: QuaderBastionValkeyUnavailable
         exp_alerts: []
 
+  # --- QuaderBastionTLSCertificateExpiring and QuaderBastionTLSCertificateExpired (H-66) ----------------------------------
+  # p1 serves a certificate that ends at 1,000,000 s (11.6 days after the test's start), p2 the same file; the alert is one per file.
+  - name: QuaderBastionTLSCertificateExpiring fires an hour after a served certificate has less than 14 days left
+    interval: 1m
+    input_series:
+      - {series: 'quader_tls_certificate_expiry_timestamp_seconds{namespace="default",service="quader-bastion-ops",kind="listener",listener="client",name="/etc/quader-bastion/tls/tls.crt",pod="p1"}', values: '1000000x200'}
+      - {series: 'quader_tls_certificate_expiry_timestamp_seconds{namespace="default",service="quader-bastion-ops",kind="listener",listener="client",name="/etc/quader-bastion/tls/tls.crt",pod="p2"}', values: '1000000x200'}
+    alert_rule_test:
+      - {eval_time: 30m, alertname: QuaderBastionTLSCertificateExpiring, exp_alerts: []}
+      - {eval_time: 70m, alertname: QuaderBastionTLSCertificateExpired, exp_alerts: []}
+      - eval_time: 70m
+        alertname: QuaderBastionTLSCertificateExpiring
+        exp_alerts:
+          - exp_labels: {severity: warning, kind: listener, listener: client, name: "/etc/quader-bastion/tls/tls.crt"}
+            exp_annotations:
+              summary: "A TLS certificate /etc/quader-bastion/tls/tls.crt (listener) ends within 14 days."
+              description: "Its renewal has not reached the file; Quader loads a renewed certificate without a restart (R-ARCH-035), and serves this one past its end, which verifying clients refuse (H-66). Check that cert-manager renews the Certificate (kubectl describe certificate) and that the Secret is mounted; quader_tls_reload_errors_total counts a renewal that did not load."
+  - name: QuaderBastionTLSCertificateExpired fires at once when a served certificate has ended, and the warning stops
+    interval: 1m
+    input_series:
+      - {series: 'quader_tls_certificate_expiry_timestamp_seconds{namespace="default",service="quader-bastion-ops",kind="listener",listener="client",name="/etc/quader-bastion/tls/tls.crt",pod="p1"}', values: '600x40'}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: QuaderBastionTLSCertificateExpired, exp_alerts: []}
+      - {eval_time: 20m, alertname: QuaderBastionTLSCertificateExpiring, exp_alerts: []}
+      - eval_time: 20m
+        alertname: QuaderBastionTLSCertificateExpired
+        exp_alerts:
+          - exp_labels: {severity: critical, kind: listener, listener: client, name: "/etc/quader-bastion/tls/tls.crt"}
+            exp_annotations:
+              summary: "A TLS certificate /etc/quader-bastion/tls/tls.crt (listener) has ended and is still served."
+              description: "Clients that verify the certificate refuse every connection it serves (H-66). Renew it at once (kubectl describe certificate, the issuer's state); Quader loads the new one without a restart (R-ARCH-035)."
+  - name: QuaderBastionTLSCertificateExpiring and QuaderBastionTLSCertificateExpired are quiet while the certificate has more than 14 days left
+    interval: 1m
+    input_series:
+      - {series: 'quader_tls_certificate_expiry_timestamp_seconds{namespace="default",service="quader-bastion-ops",kind="listener",listener="client",name="/etc/quader-bastion/tls/tls.crt",pod="p1"}', values: '9000000x200'}
+    alert_rule_test:
+      - {eval_time: 120m, alertname: QuaderBastionTLSCertificateExpiring, exp_alerts: []}
+      - {eval_time: 120m, alertname: QuaderBastionTLSCertificateExpired, exp_alerts: []}
+
   # --- QuaderBastionReplicasNotReady ---------------------------------------------------------------------
   - name: QuaderBastionReplicasNotReady fires below two available replicas
     interval: 1m

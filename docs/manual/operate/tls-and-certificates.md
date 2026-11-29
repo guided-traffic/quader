@@ -273,7 +273,7 @@ Each step applies to the next connection or handshake.
 | `quader_tls_reloads_total` | changed files that loaded and replaced the previous content |
 | `quader_tls_reload_errors_total` | changed files that did not load; the old material stays in service |
 
-The labels are `kind` (`listener`, `client` for the pair a pod presents on a link between Quader's pods, `database`, `valkey`, `objectstore`, `outbound`), `listener` (`client`, `client:<endpoint>`, `ops`; on a link the scanner unit or listener it reaches, at both ends: `vuln-scanner-trivy`, `malware-scanner-clamav` or `scan`; empty for other outgoing connections) and `name` (the file). Alert on `quader_tls_certificate_expiry_timestamp_seconds - time() < 14 * 86400` and on `increase(quader_tls_reload_errors_total[15m]) > 0`. Quader keeps serving a loaded certificate after it has expired, and the probes do not notice, so the expiry alert is the only warning before clients start refusing the connection.
+The labels are `kind` (`listener`, `client` for the pair a pod presents on a link between Quader's pods, `database`, `valkey`, `objectstore`, `outbound`), `listener` (`client`, `client:<endpoint>`, `ops`; on a link the scanner unit or listener it reaches, at both ends: `vuln-scanner-trivy`, `malware-scanner-clamav` or `scan`; empty for other outgoing connections) and `name` (the file). Quader keeps serving a loaded certificate after it has expired, and the probes do not notice. The chart's alerts warn: `QuaderTLSCertificateExpiring` 14 days ahead, `QuaderTLSCertificateExpired` once it has ended. Alert on `increase(quader_tls_reload_errors_total[15m]) > 0` for a renewal that does not load.
 
 ## cert-manager example
 
@@ -293,7 +293,7 @@ of its own, `<fullname>-ep-<name>.<namespace>.svc` for the ingress controller.
 | The ingress answers with a gateway error | The controller talks plain HTTP to Quader (wrong `ingress.backendTLS.controller`), or cannot verify a backend under its kind's name | Set the controller you run; with named Secrets, make sure each pair holds `<fullname>-<kind>.<namespace>.svc` and its Secret holds `ca.crt` |
 | A client gets `400` "Client sent an HTTP request to an HTTPS server" | Plain HTTP sent to a TLS listener | Use `https://` |
 | A renewed certificate is not served | The file did not load, or the mount uses `subPath` (a hand-written manifest) | Look for `quader_tls_reload_errors_total` and the error log; mount the Secret as a directory |
-| Clients refuse an expired certificate | The renewal stopped producing new content; Quader keeps serving the loaded pair | Fix the issuer; alert on the expiry metric |
+| Clients refuse an expired certificate | The renewal stopped producing new content; Quader keeps serving the loaded pair | Fix the issuer; `QuaderTLSCertificateExpiring` warns 14 days ahead |
 | The process ends at start naming a database, Valkey or object-store file | A configured CA or client certificate file is missing or unreadable | Check the Secret named in `secrets.*` |
 | The configuration is refused: `verify-ca` without a root file, or plaintext without the insecure switch | The validation rules above | Add the CA file, or set the explicit switch if plaintext is intended |
 | Connections to PostgreSQL or Valkey fail with a certificate error | `verify-full` against the system roots for a server with a private CA, or a host name the certificate does not hold | Set `secrets.databaseCA` or `secrets.valkeyCA`; connect by a name in the certificate |
