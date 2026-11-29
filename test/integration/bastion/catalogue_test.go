@@ -190,10 +190,15 @@ func (w *world) namesGradesAndTheFormOfATime(docs map[string][]byte) {
 		w.t.Errorf("%d packages, %d with their findings per version", packages, graded)
 	}
 
-	a := w.catalogue("GET", iface.PathCataloguePublic, nil)
+	// The run records the public set when it finishes, a moment after it wrote the catalogue's state document the caller waited for.
+	var a testenv.Answer
 	var pub iface.CataloguePublic
-	if a.Status != http.StatusOK || iface.DecodeStrict(bytes.NewReader(a.Body), &pub) != nil || len(pub.Projects) != 1 ||
-		pub.Projects[0].Key != testenv.DefaultProject || pub.Projects[0].DisplayName == "" {
+	testenv.WaitFor(w.t, "the public set of the run", 10*time.Second, func() bool {
+		a = w.catalogue("GET", iface.PathCataloguePublic, nil)
+		pub = iface.CataloguePublic{}
+		return a.Status == http.StatusOK && iface.DecodeStrict(bytes.NewReader(a.Body), &pub) == nil && len(pub.Projects) > 0
+	})
+	if len(pub.Projects) != 1 || pub.Projects[0].Key != testenv.DefaultProject || pub.Projects[0].DisplayName == "" {
 		w.t.Fatalf("the public set: %d %s", a.Status, a.Body)
 	}
 
