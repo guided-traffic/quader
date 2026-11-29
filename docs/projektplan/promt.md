@@ -501,6 +501,10 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   gate of the next step showed the scrub shots' `settled` wait of `758357185` to be wrong: "Checking · Scrub 89 %" is the share of blobs
   read in the window, not a running job, and stays until the hourly scrub; the two shots mask `Integrity Checking|Verified` instead and
   the wait is gone.
+- **CI read 22:4x:** `204b37839` red in `web (Angular)`, which gates the release: `FocusOnNavigation` found the focus in `#docs-search`,
+  the field the documentation search's test wires into the window's own document and left there with the focus; the Angular unit-test
+  runner shares one document among a worker's spec files, so the order of files decides (not reproduced locally with the two files).
+  Fixed: that test cleans the document after itself, the focus test starts from the body.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
