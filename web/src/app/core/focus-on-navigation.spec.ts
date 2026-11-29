@@ -18,6 +18,8 @@ describe('FocusOnNavigation (R-UI-044)', () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: 'list', component: ListScreen }, { path: 'other', component: OtherScreen }])],
     });
+    // The document is shared with the worker's other spec files: the focus starts on the body, as on a fresh load.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const fixture = TestBed.createComponent(Shell);
     const root = fixture.nativeElement as HTMLElement;
     TestBed.inject(FocusOnNavigation).start();

@@ -98,6 +98,13 @@ function type(input: HTMLInputElement, text: string): void {
 }
 
 describe('the search field of the documentation site', () => {
+  // The test of the window's own document leaves its header and the focus in the field; the next spec file of the worker shares the
+  // document, and a test of the focus there found it in this field (FocusOnNavigation, R-UI-044).
+  afterEach(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    document.body.innerHTML = '';
+  });
+
   it('R-UI-217 shows the spinner while the index loads, then the results; a failure says what the answer carried', async () => {
     const doc = header();
     let resolve!: (i: SearchIndex) => void;
