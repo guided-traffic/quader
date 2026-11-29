@@ -134,7 +134,9 @@ moves its region's text or structure fails the leg of `ui-layout` that renders i
 that differs): take the shot again in the same change. A change of `_tokens.scss` takes them all again (`make docs-shots`).
 What honestly changes from run to run is masked in the snapshot (`ariaOf`: times and ages, IDs, digests, token hints, the instance's
 ports); what a shot shows must not depend on the screens rendered before it, so a state it needs is the seed's own, written by the
-global setup (the backup runs of `backups.ts`, for example), never left by another screen's walk.
+global setup (the backup runs of `backups.ts`, for example), never left by another screen's walk. Nor may it depend on the run's pace:
+the snapshot is read once the screen stands still (`settle`: the app's first navigation ended, no call open), and a region that shows
+late is settled again before it is read, since a region stands before its own reads answer (the token page without its table).
 
 ## The generated reference
 

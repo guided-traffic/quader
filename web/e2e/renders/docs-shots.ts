@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Locator, Page, expect } from '@playwright/test';
 import { root } from './paths';
+import { settle } from './settle';
 import { Kind } from './seed';
 
 /**
@@ -214,8 +215,12 @@ export async function staleDocsShots(page: Page, screen: string, kind: Kind, sta
       continue;
     }
     // A region that shows only once an answer is in (a version's findings: the tab opens when the report arrives) is waited for, not
-    // counted at once after the settle.
-    await expect(region).toHaveCount(1, { timeout: REGION_TIMEOUT }).catch(() => undefined);
+    // counted at once after the settle, and then the reads it starts are: the token page's region stands before its list's answer, and
+    // a snapshot taken in between lacks the table (stale only in a long run, where the screen's code came late).
+    if ((await region.count()) !== 1) {
+      await expect(region).toHaveCount(1, { timeout: REGION_TIMEOUT }).catch(() => undefined);
+      await settle(page);
+    }
     if ((await region.count()) !== 1) {
       out.push(`docs shot ${shot.id}: its region ${shot.region} is not one element on the screen: fix docs-shots.ts`);
       continue;
