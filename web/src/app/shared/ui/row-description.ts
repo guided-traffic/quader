@@ -120,10 +120,16 @@ export class RowDescription {
         resized.observe(el);
       }
     });
-    // A web font that arrives late changes where the lines break.
-    void document.fonts?.ready.then(() => this.measure(this.textRef().nativeElement));
+    // A web font that arrives late changes where the lines break, and where the text's width is its column's, not its 64 characters', it
+    // does so without a change of the width the observer would see: every font that finishes loading measures again, also one whose load
+    // starts after this description was drawn (the `ready` of that moment had resolved already, and the cut stayed the fallback font's).
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+    const fontsLoaded = () => this.measure(this.textRef().nativeElement);
+    void fonts?.ready.then(fontsLoaded);
+    fonts?.addEventListener?.('loadingdone', fontsLoaded);
     inject(DestroyRef).onDestroy(() => {
       resized?.disconnect();
+      fonts?.removeEventListener?.('loadingdone', fontsLoaded);
       if (frame) cancelAnimationFrame(frame);
     });
   }

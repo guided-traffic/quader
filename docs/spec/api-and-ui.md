@@ -12381,8 +12381,8 @@ list and 800 px of the main installation's, and every other column stood at its 
   screen does not make a line longer, and a long word (an address) breaks inside itself, so it never widens its column's least width.
 - **Opens downward.** Where it is cut, **Show more** stands under it and opens the whole text below, in the same cell; **Show less**
   closes it. Opening grows the row's height and never a column's width: the measure is the same open and closed. Whether it is cut is
-  measured (the text laid out at two lines against its whole height, again when its width or its text changes), never guessed by its
-  length; a description that fits has no toggle. The toggle is a button with `aria-expanded`, named "Show more of the description of
+  measured (the text laid out at two lines against its whole height, again when its width or its text changes and when a web font
+  finishes loading, which moves the lines without changing a width that is its column's), never guessed by its length; a description that fits has no toggle. The toggle is a button with `aria-expanded`, named "Show more of the description of
   <name>"; it opens nothing else of the row (a package's versions), and the row's chevron does not open it
   ([Q-UI-1659](#q-ui-1659--a-cut-description-opens-by-a-word-under-it-in-its-own-cell)).
 - **The name takes what the others leave.** In a list whose name column `prefer`s the room, every other column stands at its natural
@@ -12415,7 +12415,8 @@ Acceptance criteria:
 - Unit ([row-description.spec.ts](../../web/src/app/shared/ui/row-description.spec.ts), under a second, two texts of about 140
   characters): `R-UI-275 a description cut at two lines offers Show more, named after its row, which opens it downward and closes it
   again` (the toggle's name, `aria-expanded` and `aria-controls`, the measure unchanged when opened, the row's click not reached, no
-  serious axe finding) and `R-UI-275 a description that fits its two lines shows no toggle, and one whose text grows past them shows it`.
+  serious axe finding), `R-UI-275 a description that fits its two lines shows no toggle, and one whose text grows past them shows it`
+  and `R-UI-275 a web font that arrives after the text was drawn measures it again, though the width the observer sees stayed the same`.
 - Unit ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts)): `R-UI-275 a column that prefers the room takes what the
   others leave at their natural widths, and keeps its least where they do not fit`.
 - Rendered (rule 11): `repository-oci-cache-description` (the main installation's remote `image-cache` with downloads, as the power user)

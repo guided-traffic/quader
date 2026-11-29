@@ -108,4 +108,26 @@ describe('Row description', () => {
       restore();
     }
   });
+
+  it('R-UI-275 a web font that arrives after the text was drawn measures it again, though the width the observer sees stayed the same', async () => {
+    // Where the text is as wide as its column (a phone's stacked list), the font's arrival changes its lines and not its width; the
+    // `ready` of the moment it was drawn had resolved before the font's load began.
+    const fonts = Object.assign(new EventTarget(), { ready: Promise.resolve() });
+    const had = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+    let whole = 32;
+    const restore = layout(() => whole);
+    try {
+      const { root, settle } = await render();
+      expect(root.querySelector('quader-row-description button')).toBeNull();
+      whole = 48;
+      fonts.dispatchEvent(new Event('loadingdone'));
+      await settle();
+      expect(root.querySelector('quader-row-description button')?.textContent?.trim()).toBe('Show more');
+    } finally {
+      restore();
+      if (had) Object.defineProperty(document, 'fonts', had);
+      else delete (document as { fonts?: unknown }).fonts;
+    }
+  });
 });
