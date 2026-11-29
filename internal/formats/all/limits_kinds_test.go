@@ -103,6 +103,7 @@ func TestR_LIM_036_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T) {
 		"clamav": {
 			"clamav.container.get": formats.Metadata,
 			"clamav.signature.get": formats.Metadata,
+			"clamav.local.get":     formats.Metadata, // always 404: the .cld a freshclam asks for first (R-CLAMAV-004)
 		},
 	}
 	seen := map[formats.ID]bool{}
