@@ -533,10 +533,10 @@ func TestR_BAS_004_TheEventsCarryNoSecretAndTheResourceTypeBastion(t *testing.T)
 	if n := e.number(`SELECT count(*) FROM audit_event WHERE details::text LIKE '%' || $1 || '%' OR details::text LIKE '%' || $2 || '%'`, secret, secret[8:]); n != 0 {
 		t.Fatalf("%d audit events hold the token value", n)
 	}
-	// The registration's disable and deletion end what its tokens may do and are journaled (Q-BAS-145); the others narrow
-	// nothing.
+	// The registration's disable and deletion end what its tokens may do and are journaled (Q-BAS-145), an update when it removed
+	// networks (R-BAS-017, an optional entry); the others narrow nothing.
 	for name, journaled := range map[string]audit.Journal{
-		audit.EventBastionCreated: audit.NoJournal, audit.EventBastionUpdated: audit.NoJournal, audit.EventBastionEnabled: audit.NoJournal,
+		audit.EventBastionCreated: audit.NoJournal, audit.EventBastionUpdated: audit.JournalRevocation, audit.EventBastionEnabled: audit.NoJournal,
 		audit.EventBastionDisabled: audit.JournalRevocation, audit.EventBastionDeleted: audit.JournalRevocation,
 	} {
 		et, ok := audit.Lookup(name)
