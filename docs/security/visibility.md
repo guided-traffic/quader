@@ -246,3 +246,14 @@ to an `internal` repository that no grant of its mappings names: the exchange re
 R-CI-007), so a job that wants a narrow token reads by an unnarrowed one or by a grant. What makes it real: a leaked technical or CI
 token, or a fork pipeline under a mapping with the `read_only` opt-in, on an installation that keeps content `internal` that such a
 caller should not read; that content belongs `private`, granted to the groups of the people who read it.
+
+### H-2460 · A restore to before someone joined a group that marks its members external leaves them internal
+
+Component: the external status of R-AUTH-044 (the person's own flag or membership in a group with "Members are external") and the
+restore's replay of the journal (R-AUTH-041). Subject: a person added to a marked group after the restore point. Live on every
+installation that restores while a marked group gained members after that point. The replay never re-adds a membership (re-adding one
+would also restore the group's grants), so the person is in no marked group after the restore and reads what an internal user reads
+until an administrator adds them again or sets their own flag; the journal holds membership removals only, so nothing lists the
+additions that were lost. What bounds it: a person whose identity provider's group sync puts them into the marked group is external
+again at their next sign-in, and their personal tokens follow within the revocation bound after it. What makes it real: a restore on an installation whose partners are
+marked through a local group, followed by a partner's read of `internal` content before an administrator repairs the membership.
