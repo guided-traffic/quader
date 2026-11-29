@@ -793,6 +793,7 @@ func (r *Registrations) setEgress(ctx context.Context, tx meta.Tx, c principal.C
 	return r.o.Recorder.RecordTx(ctx, tx, audit.Event{
 		Type: audit.EventBastionUpdated, Outcome: audit.Success, Actor: c.Actor, Source: c.Source, Subject: subject,
 		Details: mustJSON(map[string]any{"fields": []string{"egress"}, "egressBefore": EgressText(before), "egressAfter": EgressText(after)}),
+		Journal: egressEntry(subject.ID, subject.Name, before, after),
 	})
 }
 

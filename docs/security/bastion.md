@@ -189,12 +189,12 @@ Two proofs, held apart (built with package E13 on 2026-11-26,
 | A holder of X's token, from anywhere | be X: its interface routes, its marked forwards, its handshake (the contact records the address it came from) |
 | A holder of X's token, from a network X's registration lists | also speak for X's callers: their address for the limits, the throttle, the blocks and the audit, and the host documents are rendered for |
 | Anyone else at a Bastion's address | nothing of the above; a request without the token is an ordinary request from that address |
-| A holder of `endpoints:write` | change X's networks on its card or by `PATCH` (`bastion.updated` records the lists before and after) |
+| A holder of `endpoints:write` | change X's networks on its card or by `PATCH` (`bastion.updated` records the lists before and after, and journals what it removed) |
 
 A token of X used from Y's network is X's request and speaks for no caller: one registration's network never lends its trust to another
-registration's token. What stays open is a network listed too widely ([H-2291](#h-2291--an-egress-list-that-no-longer-names-a-bastions-address-pools-its-callers)),
-a network brought back by a restore ([H-2348](#h-2348--a-restore-brings-back-a-registrations-networks-as-they-were-at-its-point-in-time)) and a
-network also in `server.trusted_proxies` ([H-2349](#h-2349--a-bastions-network-that-servertrusted_proxies-covers-is-trusted-for-every-request-and-only-logged)).
+registration's token. A removal of networks is journaled and replayed after a restore (R-BAS-017, R-HA-054), so a restore never gives
+a token more networks than last allowed. What stays open is a network listed too widely ([H-2291](#h-2291--an-egress-list-that-no-longer-names-a-bastions-address-pools-its-callers))
+and a network also in `server.trusted_proxies` ([H-2349](#h-2349--a-bastions-network-that-servertrusted_proxies-covers-is-trusted-for-every-request-and-only-logged)).
 
 ## Where abuse is stopped
 
@@ -718,7 +718,7 @@ The gaps of the Bastion's mechanisms are recorded on the spec page, where the me
 that no mechanism of the Bastion holds, because the chart leaves it to the cluster operator, is recorded on this page:
 [H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods). The gaps of the owner's decisions of 2026-11-26 (W-34), specified and
 not built, are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
-H-2348 to H-2351, H-2354, H-2355 (H-2291, H-2348 and H-2349 are E13's, built; H-2281 to H-2283, H-2354 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
+H-2349 to H-2351, H-2354, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283, H-2354 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
 H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328 and H-2329, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
 (E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2374 (E18), H-2370 (E19);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
@@ -1064,15 +1064,6 @@ and the main chart's alert `QuaderBastionCallersPooled` fires after 15 minutes o
 speaks for another. What is left: the pooling lasts until an administrator adds the address, and a list that is too wide - one node range
 in two registrations, or a wide prefix in one - lets the token forward any client address from anywhere in it, which is H-386's power
 within the range.
-
-### H-2348 · A restore brings back a registration's networks as they were at its point in time
-
-Stage: R-BAS-017, R-HA-054 (package E13). Subject: a network an administrator removed from a registration's list. Live once a database is
-restored to a point before the removal. A change of the list is recorded (`bastion.updated` with `egressBefore` and `egressAfter`) but not
-journaled, so the replay of R-HA-054 does not remove the network again, as it switches a handover off again (R-BAS-071): after the
-restore, a request with that registration's token from the removed network forwards its caller's address again. What makes it real: a
-network removed because it was no longer the Bastion's (a released NAT address another tenant now holds) and a restore to before the
-removal; the card shows the restored list, and removing the network again closes it.
 
 ### H-2349 · A Bastion's network that server.trusted_proxies covers is trusted for every request, and only logged
 

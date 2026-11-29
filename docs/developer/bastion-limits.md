@@ -343,7 +343,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   `Recognition.FromEgress` and `RecognizeOptions.Egress`; `bastionForwarded` over the request's own registration
   (`Resolver.AlsoTrusting`); the check's `clientAddress` only from the networks; the member `egress` of the API; the card's section
   `<quader-bastion-egress>` (R-UI-243, which E12 moves into **Details**); `bastions.trusted_proxies` removed, the e2e registrations set
-  the pod range. Decisions Q-BAS-430 to Q-BAS-433, Q-UI-1483 and Q-UI-1484 (taken from E12's range); gaps H-2291 (narrowed), H-2348 and
+  the pod range. Decisions Q-BAS-430 to Q-BAS-433, Q-UI-1483 and Q-UI-1484 (taken from E12's range); gaps H-2291 (narrowed), H-2348 (closed since: a removal is journaled, `egress_journal.go`) and
   H-2349.
 
 ### E14a · Anonymous requests answered without the main installation

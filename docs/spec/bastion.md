@@ -1170,6 +1170,10 @@ The main installation counts the real client and renders documents for the Basti
   without a valid Bastion token - any workload that shares the Bastion's egress - forwards nothing either: its client address stays the
   egress address. The replica reads the networks from its snapshot of the registrations, which the change area `bastion_egress`
   refreshes within R-ARCH-018's bound ([Q-BAS-433](#q-bas-433--the-networks-live-in-the-replicas-snapshot-of-the-registrations-with-a-change-area-of-their-own)), never per request.
+- **Restore.** A change that removes networks, by `PATCH` or by the declaration, journals `bastion.updated` with
+  `{principalId, name, removed}`; one that only adds journals nothing. After a restore the replay removes the journaled networks again and
+  keeps the rest (R-HA-054), so a restore never lets a token speak for its callers from more networks than an administrator last allowed.
+  A network removed and later added again is removed again by the replay, as the handover's switch-off is (R-BAS-071).
 - **Host.** The Bastion sends its base URL's scheme, host and port as `X-Forwarded-Proto`, `X-Forwarded-Host`,
   `X-Forwarded-Port` and as `proto=` and `host=` of the same `Forwarded` element; the main installation counts them by the same rule
   as the client address (behind its own ingress they are what the ingress reports, H-467). The main installation lists the Bastion's
@@ -1208,7 +1212,9 @@ Acceptance criteria:
   `TestR_BAS_017_TheNetworksABastionConnectsFromAreValidated`, `TestR_BAS_017_ACheckFromAnUnlistedAddressIsDecidedForTheBastionsOwnAddress`).
 - Integration (area `bastionreg`, about 3 s): two registrations with disjoint networks; a `PATCH` of one list raises the revision, records
   `bastion.updated` with the lists before and after and reaches the replica's snapshot; a forward with one token from the other's network
-  is served with the address it came from (`TestR_BAS_017_EachRegistrationNamesTheNetworksItsBastionConnectsFrom`).
+  is served with the address it came from (`TestR_BAS_017_EachRegistrationNamesTheNetworksItsBastionConnectsFrom`); a removal journals
+  its networks, an addition nothing, and the replay after a restore removes them again, already in effect the second time
+  (`TestR_BAS_017_ARestoreDoesNotBringBackARemovedNetwork`; the entry and the event type, unit `TestR_BAS_017_ARemovalOfNetworksIsJournaled`).
 - A loop of failed credentials from one caller through the Bastion is throttled by the main installation per that caller's
   address, while a second caller through the same Bastion is not slowed down.
 

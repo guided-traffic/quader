@@ -48,7 +48,11 @@ func init() {
 		Register(EventType{Name: name, Category: CategoryIdentity, Mode: Transactional, Webhook: true, Journal: journal, Schema: schema})
 	}
 	bastion(EventBastionCreated, NoJournal, `{"type":"object","properties":{"source":{"type":"string","enum":["api","admin-cli","configuration"]},"description":{"type":"string"}}}`)
-	bastion(EventBastionUpdated, NoJournal, `{"type":"object","properties":{"fields":`+eventSchemaNames+`,"reason":{"type":"string","enum":["configuration","configuration_removed"]},"tokenId":{"type":"string"}}}`)
+	// Journaled when the change removed networks the registration's Bastion connects from: the replay removes them again (R-BAS-017).
+	Register(EventType{
+		Name: EventBastionUpdated, Category: CategoryIdentity, Mode: Transactional, Webhook: true, Journal: JournalRevocation, Entry: EntryOptional,
+		Schema: `{"type":"object","properties":{"fields":` + eventSchemaNames + `,"reason":{"type":"string","enum":["configuration","configuration_removed"]},"tokenId":{"type":"string"}}}`,
+	})
 	bastion(EventBastionDisabled, JournalRevocation, `{"type":"object","required":["mode"],"properties":{"mode":{"type":"string","enum":["soft","hard"]}}}`)
 	bastion(EventBastionEnabled, NoJournal, `{"type":"object"}`)
 	bastion(EventBastionDeleted, JournalRevocation, `{"type":"object","properties":{"tokensRevoked":{"type":"integer"}}}`)

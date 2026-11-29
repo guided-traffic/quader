@@ -17,7 +17,61 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/meta"
 )
+
+// TestR_BAS_017_ARestoreDoesNotBringBackARemovedNetwork (R-HA-054): a PATCH that removes networks records bastion.updated with the
+// journal entry {principalId, name, removed}, one that only adds records none; after a restore to a point before the removal, the
+// replay of the entry removes the networks again and keeps the others in their order, already in effect the second time, and an
+// unknown registration is reported as such.
+func TestR_BAS_017_ARestoreDoesNotBringBackARemovedNetwork(t *testing.T) {
+	e := newEnv(t)
+	r, c := e.newCast("web-1", replicaOpts{})
+	created := r.call("POST", bastions, c.admin, map[string]any{"name": "partners", "egress": []string{"198.51.100.16/28", "203.0.113.0/28", "2001:db8:4::/64"}})
+	want(t, created, http.StatusCreated, "")
+	bid := e.text(`SELECT id::text FROM principal WHERE kind = 'bastion' AND name = 'partners'`)
+	want(t, r.call("PATCH", bastions+"/partners", c.admin, map[string]any{"egress": []string{"203.0.113.0/28"}}, "If-Match", "*"), http.StatusOK, "")
+	want(t, r.call("PATCH", bastions+"/partners", c.admin, map[string]any{"egress": []string{"203.0.113.0/28", "192.0.2.0/28"}}, "If-Match", "*"), http.StatusOK, "")
+	if n := e.number(`SELECT count(*) FROM revocation_outbox WHERE event = 'bastion.updated' AND entry ->> 'principalId' = $1 AND entry ->> 'name' = 'partners'
+		AND entry -> 'removed' = '["198.51.100.16/28", "2001:db8:4::/64"]'::jsonb`, bid); n != 1 {
+		t.Fatalf("journal entries of the removal = %d, want 1", n)
+	}
+	if n := e.number(`SELECT count(*) FROM revocation_outbox WHERE event = 'bastion.updated'`); n != 1 {
+		t.Fatalf("%d journal entries of bastion.updated, want only the removal's", n)
+	}
+
+	// The restored row: the list of a point before the removal, with the network added since.
+	e.exec(`UPDATE bastion SET egress = '{198.51.100.16/28,203.0.113.0/28,2001:db8:4::/64,192.0.2.0/28}'::cidr[] WHERE principal_id = $1::uuid`, bid)
+	h, ok := journal.HandlerFor(audit.EventBastionUpdated)
+	if !ok {
+		t.Fatal("no replay handler")
+	}
+	replay := func(entry string) journal.Outcome {
+		var res journal.Result
+		if err := r.db.InTx(context.Background(), func(tx meta.Tx) error {
+			var err error
+			res, err = h.Apply(context.Background(), tx, journal.Env{Notifier: r.changes}, journal.Object{Event: audit.EventBastionUpdated, Entry: []byte(entry)})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return res.Outcome
+	}
+	entry := `{"principalId":"` + bid + `","name":"partners","removed":["198.51.100.16/28","2001:db8:4::/64"]}`
+	if got := replay(entry); got != journal.Applied {
+		t.Fatalf("first replay: %s", got)
+	}
+	if got := e.text(`SELECT egress::text FROM bastion WHERE principal_id = $1::uuid`, bid); got != "{203.0.113.0/28,192.0.2.0/28}" {
+		t.Fatalf("the list after the replay: %s", got)
+	}
+	if got := replay(entry); got != journal.AlreadyInEffect {
+		t.Fatalf("second replay: %s", got)
+	}
+	if got := replay(`{"principalId":"0192f1c4-0000-7000-8000-00000000dead","name":"gone","removed":["198.51.100.16/28"]}`); got != journal.SubjectUnknown {
+		t.Fatalf("an unknown registration: %s", got)
+	}
+}
 
 // TestR_BAS_017_EachRegistrationNamesTheNetworksItsBastionConnectsFrom (Q-BAS-334, Q-BAS-430, Q-BAS-431): partners is created with
 // its network, edge without one and is given its own by PATCH, which a caller with endpoints:read is refused, /0 is refused at the

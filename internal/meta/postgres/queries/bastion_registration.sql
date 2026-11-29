@@ -155,6 +155,15 @@ UPDATE limit_assignment a
    AND (a.profile_id <> p.id OR a.overrides <> '{}'::jsonb)
 RETURNING a.id::text AS id, a.who_ref;
 
+-- name: BastionEgressRemove :many
+-- The journal's replay of bastion.updated (R-BAS-017, R-HA-054): the networks the entry removed leave the registration's list again,
+-- the others keep their order. No row when none of them is listed or the registration is not in the database.
+UPDATE bastion SET egress = ARRAY(
+         SELECT e FROM unnest(egress) WITH ORDINALITY AS t(e, n)
+          WHERE e <> ALL (sqlc.arg(removed)::text[]::cidr[]) ORDER BY n)::cidr[]
+ WHERE principal_id = sqlc.arg(id)::text::uuid AND egress && sqlc.arg(removed)::text[]::cidr[]
+RETURNING principal_id::text AS id;
+
 -- name: BastionHandoverOff :many
 -- The journal's replay of bastion.handover.disabled (R-BAS-071, R-HA-054): the member off for the registration of the entry. No row
 -- when it is off already or the registration is not in the database.

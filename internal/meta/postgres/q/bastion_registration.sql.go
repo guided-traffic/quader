@@ -83,6 +83,41 @@ func (q *Queries) BastionDeclaredList(ctx context.Context) ([]BastionDeclaredLis
 	return items, nil
 }
 
+const bastionEgressRemove = `-- name: BastionEgressRemove :many
+UPDATE bastion SET egress = ARRAY(
+         SELECT e FROM unnest(egress) WITH ORDINALITY AS t(e, n)
+          WHERE e <> ALL ($1::text[]::cidr[]) ORDER BY n)::cidr[]
+ WHERE principal_id = $2::text::uuid AND egress && $1::text[]::cidr[]
+RETURNING principal_id::text AS id
+`
+
+type BastionEgressRemoveParams struct {
+	Removed []string
+	ID      string
+}
+
+// The journal's replay of bastion.updated (R-BAS-017, R-HA-054): the networks the entry removed leave the registration's list again,
+// the others keep their order. No row when none of them is listed or the registration is not in the database.
+func (q *Queries) BastionEgressRemove(ctx context.Context, arg BastionEgressRemoveParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, bastionEgressRemove, arg.Removed, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const bastionGet = `-- name: BastionGet :many
 SELECT p.id::text AS id, p.name, coalesce(b.disabled, '')::text AS disabled, b.disabled_at, p.created_at, p.revision, b.description, b.handover,
        b.egress::text[] AS egress, b.gui, b.docs, b.hide_repositories, b.limits_mode, b.limits_preset, b.limits_flood, b.limits_slots,
