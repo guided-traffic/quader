@@ -1,18 +1,145 @@
 - region "Status":
   - heading "Status" [level=2]
   - term: Last success
-  - definition: No backup yet
+  - definition:
+    - time: <time>
+    - text: (<time>)
   - term: Expected interval
   - definition: 1 d
 - region "Runs":
   - heading "Runs" [level=2]
   - button "Filters"
-  - paragraph: There is no backup run yet.
+  - table "Backup runs, newest first":
+    - caption: Backup runs, newest first
+    - rowgroup:
+      - row "Started Operation Pod State Backup ID Snapshot Duration Database Blobs copied Warnings Actions":
+        - columnheader "Started"
+        - columnheader "Operation"
+        - columnheader "Pod"
+        - columnheader "State"
+        - columnheader "Backup ID"
+        - columnheader "Snapshot"
+        - columnheader "Duration"
+        - columnheader "Database"
+        - columnheader "Blobs copied"
+        - columnheader "Warnings"
+        - columnheader "Actions"
+    - rowgroup:
+      - row "<time> Operation Create Pod quader-backup-29912400-x7k2q State Completed Backup ID <time>-00b1 Snapshot <time> Duration 14 min Database 392.9 MiB Blobs copied 138 Warnings 0 Details of the run of pod quader-backup-29912400-x7k2q":
+        - rowheader "<time>":
+          - time: <time>
+        - cell "Operation Create"
+        - cell "Pod quader-backup-29912400-x7k2q"
+        - cell "State Completed"
+        - cell "Backup ID <time>-00b1"
+        - cell "Snapshot <time>":
+          - text: Snapshot
+          - time: <time>
+        - cell "Duration 14 min"
+        - cell "Database 392.9 MiB"
+        - cell "Blobs copied 138"
+        - cell "Warnings 0"
+        - cell "Details of the run of pod quader-backup-29912400-x7k2q":
+          - button "Details of the run of pod quader-backup-29912400-x7k2q": Details
+      - row "<time> Operation Create Pod quader-backup-29910960-m4p8z State Completed with warnings Backup ID <time>-00b2 Snapshot <time> Duration 16 min Database 390.1 MiB Blobs copied 241 Warnings 1 Details of the run of pod quader-backup-29910960-m4p8z":
+        - rowheader "<time>":
+          - time: <time>
+        - cell "Operation Create"
+        - cell "Pod quader-backup-29910960-m4p8z"
+        - cell "State Completed with warnings"
+        - cell "Backup ID <time>-00b2"
+        - cell "Snapshot <time>":
+          - text: Snapshot
+          - time: <time>
+        - cell "Duration 16 min"
+        - cell "Database 390.1 MiB"
+        - cell "Blobs copied 241"
+        - cell "Warnings 1"
+        - cell "Details of the run of pod quader-backup-29910960-m4p8z":
+          - button "Details of the run of pod quader-backup-29910960-m4p8z": Details
+      - row "<time> Operation Create Pod quader-backup-29909520-q2w9d State Failed Snapshot <time> Duration 40 min Blobs copied 52 Warnings 0 Details of the run of pod quader-backup-29909520-q2w9d":
+        - rowheader "<time>":
+          - time: <time>
+        - cell "Operation Create"
+        - cell "Pod quader-backup-29909520-q2w9d"
+        - cell "State Failed"
+        - cell "Snapshot <time>":
+          - text: Snapshot
+          - time: <time>
+        - cell "Duration 40 min"
+        - cell "Blobs copied 52"
+        - cell "Warnings 0"
+        - cell "Details of the run of pod quader-backup-29909520-q2w9d":
+          - button "Details of the run of pod quader-backup-29909520-q2w9d": Details
+      - row "<time> Operation Verify Pod quader-backup-verify-5f7c2 State Completed Duration 6 min Warnings 0 Details of the run of pod quader-backup-verify-5f7c2":
+        - rowheader "<time>":
+          - time: <time>
+        - cell "Operation Verify"
+        - cell "Pod quader-backup-verify-5f7c2"
+        - cell "State Completed"
+        - cell "Duration 6 min"
+        - cell "Warnings 0"
+        - cell "Details of the run of pod quader-backup-verify-5f7c2":
+          - button "Details of the run of pod quader-backup-verify-5f7c2": Details
 - region "Stored backups":
   - heading "Stored backups" [level=2]
-  - paragraph: No run has listed the target yet.
+  - paragraph:
+    - text: As recorded by run
+    - code: <id>
+    - text: at
+    - time: <time>
+    - text: .Backups written or removed outside Quader appear after the next run;
+    - code: quader backup list
+    - text: reads the target itself.
+  - table "Complete backups found in the target":
+    - caption: Complete backups found in the target
+    - rowgroup:
+      - row "Backup ID Snapshot Quader version Schema step Database Blobs Blob size Damaged":
+        - columnheader "Backup ID"
+        - columnheader "Snapshot"
+        - columnheader "Quader version"
+        - columnheader "Schema step"
+        - columnheader "Database"
+        - columnheader "Blobs"
+        - columnheader "Blob size"
+        - columnheader "Damaged"
+    - rowgroup:
+      - row "<time>-00b1 Snapshot <time> Quader version 0.61.0 Schema step 165 Database 392.9 MiB Blobs 18240 Blob size 61.0 GiB":
+        - rowheader "<time>-00b1"
+        - cell "Snapshot <time>":
+          - text: Snapshot
+          - time: <time>
+        - cell "Quader version 0.61.0"
+        - cell "Schema step 165"
+        - cell "Database 392.9 MiB"
+        - cell "Blobs 18240"
+        - cell "Blob size 61.0 GiB"
+      - row "<time>-00b2 Snapshot <time> Quader version 0.61.0 Schema step 165 Database 390.1 MiB Blobs 18102 Blob size 60.0 GiB":
+        - rowheader "<time>-00b2"
+        - cell "Snapshot <time>":
+          - text: Snapshot
+          - time: <time>
+        - cell "Quader version 0.61.0"
+        - cell "Schema step 165"
+        - cell "Database 390.1 MiB"
+        - cell "Blobs 18102"
+        - cell "Blob size 60.0 GiB"
+      - row "<time>-7e3a Snapshot <time> Quader version 0.61.0 Schema step 165 Database 382.4 MiB Blobs 17866 Blob size 59.0 GiB":
+        - rowheader "<time>-7e3a"
+        - cell "Snapshot <time>":
+          - text: Snapshot
+          - time: <time>
+        - cell "Quader version 0.61.0"
+        - cell "Schema step 165"
+        - cell "Database 382.4 MiB"
+        - cell "Blobs 17866"
+        - cell "Blob size 59.0 GiB"
   - term: Target
-  - definition: –
+  - definition: s3://quader-backups/quader
+  - term: Keep the newest
+  - definition: "3"
+  - term: Keep newer than
+  - definition: 7 d
   - term: Expected interval
   - definition: 1 d
 - region "Start a backup <time>":

@@ -34,6 +34,7 @@ import { ManualRunPanel } from './manual-run-panel';
 import { SystemRefresh } from '../system-refresh';
 import { Loading } from '../../../shared/ui/loading';
 import { Busy } from '../../../shared/ui/busy';
+import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { docHref } from '../../../core/help-topics';
 
 /** Runs per page of the list; the automatic refresh keeps the first page current and leaves a longer list alone. */
@@ -48,7 +49,21 @@ export const RUNS_PAGE_SIZE = 25;
  */
 @Component({
   selector: 'quader-backups-page',
-  imports: [Busy, Loading, DocumentBlock, TimePipe, EmptyState, ErrorNotice, FilterPanel, ListHead, NoValue, SelectField, BackupState, ManualRunPanel],
+  imports: [
+    Busy,
+    DataTable,
+    Loading,
+    DocumentBlock,
+    TimePipe,
+    EmptyState,
+    ErrorNotice,
+    FilterPanel,
+    ListHead,
+    NoValue,
+    SelectField,
+    BackupState,
+    ManualRunPanel,
+  ],
   templateUrl: './backups-page.html',
   styleUrl: './backups-page.scss',
 })
@@ -76,6 +91,34 @@ export class BackupsPage {
   protected readonly caption = $localize`:@@backups.runs.caption:Backup runs, newest first`;
   protected readonly blobsLabel = $localize`:@@backups.active.blobs-label:Blobs copied`;
   protected readonly storedCaption = $localize`:@@backups.stored.caption:Complete backups found in the target`;
+  /**
+   * The runs' and the stored backups' columns: each as wide as its values on one line (a pod's name, a backup's ID, a time, a size), the
+   * rows stacked where they do not fit (R-UI-174). In a table of their own the pod's name broke into four lines and the list scrolled
+   * sideways at every width once the render seed held runs (2026-11-29).
+   */
+  protected readonly runColumns: readonly TableColumn[] = [
+    { id: 'started', label: $localize`:@@backups.col.started:Started` },
+    { id: 'operation', label: $localize`:@@backups.col.operation:Operation` },
+    { id: 'pod', label: $localize`:@@backups.col.pod:Pod` },
+    { id: 'state', label: $localize`:@@backups.col.state:State` },
+    { id: 'backupId', label: $localize`:@@backups.col.backup-id:Backup ID` },
+    { id: 'snapshot', label: $localize`:@@backups.col.snapshot:Snapshot` },
+    { id: 'duration', label: $localize`:@@backups.col.duration:Duration` },
+    { id: 'database', label: $localize`:@@backups.col.database:Database`, numeric: true },
+    { id: 'blobsCopied', label: $localize`:@@backups.col.blobs-copied:Blobs copied`, numeric: true, wrap: true },
+    { id: 'warnings', label: $localize`:@@backups.col.warnings:Warnings`, numeric: true },
+    { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true },
+  ];
+  protected readonly storedColumns: readonly TableColumn[] = [
+    { id: 'backupId', label: $localize`:@@backups.col.backup-id:Backup ID` },
+    { id: 'snapshot', label: $localize`:@@backups.col.snapshot:Snapshot` },
+    { id: 'version', label: $localize`:@@backups.stored.version:Quader version`, wrap: true },
+    { id: 'schema', label: $localize`:@@backups.stored.schema:Schema step`, wrap: true },
+    { id: 'database', label: $localize`:@@backups.col.database:Database`, numeric: true },
+    { id: 'blobs', label: $localize`:@@backups.stored.blobs:Blobs`, numeric: true },
+    { id: 'blobSize', label: $localize`:@@backups.stored.blob-size:Blob size`, numeric: true, wrap: true },
+    { id: 'damaged', label: $localize`:@@backups.stored.damaged:Damaged` },
+  ];
 
   protected readonly now = signal(Date.now());
   /** The drawer's values; they reach the address with **Apply filters** and go back to it when the drawer closes without. */

@@ -1,0 +1,163 @@
+import { lit, psql } from './seed';
+
+/**
+ * The backup runs of the renders (R-UI-048, R-API-050): the profile runs no backup lane, so its Backups tab and the documentation's shot of
+ * it showed only "No backup yet". The seed writes the runs a week of a nightly schedule leaves: the last create completed three hours ago and
+ * listed the target (its retention and the three backups it kept), the one before completed with a warning, one failed for a stalled copy
+ * (older than the last success, so the status names no failure), and an operator's verify. Times are relative to the seed's clock; the IDs
+ * are fixed, so a second run replaces the rows.
+ */
+
+interface BackupRunSeed {
+  readonly id: string;
+  readonly operation: 'create' | 'verify';
+  readonly state: 'completed' | 'completed_with_warnings' | 'failed';
+  readonly trigger: 'schedule' | 'manual';
+  /** Hours before the seed when it started, and minutes it took. */
+  readonly startedHoursAgo: number;
+  readonly minutes: number;
+  readonly pod: string;
+  /** Whether the run's backup is one of those kept: its ID is the snapshot's time. */
+  readonly backup: boolean;
+  readonly result: Record<string, unknown> | null;
+  readonly error: Record<string, unknown> | null;
+}
+
+const target = 's3://quader-backups/quader';
+const version = '0.61.0';
+const GiB = 1024 ** 3;
+
+/**
+ * The three backups the last create kept, newest first: the ages in hours of their runs' starts (the snapshot is a minute later), the
+ * ends of their IDs (the first two are the runs' below, the third's run is older than the history shows) and their sizes.
+ */
+const kept = [
+  { hoursAgo: 3, suffix: '00b1', databaseBytes: 412_000_000, blobCount: 18_240, blobBytes: 61 * GiB },
+  { hoursAgo: 27, suffix: '00b2', databaseBytes: 409_000_000, blobCount: 18_102, blobBytes: 60 * GiB },
+  { hoursAgo: 75, suffix: '7e3a', databaseBytes: 401_000_000, blobCount: 17_866, blobBytes: 59 * GiB },
+];
+
+const runs: readonly BackupRunSeed[] = [
+  {
+    id: '01938f2a-6c10-7a00-8000-0000000000b1',
+    operation: 'create',
+    state: 'completed',
+    trigger: 'schedule',
+    startedHoursAgo: 3.25,
+    minutes: 14,
+    pod: 'quader-backup-29912400-x7k2q',
+    backup: true,
+    result: {
+      outcome: 'completed',
+      databaseBytes: kept[0]!.databaseBytes,
+      blobCount: kept[0]!.blobCount,
+      blobBytes: kept[0]!.blobBytes,
+      blobsCopied: 138,
+      bytesCopied: 1_210_000_000,
+      durationSeconds: 14 * 60,
+      retention: { keepLast: 3, keepWithinSeconds: 7 * 86_400 },
+      backupsDeleted: [],
+    },
+    error: null,
+  },
+  {
+    id: '01938f2a-6c10-7a00-8000-0000000000b2',
+    operation: 'create',
+    state: 'completed_with_warnings',
+    trigger: 'schedule',
+    startedHoursAgo: 27.25,
+    minutes: 16,
+    pod: 'quader-backup-29910960-m4p8z',
+    backup: true,
+    result: {
+      outcome: 'completed_with_warnings',
+      databaseBytes: kept[1]!.databaseBytes,
+      blobCount: kept[1]!.blobCount,
+      blobBytes: kept[1]!.blobBytes,
+      blobsCopied: 241,
+      bytesCopied: 2_480_000_000,
+      durationSeconds: 16 * 60,
+      warnings: ['pool sweep stopped at the time bound; the next run continues it'],
+    },
+    error: null,
+  },
+  {
+    id: '01938f2a-6c10-7a00-8000-0000000000b3',
+    operation: 'create',
+    state: 'failed',
+    trigger: 'schedule',
+    startedHoursAgo: 51.25,
+    minutes: 40,
+    pod: 'quader-backup-29909520-q2w9d',
+    backup: false,
+    result: null,
+    error: { code: 'stalled' },
+  },
+  {
+    id: '01938f2a-6c10-7a00-8000-0000000000b4',
+    operation: 'verify',
+    state: 'completed',
+    trigger: 'manual',
+    startedHoursAgo: 75.5,
+    minutes: 6,
+    pod: 'quader-backup-verify-5f7c2',
+    backup: false,
+    result: { outcome: 'completed', damaged: 0 },
+    error: null,
+  },
+];
+
+/** A timestamp of the seed's clock `hours` ago, as SQL. */
+const ago = (hours: number): string => `now() - make_interval(secs => ${Math.round(hours * 3600)})`;
+
+/** A backup's ID as the lane writes it, `<snapshot UTC as yyyymmddThhmmssZ>-<4 hex>`, from the snapshot's SQL time. */
+const backupId = (at: string, suffix: string): string => `to_char((${at}) AT TIME ZONE 'UTC', 'YYYYMMDD"T"HH24MISS"Z"') || ${lit(`-${suffix}`)}`;
+
+/** The progress the run's last heartbeat left (R-BAK-009): a create's tables and copied blobs, a verify's none. */
+function progress(r: BackupRunSeed): string {
+  if (r.operation !== 'create') return `'{}'::jsonb`;
+  const copied = typeof r.result?.['blobsCopied'] === 'number' ? (r.result['blobsCopied'] as number) : 52;
+  const bytes = typeof r.result?.['bytesCopied'] === 'number' ? (r.result['bytesCopied'] as number) : 610_000_000;
+  return `${lit(JSON.stringify({ tablesDone: 58, tablesTotal: 58, blobsToCopy: r.state === 'failed' ? 214 : copied, blobsCopied: copied, bytesCopied: bytes }))}::jsonb`;
+}
+
+/** Writes the runs, replacing whatever a run before left (the profile's own lane writes none). */
+export function seedBackupRuns(): void {
+  const rows = runs.map((r, i) => {
+    const started = ago(r.startedHoursAgo);
+    const finished = `${started} + interval '${r.minutes} minutes'`;
+    const snapshot = r.operation === 'create' ? `${started} + interval '1 minute'` : 'NULL';
+    const suffix = r.id.slice(-4);
+    let result = r.result === null ? 'NULL' : `${lit(JSON.stringify(r.result))}::jsonb`;
+    if (r.result && r.backup) result = `jsonb_set(${result}, '{backupId}', to_jsonb(${backupId(snapshot, suffix)}))`;
+    // The last create records what it kept in the target (R-BAK-016): its own backup and the two before.
+    if (i === 0) {
+      const retained = kept.map((k) => {
+        const at = `${ago(k.hoursAgo + 0.25)} + interval '1 minute'`;
+        return (
+          `jsonb_build_object('backupId', ${backupId(at, k.suffix)}, 'snapshotAt', to_jsonb(${at}), 'quaderVersion', ${lit(version)}, ` +
+          `'schemaStep', 165, ` +
+          `'databaseBytes', ${k.databaseBytes}, 'blobCount', ${k.blobCount}, 'blobBytes', ${k.blobBytes}, 'damaged', false, ` +
+          `'poolKeyIds', '[]'::jsonb, 'sealedKeyIds', '[]'::jsonb)`
+        );
+      });
+      result = `jsonb_set(${result}, '{retained}', jsonb_build_array(${retained.join(', ')}))`;
+    }
+    return (
+      `(${lit(r.id)}, ${lit(r.operation)}, ${r.backup ? backupId(snapshot, suffix) : 'NULL'}, ${lit(r.state)}, 'none', ${lit(r.trigger)}, ` +
+      `${lit(target)}, ${lit(r.pod)}, ${lit(version)}, ${snapshot}, ${progress(r)}, ${result}, ` +
+      `${r.error === null ? 'NULL' : `${lit(JSON.stringify(r.error))}::jsonb`}, ${started}, ${finished}, ${finished}, ${finished}, ` +
+      `${r.trigger === 'schedule' ? lit(r.pod.replace(/-[a-z0-9]{5}$/, '')) : 'NULL'})`
+    );
+  });
+  psql(
+    [
+      'BEGIN;',
+      'DELETE FROM backup_run;',
+      `INSERT INTO backup_run (id, operation, backup_id, state, hold, trigger, target, pod, quader_version, snapshot_at, progress, result,
+                              error, started_at, heartbeat_at, lease_expires_at, finished_at, job_name)
+       VALUES ${rows.join(',\n              ')};`,
+      'COMMIT;',
+    ].join('\n'),
+  );
+}

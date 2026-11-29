@@ -136,87 +136,66 @@
       @if (runs.items().length === 0) {
         <quader-empty-state [text]="chips().length > 0 ? noMatch : noRun" />
       } @else {
-        <div class="scroll" tabindex="0" role="region" [attr.aria-label]="caption">
-          <table class="data">
-            <caption class="visually-hidden">
-              {{ caption }}
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col" i18n="@@backups.col.started">Started</th>
-                <th scope="col" i18n="@@backups.col.operation">Operation</th>
-                <th scope="col" i18n="@@backups.col.pod">Pod</th>
-                <th scope="col" i18n="@@backups.col.state">State</th>
-                <th scope="col" i18n="@@backups.col.backup-id">Backup ID</th>
-                <th scope="col" i18n="@@backups.col.snapshot">Snapshot</th>
-                <th scope="col" i18n="@@backups.col.duration">Duration</th>
-                <th scope="col" class="num" i18n="@@backups.col.database">Database</th>
-                <th scope="col" class="num" i18n="@@backups.col.blobs-copied">Blobs copied</th>
-                <th scope="col" class="num" i18n="@@backups.col.warnings">Warnings</th>
-                <th scope="col" i18n="@@repo.col.actions">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (r of runs.items(); track r.id) {
-                <tr>
-                  <th scope="row">
-                    <time [attr.datetime]="r.startedAt">{{ r.startedAt | time }}</time>
-                  </th>
-                  <td>{{ operationText(r.operation) }}</td>
-                  <td translate="no">{{ r.pod }}</td>
-                  <td><quader-backup-state [state]="r.state" [leaseExpired]="r.leaseExpired" [showHint]="true" /></td>
-                  <td translate="no">
-                    @if (r.backupId; as v) {
-                      {{ v }}
-                    } @else {
-                      <quader-no-value />
-                    }
-                  </td>
-                  <td>
-                    @if (r.snapshotAt) {
-                      <time [attr.datetime]="r.snapshotAt">{{ r.snapshotAt | time }}</time>
-                    } @else {
-                      <quader-no-value />
-                    }
-                  </td>
-                  <td translate="no">
-                    @if (duration(r); as v) {
-                      {{ v }}
-                    } @else {
-                      <quader-no-value />
-                    }
-                  </td>
-                  <td class="num" translate="no">
-                    @if (databaseBytes(r); as v) {
-                      {{ v }}
-                    } @else {
-                      <quader-no-value />
-                    }
-                  </td>
-                  <td class="num" translate="no">
-                    @if (blobsCopied(r); as v) {
-                      {{ v }}
-                    } @else {
-                      <quader-no-value />
-                    }
-                  </td>
-                  <td class="num" translate="no">{{ resultWarnings(r).length }}</td>
-                  <td>
-                    <button
-                      class="btn btn-tertiary"
-                      type="button"
-                      [attr.aria-label]="detailLabel(r)"
-                      (click)="open(r)"
-                      i18n="@@backups.details"
-                    >
-                      Details
-                    </button>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <!-- The shared data table: each column as wide as its values, the rows stacked where they do not fit (R-UI-174). -->
+        <quader-data-table [caption]="caption" [columns]="runColumns">
+          @for (r of runs.items(); track r.id) {
+            <tr>
+              <th scope="row">
+                <time [attr.datetime]="r.startedAt">{{ r.startedAt | time }}</time>
+              </th>
+              <td>{{ operationText(r.operation) }}</td>
+              <td translate="no">{{ r.pod }}</td>
+              <td><quader-backup-state [state]="r.state" [leaseExpired]="r.leaseExpired" [showHint]="true" /></td>
+              <td translate="no">
+                @if (r.backupId; as v) {
+                  {{ v }}
+                } @else {
+                  <quader-no-value />
+                }
+              </td>
+              <td>
+                @if (r.snapshotAt) {
+                  <time [attr.datetime]="r.snapshotAt">{{ r.snapshotAt | time }}</time>
+                } @else {
+                  <quader-no-value />
+                }
+              </td>
+              <td translate="no">
+                @if (duration(r); as v) {
+                  {{ v }}
+                } @else {
+                  <quader-no-value />
+                }
+              </td>
+              <td class="num" translate="no">
+                @if (databaseBytes(r); as v) {
+                  {{ v }}
+                } @else {
+                  <quader-no-value />
+                }
+              </td>
+              <td class="num" translate="no">
+                @if (blobsCopied(r); as v) {
+                  {{ v }}
+                } @else {
+                  <quader-no-value />
+                }
+              </td>
+              <td class="num" translate="no">{{ resultWarnings(r).length }}</td>
+              <td>
+                <button
+                  class="btn btn-tertiary"
+                  type="button"
+                  [attr.aria-label]="detailLabel(r)"
+                  (click)="open(r)"
+                  i18n="@@backups.details"
+                >
+                  Details
+                </button>
+              </td>
+            </tr>
+          }
+        </quader-data-table>
         @if (runs.hasMore()) {
           <p>
             <button
@@ -312,48 +291,30 @@
       @if (stored.items.length === 0) {
         <p class="empty" i18n="@@backups.stored.empty">The target held no complete backup then.</p>
       } @else {
-        <div class="scroll" tabindex="0" role="region" [attr.aria-label]="storedCaption">
-          <table class="data">
-            <caption class="visually-hidden">
-              {{ storedCaption }}
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col" i18n="@@backups.col.backup-id">Backup ID</th>
-                <th scope="col" i18n="@@backups.col.snapshot">Snapshot</th>
-                <th scope="col" i18n="@@backups.stored.version">Quader version</th>
-                <th scope="col" i18n="@@backups.stored.schema">Schema step</th>
-                <th scope="col" class="num" i18n="@@backups.col.database">Database</th>
-                <th scope="col" class="num" i18n="@@backups.stored.blobs">Blobs</th>
-                <th scope="col" class="num" i18n="@@backups.stored.blob-size">Blob size</th>
-                <th scope="col" i18n="@@backups.stored.damaged">Damaged</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (b of stored.items; track b.backupId) {
-                <tr>
-                  <th scope="row" translate="no">{{ b.backupId }}</th>
-                  <td><time [attr.datetime]="b.snapshotAt">{{ b.snapshotAt | time }}</time></td>
-                  <td translate="no">{{ b.quaderVersion }}</td>
-                  <td translate="no">{{ b.schemaStep }}</td>
-                  <td class="num" translate="no">{{ formatSize(b.databaseBytes) }}</td>
-                  <td class="num" translate="no">{{ b.blobCount }}</td>
-                  <td class="num" translate="no">{{ formatSize(b.blobBytes) }}</td>
-                  <td>
-                    @if (b.damaged) {
-                      <span class="badge bad">
-                        <span class="material-icons" aria-hidden="true">error</span>
-                        <ng-container i18n="@@backups.stored.damaged-mark">Damaged</ng-container>
-                      </span>
-                    } @else {
-                      <quader-no-value />
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <!-- The shared data table: each column as wide as its values, the rows stacked where they do not fit (R-UI-174). -->
+        <quader-data-table [caption]="storedCaption" [columns]="storedColumns">
+          @for (b of stored.items; track b.backupId) {
+            <tr>
+              <th scope="row" translate="no">{{ b.backupId }}</th>
+              <td><time [attr.datetime]="b.snapshotAt">{{ b.snapshotAt | time }}</time></td>
+              <td translate="no">{{ b.quaderVersion }}</td>
+              <td translate="no">{{ b.schemaStep }}</td>
+              <td class="num" translate="no">{{ formatSize(b.databaseBytes) }}</td>
+              <td class="num" translate="no">{{ b.blobCount }}</td>
+              <td class="num" translate="no">{{ formatSize(b.blobBytes) }}</td>
+              <td>
+                @if (b.damaged) {
+                  <span class="badge bad">
+                    <span class="material-icons" aria-hidden="true">error</span>
+                    <ng-container i18n="@@backups.stored.damaged-mark">Damaged</ng-container>
+                  </span>
+                } @else {
+                  <quader-no-value />
+                }
+              </td>
+            </tr>
+          }
+        </quader-data-table>
       }
     } @else {
       <p class="empty" i18n="@@backups.stored.none">No run has listed the target yet.</p>

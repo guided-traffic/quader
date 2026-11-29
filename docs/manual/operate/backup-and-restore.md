@@ -78,7 +78,7 @@ Escrow the identity beside the key ring, never in the cluster or the target: wit
 **Who:** holders of `settings:read`
 **Where:** **Admin area › System › System status › Backups**
 
-![The Backups tab: the last success, the runs and the stored backups](../shots/backups.light.png)
+![The Backups tab: the last success and the newest runs](../shots/backups.light.png)
 
 The tab changes nothing. It shows the last success, **Overdue** past 1.5 times the expected interval, or **No backup yet**; then the
 **Last failure**, the **Run in progress** with its phase, the **Runs**, and the **Stored backups** the newest run found. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as

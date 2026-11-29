@@ -6548,7 +6548,9 @@ configured through the chart and the configuration file, and restored by a Helm 
   "Load more": start, operation, pod, state, backup ID, snapshot time, duration, database bytes,
   blobs copied and warnings. State labels carry icon and text. `interrupted` reads "interrupted by
   a drain or eviction; the Job retries it" and is not shown as a failure (R-BAK-012). A detail panel
-  shows the result and the error.
+  shows the result and the error. The runs and the stored backups are the shared data table: each column as wide as its values on
+  one line, the rows stacked where they do not fit (R-UI-174); in tables of their own a pod's name broke into four lines and both
+  lists scrolled sideways once the render seed held runs (2026-11-29).
 - **Stored backups.** The complete backups that the newest listing run found in the target, with
   backup ID, snapshot time, Quader version, schema step, database and blob sizes and a "damaged"
   mark, headed "as recorded by run <id> at <time>" and the note that `quader backup list` reads the

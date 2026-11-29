@@ -22,6 +22,7 @@ import { authFile, edge, outDir, stateDir } from './paths';
 import { seedMalwareContent, seedMalwareVerdicts } from './malware';
 import { seedSignatures, seedSignatureSettings } from './signatures';
 import { resetImageScans, seedScannerReplicas } from './scanners';
+import { seedBackupRuns } from './backups';
 import { seedBastion, seedDistribution } from './bastions';
 import { awaitBastionCatalogue } from './bastion-gui';
 import { removeCachedSources, seedCachedVersions } from './cached';
@@ -75,6 +76,8 @@ export default async function setup(): Promise<void> {
     seedMalwareVerdicts();
     // The scanner replicas, with the database in use the verdicts name (R-OPS-048).
     seedScannerReplicas();
+    // A week of backup runs, which the profile's lane never writes (R-UI-048).
+    seedBackupRuns();
     // The image scanning as a backend without a scanner has it, whatever one ran on the instance before: no database, every scan waiting.
     resetImageScans();
     // The anchors, the switch, a block and the generic file with its signature files, then the signatures of the content with their

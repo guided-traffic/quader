@@ -178,6 +178,9 @@ export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers
     .replace(/\b(?:yesterday|today|tomorrow|just now)\b/gi, '<time>')
     .replace(/\bnow\b/g, '<time>');
   return (shot?.maskNumbers ? masked.replace(/\d[\d,.]*/g, '<n>').replace(/<n> (?:[KMGT]i?)?B\b/g, '<n> <unit>') : masked).trimEnd() + '\n';
+    // An age in the short units (durationText: "3 h 12 min ago") and a backup's ID, which is its snapshot's time (20261129T020000Z-1c9e).
+    .replace(/\b\d+ (?:d|h|min|s)(?: \d+ (?:h|min|s))? ago\b/g, '<time>')
+    .replace(/\b\d{8}T\d{6}Z\b/g, '<time>')
 }
 
 /**

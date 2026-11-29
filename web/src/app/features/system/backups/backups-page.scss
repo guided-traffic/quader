@@ -85,19 +85,6 @@ progress {
   margin-block-start: var(--quader-space-1);
 }
 
-table {
-  border-collapse: collapse;
-  inline-size: 100%;
-}
-
-th,
-td {
-  padding: var(--quader-space-1) var(--quader-space-3);
-  text-align: start;
-  vertical-align: top;
-  border-block-end: 1px solid var(--quader-border);
-}
-
 .material-icons {
   font-size: 1.125rem;
 }
