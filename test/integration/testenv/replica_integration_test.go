@@ -43,7 +43,8 @@ func TestReplicaOfTheHarness(t *testing.T) {
 		if a.Status != 200 || !strings.Contains(string(a.Body), "built without the web interface") {
 			t.Fatalf("GET /ui/: %d %.300s", a.Status, a.Body)
 		}
-		if n := s.Number(`SELECT count(*) FROM ui_assets`); n != 0 {
+		// The documentation site's files are the binary's own and are published whatever the UI (directory docs, 00163, R-API-054).
+		if n := s.Number(`SELECT count(*) FROM ui_assets WHERE locale <> 'docs'`); n != 0 {
 			t.Fatalf("the shared asset store holds %d files of the replica's UI, want none", n)
 		}
 	})
