@@ -47,6 +47,8 @@ const (
 	rRemote  = "npm-remote"
 	rVirtual = "npm-virtual"
 	rTwin    = "npm-twin"
+	// rBlockMD is a local repository with onMissingData block whose versions are in scope whatever their claims
+	// (matchPublicAdvisories always): with auto, the name its first publish claims is internal and served (Q-VULN-75).
 	rBlockMD = "npm-strict"
 	// rPrivate is a remote repository whose upstream is not public (matchPublicAdvisories auto, and the stub is no public
 	// upstream) with onMissingData block: its versions are never in scope.
@@ -143,7 +145,7 @@ func newEnv(t *testing.T, o options) *env {
 	st.Repository(rNPMB, "local", "npm", `{"vulnerabilities":{"blockMalicious":false}}`)
 	st.Repository(rHidden, "local", "npm", `{}`)
 	st.Repository(rNuGet, "local", "nuget", `{}`)
-	st.Repository(rBlockMD, "local", "npm", `{"vulnerabilities":{"onMissingData":"block"}}`)
+	st.Repository(rBlockMD, "local", "npm", `{"vulnerabilities":{"matchPublicAdvisories":"always","onMissingData":"block"}}`)
 	st.Repository(rRemote, "remote", "npm", e.remoteConfig(`{}`))
 	st.Repository("npm-remote-strict", "remote", "npm", e.remoteConfig(`{"vulnerabilities":{"matchPublicAdvisories":"always","onMissingData":"block"}}`))
 	st.Repository(rPrivate, "remote", "npm", e.remoteConfig(`{"vulnerabilities":{"onMissingData":"block"}}`))
