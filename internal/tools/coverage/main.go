@@ -228,6 +228,15 @@ func runGenerate(opts options, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(errs) > 0 {
 		return fail(stderr, errs)
 	}
+	gapsPath := filepath.Join(docs, "security", "README.md")
+	gaps, errs, err := generateGaps(gapsPath)
+	if err != nil {
+		fmt.Fprintln(stderr, "coverage:", err)
+		return exitData
+	}
+	if len(errs) > 0 {
+		return fail(stderr, errs)
+	}
 	if opts.LinksAt != "" {
 		checklist = linksAt(checklist, "docs/coverage", opts.LinksAt)
 		readme = linksAt(readme, "docs/coverage", opts.LinksAt)
@@ -235,6 +244,7 @@ func runGenerate(opts options, stdin io.Reader, stdout, stderr io.Writer) int {
 	targets[filepath.Join(docs, "coverage", "checklist.md")] = checklist
 	targets[readmePath] = readme
 	targets[decisionsPath] = decisions
+	targets[gapsPath] = gaps
 
 	printSummary(stdout, m, c)
 
@@ -245,10 +255,13 @@ func runGenerate(opts options, stdin io.Reader, stdout, stderr io.Writer) int {
 	sort.Strings(paths)
 	if opts.Check {
 		return checkTargets(opts.Repo, paths, targets, func(p, old string) []string {
-			if p != decisionsPath {
-				return nil
+			switch p {
+			case decisionsPath:
+				return indexDiff(c.Questions, old, targets[p])
+			case gapsPath:
+				return gapsDiff(old, targets[p])
 			}
-			return indexDiff(c.Questions, old, targets[p])
+			return nil
 		}, stderr)
 	}
 	for _, p := range paths {

@@ -4,7 +4,8 @@ The coverage pages in [docs/coverage/](../coverage/README.md) are generated from
 and the specification by one Go program, [internal/tools/coverage](../../internal/tools/coverage/main.go)
 (roadmap WP0.9, exit criterion E0.8). The same program writes the
 [index of decided questions](../decisions.md#decisions-by-the-development-agent) in `docs/decisions.md`
-([below](#the-index-of-decided-questions)). It uses only the standard library. The rules it enforces and
+([below](#the-index-of-decided-questions)) and the [index of gaps](../security/README.md#gaps) in `docs/security/README.md`
+([below](#the-index-of-gaps)). It uses only the standard library. The rules it enforces and
 the numbers it produces are described for readers in
 [How the numbers are produced](../coverage/README.md#how-the-numbers-are-produced); this page is
 for people who change or run it.
@@ -13,8 +14,8 @@ for people who change or run it.
 
 | Command | What it does | Exit code |
 |---|---|---|
-| `go run ./internal/tools/coverage` | Regenerates [checklist.md](../coverage/checklist.md), the four marked blocks of [coverage/README.md](../coverage/README.md) and the index of decided questions in [decisions.md](../decisions.md#decisions-by-the-development-agent). It renders what the specification covers and no implementation status: `main` holds no evidence record, and the pages point to the record on the branch `coverage` ([below](#the-record-on-the-branch-coverage)). It refuses a tree that holds `docs/coverage/implemented.txt` or `badges/coverage.json`. | 0, or 1 on a rule violation or a record or badge in the tree |
-| `go run ./internal/tools/coverage -check` | Writes nothing. Fails when a generated file differs from what would be generated, and names each question whose row in the index is missing, has no block or no longer matches its block; refuses a record or a badge in the tree like the plain run. This is the `git diff --exit-code` of E0.8 without needing git. | 0, 1 rule violation, 2 stale file |
+| `go run ./internal/tools/coverage` | Regenerates [checklist.md](../coverage/checklist.md), the four marked blocks of [coverage/README.md](../coverage/README.md), the index of decided questions in [decisions.md](../decisions.md#decisions-by-the-development-agent) and the index of gaps in [security/README.md](../security/README.md#gaps). It renders what the specification covers and no implementation status: `main` holds no evidence record, and the pages point to the record on the branch `coverage` ([below](#the-record-on-the-branch-coverage)). It refuses a tree that holds `docs/coverage/implemented.txt` or `badges/coverage.json`. | 0, or 1 on a rule violation or a record or badge in the tree |
+| `go run ./internal/tools/coverage -check` | Writes nothing. Fails when a generated file differs from what would be generated, and names each question whose row in the index is missing, has no block or no longer matches its block, and each page whose row in the index of gaps is missing, has no page or no longer names its gap headings; refuses a record or a badge in the tree like the plain run. This is the `git diff --exit-code` of E0.8 without needing git. | 0, 1 rule violation, 2 stale file |
 | `go run ./internal/tools/coverage -tests <report> [-carried <report>] [-previous <implemented.txt>] [-links-at <commit>]` | The pipeline's form: writes `implemented.txt` from the reports and `checklist.md` and the README blocks rendered from it, with the implementation status. With `-links-at` (the pipeline passes the run's commit) every link of the two pages to a file the branch `coverage` does not hold points at that file on GitHub at the commit, `https://github.com/guided-traffic/quader/blob/<commit>/docs/spec/…`; a link between the published files stays relative ([Q-ARCH-1040](../spec/architecture.md#q-arch-1040--a-commit-on-the-branch-coverage-holds-the-record-and-the-badge-alone)). With `-previous` (the record on the branch `coverage`) it lists the requirements the record adds (`newly proven`) and the ones it drops (`no longer proven`), each with its reason; it fails on neither ([Q-ARCH-811](../spec/architecture.md#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)). Locally it shows what a set of reports proves; its output is never committed to `main`. | 0, 1 rule violation, unknown ID or cut report |
 | `go run ./internal/tools/coverage -links` | Checks every relative Markdown link and `#anchor` in the repository. Replaces the interim `check_links.py` and `check_anchors.py`. | 0, or 1 on a broken link |
 
@@ -39,6 +40,7 @@ references, the implemented counts and every heading it skipped inside a code fe
 | `docs/features/**/*.md` | `### <ID> · <Title>` with `Priority: **<P>**` directly below. Page order follows the page table of [features/README.md](../features/README.md). |
 | `docs/spec/**/*.md` | `### R-… · <Title>` with `Priority: **<P>** · Covers: <ID>, …` or `Covers: quader-only` directly below. |
 | `docs/**/*.md` except `features/` | `### Q-… · …` and `### H-<n> · …` headings, for the uniqueness check; each `Q-` heading with its block for the index of decided questions. |
+| `docs/security/*.md` | Each page's `### H-<n> · …` headings, in page order, for its row of the index of gaps; the README is the hand-written page around the marker pair `<!-- coverage-gen:begin gaps -->` and `<!-- coverage-gen:end gaps -->`. |
 | `docs/decisions.md` | The hand-written page around the marker pair `<!-- coverage-gen:begin decisions -->` and `<!-- coverage-gen:end decisions -->`, kept untouched; its entries `### ADR-<n> · …` for the index's ADR column. |
 | Test reports (`-tests`, `-carried`) | The pipeline's form only: the requirements a passing test names. `main` holds no `docs/coverage/implemented.txt`; the record lives on the branch `coverage`. |
 | `docs/coverage/README.md` | The prose around the marker pairs `<!-- coverage-gen:begin NAME -->` and `<!-- coverage-gen:end NAME -->`, kept untouched. |
@@ -55,7 +57,9 @@ The program exits with 1 and prints every problem (not only the first) for:
 - a `go test -json` report in which a package started and did not end (cut: its job was stopped while the package ran);
 - without `-tests`, a `docs/coverage/implemented.txt` or `badges/coverage.json` in the tree;
 - a missing marker pair, an audience page without entries;
-- a row of the index of decided questions (`| [Q-…](…) |`) in `docs/decisions.md` outside its marker pair.
+- a row of the index of decided questions (`| [Q-…](…) |`) in `docs/decisions.md` outside its marker pair;
+- a page of `docs/security` without the section `## What this does not cover`, a gap heading outside it, and a row of the index
+  of gaps in `docs/security/README.md` outside its marker pair.
 
 Lines inside fenced code blocks are ignored by all of these, which is why the format example in
 [spec/README.md](../spec/README.md) can reuse `R-NPM-012`. Each fixture for a rule is a small docs
@@ -297,6 +301,24 @@ docs/decisions.md: the index is generated: run `go run ./internal/tools/coverage
 stale: docs/decisions.md (run the generator and commit the result)
 ```
 
+## The index of gaps
+
+The table between the marker pair of the block `gaps` in [security/README.md](../security/README.md#gaps) is generated in the
+same run ([gaps.go](../../internal/tools/coverage/gaps.go)). Until 2026-11-30 it was written by hand; that day ten of its rows
+missed 44 headings between them and `settings.md` had none.
+
+| Column | Content |
+|---|---|
+| Page | Every page of `docs/security` but the README, in file-name order, linked to its section `What this does not cover`. |
+| Gap headings on the page | The page's own `### H-<n> · …` headings in page order, each linked to its heading; `none` for a page without one. A gap of a spec page that the page links under its number stays on that page and gets no cell here. |
+
+`-check` prints one line per differing row before the stale file, as for the index of decided questions:
+
+```text
+docs/security/README.md: the row of bastion.md no longer names the page's gap headings (docs/security/bastion.md)
+docs/security/README.md: the index is generated: run `go run ./internal/tools/coverage` and commit the result
+```
+
 ## Format changes against the interim script
 
 The output is byte-identical to the interim Python script's, with two intended differences.
@@ -325,6 +347,7 @@ hosts do (`#same`, `#same-1`), and does not descend into `node_modules`, `.git` 
 | [readme.go](../../internal/tools/coverage/readme.go) | The four marked blocks of `coverage/README.md`, the audience page lists. |
 | [links.go](../../internal/tools/coverage/links.go) | The `-links` mode, heading anchors. |
 | [decisions.go](../../internal/tools/coverage/decisions.go) | The index of decided questions in `decisions.md` and the rows `-check` names. |
+| [gaps.go](../../internal/tools/coverage/gaps.go) | The index of gaps in `security/README.md`, the rule that a page's gaps stand in its section `What this does not cover`, and the rows `-check` names. |
 | [testnames_test.go](../../internal/tools/coverage/testnames_test.go) | The rule that no Go test name carries a decision's number, over the repository's `_test.go` files. |
 
 To change the audience page lists, edit `audiences()` in `readme.go`; the generator fails when a

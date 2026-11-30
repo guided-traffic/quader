@@ -142,7 +142,7 @@ func TestDecisionsCheck(t *testing.T) {
 
 func TestDecisionsIndexOfTheRealDocs(t *testing.T) {
 	root := repoRoot(t)
-	t.Run("E0.8 -check fails with the block's name when the committed index lacks its row", func(t *testing.T) {
+	t.Run("E0.8 -check fails with the block's name and the page's name when the committed indexes lack their rows", func(t *testing.T) {
 		repo := t.TempDir()
 		copyTree(t, filepath.Join(root, "docs"), filepath.Join(repo, "docs"))
 		path := filepath.Join(repo, "docs", "decisions.md")
@@ -157,12 +157,27 @@ func TestDecisionsIndexOfTheRealDocs(t *testing.T) {
 		if err := os.WriteFile(path, []byte(strings.Replace(string(data), row+"\n", "", 1)), 0o644); err != nil {
 			t.Fatal(err)
 		}
+		gapsPath := filepath.Join(repo, "docs", "security", "README.md")
+		gapsText, err := os.ReadFile(gapsPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gapRow := gapRows(string(gapsText))["audit.md"]
+		if gapRow == "" {
+			t.Fatal("the committed index of gaps has no row for audit.md")
+		}
+		if err := os.WriteFile(gapsPath, []byte(strings.Replace(string(gapsText), gapRow+"\n", "", 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		var stdout, stderr bytes.Buffer
 		if code := run([]string{"-repo", repo, "-check"}, strings.NewReader(""), &stdout, &stderr); code != exitStale {
 			t.Fatalf("exit %d, want %d:\n%s", code, exitStale, stderr.String())
 		}
 		if !strings.Contains(stderr.String(), "docs/decisions.md: Q-ARCH-1 (docs/spec/architecture.md:") {
 			t.Errorf("stderr does not name Q-ARCH-1:\n%s", stderr.String())
+		}
+		if !strings.Contains(stderr.String(), "docs/security/README.md: docs/security/audit.md has no row in the index of gaps") {
+			t.Errorf("stderr does not name audit.md:\n%s", stderr.String())
 		}
 		if code := run([]string{"-repo", repo}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
 			t.Fatalf("regenerate: exit %d:\n%s", code, stderr.String())

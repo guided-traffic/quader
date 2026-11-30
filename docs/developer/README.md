@@ -338,8 +338,8 @@ For a spec requirement: take the next free number in the page's prefix, write th
 `Priority:` line, state the normative text with MUST, SHOULD and MAY, and put any open question under
 `## Decisions` in the block format of [spec/README.md](../spec/README.md#requirement-format). A security gap goes
 under `## What this does not cover` as `H-<n>`, numbered across all spec and security pages. Then regenerate the
-coverage checklist and the index of decided questions in [decisions.md](../decisions.md#decisions-by-the-development-agent)
-with `go run ./internal/tools/coverage` (`make coverage`) and check the links with `go run ./internal/tools/coverage -links`.
+coverage checklist, the index of decided questions in [decisions.md](../decisions.md#decisions-by-the-development-agent)
+and the index of gaps in [security/README.md](../security/README.md#gaps) with `go run ./internal/tools/coverage` (`make coverage`) and check the links with `go run ./internal/tools/coverage -links`.
 A decision is written in its block only, never as a row of the index: the run writes the row from the block, and after a
 rebase it resolves a conflict in the index ([coverage.md](coverage.md#the-index-of-decided-questions)).
 
