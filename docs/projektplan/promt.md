@@ -254,6 +254,32 @@ stay runnable, simple by default with details on demand ([CLAUDE.md](../../CLAUD
 
 ## 1 · Find the next phase
 
+### Closing the beta (the owner, 2026-11-30, 17:30) — read this first
+
+The development agent's question was whether the beta is finished; by [BETA.md](BETA.md) it was not: phase 7 at 🟡, phase 8 at ⚪,
+the file last brought up to date on 2026-11-18. **The owner:** "Phase 8: bei der ich alle Integrationen selbst ausprobiere findet nicht
+statt. UI walkthroughs mache ich schon die ganze Zeit. Das mache ich nicht als Walktrough nochmal. Alle anderen Punkte, sind deine
+Aufgabe und sollen in diesem Lauf erledigt werden."
+
+- **What it means:** no guided walkthrough is planned or waited for. What it was meant to show is shown by tests; what no test can
+  show is written down as not verified. His walk of the screens goes on as before (W-1 and following). Every other open point of
+  BETA.md is closed in this run by the development agent.
+- **17:35, five researches started** (read-only, they count against no builder slot; their notes under `.dev/research/beta-close/`):
+  phase 7 and the test matrix against the nightly's evidence (r1), the roadmap's exit criteria (r2), the rest of phase 8 (r3), the
+  inventory of open findings in sections 8 and 12 (r4), and the reading of an untracked penetration test report of 2026-11-27 against
+  the code together with the cut of the security pass that rule 10 puts before the beta (r5).
+- **`main` was red since 09:43 in `integration (shard b)` and `(shard c)`, three runs** (46393227063, 46401757971, 46409145704):
+  `d7fbbf120` added `ci_mappings.grant_version` (migration 00167) and did not register it as a revision column, so
+  `TestRevisionColumns` (areas `postgres` and `conventions`), `TestM2Migrations` and `TestDebMigrations` failed. Registered, with
+  what it means: a restore raises the grant version too, so no token issued before a restore contributes through a restored mapping
+  (R-CI-017, R-BAK-022). The landing's gate had run the areas `ci` and `authz`, not `postgres`.
+- **Seen once in run 46409145704, not caused by its push (a README change), each one line here until it recurs:** `Container Scan
+  (Trivy, built image)` — the image build's `npm run build:embed` ended with exit 1 after the docs bundle, without a message, in the
+  main bundle's "Building..."; `UI layout checks (screens, part 3 of 5)` — `admin-bastions-states` at 1,440 px found no tooltip
+  within 15 s after the forced tap on an unavailable control (green in the run before, which held the same screen).
+- **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
+  2026-11-25.
+
 ### Next todos (the owner, 2026-11-28, about 17:45) — read this first
 
 The owner, after looking at the page of low-hanging fruits (https://claude.ai/artifact/GeactCoeY53ddGRyePekz8, his choice read back at

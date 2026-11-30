@@ -1115,6 +1115,11 @@ Details: [roadmap M5](../coverage/roadmap.md#m5--ha-hardening-and-helm-ga) · sp
 
 Details: [roadmap: owner walkthrough](../coverage/roadmap.md#owner-walkthrough)
 
+**No guided walkthrough (the owner, 2026-11-30):** "Phase 8: bei der ich alle Integrationen selbst ausprobiere findet nicht statt.
+UI walkthroughs mache ich schon die ganze Zeit. Das mache ich nicht als Walktrough nochmal. Alle anderen Punkte, sind deine Aufgabe
+und sollen in diesem Lauf erledigt werden." What the walkthrough was meant to show is shown by tests, named at each item below; what
+no test shows is written down as not verified. The owner's walk of the screens goes on beside the work (W-1 and following).
+
 - ⚪ Guided walkthrough of the running beta candidate with the owner:
   - ⚪ OIDC sign-in, users, groups, tokens, permission policies
   - ⚪ npm and .NET clients against local, remote and virtual repositories, with nuget.exe and the .NET SDK on Windows and
