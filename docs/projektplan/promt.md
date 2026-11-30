@@ -556,6 +556,17 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   test, and one screen did not run. Fixed: a render releases its routes with `ignoreErrors` once its pictures are taken (11 renders of the
   screens with such handlers, 0 findings). The monitor of this run had a broken jq filter and stayed silent: a filter is tried once before
   it watches.
+- **03:2x:** the nightly dispatched on `dc26e416a` (46340142915, every scheduled leg). The push of `dc26e416a` (web only) red in
+  `integration (shard c)`: `bastion` `TestR_BAS_104` read an empty project index (`projects/it/index/0: {"items":[]}`), the third time
+  (2026-11-28, -29, -30). **Cause (package `.dev/briefs/bas104-recurs.md`):** the catalogue's builder writes a run's package documents
+  first, unit by unit, and the indexes, set-ups, anchors and `state` last in one transaction; the test waited for the three versions and a
+  `state` path, which the run before had left, so it read in the middle of the run that published the packages (CI log: the change list
+  grew 3,644 → 6,187 → 12,321 bytes, the documents read at 02:41:56.833, the job still running at .919). The product is right (an index
+  never names a package before its documents). Fixed in the test: it waits until no `bastion-catalogue` job runs; R-BAS-104 and R-BAS-105
+  say the write order; the case's time 11 s → 20 s measured. Open, latent: the test's own `RunTask` calls expect 202 and would get 409
+  when a triggered job already waits (Coalesce). Gate: the thirteen (`ui-layout-test` once red in Firefox, `requests.spec.ts:79`, the
+  open call not seen in 5 s while the machine ran an integration instance; alone 3 of 3 green — a finding), archtest, the builder's
+  `bastion`, `bastionshared`, `bastionreg` green.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
