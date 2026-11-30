@@ -52,6 +52,9 @@ OSV_SCANNER_BIN := .bin/osv-scanner-$(OSV_SCANNER_VERSION)-$(GOVERSION)
 PROMTOOL_BIN   := .bin/promtool-$(PROMTOOL_VERSION)
 PROMTOOL_OS    := $(shell uname -s | tr '[:upper:]' '[:lower:]')
 PROMTOOL_ARCH  := $(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
+# oxipng is a release binary too (tools/versions.env); its archive names the platform by its Rust target.
+OXIPNG_BIN     := .bin/oxipng-$(OXIPNG_VERSION)
+OXIPNG_TARGET  := $(shell uname -m | sed -e 's/arm64/aarch64/')-$(if $(filter Darwin,$(shell uname -s)),apple-darwin,unknown-linux-gnu)
 # Trivy is the binary of the analyser's image TRIVY_IMAGE (tools/versions.env, R-HA-070): `make trivy` takes it out of that image, so
 # the container scan runs the scanner's own analyser. Its directory carries the image's tag and the start of its index digest, so a new
 # digest of the same version is taken out again; the container scan job puts the directory on PATH (make trivy-dir).
@@ -118,6 +121,29 @@ build: ## Build the static binary into bin/quader (CGO_ENABLED=0, -trimpath, ver
 .PHONY: web-ci
 web-ci: ## npm ci in web/ (Node from web/.nvmrc; fails when package.json and the lockfile disagree)
 	cd web && npm ci
+
+# The README's banner (docs/images/banner-{light,dark}.{svg,png}): web/scripts/readme-banner.mjs draws it from the mark of
+# web/public/brand and outlines of Inter, renders the PNGs in Playwright's Chromium, then oxipng recompresses them losslessly
+# (never --alpha, its one lossy option). After web-ci and `npx playwright install chromium`.
+.PHONY: readme-banner
+readme-banner: $(OXIPNG_BIN) ## Draw the README's banner into docs/images and optimise its PNGs losslessly
+	cd web && node scripts/readme-banner.mjs
+	$(OXIPNG_BIN) -q -o max --zopfli --strip safe -- docs/images/banner-light.png docs/images/banner-dark.png
+
+# The release archive of oxipng at its pin, verified against the SHA-256 of the platform in tools/versions.env.
+$(OXIPNG_BIN):
+	@mkdir -p .bin
+	@set -euo pipefail; \
+	  want="$$(printenv "OXIPNG_SHA256_$$(echo '$(PROMTOOL_OS)_$(PROMTOOL_ARCH)' | tr '[:lower:]' '[:upper:]')" || true)"; \
+	  if [ -z "$$want" ]; then echo "oxipng: tools/versions.env has no digest for $(PROMTOOL_OS)/$(PROMTOOL_ARCH)"; exit 1; fi; \
+	  tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
+	  name="oxipng-$(OXIPNG_VERSION:v%=%)-$(OXIPNG_TARGET)"; \
+	  tools/github-download.sh "https://github.com/shssoichiro/oxipng/releases/download/$(OXIPNG_VERSION)/$$name.tar.gz" "$$tmp/oxipng.tar.gz"; \
+	  if command -v sha256sum >/dev/null; then got="$$(sha256sum "$$tmp/oxipng.tar.gz" | awk '{print $$1}')"; \
+	  else got="$$(shasum -a 256 "$$tmp/oxipng.tar.gz" | awk '{print $$1}')"; fi; \
+	  if [ "$$got" != "$$want" ]; then echo "oxipng: $$name.tar.gz has SHA-256 $$got, tools/versions.env pins $$want"; exit 1; fi; \
+	  tar -xzf "$$tmp/oxipng.tar.gz" -C "$$tmp" --strip-components=1 "$$name/oxipng"; \
+	  mv "$$tmp/oxipng" $@
 
 .PHONY: web-lint
 web-lint: ## ESLint and the R-UI-046 rules in web/ (after web-ci)
