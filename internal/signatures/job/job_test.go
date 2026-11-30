@@ -515,8 +515,10 @@ func TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce(t *testing.T) {
 		Anchors: map[int64]gate.Anchor{21: {ID: 21, Scope: anchors.ScopeInstallation, Key: "k", Enabled: true}},
 		Blocks:  []gate.Block{{ID: 1, Kind: signatures.BlockFingerprint, Value: keySHA, Epoch: 5}},
 	}
-	row := gate.Row{ID: 7, State: signatures.StateValid, KeyIDs: f.keyIDs[7], HasTrust: true, TrustState: gate.TrustInternal,
-		TrustAnchors: []int64{21}, TrustEpoch: 4}
+	row := gate.Row{
+		ID: 7, State: signatures.StateValid, KeyIDs: f.keyIDs[7], HasTrust: true, TrustState: gate.TrustInternal,
+		TrustAnchors: []int64{21}, TrustEpoch: 4,
+	}
 	if state, _ := snap.Subtract(row); state != gate.TrustBlocked {
 		t.Errorf("a block of the learnt key after the trust row: %s, want blocked", state)
 	}
