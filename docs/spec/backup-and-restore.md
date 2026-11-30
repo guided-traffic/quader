@@ -1588,8 +1588,9 @@ event belong to the finishing transaction of step 9 instead, as the table states
     proxy-offline setting (same page);
   - `authz_policy.version` and `project.version` ([authorization.md](authorization.md)
     R-AUTHZ-028);
-  - `ci_issuers.version`, `ci_issuers.mappings_version`, `ci_mappings.version` and
-    `ci_delegations.version` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-001).
+  - `ci_issuers.version`, `ci_issuers.mappings_version`, `ci_mappings.version`,
+    `ci_mappings.grant_version` and `ci_delegations.version` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md)
+    R-CI-001, R-CI-017).
 
   A unit test fails on a `bigint` column named `rev_seq`, `version`, `*_version`, `revision` or
   `epoch` that is not registered.

@@ -245,7 +245,10 @@ Q-CI-15). Both, and the `version` columns of `ci_mappings` and `ci_delegations`,
 `meta.RegisterRevisionColumn`, so a restore lifts them above every value the old installation
 issued ([backup-and-restore.md](backup-and-restore.md) R-BAK-022). Without that, an `If-Match`
 taken before a restore could match a different record of the same number afterwards, and a stale
-`PUT` could restore grants another administrator had narrowed.
+`PUT` could restore grants another administrator had narrowed. `ci_mappings.grant_version` (R-CI-017)
+is registered for the same reason on the token's side: a restored mapping would otherwise stand at a
+number that a token issued after the snapshot carries for other content, and that token's contribution
+would count again.
 
 **Acceptance criteria**
 

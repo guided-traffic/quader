@@ -26,4 +26,8 @@ func init() {
 	meta.RegisterRevisionColumn("ci_issuers", "version")
 	meta.RegisterRevisionColumn("ci_issuers", "mappings_version")
 	meta.RegisterRevisionColumn("ci_mappings", "version")
+	// grant_version is the number an issued CI token carries of its mapping (R-CI-017, migration 00167). A restore
+	// raises it too: a restored mapping would otherwise stand at a number a token issued after the snapshot holds
+	// for other content, and that token's contribution would count again.
+	meta.RegisterRevisionColumn("ci_mappings", "grant_version")
 }

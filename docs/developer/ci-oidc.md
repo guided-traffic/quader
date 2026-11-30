@@ -60,7 +60,7 @@ test/oidcstub.
 | [00027](../../internal/meta/postgres/migrations/00027_ci_oidc_owner_index.sql), [00028](../../internal/meta/postgres/migrations/00028_ci_oidc_validate.sql) | the index `CONCURRENTLY`, the validation (R-HA-018) |
 | [00029](../../internal/meta/postgres/migrations/00029_ci_issuances_issued_index.sql), [00030](../../internal/meta/postgres/migrations/00030_ci_issuances_issuer_index.sql), [00031](../../internal/meta/postgres/migrations/00031_ci_issuances_contributions_index.sql) | the three indexes of the issuance statements, each its own `CONCURRENTLY` step (Q-CI-53): `(issued_at DESC, token_id DESC)`, `(issuer_id, issued_at DESC, token_id DESC)`, a GIN on `grants -> 'contributions'`; none on `audit_event` (it is partitioned) |
 | the migration `ci_bounds` in [migrations](../../internal/meta/postgres/migrations) | `CHECK (clock_skew >= 0)` on `ci_issuers` and `CHECK (max_ttl > 0)` on `ci_issuers` and `ci_mappings`, `NULL` being unbounded (Q-CI-69) |
-| [tables_ci.go](../../internal/meta/postgres/tables_ci.go) | export classes (`ci_issuer_keys` transient, the rest data) and the revision columns `ci_issuers.version`, `.mappings_version`, `ci_mappings.version` |
+| [tables_ci.go](../../internal/meta/postgres/tables_ci.go) | export classes (`ci_issuer_keys` transient, the rest data) and the revision columns `ci_issuers.version`, `.mappings_version`, `ci_mappings.version`, `.grant_version` |
 
 Deviations from the spec's data models are Q-CI-20 and Q-CI-26: no key on `ci_token_issuances.token_id`, `ON DELETE CASCADE` on its issuer, `project_id` on mappings.
 Queries (one file per work package; add yours there, `make generate`): [ci_issuers.sql](../../internal/meta/postgres/queries/ci_issuers.sql) (W1),
@@ -608,6 +608,8 @@ The owner's choice D5 (c) of 2026-11-30 closes three gaps where each arises ([R-
 The mapping save and the issuer's pin check lock the principal rows of the mapping and its groups (`CiPrincipalsLock`) before they read
 the actions; a policy write's entries take the same rows' key-share lock through their foreign key, so the two serialise. Migration
 `00167` adds `ci_mappings.grant_version`; a group name stored before it names no group and drops out (pre-alpha, no data carried over).
+The column is a registered revision column ([tables_ci.go](../../internal/meta/postgres/tables_ci.go)): a restore raises it, so no
+token issued before the restore contributes through a restored mapping.
 
 | Test | Tier | Time, data |
 |---|---|---|

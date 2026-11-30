@@ -44,7 +44,7 @@ func TestCIMigration(t *testing.T) {
 				t.Errorf("table %s is not created by the migrations", name)
 			}
 		}
-		for _, c := range [][2]string{{"ci_issuers", "version"}, {"ci_issuers", "mappings_version"}, {"ci_mappings", "version"}} {
+		for _, c := range [][2]string{{"ci_issuers", "version"}, {"ci_issuers", "mappings_version"}, {"ci_mappings", "version"}, {"ci_mappings", "grant_version"}} {
 			if !meta.IsRevisionColumn(c[0], c[1]) {
 				t.Errorf("%s.%s is not a revision column", c[0], c[1])
 			}

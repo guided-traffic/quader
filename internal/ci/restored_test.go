@@ -54,7 +54,7 @@ func TestR_CI_029_CIStateAcrossARestore(t *testing.T) {
 			t.Errorf("R-CI-029 %s: class %v (registered %v), want %v", table, got.Class, ok, want)
 		}
 	}
-	for _, col := range [][2]string{{"ci_issuers", "version"}, {"ci_issuers", "mappings_version"}, {"ci_mappings", "version"}} {
+	for _, col := range [][2]string{{"ci_issuers", "version"}, {"ci_issuers", "mappings_version"}, {"ci_mappings", "version"}, {"ci_mappings", "grant_version"}} {
 		if !meta.IsRevisionColumn(col[0], col[1]) {
 			t.Errorf("R-CI-029 %s.%s is not a revision column: a restore must lift it above the old installation's values", col[0], col[1])
 		}
