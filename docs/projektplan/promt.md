@@ -454,6 +454,38 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   claiming the public log's ID at the level of the verifier. Also in this landing: `npm.md`'s status line no longer lists
   deprecate as not built. Not changed: the description of the input `closing`, which is right (the closing leg `npm-ha-closing`
   still runs the 5-minute Valkey outage).
+- **CI read at 19:35:** `Test and Release` 46474655419 (the manual and the gaps, with package A below it) green in every job; the
+  releases of package A and of the 19:05 landing are cut (the gating jobs of 46480533155 green, lint among them, which the two
+  blockers' commits had not had at their landing). Run 46472855070 (package A alone) ended cancelled in `integration (shard a)`
+  while every other job of it was green; the same shard is green in the run after it, on a later commit that holds package A.
+  Seen once, cause not read. Load of the host back at 11.
+- **The owner's installation, read at 19:43:** on the release of the 19:05 landing (both charts, the seven Deployments ready on its
+  image, `302` through the ingress, no error line of `api` in twenty minutes). Its migration Job completed in 17 s: migration 00168
+  ran there on stored rows for the first time. Not inspected: what the recomputation set for those rows.
+- **Packages 5 and 4 landed at 19:55 (ten commits).**
+  - **Package 5, rendering (both blockers of S3 and its defect).** A source is estimated before it is rendered: one linear pass
+    over the three families of shapes that cost the renderer quadratic time, and above a quarter second of estimated work the reader
+    gets the escaped text. Renderings take at most half a replica's processors and keep their slot until the renderer returns; a
+    caller waits two seconds; a result is kept per input, policy and replica (`readme_renderings`, 32 MiB, 15 minutes), a refusal
+    too. Measured after the repair: at most 0.24 s for a known shape at its bound, 0.67 s for 512 KiB that holds one; 22,229 real
+    Markdown files reach at most 8.4 % of the bound. New page `docs/security/untrusted-markup.md`; **what stays is H-298**, moved
+    there: a shape the estimate does not know runs to its end in its slot. The documentation generator of a collection reserves
+    every member it keeps against 40 MiB before it reads it (the reader's two archives now leave 36 and 22 MiB of heap, against 103
+    and 312); a member that does not fit is left out with the warning `docs_budget_exhausted`, the publish goes on. A revalidation
+    of a collection's documentation answers 304 without a rendering. Every other format's ingest was read: none keeps an unbounded
+    sum. **Decided by the builder against the brief:** nothing is charged to the memory guard (the spec leaves held documents to the
+    heap gate, R-ARCH-005). **Left:** a GET of `docs-blob/` without a validator still parses the stored document and answers up to
+    42 MB; whether a newer renderer repairs the shapes was not checked.
+  - **Package 4, the Bastion's intake (S6 D1, D2, and the token case as a test).** Confirmed first against PostgreSQL: three
+    flushes in a row failed with `bigint out of range`, the main installation's own row was never written, and the cleanup failed
+    at its fold. Now: a count no bucket can hold refuses the batch (`422 too_large`), sums hold at the largest count, a batch the
+    database refuses is written in halves down to the one key it refuses, which is set aside with the new audit event
+    `limits.usage.set_aside`, and the cleanup folds group by group. From outside its registration's networks a report speaks for no
+    caller's address. **Decided by the builder against the brief, and right:** a disabled registration's reports are still taken,
+    because the soft disable's download events and the replicas' confirmations arrive through this intake (R-BAS-133, Q-BAS-513).
+    **Left:** usage-only batches are charged to no budget; the spec's H-387 still says write access without the key only deletes.
+  - The landing's checks: build, the touched packages' unit tests, the coverage check and links; then the full unit run and lint on
+    the stack, the host being free again.
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 
