@@ -150,6 +150,7 @@ What CI produces, by tier:
 | Go unit | `go test -json` | `make test` | `test-unit` |
 | Angular unit (Vitest) | JUnit, `.out/test-web.xml` | `ng test` through the reporters in [angular.json](../../web/angular.json) | `test-web` |
 | Angular lint rules (R-UI-046) | JUnit, `.out/test-web-lint.xml` | `npm run test:lint` ([lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs), `node --test`) | `test-web` |
+| Layout checks without the stack: the fixtures and the dialog states | JUnit, `.out/test-ui-layout.xml`, `.out/test-ui-states.xml` | `make ui-layout-test` ([playwright.layout.config.ts](../../web/e2e/playwright.layout.config.ts)), `make ui-states` (the target `states` of [angular.json](../../web/angular.json)) | `test-ui-layout` |
 | Chart and promtool | `go test -json` | `make chart-test` | `test-chart` |
 | Integration | `go test -json` | `make test-integration` | `test-integration-a`, `-b`, `-c`, `-d` |
 | Kind legs (Go e2e sets, with the Playwright journeys as subtests named by their titles) | `go test -json`, `.out/test-e2e.json` | `make e2e SET=…` ([e2e.sh](../../deploy/dev/e2e.sh)) | `e2e-report-<set>`, `e2e-<group>-report-<set>`, `e2e-backup-report` |
@@ -169,13 +170,13 @@ reports given, so a run that omits the e2e report drops the requirements only e2
 |---|---|---|
 | Every pull request | `go run ./internal/tools/coverage -check` | Rule violations, generated files that the change did not regenerate, and a record or a badge added to the tree. |
 | Every pull request | `go run ./internal/tools/coverage -links` | Broken relative links and anchors. |
-| After the test jobs and the kind legs (`coverage evidence`) | `go run ./internal/tools/coverage -tests …` over the unit, Angular, chart and integration reports and the whole kind-leg reports of the run, `-carried …` over the report of every kind leg without one, and `-previous` over the record on the branch `coverage` | The record written from the reports, uploaded as `coverage-evidence` (14 days); the job summary lists what it adds to and drops from the branch's record, with the reasons. |
+| After the test jobs and the kind legs (`coverage evidence`) | `go run ./internal/tools/coverage -tests …` over the unit, Angular, layout, chart and integration reports and the whole kind-leg reports of the run, `-carried …` over the report of every kind leg without one, and `-previous` over the record on the branch `coverage` | The record written from the reports, uploaded as `coverage-evidence` (14 days); the job summary lists what it adds to and drops from the branch's record, with the reasons. |
 | After the release (`Semantic Release`) | [publish-coverage-record.sh](../../tools/publish-coverage-record.sh) | Publishes the newest record and badge onto the branch `coverage` ([below](#the-record-on-the-branch-coverage)). |
 
-The job `coverage evidence` runs whenever unit, Angular, chart and every integration shard passed, whatever became of the kind legs: a
+The job `coverage evidence` runs whenever unit, Angular, the layout checks without the stack, chart and every integration shard passed, whatever became of the kind legs: a
 leg that was skipped, red or cancelled does not cost the run its record
 ([Q-ARCH-811](../spec/architecture.md#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)).
-The four tiers it requires run on every push, so a red one costs one record and the next run brings it.
+The tiers it requires run on every push, so a red one costs one record and the next run brings it.
 
 The kind legs are path-filtered per change and the long legs run in the nightly workflow, so a run holds only some of the end-to-end
 reports. [fetch-e2e-reports.sh](../../tools/fetch-e2e-reports.sh) fills the rest

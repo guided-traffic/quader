@@ -673,6 +673,19 @@ jobs:
         timeout-minutes: 5
         run: make ui-renders-parts-check PARTS=5
 
+      # The JUnit reports of the fixtures and the dialog states, the evidence of the R-UI requirements their test names carry
+      # (R-UI-170, R-UI-176; docs/developer/coverage.md).
+      - name: Upload the JUnit reports of the layout checks
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-ui-layout
+          path: |
+            .out/test-ui-layout.xml
+            .out/test-ui-states.xml
+          if-no-files-found: warn
+          retention-days: 14
+
   # Every screen of the render set in parts, one leg each, against the leg's own UI development profile (deploy/ui-dev: three service
   # containers in the runner's Docker, Quader with the sign-in provider, the Angular dev server). A leg renders every n-th pair of
   # screen and kind of user (make ui-renders SHARD=i/n, n the number of legs), so a new screen lands in a leg without a list to edit
@@ -3456,8 +3469,8 @@ jobs:
   # failed image skips every leg, and each is then carried like a leg the change did not start.
   coverage-evidence:
     name: coverage evidence (implemented.txt)
-    needs: [unit, web, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-ci, e2e-bastion, e2e-vuln]
-    if: ${{ !cancelled() && needs.unit.result == 'success' && needs.web.result == 'success' && needs.integration.result == 'success' && needs.chart.result == 'success' }}
+    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-ci, e2e-bastion, e2e-vuln]
+    if: ${{ !cancelled() && needs.unit.result == 'success' && needs.web.result == 'success' && needs.ui-layout-fixtures.result == 'success' && needs.integration.result == 'success' && needs.chart.result == 'success' }}
     runs-on: self-hosted
     timeout-minutes: 15
     permissions:
@@ -3513,10 +3526,12 @@ jobs:
               exit 1
             fi
           done
-          if ! compgen -G ".out/reports/test-web/*.xml" >/dev/null; then
-            echo "::error::report artifact test-web is missing"
-            exit 1
-          fi
+          for dir in test-web test-ui-layout; do
+            if ! compgen -G ".out/reports/$dir/*.xml" >/dev/null; then
+              echo "::error::report artifact $dir is missing"
+              exit 1
+            fi
+          done
           ls -l .out/reports/*/*.json .out/reports/*/*.xml
           if compgen -G ".out/reports-e2e/*/*.json" >/dev/null; then ls -l .out/reports-e2e/*/*.json; fi
 

@@ -131,6 +131,7 @@
             "tsConfig": "tsconfig.states.json",
             "runner": "vitest",
             "runnerConfig": "vitest.states.config.mts",
+            "reporters": ["default", ["junit", { "outputFile": "../.out/test-ui-states.xml" }]],
             "buildTarget": "::development",
             "include": ["**/*.states.spec.ts"],
             "setupFiles": ["src/test-setup.ts"]

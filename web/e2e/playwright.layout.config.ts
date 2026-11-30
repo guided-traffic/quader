@@ -18,7 +18,8 @@ export default defineConfig({
   retries: 0,
   forbidOnly: true,
   timeout: 60_000,
-  reporter: [['list']],
+  // The JUnit report is the coverage generator's evidence of the requirements the fixtures' names carry (R-UI-170, R-UI-176).
+  reporter: [['list'], ['junit', { outputFile: '../../.out/test-ui-layout.xml' }]],
   use: { trace: 'off', screenshot: 'off' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: [...CHROMIUM_TEXT] } } },

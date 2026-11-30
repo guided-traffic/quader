@@ -596,7 +596,7 @@ func TestTheRecordIsPublishedAfterTheReleaseAndHoldsNothing(t *testing.T) {
 	t.Parallel()
 	w := loadWorkflows(t)["release.yml"]
 	evidence := w.Jobs["coverage-evidence"]
-	for _, tier := range []string{"unit", "web", "integration", "chart"} {
+	for _, tier := range []string{"unit", "web", "ui-layout-fixtures", "integration", "chart"} {
 		if !strings.Contains(evidence.If, "needs."+tier+".result == 'success'") {
 			t.Errorf("coverage-evidence runs if %q, which does not require %s to have passed", evidence.If, tier)
 		}

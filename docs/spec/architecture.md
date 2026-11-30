@@ -11565,7 +11565,8 @@ past (Q-ARCH-594).
 
 A record is the set of requirements that a passing test of the reports names and no failing test names (Q-ROAD-5), from:
 
-1. the reports of unit, Angular, chart and the four integration shards of the run itself. These run on every push; the job writes a record
+1. the reports of unit, Angular, the layout checks without the stack (fixtures and dialog states), chart and the four integration shards of
+   the run itself. These run on every push; the job writes a record
    only when all of them passed, so that no record rests on a cut report of a tier that every later run brings again;
 2. for each kind leg, the run's own report when it is whole, green or red: a failing test vetoes its requirement, as Q-ROAD-12 lets a
    failing carried report do. A report is whole when every package it started also ended (`go test -json`'s `start` and the package's
