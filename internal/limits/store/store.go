@@ -50,8 +50,10 @@ func New(o Options) *Store {
 }
 
 const (
-	pgUniqueViolation     = "23505"
-	pgForeignKeyViolation = "23503"
+	pgUniqueViolation = "23505"
+	// pgRestrictViolation is what PostgreSQL raises for a row an ON DELETE RESTRICT reference still names: a rule's or a project
+	// maximum's reference to its profile (00081_limits.sql). A NO ACTION reference would raise 23503 instead.
+	pgRestrictViolation = "23001"
 )
 
 func queries(tx meta.Tx) (*q.Queries, error) {
@@ -291,7 +293,7 @@ func (s *Store) DeleteProfile(ctx context.Context, actor audit.Actor, key string
 			Details: details(map[string]any{"key": key}),
 		})
 	})
-	if postgres.IsState(err, pgForeignKeyViolation) {
+	if postgres.IsState(err, pgRestrictViolation) {
 		return errs.E(errs.Conflict, CodeProfileInUse, "A rule or a project's maximum names the profile.")
 	}
 	return err
