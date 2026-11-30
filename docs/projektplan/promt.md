@@ -531,6 +531,12 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   room; not ruled out: the frame between a resize and its measure, a late font in a leading column). Side finding: at a real 1,440 window
   (a scrollbar, 1,113 px) the period's two Storage lists share lines only with their own kind (`data-lines-columns`), in the renders'
   grown window (1,128 px) they line up — within "wenn möglich". Gate: the thirteen, chart, archtest, ui-states, 28 renders, 0 findings.
+- **CI read 01:5x:** `d280e0d0b` green in every job, `v0.180.2` released. The nightly of 2026-11-29 (`HA and Performance (all legs)`
+  46251758976 on `1e29a0deb`, read only now) had three red legs: `e2e (failover)` `TestE1_08RateLimits` — **caused by `1ce0f8c60`**, the
+  e2e profile's raised `read` class (burst 10,000) let 2,000 reads of one token through where the test checks the default burst 200;
+  `e2e (drain-load-e)` R-HA-059 rule 4 "no drained pod showed requests after its readiness flip" — the same as tonight's push
+  `TestE14Drain`, so it recurs; `e2e (drain-load-c)` 403 `projects:write` creating the project `e2e`. Started 02:0x, a package for the
+  three (`.dev/briefs/nightly-1129-red.md`); the nightly is dispatched again after it lands.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
