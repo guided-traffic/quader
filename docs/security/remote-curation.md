@@ -112,7 +112,9 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 
 ## What a rule keeps from a client, and what it does not
 
-- A rule binds every caller on the package protocols and `/files/`, administrators included. On a client's request it decides before
+- A rule binds every caller on the package protocols and `/files/`, administrators included, and a link that takes stored content into
+  another repository (an OCI mount, a push through a virtual repository) asks it as a pull of that content would (R-STOR-008, `Host.linkable`).
+  On a client's request it decides before
   any upstream request, so a name the rules do not deliver is never asked of the upstream by a client: the dependency-confusion
   protection of the former patterns holds (R-CUR-002, R-CUR-003).
 - At the serve point it is the fourth check of the one decision, after what was found in the content; through a virtual repository the
@@ -246,7 +248,8 @@ Component: the examination (R-CUR-014, R-CUR-016). Subject: the installation's o
 (the scanners, the replicas). A download ahead stores a version that no client may get, which may be malicious: the
 vulnerability miss gate refuses only what the advisories of npm and NuGet name, ClamAV's verdict follows the store, and Debian and Ansible
 Galaxy content is not analysed for vulnerabilities at all. It stays until a discard, a decline or the days of the repository pass
-(30 by default). It is never served while the rules refuse it, and the malware gate refuses what ClamAV finds once it is delivered. Live
+(30 by default). It is never served while the rules refuse it, nor linked into another repository by a mount or a virtual push, and the
+malware gate refuses what ClamAV finds once it is delivered. Live
 since the examination (R2b) is built. What makes it real: a malicious package fetched for examination whose malware no signature describes, later allowed by a decider who reads
 "No malware found" as "safe" (R-MAL-003).
 

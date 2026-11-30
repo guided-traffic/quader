@@ -49,7 +49,9 @@ target on every call, and a virtual repository whose deployment target changed e
 
 A manifest push links the blobs and manifests it names that the target lacks from the members that hold them, before the reference check. The source of the link is the
 virtual repository by name, so the host resolves it as a read of the virtual repository is resolved (the routing, the per-member read check, the claims, the block of a
-finding); a caller can therefore link only what it could pull through the same address. A remote member is looked up under its own other spelling too (a Docker Hub
+finding), and the item found is asked what a pull of it through that address would answer now, without a wait (the member's delivery rules, the
+signature gate, the malware gate, the vulnerability block, the format's serve check; a pending check is a refusal); a caller can therefore link only what it
+could pull through the same address at that moment. A remote member is looked up under its own other spelling too (a Docker Hub
 member keeps `nginx` as `library/nginx`), once the caller may read that spelling on the virtual repository. The commit is the caller's `deploy` on the target's path, decided before the link.
 An index's manifests are read from the members' stored copies only (the first two tiers; no upstream request is made for a push).
 

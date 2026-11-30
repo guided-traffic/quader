@@ -592,8 +592,9 @@ Priority: **P1** · Covers: PKG-DOCKER-019, PKG-OCI-006
   [Q-OCI-114](#q-oci-114--the-grant-on-the-source-of-a-mount-is-the-registry-roots-check-the-read-right-is-the-hosts-link)). The target needs `deploy` on
   `<name>/_blobs/<digest>` (403 as for any push) and the ownership rule without a publish ([Q-OCI-115](#q-oci-115--blob-uploads-and-mounts-ask-the-ownership-rule-without-a-publish-before-a-body-is-read)). The source is linked by `Ingestor.Link` by its repository name and the path `<source name>/_blobs/<digest>`; the host
   refuses a repository of another format than the target's and decides `read` for the caller as a read of the source is decided (the decision, the include and exclude patterns, the refusal of a claimed
-  name for a remote; for a virtual source the routing and the per-member check) and checks the item. A repository, a name or a blob that does not exist, a source the caller may not read, a blob a
-  finding blocks, a `from` that names no image, a digest that names a manifest, and a `mount` without `from` are all the same answer: 202 with a new session, with the
+  name for a remote; for a virtual source the routing and the per-member check) and checks the item, then asks what a pull of it from the source would answer the caller
+  now, without a wait (the source's delivery rules, signature gate, malware gate and vulnerability block, R-STOR-008). A repository, a name or a blob that does not exist, a source the caller may not read, a blob a
+  finding blocks, a blob a pull from the source would not be served now, a `from` that names no image, a digest that names a manifest, and a `mount` without `from` are all the same answer: 202 with a new session, with the
   same headers and no other difference than the session id. A `mount` that is not a sha256 digest is 400 `DIGEST_INVALID`. On a bound host `from` is an image name of the bound repository; a key
   with the cache suffix is the cache view of a remote repository. The blob item the mount commits must hold the content its digest names, whatever the source (409 `DENIED`
   otherwise). The registry token's `pull` on the source is checked by the registry root with the parser the format exports (`oci.MountSource`).

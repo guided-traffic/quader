@@ -2809,8 +2809,10 @@ func (m *MemberRules) Refusal(rq *Request, name string) error
 // body (deploy by checksum, R-STOR-008): the mount of an OCI blob from another repository, the link step of a push through a virtual
 // repository, the tag item of a push by tag whose manifest is stored. SourceRef is the qualified name of the source's repository and a
 // path; the host resolves the repository by name (a virtual one through its members, in order) and checks, as the caller of the request,
-// that the item is a live untrashed file whose blob the store serves, that no finding blocks its version and that rq.Subject may read it;
-// anything else is errs.NotFound, the answer for an item that does not exist. Size and digests are those of the blob row; the call does not depend on storage.deploy_by_checksum.
+// that the item is a live untrashed file whose blob the store serves, that no finding blocks its version, that rq.Subject may read it and
+// that a download of it by rq.Subject through the source would be served now (the format's ServeCheck and the serve point's checks of
+// R-SIG-069, the holder's delivery rules among them, asked without a wait; a pending check counts as a refusal; a holder that is the
+// target itself asks none); anything else is errs.NotFound, the answer for an item that does not exist. Size and digests are those of the blob row; the call does not depend on storage.deploy_by_checksum.
 // It takes no companions. The commit rule stays: a companion goes with a lead that changed, so a push by tag commits the tag item as the
 // lead and the manifest item as its companion, or links the tag when the manifest is stored; a push by digest has the manifest as lead
 // (R-OCI-013).

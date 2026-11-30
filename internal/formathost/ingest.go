@@ -154,8 +154,9 @@ type SourceRouter interface {
 // linkSource resolves the source of a link and checks what R-STOR-008 asks of it. The read of the source is decided as a read of
 // that repository is: through [Host.Authorize] on a request derived for the source (the decision, the repository's include and
 // exclude patterns and, for a remote repository, the refusal of a name a global claim covers), and for a virtual repository through
-// the routing of the name and the per-member read check the virtual engine makes (R-AUTHZ-009 rules 2 and 3), so a link can never
-// check less than a read. The source must be a repository of the format of the target. Everything else is errs.NotFound.
+// the routing of the name and the per-member read check the virtual engine makes (R-AUTHZ-009 rules 2 and 3); the item found is then
+// asked what its download would answer ([Host.linkable]), so a link can never check less than a read. The source must be a repository
+// of the format of the target. Everything else is errs.NotFound.
 func (h *Host) linkSource(ctx context.Context, rq *formats.Request, from formats.SourceRef) (items.Item, error) {
 	gone := errs.E(errs.NotFound, errs.CodeNotFound, "The content is not stored.")
 	if h.o.Repos == nil {
@@ -229,9 +230,40 @@ func (h *Host) linkSource(ctx context.Context, rq *formats.Request, from formats
 		if it.Kind != items.KindFile || it.ContentStatus != "ok" || it.Block.FindingID != "" {
 			return items.Item{}, gone
 		}
+		if ok, err := h.linkable(ctx, rq, srq, f, m, it); err != nil || !ok {
+			if err != nil {
+				return items.Item{}, err
+			}
+			return items.Item{}, gone
+		}
 		return it, nil
 	}
 	return items.Item{}, gone
+}
+
+// linkable reports whether a download of the held item by the caller would be served at once (R-STOR-008): the format's serve-time
+// check and the checks of the serve point (the malware gate, the vulnerability block, the holder's delivery rules, the signature gate),
+// decided as a pull through the source decides them, with nothing recorded and nothing waited for (sgate.Serve.Hold, the question
+// /files/ asks for a screen). A refusal and a check still pending both make the item not linkable, so a link never takes content its
+// caller could not pull from the source at that moment. A holder that is the target itself is linkable: the link adds nothing its own
+// serve point does not decide.
+func (h *Host) linkable(ctx context.Context, rq, srq *formats.Request, f formats.Format, holder repository.Repository, it items.Item) (bool, error) {
+	if holder.NumericID() == rq.Repo.NumericID() {
+		return true, nil
+	}
+	ref := repoRef(holder)
+	if err := f.ServeCheck(ctx, h, ref, formats.ItemRef{ID: it.ID, Repo: ref, Path: it.Path, Facts: it.Facts}, formats.ServeStored); err != nil {
+		if k := errs.KindOf(err); k == errs.NotFound || k == errs.Forbidden {
+			return false, nil
+		}
+		return false, err
+	}
+	srv, err := h.serveOf(ctx, srq, ref, it, true)
+	if err != nil {
+		return false, err
+	}
+	code, err := srv.Hold(ctx)
+	return code == "", err
 }
 
 // heldAt looks the source up in a holder under its path and, for a remote holder, under the holder's own other spellings of it, each

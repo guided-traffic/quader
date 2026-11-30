@@ -40,7 +40,8 @@ func MountSource(from string, bound qname.Repo) (repo qname.Repo, name string, c
 
 // handleMount is POST …/blobs/uploads/?mount=<digest>&from=<source>. The blob is linked to the item `<name>/_blobs/<digest>` of the
 // request's repository through the host's Link, which resolves the source by its name and decides, as the caller, that the caller may
-// read it, that the item is a live file whose blob is served and that no finding blocks it (R-STOR-008, Q-OCI-27). The target
+// read it, that the item is a live file whose blob is served, that no finding blocks it and that a download of it from the source would
+// be served now (the source's delivery rules, signature gate, malware gate and vulnerability block; R-STOR-008, Q-OCI-27). The target
 // needs `deploy`. 201 when the blob is linked; 202 and a new session for everything else the source answers.
 func (f *Format) handleMount(ctx context.Context, addr *formats.Request, w http.ResponseWriter, name, digest, from string) error {
 	if !ValidDigest(digest) {

@@ -32,7 +32,8 @@ session itself (who may continue it, the claim, the staging) is [upload-sessions
 | May the caller write this blob path | `Authorize(deploy)` on `<name>/_blobs/<digest>` in the monolithic upload and the mount; the host's `Finalize` for a session, and the host's decision on every session call on the package's document path (`<name>/_taglist`) | patterns and grants by path see a path of the package |
 | May the caller write this name at all (R-AUTHZ-018) | `CheckOwnership` without a publish (the name's first version while it has no live version) at the start of a session, a monolithic upload, a mount and the finishing `PUT`, after `deploy` is decided and before a body is read | [Q-OCI-115](../spec/formats/oci.md#q-oci-115--blob-uploads-and-mounts-ask-the-ownership-rule-without-a-publish-before-a-body-is-read) |
 | Is the content the digest's | the upload pipeline and the session's finalize compute it; the handler compares a monolithic upload's; the commit hook checks every blob item | [hooks.go](../../internal/formats/oci/hooks.go) |
-| May the caller read a mount's source | the host's `Link`: a repository of the target's format; the read as `Host.Authorize` decides it on a request derived for the source (decision, include and exclude patterns, the refusal of a claimed name for a remote); for a virtual source the routing and the per-member read check | [`linkSource`](../../internal/formathost/ingest.go); not the format's serve check |
+| May the caller read a mount's source | the host's `Link`: a repository of the target's format; the read as `Host.Authorize` decides it on a request derived for the source (decision, include and exclude patterns, the refusal of a claimed name for a remote); for a virtual source the routing and the per-member read check | [`linkSource`](../../internal/formathost/ingest.go) |
+| Would a pull of the source's blob be served now | the host's `Link`: the format's serve check and the serve point's checks (malware gate, vulnerability block, the holder's delivery rules, signature gate) decided as a pull through the source, without a wait; a refusal or a pending check is the 202 of an unreadable source | `Host.linkable` in [ingest.go](../../internal/formathost/ingest.go); a link inside the target itself asks nothing, its own serve point decides it |
 | Does the registry token carry `pull` on the source | the registry root's enforcement point, with the repository and name `oci.MountSource` returns for the bound repository the match read (`EndpointFacts.BoundRepo`) | [Q-OCI-102](../spec/formats/oci.md#q-oci-102--the-pull-check-on-a-mounts-source-is-made-by-the-enforcement-point-and-answers-as-an-unreadable-source): the enforcement point drops `mount` and `from` of a request whose grant lacks `pull` there |
 
 A handler never reads a session by its id alone: the integration tests send the session of one image name under another name, another repository and
@@ -46,6 +47,7 @@ A mount is the one request in which a caller names a repository it may not read.
 | What is wrong with the source | Answer |
 |---|---|
 | the repository does not exist, the name holds nothing, the blob is not there, a finding blocks the blob, the digest names a manifest | 202 with a new session |
+| a pull of the blob from the source would not be served now: the source's delivery rules, its signature gate, the malware gate or the vulnerability block refuses it, or one of them is still pending | 202 with a new session |
 | the repository exists and the caller may not read it | 202 with a new session, the same headers |
 | `from` is not an image name, or is missing | 202 with a new session |
 | the digest is not a sha256 digest | 400 `DIGEST_INVALID`, whatever the source |
@@ -61,7 +63,10 @@ hook of the target refuses a blob item whose SHA-256 is not the digest in its pa
 a blob item cannot hold content its digest does not name, whatever commits it (`TestTheBlobHookRefusesWhatItCannotVerify`,
 `TestR_OCI_012_TheHookRefusesABlobItemThatIsNotItsDigestsContent`). The read of the source is the read: an exclude pattern the source repository gained after the blob was pushed hides it from a
 mount as from a pull (`TestR_OCI_012_AnExcludePatternAddedAfterThePushHidesTheSourceFromAMount`), and a member of a virtual source that the caller may not
-read, or that the routing drops, is not consulted (`TestR_STOR_008_LinkResolvesTheSourceByNameAndChecksIt`). The digest of a manifest is no blob of the
+read, or that the routing drops, is not consulted (`TestR_STOR_008_LinkResolvesTheSourceByNameAndChecksIt`). The blob found is asked what a pull of it
+would answer the caller now, with nothing recorded and nothing waited for (`Host.linkable`, the question `/files/` asks for a screen), so content the
+source's rules or gates keep from a pull cannot be mounted into a repository whose rules and gates would serve it
+(`TestR_STOR_008_ALinkTakesOnlyWhatADownloadOfTheSourceServes`). The digest of a manifest is no blob of the
 source: the layout keeps `_manifests/` and `_blobs/` apart, so such a mount is the 202 above (`TestAManifestDigestIsNoBlobSource`).
 
 A mount copies no bytes (the integration test counts the object store's puts on the replica that served it) and links the item the caller proved it can read; the

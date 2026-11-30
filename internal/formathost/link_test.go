@@ -12,7 +12,10 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
+	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
 	"github.com/guided-traffic/quader/internal/vuln"
 )
 
@@ -200,6 +203,109 @@ func TestR_STOR_008_LinkResolvesTheSourceByNameAndChecksIt(t *testing.T) {
 			t.Fatalf("err %v", err)
 		}
 	})
+}
+
+// gateStore is the signature gate's store of a link: no signature is attached anywhere and nothing is released, so a gated repository
+// refuses every artifact. Nothing else is read by a decision without a wait.
+type gateStore struct{ sgate.Store }
+
+func (gateStore) GateRows(context.Context, string, []int64, [][32]byte) ([]sgate.Row, error) {
+	return nil, nil
+}
+
+func (gateStore) GateSnapshot(context.Context) (*sgate.Snapshot, error) {
+	return &sgate.Snapshot{}, nil
+}
+
+func (gateStore) GateReleased(context.Context, int64, [][32]byte) (map[[32]byte]bool, error) {
+	return nil, nil
+}
+
+// hiddenFormat is a format whose serve-time check withholds every item, as OCI withholds a manifest the journal replay withheld.
+type hiddenFormat struct{ classFormat }
+
+func (hiddenFormat) ServeCheck(context.Context, formats.Host, formats.RepoRef, formats.ItemRef, formats.ServeMode) error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "withheld")
+}
+
+// R-STOR-008, R-CUR-003, R-SIG-064: a link takes only what a download of the source by the same caller would serve at once. A remote
+// source's delivery rules, directly and as a virtual repository's member, the source's signature gate and the format's serve-time check
+// each make the item "not stored", and nothing is committed; the same item where they pass is linked. A link inside the target itself
+// asks nothing of the serve point that serves the link anyway. Unit, microseconds, no data.
+func TestR_STOR_008_ALinkTakesOnlyWhatADownloadOfTheSourceServes(t *testing.T) {
+	const path = "app/_blobs/sha256:aa"
+	src := items.Item{ID: 5, Path: path, Kind: items.KindFile, Size: 42, ContentStatus: "ok"}
+	remote := func(allowed string) repository.Repository {
+		r, err := repository.Build(3, 1, qr("hub"), repository.Remote, "probe", []byte(`{"remote":{"url":"https://upstream.example.org/"}}`), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r, err = repository.WithRules(r, rc.OnlyAllowed, []rules.Rule{{Kind: rc.KindPackage, Name: allowed, Effect: rc.Allow}}, rules.Canon{}); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	gated := func(id int64, key string) repository.Repository {
+		r, err := repository.Build(id, 1, qr(key), repository.Local, "probe", []byte(`{"signatures":{"onlyVerified":true}}`), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	run := func(t *testing.T, source repository.Repository, members []repository.Repository, f formats.Format) (*linkItems, error) {
+		t.Helper()
+		holder := source
+		if len(members) > 0 {
+			holder = members[0]
+		}
+		repos := linkRepos{by: map[qname.Repo]repository.Repository{source.Name: source}}
+		for _, m := range members {
+			repos.by[m.Name] = m
+		}
+		li := &linkItems{live: map[string]items.Item{holder.Name.String() + "/" + path: src}}
+		d := &fakeDecider{decision: authz.Decision{Outcome: authz.Allow}}
+		h, err := New(Options{
+			Runner: nopRunner{}, Decider: &linkDecider{fakeDecider: d}, Items: li, Packages: mustPackages(t), Repos: repos,
+			SignatureGate: sgate.New(sgate.Options{Store: gateStore{}, Enabled: true}),
+			Deps:          Deps{Formats: func(string) (formats.Format, bool) { return f, true }, Refusal: linkRouter{members: members, admitted: true}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rq := testRequest(formats.Upload)
+		defer h.Begin(rq)()
+		_, err = h.Ingest().Link(context.Background(), rq, formats.SourceRef{Repo: source.Name, Path: path},
+			formats.Commit{Path: formats.Path{Path: path}, CreateOnly: true})
+		return li, err
+	}
+	plain := classFormat{portFormat{id: "probe"}}
+	virtualOver := func(m repository.Repository) repository.Repository {
+		return repository.Assemble(repository.Repository{ID: "5", Name: qr("both"), Class: repository.Virtual, Format: "probe"}, []repository.Repository{m}, nil, 60)
+	}
+	for _, tc := range []struct {
+		name    string
+		source  repository.Repository
+		members []repository.Repository
+		format  formats.Format
+		linked  bool
+	}{
+		{"a remote whose rules deliver the package", remote("app"), nil, plain, true},
+		{"a remote whose rules refuse the package", remote("other"), nil, plain, false},
+		{"a virtual repository whose remote member's rules refuse the package", virtualOver(remote("other")), []repository.Repository{remote("other")}, plain, false},
+		{"a repository whose signature gate refuses the unsigned artifact", gated(3, "signed-only"), nil, plain, false},
+		{"the target itself, whose own serve point decides the link", gated(42, "key"), nil, plain, true},
+		{"a format whose serve-time check withholds the item", remote("app"), nil, hiddenFormat{plain}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			li, err := run(t, tc.source, tc.members, tc.format)
+			if tc.linked && (err != nil || li.commits != 1) {
+				t.Fatalf("not linked: %v, %d commits", err, li.commits)
+			}
+			if !tc.linked && (errs.KindOf(err) != errs.NotFound || li.commits != 0) {
+				t.Fatalf("linked what a download refuses: %v, %d commits", err, li.commits)
+			}
+		})
+	}
 }
 
 // linkDecider adds the per-member read check of a virtual source to the fake decision point.

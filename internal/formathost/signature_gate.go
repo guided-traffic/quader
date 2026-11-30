@@ -70,6 +70,16 @@ func (h *Host) serveChecks(ctx context.Context, rq *formats.Request, repo format
 // checks is serveChecks with the malware gate's question decided by the caller: download says whether the request is a download of the
 // item, which the malware gate asks alone (R-MAL-013); a check of the item at a document a client reads before it is one (Q-SIG-241).
 func (h *Host) checks(ctx context.Context, rq *formats.Request, repo formats.RepoRef, row items.Item, download bool) (decided bool, err error) {
+	srv, err := h.serveOf(ctx, rq, repo, row, download)
+	if err != nil {
+		return false, err
+	}
+	return srv.RunDecided(ctx)
+}
+
+// serveOf builds the checks of a stored item at the serve point for the request: what checks runs and what a link asks without waiting
+// (linkable), so that both are one question.
+func (h *Host) serveOf(ctx context.Context, rq *formats.Request, repo formats.RepoRef, row items.Item, download bool) (sgate.Serve, error) {
 	srv := sgate.Serve{}
 	if h.o.Enforce != nil && row.Kind == items.KindFile {
 		srv.Enforce = h.o.Enforce
@@ -83,7 +93,7 @@ func (h *Host) checks(ctx context.Context, rq *formats.Request, repo formats.Rep
 	if g := h.o.Malware; g.Enabled() && row.Kind == items.KindFile && download {
 		strict, err := h.malwareStrict(ctx, rq.Addressed(), repo.Name)
 		if err != nil {
-			return false, err
+			return sgate.Serve{}, err
 		}
 		srv.Malware = g
 		srv.MalwareOf = gate.Download{
@@ -96,7 +106,7 @@ func (h *Host) checks(ctx context.Context, rq *formats.Request, repo formats.Rep
 	if h.o.SignatureGate.Enabled() && row.Kind == items.KindFile {
 		d, ok, err := h.gateDownload(ctx, rq, repo, row.Path, row.Digest, row.Generated)
 		if err != nil {
-			return false, err
+			return sgate.Serve{}, err
 		}
 		if ok {
 			srv.Signatures, srv.SignaturesOf = h.o.SignatureGate, d
@@ -105,11 +115,11 @@ func (h *Host) checks(ctx context.Context, rq *formats.Request, repo formats.Rep
 	if row.Kind == items.KindFile {
 		refusal, err := h.rulesRefusal(ctx, rq, repo, row.Path, row.Facts)
 		if err != nil {
-			return false, err
+			return sgate.Serve{}, err
 		}
 		srv.Rules = refusal
 	}
-	return srv.RunDecided(ctx)
+	return srv, nil
 }
 
 // rulesRefusal is the fourth check of a stored file (remote-curation.md R-CUR-003 point 2, Q-CUR-7): the refusal of the delivery rules
