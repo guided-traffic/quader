@@ -629,6 +629,19 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   Cogpit's (the mark, the name, a slogan, light and dark, made reproducibly), features, the compatibility table (supported from the code,
   planned from BETA.md and FULL.md B and D), the Helm install, the Bastion's summary, goals and install; every other section of the
   4,200-line README moved into docs/ or found there, with a table of where each went.
+- **The values rule landed, 11:4x** (three commits after this entry): `quader migrate` applies every declaration over whatever a restore's
+  replay left (the role-binding hold Q-AUTHZ-235 gone, Q-AUTHZ-236 withdrawn); a group, user or service account a declared binding names
+  shows its declared roles with the mark "Helm configuration" and cannot be renamed or deleted (unavailable with the reason, refused by the
+  API); the declared Bastion token cannot be invalidated, neither by ID nor through the public revoke-by-value endpoint (Q-BAS-517 now
+  (b), the owner's words); a Bastion token value the values write back (a revert, an older Secret, a restore) is valid again after the
+  next migration, recorded as `reinstated` with a warning to replace a leaked value, never revert to it (Q-BAS-468). The other kinds
+  (CI issuers, trust anchors, upstream accounts, bindings) refuse no older declared state, only integrity rules any declaration meets.
+  H-565 closed; H-2367 open, worded to the window under `migrations.mode: disabled`; what a leaked declared Bastion token gives until the
+  rollout is on the Bastion security page. Gate green (unit, lint, web, renders of the group, user, service account, Bastion and CI
+  issuer screens, integration `bastionreg`, `authz`, `identity`, `backup` 333 s, `ci`, `signatures`). **Findings, open:** the German
+  render pass compares the English docs shots (`bastion-card`: "Connected" against "Verbunden"; two builders saw it); at 390 px a
+  technical token's name in a service account's list stands in a column of about 100 px beside Rotate, Revoke and the menu and breaks
+  at every hyphen.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
