@@ -212,9 +212,9 @@ func frozenOf(t *testing.T, ms ...claims.FrozenMapping) claims.Frozen {
 }
 
 func TestR_CI_012_ACapBoundsOnlyItsOwnMapping(t *testing.T) {
-	sys := claims.Freeze("ci:gitlab-com/acme-read", "m-1", "system", nil,
-		claims.Rendered{Groups: []string{"readers"}, Inline: []claims.InlineGrant{inline([]string{"web/npm-all"}, claims.Read)}}, nil)
-	proj := claims.Freeze("ci:gitlab-com/web-publish", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"},
+	sys := claims.Freeze(mapping("ci:gitlab-com/acme-read", "m-1", "system", nil, "g-readers"),
+		claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"web/npm-all"}, claims.Read)}}, nil)
+	proj := claims.Freeze(mapping("ci:gitlab-com/web-publish", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}),
 		claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"npm-local"}, claims.Read, claims.Deploy)}}, []claims.Cap{claims.CapRead})
 	f := frozenOf(t, sys, proj)
 	if err := f.Check(); err != nil {
@@ -230,7 +230,7 @@ func TestR_CI_012_ACapBoundsOnlyItsOwnMapping(t *testing.T) {
 		t.Fatalf("a frozen grant holds an action its own cap removes: %+v", f.Contributions[1].Inline)
 	}
 	t.Run("R-CI-012 a deploy item is not granted by a capped mapping", func(t *testing.T) {
-		raw := claims.Freeze("ci:gitlab-com/web-publish", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"},
+		raw := claims.Freeze(mapping("ci:gitlab-com/web-publish", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}),
 			claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"npm-local"}, claims.Read, claims.Deploy)}}, nil)
 		raw.Caps = []claims.Cap{claims.CapRead} // a bundle built without Freeze
 		items, _ := claims.ParseScope("deploy:web/npm-local")
@@ -252,8 +252,8 @@ func TestR_CI_012_ACapBoundsOnlyItsOwnMapping(t *testing.T) {
 }
 
 func TestTheFrozenBundleOfATokenIsVersionedAndChecked(t *testing.T) {
-	sys := claims.Freeze("ci:gitlab-com/acme-read", "m-1", "system", nil, claims.Rendered{Groups: []string{"readers", "ci"}}, nil)
-	proj := claims.Freeze("ci:gitlab-com/web-read", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}, claims.Rendered{Groups: []string{"ci"}}, nil)
+	sys := claims.Freeze(mapping("ci:gitlab-com/acme-read", "m-1", "system", nil, "g-readers", "g-ci"), claims.Rendered{Groups: []string{"readers", "ci"}}, nil)
+	proj := claims.Freeze(mapping("ci:gitlab-com/web-read", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}, "g-ci"), claims.Rendered{Groups: []string{"ci"}}, nil)
 	f := frozenOf(t, sys, proj)
 	raw, err := json.Marshal(f)
 	if err != nil {
@@ -263,7 +263,7 @@ func TestTheFrozenBundleOfATokenIsVersionedAndChecked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(back.Mappings, ",") != "ci:gitlab-com/acme-read,ci:gitlab-com/web-read" || strings.Join(back.Groups(), ",") != "readers,ci" || back.OwnerRef() != "ci:gitlab-com:project:4242" {
+	if strings.Join(back.Mappings, ",") != "ci:gitlab-com/acme-read,ci:gitlab-com/web-read" || strings.Join(back.Groups(), ",") != "g-readers,g-ci" || back.OwnerRef() != "ci:gitlab-com:project:4242" {
 		t.Fatalf("%+v", back)
 	}
 	if back.Contributions[1].Project.ID != "p-7" || back.Contributions[0].Project != nil {
@@ -273,7 +273,10 @@ func TestTheFrozenBundleOfATokenIsVersionedAndChecked(t *testing.T) {
 		name string
 		mut  func(*claims.Frozen)
 	}{
-		{"another version", func(f *claims.Frozen) { f.Version = 3 }},
+		{"version 2", func(f *claims.Frozen) { f.Version = 2 }},
+		{"another version", func(f *claims.Frozen) { f.Version = claims.FrozenVersion + 1 }},
+		{"a contribution without a grant version", func(f *claims.Frozen) { f.Contributions[0].GrantVersion = 0 }},
+		{"a project tier with groups", func(f *claims.Frozen) { f.Contributions[1].Groups = []string{"g-ci"} }},
 		{"no version", func(f *claims.Frozen) { f.Version = 0 }},
 		{"no issuer", func(f *claims.Frozen) { f.IssuerID = "" }},
 		{"no contribution", func(f *claims.Frozen) { f.Contributions, f.Mappings, f.MappingIDs = nil, nil, nil }},

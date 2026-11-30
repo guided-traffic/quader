@@ -12,17 +12,17 @@ import (
 
 const ciGroupActions = `-- name: CiGroupActions :many
 SELECT DISTINCT x.action::text AS action FROM (
-    SELECT unnest(e.actions) AS action FROM authz_policy_entry e JOIN principal p ON p.id = e.principal_id
-     WHERE p.kind = 'group' AND p.name = ANY($1::text[])
+    SELECT unnest(e.actions) AS action FROM authz_policy_entry e
+     WHERE e.principal_id::text = ANY($1::text[])
     UNION ALL
-    SELECT unnest(e.actions) FROM authz_project_policy_entry e JOIN principal p ON p.id = e.principal_id
-     WHERE p.kind = 'group' AND p.name = ANY($1::text[])
+    SELECT unnest(e.actions) FROM authz_project_policy_entry e
+     WHERE e.principal_id::text = ANY($1::text[])
 ) x ORDER BY 1
 `
 
-// Every action the named groups hold in any policy, for the write rules of R-CI-010 and R-CI-011.
-func (q *Queries) CiGroupActions(ctx context.Context, names []string) ([]string, error) {
-	rows, err := q.db.Query(ctx, ciGroupActions, names)
+// Every action the groups (by principal ID) hold in any policy, for the write rules of R-CI-010 and R-CI-011.
+func (q *Queries) CiGroupActions(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, ciGroupActions, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -41,24 +41,62 @@ func (q *Queries) CiGroupActions(ctx context.Context, names []string) ([]string,
 	return items, nil
 }
 
-const ciGroupsFound = `-- name: CiGroupsFound :many
-SELECT p.name FROM principal p JOIN user_group g ON g.principal_id = p.id
- WHERE p.kind = 'group' AND p.name = ANY($1::text[])
+const ciGroupsByID = `-- name: CiGroupsByID :many
+SELECT p.id::text AS id, p.name FROM principal p JOIN user_group g ON g.principal_id = p.id
+ WHERE p.kind = 'group' AND p.id::text = ANY($1::text[])
 `
 
-func (q *Queries) CiGroupsFound(ctx context.Context, names []string) ([]string, error) {
-	rows, err := q.db.Query(ctx, ciGroupsFound, names)
+type CiGroupsByIDRow struct {
+	ID   string
+	Name string
+}
+
+// The groups of the IDs that still exist, with their names: a read shows a mapping's groups by name, and a deleted group drops
+// out of the list (R-CI-013). A value that is no ID names no group.
+func (q *Queries) CiGroupsByID(ctx context.Context, ids []string) ([]CiGroupsByIDRow, error) {
+	rows, err := q.db.Query(ctx, ciGroupsByID, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []CiGroupsByIDRow{}
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+		var i CiGroupsByIDRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
 			return nil, err
 		}
-		items = append(items, name)
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ciGroupsByName = `-- name: CiGroupsByName :many
+SELECT p.id::text AS id, p.name FROM principal p JOIN user_group g ON g.principal_id = p.id
+ WHERE p.kind = 'group' AND p.name = ANY($1::text[])
+`
+
+type CiGroupsByNameRow struct {
+	ID   string
+	Name string
+}
+
+// The groups a save names, by name, with their principal IDs: a mapping stores its groups by ID (R-CI-013, R-AUTHZ-002).
+func (q *Queries) CiGroupsByName(ctx context.Context, names []string) ([]CiGroupsByNameRow, error) {
+	rows, err := q.db.Query(ctx, ciGroupsByName, names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiGroupsByNameRow{}
+	for rows.Next() {
+		var i CiGroupsByNameRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -120,7 +158,7 @@ func (q *Queries) CiIssuerBumpMappings(ctx context.Context, id string) (int64, e
 const ciMappingByID = `-- name: CiMappingByID :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -145,6 +183,7 @@ type CiMappingByIDRow struct {
 	Options      json.RawMessage
 	Description  string
 	Version      int64
+	GrantVersion int64
 	CreatedBy    string
 	CreatedUs    int64
 	UpdatedUs    int64
@@ -177,6 +216,7 @@ func (q *Queries) CiMappingByID(ctx context.Context, id string) ([]CiMappingByID
 			&i.Options,
 			&i.Description,
 			&i.Version,
+			&i.GrantVersion,
 			&i.CreatedBy,
 			&i.CreatedUs,
 			&i.UpdatedUs,
@@ -194,7 +234,7 @@ func (q *Queries) CiMappingByID(ctx context.Context, id string) ([]CiMappingByID
 const ciMappingByName = `-- name: CiMappingByName :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -225,6 +265,7 @@ type CiMappingByNameRow struct {
 	Options      json.RawMessage
 	Description  string
 	Version      int64
+	GrantVersion int64
 	CreatedBy    string
 	CreatedUs    int64
 	UpdatedUs    int64
@@ -258,6 +299,7 @@ func (q *Queries) CiMappingByName(ctx context.Context, arg CiMappingByNameParams
 			&i.Options,
 			&i.Description,
 			&i.Version,
+			&i.GrantVersion,
 			&i.CreatedBy,
 			&i.CreatedUs,
 			&i.UpdatedUs,
@@ -318,6 +360,18 @@ DELETE FROM ci_mappings WHERE id = $1::text::uuid
 
 func (q *Queries) CiMappingDelete(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, ciMappingDelete, id)
+	return err
+}
+
+const ciMappingEndGrants = `-- name: CiMappingEndGrants :exec
+UPDATE ci_mappings SET grant_version = grant_version + 1 WHERE id = $1::text::uuid
+`
+
+// Ends what the tokens already issued through a mapping hold of it (R-CI-013, R-CI-017): every edit of the mapping that is not a
+// pure widening moves the grant version, so the evaluator drops the mapping's contribution to a token that carries the old one.
+// version is not moved here: the write that called it moved it already.
+func (q *Queries) CiMappingEndGrants(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, ciMappingEndGrants, id)
 	return err
 }
 
@@ -432,7 +486,7 @@ const ciMappingList = `-- name: CiMappingList :many
 
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -458,6 +512,7 @@ type CiMappingListRow struct {
 	Options      json.RawMessage
 	Description  string
 	Version      int64
+	GrantVersion int64
 	CreatedBy    string
 	CreatedUs    int64
 	UpdatedUs    int64
@@ -497,6 +552,7 @@ func (q *Queries) CiMappingList(ctx context.Context, issuer string) ([]CiMapping
 			&i.Options,
 			&i.Description,
 			&i.Version,
+			&i.GrantVersion,
 			&i.CreatedBy,
 			&i.CreatedUs,
 			&i.UpdatedUs,
@@ -515,7 +571,7 @@ const ciMappingListOfProject = `-- name: CiMappingListOfProject :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier,
        COALESCE(m.project_id::text, '')::text AS project_id, COALESCE(m.delegation_id::text, '')::text AS delegation_id,
        m.name, m.priority, m.enabled, m.subject_kinds, m.match, m.grants,
-       COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -541,6 +597,7 @@ type CiMappingListOfProjectRow struct {
 	Options      json.RawMessage
 	Description  string
 	Version      int64
+	GrantVersion int64
 	CreatedBy    string
 	CreatedUs    int64
 	UpdatedUs    int64
@@ -574,6 +631,7 @@ func (q *Queries) CiMappingListOfProject(ctx context.Context, projectKey string)
 			&i.Options,
 			&i.Description,
 			&i.Version,
+			&i.GrantVersion,
 			&i.CreatedBy,
 			&i.CreatedUs,
 			&i.UpdatedUs,
@@ -815,28 +873,34 @@ func (q *Queries) CiMappingVersions(ctx context.Context, issuerID string) ([]CiM
 }
 
 const ciMappingsActive = `-- name: CiMappingsActive :many
-SELECT m.id::text AS id
+SELECT m.id::text AS id, m.grant_version
   FROM ci_mappings m JOIN principal p ON p.id = m.principal_id
  WHERE m.enabled AND p.status = 'active'
  ORDER BY m.id
 `
 
-// The mappings whose contributions a CI token still carries at use time (Q-CI-47): enabled, with an active principal.
-// Read by the build of the grant index in its snapshot (internal/authz); a contribution of a mapping that is not
-// listed is dropped by the evaluator once the index is at least as fresh as the token's exchange.
-func (q *Queries) CiMappingsActive(ctx context.Context) ([]string, error) {
+type CiMappingsActiveRow struct {
+	ID           string
+	GrantVersion int64
+}
+
+// The mappings whose contributions a CI token still carries at use time (Q-CI-47): enabled, with an active principal, and
+// the grant version a contribution must carry to count (R-CI-017). Read by the build of the grant index in its snapshot
+// (internal/authz); a contribution of a mapping that is not listed, or listed at another grant version, is dropped by the
+// evaluator once the index is at least as fresh as the token's exchange.
+func (q *Queries) CiMappingsActive(ctx context.Context) ([]CiMappingsActiveRow, error) {
 	rows, err := q.db.Query(ctx, ciMappingsActive)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []CiMappingsActiveRow{}
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var i CiMappingsActiveRow
+		if err := rows.Scan(&i.ID, &i.GrantVersion); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -847,7 +911,7 @@ func (q *Queries) CiMappingsActive(ctx context.Context) ([]string, error) {
 const ciMappingsOfIssuerID = `-- name: CiMappingsOfIssuerID :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -873,6 +937,7 @@ type CiMappingsOfIssuerIDRow struct {
 	Options      json.RawMessage
 	Description  string
 	Version      int64
+	GrantVersion int64
 	CreatedBy    string
 	CreatedUs    int64
 	UpdatedUs    int64
@@ -907,6 +972,7 @@ func (q *Queries) CiMappingsOfIssuerID(ctx context.Context, issuerID string) ([]
 			&i.Options,
 			&i.Description,
 			&i.Version,
+			&i.GrantVersion,
 			&i.CreatedBy,
 			&i.CreatedUs,
 			&i.UpdatedUs,
@@ -924,7 +990,7 @@ func (q *Queries) CiMappingsOfIssuerID(ctx context.Context, issuerID string) ([]
 const ciMappingsOfIssuerIDShare = `-- name: CiMappingsOfIssuerIDShare :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -951,6 +1017,7 @@ type CiMappingsOfIssuerIDShareRow struct {
 	Options      json.RawMessage
 	Description  string
 	Version      int64
+	GrantVersion int64
 	CreatedBy    string
 	CreatedUs    int64
 	UpdatedUs    int64
@@ -985,6 +1052,92 @@ func (q *Queries) CiMappingsOfIssuerIDShare(ctx context.Context, issuerID string
 			&i.Options,
 			&i.Description,
 			&i.Version,
+			&i.GrantVersion,
+			&i.CreatedBy,
+			&i.CreatedUs,
+			&i.UpdatedUs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ciMappingsOfPolicy = `-- name: CiMappingsOfPolicy :many
+WITH named AS (
+    SELECT e.principal_id::text AS id FROM authz_policy_entry e WHERE e.policy_id = $1::text::uuid
+    UNION
+    SELECT e.principal_id::text FROM authz_project_policy_entry e WHERE e.policy_id = $1::text::uuid
+)
+SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
+       (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
+  FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
+ WHERE m.principal_id::text IN (SELECT id FROM named)
+    OR (m.tier = 'system' AND m.grants->'groups' ?| ARRAY(SELECT id FROM named))
+ ORDER BY i.name, (m.tier <> 'system'), m.tier, m.priority
+`
+
+type CiMappingsOfPolicyRow struct {
+	ID           string
+	IssuerID     string
+	Issuer       string
+	PrincipalID  string
+	Tier         string
+	ProjectID    string
+	DelegationID string
+	Name         string
+	Priority     int32
+	Enabled      bool
+	SubjectKinds []string
+	Match        json.RawMessage
+	Grants       json.RawMessage
+	MaxTtlSecs   int64
+	Options      json.RawMessage
+	Description  string
+	Version      int64
+	GrantVersion int64
+	CreatedBy    string
+	CreatedUs    int64
+	UpdatedUs    int64
+}
+
+// The mappings a policy write can widen (R-CI-010, R-CI-011): those whose principal an entry of the policy names, and the system
+// mappings that list a group an entry of the policy names. A project's mapping lists no groups (Q-CI-26).
+func (q *Queries) CiMappingsOfPolicy(ctx context.Context, policyID string) ([]CiMappingsOfPolicyRow, error) {
+	rows, err := q.db.Query(ctx, ciMappingsOfPolicy, policyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiMappingsOfPolicyRow{}
+	for rows.Next() {
+		var i CiMappingsOfPolicyRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.IssuerID,
+			&i.Issuer,
+			&i.PrincipalID,
+			&i.Tier,
+			&i.ProjectID,
+			&i.DelegationID,
+			&i.Name,
+			&i.Priority,
+			&i.Enabled,
+			&i.SubjectKinds,
+			&i.Match,
+			&i.Grants,
+			&i.MaxTtlSecs,
+			&i.Options,
+			&i.Description,
+			&i.Version,
+			&i.GrantVersion,
 			&i.CreatedBy,
 			&i.CreatedUs,
 			&i.UpdatedUs,
@@ -1065,6 +1218,34 @@ UPDATE authz_policy SET version = version + 1, updated_at = now() WHERE id = $1:
 func (q *Queries) CiPolicyTouch(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, ciPolicyTouch, id)
 	return err
+}
+
+const ciPrincipalsLock = `-- name: CiPrincipalsLock :many
+SELECT id::text AS id FROM principal WHERE id::text = ANY($1::text[]) ORDER BY id FOR UPDATE
+`
+
+// The principal rows of a mapping and of the groups it lists, locked in ID order before the save reads what policies give them
+// (R-CI-010, R-CI-011). A policy write that adds or changes an entry of one of them takes the row's key-share lock through the
+// entry's foreign key, so the save and the policy write run one after the other and the later one sees the other's result: the
+// save counts the new entry, or the policy write's check (CiMappingsOfPolicy) sees the saved mapping.
+func (q *Queries) CiPrincipalsLock(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, ciPrincipalsLock, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ciProjectID = `-- name: CiProjectID :many

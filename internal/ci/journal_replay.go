@@ -384,13 +384,13 @@ func (w ciReplayWriter) updateMapping(ctx context.Context, tx meta.Tx, qs *q.Que
 }
 
 // writeMapping sets the grants, the lifetime bound and the options of the mapping to the journaled after-state, as a
-// PUT does: the policies' principal lists in step (a pure removal only removes entries), the issuer's
-// mappings_version, the change areas, ci.mapping.updated. Priority, enabled, subject kinds, condition, name and
-// description stay.
+// PUT does: the policies' principal lists in step (a pure removal only removes entries), the grants of the tokens
+// already issued ended as a narrowing ends them (endGrants, R-CI-017), the issuer's mappings_version, the change
+// areas. Priority, enabled, subject kinds, condition, name and description stay.
 func (w ciReplayWriter) writeMapping(ctx context.Context, tx meta.Tx, qs *q.Queries, m Mapping, after mappingRecord, rg resolvedGrants) error {
 	rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 		ID: m.ID, Priority: int32(m.Priority), Enabled: m.Enabled, SubjectKinds: m.SubjectKinds, //nolint:gosec // a stored priority, 1 to 1000000
-		Match: conditionJSON(m.Match), Grants: storedGrants(after.Grants), MaxTtlSecs: derefInt(after.MaxTTLSeconds),
+		Match: conditionJSON(m.Match), Grants: storedGrants(after.Grants, rg.groupIDs), MaxTtlSecs: derefInt(after.MaxTTLSeconds),
 		Options: optionsJSON(after.Options), Description: m.Description,
 	})
 	if err != nil {
@@ -400,6 +400,9 @@ func (w ciReplayWriter) writeMapping(ctx context.Context, tx meta.Tx, qs *q.Quer
 		return errMappingVanished
 	}
 	if _, _, err := w.mappings.applyBindings(ctx, tx, qs, nil, m.PrincipalID, rg); err != nil {
+		return err
+	}
+	if err := w.mappings.endGrants(ctx, tx, qs, replayCaller(), m); err != nil {
 		return err
 	}
 	return w.recordMapping(ctx, tx, qs, m)
@@ -499,7 +502,7 @@ func (w ciReplayWriter) disableOne(ctx context.Context, tx meta.Tx, qs *q.Querie
 	}
 	rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 		ID: m.ID, Priority: int32(m.Priority), Enabled: false, SubjectKinds: m.SubjectKinds, //nolint:gosec // a stored priority, 1 to 1000000
-		Match: conditionJSON(m.Match), Grants: storedGrants(m.Grants), MaxTtlSecs: derefInt(m.MaxTTLSeconds),
+		Match: conditionJSON(m.Match), Grants: storedGrants(m.Grants, m.GroupIDs), MaxTtlSecs: derefInt(m.MaxTTLSeconds),
 		Options: optionsJSON(m.Options), Description: m.Description,
 	})
 	if err != nil {

@@ -14,7 +14,7 @@ import (
 // are an instance context: every selector names its project (Q-AUTHZ-216).
 func TestR_CI_007_TheScopeQuestionsOfTheExchange(t *testing.T) {
 	e, _ := ciEngine(t)
-	acme := systemTier("gitlab-internal/acme", []string{"team-web"},
+	acme := systemTier("gitlab-internal/acme", []string{idWeb},
 		inline([]string{"it/npm-internal"}, []string{"@acme-billing/*"}, "", claims.Read, claims.Deploy))
 	s := e.CIScopeOf(frozenOf("101", acme))
 

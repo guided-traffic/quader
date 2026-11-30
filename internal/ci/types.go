@@ -176,8 +176,9 @@ const (
 	TriggerAdmin      RefreshTrigger = "admin"
 )
 
-// Mapping is an identity mapping (R-CI-009, R-CI-019). Match, Grants and Options are the stored
-// forms of ci_mappings.match, .grants and .options (lowerCamelCase JSON, the wire form).
+// Mapping is an identity mapping (R-CI-009, R-CI-019). Match, Grants and Options are the wire forms
+// of ci_mappings.match, .grants and .options (lowerCamelCase JSON); Grants.Groups holds the names of the
+// groups that still exist, GroupIDs their principal IDs, which the stored form keeps (R-CI-013).
 type Mapping struct {
 	ID          string
 	IssuerID    string
@@ -188,20 +189,26 @@ type Mapping struct {
 	Name string
 	Tier string
 	// Project is the project key of a project-tier mapping and ProjectID its ID, "" otherwise.
-	Project       string
-	ProjectID     string
-	Priority      int
-	Enabled       bool
-	SubjectKinds  []string
-	Match         claims.Node
-	Grants        claims.Spec
+	Project      string
+	ProjectID    string
+	Priority     int
+	Enabled      bool
+	SubjectKinds []string
+	Match        claims.Node
+	Grants       claims.Spec
+	// GroupIDs are the principal IDs of the groups of Grants.Groups, in the same order; the token's bundle
+	// carries them (R-AUTHZ-002: a group created again under a listed name is another principal).
+	GroupIDs      []string
 	MaxTTLSeconds *int64
 	Options       claims.Options
 	Description   string
 	Version       int64
-	CreatedBy     string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// GrantVersion moves with every edit that is not a pure widening; a token's contribution counts only at the
+	// version it was issued at (R-CI-017).
+	GrantVersion int64
+	CreatedBy    string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // PrincipalName is the name of the mapping's principal: "<issuer>/<name>" for a mapping of the system
@@ -228,14 +235,17 @@ type MappingOptions = claims.Options
 type MappingInput struct {
 	// Issuer names the issuer of a project mapping's create (Q-CI-26); the issuer routes carry it in the
 	// path and leave it empty.
-	Issuer        string
-	Name          string
-	Description   string
-	Priority      int
-	Enabled       *bool
-	SubjectKinds  []string
-	Match         claims.Node
-	Grants        claims.Spec
+	Issuer       string
+	Name         string
+	Description  string
+	Priority     int
+	Enabled      *bool
+	SubjectKinds []string
+	Match        claims.Node
+	Grants       claims.Spec
+	// GroupIDs are the principal IDs of the groups of Grants.Groups, in the same order; the token's bundle
+	// carries them (R-AUTHZ-002: a group created again under a listed name is another principal).
+	GroupIDs      []string
 	MaxTTLSeconds *int64
 	Options       *MappingOptions
 }

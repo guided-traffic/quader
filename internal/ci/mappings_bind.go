@@ -22,8 +22,8 @@ import (
 
 // newBindingActions are the actions of the entry a save adds to a policy's principal list: `read`, the
 // least a policy can give (Q-CI-35). The entry is the policy's: widening it is an edit of the policy, which
-// the write rules of the mapping do not see (H-412). A function, not a package variable, so no caller can
-// change the list another one reads (R-ARCH-032).
+// the policy store refuses while it would give the mapping writes its save rules refuse (PolicyGuard). A
+// function, not a package variable, so no caller can change the list another one reads (R-ARCH-032).
 func newBindingActions() []string { return []string{"read"} }
 
 // lockedPolicy is a policy a save names, read under its row lock.
@@ -53,6 +53,8 @@ type resolvedGrants struct {
 	// within the project qualified by the project for a project's mapping (a project policy is stored as
 	// <project>/<name>, Q-AUTHZ-209), as written for a system mapping.
 	listed []string
+	// groupIDs are the principal IDs of the groups the save lists, in the order of the grants (R-CI-013).
+	groupIDs []string
 }
 
 // storedPolicyName is the stored name of the policy a mapping of the project lists by name: a project's mapping
@@ -65,9 +67,11 @@ func storedPolicyName(project, name string) string {
 }
 
 // resolveGrants reads and locks what the grants name: it answers the unknown policies and groups, a
-// project mapping's policy that is not the project's, and the actions the policies' entries and the groups
-// give. project is the key of the mapping's project, "" for the system tier; principalID is the mapping's
-// principal, "" for a mapping that is created.
+// project mapping's policy that is not the project's, the groups' IDs, and the actions the policies' entries
+// and the groups give. project is the key of the mapping's project, "" for the system tier; principalID is the
+// mapping's principal, "" for a mapping that is created. The principal rows of the mapping and of its groups
+// are locked before the actions are read (CiPrincipalsLock), so a concurrent policy write that widens one of
+// them is either counted here or sees the saved mapping in its own check (PolicyGuard).
 func (s *MappingService) resolveGrants(ctx context.Context, qs *q.Queries, project, principalID string, spec claims.Spec) (resolvedGrants, []errs.FieldError, error) {
 	rg := resolvedGrants{locked: map[string]lockedPolicy{}}
 	if principalID != "" {
@@ -116,16 +120,28 @@ func (s *MappingService) resolveGrants(ctx context.Context, qs *q.Queries, proje
 		}
 	}
 	if project == "" && len(spec.Groups) > 0 {
-		found, err := qs.CiGroupsFound(ctx, spec.Groups)
+		found, err := qs.CiGroupsByName(ctx, spec.Groups)
 		if err != nil {
 			return rg, nil, err
 		}
-		for i, name := range spec.Groups {
-			if !slices.Contains(found, name) {
-				fields = append(fields, field("/grants/groups/"+strconv.Itoa(i), errs.CodeUnknownGroup, fmt.Sprintf("No group %q exists.", name)))
-			}
+		byName := make(map[string]string, len(found))
+		for _, g := range found {
+			byName[g.Name] = g.ID
 		}
-		acts, err := qs.CiGroupActions(ctx, spec.Groups)
+		for i, name := range spec.Groups {
+			id, ok := byName[name]
+			if !ok {
+				fields = append(fields, field("/grants/groups/"+strconv.Itoa(i), errs.CodeUnknownGroup, fmt.Sprintf("No group %q exists.", name)))
+				continue
+			}
+			rg.groupIDs = append(rg.groupIDs, id)
+		}
+	}
+	if err := lockPrincipals(ctx, qs, principalID, rg.groupIDs); err != nil {
+		return rg, nil, err
+	}
+	if len(rg.groupIDs) > 0 {
+		acts, err := qs.CiGroupActions(ctx, rg.groupIDs)
 		if err != nil {
 			return rg, nil, err
 		}
@@ -146,6 +162,21 @@ func (s *MappingService) resolveGrants(ctx context.Context, qs *q.Queries, proje
 		}
 	}
 	return rg, fields, nil
+}
+
+// lockPrincipals locks the principal rows of a mapping ("" for one that is created) and of its groups, so that a
+// policy write that adds or widens an entry of one of them waits for the caller's transaction or the caller for it
+// (CiPrincipalsLock).
+func lockPrincipals(ctx context.Context, qs *q.Queries, principalID string, groupIDs []string) error {
+	ids := slices.Clone(groupIDs)
+	if principalID != "" {
+		ids = append(ids, principalID)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := qs.CiPrincipalsLock(ctx, ids)
+	return err
 }
 
 // applyBindings brings the policies' principal lists in step with the policies the mapping lists

@@ -53,10 +53,11 @@ type Snapshot struct {
 	// Exposure are the endpoint exposure rules of the active repositories
 	// (endpoints.md R-EP-012), read in the same snapshot.
 	Exposure []q.EndpointsExposureBuildRow
-	// CIMappings are the IDs of the CI identity mappings that are enabled with an
-	// active principal (Q-CI-47, ci.go): a CI token keeps a contribution only while
-	// its mapping is one of them.
-	CIMappings []string
+	// CIMappings are the CI identity mappings that are enabled with an active
+	// principal, with their grant versions (Q-CI-47, R-CI-017, ci.go): a CI token
+	// keeps a contribution only while its mapping is one of them at the grant version
+	// the contribution carries.
+	CIMappings []q.CiMappingsActiveRow
 	// AccountGrants are the actions of the repositories' service accounts on their repositories (R-AUTHZ-039), read in the
 	// same snapshot.
 	AccountGrants []q.AuthzBuildAccountGrantsRow
@@ -170,16 +171,17 @@ type Index struct {
 	bindings map[string]roleSet
 	// ci maps the name of a CI identity mapping principal to its ID.
 	ci map[string]string
-	// groups maps the name of a group that a policy entry names to its ID: a CI token's mappings list
-	// groups by name, and the stage resolves no membership for a mapping principal (R-AUTHZ-014). A
+	// groupNames maps the ID of a group that a policy entry names to its name: a CI token's mappings list
+	// groups by ID (R-CI-013), and the owners a CI publish claims show a group by name (ownership_ci.go). A
 	// group no entry names holds no grant, so it needs no entry here.
-	groups map[string]string
+	groupNames map[string]string
 	// ciTexts maps the ID of a CI mapping principal or of a group to the policy entries naming it, in the text of
 	// the policy: the exchange answers a CI token's policy and group grants as `<action>:<selector>` items with the
 	// selectors as the policy writes them (R-CI-007, ci_scope.go).
 	ciTexts map[string][]textGrant
-	// ciActive holds the IDs of the active CI mappings (Snapshot.CIMappings, Q-CI-47).
-	ciActive map[string]bool
+	// ciActive maps the IDs of the active CI mappings to their grant versions (Snapshot.CIMappings, Q-CI-47,
+	// R-CI-017).
+	ciActive map[string]int64
 	// exposure maps an endpoint name to its compiled exposure rules (R-EP-013).
 	exposure map[string]*endpointExposure
 	// projects maps a project key to the project (R-AUTHZ-026).
@@ -280,7 +282,7 @@ func BuildIndex(s *Snapshot, reg *catalog.Registry, log *slog.Logger) *Index {
 			grants:      map[int64]map[string][]grant{},
 			bindings:    map[string]roleSet{},
 			ci:          map[string]string{},
-			groups:      map[string]string{},
+			groupNames:  map[string]string{},
 			ciTexts:     map[string][]textGrant{},
 			projects:    map[string]*projectInfo{},
 			memberships: map[string][]membership{},
@@ -325,7 +327,7 @@ func BuildIndex(s *Snapshot, reg *catalog.Registry, log *slog.Logger) *Index {
 		case dbCIMapping:
 			b.x.ci[r.PrincipalName] = r.PrincipalID
 		case dbGroup:
-			b.x.groups[r.PrincipalName] = r.PrincipalID
+			b.x.groupNames[r.PrincipalID] = r.PrincipalName
 		}
 	}
 	for _, p := range s.Policies {

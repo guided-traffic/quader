@@ -2389,6 +2389,10 @@ export interface paths {
          *     for `anonymous` or `authenticated` answers `422 principal_not_allowed`: a visibility level opens content to everyone
          *     or to every internal subject (R-AUTHZ-003, R-AUTHZ-033). A policy of a project is created
          *     under `/api/v1/projects/{projectKey}/policies`.
+         *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+         *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+         *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+         *     installation depends on the policy.
          */
         post: operations["createPermissionPolicy"];
         delete?: never;
@@ -2427,6 +2431,10 @@ export interface paths {
          *     produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
          *     answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
          *     or a holder of `policies:write`, creates it.
+         *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+         *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+         *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+         *     installation depends on the policy.
          */
         post: operations["createProjectPermissionPolicy"];
         delete?: never;
@@ -2459,6 +2467,10 @@ export interface paths {
          *     are ignored. The answer carries the new `ETag` and `Quader-Authz-Epoch`. The audit event
          *     `authz.policy.updated` records the access-bearing state before and after and is journaled
          *     (R-AUTHZ-031).
+         *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+         *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+         *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+         *     installation depends on the policy.
          */
         put: operations["replacePermissionPolicy"];
         post?: never;
@@ -2477,6 +2489,10 @@ export interface paths {
          *     `entries` is replaced as a whole. The result is validated and written exactly like a
          *     replacement, so the rules, `If-Match` and the epoch header of `PUT` apply. `null` resets
          *     `description` to the empty string. `name` is immutable: a different value answers `422`.
+         *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+         *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+         *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+         *     installation depends on the policy.
          */
         patch: operations["patchPermissionPolicy"];
         trace?: never;
@@ -2505,6 +2521,10 @@ export interface paths {
          *     `428`, a version that is not current `412` with `currentEtag`, and `If-Match: *` is the deliberate blind
          *     write. The answer carries the new `ETag` and `Quader-Authz-Epoch`. The audit event `authz.policy.updated` is
          *     journaled (R-AUTHZ-031).
+         *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+         *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+         *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+         *     installation depends on the policy.
          */
         put: operations["replaceProjectPermissionPolicy"];
         post?: never;
@@ -2520,6 +2540,10 @@ export interface paths {
          * Change members of a permission policy of a project
          * @description A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
          *     exactly like a replacement. `name` is immutable.
+         *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+         *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+         *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+         *     installation depends on the policy.
          */
         patch: operations["patchProjectPermissionPolicy"];
         trace?: never;
@@ -3319,7 +3343,10 @@ export interface paths {
          * Replace a mapping
          * @description Replaces the full representation; `name` is immutable. `If-Match` is required: a stale `PUT` must not restore
          *     conditions or grants another administrator narrowed (R-CI-002). One event is recorded, chosen by `enabled`. Disabling
-         *     revokes the mapping's unexpired tokens and sets its principal `disabled`; editing does not revoke (R-CI-017).
+         *     sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
+         *     or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
+         *     tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
+         *     (R-CI-013, R-CI-017).
          */
         put: operations["replaceCiMapping"];
         post?: never;
@@ -11798,7 +11825,7 @@ export interface components {
             claims: {
                 [key: string]: unknown;
             };
-            /** @description The frozen use-time bundle: rendered inline grants, policy and group names, caps. */
+            /** @description The frozen use-time bundle (version 3): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps. */
             grants: {
                 [key: string]: unknown;
             };
@@ -26581,6 +26608,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
@@ -26665,6 +26693,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
@@ -26753,6 +26782,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
@@ -26841,6 +26871,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];

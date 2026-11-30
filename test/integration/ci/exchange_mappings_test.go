@@ -218,6 +218,8 @@ func TestR_CI_012_ForkPipelines(t *testing.T) {
 	})
 }
 
+// R-CI-013: a policy's own removal of the mapping's entry ends the policy grant of an issued token live; a narrowing of the
+// mapping ends the token itself (R-CI-017).
 func TestR_CI_013_RemovingTheMappingFromAPolicyFailsAnIssuedToken(t *testing.T) {
 	x := newXEnv(t, options{valkey: true})
 	a := x.web("web-a")
@@ -231,12 +233,11 @@ func TestR_CI_013_RemovingTheMappingFromAPolicyFailsAnIssuedToken(t *testing.T) 
 	if got := x.stack.Do(a, "GET", npmPath("npm-all", "@acme-billing/invoice-client"), g.Token, nil); got.Status != 200 {
 		t.Fatalf("install through the policy: %d", got.Status)
 	}
-	// The mapping's PUT without the policy removes its entry from the policy (Q-CI-35); the token's policy grants
-	// are live, so the next install through npm-all fails without a new exchange (Q-CI-39: 404 under hide_existence).
-	m := x.do(a, "GET", mappingsOf(xIssuer)+"/acme-release-publish", nil)
-	body := m.JSON(t)
-	body["grants"].(map[string]any)["policies"] = []string{}
-	wantStatus(t, x.do(a, "PUT", mappingsOf(xIssuer)+"/acme-release-publish", body, "If-Match", etag(m)), 200, "")
+	// The policy's PATCH without the mapping's entry: the token's policy grants are live, so the next install through
+	// npm-all fails without a new exchange (Q-CI-39: 404 under hide_existence).
+	pol := x.do(a, "GET", "/api/v1/permission-policies/ci-read-internal", nil)
+	wantStatus(t, x.do(a, "PATCH", "/api/v1/permission-policies/ci-read-internal", map[string]any{"entries": []any{}},
+		"If-Match", etag(pol), "Content-Type", "application/merge-patch+json"), 200, "")
 	x.settled()
 	if got := x.stack.Do(a, "GET", npmPath("npm-all", "@acme-billing/invoice-client"), g.Token, nil); got.Status != 404 && got.Status != 403 {
 		t.Errorf("install after the removal: %d", got.Status)
@@ -244,6 +245,14 @@ func TestR_CI_013_RemovingTheMappingFromAPolicyFailsAnIssuedToken(t *testing.T) 
 	// The frozen inline grant of the same token still reads its own package in npm-internal.
 	if got := x.stack.Do(a, "GET", npmPath("npm-internal", "@acme-billing/invoice-client"), g.Token, nil); got.Status != 200 {
 		t.Errorf("the frozen inline grant: %d", got.Status)
+	}
+	// The mapping's PUT that takes deploy from its inline grant is a narrowing: it ends the token (R-CI-017).
+	m := x.do(a, "GET", mappingsOf(xIssuer)+"/acme-release-publish", nil)
+	body := m.JSON(t)
+	body["grants"].(map[string]any)["inline"].([]any)[0].(map[string]any)["actions"] = []string{"read"}
+	wantStatus(t, x.do(a, "PUT", mappingsOf(xIssuer)+"/acme-release-publish", body, "If-Match", etag(m)), 200, "")
+	if got := x.stack.Do(a, "GET", "/api/v1/tokens/current", g.Token, nil); got.Status != 401 {
+		t.Errorf("the token after the mapping's narrowing: %d", got.Status)
 	}
 }
 

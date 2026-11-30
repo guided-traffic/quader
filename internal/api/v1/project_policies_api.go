@@ -140,6 +140,10 @@ func (s *Server) CreateProjectPermissionPolicy(w http.ResponseWriter, r *http.Re
 	if err == nil {
 		err = projectPolicyBody(in, projectKey)
 	}
+	var opts []authz.WriteOption
+	if err == nil {
+		opts, err = s.policyWriteOpts(r.Context())
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -148,7 +152,7 @@ func (s *Server) CreateProjectPermissionPolicy(w http.ResponseWriter, r *http.Re
 	actor := caller(r)
 	var epoch int64
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
-		p, err := svc.CreateIn(ctx, tx, actor, stored.PolicyInput, &epoch)
+		p, err := svc.CreateIn(ctx, tx, actor, stored.PolicyInput, &epoch, opts...)
 		if err != nil {
 			return Outcome{}, err
 		}
@@ -204,12 +208,16 @@ func (s *Server) ReplaceProjectPermissionPolicy(w http.ResponseWriter, r *http.R
 	if err == nil {
 		err = projectPolicyBody(in, projectKey)
 	}
+	var opts []authz.WriteOption
+	if err == nil {
+		opts, err = s.policyWriteOpts(r.Context())
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	stored := storedPolicy(in, projectKey)
-	p, epoch, err := svc.Update(r.Context(), caller(r), stored.Name, expectedRevision(pre), stored.PolicyInput)
+	p, epoch, err := svc.Update(r.Context(), caller(r), stored.Name, expectedRevision(pre), stored.PolicyInput, opts...)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -245,12 +253,16 @@ func (s *Server) PatchProjectPermissionPolicy(w http.ResponseWriter, r *http.Req
 	if err == nil {
 		err = CheckImmutable(view, next, "name", "project")
 	}
+	var opts []authz.WriteOption
+	if err == nil {
+		opts, err = s.policyWriteOpts(r.Context())
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	stored := storedPolicy(next, projectKey)
-	p, epoch, err := svc.Update(r.Context(), caller(r), stored.Name, cur.Version, stored.PolicyInput)
+	p, epoch, err := svc.Update(r.Context(), caller(r), stored.Name, cur.Version, stored.PolicyInput, opts...)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

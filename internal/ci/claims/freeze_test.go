@@ -7,11 +7,16 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 )
 
+// mapping is the identity of a contributing mapping at grant version 1, listing the groups by ID.
+func mapping(ref, id, tier string, project *claims.FrozenProject, groups ...string) claims.FrozenMapping {
+	return claims.FrozenMapping{Ref: ref, ID: id, Tier: tier, Project: project, GrantVersion: 1, Groups: groups}
+}
+
 // R-CI-007, Q-AUTHZ-216: a project mapping writes bare keys; the token it contributes to carries instance
 // selectors, so the engine and the scope items of the exchange read one grammar.
 func TestR_CI_007_AProjectMappingFreezesInstanceSelectors(t *testing.T) {
 	r := claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"npm-local", "npm-*", "npm-*:npm", "@any", "@any:nuget", "@any-local"}, claims.Read)}}
-	m := claims.Freeze("ci:gitlab-com/web/publish", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}, r, nil)
+	m := claims.Freeze(mapping("ci:gitlab-com/web/publish", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}), r, nil)
 	want := []string{"web/npm-local", "web/npm-*", "web/npm-*:npm", "web/*", "web/*:nuget", "@any-local"}
 	if got := m.Inline[0].Repositories; !slices.Equal(got, want) {
 		t.Fatalf("frozen selectors %v, want %v", got, want)
@@ -19,7 +24,7 @@ func TestR_CI_007_AProjectMappingFreezesInstanceSelectors(t *testing.T) {
 	if r.Inline[0].Repositories[0] != "npm-local" {
 		t.Fatal("the rendered grants must stay unchanged")
 	}
-	sys := claims.Freeze("ci:gitlab-com/acme", "m-1", "system", nil, claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"web/npm-local"}, claims.Read)}}, nil)
+	sys := claims.Freeze(mapping("ci:gitlab-com/acme", "m-1", "system", nil), claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"web/npm-local"}, claims.Read)}}, nil)
 	if got := sys.Inline[0].Repositories[0]; got != "web/npm-local" {
 		t.Fatalf("a system mapping's selector stays as written: %q", got)
 	}

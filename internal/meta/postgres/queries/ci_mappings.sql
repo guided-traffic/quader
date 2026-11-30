@@ -9,7 +9,7 @@
 -- The mappings of an issuer in evaluation order: the system tier first, then the projects' tiers by key, each by ascending priority (R-CI-009).
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -21,7 +21,7 @@ SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.pri
 -- issuer's versions are read in one transaction by the caller.
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -32,7 +32,7 @@ SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.pri
 -- A name is unique within the issuer's tier (R-CI-009): the same name may be a system mapping and one of each project.
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -47,13 +47,20 @@ SELECT count(*) FROM ci_mappings WHERE issuer_id = sqlc.arg(issuer_id)::text::uu
 SELECT count(*) FROM ci_mappings WHERE issuer_id = sqlc.arg(issuer_id)::text::uuid AND tier = sqlc.arg(tier)::text;
 
 -- name: CiMappingsActive :many
--- The mappings whose contributions a CI token still carries at use time (Q-CI-47): enabled, with an active principal.
--- Read by the build of the grant index in its snapshot (internal/authz); a contribution of a mapping that is not
--- listed is dropped by the evaluator once the index is at least as fresh as the token's exchange.
-SELECT m.id::text AS id
+-- The mappings whose contributions a CI token still carries at use time (Q-CI-47): enabled, with an active principal, and
+-- the grant version a contribution must carry to count (R-CI-017). Read by the build of the grant index in its snapshot
+-- (internal/authz); a contribution of a mapping that is not listed, or listed at another grant version, is dropped by the
+-- evaluator once the index is at least as fresh as the token's exchange.
+SELECT m.id::text AS id, m.grant_version
   FROM ci_mappings m JOIN principal p ON p.id = m.principal_id
  WHERE m.enabled AND p.status = 'active'
  ORDER BY m.id;
+
+-- name: CiMappingEndGrants :exec
+-- Ends what the tokens already issued through a mapping hold of it (R-CI-013, R-CI-017): every edit of the mapping that is not a
+-- pure widening moves the grant version, so the evaluator drops the mapping's contribution to a token that carries the old one.
+-- version is not moved here: the write that called it moved it already.
+UPDATE ci_mappings SET grant_version = grant_version + 1 WHERE id = sqlc.arg(id)::text::uuid;
 
 -- name: CiMappingInsert :many
 -- No row back means the name or the priority of the tier is taken; the caller tells them apart
@@ -98,7 +105,7 @@ DELETE FROM principal WHERE id = sqlc.arg(id)::text::uuid AND kind = 'ci_mapping
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier,
        COALESCE(m.project_id::text, '')::text AS project_id, COALESCE(m.delegation_id::text, '')::text AS delegation_id,
        m.name, m.priority, m.enabled, m.subject_kinds, m.match, m.grants,
-       COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -120,7 +127,7 @@ SELECT version, mappings_version FROM ci_issuers WHERE id = sqlc.arg(issuer_id):
 -- concurrent write of one of them waits for the exchange.
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -189,19 +196,51 @@ DELETE FROM authz_project_policy_entry WHERE policy_id = sqlc.arg(policy_id)::te
 -- Moves the version of a policy whose principal list changed, so its ETag changes (R-AUTHZ-028).
 UPDATE authz_policy SET version = version + 1, updated_at = now() WHERE id = sqlc.arg(id)::text::uuid;
 
--- name: CiGroupsFound :many
-SELECT p.name FROM principal p JOIN user_group g ON g.principal_id = p.id
+-- name: CiGroupsByName :many
+-- The groups a save names, by name, with their principal IDs: a mapping stores its groups by ID (R-CI-013, R-AUTHZ-002).
+SELECT p.id::text AS id, p.name FROM principal p JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group' AND p.name = ANY(sqlc.arg(names)::text[]);
 
+-- name: CiGroupsByID :many
+-- The groups of the IDs that still exist, with their names: a read shows a mapping's groups by name, and a deleted group drops
+-- out of the list (R-CI-013). A value that is no ID names no group.
+SELECT p.id::text AS id, p.name FROM principal p JOIN user_group g ON g.principal_id = p.id
+ WHERE p.kind = 'group' AND p.id::text = ANY(sqlc.arg(ids)::text[]);
+
 -- name: CiGroupActions :many
--- Every action the named groups hold in any policy, for the write rules of R-CI-010 and R-CI-011.
+-- Every action the groups (by principal ID) hold in any policy, for the write rules of R-CI-010 and R-CI-011.
 SELECT DISTINCT x.action::text AS action FROM (
-    SELECT unnest(e.actions) AS action FROM authz_policy_entry e JOIN principal p ON p.id = e.principal_id
-     WHERE p.kind = 'group' AND p.name = ANY(sqlc.arg(names)::text[])
+    SELECT unnest(e.actions) AS action FROM authz_policy_entry e
+     WHERE e.principal_id::text = ANY(sqlc.arg(ids)::text[])
     UNION ALL
-    SELECT unnest(e.actions) FROM authz_project_policy_entry e JOIN principal p ON p.id = e.principal_id
-     WHERE p.kind = 'group' AND p.name = ANY(sqlc.arg(names)::text[])
+    SELECT unnest(e.actions) FROM authz_project_policy_entry e
+     WHERE e.principal_id::text = ANY(sqlc.arg(ids)::text[])
 ) x ORDER BY 1;
+
+-- name: CiPrincipalsLock :many
+-- The principal rows of a mapping and of the groups it lists, locked in ID order before the save reads what policies give them
+-- (R-CI-010, R-CI-011). A policy write that adds or changes an entry of one of them takes the row's key-share lock through the
+-- entry's foreign key, so the save and the policy write run one after the other and the later one sees the other's result: the
+-- save counts the new entry, or the policy write's check (CiMappingsOfPolicy) sees the saved mapping.
+SELECT id::text AS id FROM principal WHERE id::text = ANY(sqlc.arg(ids)::text[]) ORDER BY id FOR UPDATE;
+
+-- name: CiMappingsOfPolicy :many
+-- The mappings a policy write can widen (R-CI-010, R-CI-011): those whose principal an entry of the policy names, and the system
+-- mappings that list a group an entry of the policy names. A project's mapping lists no groups (Q-CI-26).
+WITH named AS (
+    SELECT e.principal_id::text AS id FROM authz_policy_entry e WHERE e.policy_id = sqlc.arg(policy_id)::text::uuid
+    UNION
+    SELECT e.principal_id::text FROM authz_project_policy_entry e WHERE e.policy_id = sqlc.arg(policy_id)::text::uuid
+)
+SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
+       (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
+  FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
+ WHERE m.principal_id::text IN (SELECT id FROM named)
+    OR (m.tier = 'system' AND m.grants->'groups' ?| ARRAY(SELECT id FROM named))
+ ORDER BY i.name, (m.tier <> 'system'), m.tier, m.priority;
 
 -- name: CiProjectLock :many
 -- The project row, locked: a project delete counts the project's CI mappings under the same lock, so a
@@ -223,7 +262,7 @@ SELECT i.id::text AS id, i.allowed_audiences, i.kind, i.enabled FROM ci_issuers 
 -- name: CiMappingByID :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id

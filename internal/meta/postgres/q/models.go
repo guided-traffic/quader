@@ -540,6 +540,7 @@ type CiMapping struct {
 	CreatedBy    string
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
+	GrantVersion int64
 }
 
 type CiSubjectTokenUse struct {

@@ -158,11 +158,13 @@ Principal kinds and their reference syntax in this page's API:
   of a request without a credential and is refused by every table that grants
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016).
 
-- Policies, role bindings, project memberships and owner records MUST reference principals by their immutable ID in
-  the `principal` table, never by name. The API accepts and returns references by name and
+- Policies, role bindings, project memberships, owner records and the group lists of CI mappings MUST reference principals
+  by their immutable ID in the `principal` table, never by name. The API accepts and returns references by name and
   translates them. Renaming keeps the grants. Deleting a principal deletes its policy entries,
-  role bindings, memberships and owner entries through the foreign keys (audited, R-AUTHZ-029). A principal
-  created later under a reused name inherits nothing.
+  role bindings, memberships and owner entries through the foreign keys (audited, R-AUTHZ-029); a CI mapping's group list
+  drops a deleted group, whose ID then holds no grant in the tokens the mapping issued. A principal created later under a
+  reused name inherits nothing, a CI mapping's group list included ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-013, since
+  2026-11-30).
 - For each request, the subject's principal set is computed from the credential:
 
 | Credential | Principal set |
@@ -170,7 +172,7 @@ Principal kinds and their reference syntax in this page's API:
 | UI session of user `u` | `user:u` plus every group of `u`; carries the project roles of `u`; internal unless `u` is external (R-AUTHZ-030, R-AUTH-044) |
 | Personal access token (`qdr_pat_`) of `u` | the same, resolved when the token is used; carries the project roles of `u` within its scope |
 | Service-account token (`qdr_sat_`) of `s` | `sa:s` plus every group of `s` (a project's account has none). Internal (R-AUTHZ-030); never a project role. |
-| CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list (R-CI-013); the token additionally carries its frozen inline grants and, from P1, the service accounts of R-CI-024. For a cross-project subject token, a matched mapping without the `read_only` opt-in contributes nothing and is not recorded ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-012), so policies naming it never reach that token. Internal (R-AUTHZ-030). |
+| CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and, from P1, the service accounts of R-CI-024. For a cross-project subject token, a matched mapping without the `read_only` opt-in contributes nothing and is not recorded ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-012), so policies naming it never reach that token. Internal (R-AUTHZ-030). |
 | Client certificate on an endpoint with `auth.client_certificates` ([endpoints.md](endpoints.md) R-EP-010) | none: the certificate subject below, which reads by its fixed rule only |
 | No credential | none: the subject `anonymous`, which reads only what a `public` level admits, on an endpoint that admits requests without a credential (R-AUTHZ-003) |
 

@@ -6352,6 +6352,10 @@ paths:
         for `anonymous` or `authenticated` answers `422 principal_not_allowed`: a visibility level opens content to everyone
         or to every internal subject (R-AUTHZ-003, R-AUTHZ-033). A policy of a project is created
         under `/api/v1/projects/{projectKey}/policies`.
+        A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+        mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+        caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+        installation depends on the policy.
       x-quader-recent-auth: true
       x-quader-permission:
         permission: policies:write
@@ -6520,6 +6524,10 @@ paths:
         produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
         answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
         or a holder of `policies:write`, creates it.
+        A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+        mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+        caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+        installation depends on the policy.
       x-quader-recent-auth: true
       x-quader-permission:
         permission: policies:write
@@ -6645,6 +6653,10 @@ paths:
         are ignored. The answer carries the new `ETag` and `Quader-Authz-Epoch`. The audit event
         `authz.policy.updated` records the access-bearing state before and after and is journaled
         (R-AUTHZ-031).
+        A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+        mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+        caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+        installation depends on the policy.
       x-quader-recent-auth: true
       x-quader-permission:
         permission: policies:write
@@ -6683,6 +6695,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
         "413":
@@ -6708,6 +6722,10 @@ paths:
         `entries` is replaced as a whole. The result is validated and written exactly like a
         replacement, so the rules, `If-Match` and the epoch header of `PUT` apply. `null` resets
         `description` to the empty string. `name` is immutable: a different value answers `422`.
+        A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+        mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+        caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+        installation depends on the policy.
       x-quader-recent-auth: true
       x-quader-permission:
         permission: policies:write
@@ -6748,6 +6766,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
         "413":
@@ -6863,6 +6883,10 @@ paths:
         `428`, a version that is not current `412` with `currentEtag`, and `If-Match: *` is the deliberate blind
         write. The answer carries the new `ETag` and `Quader-Authz-Epoch`. The audit event `authz.policy.updated` is
         journaled (R-AUTHZ-031).
+        A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+        mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+        caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+        installation depends on the policy.
       x-quader-recent-auth: true
       x-quader-permission:
         permission: policies:write
@@ -6903,6 +6927,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
         "413":
@@ -6926,6 +6952,10 @@ paths:
       description: |
         A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
         exactly like a replacement. `name` is immutable.
+        A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+        mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+        caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+        installation depends on the policy.
       x-quader-recent-auth: true
       x-quader-permission:
         permission: policies:write
@@ -6968,6 +6998,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
         "413":
@@ -9212,7 +9244,10 @@ paths:
       description: |
         Replaces the full representation; `name` is immutable. `If-Match` is required: a stale `PUT` must not restore
         conditions or grants another administrator narrowed (R-CI-002). One event is recorded, chosen by `enabled`. Disabling
-        revokes the mapping's unexpired tokens and sets its principal `disabled`; editing does not revoke (R-CI-017).
+        sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
+        or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
+        tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
+        (R-CI-013, R-CI-017).
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
@@ -27518,7 +27553,7 @@ components:
         userId: {type: [string, "null"]}
         userLogin: {type: [string, "null"]}
         claims: {type: object, additionalProperties: true, description: The allowlisted claim snapshot.}
-        grants: {type: object, additionalProperties: true, description: "The frozen use-time bundle: rendered inline grants, policy and group names, caps."}
+        grants: {type: object, additionalProperties: true, description: "The frozen use-time bundle (version 3): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps."}
         requestedScope: {type: [string, "null"]}
         grantedScope: {type: string, description: "The scope the token was issued with. Empty in an Owner's view, whose kept contributions show their own inline grants (Q-CI-52)."}
         crossProject: {type: boolean}

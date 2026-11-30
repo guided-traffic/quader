@@ -163,7 +163,7 @@ func TestR_CI_019_AProjectOwnerListsTheTokensOfItsMappings(t *testing.T) {
 	web := ciMapping{id: mid, principalID: pid, name: "web-publish", project: "web"}
 	e.maps[web.project+"/"+web.name] = web
 	both := e.bundle("4711", "acme/web/frontend", sys.contribution(nil),
-		claims.FrozenMapping{Ref: web.ref(), ID: web.id, Tier: "project:web", Project: &claims.FrozenProject{Key: "web", ID: webID}})
+		claims.FrozenMapping{Ref: web.ref(), ID: web.id, Tier: "project:web", Project: &claims.FrozenProject{Key: "web", ID: webID}, GrantVersion: 1})
 	tok := e.issue(a, both, job{"1", "77"}, 10*time.Minute)
 	e.exec(`UPDATE ci_token_issuances SET user_id = '7', user_login = 'alice', jti = 'jti-1', requested_scope = 'read',
 	        claims = claims || '{"job_id":"77","user_id":"7","user_login":"alice","jti":"jti-1","runner_id":3,"runner_environment":"self-hosted"}'::jsonb

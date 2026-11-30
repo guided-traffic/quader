@@ -11945,7 +11945,7 @@ type CiIssuance struct {
 	// GrantedScope The scope the token was issued with. Empty in an Owner's view, whose kept contributions show their own inline grants (Q-CI-52).
 	GrantedScope string `json:"grantedScope"`
 
-	// Grants The frozen use-time bundle: rendered inline grants, policy and group names, caps.
+	// Grants The frozen use-time bundle (version 3): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps.
 	Grants         map[string]interface{} `json:"grants"`
 	IssuedAt       time.Time              `json:"issuedAt"`
 	Issuer         string                 `json:"issuer"`

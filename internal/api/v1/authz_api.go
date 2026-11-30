@@ -53,6 +53,17 @@ func (s *Server) policies() (*authz.Service, error) {
 // caller is the subject of the request, for the actor of an audit event.
 func caller(r *http.Request) authz.Subject { return SubjectFrom(r.Context()) }
 
+// policyWriteOpts are the options of a policy create or update: a caller who reads the CI mappings (ci:read) is named
+// the system tier's mappings when the CI guard refuses the write; anyone else is told only that a CI mapping of the
+// installation depends on the policy (R-CI-013).
+func (s *Server) policyWriteOpts(ctx context.Context) ([]authz.WriteOption, error) {
+	ok, err := s.holds(ctx, string(authz.CIRead))
+	if err != nil || !ok {
+		return nil, err
+	}
+	return []authz.WriteOption{authz.ShowsCIMappings()}, nil
+}
+
 // setEpoch puts the epoch a write produced in Quader-Authz-Epoch (R-AUTHZ-032).
 // authz.HeaderEpoch is the one name of the header and this the one setter: a write
 // answers it through here, and an idempotent create through [finishEpoch].
@@ -174,6 +185,10 @@ func (s *Server) CreatePermissionPolicy(w http.ResponseWriter, r *http.Request, 
 	if err == nil {
 		err = StrictUnmarshal(body, &in)
 	}
+	var opts []authz.WriteOption
+	if err == nil {
+		opts, err = s.policyWriteOpts(r.Context())
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -182,7 +197,7 @@ func (s *Server) CreatePermissionPolicy(w http.ResponseWriter, r *http.Request, 
 	base := httpserver.InfoFrom(r.Context()).BaseURL
 	var epoch int64
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
-		p, err := svc.CreateIn(ctx, tx, actor, in.PolicyInput, &epoch)
+		p, err := svc.CreateIn(ctx, tx, actor, in.PolicyInput, &epoch, opts...)
 		if err != nil {
 			return Outcome{}, err
 		}
@@ -235,6 +250,10 @@ func (s *Server) ReplacePermissionPolicy(w http.ResponseWriter, r *http.Request,
 	if err == nil {
 		err = CheckImmutable(authz.Policy{PolicyInput: authz.PolicyInput{Name: name}}, in, "name")
 	}
+	var opts []authz.WriteOption
+	if err == nil {
+		opts, err = s.policyWriteOpts(r.Context())
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -243,7 +262,7 @@ func (s *Server) ReplacePermissionPolicy(w http.ResponseWriter, r *http.Request,
 	if rev, ok := pre.Revision(""); ok {
 		expected = rev
 	}
-	p, epoch, err := svc.Update(r.Context(), caller(r), name, expected, in.PolicyInput)
+	p, epoch, err := svc.Update(r.Context(), caller(r), name, expected, in.PolicyInput, opts...)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -281,11 +300,15 @@ func (s *Server) PatchPermissionPolicy(w http.ResponseWriter, r *http.Request, n
 	if err == nil {
 		err = CheckImmutable(cur, next, "name", "project")
 	}
+	var opts []authz.WriteOption
+	if err == nil {
+		opts, err = s.policyWriteOpts(r.Context())
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	p, epoch, err := svc.Update(r.Context(), caller(r), name, cur.Version, next.PolicyInput)
+	p, epoch, err := svc.Update(r.Context(), caller(r), name, cur.Version, next.PolicyInput, opts...)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

@@ -22,14 +22,15 @@ func principalNameOf(issuer, project, name string) string {
 }
 
 // toMapping maps the columns every read statement of a mapping returns. The stored match, grants and
-// options are the wire forms of internal/ci/claims; a value that does not decode is a storage fault.
-// The policies of the mapping are not in the row: the binding lives in the policy's principal list
-// (R-CI-013) and the caller fills Grants.Policies from it.
+// options are the wire forms of internal/ci/claims, except that the stored grants keep the groups by
+// principal ID; a value that does not decode is a storage fault. The policies of the mapping are not in
+// the row: the binding lives in the policy's principal list (R-CI-013) and the caller fills
+// Grants.Policies from it, and the names of the groups from the IDs (readMappings).
 func toMapping(r q.CiMappingListRow) (Mapping, error) {
 	m := Mapping{
 		ID: r.ID, IssuerID: r.IssuerID, Issuer: r.Issuer, PrincipalID: r.PrincipalID, Name: r.Name, Tier: r.Tier,
 		ProjectID: r.ProjectID, Priority: int(r.Priority), Enabled: r.Enabled, SubjectKinds: r.SubjectKinds,
-		Description: r.Description, Version: r.Version, CreatedBy: r.CreatedBy,
+		Description: r.Description, Version: r.Version, GrantVersion: r.GrantVersion, CreatedBy: r.CreatedBy,
 		CreatedAt: time.UnixMicro(r.CreatedUs).UTC(), UpdatedAt: time.UnixMicro(r.UpdatedUs).UTC(),
 	}
 	if key, ok := strings.CutPrefix(r.Tier, "project:"); ok {
@@ -46,6 +47,7 @@ func toMapping(r q.CiMappingListRow) (Mapping, error) {
 	if err := json.Unmarshal(r.Grants, &m.Grants); err != nil {
 		return Mapping{}, fmt.Errorf("ci: the stored grants of the mapping %s/%s do not decode: %w", r.Issuer, r.Name, err)
 	}
+	m.GroupIDs, m.Grants.Groups = m.Grants.Groups, nil
 	if err := json.Unmarshal(r.Options, &m.Options); err != nil {
 		return Mapping{}, fmt.Errorf("ci: the stored options of the mapping %s/%s do not decode: %w", r.Issuer, r.Name, err)
 	}
@@ -59,9 +61,10 @@ func toMapping(r q.CiMappingListRow) (Mapping, error) {
 }
 
 // storedGrants is the stored form of the grants: the binding of the policies is the policy's, so it is not
-// kept here (R-CI-013); a read fills it from the policies' principal lists.
-func storedGrants(g claims.Spec) string {
-	g.Policies = nil
+// kept here (R-CI-013), and the groups are their principal IDs (R-AUTHZ-002); a read fills the policies from
+// the policies' principal lists and the groups' names from the IDs.
+func storedGrants(g claims.Spec, groupIDs []string) string {
+	g.Policies, g.Groups = nil, groupIDs
 	return string(mustJSON(g))
 }
 

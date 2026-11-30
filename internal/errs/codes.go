@@ -248,6 +248,9 @@ const (
 	// CodeMappingsUnpinned: an issuer change (public_issuer switched on, a claim removed from pin_claims) would
 	// leave mappings that the pin rules of a save refuse now (Q-CI-50); the problem lists them in `mappings`.
 	CodeMappingsUnpinned = "mappings_unpinned"
+	// CodeMappingsWidened: a policy write would give CI mappings that the policy or one of its groups lists writes that
+	// their save rules refuse (R-CI-013); the problem names the mappings in `mappings` that the caller may read.
+	CodeMappingsWidened = "mappings_widened"
 )
 
 // <<< M4 ci
@@ -993,6 +996,7 @@ var registry = []CodeInfo{
 	{CodeGroupsNotAllowedInProject, Invalid, "Groups not allowed in a project mapping", "A project Owner's mapping grants through the project's own policies and inline grants over its repositories; groups are global grants."},
 	{CodePolicyOutsideProject, Invalid, "Policy outside the project", "A project Owner's mapping may name only policies of its own project."},
 	{CodeMappingsUnpinned, Conflict, "Mappings unpinned", "The issuer change would leave mappings that pin none of the issuer's pin_claims where the pin rules require one (pin_required on a public issuer, unpinned_write on a private one); the problem lists them in mappings. Pin them, or delete them, first."},
+	{CodeMappingsWidened, Conflict, "Mappings widened", "The policy change would give CI mappings that the policy or one of its groups lists deploy, overwrite or delete that their save rules refuse (pin_required, unprotected_write, unpinned_write); the problem names those the caller may read in mappings. Change the mappings first, or leave the policy as it is."},
 	// <<< M4 ci
 	//
 	// >>> M4b vulnerabilities

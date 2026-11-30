@@ -43,6 +43,25 @@ type ServiceOptions struct {
 	// Projects answers the two questions about projects that a policy write asks.
 	// Nil reads them from PostgreSQL through DB; a test supplies a fake.
 	Projects ProjectLookup
+	// CIGuard refuses a policy create or update that would give a CI mapping writes its save rules
+	// refuse (R-CI-013). The CI area hands it in, because this package cannot import internal/ci. Nil
+	// only for a service that writes no policy (the role bindings of quader migrate and the identity
+	// commands).
+	CIGuard CIPolicyGuard
+}
+
+// CIPolicyGuard is what a policy write asks of the CI mappings before it commits (R-CI-013): the actions a
+// policy's entries give a CI mapping, directly or through a group the mapping lists, count for the write rules
+// of the mapping's save (R-CI-010, R-CI-011), so a write that would give a mapping writes those rules refuse is
+// refused where it is made.
+type CIPolicyGuard interface {
+	// CheckPolicyTx runs in the write's transaction after the policy's entries are written, and answers 409
+	// mappings_widened when a mapping that an entry names, or a system mapping that lists a group an entry names,
+	// would fail a write rule. project is the key of the policy's project, "" for a global policy; showSystem
+	// tells whether the caller may read the system tier's mappings (ci:read). A refused mapping is named only
+	// when the caller may read it: with showSystem, or as a mapping of the policy's own project, whose Owner
+	// manages it ([ShowsCIMappings]).
+	CheckPolicyTx(ctx context.Context, tx meta.Tx, policyID, project string, showSystem bool) error
 }
 
 // ProjectLookup is what the validation asks of the project tables (R-AUTHZ-026).
@@ -71,7 +90,14 @@ type writeOpts struct {
 	// belong to, nil for a global policy ([ExpectProject]).
 	expectProject *string
 	expectSet     bool
+	// showsCI: the caller may read the system tier's CI mappings ([ShowsCIMappings]).
+	showsCI bool
 }
+
+// ShowsCIMappings marks the write as that of a caller who may read the CI mappings of the system tier (ci:read):
+// a refusal of the CI guard names them. Without it, a system mapping that refuses the write stays unnamed, so a
+// project's Owner learns that a CI mapping of the installation depends on the policy and nothing more (R-CI-013).
+func ShowsCIMappings() WriteOption { return func(o *writeOpts) { o.showsCI = true } }
 
 // AsProjectOwner marks the write as that of an Owner of the project who holds no
 // policies capability (R-AUTHZ-026): the policy under change must be the project's

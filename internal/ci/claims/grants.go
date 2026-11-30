@@ -110,7 +110,9 @@ type Spec struct {
 	// binding is stored once, in the policy's principal list (R-CI-013), and this field reads and
 	// writes that same binding.
 	Policies []string `json:"policies,omitempty"`
-	// Groups are quader groups whose grants the token also carries.
+	// Groups are quader groups whose grants the token also carries: in the API their names, which a save resolves to
+	// principal IDs and a read shows again by name (R-CI-013); the stored form keeps the IDs (the mapping store's
+	// storedGrants), so a group deleted and created again under the name gives the mapping nothing (R-AUTHZ-002).
 	Groups []string `json:"groups,omitempty"`
 	// Inline are the grants defined in the mapping, rendered once at exchange time.
 	Inline []InlineGrant `json:"inline,omitempty"`
@@ -202,7 +204,7 @@ func renderErrorAt(err error, ptr string) *Error {
 
 // Rendered is what one matched mapping contributes to a token before narrowing: the policy and group
 // names and the rendered inline grants. It is frozen into the issuance record and into the token
-// ([Frozen], one [FrozenMapping] per contributing mapping).
+// ([Frozen], one [FrozenMapping] per contributing mapping), which carries the groups by ID ([Freeze]).
 type Rendered struct {
 	Policies []string      `json:"policies,omitempty"`
 	Groups   []string      `json:"groups,omitempty"`
@@ -249,16 +251,12 @@ const (
 	CrossProjectReadOnly = "read_only"
 )
 
-// FrozenVersion is the version of the JSON form of [Frozen] that this code writes. Version 2 (Q-CI-47) added
-// the per-contribution expiry (FrozenMapping.ExpiresAt) and the authorization epoch of the exchange
-// (Frozen.AuthzEpoch). [DecodeFrozen] still reads version 1, the form of the tokens issued before, which
-// carries neither: its contributions end with the token, whose lifetime was the minimum over every contributing
-// mapping, and its contributions are decided against every index. A bundle of any other version is a storage
-// fault, never an acceptance.
-const FrozenVersion = 2
-
-// FrozenVersion1 is the version of the bundles written before Q-CI-47; DecodeFrozen still reads it.
-const FrozenVersion1 = 1
+// FrozenVersion is the version of the JSON form of [Frozen] that this code writes and reads. Version 2 (Q-CI-47)
+// added the per-contribution expiry (FrozenMapping.ExpiresAt) and the authorization epoch of the exchange
+// (Frozen.AuthzEpoch); version 3 (R-CI-013, R-CI-017) carries the groups of a contribution by principal ID and the
+// grant version of its mapping (FrozenMapping.GrantVersion). A bundle of any other version is a storage fault, never
+// an acceptance: pre-alpha, no reader of an earlier shape is kept.
+const FrozenVersion = 3
 
 // Frozen is what a CI token carries to its use (R-AUTHZ-014, Q-CI-17): the identity, the mappings that
 // make its principal set and, per contributing mapping, its tier, its groups, its frozen inline
@@ -290,11 +288,11 @@ type Frozen struct {
 	Contributions []FrozenMapping `json:"contributions"`
 	// CrossProject records the classification of R-CI-012.
 	CrossProject bool `json:"crossProject,omitempty"`
-	// AuthzEpoch is the authorization epoch the exchange read in its transaction (version 2, Q-CI-47). Every
-	// write that creates, enables, disables or deletes a mapping notifies the change area authz, so a grant
-	// index whose epoch is at least this one knows the state of every contributing mapping: the evaluator drops
-	// a contribution whose mapping such an index does not hold as active. An older index cannot know a mapping
-	// created just before the exchange, so it keeps every contribution. 0 (version 1) is older than no index.
+	// AuthzEpoch is the authorization epoch the exchange read in its transaction (Q-CI-47). Every write that
+	// creates, enables, disables, deletes or narrows a mapping notifies the change area authz, so a grant index
+	// whose epoch is at least this one knows the state of every contributing mapping: the evaluator drops a
+	// contribution whose mapping such an index does not hold as active at the contribution's grant version. An older
+	// index cannot know a mapping created just before the exchange, so it keeps every contribution.
 	AuthzEpoch int64 `json:"authzEpoch,omitempty"`
 }
 
@@ -311,17 +309,22 @@ type FrozenMapping struct {
 	// Inline only against that project's repositories, so `@any` means "every repository of the
 	// project" (Q-CI-26, Q-AUTHZ-179).
 	Project *FrozenProject `json:"project,omitempty"`
-	// Groups are the group names the mapping lists, evaluated at use time.
+	// Groups are the principal IDs of the groups the mapping lists, evaluated at use time: a group deleted since holds
+	// no grant, and one created again under its name is another principal (R-AUTHZ-002).
 	Groups []string `json:"groups,omitempty"`
 	// Inline are the mapping's rendered inline grants, narrowed by the request's scope; a later edit
 	// of the mapping does not change them.
 	Inline []InlineGrant `json:"inline,omitempty"`
 	// Caps bound this mapping's policy, group and inline grants; empty means none.
 	Caps []Cap `json:"caps,omitempty"`
-	// ExpiresAt ends this contribution before the token (version 2, Q-CI-47): a mapping's maxTtlSeconds bounds
-	// what that mapping gives, never the token of another tier's mapping (R-CI-016). nil: the contribution lives
-	// as long as the token. The evaluator ignores the contribution from this instant on.
+	// ExpiresAt ends this contribution before the token (Q-CI-47): a mapping's maxTtlSeconds bounds what that
+	// mapping gives, never the token of another tier's mapping (R-CI-016). nil: the contribution lives as long as
+	// the token. The evaluator ignores the contribution from this instant on.
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	// GrantVersion is the grant version of the mapping at the exchange (R-CI-017): every edit of the mapping that is
+	// not a pure widening moves it, and the evaluator ignores the contribution once a grant index at least as fresh as
+	// the bundle holds the mapping at another version, as it ignores one whose mapping was disabled.
+	GrantVersion int64 `json:"grantVersion"`
 }
 
 // FrozenProject names the quader project of a project-tier mapping by key and ID; the ID survives a
@@ -347,7 +350,7 @@ func (f *Frozen) Add(m FrozenMapping) {
 	f.MappingIDs = append(f.MappingIDs, m.ID)
 }
 
-// Groups returns the group names of every contributing mapping, each once, in order of first use.
+// Groups returns the group IDs of every contributing mapping, each once, in order of first use.
 // A group listed by a capped and an uncapped mapping is granted uncapped through the latter: the
 // evaluator asks per mapping, this list is for display and the issuance record.
 func (f Frozen) Groups() []string {
@@ -362,17 +365,14 @@ func (f Frozen) Groups() []string {
 	return out
 }
 
-// Check reports why a bundle must not be used: a version other than FrozenVersion and FrozenVersion1, a
-// version-1 bundle with a member of version 2, a negative epoch, no issuer, no contribution, Mappings and
-// MappingIDs out of step with Contributions, a contribution without ref or tier, a project tier without its
-// project or with another project's key, a system tier with a project.
+// Check reports why a bundle must not be used: a version other than FrozenVersion, a negative epoch, no issuer,
+// no contribution, Mappings and MappingIDs out of step with Contributions, a contribution without ref, tier or grant
+// version, a project tier without its project or with another project's key or with groups, a system tier with a
+// project.
 func (f Frozen) Check() error {
 	switch {
-	case f.Version != FrozenVersion && f.Version != FrozenVersion1:
-		return errors.New("claims: frozen bundle of version " + strconv.Itoa(f.Version) + ", this code reads " +
-			strconv.Itoa(FrozenVersion1) + " and " + strconv.Itoa(FrozenVersion))
-	case f.Version == FrozenVersion1 && (f.AuthzEpoch != 0 || slices.ContainsFunc(f.Contributions, func(m FrozenMapping) bool { return m.ExpiresAt != nil })):
-		return errors.New("claims: frozen bundle of version 1 with a member of version 2")
+	case f.Version != FrozenVersion:
+		return errors.New("claims: frozen bundle of version " + strconv.Itoa(f.Version) + ", this code reads " + strconv.Itoa(FrozenVersion))
 	case f.AuthzEpoch < 0:
 		return errors.New("claims: frozen bundle with a negative authorization epoch")
 	case f.Issuer == "" || f.IssuerID == "":
@@ -386,6 +386,9 @@ func (f Frozen) Check() error {
 		if m.Ref == "" || m.ID == "" || m.Ref != f.Mappings[i] || m.ID != f.MappingIDs[i] {
 			return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " without ref or ID, or out of step with mappings")
 		}
+		if m.GrantVersion < 1 {
+			return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " without a grant version")
+		}
 		switch key, isProject := strings.CutPrefix(m.Tier, "project:"); {
 		case m.Tier == "system":
 			if m.Project != nil {
@@ -394,6 +397,9 @@ func (f Frozen) Check() error {
 		case isProject:
 			if m.Project == nil || m.Project.Key != key || m.Project.ID == "" {
 				return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of a project tier without its project")
+			}
+			if len(m.Groups) > 0 {
+				return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of a project tier lists groups")
 			}
 		default:
 			return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of an unknown tier")
@@ -404,7 +410,7 @@ func (f Frozen) Check() error {
 
 // DecodeFrozen decodes api_token.ci_context or the grants of an issuance record and checks it
 // ([Frozen.Check]): the token validator treats an error as a storage fault, never as an acceptance. It reads
-// version 2 and version 1 ([FrozenVersion]); a bundle keeps the version it was written in.
+// [FrozenVersion] only.
 func DecodeFrozen(raw []byte) (*Frozen, error) {
 	var f Frozen
 	if err := json.Unmarshal(raw, &f); err != nil {

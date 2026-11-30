@@ -16,8 +16,9 @@ import (
 // The writes of a mapping (R-CI-009, R-CI-017, R-CI-019, R-CI-020). Every write runs in one READ COMMITTED
 // transaction that takes the issuer row FOR UPDATE first (a project's create takes the project row before
 // it), increments the issuer's mappings_version, notifies the change area ci_mappings, keeps the mapping's
-// principal and the policies' principal lists in step, revokes the tokens of a mapping that is disabled or
-// deleted and records its audit event, all in that transaction.
+// principal and the policies' principal lists in step, ends what the issued tokens hold of a mapping that is
+// disabled, deleted or edited in any way but a pure widening (endGrants) and records its audit event, all in
+// that transaction.
 
 // tierRef is the tier a save addresses: the administrators' or one project's.
 type tierRef struct {
@@ -176,7 +177,7 @@ func (s *MappingService) create(ctx context.Context, caller Actor, issuerName st
 		rows, err := qs.CiMappingInsert(ctx, q.CiMappingInsertParams{
 			ID: id, IssuerID: is.ID, PrincipalID: principalID, Tier: tr.tier, ProjectID: projectID, Name: in.Name,
 			Priority: int32(in.Priority), Enabled: sv.enabled, SubjectKinds: sv.kinds, //nolint:gosec // 1 to 1000000, checked
-			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants), MaxTtlSecs: derefInt(in.MaxTTLSeconds),
+			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(in.MaxTTLSeconds),
 			Options: optionsJSON(sv.checked.Options), Description: in.Description, CreatedBy: mappingLabel(caller),
 		})
 		if err != nil {
@@ -257,6 +258,34 @@ func (s *MappingService) checkPriority(ctx context.Context, qs *q.Queries, issue
 	return nil
 }
 
+// widens reports whether a replace only widens the mapping: before grants no job anything after does not. It is the
+// comparator of R-CI-020 read in reverse (mappingNarrower.Narrows(after, before)), so enabled, priority, subject
+// kinds, the condition and the identifying fields are equal, and grants, lifetime bound and options differ only in
+// the widening direction. A description-only edit widens; a disable, an enable and every change of the condition
+// do not (R-CI-013, R-CI-017).
+func widens(before, after Mapping) bool {
+	return mappingNarrower{}.Narrows(
+		mappingJournalState{Valid: true, Record: *recordOfMapping(&after)},
+		mappingJournalState{Valid: true, Record: *recordOfMapping(&before)},
+	)
+}
+
+// endGrants ends what the tokens already issued through a mapping hold of it, the way a disable does (R-CI-013,
+// R-CI-017): it revokes the unexpired tokens the mapping owns and, for a system mapping, those whose issuance
+// record lists it; it moves the mapping's grant version, so the evaluator ignores the mapping's contribution to a
+// token another tier owns (a project mapping's share) once the grant index knows the new version; and it notifies
+// the change area authz in the transaction, so every replica's index learns it within the bound of R-AUTHZ-028.
+// m is the mapping as it was before the write: its IDs and tier are immutable.
+func (s *MappingService) endGrants(ctx context.Context, tx meta.Tx, qs *q.Queries, caller Actor, m Mapping) error {
+	if err := s.revokeTokens(ctx, tx, qs, caller, m); err != nil {
+		return err
+	}
+	if err := qs.CiMappingEndGrants(ctx, m.ID); err != nil {
+		return err
+	}
+	return s.notifyMappingState(tx, m.ID)
+}
+
 // revokeTokens ends the unexpired tokens issued through a mapping, in the caller's transaction. A mapping
 // through which no token was ever issued has no issuance record and nothing to revoke; the revoker is asked
 // only otherwise, so the service does not depend on it before the first exchange can happen.
@@ -305,7 +334,8 @@ func (s *MappingService) lockMapping(ctx context.Context, qs *q.Queries, issuer,
 }
 
 // Replace is a full replacement under If-Match; name is immutable. One event, chosen by enabled. A mapping of
-// a project's tier keeps the bounds of its tier when a system administrator replaces it.
+// a project's tier keeps the bounds of its tier when a system administrator replaces it. Every replacement that
+// is not a pure widening (widens) ends the grants of the tokens already issued through the mapping (endGrants).
 func (s *MappingService) Replace(ctx context.Context, caller Actor, issuer, name string, expected int64, in MappingInput) (MappingResult, error) {
 	return s.replace(ctx, caller, issuer, name, "", expected, in)
 }
@@ -348,11 +378,6 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 		if err := s.checkPriority(ctx, qs, is.ID, before.Tier, in.Priority, before.ID); err != nil {
 			return err
 		}
-		if before.Enabled && !sv.enabled {
-			if err := s.revokeTokens(ctx, tx, qs, caller, before); err != nil {
-				return err
-			}
-		}
 		if before.Enabled != sv.enabled {
 			if err := s.setStatus(ctx, tx, qs, before.PrincipalID, sv.enabled); err != nil {
 				return err
@@ -363,7 +388,7 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 		}
 		rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 			ID: before.ID, Priority: int32(in.Priority), Enabled: sv.enabled, SubjectKinds: sv.kinds, //nolint:gosec // 1 to 1000000, checked
-			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants), MaxTtlSecs: derefInt(in.MaxTTLSeconds),
+			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(in.MaxTTLSeconds),
 			Options: optionsJSON(sv.checked.Options), Description: in.Description,
 		})
 		if err != nil {
@@ -381,6 +406,12 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 		after, err := mappingByID(ctx, qs, before.ID)
 		if err != nil {
 			return err
+		}
+		if !widens(before, after) {
+			if err := s.endGrants(ctx, tx, qs, caller, before); err != nil {
+				return err
+			}
+			after.GrantVersion++
 		}
 		out = MappingResult{Mapping: after, Warnings: sv.warnings}
 		return s.o.Recorder.RecordTx(ctx, tx, mappingEvent(mappingReplaceEvent(before, after), actor, &before, &after, false))

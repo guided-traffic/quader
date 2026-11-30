@@ -110,7 +110,7 @@ through to the next one of the tier, which can grant more; the event of the disa
 | a system administrator (`ci:write`, recent authentication) | create, replace and delete mappings of every tier; a project's mapping keeps the bounds of its tier | the declarations; [mappings_write.go](../../internal/ci/mappings_write.go) |
 | an auditor or security administrator (`ci:read`) | read the mappings, run the dry run, read the snippet | the declarations |
 | an Owner of a project | the same for the tier of its project, within the bounds below | [ci_project_api.go](../../internal/api/v1/ci_project_api.go) (`requireProject`), [mappings_bind.go](../../internal/ci/mappings_bind.go) |
-| a holder of `policies:write` | change what a policy gives a mapping that it lists, which no check of the mapping sees ([H-412](#h-412--a-policy-or-group-widened-after-the-save-is-not-held-to-the-write-rules)) | the policy store |
+| a holder of `policies:write`, a project's Owner on its project's policies | change what a policy gives a mapping it reaches, directly or through a listed group, within the mapping's write rules (below) | the policy store and its CI guard ([policy_guard.go](../../internal/ci/policy_guard.go)) |
 | a CI token | nothing: the management API refuses it ([Q-CI-18](../spec/gitlab-ci-oidc.md)) | `ciGate` |
 
 **The rules on save** are checked in the transaction of the write, by the pure engine ([check.go](../../internal/ci/claims/check.go)) and
@@ -123,7 +123,14 @@ hand an anonymous caller more than its author meant:
 - a grant of `deploy`, `overwrite` or `delete` needs `ref_protected` at the top of the condition (`unprotected_write`), since on an
   unprotected ref anyone who can push a branch gets the grant, and on a private issuer a write through a policy, a group or an
   inline grant without ownership `bind_project` needs a pin (`unpinned_write`). The actions that policies and groups give the
-  mapping are read from their entries and counted ([Q-CI-35](../spec/gitlab-ci-oidc.md));
+  mapping are read from their entries and counted ([Q-CI-35](../spec/gitlab-ci-oidc.md)), and they hold after the save: a policy
+  create or update that would give a mapping it reaches a write these rules refuse is refused with `409 mappings_widened`
+  ([R-CI-013](../spec/gitlab-ci-oidc.md)), as an issuer change that would unpin a mapping is. The policy store calls the check of
+  the CI area in its transaction ([policy_guard.go](../../internal/ci/policy_guard.go), through `authz.CIPolicyGuard`), and the
+  mapping save and the issuer change lock the principal rows of the mapping and its groups before they read the actions, so a
+  concurrent policy write either is counted there or sees the saved mapping in its own check. The answer names a mapping only to
+  whom may read it: a holder of `ci:read`, or a project's Owner for the project's own mappings; anyone else learns that a CI
+  mapping of the installation depends on the policy, and nothing of it;
 - `manage` is never grantable, to a CI token or through a group that holds it (`action_not_allowed`);
 - a template that a claim value alone can turn into a repository selector is refused (`template_unanchored`), and a render failure
   at the exchange never falls through to a broader mapping of the tier: a failure of the system tier fails the exchange, a failure of
@@ -156,7 +163,22 @@ drops its contribution; its disable or delete revokes only the tokens it owns an
 change area `auth`, which is the status token validation reads ([R-CI-017](../spec/gitlab-ci-oidc.md), R-AUTH-023), and the exchange
 reads it `FOR SHARE` before it issues a token, so a token of a disabled mapping is neither issued nor accepted. Deleting a mapping
 deletes its principal and, through the foreign keys, its entries in policies, so a mapping created under the same name inherits
-nothing. A mapping that has an issuance record is disabled or deleted through the revoker, in the transaction of the write.
+nothing. A mapping lists its groups by principal ID in the same sense: a deleted group drops out of its list, and a group created
+again under the name is another principal that it does not list ([R-AUTHZ-002](../spec/authorization.md)).
+
+**An edit ends the old grant the way a disable does** ([R-CI-017](../spec/gitlab-ci-oidc.md), `widens` and `endGrants` in
+[mappings_write.go](../../internal/ci/mappings_write.go)). Every replacement but a pure widening, which the restore's comparator
+`mappingNarrower` decides read in reverse, revokes the tokens the mapping owns (a system mapping's also those it contributed to) and
+moves the mapping's `grant_version`; a token carries the version of each contribution, so the evaluator ignores a project mapping's
+share in a token another tier owns once the grant index holds a newer version. A changed condition, priority or enable state is never
+a widening, because each decides which mapping a job matches first.
+
+| Edit | Tokens the mapping owns | Its share in a token another tier owns |
+|---|---|---|
+| description only; a policy, a group or an inline grant added; a longer lifetime bound; a looser option | stay | stays |
+| anything else (a removal, a narrowed pattern, a new condition, a disable) | revoked within `auth.revocation_bound` | ends within the bound of R-AUTHZ-028 |
+
+A job whose token ended fails at its next package request and is run again; it exchanges once, in `before_script`.
 
 **The dry run** takes a claim set and never a token; it issues nothing, records no `jti` and writes no event. A project
 administrator's trace shows its tier only. It reads no policy, which the answer says when a `scope` item depends on one
@@ -229,21 +251,21 @@ own grants hold, never which repositories exist ([Q-CI-51](../spec/gitlab-ci-oid
 
 A CI token (`qdr_cit_`) carries the frozen bundle of its exchange in `api_token.ci_context` ([Q-CI-17](../spec/gitlab-ci-oidc.md)):
 its issuer, its GitLab project, the authorization epoch of its exchange and, per contributing mapping, the tier, the project of a
-project tier, the groups, the rendered inline grants, the caps and the end of its own window when its mapping's `maxTtlSeconds` is
-shorter than the token's lifetime. The token validator decodes it with `claims.DecodeFrozen` into the token cache entry (version 2, and
-version 1 of the tokens issued before); a bundle of another version or an inconsistent one is a storage fault and the request fails,
-never an acceptance without it ([H-427](#h-427--a-replica-of-the-previous-release-refuses-the-ci-tokens-of-bundle-version-2)). The
+project tier, the IDs of its groups, the rendered inline grants, the caps, its mapping's grant version and the end of its own window
+when its mapping's `maxTtlSeconds` is shorter than the token's lifetime. The token validator decodes it with
+`claims.DecodeFrozen` into the token cache entry (version 3 only); a bundle of another version or an inconsistent one is a storage
+fault and the request fails, never an acceptance without it ([H-427](#h-427--replicas-of-two-releases-refuse-each-others-ci-tokens-of-another-bundle-version)). The
 evaluator ([internal/authz/ci.go](../../internal/authz/ci.go)) reads the bundle and the grant index and queries nothing
 ([R-AUTHZ-015](../spec/authorization.md)). A contribution counts until its own window ends, and only while its mapping is enabled with
-an active principal in a grant index at least as fresh as the token's exchange (`ciContributes`,
+an active principal at the contribution's grant version in a grant index at least as fresh as the token's exchange (`ciContributes`,
 [Q-CI-47](../spec/gitlab-ci-oidc.md#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)). Per contribution, and for
 that contribution only:
 
 | Source | What it gives | The bound |
 |---|---|---|
 | policies naming the mapping (`ci:<issuer>/<mapping>` of the system tier, `ci:<issuer>/<projectKey>/<mapping>` of a project's tier) | their grants, live: removing the mapping from a policy ends the right on every replica within the bound of R-AUTHZ-028 | a project tier is granted by its project's own policies only |
-| groups the mapping lists | the grants of those groups, resolved by name through the index, live | the system tier only; a project tier's groups are ignored ([Q-CI-26](../spec/gitlab-ci-oidc.md)) |
-| inline grants | the grants rendered at the exchange, matched like a token scope's elements | a project tier's grants cover its project's repositories only, so `@any` is the project and a repository that leaves it is inert |
+| groups the mapping lists | the grants of those groups, by principal ID, live: a group deleted since gives nothing, one created again under the name is not listed | the system tier only; a project tier lists none, and a bundle that names some is refused ([Q-CI-26](../spec/gitlab-ci-oidc.md)) |
+| inline grants | the grants rendered at the exchange, matched like a token scope's elements, until an edit of the mapping that is not a pure widening ends them (above) | a project tier's grants cover its project's repositories only, so `@any` is the project and a repository that leaves it is inert |
 | the cap `read` | removes every other action of this contribution's three sources, and of no other contribution | [R-CI-012](../spec/gitlab-ci-oidc.md) |
 
 The token's scope is the ceiling of the union, as for every token. A CI token never holds `manage` (not even through a policy or a
@@ -259,9 +281,9 @@ ownership in every local repository, also one whose `packageOwnership` is `off`,
 `ci:<issuer>:project:<project_id>`, stored by issuer ID and project ID ([R-CI-015](../spec/gitlab-ci-oidc.md),
 [Q-CI-40](../spec/gitlab-ci-oidc.md)); the check and the claim run in the publish's transaction under the claim row's lock
 ([ownership_ci.go](../../internal/authz/ownership_ci.go)). The token's owner identities are its project, its mappings and the groups they
-list; a mapping or a group is matched by its principal name when the index does not know its ID. Another GitLab project whose pattern
-renders the same name gets `403 package_owned_by_other_owner` and an asynchronous `ci.package_ownership.conflict`; a name with versions
-and no owner needs a person with `manage` to add the project as an owner. `ownership: none` makes the mapping the owner, so every
+list, the groups by principal ID; a mapping is matched by its principal name when the index does not know its ID. Another GitLab
+project whose pattern renders the same name gets `403 package_owned_by_other_owner` and an asynchronous
+`ci.package_ownership.conflict`; a name with versions and no owner needs a person with `manage` to add the project as an owner. `ownership: none` makes the mapping the owner, so every
 project it matches shares the name. The project path is a display value only, written by each allowed publish of the owning project, so a
 project that later takes over a released path gains nothing.
 
@@ -269,7 +291,7 @@ project that later takes over a released path gains nothing.
 
 | Cause | Who | Row reason | Events |
 |---|---|---|---|
-| a mapping disabled or deleted (W3 calls the revoker): the tokens it owns, for a system mapping also those whose record lists it | `ci:write`, the project's administrators | `mapping_deleted` | `ci.token.revoked` cause `mapping` |
+| a mapping disabled, deleted, or edited in any way but a pure widening: the tokens it owns, for a system mapping also those whose record lists it | `ci:write`, the project's administrators | `mapping_deleted` | `ci.token.revoked` cause `mapping` |
 | an issuer disabled, deleted, or removed from `ci.issuers` | `ci:write`, `quader migrate` | `admin` | `ci.token.revoked` cause `issuer` |
 | `POST /api/v1/ci/issuances/revoke` | `tokens:revoke` | `admin` | `ci.token.revoked` cause `bulk`, with the filter |
 | `DELETE /api/v1/tokens/{id}` | `tokens:revoke` | `admin` | `token.revoked`, `ci.token.revoked` cause `single` |
@@ -281,7 +303,7 @@ Every cause ends its tokens in the transaction that decides it ([revoke.go](../.
 Valkey does; the integration tests measure it on three replicas with Valkey running and stopped. A system mapping's revocation also
 finds, through their issuance records, the tokens it contributed to (it owns each of them). A project mapping's revocation ends only
 the tokens it owns; its contribution to a token of another tier is not revoked but ignored by the evaluator once the grant index no
-longer holds the mapping as active, within the index's bound
+longer holds the mapping as active, or holds it at a newer grant version, within the index's bound
 ([H-425](#h-425--a-project-mappings-end-reaches-the-tokens-of-other-tiers-within-the-index-bound-not-the-revocation-bound)). The
 statements read the unexpired issuance records only, through the expiry index, so a revocation under the issuer row's `FOR UPDATE`
 costs the tokens of the last `ci.token.max_ttl`, not the records of the retention. An issuance record outlives its token
@@ -334,24 +356,6 @@ hosts can be probed; a policy that allows an internal range through `proxy.outbo
 `ci:write` learn whether a host in that range answers on https and with which status. Dormant with the default policy; live as soon as
 an `allow_cidrs` entry covers an internal range.
 
-### H-412 · A policy or group widened after the save is not held to the write rules
-
-`unprotected_write` and `unpinned_write` count the actions that the listed policies and groups give a mapping when the mapping is
-saved. An administrator who later widens the mapping's entry in the policy, or the grants of a group the mapping lists, gives the
-mapping, and every token it issues, writes that the rules never saw: policy and group grants are evaluated when a token is used. Live
-today for every mapping that lists a policy or a group, for holders of `policies:write` and for the Owners of a project on
-its policies. What bounds it: a policy entry of a mapping never holds `manage`, a write is still
-decided by the package ownership of the repository ([R-CI-015](../spec/gitlab-ci-oidc.md)), and a project policy reaches the
-project's repositories only. The widening is visible in the policy's own event, not in the mapping's.
-
-### H-415 · The inline grants of an issued token survive a narrowing of its mapping
-
-Component: the frozen bundle (R-CI-013, R-CI-017). Subject: a CI token issued before an administrator narrows the mapping's inline
-grants, for example after noticing that a template renders a pattern that is too wide. Live: the
-token keeps the wide grant until it expires, at most `ci.token.max_ttl` (1 h by default), because editing a mapping revokes nothing.
-What makes it real: a mistaken grant that a job exploits within that hour. The bulk revoke by `mapping` ends those tokens at once, and
-the manual says so; nothing does it automatically.
-
 ### H-416 · The request count of an issuance record leaves out allowed reads that are not audited
 
 Component: `GET /api/v1/ci/issuances/{tokenId}` (R-CI-020). Subject: the request count and the last use of a token. The count is the
@@ -360,16 +364,6 @@ audit events whose credential is the token within its lifetime: writes, denials 
 `artifact.deployed`, a file of `/files/` named by its path ([issuances.go](../../internal/ci/issuances.go)). Live today. What makes it
 real: an incident review that reads the count as every use; the audit log filtered by `tokenId` with read auditing on is the complete
 source.
-
-### H-417 · A group created again under a listed name grants its rights to the tokens of the mappings that listed the old one
-
-Component: the group grants of a CI token (R-AUTHZ-014, R-CI-013). Subject: a mapping that lists a group by name, and a group that is
-deleted and created again under that name. A mapping names its groups by name in its grant specification, and the evaluator resolves
-the name through the grant index at use time, so the new group's policies apply to the tokens of the mapping, issued before or after
-the re-creation; [R-AUTHZ-002](../spec/authorization.md) promises that a principal created later under a reused name inherits nothing,
-which holds for policies, role bindings and owners but not for a mapping's group list. Live: the mapping store (W3) is built and saves
-mappings with groups, so every system-tier mapping that lists one is exposed. What makes it real: an administrator who re-creates a
-deleted group for another team.
 
 ### H-419 · A flood from many addresses writes one denial row per address
 
@@ -402,13 +396,14 @@ cost is availability, not access.
 ### H-425 · A project mapping's end reaches the tokens of other tiers within the index bound, not the revocation bound
 
 Component: the contributions of a CI token at use time ([internal/authz/ci.go](../../internal/authz/ci.go) `ciContributes`,
-R-CI-017, Q-CI-47). Subject: a token another tier owns, to which a project mapping contributed, after that mapping was disabled or
-deleted. The token is not revoked; the evaluator ignores the contribution once the replica's grant index, rebuilt from the change area
-`authz` that the mapping write notified, no longer holds the mapping as active. That takes effect within the bound of
+R-CI-017, Q-CI-47). Subject: a token another tier owns, to which a project mapping contributed, after that mapping was disabled,
+deleted or edited in any way but a pure widening. The token is not revoked; the evaluator ignores the contribution once the replica's
+grant index, rebuilt from the change area `authz` that the mapping write notified, no longer holds the mapping as active or holds it at
+a newer grant version. That takes effect within the bound of
 [R-AUTHZ-028](../spec/authorization.md) (typically 100 ms plus a build, at most `cluster.epoch_poll_interval` plus a build with a working
 poll, never more than `authz.cache.max_staleness` plus a build, about 10.5 s), not within `auth.revocation_bound` (2 s), and no
-`ci.token.revoked` names those tokens. After a point-in-time restore the mapping's `.disabled` or `.deleted` journal entry is replayed,
-which disables the principal again, and the next index drops the contribution. Live today for every token in which a project mapping
+`ci.token.revoked` names those tokens. After a point-in-time restore the mapping's `.disabled`, `.deleted` or narrowing `.updated`
+journal entry is replayed, which disables the principal or moves the grant version again, and the next index drops the contribution. Live today for every token in which a project mapping
 contributes beside another tier. What makes it real: a project Owner who disables a mapping to stop a leaked token's project
 grants and expects the 2-second bound; the bulk revoke by `mapping` (R-CI-020) ends such tokens at once, the other tier's grants with
 them.
@@ -421,15 +416,14 @@ any tier, a system administrator's included, answers `422 mapping_limit_reached`
 it: project Owners are named by the administrators of Quader or by other Owners, the quota is a configuration key, and every mapping is listed
 with its project.
 
-### H-427 · A replica of the previous release refuses the CI tokens of bundle version 2
+### H-427 · Replicas of two releases refuse each other's CI tokens of another bundle version
 
-Component: the frozen bundle (Q-CI-17, Q-CI-47). Subject: a CI token issued by a replica of this release and used on a replica of the
-release before it, during the rolling update between them. The previous release reads bundle version 1 only and treats version 2 as a
-storage fault, so it refuses the token; it cannot honour a contribution's own expiry, and ignoring it would grant a project's
-contribution beyond its bound. Live during that one update and dormant afterwards. What makes it real: a job whose exchange and whose
-package requests reach replicas of different releases while the update rolls; it fails and runs again. The reverse direction works:
-this release reads version 1.
-
+Component: the frozen bundle (Q-CI-17, Q-CI-47, R-CI-017). Subject: a CI token issued by a replica of one release and used on a
+replica of the release before or after it, during the rolling update between them. Each release reads its own bundle version only
+(version 3 since the groups by ID and the grant version), and treats every other version as a storage fault, so it refuses the token:
+a reader of version 2 would ignore the grant version and keep a narrowed project mapping's share, and this release would read group
+names as IDs. Live during an update that moves the version, dormant afterwards. What makes it real: a job whose exchange and whose
+package requests reach replicas of different releases while the update rolls; it fails and runs again.
 ### H-565 · A replayed disable of a configuration-declared CI issuer is undone by `quader migrate` when the restore runs with an older configuration
 
 Stage: the apply of `ci.issuers` in `quader migrate` (R-CI-001, Q-CI-16; `ApplyDeclared` in

@@ -1079,11 +1079,12 @@ CREATE TABLE ci_mappings (
   enabled        boolean NOT NULL DEFAULT true,
   subject_kinds  text[] NOT NULL DEFAULT '{id_token}',
   match          jsonb NOT NULL,
-  grants         jsonb NOT NULL,
+  grants         jsonb NOT NULL,                      -- inline grants; groups by principal ID (R-CI-013)
   max_ttl        interval CHECK (max_ttl > interval '0 seconds'),   -- NULL: unbounded (Q-CI-69)
   options        jsonb NOT NULL DEFAULT '{}',
   description    text NOT NULL DEFAULT '',
   version        bigint NOT NULL DEFAULT 1,
+  grant_version  bigint NOT NULL DEFAULT 1 CHECK (grant_version >= 1),  -- moved by every edit but a pure widening (R-CI-017)
   created_by     text NOT NULL,
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now(),
@@ -1436,8 +1437,18 @@ three, before caps and `scope` narrowing:
   lists; an entry that stays keeps the actions the policy gives it, which an administrator widens in the policy
   (Q-CI-35). Each added or removed entry, and the release of every entry when the mapping is deleted, writes the policy's own
   `authz.policy.updated` with its journal entry ([authorization.md](authorization.md) R-AUTHZ-031) beside the mapping's event;
-  a replay of the journal writes none. The rules of R-CI-010 and R-CI-011 count the actions of these entries and of the listed groups.
-- `groups`: Quader groups whose grants the token also carries, also evaluated at use time.
+  a replay of the journal writes none. The rules of R-CI-010 and R-CI-011 count the actions of these entries and of the listed groups,
+  and they keep holding after the save: a policy create or update that would give a mapping it reaches (through the mapping's own
+  entry, or the entry of a group a system mapping lists) `deploy`, `overwrite` or `delete` that a save of the mapping would refuse
+  (`pin_required`, `unprotected_write`, `unpinned_write`) answers 409 `mappings_widened`, as an issuer change that would unpin a
+  mapping answers `mappings_unpinned` (R-CI-001). The problem names the mappings in `mappings` to a caller with `ci:read` and a
+  project's own mappings to its Owner; anyone else, a project's Owner whose project policy a system mapping lists, is told only that
+  a CI mapping of the installation depends on the policy. A group gets its actions only from policy entries, so no write of a group
+  itself can widen a mapping.
+- `groups`: Quader groups whose grants the token also carries, also evaluated at use time. The API shows and accepts them by name;
+  a save resolves each name to the group's principal ID, and the stored mapping and the token's bundle keep the ID
+  ([authorization.md](authorization.md) R-AUTHZ-002): a deleted group drops out of the mapping's list, and a group created again
+  under the name is another principal that the mapping does not list and whose grants no token of the mapping carries.
 - `inline`: grants defined in the mapping. Each has a set of `repositories`, selectors of
   [authorization.md](authorization.md) R-AUTHZ-004 in the form of the mapping's tier ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)): a
   system mapping's are an instance context (`web/npm-internal`, `web/npm-*`, `*/npm-remote`, `@any-local:npm`; a bare
@@ -1446,7 +1457,7 @@ three, before caps and `scope` narrowing:
   `read`, `annotate`, `deploy`, `overwrite`, `delete`, and `ownership` (`bind_project` or
   `none`, see R-CI-015). Patterns may be templated (R-CI-014). Quader renders inline grants once
   at exchange time and stores them with the issuance (R-CI-020); a later mapping edit does not
-  change them.
+  change them, and one that is not a pure widening ends them with the rest of the old grant (R-CI-017).
 - `ownership` defaults to `bind_project` when `actions` contain `deploy`, `overwrite` or
   `delete`, and to `none` otherwise (Q-CI-6). The stored mapping always shows the resolved value.
   An explicit `none` on a writing grant makes the mapping the owner of the names it claims
@@ -1485,6 +1496,12 @@ ownership check of R-CI-015 on writes.
   `authz.hide_existence`, the default, 403 with it off ([authorization.md](authorization.md) R-AUTHZ-016,
   [Q-CI-39](#q-ci-39--a-refused-install-of-a-ci-token-answers-as-every-refused-read)).
 - Saving a mapping with `actions: ["manage"]` returns 422 `action_not_allowed`.
+- A mapping on a private issuer pinned on `project_id` without `ref_protected` lists the policy `ci-read` and the group
+  `ci-readers`, both reading: a `PUT` of either policy that gives its entry `deploy` answers 409 `mappings_widened` naming the
+  mapping to an administrator; the same change of a project's policy that names `ci-readers`, made by the project's Owner, names
+  no mapping.
+- A mapping lists the group `ci-readers`; after the group is deleted the mapping reads back without it, and a group created again
+  under that name does not join it.
 - An inline grant saved with `actions: ["read", "deploy"]` and no `ownership` reads back with
   `"ownership": "bind_project"`. The same grant with an explicit `"ownership": "none"` is saved
   with the warning `shared_ownership`.
@@ -1713,14 +1730,16 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
   budget, whatever mapping issued its token ([usage-and-limits.md](usage-and-limits.md) R-LIM-001, Q-LIM-1). A rule of the download
   limits names it as `{"kind": "ciProject", "issuer": "<name>", "projectId": "<ID>"}`; its default is the profile Technical.
 - The token row carries what its use needs: `api_token.ci_context` holds the frozen bundle (the issuer, the project
-  identity and, per contributing mapping, its tier and for a project tier its project, its groups, its rendered inline
-  grants, its caps and the end of its own window when that is shorter than the token's; the bundle carries its format
-  version, 2 since Q-CI-47, and the authorization epoch the exchange read, Q-CI-17), written in the exchange's
+  identity and, per contributing mapping, its tier and for a project tier its project, the principal IDs of its groups, its
+  rendered inline grants, its caps, its mapping's grant version and the end of its own window when that is shorter than the
+  token's; the bundle carries its format version, 3 since the grant version, and the authorization epoch the exchange read,
+  Q-CI-17), written in the exchange's
   transaction. The token cache entry of R-AUTH-023 carries it to the request, so the evaluator reads no row of
   PostgreSQL for it (R-AUTHZ-015, Q-CI-17). The issuance record holds the same bundle for the administrator.
 - Revocation is immediate (INV-8) and happens:
-  - when a mapping is disabled or deleted: the unexpired tokens it owns, and for a system mapping every unexpired token
-    whose issuance record lists it (R-CI-009 step 4 makes it the owner of each);
+  - when a mapping is disabled, deleted, or edited in any way but a pure widening (below): the unexpired tokens it owns,
+    and for a system mapping every unexpired token whose issuance record lists it (R-CI-009 step 4 makes it the owner of
+    each);
   - when a CI issuer is disabled or deleted (all of its unexpired tokens);
   - through the bulk revoke operation (R-CI-020);
   - by an administrator revoking one token by ID (identity-and-authentication.md);
@@ -1728,21 +1747,29 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
     pipeline and the setup snippets end each job's `script` with this call (R-CI-027, R-CI-028),
     so the token of a job that succeeds dies with the job (Q-CI-7).
 
-  Editing a mapping does not revoke its tokens. The inline grants of existing tokens stay frozen
-  until they expire, and policy and group grants follow live changes.
+  **An edit ends the old grant the way a disable does** (the owner's choice of 2026-11-30, decision D5 (c)). Every
+  replacement of a mapping, through the API or a replayed journal entry, that is not a pure widening revokes as above and
+  moves the mapping's `grant_version`; an edit that widens keeps the tokens already issued. Which edit widens is decided by
+  the comparator of R-CI-020 read in reverse (`mappingNarrower.Narrows(after, before)`): equal enabled state, priority,
+  subject kinds and condition, policies and groups a superset, every inline grant of before narrowed by one of after, a
+  lifetime bound not smaller, options looser or equal; the description is ignored. So a description edit or an added grant
+  keeps the issued tokens, and a removed grant, a narrowed pattern, a shorter lifetime bound, a changed condition or
+  priority, an enable or a disable ends them. A running job whose token ended fails at its next package request and is run
+  again; the setup snippet exchanges once, in `before_script` (R-CI-027). Policy and group grants follow live changes.
 
   Every revocation writes `ci.token.revoked` (R-CI-020). The revocation journal keeps it across a
   point-in-time restore and across the restore of a Quader backup, so a CI token revoked after the
   restore point stays revoked. The token row carries a reason of the token table: `mapping_deleted` for a
-  mapping disabled or deleted, `admin` for an issuer and the bulk revoke, the token API's reasons for one
+  mapping disabled, deleted or narrowed, `admin` for an issuer and the bulk revoke, the token API's reasons for one
   token by ID and for `DELETE /api/v1/tokens/current` (`owner`); the event's cause names which of the five it
   was ([Q-CI-38](#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation)). A
   project mapping's disable or delete ends only the tokens it owns, because a token another tier owns carries that
   tier's grants too ([Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)). In such a
   token the project's contribution ends at use time instead: the evaluator ignores a contribution whose own window has
   ended, and the contribution of a mapping that a grant index at least as fresh as the token's exchange does not hold as
-  enabled with an active principal. Every write that creates, enables, disables or deletes a mapping notifies the change
-  area `authz` in its transaction, so the contribution ends on every replica within the bound of
+  enabled with an active principal at the contribution's grant version. Every write that creates, enables, disables,
+  deletes or narrows a mapping notifies the change area `authz` in its transaction, so the contribution ends on every
+  replica within the bound of
   [authorization.md](authorization.md) R-AUTHZ-028 ([ci-federation.md](../security/ci-federation.md) H-425 keeps what
   that bound means next to the revocation bound).
 - A revocation is a change of the area `auth` ([architecture.md](architecture.md) R-ARCH-018) and
@@ -1769,6 +1796,9 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
   valid (`GET /api/v1/tokens/current` 200) with the system mapping's grants, and the project's grants end on every
   replica within the bound of R-AUTHZ-028; a token the project's mapping owns (no system mapping matched) is revoked
   (Q-CI-47).
+- The same token after an edit of the project's mapping: a new description keeps the project's grants; a changed
+  condition ends them within the bound of R-AUTHZ-028 and revokes nothing, and a token exchanged after it reads the
+  project's repository again; a shorter lifetime bound of the system mapping revokes the token within 2 s.
 - `DELETE /api/v1/tokens/current` with a CI token answers 204, and the token gets 401 on the next
   `npm view`.
 
@@ -2071,7 +2101,7 @@ CREATE TABLE ci_token_issuances (
   user_id            text,
   user_login         text,
   claims             jsonb NOT NULL,            -- allowlisted snapshot
-  grants             jsonb NOT NULL,            -- rendered inline grants, policy and group names, caps
+  grants             jsonb NOT NULL,            -- the frozen bundle: inline grants, group IDs, grant versions, caps
   requested_scope    text,
   granted_scope      text NOT NULL,
   cross_project      boolean NOT NULL DEFAULT false,
@@ -3783,6 +3813,11 @@ A contribution carries `expiresAt` when its mapping's `max_ttl_seconds` ends it 
 contribution whose mapping is no longer active. `DecodeFrozen` reads version 1 too and refuses a version-1 bundle with a member of
 version 2.
 
+**Amended 2026-11-30 by the owner's choice D5 (c) (R-CI-013, R-CI-017):** the bundle is version 3. A contribution carries the principal
+IDs of its mapping's groups instead of their names and its mapping's `grantVersion`; the evaluator ignores a contribution whose mapping
+an index at least as fresh as the bundle holds at another grant version. `DecodeFrozen` reads version 3 only: pre-alpha, no reader of
+an earlier shape is kept (H-427).
+
 ### Q-CI-18 · Where the gate lives that admits CI tokens on a few operations only
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
@@ -4232,7 +4267,7 @@ first.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The save adds an entry with `read`; an entry that exists keeps its actions (chosen) | The policy's actions are the policy's: an administrator widens the entry in the policy | Least privilege by default; one place for what a policy grants; the policy's own API and audit keep their meaning | A write through a policy takes two steps, and the save-time rules (R-CI-010, R-CI-011) see the widening only at the next save (H-412) |
+| (a) The save adds an entry with `read`; an entry that exists keeps its actions (chosen) | The policy's actions are the policy's: an administrator widens the entry in the policy | Least privilege by default; one place for what a policy grants; the policy's own API and audit keep their meaning | A write through a policy takes two steps; the policy write meets the save-time rules (R-CI-010, R-CI-011) of the mappings it reaches since 2026-11-30 (R-CI-013) |
 | (b) The entry gets every action but `manage` | The mapping receives what the policy could give | One step | A mapping that lists a policy silently receives writes; every such save would need the write rules of R-CI-011 for a grant its author never wrote |
 | (c) `policies` becomes a list of `{name, actions}` | The body states the actions | Explicit | Changes the wire form of R-CI-013, the spec's examples and the UI; two statements of one grant (the body's and the policy's) |
 | (d) The save only checks that the policy already lists the mapping | No write into the policy | No side effect | Impossible on create |
@@ -4249,7 +4284,8 @@ safe one. The development agent would revisit (a) for (c) if administrators rout
 request that creates the mapping, or if the review at the walkthrough wants the policy's own audit event for the change.
 
 **Applied in the spec:** R-CI-013 (the first bullet: what the save writes and what it keeps), R-CI-010 and R-CI-011 (the write rules
-count the entries' actions). Gap: [H-412](../security/ci-federation.md#h-412--a-policy-or-group-widened-after-the-save-is-not-held-to-the-write-rules).
+count the entries' actions). A policy write that would widen a mapping past those rules is refused since 2026-11-30 (R-CI-013,
+`internal/ci/policy_guard.go`).
 The policy's own event for the change came on 2026-11-28 (`authz.PolicyListChange`). Code: `internal/ci/mappings_bind.go`
 (`resolveGrants`, `applyBindings`, `releaseBindings`), `queries/ci_mappings.sql` (`CiMappingPolicyBindings`, `CiPoliciesLock`, `CiPolicyEntryDelete`).
 
@@ -4328,7 +4364,7 @@ would write 10,000 events in one transaction if both rules applied to it.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) New reasons in the token table | A migration widens the `CHECK` with `issuer_disabled`, `ci_bulk`, `mapping_disabled` | The row names the cause | A schema change for what the event already records; the reasons of the token API grow by CI-only values |
-| (b) The reasons of the token table, the cause in the event (chosen) | `mapping_deleted` for a mapping disabled or deleted, `admin` for an issuer and the bulk revoke, `admin` or `owner` for one token by ID as the token API decides it, `owner` for `DELETE /tokens/current`, `leaked` by value; `ci.token.revoked` carries the cause and the journal entry for every cause; `token.revoked` per token only for the revocations of the token API (single, self, by value), as R-AUTH-029 writes it for every type | No migration; one event per 1,000 tokens for the causes that end many; the token API keeps one rule for all types | A row revoked by an issuer's disable reads `admin`; the cause is in the event, not the row |
+| (b) The reasons of the token table, the cause in the event (chosen) | `mapping_deleted` for a mapping disabled, deleted or narrowed, `admin` for an issuer and the bulk revoke, `admin` or `owner` for one token by ID as the token API decides it, `owner` for `DELETE /tokens/current`, `leaked` by value; `ci.token.revoked` carries the cause and the journal entry for every cause; `token.revoked` per token only for the revocations of the token API (single, self, by value), as R-AUTH-029 writes it for every type | No migration; one event per 1,000 tokens for the causes that end many; the token API keeps one rule for all types | A row revoked by an issuer's disable reads `admin`; the cause is in the event, not the row |
 | (c) `token.revoked` per token for every cause as well | Both events always | One trail for every token | An issuer's disable writes one event per token, which R-CI-020's limit of 1,000 IDs per event exists to avoid |
 
 **Choice:** (b). The revoker ([internal/ci/revoke.go](../../internal/ci/revoke.go)) writes `ci.token.revoked` for the mapping, the issuer
@@ -4572,7 +4608,7 @@ serves, and shorten what the administrators grant.
   `ci.token.max_ttl` and needs no expiry of its own (its lifetime was the minimum over all its mappings); it refuses a version-1
   bundle with a member of version 2 and every other version. The version moved instead of adding optional members, because a reader
   of version 1 would ignore `expiresAt` and grant a project's contribution beyond its bound; it now refuses the bundle, as a storage
-  fault (H-427).
+  fault (H-427). Version 3 (2026-11-30, Q-CI-17 amended) replaced the reader of version 1.
 - **Revocation.** A system mapping's disable or delete revokes as before: the tokens it owns and those whose record lists it (it owns
   every token it contributes to). A project mapping's revokes the tokens it owns only. For the other tokens, the evaluator
   (`Index.CIGrants`) ignores a contribution after its expiry, and a contribution whose mapping a grant index at least as fresh as the

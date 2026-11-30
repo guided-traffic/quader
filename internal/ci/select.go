@@ -38,13 +38,14 @@ type Contribution struct {
 }
 
 // Frozen is the contribution as the token's bundle carries it: the inline grants bounded by the caps,
-// the groups, the caps themselves (claims.Freeze) and, for a project tier, the project.
+// the groups by principal ID, the mapping's grant version, the caps themselves (claims.Freeze) and, for a
+// project tier, the project.
 func (c Contribution) Frozen() claims.FrozenMapping {
-	var project *claims.FrozenProject
+	m := claims.FrozenMapping{Ref: c.Mapping.Ref, ID: c.Mapping.ID, Tier: c.Mapping.Tier, GrantVersion: c.Mapping.GrantVersion, Groups: c.Mapping.GroupIDs}
 	if c.Mapping.Project != "" {
-		project = &claims.FrozenProject{Key: c.Mapping.Project, ID: c.Mapping.ProjectID}
+		m.Project = &claims.FrozenProject{Key: c.Mapping.Project, ID: c.Mapping.ProjectID}
 	}
-	return claims.Freeze(c.Mapping.Ref, c.Mapping.ID, c.Mapping.Tier, project, c.Rendered, c.Caps)
+	return claims.Freeze(m, c.Rendered, c.Caps)
 }
 
 // Dropped is a matched mapping of a project tier whose grants did not render (R-CI-009 step 6, Q-CI-47): its tier

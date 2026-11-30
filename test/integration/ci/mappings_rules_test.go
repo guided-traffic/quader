@@ -318,7 +318,9 @@ func TestR_CI_010_TheWriteRulesCountWritesThroughPoliciesAndGroups(t *testing.T)
 	})
 
 	t.Run("a policy whose entry for the mapping writes", func(t *testing.T) {
-		wantStatus(t, e.do(a, "POST", path, mapping("via-policy", 4, all(eq("project_id", "1")), map[string]any{"policies": []string{"ci-write"}})), 201, "")
+		// Pinned and protected, so the policy may give the entry deploy (a widening past the rules is refused, R-CI-013).
+		wantStatus(t, e.do(a, "POST", path, mapping("via-policy", 4, all(eq("project_id", "1"), eq("ref_protected", true)),
+			map[string]any{"policies": []string{"ci-write"}})), 201, "")
 		pol := e.do(a, "GET", "/api/v1/permission-policies/ci-write", nil)
 		body := pol.JSON(t)
 		for _, en := range body["entries"].([]any) {
@@ -327,7 +329,8 @@ func TestR_CI_010_TheWriteRulesCountWritesThroughPoliciesAndGroups(t *testing.T)
 		wantStatus(t, e.do(a, "PUT", "/api/v1/permission-policies/ci-write", body, "If-Match", etag(pol)), 200, "")
 		m := e.do(a, "GET", path+"/via-policy", nil).JSON(t)
 		m["description"] = "now the policy writes"
-		// The save sees the entry's deploy: the private issuer's mapping has no pin and no ref_protected.
+		// The save sees the entry's deploy: without ref_protected, then without a pin on the private issuer.
+		m["match"] = all(eq("project_id", "1"))
 		wantStatus(t, e.do(a, "PUT", path+"/via-policy", m, "If-Match", "*"), 422, "unprotected_write")
 		m["match"] = all(eq("ref_protected", true))
 		wantStatus(t, e.do(a, "PUT", path+"/via-policy", m, "If-Match", "*"), 422, "unpinned_write")

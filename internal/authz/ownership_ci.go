@@ -130,8 +130,8 @@ func (o *Ownership) ciFacts(idx *Index, st *evalState, f ownFacts, k ownKey, c C
 	}
 	refsByID := identityRefs(idx, st.sub)
 	for _, cb := range st.ci.contributions {
-		for i, gid := range cb.groups {
-			refsByID[gid] = Ref{Kind: principal.KindGroup, Name: cb.groupNames[i]}
+		for _, gid := range cb.groups {
+			refsByID[gid] = Ref{Kind: principal.KindGroup, Name: idx.groupNames[gid]}
 		}
 		if cb.pid != "" {
 			refsByID[cb.pid] = Ref{Kind: principal.KindCI, Name: cb.name}

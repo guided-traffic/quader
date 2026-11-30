@@ -120,16 +120,19 @@ func TestR_CI_010_TheCompiledConditionCompilesNothingPerEvaluation(t *testing.T)
 	}
 }
 
-// Q-CI-17 as amended by Q-CI-47: the bundle is version 2 with a per-contribution expiry and the authorization epoch
-// of the exchange; a token issued before carries version 1, which still decodes, and nothing else does.
-func TestR_CI_009_TheBundleOfVersionTwoAndTheBundleOfVersionOne(t *testing.T) {
+// Q-CI-17 as amended by Q-CI-47 and R-CI-017: the bundle is version 3, with a per-contribution expiry, the authorization
+// epoch of the exchange, the groups of a contribution by principal ID and the grant version of its mapping; a bundle of an
+// earlier version does not decode (pre-alpha, no reader of an older shape).
+func TestR_CI_017_TheBundleCarriesGroupIDsAndGrantVersions(t *testing.T) {
 	at := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
-	sys := claims.Freeze("ci:gitlab-com/acme-read", "m-1", "system", nil, claims.Rendered{Groups: []string{"readers"}}, nil)
-	proj := claims.Freeze("ci:gitlab-com/web-read", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}, claims.Rendered{Groups: []string{"ci"}}, nil)
+	sysID := mapping("ci:gitlab-com/acme-read", "m-1", "system", nil, "0b5c6f7e-0000-4000-8000-000000000001")
+	sysID.GrantVersion = 4
+	sys := claims.Freeze(sysID, claims.Rendered{Groups: []string{"readers"}}, nil)
+	proj := claims.Freeze(mapping("ci:gitlab-com/web-read", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}), claims.Rendered{}, nil)
 	proj.ExpiresAt = &at
 	f := frozenOf(t, sys, proj)
 	f.AuthzEpoch = 42
-	if claims.FrozenVersion != 2 || f.Version != 2 {
+	if claims.FrozenVersion != 3 || f.Version != 3 {
 		t.Fatalf("the bundle this code writes is version %d", f.Version)
 	}
 	raw, err := json.Marshal(f)
@@ -143,23 +146,18 @@ func TestR_CI_009_TheBundleOfVersionTwoAndTheBundleOfVersionOne(t *testing.T) {
 	if back.AuthzEpoch != 42 || back.Contributions[0].ExpiresAt != nil || !back.Contributions[1].ExpiresAt.Equal(at) {
 		t.Fatalf("%+v", back)
 	}
+	if got := back.Contributions[0]; len(got.Groups) != 1 || got.Groups[0] != "0b5c6f7e-0000-4000-8000-000000000001" || got.GrantVersion != 4 {
+		t.Fatalf("the system contribution carries its groups by ID and its grant version: %+v", got)
+	}
 	if back.Contributions[1].ExpiredAt(at.Add(-time.Second)) || !back.Contributions[1].ExpiredAt(at) || back.Contributions[0].ExpiredAt(at.Add(time.Hour)) {
 		t.Fatal("ExpiredAt")
 	}
-	v1 := `{"version":1,"issuer":"gitlab-com","issuerId":"i-1","projectId":"4242","mappings":["ci:gitlab-com/acme-read"],"mappingIds":["m-1"],` +
-		`"contributions":[{"ref":"ci:gitlab-com/acme-read","id":"m-1","tier":"system","groups":["readers"]}]}`
-	old, err := claims.DecodeFrozen([]byte(v1))
-	if err != nil {
-		t.Fatalf("a bundle of version 1 does not decode: %v", err)
-	}
-	if old.Version != claims.FrozenVersion1 || old.AuthzEpoch != 0 || old.Contributions[0].ExpiresAt != nil {
-		t.Fatalf("%+v", old)
-	}
+	v3 := string(raw)
 	for name, s := range map[string]string{
-		"version 3":                       strings.Replace(v1, `"version":1`, `"version":3`, 1),
-		"version 1 with an epoch":         strings.Replace(v1, `"version":1`, `"version":1,"authzEpoch":7`, 1),
-		"version 1 with an expiry":        strings.Replace(v1, `"tier":"system"`, `"tier":"system","expiresAt":"2026-11-03T12:00:00Z"`, 1),
-		"version 2 with a negative epoch": strings.Replace(v1, `"version":1`, `"version":2,"authzEpoch":-1`, 1),
+		"version 2":                   strings.Replace(v3, `"version":3`, `"version":2`, 1),
+		"version 1":                   strings.Replace(v3, `"version":3`, `"version":1`, 1),
+		"a negative epoch":            strings.Replace(v3, `"authzEpoch":42`, `"authzEpoch":-1`, 1),
+		"a contribution of version 2": strings.Replace(v3, `"grantVersion":4`, `"grantVersion":0`, 1),
 	} {
 		if _, err := claims.DecodeFrozen([]byte(s)); err == nil {
 			t.Errorf("%s decoded", name)

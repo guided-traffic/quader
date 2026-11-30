@@ -159,6 +159,9 @@ func (s *Service) CreateIn(ctx context.Context, tx meta.Tx, actor Subject, in Po
 	if err := writeChildren(ctx, qs, id, rp); err != nil {
 		return Policy{}, err
 	}
+	if err := s.checkCI(ctx, tx, id, in.Project, collectOptions(opts)); err != nil {
+		return Policy{}, err
+	}
 	if err := s.o.Changes.Notify(tx, AreaAuthz, payloadVersion, changePayload{Type: "policy", ID: id}); err != nil {
 		return Policy{}, err
 	}
@@ -244,6 +247,9 @@ func (s *Service) Update(ctx context.Context, actor Subject, name string, expect
 		if err := writeChildren(ctx, qs, id, rp); err != nil {
 			return err
 		}
+		if err := s.checkCI(ctx, tx, id, current.Project, o); err != nil {
+			return err
+		}
 		if err := s.o.Changes.Notify(tx, AreaAuthz, payloadVersion, changePayload{Type: "policy", ID: id}); err != nil {
 			return err
 		}
@@ -260,6 +266,18 @@ func (s *Service) Update(ctx context.Context, actor Subject, name string, expect
 	}
 	out.Warnings = nonNilStrings(rp.warnings)
 	return out, epoch, nil
+}
+
+// checkCI asks the CI guard about the policy just written (R-CI-013); a delete only removes grants and asks nothing.
+func (s *Service) checkCI(ctx context.Context, tx meta.Tx, policyID string, project *string, o writeOpts) error {
+	if s.o.CIGuard == nil {
+		return nil
+	}
+	key := ""
+	if project != nil {
+		key = *project
+	}
+	return s.o.CIGuard.CheckPolicyTx(ctx, tx, policyID, key, o.showsCI)
 }
 
 // ownsPolicy checks, under the policy lock, that the policy under change belongs

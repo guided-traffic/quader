@@ -26,6 +26,7 @@ func mappingOf(tier string, priority int, name string, match claims.Node, g clai
 	m := Mapping{
 		ID: "id-" + name, Issuer: "gitlab-main", Name: name, Tier: tier, Priority: priority,
 		Enabled: true, SubjectKinds: []string{SubjectIDToken}, Match: match, Grants: g, Options: claims.Options{CrossProjectSource: claims.CrossProjectDeny},
+		GrantVersion: 1,
 	}
 	if key, ok := cutProject(tier); ok {
 		m.Project, m.ProjectID = key, "pid-"+key

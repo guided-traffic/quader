@@ -184,6 +184,52 @@ func TestR_CI_011_UnprotectedWrite(t *testing.T) {
 	})
 }
 
+// R-CI-013 (the owner's choice of 2026-11-30): a saved mapping is judged again with the actions a policy write would give
+// it, by every write rule of its save, unprotected_write included, which the issuer's PinViolation does not look at.
+func TestR_CI_013_APolicyWriteMeetsTheWriteRulesOfTheSave(t *testing.T) {
+	read := claims.Spec{Policies: []string{"ci-read"}}
+	pinnedNoRef := `{"all":[{"claim":"namespace_id","in":["4711"]},{"claim":"pipeline_source","equals":"push"}]}`
+	unpinnedProtected := `{"all":[{"claim":"namespace_path","equals":"acme"},{"claim":"ref_protected","equals":true}]}`
+	violation := func(f claims.IssuerFacts, in claims.SaveInput) reason.Reason {
+		t.Helper()
+		err := claims.WriteRuleViolation(f, in)
+		if err == nil {
+			return ""
+		}
+		r, _ := reasonOf(t, err)
+		return r
+	}
+	for _, tc := range []struct {
+		name    string
+		f       claims.IssuerFacts
+		match   string
+		actions []claims.Action
+		opt     bool
+		want    reason.Reason
+	}{
+		{"read through the policy passes on an unprotected ref", publicIssuer(), pinnedNoRef, []claims.Action{claims.Read}, false, ""},
+		{"deploy through the policy on an unprotected ref is unprotected_write", publicIssuer(), pinnedNoRef, []claims.Action{claims.Read, claims.Deploy}, false, reason.UnprotectedWrite},
+		{"allowUnprotectedRefs lets the deploy pass", publicIssuer(), pinnedNoRef, []claims.Action{claims.Deploy}, true, ""},
+		{"delete through the policy without a pin on a private issuer is unpinned_write", privateIssuer(), unpinnedProtected, []claims.Action{claims.Delete}, false, reason.UnpinnedWrite},
+		{"annotate is no write", privateIssuer(), unpinnedProtected, []claims.Action{claims.Annotate}, false, ""},
+	} {
+		t.Run("R-CI-013 "+tc.name, func(t *testing.T) {
+			in := input(t, tc.match, read)
+			in.PolicyActions, in.Options.AllowUnprotectedRefs = tc.actions, tc.opt
+			if got := violation(tc.f, in); got != tc.want {
+				t.Fatalf("%q, want %q", got, tc.want)
+			}
+		})
+	}
+	t.Run("R-CI-013 PinViolation alone misses unprotected_write", func(t *testing.T) {
+		in := input(t, pinnedNoRef, read)
+		in.PolicyActions = []claims.Action{claims.Deploy}
+		if claims.PinViolation(publicIssuer(), in) != nil || violation(publicIssuer(), in) != reason.UnprotectedWrite {
+			t.Fatal("the policy write's check must be the save's write rules, not the issuer's pin rules")
+		}
+	})
+}
+
 func TestR_CI_013_TheGrantSpecification(t *testing.T) {
 	t.Run("R-CI-013 manage is action_not_allowed", func(t *testing.T) {
 		g := npmPublish()

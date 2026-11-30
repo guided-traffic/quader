@@ -84,7 +84,7 @@ func (e *ciEnv) ciMappingRow(name string, priority int) ciMapping {
 	e.t.Helper()
 	pid := e.text(`INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'ci_mapping', $1) RETURNING id::text`, ciIssuerName+"/"+name)
 	id := e.text(`INSERT INTO ci_mappings (id, issuer_id, principal_id, name, priority, match, grants, created_by)
-	        VALUES (gen_random_uuid(), $1::uuid, $2::uuid, $3, $4, '{"claim":"project_id","op":"exists"}'::jsonb, '{}'::jsonb, 'test') RETURNING id::text`,
+	        VALUES (gen_random_uuid(), $1::uuid, $2::uuid, $3, $4, '{"claim":"project_id","present":true}'::jsonb, '{}'::jsonb, 'test') RETURNING id::text`,
 		e.issuerID, pid, name, priority)
 	return ciMapping{id: id, principalID: pid, name: name}
 }
@@ -105,12 +105,12 @@ func (e *ciEnv) policy(name string, actions, repositories []string, pkgs []strin
 	}
 }
 
-// contribution is a system-tier contribution of a mapping to a bundle (Q-CI-17).
+// contribution is a system-tier contribution of a mapping to a bundle (Q-CI-17), at the grant version a new mapping row has.
 func (m ciMapping) contribution(groups []string, inline ...claims.InlineGrant) claims.FrozenMapping {
 	for i := range inline {
 		inline[i].Ownership = inline[i].ResolvedOwnership()
 	}
-	return claims.FrozenMapping{Ref: m.ref(), ID: m.id, Tier: "system", Groups: groups, Inline: inline}
+	return claims.FrozenMapping{Ref: m.ref(), ID: m.id, Tier: "system", Groups: groups, Inline: inline, GrantVersion: 1}
 }
 
 // bundle is the frozen bundle of a token for a GitLab project.

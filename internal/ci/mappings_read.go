@@ -24,7 +24,8 @@ func projectNotFound(key string) error {
 }
 
 // readMappings converts rows and fills each mapping's policies from the principal lists of the policies
-// (R-CI-013), in the order of the rows.
+// (R-CI-013) and the names of its groups from their IDs, in the order of the rows. A group that no longer
+// exists drops out of the mapping's list (R-CI-013, R-AUTHZ-002).
 func readMappings(ctx context.Context, qs *q.Queries, rows []q.CiMappingListRow) ([]Mapping, error) {
 	out := make([]Mapping, 0, len(rows))
 	ids := make([]string, 0, len(rows))
@@ -60,7 +61,37 @@ func readMappings(ctx context.Context, qs *q.Queries, rows []q.CiMappingListRow)
 		sort.Strings(names)
 		out[i].Grants.Policies = names
 	}
-	return out, nil
+	return out, fillGroupNames(ctx, qs, out)
+}
+
+// fillGroupNames sets Grants.Groups to the names of the groups of GroupIDs that exist and drops the others from
+// GroupIDs, keeping the stored order.
+func fillGroupNames(ctx context.Context, qs *q.Queries, ms []Mapping) error {
+	var ids []string
+	for _, m := range ms {
+		ids = append(ids, m.GroupIDs...)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := qs.CiGroupsByID(ctx, ids)
+	if err != nil {
+		return err
+	}
+	byID := make(map[string]string, len(rows))
+	for _, r := range rows {
+		byID[r.ID] = r.Name
+	}
+	for i := range ms {
+		var kept, names []string
+		for _, id := range ms[i].GroupIDs {
+			if name, ok := byID[id]; ok {
+				kept, names = append(kept, id), append(names, name)
+			}
+		}
+		ms[i].GroupIDs, ms[i].Grants.Groups = kept, names
+	}
+	return nil
 }
 
 func listRows[R ~struct {
@@ -72,7 +103,7 @@ func listRows[R ~struct {
 	MaxTtlSecs                                                             int64
 	Options                                                                json.RawMessage
 	Description                                                            string
-	Version                                                                int64
+	Version, GrantVersion                                                  int64
 	CreatedBy                                                              string
 	CreatedUs, UpdatedUs                                                   int64
 },

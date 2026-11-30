@@ -232,11 +232,12 @@ func scopeItems(items []string, grants []InlineGrant) []string {
 	return items
 }
 
-// Freeze builds the contribution of one matched mapping to a token (Q-CI-17): its reference, ID,
-// tier and project, the groups it lists and its rendered inline grants bounded by its caps
-// ([ApplyCaps]), so a frozen grant never holds an action its own cap removes; the caps stay recorded
-// for the policy and group grants, which are bounded at use time.
-func Freeze(ref, id, tier string, project *FrozenProject, r Rendered, caps []Cap) FrozenMapping {
+// Freeze builds the contribution of one matched mapping to a token (Q-CI-17): the mapping's identity as m gives it
+// (reference, ID, tier, project, grant version and the IDs of the groups it lists, R-CI-013) and its rendered inline
+// grants bounded by its caps ([ApplyCaps]), so a frozen grant never holds an action its own cap removes; the caps stay
+// recorded for the policy and group grants, which are bounded at use time. A project tier lists no groups (Q-CI-26).
+func Freeze(m FrozenMapping, r Rendered, caps []Cap) FrozenMapping {
+	project := m.Project
 	capped := ApplyCaps(r, caps)
 	inline := make([]InlineGrant, 0, len(capped.Inline))
 	for _, g := range capped.Inline {
@@ -250,8 +251,9 @@ func Freeze(ref, id, tier string, project *FrozenProject, r Rendered, caps []Cap
 		}
 		inline = append(inline, c)
 	}
-	return FrozenMapping{
-		Ref: ref, ID: id, Tier: tier, Project: project,
-		Groups: slices.Clone(r.Groups), Inline: inline, Caps: slices.Clone(caps),
+	out := FrozenMapping{Ref: m.Ref, ID: m.ID, Tier: m.Tier, Project: project, GrantVersion: m.GrantVersion, Inline: inline, Caps: slices.Clone(caps)}
+	if project == nil {
+		out.Groups = slices.Clone(m.Groups)
 	}
+	return out
 }

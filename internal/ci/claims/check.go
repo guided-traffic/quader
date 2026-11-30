@@ -320,6 +320,15 @@ func PinViolation(f IssuerFacts, in SaveInput) error {
 	return nil
 }
 
+// WriteRuleViolation applies every write rule of a save to a saved mapping: pin_required (R-CI-005), unprotected_write
+// (R-CI-011) and unpinned_write (R-CI-010), in that order. in carries the stored condition, grants and options and the
+// actions the mapping's policies and groups give it after a policy write. A policy write that would make a listed
+// mapping fail one of them is refused (R-CI-013), so no mapping holds a write that its save would refuse; the sibling
+// [PinViolation] judges an issuer change, which moves only the pin settings.
+func WriteRuleViolation(f IssuerFacts, in SaveInput) error {
+	return checkWriteRules(f, in, in.Grants)
+}
+
 // warnings collects the findings of R-CI-010 and R-CI-011 that do not refuse the save, in a fixed
 // order: the condition's, the templates', the grants', the options'.
 func warnings(f IssuerFacts, in SaveInput, c Checked) []Warning {

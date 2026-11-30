@@ -51,7 +51,7 @@ config:
       - name: gitlab-main                  # example
         kind: gitlab                       # the only kind
         issuer: https://gitlab.example.com # example: exactly its iss
-        public_issuer: false               # example: only trusted people create groups and projects there
+        public_issuer: false               # example: see Public issuer below
         # example: a private CA's bundle, mounted with extraVolumes
         ca_bundle_ref: file:/var/run/secrets/gitlab-ca/ca.crt
 ```
@@ -62,7 +62,7 @@ Every field with its default: [`ci.issuers`](../reference/configuration.md#ci).
   disabled, its tokens revoked, its mappings kept. `name`, `issuer` and `kind` never change.
 - **New issuer** checks the discovery document and the keys before it saves. The `worker` replicas keep the keys current.
 - **Public issuer**, on by default and always for gitlab.com, requires every mapping to be **pinned** on an ID claim such as
-  `project_id` (`pin_required`). Switch it off only if only trusted people can create groups and projects there: off, a
+  `project_id` (`pin_required`). Switch it off only where only trusted people create groups and projects: off, a
   read-only mapping may match by path and follows freed paths.
 - An ID token that also names another service is refused: one `id_tokens:` entry per service.
 
@@ -73,8 +73,8 @@ Every field with its default: [`ci.issuers`](../reference/configuration.md#ci).
 - Because the first match decides, a mapping lists everything its jobs need, reading included: narrow rules at low numbers, broad
   ones at high numbers.
 - A mapping grants by **inline grants**, frozen into the token, and by **policies** that name it and, in the `system` tier, **groups**,
-  both read at use. Saving a mapping that lists a policy adds its entry with `read`, recorded as the policy's own
-  `authz.policy.updated`; widen the entry in the policy to let the mapping write.
+  both read at use. Saving a mapping adds its entry to each listed policy with `read`; widen it there to let the
+  mapping write, within the rules below (`409 mappings_widened`).
 - A project's mapping names its project's repositories by bare key (`@any` is all of them), its project's policies, no groups.
 
 | Saving refuses | When |
@@ -157,8 +157,8 @@ the lifetime. The claim snapshot of an issuance record, or of a refused exchange
 | An instance's tokens | Disable or delete the issuer |
 
 > [!WARNING]
-> Disabling a mapping lets its jobs fall through to the next mapping of the tier, which may grant more: test the tier first. Editing
-> a mapping leaves issued tokens as they are: revoke them by mapping.
+> Disabling a mapping lets its jobs fall through to the next mapping of the tier, which may grant more: test the tier first. Every
+> edit but an added grant, a longer lifetime or a description ends its issued tokens: rerun its jobs.
 
 A job that fails before its last step keeps its token until it expires, 15 minutes by default.
 

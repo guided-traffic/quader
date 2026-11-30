@@ -24,9 +24,10 @@ test/oidcstub.
 - **A CI token carries its frozen grants** (Q-CI-17): `claims.Frozen` is written to `api_token.ci_context` by the exchange, read into the token
   cache entry, and travels `token.Info.CI` → `auth.Result.CI` → `httpserver.Principal.CI` → `authz.Subject.CI`. It is per contributing mapping
   (Q-CI-17 as amended 2026-11-02): `Frozen.Contributions` holds one `claims.FrozenMapping` per tier that matched, with its tier, its project
-  (key and ID) for a project tier, its groups, its inline grants, its caps and, since version 2, its own `ExpiresAt`; a cap bounds only its own
-  mapping's grants (R-CI-012). Policy and group grants stay live through the principal set (`Subject.Mappings`, each contribution's `Groups`). The
-  JSON is versioned (`claims.FrozenVersion` 2, with `AuthzEpoch`); `claims.DecodeFrozen` checks it and still reads version 1 (Q-CI-47).
+  (key and ID) for a project tier, its groups by principal ID, its inline grants, its caps, its mapping's `GrantVersion` and its own
+  `ExpiresAt`; a cap bounds only its own mapping's grants (R-CI-012). Policy and group grants stay live through the principal set
+  (`Subject.Mappings`, each contribution's `Groups`). The JSON is versioned (`claims.FrozenVersion` 3, with `AuthzEpoch`);
+  `claims.DecodeFrozen` reads version 3 only ([below](#issued-tokens-follow-a-narrowing)).
 - **Each contribution is its tier's** (Q-CI-47, [below](#fix-wave-a-tier-isolation-and-issuer-hardening)). The token belongs to the system tier's
   contributing mapping, else to the longest-lived project contribution (`tokenOwner`); a project's render failure, `max_ttl_seconds` and disable or
   delete reach its own contribution only, and the evaluator drops a contribution after its `ExpiresAt` and once an index at least as fresh as the
@@ -81,7 +82,7 @@ values are `NULLIF(text, '')` or `0`. [TestCIMigration](../../test/integration/p
 
 | Step | Where |
 |---|---|
-| W4 builds the bundle | `Frozen{Version: claims.FrozenVersion, Issuer, IssuerID, ProjectID, ProjectPath, CrossProject, AuthzEpoch}` (the epoch of `CiExchangeClock`), then `Frozen.Add(claims.Freeze(ref, id, tier, project, rendered, caps))` per contributing mapping in evaluation order (`Freeze` bounds the inline grants by the mapping's caps), then `claims.NarrowFrozen` with the request's `scope` items, then `ExpiresAt` = the clock's `now()` plus the window of `ComputeLifetime` for every contribution whose window is shorter than the token's; `Frozen.Check` before the write |
+| W4 builds the bundle | `Frozen{Version: claims.FrozenVersion, Issuer, IssuerID, ProjectID, ProjectPath, CrossProject, AuthzEpoch}` (the epoch of `CiExchangeClock`), then `Frozen.Add(claims.Freeze(identity, rendered, caps))` per contributing mapping (`Contribution.Frozen`: the identity carries ref, ID, tier, project, group IDs and grant version) in evaluation order (`Freeze` bounds the inline grants by the mapping's caps), then `claims.NarrowFrozen` with the request's `scope` items, then `ExpiresAt` = the clock's `now()` plus the window of `ComputeLifetime` for every contribution whose window is shorter than the token's; `Frozen.Check` before the write |
 | W4 issues the token in the exchange transaction | `token.Service.IssueCITx(ctx, tx, token.CITRequest{OwnerID: the owner's principal (tokenOwner), Frozen, Scope, TTL, Claims, Source})` in [cit.go](../../internal/auth/token/cit.go) (built by W5): `created_via` `ci-exchange`, the owner read `FOR SHARE` and checked active and of kind `ci_mapping`, the expiry the database clock plus `TTL` (1 s to `auth.tokens.cit.max_ttl`), `Frozen.Check` before the write, `token.created` with `ciIssuer`, `ciMappings`, `ciClaims`; no user token list, no per-principal limit; the issuance record is written beside it (`CiExchangeInsertIssuance`) with `grants` = the same bundle and `expires_us` = `CITIssued.ExpiresAt` |
 | the validator reads it | `Service.load` decodes `ci_context` into `Info.CI` for type `cit` with `claims.DecodeFrozen` (built, W5): a missing bundle, another version and an inconsistent bundle are storage faults, never an acceptance |
 | the stage and the chain pass it on | `auth.Result.CI`, `Principal.CI` and `Principal.Mappings` ([m1_convert.go](../../internal/app/m1_convert.go)), `authz.Subject.CI` ([edge/subject.go](../../internal/api/edge/subject.go)) (done) |
@@ -472,17 +473,17 @@ issuance API with the project's view (R-CI-020, Q-CI-26), the two retention task
 [Q-CI-38](../spec/gitlab-ci-oidc.md#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation) (the row reason
 and the events of a revocation), [Q-CI-39](../spec/gitlab-ci-oidc.md#q-ci-39--a-refused-install-of-a-ci-token-answers-as-every-refused-read)
 (a refused install is a `404` under `hide_existence`), [Q-CI-40](../spec/gitlab-ci-oidc.md#q-ci-40--what-a-ci-publish-claims-when-several-grants-allow-it-and-what-an-added-ci-project-owner-shows)
-(a `bind_project` grant decides the claim; an added project owner's display). The gaps are H-415 to H-417 of
-[ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
+(a `bind_project` grant decides the claim; an added project owner's display). H-415 and H-417 of that time are closed
+([below](#issued-tokens-follow-a-narrowing)), H-416 stays on [ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
 
 ### Files
 
 | File | Responsibility |
 |---|---|
-| [authz/ci.go](../../internal/authz/ci.go) | `CIProject`, `CIGrants` (the contributions resolved against the index: the mapping principal by name, the listed groups by name through `Index.groups`, the project of a project tier), `ciGrantedBy` (per contribution: never `manage`, only `read` under the cap, the project's own policies for a project tier, the inline grants through the token scope's matcher and only on the project's repositories), `ciReadShape`, `ciWriteOf` (whether a `bind_project` grant allows the write, the claimers of rule 2) |
-| [authz/ownership_ci.go](../../internal/authz/ownership_ci.go) | the owner identities of a CI token (`ciOwnFacts`: the project by issuer ID and project ID, the mappings and groups also by principal name), the claim of the project, the display update, `ci.package_ownership.claimed` and `.conflict`, the reference `ci:<issuer>:project:<id>` in the owner operations and in `GET /package-owners` |
+| [authz/ci.go](../../internal/authz/ci.go) | `CIProject`, `CIGrants` (the contributions resolved against the index: the mapping principal by name, the listed groups by principal ID, the project of a project tier), `ciGrantedBy` (per contribution: never `manage`, only `read` under the cap, the project's own policies for a project tier, the inline grants through the token scope's matcher and only on the project's repositories), `ciReadShape`, `ciWriteOf` (whether a `bind_project` grant allows the write, the claimers of rule 2) |
+| [authz/ownership_ci.go](../../internal/authz/ownership_ci.go) | the owner identities of a CI token (`ciOwnFacts`: the project by issuer ID and project ID, the groups by principal ID, the mappings also by principal name), the claim of the project, the display update, `ci.package_ownership.claimed` and `.conflict`, the reference `ci:<issuer>:project:<id>` in the owner operations and in `GET /package-owners` |
 | [authz/ownership.go](../../internal/authz/ownership.go) | the hooks: `keyFor`, `ciResolveClaimers` in `CheckTx` and `PrecheckWrite`, the CI owner in `judge`, `ownerOfRow`, `ClaimTx`, `recordClaim`, `AddOwnerTx`, `RemoveOwnerTx`'s journal entry, `ownedRows` |
-| [authz/index.go](../../internal/authz/index.go), [decide.go](../../internal/authz/decide.go), [visible.go](../../internal/authz/visible.go) | `Index.groups`, `grant.project`; `evalState.isCI` and `ci`; the CI branch of `allowedAction` and `readShape` |
+| [authz/index.go](../../internal/authz/index.go), [decide.go](../../internal/authz/decide.go), [visible.go](../../internal/authz/visible.go) | `Index.groupNames` (a group's name for a claim's display), `grant.project`; `evalState.isCI` and `ci`; the CI branch of `allowedAction` and `readShape` |
 | [auth/token/cit.go](../../internal/auth/token/cit.go) | `IssueCITx`, `checkCIT`, `decodeCIContext` (with `claims.DecodeFrozen`), `RecordCIRevoked` (at most 1,000 IDs per event, the journal entry), `recordCIRevoked` (called by `revokeTree`: causes `single` and `self`) |
 | [ci/revoke.go](../../internal/ci/revoke.go) | `TokenRevoker`: `RevokeMappingTx` (the tokens the mapping owns, for a system mapping also those it contributes to, Q-CI-47), `RevokeIssuerTx`, `RevokeMatching` (422 without `issuer` or a filter, 404 for an unknown issuer) |
 | [ci/issuances.go](../../internal/ci/issuances.go) | `IssuanceStore`: `List`, `ListForProject` (found through the bundle's contributions, shown with the project's mappings only and without the scope strings, the person and the client, `onlyProject`, Q-CI-52), `Get` with the usage summary, `CleanupReplay`, `RetainIssuances` (single-statement batches of 1,000), `ActiveTokens`, `IssuanceSortKey` |
@@ -552,13 +553,14 @@ answer, the prefix order, the replay margin, the issuer re-read). The gaps are H
 
 ### What the other packages rely on
 
-- **The bundle is version 2.** Write `claims.FrozenVersion`; set `Frozen.AuthzEpoch` from the transaction (`CiExchangeClock`) and a
-  contribution's `ExpiresAt` only when its window is shorter than the token's. `DecodeFrozen` reads versions 2 and 1; a reader of an
-  issuance record's `grants` (the issuance views) sees `expiresAt` and `authzEpoch` beside the members it knew.
+- **The bundle is version 3.** Write `claims.FrozenVersion`; set `Frozen.AuthzEpoch` from the transaction (`CiExchangeClock`) and a
+  contribution's `ExpiresAt` only when its window is shorter than the token's; every contribution carries `GrantVersion` (at least 1)
+  and a system tier's group IDs. `DecodeFrozen` reads version 3 only; a reader of an issuance record's `grants` (the issuance views)
+  sees `expiresAt`, `authzEpoch`, `grantVersion` and group IDs.
 - **The evaluator drops contributions.** Code that builds a CI `Subject` by hand (a test) and expects every contribution to count either
-  lists the mappings in `Snapshot.CIMappings` or sets `Frozen.AuthzEpoch` above the index's epoch (`laterEpoch` in
+  lists the mappings in `Snapshot.CIMappings` at the contributions' grant versions or sets `Frozen.AuthzEpoch` above the index's epoch (`laterEpoch` in
   [authz/ci_test.go](../../internal/authz/ci_test.go)). The grant index reads `CiMappingsActive` in its snapshot.
-- **A mapping write notifies `authz`** on create, enable, disable and delete (payload `{"type": "ci_mapping", "id": …}`), so a test that
+- **A mapping write notifies `authz`** on create, enable, disable, delete and every edit but a pure widening (payload `{"type": "ci_mapping", "id": …}`), so a test that
   uses a token right after such a write waits for the replicas' index (`xenv.settled`) as it does after a policy change.
 - **`Select` has no trace.** The dry run calls `SelectTraced`; `MappingSet` built with `newMappingSet` (`loadSet`, `SetTx`) holds the
   compiled conditions and the evaluation order, and a set built by hand is compiled and sorted per call.
@@ -590,6 +592,29 @@ answer, the prefix order, the replay margin, the issuer re-read). The gaps are H
 | [revoke_bound_test.go](../../test/integration/ci/revoke_bound_test.go) | the revocations of a mapping and an issuer read the unexpired issuance records only (3,000 expired records beside 20,000 live tokens of other kinds) |
 | [declared_test.go](../../test/integration/ci/declared_test.go) `TestR_CI_001_ADeclaredIssuerKeepsItsIssuerURL` | `quader migrate` refuses a changed issuer URL, naming both, and applies the new instance under a new name |
 | `TestR_CI_009_*`, `TestR_CI_016_*`, `TestR_CI_007_AnUnknownScopeKeyAnswersAsANotGrantedOne`, `TestR_CI_018_*` of [internal/ci](../../internal/ci), [internal/authz](../../internal/authz/ci_test.go), [internal/ci/claims](../../internal/ci/claims/bounds_test.go), [internal/config](../../internal/config/ci_test.go) | the selection per tier, the lifetimes, the bundle of the exchange, the evaluator's drop, version 2 and 1, the size bounds, the compiled condition against the trace, the scope answer, the stored expiry, the configuration floors |
+
+## Issued tokens follow a narrowing
+
+The owner's choice D5 (c) of 2026-11-30 closes three gaps where each arises ([R-CI-013](../spec/gitlab-ci-oidc.md#r-ci-013--grant-specification),
+[R-CI-017](../spec/gitlab-ci-oidc.md#r-ci-017--ci-token-identity-presentation-and-revocation),
+[R-AUTHZ-002](../spec/authorization.md#r-authz-002--principals-and-the-principal-set-of-a-request)); no setting was added.
+
+| Gap | What holds now | Where |
+|---|---|---|
+| a group created again under a listed name (was H-417) | a mapping stores its groups by principal ID (`storedGrants`), a read shows the names of those that exist (`fillGroupNames`), the bundle and the evaluator use the IDs | [mappings_store.go](../../internal/ci/mappings_store.go), [mappings_read.go](../../internal/ci/mappings_read.go), [authz/ci.go](../../internal/authz/ci.go) |
+| a narrowed mapping's issued tokens (was H-415) | every replacement that `widens` does not accept (the restore's `mappingNarrower`, read in reverse) runs `endGrants`: `RevokeMappingTx`, `CiMappingEndGrants` (`grant_version + 1`), the area `authz`; `ciContributes` compares the contribution's `GrantVersion` with `CiMappingsActive`'s | [mappings_write.go](../../internal/ci/mappings_write.go), [journal_replay.go](../../internal/ci/journal_replay.go) `writeMapping`, [authz/ci.go](../../internal/authz/ci.go) |
+| a policy widened after the save (was H-412) | `authz.Service` calls `ServiceOptions.CIGuard` after a create's or update's entries are written; `ci.PolicyGuard` reads the mappings the entries reach (`CiMappingsOfPolicy`), their actions (`mappingActions`) and applies `claims.WriteRuleViolation`; 409 `mappings_widened`, names only for `authz.ShowsCIMappings` (the handlers pass it to a holder of `ci:read`) or the policy's own project | [policy_guard.go](../../internal/ci/policy_guard.go), [authz/store.go](../../internal/authz/store.go), [authz_api.go](../../internal/api/v1/authz_api.go) `policyWriteOpts` |
+
+The mapping save and the issuer's pin check lock the principal rows of the mapping and its groups (`CiPrincipalsLock`) before they read
+the actions; a policy write's entries take the same rows' key-share lock through their foreign key, so the two serialise. Migration
+`00167` adds `ci_mappings.grant_version`; a group name stored before it names no group and drops out (pre-alpha, no data carried over).
+
+| Test | Tier | Time, data |
+|---|---|---|
+| `TestR_CI_017_TheBundleCarriesGroupIDsAndGrantVersions`, `TestR_CI_013_APolicyWriteMeetsTheWriteRulesOfTheSave` ([internal/ci/claims](../../internal/ci/claims)) | unit | milliseconds, none |
+| `TestR_CI_017_EveryEditButAPureWideningEndsTheIssuedGrants`, `TestR_CI_013_ARefusedPolicyWriteNamesOnlyTheMappingsTheCallerMayRead` ([narrowing_test.go](../../internal/ci/narrowing_test.go)) | unit | milliseconds, none |
+| `TestR_AUTHZ_002_AGroupCreatedAgainUnderAListedNameGivesTheTokenNothing`, the grant-version case of `TestR_CI_009_AContributionEndsWithoutTheOthers` ([authz/ci_test.go](../../internal/authz/ci_test.go)) | unit | milliseconds, none |
+| `TestR_CI_017_ANarrowingEndsWhatTheIssuedTokensHold`, `TestR_AUTHZ_002_AMappingListsItsGroupsByID`, `TestR_CI_013_APolicyWriteThatWouldWidenAMappingIsRefused` ([narrowing_test.go](../../test/integration/ci/narrowing_test.go)) | integration, one web replica | about 11 s, 3 s and 5 s; JSON bodies of bytes |
 
 ## W7: the end-to-end tests on kind
 

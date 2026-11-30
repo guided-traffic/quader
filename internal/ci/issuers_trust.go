@@ -77,7 +77,9 @@ func (s *Service) checkPinsTx(ctx context.Context, qs *q.Queries, before, next I
 }
 
 // unpinnedMappings lists the mappings of the issuer that fail claims.PinViolation under its settings next, in
-// evaluation order.
+// evaluation order. The principal rows of the mappings and their groups are locked first (CiPrincipalsLock), so a
+// policy write that widens one of them in the meantime is counted here or meets the issuer's new settings in its own
+// check (PolicyGuard).
 func unpinnedMappings(ctx context.Context, qs *q.Queries, next Issuer) ([]string, error) {
 	rows, err := qs.CiMappingsOfIssuerID(ctx, next.ID)
 	if err != nil {
@@ -87,37 +89,57 @@ func unpinnedMappings(ctx context.Context, qs *q.Queries, next Issuer) ([]string
 	if err != nil || len(ms) == 0 {
 		return nil, err
 	}
-	pids := make([]string, 0, len(ms))
-	for _, m := range ms {
-		pids = append(pids, m.PrincipalID)
-	}
-	binds, err := qs.CiMappingPolicyBindings(ctx, pids)
+	acts, err := mappingActions(ctx, qs, ms, true)
 	if err != nil {
 		return nil, err
 	}
 	facts := claims.IssuerFacts{Kind: next.Kind, PublicIssuer: next.PublicIssuer, PinClaims: next.PinClaims, RequiredClaims: next.RequiredClaims}
 	var out []string
+	for i, m := range ms {
+		if claims.PinViolation(facts, claims.SaveInput{Name: m.Name, Match: m.Match, Grants: m.Grants, PolicyActions: acts[i]}) != nil {
+			out = append(out, m.Name)
+		}
+	}
+	return out, nil
+}
+
+// mappingActions returns, per mapping of ms, the actions its policies and groups give it now, as the evaluator counts
+// them: a project tier's own project's policies only (Q-CI-26), a system tier's groups by ID. With lock, the principal
+// rows of the mappings and of their groups are locked first (CiPrincipalsLock), in one statement and in ID order.
+func mappingActions(ctx context.Context, qs *q.Queries, ms []Mapping, lock bool) ([][]claims.Action, error) {
+	pids := make([]string, 0, len(ms))
+	locked := make([]string, 0, len(ms))
 	for _, m := range ms {
-		var acts []claims.Action
+		pids = append(pids, m.PrincipalID)
+		locked = append(locked, m.PrincipalID)
+		locked = append(locked, m.GroupIDs...)
+	}
+	if lock {
+		if _, err := qs.CiPrincipalsLock(ctx, locked); err != nil {
+			return nil, err
+		}
+	}
+	binds, err := qs.CiMappingPolicyBindings(ctx, pids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([][]claims.Action, len(ms))
+	for i, m := range ms {
 		for _, b := range binds {
-			// A project tier is granted by its project's own policies only (Q-CI-26), as the evaluator counts them.
 			if b.PrincipalID == m.PrincipalID && (m.Project == "" || b.Project == m.Project) {
 				for _, a := range b.Actions {
-					acts = append(acts, claims.Action(a))
+					out[i] = append(out[i], claims.Action(a))
 				}
 			}
 		}
-		if len(m.Grants.Groups) > 0 && m.Project == "" {
-			groupActs, err := qs.CiGroupActions(ctx, m.Grants.Groups)
+		if len(m.GroupIDs) > 0 && m.Project == "" {
+			groupActs, err := qs.CiGroupActions(ctx, m.GroupIDs)
 			if err != nil {
 				return nil, err
 			}
 			for _, a := range groupActs {
-				acts = append(acts, claims.Action(a))
+				out[i] = append(out[i], claims.Action(a))
 			}
-		}
-		if claims.PinViolation(facts, claims.SaveInput{Name: m.Name, Match: m.Match, Grants: m.Grants, PolicyActions: acts}) != nil {
-			out = append(out, m.Name)
 		}
 	}
 	return out, nil

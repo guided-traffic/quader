@@ -6,6 +6,7 @@ import (
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/project"
@@ -66,6 +67,8 @@ func (a *App) wireAuthz(ctx context.Context, in infra, repo repositoryArea, id i
 	svc := authz.NewService(authz.ServiceOptions{
 		DB: in.db, Changes: in.changes, Principals: id.principals, Repositories: repo.reader, Recorder: in.rec,
 		Formats: catalog.Default(),
+		// A policy write that would give a CI mapping writes its save rules refuse is refused (R-CI-013).
+		CIGuard: ci.PolicyGuard{},
 	})
 	projects := project.New(project.Options{
 		DB: in.db, Changes: in.changes, Principals: id.principals, Repositories: repo.reader, Policies: svc, Recorder: in.rec,

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -23,15 +24,17 @@ import (
 //	⋃ over the contributions m of (policy grants of m.Ref ∪ group grants of m.Groups ∪ m.Inline) ∩ m.Caps
 //
 // then the token scope as the ceiling it is for every token (R-AUTHZ-013). Only the contributions that still count
-// are in the union (ciContributes, Q-CI-47): not one after its own ExpiresAt, and not one whose mapping an index at
-// least as fresh as the bundle's AuthzEpoch no longer holds as enabled with an active principal. Further,
+// are in the union (ciContributes, Q-CI-47, R-CI-017): not one after its own ExpiresAt, and not one whose mapping an index
+// at least as fresh as the bundle's AuthzEpoch no longer holds as enabled with an active principal at the contribution's
+// grant version. Further,
 //
 //   - the policy grants of m are those of the policies whose entries name the mapping principal
 //     "ci:<issuer>/<mapping>" (Index.ci resolves the name); for a project tier only the project's own policies
 //     count (Q-CI-26);
-//   - the group grants of m are those of the groups m lists, resolved by name through the index (Index.groups),
-//     because the stage resolves no group membership for a mapping principal; a project tier lists no groups
-//     (Q-CI-26), and a bundle that names some for one is not trusted with them;
+//   - the group grants of m are those of the groups m lists, by principal ID (R-CI-013), because the stage resolves
+//     no group membership for a mapping principal: a group deleted since holds no grant, and one created again under
+//     its name is another principal (R-AUTHZ-002); a project tier lists no groups (Q-CI-26), and a bundle that names
+//     some for one is not trusted with them;
 //   - the inline grants of m are matched like the elements of a token scope (one matcher for policies, scopes
 //     and CI grants, R-AUTHZ-014); for a project tier only against the repositories of m.Project, so `@any`
 //     means "every repository of the project"; they name the project's repositories by bare key (R-AUTHZ-004),
@@ -71,8 +74,8 @@ type ciContribution struct {
 	// name is the mapping principal's name, "<issuer>/<mapping>"; pid its ID in the index, "" when no policy
 	// entry names it (then it holds no policy grant).
 	name, pid string
-	// groups are the IDs of the listed groups that a policy entry names, groupNames their names.
-	groups, groupNames []string
+	// groups are the principal IDs of the listed groups (system tier only).
+	groups []string
 	// project is the quader project ID of a project tier, "" for the system tier. The inline grants of
 	// every contribution are read in the instance context: Freeze wrote a project tier's bare keys as
 	// instance selectors (Q-CI-67), and inlineFor bounds such a tier to its project (R-AUTHZ-026).
@@ -88,29 +91,34 @@ type CIGrantSet struct {
 	contributions []ciContribution
 }
 
-// activeCIMappings is the set of the active CI mappings of a snapshot (Q-CI-47).
-func activeCIMappings(ids []string) map[string]bool {
-	out := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
+// activeCIMappings maps the active CI mappings of a snapshot to their grant versions (Q-CI-47, R-CI-017).
+func activeCIMappings(rows []q.CiMappingsActiveRow) map[string]int64 {
+	out := make(map[string]int64, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.GrantVersion
 	}
 	return out
 }
 
-// ciContributes reports whether a contribution of the bundle still gives its grants (Q-CI-47): not after its own
-// expiry (claims.FrozenMapping.ExpiresAt, a project tier's maxTtlSeconds), and not once its mapping is no longer
-// active, which an index at least as fresh as the token's exchange decides. Every write that creates, enables,
-// disables or deletes a mapping notifies the area authz in its transaction, and the exchange read the epoch after
-// the issuer row FOR SHARE, so an index at the bundle's epoch or later holds every contributing mapping that is
-// still enabled with an active principal. An older index cannot know a mapping created just before the exchange:
-// the token's issuance is the newer evidence, and the contribution stays until the index catches up, within the
-// bound of R-AUTHZ-028. Disabling or deleting a project mapping thus ends its contribution to the tokens other
-// tiers own within that bound, without revoking them (R-CI-017).
+// ciContributes reports whether a contribution of the bundle still gives its grants (Q-CI-47, R-CI-017): not after its
+// own expiry (claims.FrozenMapping.ExpiresAt, a project tier's maxTtlSeconds), and not once its mapping is no longer
+// active or was narrowed since the exchange, which an index at least as fresh as the token's exchange decides. Every
+// write that creates, enables, disables, deletes or narrows a mapping notifies the area authz in its transaction, and
+// the exchange read the epoch after the issuer row FOR SHARE, so an index at the bundle's epoch or later holds every
+// contributing mapping that is still enabled with an active principal, at its current grant version. An older index
+// cannot know a mapping created just before the exchange: the token's issuance is the newer evidence, and the
+// contribution stays until the index catches up, within the bound of R-AUTHZ-028. Disabling, deleting or narrowing a
+// project mapping thus ends its contribution to the tokens other tiers own within that bound, without revoking them
+// (R-CI-017).
 func (x *Index) ciContributes(f *claims.Frozen, m claims.FrozenMapping, now time.Time) bool {
 	if m.ExpiredAt(now) {
 		return false
 	}
-	return x.label.AuthzEpoch < f.AuthzEpoch || x.ciActive[m.ID]
+	if x.label.AuthzEpoch < f.AuthzEpoch {
+		return true
+	}
+	v, ok := x.ciActive[m.ID]
+	return ok && v == m.GrantVersion
 }
 
 // CIGrants resolves the bundle of a CI subject against the index. A subject without Subject.CI yields an empty
@@ -132,11 +140,7 @@ func (x *Index) ciGrantsAt(sub Subject, now time.Time) CIGrantSet {
 		if m.Project != nil {
 			c.project = m.Project.ID
 		} else {
-			for _, g := range m.Groups {
-				if id := x.groups[g]; id != "" {
-					c.groups, c.groupNames = append(c.groups, id), append(c.groupNames, g)
-				}
-			}
+			c.groups = m.Groups
 		}
 		out.contributions = append(out.contributions, c)
 	}
@@ -403,8 +407,9 @@ func (e *Engine) ciWriteOf(g CIGrantSet, idx *Index, r *repoInfo, c Coordinate) 
 }
 
 // ciIdentities are the owner identities of a CI subject other than its project (R-AUTHZ-018 rule 1, R-CI-015):
-// the principal IDs the index knows for its mappings and listed groups, and the references by name, which
-// match an owner row whose principal the index does not know (a mapping or a group that no policy names).
+// the principal IDs of its listed groups and the IDs the index knows for its mappings, and the references of its
+// mappings by name, which match an owner row whose principal the index does not know (a mapping that no policy
+// names).
 func (g CIGrantSet) ciIdentities() (ids []string, refs []string) {
 	for _, c := range g.contributions {
 		if c.pid != "" {
@@ -412,11 +417,6 @@ func (g CIGrantSet) ciIdentities() (ids []string, refs []string) {
 		}
 		ids = append(ids, c.groups...)
 		refs = append(refs, "ci:"+c.name)
-		if c.project == "" {
-			for _, name := range c.m.Groups {
-				refs = append(refs, "group:"+name)
-			}
-		}
 	}
 	return ids, refs
 }

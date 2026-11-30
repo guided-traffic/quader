@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // The CI evaluator (R-AUTHZ-014, R-CI-012, R-CI-013, R-CI-015) on the grant index, without PostgreSQL: the
@@ -42,14 +43,15 @@ func frozenOf(projectID string, contributions ...claims.FrozenMapping) *claims.F
 	return f
 }
 
-// systemTier is a contribution of the system tier; name is "<issuer>/<mapping>".
+// systemTier is a contribution of the system tier at grant version 1; name is "<issuer>/<mapping>", groups are principal
+// IDs (R-CI-013).
 func systemTier(name string, groups []string, inline ...claims.InlineGrant) claims.FrozenMapping {
-	return claims.FrozenMapping{Ref: "ci:" + name, ID: "m-" + name, Tier: "system", Groups: groups, Inline: inline}
+	return claims.FrozenMapping{Ref: "ci:" + name, ID: "m-" + name, Tier: "system", Groups: groups, Inline: inline, GrantVersion: 1}
 }
 
-// projectTier is a contribution of the tier of project key, whose quader ID is id.
+// projectTier is a contribution of the tier of project key, whose quader ID is id, at grant version 1.
 func projectTier(name, key, id string, inline ...claims.InlineGrant) claims.FrozenMapping {
-	return claims.FrozenMapping{Ref: "ci:" + name, ID: "m-" + name, Tier: "project:" + key, Project: &claims.FrozenProject{Key: key, ID: id}, Inline: inline}
+	return claims.FrozenMapping{Ref: "ci:" + name, ID: "m-" + name, Tier: "project:" + key, Project: &claims.FrozenProject{Key: key, ID: id}, Inline: inline, GrantVersion: 1}
 }
 
 func capped(m claims.FrozenMapping) claims.FrozenMapping {
@@ -113,7 +115,7 @@ func npmRead(repo, pkg string) Coordinate {
 // naming the groups they list and the frozen inline grants.
 func TestR_AUTHZ_014_TheRightsOfACITokenAreTheUnionOfItsThreeKinds(t *testing.T) {
 	e, idx := ciEngine(t)
-	sub := ciSubject(frozenOf("101", systemTier("gitlab-internal/acme", []string{"team-web"},
+	sub := ciSubject(frozenOf("101", systemTier("gitlab-internal/acme", []string{idWeb},
 		inline([]string{"it/npm-internal"}, []string{"@acme-billing/*"}, "", claims.Read, claims.Deploy))))
 	for _, tc := range []struct {
 		name string
@@ -150,6 +152,22 @@ func TestR_AUTHZ_014_TheRightsOfACITokenAreTheUnionOfItsThreeKinds(t *testing.T)
 			t.Fatal("a CI token holds a capability or a project")
 		}
 	})
+}
+
+// R-AUTHZ-002, R-CI-013: a CI token carries the groups of its mappings by principal ID, so a group deleted and created again
+// under the listed name is another principal and gives the token nothing, issued before or after the re-creation.
+func TestR_AUTHZ_002_AGroupCreatedAgainUnderAListedNameGivesTheTokenNothing(t *testing.T) {
+	e, idx := ciEngine(t)
+	// The index holds team-web as idWeb, which ci-readers-loose grants read on npm-loose; no policy names the mapping none,
+	// which listed the group team-web that was deleted since, under its own ID.
+	old := ciSubject(frozenOf("101", systemTier("gitlab-internal/none", []string{"group-team-web-deleted"})))
+	if ciAllows(e, idx, old, npmRead("npm-loose", "x")) {
+		t.Fatal("the group created again under the listed name granted the token of the mapping that listed the old one")
+	}
+	current := ciSubject(frozenOf("101", systemTier("gitlab-internal/none", []string{idWeb})))
+	if !ciAllows(e, idx, current, npmRead("npm-loose", "x")) {
+		t.Fatal("the listed group's own ID grants nothing")
+	}
 }
 
 // R-AUTHZ-014: a claim value cannot widen a pattern: the escaped rendering of team/ui* matches the literal name.
@@ -190,7 +208,7 @@ func TestR_CI_012_TheCapBoundsOnlyItsOwnMappingsGrants(t *testing.T) {
 	if !ciAllows(e, idx, sub, npmRead("npm-web", "anything")) {
 		t.Error("the capped mapping's read was removed")
 	}
-	only := ciSubject(frozenOf("900", capped(systemTier("gitlab-internal/acme", []string{"team-web"},
+	only := ciSubject(frozenOf("900", capped(systemTier("gitlab-internal/acme", []string{idWeb},
 		inline([]string{"it/npm-internal"}, nil, "", claims.Read, claims.Deploy)))))
 	if ciAllows(e, idx, only, publish("npm-internal", "x")) || !ciAllows(e, idx, only, npmRead("npm-loose", "x")) {
 		t.Error("the cap of the only mapping does not cap its inline grants or keeps its group's read from it")
@@ -204,7 +222,6 @@ func TestR_AUTHZ_014_AProjectTiersGrantsStayInsideItsProject(t *testing.T) {
 	m := projectTier("gitlab-internal/acme", "web", idProjWeb,
 		inline([]string{"@any"}, []string{"@web/*"}, "", claims.Read, claims.Deploy),
 		inline([]string{"npm-shop", "npm-internal"}, nil, "", claims.Read, claims.Deploy))
-	m.Groups = []string{"team-web"} // a project tier lists no groups (Q-CI-26); a bundle that does is not trusted with them
 	sub := ciSubject(frozenOf("101", m))
 	for _, tc := range []struct {
 		name string
@@ -217,7 +234,6 @@ func TestR_AUTHZ_014_AProjectTiersGrantsStayInsideItsProject(t *testing.T) {
 		{"another project's key is inert", npmRead("npm-shop", "x"), false},
 		{"the project's own policy grants the project mapping", publish("npm-web", "other"), true},
 		{"a global policy naming the project mapping grants nothing", npmRead("npm-all", "x"), false},
-		{"the groups of a project tier grant nothing", npmRead("npm-loose", "x"), false},
 	} {
 		t.Run("R-CI-019 "+tc.name, func(t *testing.T) {
 			if got := ciAllows(e, idx, sub, tc.c); got != tc.want {
@@ -258,7 +274,7 @@ func TestR_CI_009_AContributionEndsWithoutTheOthers(t *testing.T) {
 	f := ciFixture()
 	// The index knows the system mapping acme and the project mapping shop-reader as active; shop-gone was disabled or
 	// deleted before the index was built. The project shop's repository npm-shop is the project tier's alone.
-	f.s.CIMappings = []string{"m-gitlab-internal/acme", "m-gitlab-internal/shop-reader"}
+	f.s.CIMappings = []q.CiMappingsActiveRow{{ID: "m-gitlab-internal/acme", GrantVersion: 1}, {ID: "m-gitlab-internal/shop-reader", GrantVersion: 1}}
 	e := newTestEngine(t, f, nil)
 	idx, err := e.Begin(t.Context(), aliceSub)
 	if err != nil {
@@ -302,14 +318,31 @@ func TestR_CI_009_AContributionEndsWithoutTheOthers(t *testing.T) {
 			t.Error("a contribution of a mapping newer than the index was dropped")
 		}
 	})
-	t.Run("R-CI-009 a bundle of version 1 is decided against every index", func(t *testing.T) {
-		old := frozenOf("101", sys, gone)
-		old.Version, old.AuthzEpoch = claims.FrozenVersion1, 0
-		if err := old.Check(); err != nil {
+	t.Run("R-CI-017 an index at the bundle's epoch drops the contribution of a mapping narrowed since the exchange", func(t *testing.T) {
+		// A narrowing moved shop-reader to grant version 2: a token exchanged before carries version 1, one exchanged
+		// after carries version 2.
+		g := ciFixture()
+		g.s.CIMappings = []q.CiMappingsActiveRow{{ID: "m-gitlab-internal/acme", GrantVersion: 1}, {ID: "m-gitlab-internal/shop-reader", GrantVersion: 2}}
+		e2 := newTestEngine(t, g, nil)
+		idx2, err := e2.Begin(t.Context(), aliceSub)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if sub := ciSubject(old); ciAllows(e, idx, sub, web) || !ciAllows(e, idx, sub, internal) {
-			t.Error("the version-1 bundle's inactive contribution still reads, or its active one does not")
+		at := func(ms ...claims.FrozenMapping) Subject {
+			b := frozenOf("101", ms...)
+			b.AuthzEpoch = idx2.Epoch()
+			return ciSubject(b)
+		}
+		if sub := at(sys, reader); ciAllows(e2, idx2, sub, web) || !ciAllows(e2, idx2, sub, internal) {
+			t.Error("the contribution at the old grant version still reads, or took the system tier's read with it")
+		}
+		current := reader
+		current.GrantVersion = 2
+		if sub := at(sys, current); !ciAllows(e2, idx2, sub, web) {
+			t.Error("the contribution at the current grant version does not read")
+		}
+		if sub := ciSubject(frozenOf("101", sys, reader)); !ciAllows(e2, idx2, sub, web) {
+			t.Error("an index older than the bundle dropped a contribution it cannot judge")
 		}
 	})
 }
