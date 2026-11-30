@@ -1,6 +1,8 @@
 package usage
 
 import (
+	"math"
+	"strconv"
 	"testing"
 	"time"
 
@@ -50,5 +52,45 @@ func TestR_CLAMAV_010_ACertificateSubjectsRowNamesTheSerial(t *testing.T) {
 	}
 	if len(creds) != 3 || !creds["certificate/a1b2c"] || !creds["certificate/a1b2d"] || !creds["anonymous/"] {
 		t.Fatalf("rows %v", creds)
+	}
+}
+
+// TestR_LIM_028_ASumHoldsAtTheLargestCountAndAFlushSplitsWithoutLoss: two deltas of the largest count of one key, a Bastion's report
+// of the security pass's D1, sum to the largest count instead of wrapping to a negative one, in the five-minute row, the hourly row
+// and the limit events; the halves a flush writes when the store refuses a share hold every key once. The store's refusal and the
+// set-aside are TestR_LIM_028_OneRowTheStoreRefusesHoldsNoOther (integration). Microseconds, no database.
+func TestR_LIM_028_ASumHoldsAtTheLargestCountAndAFlushSplitsWithoutLoss(t *testing.T) {
+	b := NewBuffer(Options{})
+	at := time.Unix(1_800_000_000, 0)
+	poisoned := limits.UsageDelta{
+		At: at, Subject: limits.Subject{Kind: limits.KindAnonymous, Ref: "198.51.100.1"}, Place: limits.BastionPlace("b-1", "partners"),
+		Requests: math.MaxInt64, Cached: math.MaxInt64, Events: []limits.EventDelta{{Figure: "requestsPerHour", Mode: limits.ModeEnforce, Count: math.MaxInt64}},
+	}
+	b.Add(poisoned)
+	b.Add(poisoned)
+	for i := range 7 {
+		b.Add(limits.UsageDelta{At: at, Subject: limits.Subject{Kind: limits.KindAnonymous, Ref: "203.0.113." + strconv.Itoa(i)}, Place: limits.InstancePlace(), Requests: 1})
+	}
+	p := part{rows: b.rows, events: b.events}
+	rows, events := p.statements()
+	for _, r := range rows {
+		if r.R == "198.51.100.1" && (r.RQ != math.MaxInt64 || r.CB != math.MaxInt64) {
+			t.Fatalf("the %s row of the largest counts: %+v", r.G, r)
+		}
+	}
+	for _, e := range events {
+		if e.N != math.MaxInt64 {
+			t.Fatalf("the %s limit event: %+v", e.G, e)
+		}
+	}
+	if sum(math.MinInt64, -1) != math.MinInt64 || sum(3, -5) != -2 {
+		t.Fatal("sum does not hold at the lower bound")
+	}
+	l, r := p.halves()
+	if l.size()+r.size() != p.size() || l.size() == 0 || r.size() == 0 {
+		t.Fatalf("halves of %d keys: %d and %d", p.size(), l.size(), r.size())
+	}
+	if back := l.with(r); back.size() != p.size() {
+		t.Fatalf("the halves together hold %d of %d keys", back.size(), p.size())
 	}
 }

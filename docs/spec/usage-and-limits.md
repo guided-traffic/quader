@@ -1512,6 +1512,20 @@ Priority: **MVP** · Covers: BEYOND-030
   `limits.usage.max_buffered_keys` (100,000) keys. Beyond that, a new key's counts are merged into an overflow row per repository and
   subject kind with the subject `overflow`, counted in `quader_limits_usage_overflow_total`. A flood of distinct addresses cannot
   grow a replica's memory without bound.
+- **One row never holds the others** (*added on 2026-11-30*, the security pass's D1: a Bastion's report of the largest counts made
+  every flush of the replica fail with `22003` and keep every row of every place until a restart). The buffer's sums hold at the
+  largest `bigint` instead of wrapping. A batch the store refuses for its data (SQLSTATE class 22 or 23) is written in halves, down
+  to the one key it refuses alone; that key is dropped and `limits.usage.set_aside` names it, its table, place, subject and counts. A
+  read's sum holds at the largest `bigint` instead of failing the read of every subject.
+
+```mermaid
+flowchart LR
+  F[flush: one transaction] -->|written| D[done]
+  F -->|refused for its data| H[two halves, each a flush]
+  H -->|one key, refused alone| A[set aside: dropped, limits.usage.set_aside]
+  F -->|any other error| K[kept for the next interval]
+```
+
 - **The daily task `limits-cleanup`** (on `worker`, `25 3 * * *` by default, R-OPS-019): folds the hourly rows older than 30 days into the daily
   sums and deletes them; deletes five-minute rows older than 25 hours, daily sums older than the summary retention, `limit_block`
   rows older than 30 days; deletes the usage rows and blocks of users that no longer exist
@@ -1519,6 +1533,11 @@ Priority: **MVP** · Covers: BEYOND-030
   longer exist, and the rules whose user, group or technical token no longer exists. A technical token is gone when it was deleted,
   with its service account, or with the repository of its account; its usage rows stay until their retention, shown as a deleted
   token (R-LIM-038, [Q-LIM-49](#q-lim-49--a-deleted-technical-tokens-rules-and-blocks-go-with-the-daily-task-its-usage-stays)).
+  Each step is a transaction of its own, and a failed step holds none of the later ones (*added on 2026-11-30*). A fold the store
+  refuses for its data is done again per day, repository and kind of caller; a group refused alone is not folded, its hourly rows
+  are deleted with the others, and `limits.usage.set_aside` names it. *Built on 2026-11-30:* [buffer.go](../../internal/limits/usage/buffer.go)
+  `writePart`, [cleanup.go](../../internal/limits/usage/cleanup.go) `fold`; tests `TestR_LIM_028_ASumHoldsAtTheLargestCountAndAFlushSplitsWithoutLoss`
+  (unit, microseconds) and `TestR_LIM_028_OneRowTheStoreRefusesHoldsNoOther` (area `limits`, rows only, about 1 s).
 - **Erasure.** A deleted user's rows are gone within one day of the deletion, with the daily task; the daily sums never held the
   user. The audit trail keeps what R-OPS-017 keeps.
 - **Addresses** ([Q-LIM-22](#q-lim-22--an-address-is-stored-as-its-subject-prefix-and-deleted-with-the-hourly-rows)) are stored as
@@ -1702,7 +1721,11 @@ a Bastion reports its usage and its state on the channel of its download events.
   rule in buckets of five minutes: requests, refused requests, cached bytes, uncached bytes, upstream requests, and the limit events per
   figure as `limited` or `wouldLimit`) and `status` (per replica: the cache's fill and capacity, hits, misses, evictions, the protected
   share, the throughput's state and rate per class, the counts of limited and blocked callers, and at most 100 active blocks). The bounds
-  are [Q-LIM-308](#q-lim-308--a-bastions-usage-report-is-bounded-per-batch-and-folds-the-rest-into-an-overflow-row).
+  are [Q-LIM-308](#q-lim-308--a-bastions-usage-report-is-bounded-per-batch-and-folds-the-rest-into-an-overflow-row). *Added on
+  2026-11-30 (the security pass's D1):* a count of a row or an overflow row above what one Bastion can count in one bucket, 2^32
+  requests, refusals, upstream requests, limit events or subjects and 2^44 bytes (14 million requests and about 470 Gbit/s for five
+  minutes), refuses the batch whole, `422` `too_large` at the member, and nothing of it is stored
+  (`TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch`).
 - **What the main installation writes**: the usage rows into `usage_bucket` and `usage_limit_event` (R-LIM-027) at the place
   `bastion:<bastion ID>`, the five-minute row as reported and the hourly row it falls in, through the replica's usage buffer (R-LIM-028);
   the subject from the key, the repository by its qualified name (a name that no longer exists is recorded without a repository), the

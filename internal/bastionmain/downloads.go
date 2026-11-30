@@ -108,7 +108,8 @@ type Outcome struct {
 }
 
 // Accept records the events of a batch (R-BAS-016) and stores its usage and state (R-LIM-045). A batch above max_batch is refused as
-// a whole (422), and so is one whose events the registration's budget does not hold (429 with Retry-After; nothing is recorded or
+// a whole (422), and so is one whose usage counts more than one bucket of a Bastion can hold (422, [boundedUsage]) and one whose
+// events the registration's budget does not hold (429 with Retry-After; nothing is recorded or
 // stored, the Bastion keeps the batch and sends it again, Q-BAS-117); an event whose time lies in the future is recorded at the time
 // of receipt, one older than max_age or one that breaks the contract of the event is dropped and counted. A batch that reports lost
 // events, or loses events here, writes one bastion.downloads.dropped with the total, so the loss is in the audit trail itself. The
@@ -118,6 +119,9 @@ func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.Downloa
 	if err := req.Usage.Validate(); err != nil {
 		return Outcome{}, errs.E(errs.Invalid, errs.CodeInvalid, "The batch's usage breaks a rule of the interface.",
 			errs.WithFields(errs.FieldError{Pointer: "/usage", Code: "invalid", Detail: err.Error()}))
+	}
+	if err := boundedUsage(req.Usage); err != nil {
+		return Outcome{}, err
 	}
 	if err := req.Status.Validate(); err != nil {
 		return Outcome{}, errs.E(errs.Invalid, errs.CodeInvalid, "The batch's status breaks a rule of the interface.",

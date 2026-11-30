@@ -173,6 +173,9 @@ SELECT d.day, d.repository_id, d.subject_kind, d.subjects, d.requests, d.refused
                sum(b.upstream_requests) AS upstream_requests, sum(b.background_fetches) AS background_fetches
           FROM usage_bucket b
          WHERE b.granularity = '1h' AND b.bucket_start < $1::text::timestamptz
+           AND (NOT $2::boolean
+                OR (((b.bucket_start AT TIME ZONE 'UTC')::date)::text = $3::text
+                    AND b.repository_id IS NOT DISTINCT FROM $4::bigint AND b.subject_kind = $5::text))
          GROUP BY (b.bucket_start AT TIME ZONE 'UTC')::date, b.repository_id, b.subject_kind) d
 ON CONFLICT (day, repository_id, subject_kind) DO UPDATE
    SET subjects = s.subjects + EXCLUDED.subjects, requests = s.requests + EXCLUDED.requests, refused = s.refused + EXCLUDED.refused,
@@ -183,10 +186,26 @@ ON CONFLICT (day, repository_id, subject_kind) DO UPDATE
        would_limit_events = s.would_limit_events + EXCLUDED.would_limit_events
 `
 
+type FoldUsageDaysParams struct {
+	Cutoff       string
+	OneGroup     bool
+	Day          string
+	RepositoryID pgtype.Int8
+	SubjectKind  string
+}
+
 // limits-cleanup (R-LIM-028): the hourly rows older than the cutoff become daily sums without a person, per day, repository
-// and kind of caller, with the limit events of the same day, repository and kind.
-func (q *Queries) FoldUsageDays(ctx context.Context, cutoff string) (int64, error) {
-	result, err := q.db.Exec(ctx, foldUsageDays, cutoff)
+// and kind of caller, with the limit events of the same day, repository and kind. With one_group the fold takes only the group of
+// day, repository_id and subject_kind: the cleanup folds group by group when the whole fold met a sum past the range of bigint, and
+// sets the group that meets it alone aside.
+func (q *Queries) FoldUsageDays(ctx context.Context, arg FoldUsageDaysParams) (int64, error) {
+	result, err := q.db.Exec(ctx, foldUsageDays,
+		arg.Cutoff,
+		arg.OneGroup,
+		arg.Day,
+		arg.RepositoryID,
+		arg.SubjectKind,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -219,7 +238,8 @@ ON CONFLICT (granularity, bucket_start, subject_kind, subject_ref, credential_re
 
 // The usage store of the download limits (usage-and-limits.md R-LIM-027 to R-LIM-029, R-LIM-033, R-LIM-034;
 // internal/limits/usage). A flush writes one statement per table for a batch, in key order; the reads serve the overview and
-// are never run by a protocol request.
+// are never run by a protocol request. A read's sum is held at the largest bigint instead of failing (R-LIM-028): the rows of a
+// Bastion's place are the Bastion's word, and one subject's sum past the range would otherwise fail the read of every subject.
 // One flush of the usage buffer (R-LIM-028): a JSON array of rows, each added to its bucket. The rows go in in key order so
 // that the batches of several replicas do not deadlock on each other's rows; a row of a repository deleted since is dropped,
 // and a row whose virtual repository (via, Q-LIM-63) was deleted since keeps its serving repository without it.
@@ -253,11 +273,15 @@ func (q *Queries) UpsertUsageEvents(ctx context.Context, rows string) (int64, er
 
 const usageByPlace = `-- name: UsageByPlace :many
 SELECT b.subject_kind, b.subject_ref, b.place,
-       COALESCE(sum(b.requests) FILTER (WHERE b.bucket_start >= $1::text::timestamptz), 0)::bigint AS hour_requests,
-       COALESCE(sum(b.cached_bytes) FILTER (WHERE b.bucket_start >= $1::text::timestamptz), 0)::bigint AS hour_cached,
-       COALESCE(sum(b.uncached_bytes) FILTER (WHERE b.bucket_start >= $1::text::timestamptz), 0)::bigint AS hour_uncached,
-       COALESCE(sum(b.upstream_requests) FILTER (WHERE b.bucket_start >= $1::text::timestamptz), 0)::bigint AS hour_upstream,
-       COALESCE(sum(b.cached_bytes + b.uncached_bytes), 0)::bigint AS day_bytes,
+       LEAST(COALESCE(sum(b.requests) FILTER (WHERE b.bucket_start >= $1::text::timestamptz), 0), 9223372036854775807)::bigint
+         AS hour_requests,
+       LEAST(COALESCE(sum(b.cached_bytes) FILTER (WHERE b.bucket_start >= $1::text::timestamptz), 0), 9223372036854775807)::bigint
+         AS hour_cached,
+       LEAST(COALESCE(sum(b.uncached_bytes) FILTER (WHERE b.bucket_start >= $1::text::timestamptz), 0), 9223372036854775807)::bigint
+         AS hour_uncached,
+       LEAST(COALESCE(sum(b.upstream_requests) FILTER (WHERE b.bucket_start >= $1::text::timestamptz), 0), 9223372036854775807)::bigint
+         AS hour_upstream,
+       LEAST(COALESCE(sum(b.cached_bytes::numeric + b.uncached_bytes), 0), 9223372036854775807)::bigint AS day_bytes,
        COALESCE(max(b.limit_requests_hour), 0)::bigint AS limit_requests_hour,
        COALESCE(max(b.limit_cached_hour), 0)::bigint AS limit_cached_hour,
        COALESCE(max(b.limit_uncached_hour), 0)::bigint AS limit_uncached_hour,
@@ -344,8 +368,10 @@ func (q *Queries) UsageByPlace(ctx context.Context, arg UsageByPlaceParams) ([]U
 }
 
 const usageCredentials = `-- name: UsageCredentials :many
-SELECT b.credential_ref, sum(b.requests)::bigint AS requests, sum(b.cached_bytes)::bigint AS cached_bytes,
-       sum(b.uncached_bytes)::bigint AS uncached_bytes
+SELECT b.credential_ref,
+       LEAST(sum(b.requests), 9223372036854775807)::bigint AS requests,
+       LEAST(sum(b.cached_bytes), 9223372036854775807)::bigint AS cached_bytes,
+       LEAST(sum(b.uncached_bytes), 9223372036854775807)::bigint AS uncached_bytes
   FROM usage_bucket b
  WHERE b.granularity = $1 AND b.bucket_start >= $2::text::timestamptz
    AND b.subject_kind = $3
@@ -405,7 +431,8 @@ func (q *Queries) UsageCredentials(ctx context.Context, arg UsageCredentialsPara
 }
 
 const usageEventTotals = `-- name: UsageEventTotals :many
-SELECT e.subject_kind, e.subject_ref, e.mode, sum(e.count)::bigint AS events, max(e.bucket_start)::timestamptz AS last_at
+SELECT e.subject_kind, e.subject_ref, e.mode,
+       LEAST(sum(e.count), 9223372036854775807)::bigint AS events, max(e.bucket_start)::timestamptz AS last_at
   FROM usage_limit_event e
  WHERE e.granularity = $1 AND e.bucket_start >= $2::text::timestamptz
    AND (cardinality($3::bigint[]) = 0 OR e.repository_id = ANY($3::bigint[]))
@@ -464,10 +491,47 @@ func (q *Queries) UsageEventTotals(ctx context.Context, arg UsageEventTotalsPara
 	return items, nil
 }
 
+const usageFoldGroups = `-- name: UsageFoldGroups :many
+SELECT DISTINCT ((b.bucket_start AT TIME ZONE 'UTC')::date)::text AS day, b.repository_id, b.subject_kind
+  FROM usage_bucket b
+ WHERE b.granularity = '1h' AND b.bucket_start < $1::text::timestamptz
+ ORDER BY 1, 2, 3
+`
+
+type UsageFoldGroupsRow struct {
+	Day          string
+	RepositoryID pgtype.Int8
+	SubjectKind  string
+}
+
+// The groups FoldUsageDays folds at the cutoff: day, repository and kind of caller of the hourly rows older than it.
+func (q *Queries) UsageFoldGroups(ctx context.Context, cutoff string) ([]UsageFoldGroupsRow, error) {
+	rows, err := q.db.Query(ctx, usageFoldGroups, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UsageFoldGroupsRow{}
+	for rows.Next() {
+		var i UsageFoldGroupsRow
+		if err := rows.Scan(&i.Day, &i.RepositoryID, &i.SubjectKind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const usageHistory = `-- name: UsageHistory :many
-SELECT b.bucket_start, sum(b.requests)::bigint AS requests, sum(b.refused)::bigint AS refused,
-       sum(b.cached_bytes)::bigint AS cached_bytes, sum(b.uncached_bytes)::bigint AS uncached_bytes,
-       sum(b.upstream_requests)::bigint AS upstream_requests
+SELECT b.bucket_start,
+       LEAST(sum(b.requests), 9223372036854775807)::bigint AS requests,
+       LEAST(sum(b.refused), 9223372036854775807)::bigint AS refused,
+       LEAST(sum(b.cached_bytes), 9223372036854775807)::bigint AS cached_bytes,
+       LEAST(sum(b.uncached_bytes), 9223372036854775807)::bigint AS uncached_bytes,
+       LEAST(sum(b.upstream_requests), 9223372036854775807)::bigint AS upstream_requests
   FROM usage_bucket b
  WHERE b.granularity = '5m' AND b.bucket_start >= $1::text::timestamptz AND b.subject_kind = $2
    AND b.subject_ref = $3
@@ -527,7 +591,8 @@ func (q *Queries) UsageHistory(ctx context.Context, arg UsageHistoryParams) ([]U
 }
 
 const usageHistoryEvents = `-- name: UsageHistoryEvents :many
-SELECT e.bucket_start, e.mode, sum(e.count)::bigint AS events
+SELECT e.bucket_start, e.mode,
+       LEAST(sum(e.count), 9223372036854775807)::bigint AS events
   FROM usage_limit_event e
  WHERE e.granularity = '5m' AND e.bucket_start >= $1::text::timestamptz AND e.subject_kind = $2
    AND e.subject_ref = $3
@@ -575,7 +640,8 @@ func (q *Queries) UsageHistoryEvents(ctx context.Context, arg UsageHistoryEvents
 }
 
 const usageModePreview = `-- name: UsageModePreview :many
-SELECT e.subject_kind, e.subject_ref, e.figure, sum(e.count)::bigint AS events
+SELECT e.subject_kind, e.subject_ref, e.figure,
+       LEAST(sum(e.count), 9223372036854775807)::bigint AS events
   FROM usage_limit_event e
  WHERE e.granularity = '5m' AND e.bucket_start >= $1::text::timestamptz AND e.mode = 'audit'
    AND ($2::text = '' OR ($2::text = 'installation' AND e.place NOT LIKE 'bastion:%')
@@ -626,8 +692,11 @@ func (q *Queries) UsageModePreview(ctx context.Context, arg UsageModePreviewPara
 const usageRepositories = `-- name: UsageRepositories :many
 SELECT COALESCE(b.repository_id, 0)::bigint AS repository_id, COALESCE(p.key, '')::text AS project_key,
        COALESCE(r.key, '')::text AS repo_key,
-       sum(b.requests)::bigint AS requests, sum(b.refused)::bigint AS refused, sum(b.cached_bytes)::bigint AS cached_bytes,
-       sum(b.uncached_bytes)::bigint AS uncached_bytes, sum(b.upstream_requests)::bigint AS upstream_requests
+       LEAST(sum(b.requests), 9223372036854775807)::bigint AS requests,
+       LEAST(sum(b.refused), 9223372036854775807)::bigint AS refused,
+       LEAST(sum(b.cached_bytes), 9223372036854775807)::bigint AS cached_bytes,
+       LEAST(sum(b.uncached_bytes), 9223372036854775807)::bigint AS uncached_bytes,
+       LEAST(sum(b.upstream_requests), 9223372036854775807)::bigint AS upstream_requests
   FROM usage_bucket b
   LEFT JOIN repositories r ON r.id = b.repository_id
   LEFT JOIN project p ON p.id = r.project_id
@@ -696,8 +765,11 @@ func (q *Queries) UsageRepositories(ctx context.Context, arg UsageRepositoriesPa
 
 const usageTotals = `-- name: UsageTotals :many
 SELECT b.subject_kind, b.subject_ref,
-       sum(b.requests)::bigint AS requests, sum(b.refused)::bigint AS refused, sum(b.cached_bytes)::bigint AS cached_bytes,
-       sum(b.uncached_bytes)::bigint AS uncached_bytes, sum(b.upstream_requests)::bigint AS upstream_requests
+       LEAST(sum(b.requests), 9223372036854775807)::bigint AS requests,
+       LEAST(sum(b.refused), 9223372036854775807)::bigint AS refused,
+       LEAST(sum(b.cached_bytes), 9223372036854775807)::bigint AS cached_bytes,
+       LEAST(sum(b.uncached_bytes), 9223372036854775807)::bigint AS uncached_bytes,
+       LEAST(sum(b.upstream_requests), 9223372036854775807)::bigint AS upstream_requests
   FROM usage_bucket b
  WHERE b.granularity = $1 AND b.bucket_start >= $2::text::timestamptz
    AND (cardinality($3::bigint[]) = 0 OR b.repository_id = ANY($3::bigint[])

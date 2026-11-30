@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"math"
 	"sort"
 	"strconv"
 	"sync"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -41,6 +43,29 @@ type counts struct {
 	limits                                                    limits.Figures
 }
 
+// add adds the six counts of o to c, each held at the bounds of int64 instead of wrapping: a count of a Bastion's place is the
+// Bastion's word (R-LIM-045), and a wrapped sum would be a negative count.
+func (c *counts) add(o counts) {
+	c.requests = sum(c.requests, o.requests)
+	c.refused = sum(c.refused, o.refused)
+	c.cached = sum(c.cached, o.cached)
+	c.uncached = sum(c.uncached, o.uncached)
+	c.upstream = sum(c.upstream, o.upstream)
+	c.background = sum(c.background, o.background)
+}
+
+// sum is a+b held at the bounds of int64.
+func sum(a, b int64) int64 {
+	s := a + b
+	switch {
+	case b > 0 && s < a:
+		return math.MaxInt64
+	case b < 0 && s > a:
+		return math.MinInt64
+	}
+	return s
+}
+
 type eventKey struct {
 	start  int64
 	kind   limits.SubjectKind
@@ -59,12 +84,15 @@ type Options struct {
 	MaxKeys  int
 	Log      *slog.Logger
 	Registry prometheus.Registerer
+	// Audit records limits.usage.set_aside for a row the store refuses; nil records nothing.
+	Audit audit.Recorder
 }
 
 // Buffer sums the consumption of the replica per row and writes it every interval in one transaction: one upsert for the
 // rows and one for the limit events, in key order (R-LIM-028). A failed flush keeps its batch merged with what arrived
-// meanwhile; at MaxKeys a new key is merged into an overflow row per repository and subject kind, so a flood of distinct
-// addresses cannot grow the replica's memory without bound.
+// meanwhile; a row the store refuses for its data is set aside, so one row never holds the others; at MaxKeys a new key is merged
+// into an overflow row per repository and subject kind, so a flood of distinct addresses cannot grow the replica's memory without
+// bound.
 type Buffer struct {
 	o Options
 
@@ -92,6 +120,9 @@ func NewBuffer(o Options) *Buffer {
 	}
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
+	}
+	if o.Audit == nil {
+		o.Audit = audit.Nop{}
 	}
 	b := &Buffer{
 		o: o, rows: map[key]*counts{}, events: map[eventKey]int64{}, stop: make(chan struct{}), done: make(chan struct{}),
@@ -144,12 +175,7 @@ func (b *Buffer) Add(d limits.UsageDelta) {
 			b.rows[k] = c
 		}
 	}
-	c.requests += d.Requests
-	c.refused += d.Refused
-	c.cached += d.Cached
-	c.uncached += d.Uncached
-	c.upstream += d.Upstream
-	c.background += d.Background
+	c.add(counts{requests: d.Requests, refused: d.Refused, cached: d.Cached, uncached: d.Uncached, upstream: d.Upstream, background: d.Background})
 	c.limits = d.Limits
 	for _, ev := range d.Events {
 		ek := eventKey{start: start, kind: k.kind, ref: k.ref, place: k.place, repo: k.repo, figure: ev.Figure, mode: ev.Mode}
@@ -157,7 +183,7 @@ func (b *Buffer) Add(d limits.UsageDelta) {
 			b.overflow.Inc()
 			ek.ref = OverflowRef
 		}
-		b.events[ek] += ev.Count
+		b.events[ek] = sum(b.events[ek], ev.Count)
 	}
 	b.keys.Set(float64(len(b.rows)))
 }
@@ -240,19 +266,133 @@ func limitOf(v int64) *int64 {
 func stamp(unix int64) string { return time.Unix(unix, 0).UTC().Format(time.RFC3339) }
 
 // Flush writes the buffer: the five-minute rows, the hourly rows they fold into, and the limit events of both, in one
-// transaction. A batch that fails stays in the buffer.
+// transaction. A batch that fails stays in the buffer, except a row the store refuses for its data, which is set aside
+// ([Buffer.writePart]).
 func (b *Buffer) Flush(ctx context.Context) error {
 	b.mu.Lock()
-	rows, events := b.rows, b.events
+	p := part{rows: b.rows, events: b.events}
 	b.rows, b.events = map[key]*counts{}, map[eventKey]int64{}
 	b.keys.Set(0)
 	b.mu.Unlock()
-	if len(rows) == 0 && len(events) == 0 {
+	if p.size() == 0 {
 		return nil
 	}
-	out := make([]row, 0, 2*len(rows))
+	rest, err := b.writePart(ctx, p)
+	if err != nil {
+		b.failures.Inc()
+		b.mu.Lock()
+		for k, c := range rest.rows {
+			if cur := b.rows[k]; cur != nil {
+				cur.add(*c)
+			} else {
+				b.rows[k] = c
+			}
+		}
+		for k, n := range rest.events {
+			b.events[k] = sum(b.events[k], n)
+		}
+		b.keys.Set(float64(len(b.rows)))
+		b.mu.Unlock()
+	}
+	return err
+}
+
+// part is a share of a flush: rows and limit events by their keys.
+type part struct {
+	rows   map[key]*counts
+	events map[eventKey]int64
+}
+
+func newPart() part { return part{rows: map[key]*counts{}, events: map[eventKey]int64{}} }
+
+func (p part) size() int { return len(p.rows) + len(p.events) }
+
+// halves splits p into two parts of about half its keys each.
+func (p part) halves() (part, part) {
+	l, r := newPart(), newPart()
+	n, half := 0, p.size()/2
+	for k, c := range p.rows {
+		if n < half {
+			l.rows[k] = c
+		} else {
+			r.rows[k] = c
+		}
+		n++
+	}
+	for k, c := range p.events {
+		if n < half {
+			l.events[k] = c
+		} else {
+			r.events[k] = c
+		}
+		n++
+	}
+	return l, r
+}
+
+// with is p with the keys of o added.
+func (p part) with(o part) part {
+	out := newPart()
+	for _, q := range []part{p, o} {
+		for k, c := range q.rows {
+			out.rows[k] = c
+		}
+		for k, n := range q.events {
+			out.events[k] = n
+		}
+	}
+	return out
+}
+
+// writePart writes p in one transaction (R-LIM-028). When the store refuses p for its data (postgres.IsDataError: a sum past the
+// range of bigint, which a Bastion's report of the largest counts brings about), p is written as two halves, down to the one key
+// the store refuses alone, which is set aside: the rows of every other place and caller are written, and the poisoned key no longer
+// fails every later flush. Another error ends the flush, and what was not written is returned to be kept for the next one. One
+// refused key among n costs about 2·log2(n) transactions.
+func (b *Buffer) writePart(ctx context.Context, p part) (part, error) {
+	err := b.write(ctx, p)
+	switch {
+	case err == nil:
+		return part{}, nil
+	case !postgres.IsDataError(err):
+		return p, err
+	case p.size() == 1:
+		b.setAside(ctx, p, err)
+		return part{}, nil
+	}
+	l, r := p.halves()
+	if rest, err := b.writePart(ctx, l); err != nil {
+		return rest.with(r), err
+	}
+	return b.writePart(ctx, r)
+}
+
+// setAside drops the one key of p the store refused, logs it and records limits.usage.set_aside with what it held.
+func (b *Buffer) setAside(ctx context.Context, p part, cause error) {
+	d := map[string]any{"error": cause.Error()}
+	for k, c := range p.rows {
+		d["table"], d["bucketStart"], d["subject"], d["place"], d["repository"] = "usage_bucket", stamp(k.start), string(k.kind)+":"+k.ref, k.place, k.repo
+		d["counts"] = map[string]int64{
+			"requests": c.requests, "refused": c.refused, "cachedBytes": c.cached, "uncachedBytes": c.uncached,
+			"upstreamRequests": c.upstream, "backgroundFetches": c.background,
+		}
+	}
+	for k, n := range p.events {
+		d["table"], d["bucketStart"], d["subject"], d["place"], d["repository"] = "usage_limit_event", stamp(k.start), string(k.kind)+":"+k.ref, k.place, k.repo
+		d["figure"], d["mode"], d["count"] = k.figure, string(k.mode), n
+	}
+	b.o.Log.Warn("a row of the usage of the download limits was set aside: the store refuses it", "table", d["table"],
+		"subject", d["subject"], "place", d["place"], "error", cause)
+	raw, _ := json.Marshal(d)
+	b.o.Audit.Record(ctx, audit.Event{Type: audit.EventLimitsUsageSetAside, Actor: audit.Actor{Kind: "system"}, Outcome: audit.Failure, Details: raw})
+}
+
+// statements are the rows and the limit events of p as the two upserts take them: the five-minute rows and the hourly rows they
+// fold into, each list in the store's key order.
+func (p part) statements() ([]row, []eventRow) {
+	out := make([]row, 0, 2*len(p.rows))
 	hourly := map[key]*counts{}
-	for k, c := range rows {
+	for k, c := range p.rows {
 		out = append(out, rowOf("5m", k, c))
 		hk := k
 		hk.start = k.start - k.start%3600
@@ -261,25 +401,20 @@ func (b *Buffer) Flush(ctx context.Context) error {
 			h = &counts{}
 			hourly[hk] = h
 		}
-		h.requests += c.requests
-		h.refused += c.refused
-		h.cached += c.cached
-		h.uncached += c.uncached
-		h.upstream += c.upstream
-		h.background += c.background
+		h.add(*c)
 		h.limits = c.limits
 	}
 	for k, c := range hourly {
 		out = append(out, rowOf("1h", k, c))
 	}
 	sortRows(out)
-	evs := make([]eventRow, 0, 2*len(events))
+	evs := make([]eventRow, 0, 2*len(p.events))
 	hourlyEv := map[eventKey]int64{}
-	for k, n := range events {
+	for k, n := range p.events {
 		evs = append(evs, eventRowOf("5m", k, n))
 		hk := k
 		hk.start = k.start - k.start%3600
-		hourlyEv[hk] += n
+		hourlyEv[hk] = sum(hourlyEv[hk], n)
 	}
 	for k, n := range hourlyEv {
 		evs = append(evs, eventRowOf("1h", k, n))
@@ -288,30 +423,7 @@ func (b *Buffer) Flush(ctx context.Context) error {
 		a, c := evs[i], evs[j]
 		return a.G+a.S+a.K+a.R+a.P+strconv.FormatInt(a.Repo, 10)+a.F+a.M < c.G+c.S+c.K+c.R+c.P+strconv.FormatInt(c.Repo, 10)+c.F+c.M
 	})
-	err := b.write(ctx, out, evs)
-	if err != nil {
-		b.failures.Inc()
-		b.mu.Lock()
-		for k, c := range rows {
-			cur := b.rows[k]
-			if cur == nil {
-				b.rows[k] = c
-				continue
-			}
-			cur.requests += c.requests
-			cur.refused += c.refused
-			cur.cached += c.cached
-			cur.uncached += c.uncached
-			cur.upstream += c.upstream
-			cur.background += c.background
-		}
-		for k, n := range events {
-			b.events[k] += n
-		}
-		b.keys.Set(float64(len(b.rows)))
-		b.mu.Unlock()
-	}
-	return err
+	return out, evs
 }
 
 func rowOf(g string, k key, c *counts) row {
@@ -352,7 +464,8 @@ func sortRows(rs []row) {
 	})
 }
 
-func (b *Buffer) write(ctx context.Context, rows []row, events []eventRow) error {
+func (b *Buffer) write(ctx context.Context, p part) error {
+	rows, events := p.statements()
 	rawRows, err := json.Marshal(rows)
 	if err != nil {
 		return err

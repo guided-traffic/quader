@@ -208,7 +208,7 @@ Two proofs, held apart (built with package E13 on 2026-11-26,
 | Who | May |
 |---|---|
 | A holder of X's token, from anywhere | be X: its interface routes, its marked forwards, its handshake (the contact records the address it came from) |
-| A holder of X's token, from a network X's registration lists | also speak for X's callers: their address for the limits, the throttle, the blocks and the audit, and the host documents are rendered for |
+| A holder of X's token, from a network X's registration lists | also speak for X's callers: their address for the limits, the throttle, the blocks and the audit , and the host documents are rendered for |
 | Anyone else at a Bastion's address | nothing of the above; a request without the token is an ordinary request from that address |
 | A holder of `endpoints:write` | change X's networks on its card or by `PATCH` (`bastion.updated` records the lists before and after, and journals what it removed) |
 
@@ -968,9 +968,14 @@ the credentials it checks. Accepted with Q-LIM-302: the alternative sends the gr
 Stage: the reporting batch's `usage` and `status` (R-BAS-016, R-LIM-045; package E8). Subject: the usage overview's rows at a Bastion's
 place and the card's live state. Live since E8 (2026-11-26). The holder of the Bastion token, or a taken-over pod, writes rows for any subject key at
 its own place (a user who downloaded nothing appears to), leaves its real consumption out, and reports any cache and throughput state. What
-it does not reach: the main installation's counters, which never read these rows, so no caller is refused because of them; and another
-Bastion's place, since the place is the registration of the token. Bounded by the batch's budget (R-BAS-016) and 100,000 keys a batch
-(Q-LIM-308). No package closes it: the place names the Bastion, so a reader can tell whose word a row is.
+it does not reach: the main installation's counters, which never read these rows, so no caller is refused because of them; another
+Bastion's place, since the place is the registration of the token; and the writing of any other row. A count above what one bucket of a
+Bastion can hold refuses the batch, and a row the usage store still refuses, a sum past the range of `bigint` from many reports of one
+row, is set aside with `limits.usage.set_aside`; it never holds the replica's flush, a read of the overview or `limits-cleanup`
+(R-LIM-028, R-LIM-045; until 2026-11-30 a report of the largest counts stopped every flush of the replica until a restart and, 30 days
+on, the cleanup). Bounded by 100,000 keys a batch (Q-LIM-308) and those counts a row; the event budget (R-BAS-016) charges only a
+batch's events, so batches of usage alone come at any rate. No package closes it: the place names the Bastion, so a reader can tell whose
+word a row is.
 
 ### H-2283 · The main installation keeps the addresses of a Bastion's blocks
 

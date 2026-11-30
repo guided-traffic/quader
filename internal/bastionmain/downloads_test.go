@@ -3,6 +3,7 @@ package bastionmain
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"strings"
 	"sync"
 	"testing"
@@ -49,7 +50,7 @@ func details(t *testing.T, ev audit.Event) map[string]any {
 }
 
 var (
-	now      = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
+	now = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	recogn   = Recognition{Bastion: "partners", BastionID: "0192f1c4-0000-7000-8000-0000000000b1", TokenID: "0192f1c4-0000-7000-8000-000000000001", Replica: "bastion-0", Interface: 1, Route: true}
 	digest   = strings.Repeat("9f", 32)
 	oneEvent = func(at time.Time) iface.DownloadEvent {
@@ -181,6 +182,40 @@ func TestR_BAS_016_ABatchAboveMaxBatchIsRefusedAsAWhole(t *testing.T) {
 	}
 	if _, err := intake(c, true).Accept(context.Background(), recogn, iface.DownloadsRequest{Dropped: -1}); err == nil {
 		t.Error("a negative count was accepted")
+	}
+}
+
+// TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch (the security pass's D1): a usage or overflow row with a count above what one
+// bucket of a Bastion can hold refuses the batch whole, 422 at the member, and stores nothing; the bound itself is taken. Milliseconds,
+// no database.
+func TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch(t *testing.T) {
+	bucket := now.Truncate(5 * time.Minute)
+	row := func(requests, bytes int64) iface.UsageRow {
+		return iface.UsageRow{BucketStart: bucket, Subject: "anonymous:203.0.113.7", Repository: "web/npm-all", Requests: requests, CachedBytes: bytes}
+	}
+	for _, tc := range []struct {
+		usage   iface.UsageReport
+		pointer string
+	}{
+		{iface.UsageReport{Rows: []iface.UsageRow{row(maxUsageRowCount, maxUsageRowBytes), row(math.MaxInt64, 0)}}, "/usage/rows/1/requests"},
+		{iface.UsageReport{Rows: []iface.UsageRow{row(1, maxUsageRowBytes+1)}}, "/usage/rows/0/cachedBytes"},
+		{iface.UsageReport{Rows: []iface.UsageRow{{BucketStart: bucket, Subject: "anonymous:203.0.113.7", Repository: "web/npm-all",
+			Limited: map[string]int64{"requestsPerHour": maxUsageRowCount + 1}}}}, "/usage/rows/0/limited/requestsPerHour"},
+		{iface.UsageReport{Overflow: []iface.UsageOverflow{{BucketStart: bucket, SubjectKind: "anonymous", Repository: "web/npm-all",
+			UncachedBytes: math.MaxInt64}}}, "/usage/overflow/0/uncachedBytes"},
+	} {
+		sink := &deltas{}
+		in := NewIntake(IntakeOptions{MaxBatch: 3, MaxAge: time.Hour, Now: func() time.Time { return now }, Usage: UsageOptions{Sink: sink}})
+		_, err := in.Accept(context.Background(), recogn, iface.DownloadsRequest{Usage: tc.usage})
+		e, ok := errs.As(err)
+		if !ok || e.Kind != errs.Invalid || len(e.Fields) != 1 || e.Fields[0].Pointer != tc.pointer || e.Fields[0].Code != "too_large" || len(*sink) != 0 {
+			t.Fatalf("%s: error %v, %d rows stored", tc.pointer, err, len(*sink))
+		}
+	}
+	sink := &deltas{}
+	in := NewIntake(IntakeOptions{MaxBatch: 3, MaxAge: time.Hour, Now: func() time.Time { return now }, Usage: UsageOptions{Sink: sink}})
+	if _, err := in.Accept(context.Background(), recogn, iface.DownloadsRequest{Usage: iface.UsageReport{Rows: []iface.UsageRow{row(maxUsageRowCount, maxUsageRowBytes)}}}); err != nil || len(*sink) != 1 {
+		t.Fatalf("a row at the bounds: %v, %d rows", err, len(*sink))
 	}
 }
 

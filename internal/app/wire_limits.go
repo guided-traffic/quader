@@ -58,7 +58,7 @@ func (a *App) wireDownloadLimits(ctx context.Context, in infra) (downloadLimitsA
 	cfg := a.cfg.Limits
 	buf := usage.NewBuffer(usage.Options{
 		Runner: in.db, Interval: cfg.Usage.FlushInterval, MaxKeys: cfg.Usage.MaxBufferedKeys, Log: log,
-		Registry: a.tele.metrics.Registry(),
+		Registry: a.tele.metrics.Registry(), Audit: in.rec,
 	})
 	if err := a.startComponent(ctx, usageComponent{buf}); err != nil {
 		return downloadLimitsArea{}, err

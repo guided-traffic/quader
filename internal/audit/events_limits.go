@@ -16,6 +16,9 @@ const (
 	EventLimitsSettingsChanged       = "limits.settings.changed"
 	EventLimitsBlockStarted          = "limits.block.started"
 	EventLimitsBlockLifted           = "limits.block.lifted"
+	// EventLimitsUsageSetAside is a row of the usage store that the store refused for its data, such as a sum past the range of
+	// bigint, set aside by the usage buffer's flush or by limits-cleanup's fold so that it holds no other row (R-LIM-028).
+	EventLimitsUsageSetAside = "limits.usage.set_aside"
 )
 
 func init() {
@@ -39,4 +42,9 @@ func init() {
 		`"until":{"type":"string"},"refused":{"type":"integer"},"limit":{"type":"integer"}},"required":["subject","place"]}`
 	Register(EventType{Name: EventLimitsBlockStarted, Category: CategoryConfig, Mode: Async, Schema: block})
 	Register(EventType{Name: EventLimitsBlockLifted, Category: CategoryConfig, Mode: Transactional, Schema: block})
+	setAside := `{"type":"object","properties":{"table":{"type":"string"},"bucketStart":{"type":"string"},"day":{"type":"string"},` +
+		`"subject":{"type":"string"},"subjectKind":{"type":"string"},"place":{"type":"string"},"repository":{"type":["integer","null"]},` +
+		`"counts":{"type":"object"},"figure":{"type":"string"},"mode":{"type":"string"},"count":{"type":"integer"},"error":{"type":"string"}},` +
+		`"required":["table","error"]}`
+	Register(EventType{Name: EventLimitsUsageSetAside, Category: CategorySystem, Mode: Async, Schema: setAside})
 }

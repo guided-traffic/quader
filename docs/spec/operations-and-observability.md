@@ -2584,6 +2584,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `limits.settings.changed` | T | — | The block time changed (R-LIM-025) | `before`, `after` |
 | `limits.block.started` | A | — | A budget key was blocked after too many refused requests (R-LIM-025) | `subject`, `place`, `until`, `refused`, `limit` |
 | `limits.block.lifted` | T | — | A block was lifted (R-LIM-025) | `subject`, `place`, `block` |
+| `limits.usage.set_aside` | A | — | A row of the usage store that the store refused for its data, such as a sum past the range of `bigint`, was dropped by the usage buffer's flush or not folded by `limits-cleanup`, so that it holds no other row (R-LIM-028); actor `system`, outcome `failure` | `table`, `error`; a row's `bucketStart`, `subject`, `place`, `repository`, `counts` or `figure`, `mode`, `count`; a group's `day`, `repository`, `subjectKind` |
 | `technicaltoken.created`, `technicaltoken.updated`, `technicaltoken.deleted` | T | — | A technical token of a service account changed ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-045) | `account`, `name` |
 | `vulnerability.advisory.kind_changed` | T | — | The kind of an advisory alias group changed because its canonical record changed (R-VULN-006, Q-VULN-61) | `ecosystem`, `advisory`, `previous`, `from`, `to`, `members` |
 

@@ -108,6 +108,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'limits.profile.updated',
   'limits.project_maximum.changed',
   'limits.settings.changed',
+  'limits.usage.set_aside',
   'malware.cleared',
   'malware.database.failed',
   'malware.database.imported',

@@ -1,6 +1,7 @@
 -- The usage store of the download limits (usage-and-limits.md R-LIM-027 to R-LIM-029, R-LIM-033, R-LIM-034;
 -- internal/limits/usage). A flush writes one statement per table for a batch, in key order; the reads serve the overview and
--- are never run by a protocol request.
+-- are never run by a protocol request. A read's sum is held at the largest bigint instead of failing (R-LIM-028): the rows of a
+-- Bastion's place are the Bastion's word, and one subject's sum past the range would otherwise fail the read of every subject.
 
 -- name: UpsertUsageBuckets :execrows
 -- One flush of the usage buffer (R-LIM-028): a JSON array of rows, each added to its bucket. The rows go in in key order so
@@ -44,8 +45,11 @@ ON CONFLICT (granularity, bucket_start, subject_kind, subject_ref, place, reposi
 -- (via_repository_id, R-LIM-029, Q-LIM-63); a row matches the scope once, whichever of its two repositories is in it. place narrows
 -- to the rows of one place key (bastion:<id>), or with 'installation' to the main installation's places (R-LIM-045, R-UI-242).
 SELECT b.subject_kind, b.subject_ref,
-       sum(b.requests)::bigint AS requests, sum(b.refused)::bigint AS refused, sum(b.cached_bytes)::bigint AS cached_bytes,
-       sum(b.uncached_bytes)::bigint AS uncached_bytes, sum(b.upstream_requests)::bigint AS upstream_requests
+       LEAST(sum(b.requests), 9223372036854775807)::bigint AS requests,
+       LEAST(sum(b.refused), 9223372036854775807)::bigint AS refused,
+       LEAST(sum(b.cached_bytes), 9223372036854775807)::bigint AS cached_bytes,
+       LEAST(sum(b.uncached_bytes), 9223372036854775807)::bigint AS uncached_bytes,
+       LEAST(sum(b.upstream_requests), 9223372036854775807)::bigint AS upstream_requests
   FROM usage_bucket b
  WHERE b.granularity = sqlc.arg(granularity) AND b.bucket_start >= sqlc.arg(since)::text::timestamptz
    AND (cardinality(sqlc.arg(repos)::bigint[]) = 0 OR b.repository_id = ANY(sqlc.arg(repos)::bigint[])
@@ -58,7 +62,8 @@ SELECT b.subject_kind, b.subject_ref,
 
 -- name: UsageEventTotals :many
 -- The limits met per subject in a period and scope, by mode.
-SELECT e.subject_kind, e.subject_ref, e.mode, sum(e.count)::bigint AS events, max(e.bucket_start)::timestamptz AS last_at
+SELECT e.subject_kind, e.subject_ref, e.mode,
+       LEAST(sum(e.count), 9223372036854775807)::bigint AS events, max(e.bucket_start)::timestamptz AS last_at
   FROM usage_limit_event e
  WHERE e.granularity = sqlc.arg(granularity) AND e.bucket_start >= sqlc.arg(since)::text::timestamptz
    AND (cardinality(sqlc.arg(repos)::bigint[]) = 0 OR e.repository_id = ANY(sqlc.arg(repos)::bigint[]))
@@ -71,11 +76,15 @@ SELECT e.subject_kind, e.subject_ref, e.mode, sum(e.count)::bigint AS events, ma
 -- The last 60 minutes and the last 24 hours of every subject per place, with the limits the rows recorded: the utilisation
 -- of R-LIM-034 (Q-UI-732), independent of the period.
 SELECT b.subject_kind, b.subject_ref, b.place,
-       COALESCE(sum(b.requests) FILTER (WHERE b.bucket_start >= sqlc.arg(hour_since)::text::timestamptz), 0)::bigint AS hour_requests,
-       COALESCE(sum(b.cached_bytes) FILTER (WHERE b.bucket_start >= sqlc.arg(hour_since)::text::timestamptz), 0)::bigint AS hour_cached,
-       COALESCE(sum(b.uncached_bytes) FILTER (WHERE b.bucket_start >= sqlc.arg(hour_since)::text::timestamptz), 0)::bigint AS hour_uncached,
-       COALESCE(sum(b.upstream_requests) FILTER (WHERE b.bucket_start >= sqlc.arg(hour_since)::text::timestamptz), 0)::bigint AS hour_upstream,
-       COALESCE(sum(b.cached_bytes + b.uncached_bytes), 0)::bigint AS day_bytes,
+       LEAST(COALESCE(sum(b.requests) FILTER (WHERE b.bucket_start >= sqlc.arg(hour_since)::text::timestamptz), 0), 9223372036854775807)::bigint
+         AS hour_requests,
+       LEAST(COALESCE(sum(b.cached_bytes) FILTER (WHERE b.bucket_start >= sqlc.arg(hour_since)::text::timestamptz), 0), 9223372036854775807)::bigint
+         AS hour_cached,
+       LEAST(COALESCE(sum(b.uncached_bytes) FILTER (WHERE b.bucket_start >= sqlc.arg(hour_since)::text::timestamptz), 0), 9223372036854775807)::bigint
+         AS hour_uncached,
+       LEAST(COALESCE(sum(b.upstream_requests) FILTER (WHERE b.bucket_start >= sqlc.arg(hour_since)::text::timestamptz), 0), 9223372036854775807)::bigint
+         AS hour_upstream,
+       LEAST(COALESCE(sum(b.cached_bytes::numeric + b.uncached_bytes), 0), 9223372036854775807)::bigint AS day_bytes,
        COALESCE(max(b.limit_requests_hour), 0)::bigint AS limit_requests_hour,
        COALESCE(max(b.limit_cached_hour), 0)::bigint AS limit_cached_hour,
        COALESCE(max(b.limit_uncached_hour), 0)::bigint AS limit_uncached_hour,
@@ -94,9 +103,12 @@ SELECT b.subject_kind, b.subject_ref, b.place,
 
 -- name: UsageHistory :many
 -- The five-minute points of one subject in the last 24 hours (R-LIM-034 history).
-SELECT b.bucket_start, sum(b.requests)::bigint AS requests, sum(b.refused)::bigint AS refused,
-       sum(b.cached_bytes)::bigint AS cached_bytes, sum(b.uncached_bytes)::bigint AS uncached_bytes,
-       sum(b.upstream_requests)::bigint AS upstream_requests
+SELECT b.bucket_start,
+       LEAST(sum(b.requests), 9223372036854775807)::bigint AS requests,
+       LEAST(sum(b.refused), 9223372036854775807)::bigint AS refused,
+       LEAST(sum(b.cached_bytes), 9223372036854775807)::bigint AS cached_bytes,
+       LEAST(sum(b.uncached_bytes), 9223372036854775807)::bigint AS uncached_bytes,
+       LEAST(sum(b.upstream_requests), 9223372036854775807)::bigint AS upstream_requests
   FROM usage_bucket b
  WHERE b.granularity = '5m' AND b.bucket_start >= sqlc.arg(since)::text::timestamptz AND b.subject_kind = sqlc.arg(subject_kind)
    AND b.subject_ref = sqlc.arg(subject_ref)
@@ -107,7 +119,8 @@ SELECT b.bucket_start, sum(b.requests)::bigint AS requests, sum(b.refused)::bigi
 
 -- name: UsageHistoryEvents :many
 -- The limits one subject met per five-minute point of the last 24 hours, by mode (R-LIM-034 history).
-SELECT e.bucket_start, e.mode, sum(e.count)::bigint AS events
+SELECT e.bucket_start, e.mode,
+       LEAST(sum(e.count), 9223372036854775807)::bigint AS events
   FROM usage_limit_event e
  WHERE e.granularity = '5m' AND e.bucket_start >= sqlc.arg(since)::text::timestamptz AND e.subject_kind = sqlc.arg(subject_kind)
    AND e.subject_ref = sqlc.arg(subject_ref)
@@ -118,8 +131,11 @@ SELECT e.bucket_start, e.mode, sum(e.count)::bigint AS events
 -- One subject's consumption per serving repository in a period.
 SELECT COALESCE(b.repository_id, 0)::bigint AS repository_id, COALESCE(p.key, '')::text AS project_key,
        COALESCE(r.key, '')::text AS repo_key,
-       sum(b.requests)::bigint AS requests, sum(b.refused)::bigint AS refused, sum(b.cached_bytes)::bigint AS cached_bytes,
-       sum(b.uncached_bytes)::bigint AS uncached_bytes, sum(b.upstream_requests)::bigint AS upstream_requests
+       LEAST(sum(b.requests), 9223372036854775807)::bigint AS requests,
+       LEAST(sum(b.refused), 9223372036854775807)::bigint AS refused,
+       LEAST(sum(b.cached_bytes), 9223372036854775807)::bigint AS cached_bytes,
+       LEAST(sum(b.uncached_bytes), 9223372036854775807)::bigint AS uncached_bytes,
+       LEAST(sum(b.upstream_requests), 9223372036854775807)::bigint AS upstream_requests
   FROM usage_bucket b
   LEFT JOIN repositories r ON r.id = b.repository_id
   LEFT JOIN project p ON p.id = r.project_id
@@ -133,8 +149,10 @@ SELECT COALESCE(b.repository_id, 0)::bigint AS repository_id, COALESCE(p.key, ''
 -- name: UsageCredentials :many
 -- A subject's consumption per credential in a period: a user's session or personal token's ID, a certificate subject's certificate
 -- serial (R-LIM-027).
-SELECT b.credential_ref, sum(b.requests)::bigint AS requests, sum(b.cached_bytes)::bigint AS cached_bytes,
-       sum(b.uncached_bytes)::bigint AS uncached_bytes
+SELECT b.credential_ref,
+       LEAST(sum(b.requests), 9223372036854775807)::bigint AS requests,
+       LEAST(sum(b.cached_bytes), 9223372036854775807)::bigint AS cached_bytes,
+       LEAST(sum(b.uncached_bytes), 9223372036854775807)::bigint AS uncached_bytes
   FROM usage_bucket b
  WHERE b.granularity = sqlc.arg(granularity) AND b.bucket_start >= sqlc.arg(since)::text::timestamptz
    AND b.subject_kind = sqlc.arg(subject_kind)
@@ -148,7 +166,8 @@ SELECT b.credential_ref, sum(b.requests)::bigint AS requests, sum(b.cached_bytes
 -- What enforce would have refused or slowed in a period: the would_limit events of the five-minute buckets (R-LIM-033). place narrows
 -- as the overview's reads do: one place key (bastion:<id>), or with 'installation' the main installation's places (R-LIM-045); '' is
 -- every place.
-SELECT e.subject_kind, e.subject_ref, e.figure, sum(e.count)::bigint AS events
+SELECT e.subject_kind, e.subject_ref, e.figure,
+       LEAST(sum(e.count), 9223372036854775807)::bigint AS events
   FROM usage_limit_event e
  WHERE e.granularity = '5m' AND e.bucket_start >= sqlc.arg(since)::text::timestamptz AND e.mode = 'audit'
    AND (sqlc.arg(place)::text = '' OR (sqlc.arg(place)::text = 'installation' AND e.place NOT LIKE 'bastion:%')
@@ -157,7 +176,9 @@ SELECT e.subject_kind, e.subject_ref, e.figure, sum(e.count)::bigint AS events
 
 -- name: FoldUsageDays :execrows
 -- limits-cleanup (R-LIM-028): the hourly rows older than the cutoff become daily sums without a person, per day, repository
--- and kind of caller, with the limit events of the same day, repository and kind.
+-- and kind of caller, with the limit events of the same day, repository and kind. With one_group the fold takes only the group of
+-- day, repository_id and subject_kind: the cleanup folds group by group when the whole fold met a sum past the range of bigint, and
+-- sets the group that meets it alone aside.
 INSERT INTO usage_daily_summary AS s (day, repository_id, subject_kind, subjects, requests, refused, cached_bytes,
                                      uncached_bytes, upstream_requests, background_fetches, limited_events, would_limit_events)
 SELECT d.day, d.repository_id, d.subject_kind, d.subjects, d.requests, d.refused, d.cached_bytes, d.uncached_bytes,
@@ -176,6 +197,9 @@ SELECT d.day, d.repository_id, d.subject_kind, d.subjects, d.requests, d.refused
                sum(b.upstream_requests) AS upstream_requests, sum(b.background_fetches) AS background_fetches
           FROM usage_bucket b
          WHERE b.granularity = '1h' AND b.bucket_start < sqlc.arg(cutoff)::text::timestamptz
+           AND (NOT sqlc.arg(one_group)::boolean
+                OR (((b.bucket_start AT TIME ZONE 'UTC')::date)::text = sqlc.arg(day)::text
+                    AND b.repository_id IS NOT DISTINCT FROM sqlc.narg(repository_id)::bigint AND b.subject_kind = sqlc.arg(subject_kind)::text))
          GROUP BY (b.bucket_start AT TIME ZONE 'UTC')::date, b.repository_id, b.subject_kind) d
 ON CONFLICT (day, repository_id, subject_kind) DO UPDATE
    SET subjects = s.subjects + EXCLUDED.subjects, requests = s.requests + EXCLUDED.requests, refused = s.refused + EXCLUDED.refused,
@@ -184,6 +208,13 @@ ON CONFLICT (day, repository_id, subject_kind) DO UPDATE
        background_fetches = s.background_fetches + EXCLUDED.background_fetches,
        limited_events = s.limited_events + EXCLUDED.limited_events,
        would_limit_events = s.would_limit_events + EXCLUDED.would_limit_events;
+
+-- name: UsageFoldGroups :many
+-- The groups FoldUsageDays folds at the cutoff: day, repository and kind of caller of the hourly rows older than it.
+SELECT DISTINCT ((b.bucket_start AT TIME ZONE 'UTC')::date)::text AS day, b.repository_id, b.subject_kind
+  FROM usage_bucket b
+ WHERE b.granularity = '1h' AND b.bucket_start < sqlc.arg(cutoff)::text::timestamptz
+ ORDER BY 1, 2, 3;
 
 -- name: DeleteUsageBuckets :execrows
 DELETE FROM usage_bucket WHERE granularity = sqlc.arg(granularity) AND bucket_start < sqlc.arg(cutoff)::text::timestamptz;

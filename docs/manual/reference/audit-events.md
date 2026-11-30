@@ -254,7 +254,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `system`
 
 <details>
-<summary>36 events</summary>
+<summary>37 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -262,6 +262,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `bastion.contact` | after the request | `clientAddress`, `interfaceVersion`, `release`, `replica`, `responseBaseUrl` |
 | `bastion.deployments.changed` | with the change | `after`, `before`, `replica`, `responseBaseUrl` |
 | `bastion.downloads.dropped` | after the request | `count`, `expired`, `invalid`, `replica`, `reported`, `since` |
+| `limits.usage.set_aside` | after the request | `bucketStart`, `count`, `counts`, `day`, `error`, `figure`, `mode`, `place`, `repository`, `subject`, `subjectKind`, `table` |
 | `malware.database.failed` | after the request | `code`, `detail` |
 | `malware.database.imported` | with the change | `builtAt`, `files`, `version` |
 | `signature.trust_root.failed` | after the request | `code`, `detail` |

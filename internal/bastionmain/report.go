@@ -3,10 +3,12 @@ package bastionmain
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/usage"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -32,6 +34,57 @@ const (
 	maxUsageSubjectBytes    = 512
 	maxUsageCredentialBytes = 64
 )
+
+// The largest counts of one usage or overflow row (R-LIM-045, H-2282): what one Bastion can have counted at one repository in one
+// five-minute bucket, far above any link. 2^32 requests are 14 million a second; 2^44 bytes are 17.6 TB, about 470 Gbit/s. A batch
+// with a larger count is refused whole (422): no Bastion counted it, and the sums of the main installation's usage store must stay
+// far inside the range of bigint.
+const (
+	maxUsageRowCount = 1 << 32
+	maxUsageRowBytes = 1 << 44
+)
+
+// boundedUsage refuses a report with a count above maxUsageRowCount or a byte count above maxUsageRowBytes, naming the first.
+func boundedUsage(u iface.UsageReport) error {
+	type count struct {
+		member   string
+		v, limit int64
+	}
+	check := func(at string, cs ...count) error {
+		for _, c := range cs {
+			if c.v > c.limit {
+				return errs.E(errs.Invalid, errs.CodeInvalid, "The batch's usage counts more than one bucket of a Bastion can hold.",
+					errs.WithFields(errs.FieldError{Pointer: at + c.member, Code: "too_large", Detail: "at most " + strconv.FormatInt(c.limit, 10)}))
+			}
+		}
+		return nil
+	}
+	for i, r := range u.Rows {
+		cs := []count{
+			{"requests", r.Requests, maxUsageRowCount}, {"refused", r.Refused, maxUsageRowCount},
+			{"upstreamRequests", r.UpstreamRequests, maxUsageRowCount}, {"cachedBytes", r.CachedBytes, maxUsageRowBytes},
+			{"uncachedBytes", r.UncachedBytes, maxUsageRowBytes},
+		}
+		for figure, n := range r.Limited {
+			cs = append(cs, count{"limited/" + figure, n, maxUsageRowCount})
+		}
+		for figure, n := range r.WouldLimit {
+			cs = append(cs, count{"wouldLimit/" + figure, n, maxUsageRowCount})
+		}
+		if err := check("/usage/rows/"+strconv.Itoa(i)+"/", cs...); err != nil {
+			return err
+		}
+	}
+	for i, o := range u.Overflow {
+		if err := check("/usage/overflow/"+strconv.Itoa(i)+"/",
+			count{"subjects", o.Subjects, maxUsageRowCount}, count{"requests", o.Requests, maxUsageRowCount},
+			count{"refused", o.Refused, maxUsageRowCount}, count{"upstreamRequests", o.UpstreamRequests, maxUsageRowCount},
+			count{"cachedBytes", o.CachedBytes, maxUsageRowBytes}, count{"uncachedBytes", o.UncachedBytes, maxUsageRowBytes}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // UsageOptions are what the intake needs for the usage and the state of a batch; each nil member stores nothing of its part.
 type UsageOptions struct {

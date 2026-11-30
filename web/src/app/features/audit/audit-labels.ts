@@ -213,6 +213,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.limits.project_maximum.changed:Project maximum for download limits changed`;
     case 'limits.settings.changed':
       return $localize`:@@audit.action.limits.settings.changed:Download limit settings changed`;
+    case 'limits.usage.set_aside':
+      return $localize`:@@audit.action.limits.usage.set_aside:Usage row discarded, the database refused it`;
     case 'malware.cleared':
       return $localize`:@@audit.action.malware.cleared:Malware find cleared by a rescan`;
     case 'malware.database.failed':
