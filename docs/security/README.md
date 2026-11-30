@@ -28,7 +28,7 @@ database read-only in its pod, and the analyser from its own image, on [image-sc
 [stored-content-format.md](stored-content-format.md), [stored-content-keys.md](stored-content-keys.md) and
 [stored-content-visibility.md](stored-content-visibility.md); the handover of a link and of the data key per released blob to a Bastion,
 on [bastion-handover.md](bastion-handover.md); the curation of a remote repository (the upstream catalogue, the
-delivery rules, requests for an allow, downloads ahead of a client, fetching for examination; specified, not built), on
+delivery rules, requests for an allow, downloads ahead of a client, fetching for examination; built but Debian's "Read the index"), on
 [remote-curation.md](remote-curation.md), [remote-repositories.md](remote-repositories.md), [egress.md](egress.md),
 [repository-model.md](repository-model.md), [delegated-administration.md](delegated-administration.md),
 [data-and-secret-flow.md](data-and-secret-flow.md) and [usage-and-limits.md](usage-and-limits.md); the overview of the downloads from upstreams (T-26), on [upstream-downloads.md](upstream-downloads.md); the documentation site under `/docs`, on [documentation.md](documentation.md).
