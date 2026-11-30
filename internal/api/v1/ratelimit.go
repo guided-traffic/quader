@@ -146,7 +146,7 @@ func NewRateLimit(o RateLimitOptions) (func(http.Handler) http.Handler, error) {
 		st := protocolStage{o: o, classesOff: true, gates: &waitGates{}}
 		return func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if httplimit.ProtocolPath(r.URL.Path) && familyServed(r) {
+				if httplimit.ProtocolRequest(r) && familyServed(r) {
 					st.serve(w, r, next)
 					return
 				}
@@ -185,7 +185,7 @@ func NewRateLimit(o RateLimitOptions) (func(http.Handler) http.Handler, error) {
 				next.ServeHTTP(w, r)
 				return
 			}
-			if httplimit.ProtocolPath(r.URL.Path) {
+			if httplimit.ProtocolRequest(r) {
 				st.serve(w, r, next)
 				return
 			}

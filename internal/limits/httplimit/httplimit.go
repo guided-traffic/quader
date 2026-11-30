@@ -30,17 +30,39 @@ func ProtocolPath(p string) bool {
 	return strings.HasPrefix(p, "/api/")
 }
 
+// ProtocolRequest reports whether the download limits charge a request (R-LIM-005): every request on a protocol path, and a GET
+// or HEAD of the UI's content route, which is the /files/ download of the same repository through the management API (R-API-025,
+// Q-UI-106). It is the one question every place that charges asks; [ProtocolPath] is the path part of it.
+func ProtocolRequest(r *http.Request) bool {
+	if ProtocolPath(r.URL.Path) {
+		return true
+	}
+	return contentDownload(r)
+}
+
+// contentDownload reports whether a request is a GET or HEAD of the content route.
+func contentDownload(r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	_, ok := qname.ParseContentAddress(r.URL.EscapedPath())
+	return ok
+}
+
 // TokenPath is the registry's token service, which authenticates its own credential (R-LIM-003).
 const TokenPath = "/v2/_token" //nolint:gosec // G101: a path, not a credential
 
-// Repo is the repository a protocol request names (R-LIM-005); zero for a path that names none (/v2/, /v2/_catalog,
-// /v2/_token, a key that does not parse).
+// Repo is the repository a protocol request names (R-LIM-005), a download of the content route included; zero for a path that
+// names none (/v2/, /v2/_catalog, /v2/_token, a key that does not parse).
 func Repo(r *http.Request) qname.Repo {
-	a, ok := qname.ParseProtocolAddress(r.URL.EscapedPath())
-	if !ok {
-		return qname.Repo{}
+	if a, ok := qname.ParseProtocolAddress(r.URL.EscapedPath()); ok {
+		return a.Repo
 	}
-	return a.Repo
+	if contentDownload(r) {
+		a, _ := qname.ParseContentAddress(r.URL.EscapedPath())
+		return a.Repo
+	}
+	return qname.Repo{}
 }
 
 // CallerOf converts the principal of a request to the caller the limits derive the subject from (R-LIM-001). admin is

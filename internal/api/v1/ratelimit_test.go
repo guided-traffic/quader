@@ -383,3 +383,57 @@ func TestRateLimitStage(t *testing.T) {
 		}
 	})
 }
+
+// R-LIM-005, R-API-025: a GET or HEAD of the UI's content route is the /files/ download of its repository and is charged as one:
+// the stage puts the session's charge, addressed to the repository, into the handler's context and counts the body's bytes, with
+// the general limits on and off. A PUT of the content route stays a request of the management API. In-memory counters, 2 KiB.
+func TestR_LIM_005_AContentRouteDownloadIsChargedAsAFilesDownload(t *testing.T) {
+	alice := httpserver.Principal{
+		ID: "u-alice", Name: "alice", Kind: httpserver.KindUser,
+		Credential: httpserver.Credential{Method: httpserver.MethodSession, SessionID: "s-1"},
+	}
+	const content = "/api/v1/projects/web/repositories/generic/content/dist/app.tar"
+	body := strings.Repeat("x", 2048)
+	for _, general := range []bool{true, false} {
+		cfg := tightLimits()
+		cfg.Enabled = general
+		var got []*limits.Charge
+		reg := prometheus.NewRegistry()
+		ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{Registry: reg})
+		if err != nil {
+			t.Fatal(err)
+		}
+		limit, err := NewRateLimit(RateLimitOptions{Config: cfg, Limiters: ls, Registry: reg, Limits: limitsEngine(t, limits.ModeEnforce)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := limit(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = append(got, limits.FromContext(r.Context()))
+			if r.Method == http.MethodGet {
+				_, _ = w.Write([]byte(body))
+			}
+		}))
+		for _, method := range []string{"GET", "HEAD", "PUT"} {
+			got = nil
+			h.ServeHTTP(httptest.NewRecorder(), asPrincipal(httptest.NewRequest(method, content, nil), alice))
+			c := got[0]
+			if method == "PUT" {
+				if c != nil {
+					t.Fatalf("general limits %v: a PUT of the content route was charged by the download limits", general)
+				}
+				continue
+			}
+			if c == nil {
+				t.Fatalf("general limits %v: %s of the content route reached the handler without a charge", general, method)
+			}
+			want := limits.Subject{Kind: limits.KindUser, Ref: "u-alice", Credential: "session"}
+			if c.Subject.Kind != want.Kind || c.Subject.Ref != want.Ref || c.Subject.Credential != want.Credential ||
+				c.Addressed != (qname.Repo{Project: "web", Key: "generic"}) {
+				t.Fatalf("general limits %v, %s: subject %+v, addressed %v", general, method, c.Subject, c.Addressed)
+			}
+			if cached, _ := c.Totals(); method == "GET" && cached != int64(len(body)) {
+				t.Fatalf("general limits %v: %d cached bytes counted, want %d", general, cached, len(body))
+			}
+		}
+	}
+}

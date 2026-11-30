@@ -195,8 +195,9 @@ place that counts.
 
 Acceptance criteria:
 
-- Alice downloads 1 MB through the UI session and 2 MB with each of two personal tokens; `GET /api/v1/usage/subjects/user/alice`
-  shows 5 MB of cached bytes for the subject and the split session 1 MB, token A 2 MB, token B 2 MB.
+- Alice downloads 1 MB through the UI session (the content route, R-LIM-005) and 2 MB with each of two personal tokens;
+  `GET /api/v1/usage/subjects/user/alice` shows 5 MB of cached bytes for the subject and the split session 1 MB, token A 2 MB,
+  token B 2 MB.
 - A technical token `deploy-prod` is rotated with an overlap of one hour; downloads with the old and the new secret are charged to
   one subject, and the rotated token's consumption before the rotation stays in its history.
 - Two jobs of GitLab project 4711, issued through two different mappings, are charged to `ci` `<issuer ID>:4711`; a job of project
@@ -279,6 +280,11 @@ Priority: **MVP** · Covers: BEYOND-030
   `/api/` that is not `/api/v1/`), `/files/…`, everything below `/v2/` (the version check `/v2/`, `/v2/_catalog` and `/v2/_token`
   included), and the malware scanner's blob route `/scan/v1/blobs/…` of the scan listener, whose reads are system work (Q-LIM-80). F-155
   of the project plan is closed by this: the registry's paths are counted like every other protocol path.
+- **A download through the UI** is a `GET` or `HEAD` of the content route
+  `/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}` ([api-and-ui.md](api-and-ui.md) R-API-025, Q-UI-106), the
+  `/files/` transfer of that repository on the role `api`: it is charged as the same repository's `/files/` download, to the session's
+  subject, by the one question `httplimit.ProtocolRequest` that every place of this page asks. A `PUT` of the content route is a
+  request of the management API.
 - **Not counted as a request**: a request without a credential that the decision point is certain to answer with the challenge
   (the rule of Q-API-290 in [api-and-ui.md](api-and-ui.md): a NuGet client's first attempt without its credentials; and by
   Q-API-357 the same on the registry's paths: the version check `/v2/` and a registry client's first attempt at a repository
@@ -288,9 +294,8 @@ Priority: **MVP** · Covers: BEYOND-030
   a `OPTIONS` preflight; a request refused before stage 7 (`421`, `503 server_busy`, the endpoint's class of R-EP-015), except a
   failed credential, which R-LIM-003 records.
 - **The management API** (`/api/v1/…`), `/auth/…`, `/ui/…` and the host-root exchange routes are not protocol paths. They keep the
-  classes `read`, `write` and `anonymous` of [api-and-ui.md](api-and-ui.md) R-API-016 and are counted by nothing on this page; a
-  download through the UI is a request on `/files/` and counted here. The CI exchange keeps R-CI-021, login and token validation
-  R-AUTH-038.
+  classes `read`, `write` and `anonymous` of [api-and-ui.md](api-and-ui.md) R-API-016 and are counted by nothing on this page, but
+  for the UI's download above. The CI exchange keeps R-CI-021, login and token validation R-AUTH-038.
 - **The package classes of R-API-016** change ([Q-LIM-3](#q-lim-3--protocol-paths-are-counted-by-the-figures-the-management-api-keeps-its-classes),
   [Q-LIM-4](#q-lim-4--in-audit-nothing-on-a-protocol-path-is-refused-or-slowed-the-package-classes-of-r-api-016-included)): the request figures of the profiles count every protocol path (`/v2/` and `/files/`
   included), and the classes `package_read` and `package_anonymous` are gone. `package_write` applies to unsafe methods on every
@@ -310,6 +315,9 @@ Acceptance criteria:
   would-have-been-limited for `requestsPerSecond`.
 - 300 `GET <feed>/v3/flatcontainer/<id>/index.json` without a credential on a NuGet repository whose artifacts are `internal` are
   all answered 401 and none is counted as a request or a refused request of the address.
+- A `GET` of the content route with Alice's session reaches the files handler with her charge (subject `user`, credential `session`,
+  the content route's repository) and its body's bytes are counted as cached bytes, whether the classes of R-API-016 are on or off
+  (`TestR_LIM_005_AContentRouteDownloadIsChargedAsAFilesDownload`).
 
 ### R-LIM-006 · Cached bytes, uncached bytes and upstream requests
 Priority: **MVP** · Covers: BEYOND-030

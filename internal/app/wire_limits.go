@@ -208,7 +208,7 @@ func (a *App) limitsFailedCredential() func(*http.Request, error) {
 		return nil
 	}
 	return func(r *http.Request, err error) {
-		if errs.KindOf(err) != errs.Unauthenticated || !httplimit.ProtocolPath(r.URL.Path) {
+		if errs.KindOf(err) != errs.Unauthenticated || !httplimit.ProtocolRequest(r) {
 			return
 		}
 		eng.FailedCredential(httplimit.CallerOf(r, httpserver.AnonymousPrincipal(), false), a.limitsRepo(r))

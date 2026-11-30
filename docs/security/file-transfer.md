@@ -17,7 +17,8 @@ against Quader's own origin, and about who may write and read it.
 
 The session cookie reaches the role `api` only, so the UI downloads and uploads through `GET`, `HEAD` and `PUT
 /api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}` and not through `/files/`. The routes are the code of `/files/`
-(`rawfiles.Handler.serve`), so every decision in this page applies to them unchanged, and a caller without `read` gets the same `404`.
+(`rawfiles.Handler.serve`), so every decision in this page applies to them unchanged, and a caller without `read` gets the same `404`;
+the download limits charge a `GET` or `HEAD` as the same repository's `/files/` download ([usage-and-limits.md](usage-and-limits.md)).
 Three properties are particular to them. They answer a request that the session cookie did not authenticate with the `404` of an unknown
 path, before any decision, so a token is never accepted on `api` for bulk traffic. A `PUT` carries the session's CSRF token like every
 unsafe request of a session: the check reads the token header and the origin and never the body, so a streamed body is checked like a

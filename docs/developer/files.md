@@ -66,7 +66,8 @@ quotas are P1.
 
 `rawfiles.Handler.Content(maxUpload)` returns the handler of the UI's content routes. `ServeHTTP` of `/files/` and of the content
 routes both end in `Handler.serve(w, r, key, rest, maxUpload)`, so path cleaning, the one index per request, `Range`, digests, the
-content headers, the blocking of R-VULN-015 and the statistics are one code path. The content routes add only three things: a
+content headers, the blocking of R-VULN-015 and the statistics are one code path; stage 7 charges a `GET` or `HEAD` of a content
+route as a `/files/` download (`httplimit.ProtocolRequest`, R-LIM-005). The content routes add only three things: a
 request whose credential is not the session cookie (`Principal.Credential.Method`) answers the `404` of an unknown path before an index is begun; a
 `PUT` runs its body through `limitBody`, which fails with `413` at the first read of a declared length above
 `ui.deploy.max_upload_bytes` (`0` is unlimited) or when a body of unknown length crosses it, after the deploy decided the caller; there is no `DELETE`:

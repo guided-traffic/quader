@@ -1491,7 +1491,8 @@ API conventions that apply on top:
   [endpoints.md](endpoints.md) R-EP-010), while `/files/` and the package protocols are served by `packages`. They run
   the files transfer of `/files/` (path cleaning, the decision of every request, `Range`, conditional requests,
   `Repr-Digest`, the content headers of R-ARCH-007 and the resource policy of Q-ARCH-86, blocking of R-VULN-015, the
-  download statistics) through the same item store, with three differences: a request that is not authenticated by the
+  download statistics, and for a `GET` or `HEAD` the download limits, [usage-and-limits.md](usage-and-limits.md) R-LIM-005)
+  through the same item store, with three differences: a request that is not authenticated by the
   session cookie answers the `404` problem of an unknown path, so token clients keep their bulk traffic on `packages`; a
   `PUT` larger than `ui.deploy.max_upload_bytes` (when it is not 0) answers `413` before the body is spooled; and a path
   that is not stored answers `404` without contacting an upstream, also in a remote repository. A `PUT` needs the
