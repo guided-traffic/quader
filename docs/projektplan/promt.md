@@ -607,6 +607,19 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   the focus goes to the line's "Erneut anmelden". The login page shows the page-size spinner and "Sie werden zur Anmeldung bei
   \<Anbieter\> weitergeleitet." Gate green (build, unit, lint, web tests, layout, renders of 12 screens, 0 failed). Renders looked at:
   System status as he saw it and a dialog open at the moment the session ended, light and dark, 1,440 and 390, English and German.
+- **D6 (d) and D5 (c) landed, 10:4x** (two commits after this entry). D6: the "Public issuer" switch, its hover, the configuration's
+  description, the values' comments, R-CI-005, H-30 (dormant under the default, open) and the manual name the criterion: on unless only
+  trusted people can create groups and projects on that GitLab; no setting, no behaviour change. D5: a mapping keeps its groups by ID
+  (H-417 closed); every edit but a pure widening ends what the mapping's issued tokens hold, a project mapping's share in another tier's
+  token by a grant version in the token (H-415 closed); a policy write that would let a mapping write against its save-time rules is
+  refused with `409 mappings_widened`, naming the mapping only to who may read it (H-412 closed); migration 00167. Gate green (unit,
+  lint, web, renders of the CI and policy screens, integration `ci` 321 s and `authz` 96 s); the manual's CI page cut to its 1,200
+  words after both landed on it. **Finding, open:** an issuance's detail prints the frozen bundle, which now shows group IDs where it
+  showed names; not rendered, left until the owner looks at that screen.
+- **The values rule, a follow-up before landing:** the builder's first commit kept one exception, the invalidation of a declared Bastion
+  token (Q-BAS-517). That was the development agent's decision of 2026-11-27; the owner's rule of 09:2x leaves no exception, so the
+  invalidation is refused again and a leaked declared token is replaced in Git. Users and service accounts a declared binding names get
+  their Delete unavailable with the reason, as groups have.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
