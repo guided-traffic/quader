@@ -204,6 +204,11 @@ func (s *ownershipSeam) ServeFactsKey(repository.Repository, string) servefacts.
 	return servefacts.Key{}
 }
 
+// DeliveryVersion is the classification's: a generic repository's file has no version.
+func (s *ownershipSeam) DeliveryVersion(repository.Repository, string, servefacts.Facts) (string, bool, bool) {
+	return "", true, true
+}
+
 func (s *ownershipSeam) RawDeploy(repository.Repository) error { return nil }
 
 func (s *ownershipSeam) CheckRemoval(context.Context, meta.Tx, files.Removal) error {
