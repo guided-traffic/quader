@@ -116,6 +116,9 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - At the serve point it is the fourth check of the one decision, after what was found in the content; through a virtual repository the
   walk goes on to the next member; through a Bastion the main installation decides, and a narrowing reaches a Bastion's cache as a
   `content` entry of `repository.narrowed` (R-CUR-004).
+- A file is held against the version the rules hold, never a spelling of it: a Debian pool file's name has no epoch, so it is decided
+  by the version with epoch its parsed index or its version row names, and refused with a 404 while neither does and its package's
+  decision depends on the version (R-DEB-036).
 - A rule is no security check: it says what a repository delivers, not that delivered content is safe. The malware gate, the
   vulnerability block and the signature gate judge a delivered version as before, and an allow lifts none of them (R-CUR-014).
 - What a rule does not reach: content by digest of an image whose tags are partly allowed ([H-1724](#h-1724--a-blob-of-a-refused-tag-can-be-fetched-by-its-digest-when-the-image-is-partly-allowed));

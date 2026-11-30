@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/test/debstub/debgen"
@@ -183,6 +184,14 @@ func conformance(t testing.TB) formattest.Fixture {
 			Package: "hello", Refused: "2.0", Kept: "1.0",
 			Passthrough: []string{"dists/stable/InRelease"},
 			Artifact:    "pool/main/h/hello/hello_2.0_amd64.deb",
+			// A pool file is decided by the version its parsed index lists, never by its file name (R-DEB-036).
+			Seed: func(h *formattest.Host) error {
+				tw := h.FormatData(ID).(twinPort).twinStore
+				for _, v := range []string{"1.0", "2.0"} {
+					tw.listed(rows.Entry{Package: "hello", Version: v, Architecture: "amd64", Path: "pool/main/h/hello/hello_" + v + "_amd64.deb"})
+				}
+				return nil
+			},
 		},
 		Changes: conformanceChanges(),
 		View: &formattest.ViewFixture{

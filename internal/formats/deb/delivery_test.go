@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
@@ -21,8 +22,11 @@ import (
 func TestR_DEB_036_ARefusedPackageFileOfARemoteAnswers403(t *testing.T) {
 	kept, refused := "pool/main/h/hello/hello_1.0_amd64.deb", "pool/main/h/hello/hello_2.0_amd64.deb"
 	m := &formattest.MemRemote{Artifacts: map[string][]byte{kept: []byte("deb 1"), refused: []byte("deb 2")}}
+	tw := newTwin()
+	tw.listed(rows.Entry{Package: "hello", Version: "1.0", Architecture: "amd64", Path: kept})
+	tw.listed(rows.Entry{Package: "hello", Version: "2.0", Architecture: "amd64", Path: refused})
 	h := formattest.NewHost(New(), formattest.HostOptions{
-		Class: formats.Remote, Data: twinPort{twinStore: newTwin()}, Resolver: noShadow{}, Remote: m,
+		Class: formats.Remote, Data: twinPort{twinStore: tw}, Resolver: noShadow{}, Remote: m,
 		Delivery: &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindVersion, Name: "hello", Version: "2.0", Effect: rc.Block}}},
 	})
 	resp, err := h.Serve(context.Background(), http.MethodGet, kept, nil, false)
@@ -76,5 +80,59 @@ func TestR_DEB_036_TheMergeLeavesOutWhatARemoteMembersRulesRefuse(t *testing.T) 
 	}
 	if s := string(out); !strings.Contains(s, "members/plain/pool/main/h/hello/hello_2.0_amd64.deb") {
 		t.Fatalf("2.0 is not supplied by the member that delivers it:\n%s", s)
+	}
+}
+
+// TestR_DEB_036_APoolFileIsDecidedByTheVersionItsIndexListsWithTheEpoch: a pool file's name has no epoch (`hello_2.0_amd64.deb` is the
+// file of `1:2.0`), and the rules, the catalogue and the index rows hold the version with it. The remote decides the file by the version
+// its parsed index lists: a block of 1:2.0 refuses that file, a range up to 1:2.0 refuses the file of 1:5.0, an allow of 1:2.0 delivers
+// its file in onlyAllowed. A file no parsed index lists is refused with a 404 while the package's decision depends on its version, and
+// served by the package's decision while it does not (R-DEB-036, R-CUR-003, R-CUR-026).
+func TestR_DEB_036_APoolFileIsDecidedByTheVersionItsIndexListsWithTheEpoch(t *testing.T) {
+	const (
+		two     = "pool/main/h/hello/hello_2.0_amd64.deb"
+		five    = "pool/main/h/hello/hello_5.0_amd64.deb"
+		unknown = "pool/main/h/hello/hello_3.0_amd64.deb"
+		world   = "pool/main/w/world/world_1.0_amd64.deb"
+	)
+	get := func(t *testing.T, d *formattest.DeliveryRules, path string) *formattest.Response {
+		t.Helper()
+		tw := newTwin()
+		tw.listed(rows.Entry{Package: "hello", Version: "1:2.0", Architecture: "amd64", Path: two})
+		tw.listed(rows.Entry{Package: "hello", Version: "1:5.0", Architecture: "amd64", Path: five})
+		m := &formattest.MemRemote{Artifacts: map[string][]byte{two: []byte("2"), five: []byte("5"), unknown: []byte("3"), world: []byte("w")}}
+		h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Remote, Data: twinPort{twinStore: tw}, Resolver: noShadow{}, Remote: m, Delivery: d})
+		resp, err := h.Serve(context.Background(), http.MethodGet, path, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	block := &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindVersion, Name: "hello", Version: "1:2.0", Effect: rc.Block}}}
+	upTo := &formattest.DeliveryRules{Mode: rc.OnlyAllowed, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: "hello", Effect: rc.Allow, Range: rc.Range{To: "1:2.0", ToInclusive: true}}}}
+	allow := &formattest.DeliveryRules{Mode: rc.OnlyAllowed, Rules: []rules.Rule{
+		{Kind: rc.KindVersion, Name: "hello", Version: "1:2.0", Effect: rc.Allow}, {Kind: rc.KindPackage, Name: "world", Effect: rc.Allow},
+	}}
+	for _, tc := range []struct {
+		name  string
+		rules *formattest.DeliveryRules
+		path  string
+		want  int
+	}{
+		{"a block of 1:2.0 refuses its file", block, two, http.StatusForbidden},
+		{"a block of 1:2.0 serves the file of 1:5.0", block, five, http.StatusOK},
+		{"a range up to 1:2.0 refuses the file of 1:5.0", upTo, five, http.StatusForbidden},
+		{"a range up to 1:2.0 serves the file of 1:2.0", upTo, two, http.StatusOK},
+		{"an allow of 1:2.0 serves its file in onlyAllowed", allow, two, http.StatusOK},
+		{"an allow of 1:2.0 refuses the file of 1:5.0 in onlyAllowed", allow, five, http.StatusForbidden},
+		{"a file no index lists, of a package decided by version", block, unknown, http.StatusNotFound},
+		{"a file no index lists, of a package decided whole", allow, world, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := get(t, tc.rules, tc.path)
+			if resp.Code != tc.want || (tc.want != http.StatusOK && resp.Header().Get("Cache-Control") != "no-store") {
+				t.Errorf("%s: %d %q %s, want %d", tc.path, resp.Code, resp.Header().Get("Cache-Control"), resp.Body.String(), tc.want)
+			}
+		})
 	}
 }

@@ -1983,6 +1983,13 @@ answers what `apt search` answers.
   Provides, the short description and the `Description-md5`, and the search matches the name, Provides and the short description; the
   parse of `Translation-en` and **Read the index** are not built ([Q-CUR-62](../remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait)).
 - **The rules** see a binary package's name (`Package`) and its version; a source package's name is no subject of a rule.
+- **A pool file is decided by the version its index lists, with the epoch.** Its name has none (`hello_2.0_amd64.deb` is the file of
+  `1:2.0`), so the version a rule is held against is the one the newest parsed index lists for the path, or for a stored file the one
+  its version row holds, both read in the statements a fetch and a download make anyway (the gate's `EntryDigest`, the item lookup's
+  facts `deb_remote`). Before the fetch the package's decision alone is asked; the version's after the gate read it, before the
+  upstream is asked. A file no parsed index lists whose package the rules decide by version (a version rule, a range) answers 404
+  with `Cache-Control: no-store` until the index that lists it is read; one whose package they decide whole is decided so. A discard,
+  a decline and the retention take a version's files by the same spelling.
 - **Documents** (Q-CUR-9): a Debian remote passes its upstream's `InRelease`, `Release` and indexes through byte for byte (R-DEB-019), so
   a client that uses it directly lists every package and is refused the files the rules refuse, with the status line `403 Forbidden`
   only (apt shows no body). The filtered view is a virtual repository over the remote: its merge (R-DEB-025) leaves out the rows that its

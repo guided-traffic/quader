@@ -580,6 +580,10 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   stored ([artifact.go](../../internal/proxy/artifact.go)). A stored artifact is decided at the serve point, the fourth check of
   `gate.Serve` (`rulesRefusal` in [signature_gate.go](../../internal/formathost/signature_gate.go)). The documents the format's gate reads
   for an artifact are not refused (`artifactFlow`): the artifact decides. A background request and a system read are not refused.
+  A file whose facts key's kind carries the version the rules compare (`servefacts.Kind.VersionInFacts`: a Debian pool file, whose name
+  has no epoch) is decided by `undeliveredFile` ([delivery_file.go](../../internal/formathost/delivery_file.go)): by its package before
+  the fill, by the version the gate's facts name after the gate and before the upstream is asked (`fileUndelivered`), and at the serve
+  point by the version the item lookup's facts name (R-DEB-036).
 
 ### Wiring
 

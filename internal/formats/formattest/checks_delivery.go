@@ -10,6 +10,7 @@ import (
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/servefacts"
 )
 
 // CheckDelivery is check 23 (remote-curation.md R-CUR-003, R-CUR-004, R-CUR-022), for a format with the class remote: against a remote
@@ -88,11 +89,48 @@ type rulesRemote struct {
 }
 
 func (r rulesRemote) refusal(rq *formats.Request, p formats.Path, kind rules.RefusalKind) error {
+	return r.decide(rq, p, formats.ServeFacts{}, false, kind)
+}
+
+// key is the facts key of a path, as the item lookup reads it.
+func (r rulesRemote) key(rq *formats.Request, p formats.Path) formats.ServeKey {
+	if k := formats.CapabilitiesOf(r.f).ServeFacts; k != nil {
+		return k.ServeFactsKey(rq.RepoRef(), p)
+	}
+	return formats.ServeKey{}
+}
+
+// decide is formathost's decision of a file: by the version servefacts.FileVersion reads, the package's decision while it names none
+// (R-CUR-003, R-DEB-036).
+func (r rulesRemote) decide(rq *formats.Request, p formats.Path, facts formats.ServeFacts, final bool, kind rules.RefusalKind) error {
 	info := r.f.Classify(p)
-	if info.Package == "" {
+	set := formats.Delivery(rq)
+	if set == nil || info.Package == "" {
 		return nil
 	}
-	return formats.Undelivered(rq, info.Package, info.Version, kind)
+	version, known, read := servefacts.FileVersion(r.key(rq, p), info.Version, facts)
+	version, d, unknown := set.DecideFile(info.Package, version, known, final && read)
+	switch {
+	case unknown:
+		return rules.VersionUnknown(rq.Repo.Name, info.Package)
+	case d.Delivered:
+		return nil
+	}
+	return formats.RefusalOf(rq, set, info.Package, version, d.Reason, kind)
+}
+
+// fileRefusal is step 5a once more for a file whose name does not carry the version its rules compare, with the facts the format's
+// gate reads, as formathost decides it before it asks the upstream (R-DEB-036).
+func (r rulesRemote) fileRefusal(ctx context.Context, rq *formats.Request, p formats.Path) error {
+	g := formats.CapabilitiesOf(r.f).Remote.Gate
+	if !r.key(rq, p).Kind.VersionInFacts() || g == nil {
+		return nil
+	}
+	_, facts, err := g.BeforeArtifactWith(ctx, rq.Host, rq, p, formats.ServeFacts{})
+	if err != nil {
+		return err
+	}
+	return r.decide(rq, p, facts, true, rules.KindArtifact)
 }
 
 func (r rulesRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
@@ -111,6 +149,9 @@ func (r rulesRemote) EnsureCurrent(ctx context.Context, rq *formats.Request, p f
 
 func (r rulesRemote) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, w http.ResponseWriter) error {
 	if err := r.refusal(rq, p, rules.KindArtifact); err != nil {
+		return err
+	}
+	if err := r.fileRefusal(ctx, rq, p); err != nil {
 		return err
 	}
 	return r.RemoteFetcher.Artifact(ctx, rq, p, d, w)

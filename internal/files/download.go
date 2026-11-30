@@ -12,7 +12,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/malware/gate"
-	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	rulestore "github.com/guided-traffic/quader/internal/remotecuration/rules/store"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -129,7 +128,7 @@ func (s *Service) serveOf(ctx context.Context, c Caller, repoKey qname.Repo, rep
 			Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
 		}
 	}
-	srv.Rules = s.rulesRefusal(c, repo, it.Path, class)
+	srv.Rules = s.rulesRefusal(c, repo, it, class)
 	return srv
 }
 
@@ -164,24 +163,27 @@ func (s *Service) Hold(ctx context.Context, c Caller, repoKey qname.Repo, path s
 }
 
 // rulesRefusal is the fourth check of a file of /files/ (remote-curation.md R-CUR-003 point 2): the refusal of a remote repository's
-// delivery rules for the package and version the format classifies the path in, from the replica's snapshot; nil for a repository
+// delivery rules for the package and version the format classifies the path in, or for a format whose file names do not carry the
+// version its rules compare the version the facts read with the item name (R-DEB-036), from the replica's snapshot; nil for a repository
 // without rules, a path of no package and a system read.
-func (s *Service) rulesRefusal(c Caller, repo repository.Repository, path string, class PathClass) error {
+func (s *Service) rulesRefusal(c Caller, repo repository.Repository, it items.Item, class PathClass) error {
 	set := repo.Delivery()
 	if set == nil || class.Package == "" || c.Subject.Kind == principal.KindSystem {
 		return nil
 	}
-	var d rc.Decision
-	if class.Version == "" {
-		d = set.Package(class.Package)
-	} else {
-		d = set.Decide(class.Package, class.Version)
+	version, known, read := class.Version, true, true
+	if s.formats != nil {
+		version, known, read = s.formats.DeliveryVersion(repo, it.Path, it.Facts)
 	}
-	if d.Delivered {
+	version, d, unknown := set.DecideFile(class.Package, version, known, read)
+	switch {
+	case unknown:
+		return rules.VersionUnknown(repo.Name, class.Package)
+	case d.Delivered:
 		return nil
 	}
-	n, v := set.Fold(class.Package, class.Version)
-	rf := &rules.Refusal{RepoID: repo.NumericID(), Repo: repo.Name, Name: n, Version: v, Reason: d.Reason, Kind: rules.KindArtifact, Path: path}
+	n, v := set.Fold(class.Package, version)
+	rf := &rules.Refusal{RepoID: repo.NumericID(), Repo: repo.Name, Name: n, Version: v, Reason: d.Reason, Kind: rules.KindArtifact, Path: it.Path}
 	return rf.Err(c.BaseURL)
 }
 

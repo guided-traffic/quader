@@ -103,7 +103,7 @@ func (h *Host) checks(ctx context.Context, rq *formats.Request, repo formats.Rep
 		}
 	}
 	if row.Kind == items.KindFile {
-		refusal, err := h.rulesRefusal(ctx, rq, repo, row.Path)
+		refusal, err := h.rulesRefusal(ctx, rq, repo, row.Path, row.Facts)
 		if err != nil {
 			return false, err
 		}
@@ -114,9 +114,11 @@ func (h *Host) checks(ctx context.Context, rq *formats.Request, repo formats.Rep
 
 // rulesRefusal is the fourth check of a stored file (remote-curation.md R-CUR-003 point 2, Q-CUR-7): the refusal of the delivery rules
 // of the repository that holds it, for the package and version the holder's format classifies its path in (a file of no version by
-// the package's decision, an OCI blob as R-OCI-038 says). The rule set is the replica's snapshot of the holder, the request's own
-// repository or a member of the virtual repository it addressed, so the check costs no statement. A system read is not refused.
-func (h *Host) rulesRefusal(ctx context.Context, rq *formats.Request, holder formats.RepoRef, path string) (error, error) {
+// the package's decision, an OCI blob as R-OCI-038 says), and for a format whose file names do not carry the version its rules compare
+// in the version the facts read with the item name (a Debian pool file, R-DEB-036). The rule set is the replica's snapshot of the
+// holder, the request's own repository or a member of the virtual repository it addressed, so the check costs no statement. A system
+// read is not refused.
+func (h *Host) rulesRefusal(ctx context.Context, rq *formats.Request, holder formats.RepoRef, path string, facts formats.ServeFacts) (error, error) {
 	if holder.Class != formats.Remote || systemRead(rq) {
 		return nil, nil
 	}
@@ -144,11 +146,8 @@ func (h *Host) rulesRefusal(ctx context.Context, rq *formats.Request, holder for
 	if !known {
 		return nil, nil
 	}
-	info := f.Classify(formats.Path{Path: path})
-	if info.Package == "" {
-		return nil, nil
-	}
-	return formats.Undelivered(held, info.Package, info.Version, rules.KindArtifact), nil
+	p := formats.Path{Path: path}
+	return undeliveredFile(held, serveKeyOf(holder, p), f.Classify(p), facts, true, rules.KindArtifact), nil
 }
 
 // gateDownload builds the signature gate's view of a download: the addressed repository and the holder from the replica's snapshot, and

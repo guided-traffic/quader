@@ -36,6 +36,22 @@ type twinStore struct {
 	// a removal deleted (R-DEB-037).
 	Describes []string
 	Forgotten []int64
+	// entries are the rows of a remote's parsed indexes by path, as EntryDigest reads them (R-DEB-022).
+	entries map[string]rows.Entry
+}
+
+// listed records the row a parsed index of a remote lists for a pool file.
+func (t *twinStore) listed(e rows.Entry) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.entries[e.Path] = e
+}
+
+func (t *twinStore) EntryDigest(_ context.Context, _ int64, path string) (rows.Entry, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	e, ok := t.entries[path]
+	return e, ok, nil
 }
 
 func (t *twinStore) QueueDescribe(_ context.Context, _ formats.Tx, repoID int64, pkg string) error {
@@ -60,7 +76,7 @@ func (t *twinStore) RecordPublished(_ context.Context, _ formats.Tx, in rows.Pub
 }
 
 func newTwin() *twinStore {
-	return &twinStore{binaries: map[int64]*rows.Binary{}, seqs: map[string]int64{}, tombs: map[string]rows.Tombstone{}}
+	return &twinStore{binaries: map[int64]*rows.Binary{}, seqs: map[string]int64{}, tombs: map[string]rows.Tombstone{}, entries: map[string]rows.Entry{}}
 }
 
 type twinPort struct {

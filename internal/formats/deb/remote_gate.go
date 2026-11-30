@@ -28,7 +28,8 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 
 // BeforeArtifactWith is [remoteAdapter.BeforeArtifact] for a caller that holds the rows the item lookup of the cached file read
 // (have): they are the facts of the gate when they were read for this path's key, and the data port is asked otherwise. The facts
-// returned are the ones the serve check is to use (R-DEB-022, R-ARCH-027).
+// returned are the ones the serve check is to use (R-DEB-022, R-ARCH-027); their version, with its epoch, is the one the core holds the
+// delivery rules against (R-DEB-036).
 //
 // A path no parsed index lists announces no digest: the engine stores the file unverified under the policy verify-if-available (and
 // the format counts it, H-625) and refuses it under require with 502 upstream_digest_missing. A path below dists/ that is neither a
@@ -63,7 +64,7 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 		if err != nil {
 			return formats.Digests{}, have, err
 		}
-		facts = formats.ServeDebRemoteFacts{Known: found, SHA256: e.SHA256, Size: e.Size}
+		facts = formats.ServeDebRemoteFacts{Known: found, SHA256: e.SHA256, Size: e.Size, Version: e.Version}
 	}
 	current := formats.ServeFacts{Key: key, DebRemote: facts}
 	if facts.Known {

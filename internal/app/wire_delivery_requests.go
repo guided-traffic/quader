@@ -54,6 +54,9 @@ func (a *App) buildRequests() (*requests.Service, *retention.Service, error) {
 			c := seam.Classify(repo, repository.Cleaned{Path: path})
 			return c.Package, c.Version
 		},
+		NameVersion: func(repo repository.Repository, path, version string) string {
+			return seam.ServeFactsKey(repo, path).Kind.NameVersion(version)
+		},
 	})
 	if err != nil {
 		return nil, nil, err

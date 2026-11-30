@@ -58,11 +58,14 @@ type NPMRemoteFacts struct {
 }
 
 // DebRemoteFacts are the columns of the Debian remote kind: whether a parsed index lists the path and, when it does, the digest and
-// size the newest parsed index gives it. The remote adapter's [formats.FactsGate] decides on them (R-DEB-022).
+// size the newest parsed index gives it. The remote adapter's [formats.FactsGate] decides on them (R-DEB-022). Version is the version
+// with its epoch that the index lists for the path, else the one of the version row the stored file belongs to, "" when neither is
+// known: the delivery rules decide the file by it, never by its file name, which has no epoch (R-DEB-036).
 type DebRemoteFacts struct {
-	Known  bool
-	SHA256 [32]byte
-	Size   int64
+	Known   bool
+	SHA256  [32]byte
+	Size    int64
+	Version string
 }
 
 // Facts are the rows read for a key. Key is zero when nothing was read.
@@ -85,3 +88,42 @@ type Facts struct {
 
 // For reports whether the facts were read for the key, so that a check may decide on them.
 func (f Facts) For(k Key) bool { return !k.Zero() && f.Key == k }
+
+// VersionInFacts reports whether the delivery rules decide a file of the kind by the version its facts name, never by the version its
+// path classifies as: a Debian pool file's name has no epoch (`hello_2.0_amd64.deb` is the file of `1:2.0`), while the rules, the
+// catalogue and the index rows hold the version with it (R-DEB-036).
+func (k Kind) VersionInFacts() bool { return k == DebRemote }
+
+// NameVersion spells a version as the file names of the kind spell it: without its epoch for a Debian pool file, as it is otherwise.
+func (k Kind) NameVersion(version string) string {
+	if k != DebRemote {
+		return version
+	}
+	for i := 0; i < len(version); i++ {
+		if version[i] == ':' {
+			return version[i+1:]
+		}
+	}
+	return version
+}
+
+// FileVersion is the version the delivery rules decide a file by (remote-curation.md R-CUR-003 points 1 and 2): the version its path
+// classifies as, or for a file whose key's kind is VersionInFacts the one the facts name. known is false when they name none; read is
+// false when the facts were not read for the key at all, so their silence says nothing (step 5a before the format's gate read them).
+func FileVersion(key Key, classified string, f Facts) (version string, known, read bool) {
+	if !key.Kind.VersionInFacts() || classified == "" {
+		return classified, true, true
+	}
+	version, known = f.DeliveryVersion()
+	return version, known, f.For(key)
+}
+
+// DeliveryVersion is the version the facts name for the file, for a kind whose files the rules decide by it (VersionInFacts): the
+// version with its epoch that the newest parsed index lists for the path, else the one of the stored file's version row. known is false
+// when the facts were read for such a kind and name none.
+func (f Facts) DeliveryVersion() (version string, known bool) {
+	if f.Key.Kind == DebRemote && f.DebRemote.Version != "" {
+		return f.DebRemote.Version, true
+	}
+	return "", false
+}

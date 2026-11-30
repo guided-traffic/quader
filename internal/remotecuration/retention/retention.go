@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -44,6 +45,10 @@ type Remover interface {
 // Classifier names the package and the version a path of a repository belongs to (the format's Classify); "" for none.
 type Classifier func(repo repository.Repository, path string) (pkg, version string)
 
+// NameSpeller spells a version as the repository's format spells it in the name of the file at path: the version itself, but a Debian
+// version without its epoch, which a pool file's name does not carry (R-DEB-036).
+type NameSpeller func(repo repository.Repository, path, version string) string
+
 // Repositories reads a repository from the replica's snapshot by its ID.
 type Repositories interface {
 	ByID(ctx context.Context, id int64) (repository.Repository, error)
@@ -55,7 +60,9 @@ type Options struct {
 	Recorder audit.Recorder
 	Remover  Remover
 	Classify Classifier
-	Repos    Repositories
+	// NameVersion spells a version as a file's name does; nil spells it as it is.
+	NameVersion NameSpeller
+	Repos       Repositories
 	// Now replaces the clock, for tests.
 	Now func() time.Time
 }
@@ -139,6 +146,27 @@ func (s *Service) DiscardTx(ctx context.Context, tx meta.Tx, repo repository.Rep
 	return out, s.event(ctx, tx, repo, c, name, version, out.Files, cause)
 }
 
+// fileOf reports whether the format classifies the path as a file of the package name and the version (both folded by set): of that
+// version as the rules hold it, or as the format's file names spell it, a Debian file of `1:2.0` being named `…_2.0_…` (R-DEB-036).
+func (s *Service) fileOf(repo repository.Repository, set *rules.Set, path, name, version string) bool {
+	pkg, pv := s.o.Classify(repo, path)
+	if pkg == "" || pv == "" {
+		return false
+	}
+	cn, cv := set.Fold(pkg, pv)
+	if cn != name {
+		return false
+	}
+	if cv == version {
+		return true
+	}
+	if s.o.NameVersion == nil {
+		return false
+	}
+	_, spelled := set.Fold(name, s.o.NameVersion(repo, path, version))
+	return cv == spelled
+}
+
 // versionFiles are the files of each version a removal takes, by the version in its canonical form.
 type versionFiles map[string][]string
 
@@ -159,12 +187,7 @@ func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repos
 		if path == "" || seen[fv][path] {
 			return
 		}
-		pkg, pv := s.o.Classify(repo, path)
-		if pkg == "" || pv == "" {
-			return
-		}
-		cn, cv := set.Fold(pkg, pv)
-		if cn != name || cv != fv {
+		if !s.fileOf(repo, set, path, name, fv) {
 			return
 		}
 		seen[fv][path] = true

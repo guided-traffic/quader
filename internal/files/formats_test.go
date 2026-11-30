@@ -47,6 +47,11 @@ func (s *packageSeam) ServeFactsKey(repository.Repository, string) servefacts.Ke
 	return servefacts.Key{}
 }
 
+// DeliveryVersion is the classification's version: the seam's file names carry it.
+func (s *packageSeam) DeliveryVersion(repo repository.Repository, path string, _ servefacts.Facts) (string, bool, bool) {
+	return s.Classify(repo, repository.Cleaned{Path: path}).Version, true, true
+}
+
 func (s *packageSeam) RawDeploy(repo repository.Repository) error {
 	if repo.Format == "pkgfmt" {
 		return errs.E(errs.Conflict, errs.CodeConflict, "The repository takes content only through its own protocol.")

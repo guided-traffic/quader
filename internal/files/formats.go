@@ -57,6 +57,10 @@ type Formats interface {
 	// ServeFactsKey names the rows ServeCheck decides on for a path of a repository, the zero key when it wants none: the item
 	// lookup reads them with the item, in the same statement, and ServeCheck finds them in items.Item.Facts (R-ARCH-027).
 	ServeFactsKey(repo repository.Repository, path string) servefacts.Key
+	// DeliveryVersion is the version the delivery rules decide a stored file of a remote repository by (R-CUR-003): the classification's,
+	// or for a format whose file names do not carry that version the one the facts read with the item name (R-DEB-036). known is false
+	// when it cannot be read from them, read false when the facts were not read for the file.
+	DeliveryVersion(repo repository.Repository, path string, facts servefacts.Facts) (version string, known, read bool)
 	// RawDeploy says whether /files/ deploys a file or a folder into a repository
 	// of the format: nil for a format whose protocol is /files/ itself (the generic
 	// format), else the refusal, 409 with the format's own way in (R-STOR-007,

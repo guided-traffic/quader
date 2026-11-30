@@ -388,6 +388,17 @@ func (s *FilesSeam) ServeCheck(ctx context.Context, repo repository.Repository, 
 	return f.ServeCheck(ctx, h, ref, formats.ItemRef{ID: it.ID, Repo: ref, Path: it.Path, Facts: it.Facts}, formats.ServeStored)
 }
 
+// DeliveryVersion implements [files.Formats]: the version the delivery rules decide a stored file by, read from the facts of its
+// lookup where the file's name does not carry it (servefacts.FileVersion, R-DEB-036).
+func (s *FilesSeam) DeliveryVersion(repo repository.Repository, path string, facts servefacts.Facts) (version string, known, read bool) {
+	f, ok := s.d.lookup(repo.Format)
+	if !ok {
+		return "", false, false
+	}
+	p := formats.Path{Path: path}
+	return servefacts.FileVersion(serveKeyOf(repoRef(repo), p), f.Classify(p).Version, facts)
+}
+
 // ServeFactsKey implements [files.Formats]: the rows the format's ServeCheck decides on for a path, read by the item lookup.
 func (s *FilesSeam) ServeFactsKey(repo repository.Repository, path string) servefacts.Key {
 	return serveKeyOf(repoRef(repo), formats.Path{Path: path})

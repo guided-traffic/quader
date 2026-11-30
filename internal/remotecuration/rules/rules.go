@@ -255,6 +255,33 @@ func (s *Set) VersionRuleCounts(name string) (allow, block int) {
 	return 0, 0
 }
 
+// VersionDecides reports whether the decision of the package depends on its version: a version rule of it, or a range of versions on
+// its allow (R-CUR-026). A file whose version is not known is decided by the package alone only when it does not (R-DEB-036).
+func (s *Set) VersionDecides(name string) bool {
+	if s == nil {
+		return false
+	}
+	p := s.pkgs[s.canon.name(name)]
+	return p != nil && (len(p.versions) > 0 || p.rng != nil)
+}
+
+// DecideFile is the decision for a file of a package (R-CUR-003 points 1 and 2): by its version when it is known, by the package alone
+// for a file of no version. A file whose version is not known is decided by the package alone when the package's decision does not
+// depend on the version; when it does, unknown is true once the caller holds all it will read of the file (final), and the caller
+// refuses it with [VersionUnknown] (R-DEB-036). version is the version decided, "" for the package's decision.
+func (s *Set) DecideFile(name, version string, known, final bool) (decided string, d rc.Decision, unknown bool) {
+	if !known {
+		if final && s.VersionDecides(name) {
+			return "", rc.Decision{}, true
+		}
+		version = ""
+	}
+	if version == "" {
+		return "", s.Package(name), false
+	}
+	return version, s.Decide(name, version), false
+}
+
 // Counts is the number of the set's package and version rules that allow and that block, and of its sections (R-CUR-025's summary).
 func (s *Set) Counts() (allow, block, sections int) {
 	if s == nil {

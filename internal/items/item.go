@@ -155,9 +155,10 @@ func Root(key qname.Repo, created, updated time.Time) Item {
 	}
 }
 
-// debRemoteFacts reads the columns of the deb_remote kind: the digest and size the newest parsed index lists for the item's path.
+// debRemoteFacts reads the columns of the deb_remote kind: the digest, size and version the newest parsed index lists for the item's
+// path, the version of the item's version row when none does.
 func debRemoteFacts(r q.GetLiveItemRow) servefacts.DebRemoteFacts {
-	f := servefacts.DebRemoteFacts{Known: r.FactDebRemoteKnown, Size: r.FactDebRemoteSize}
+	f := servefacts.DebRemoteFacts{Known: r.FactDebRemoteKnown, Size: r.FactDebRemoteSize, Version: r.FactDebRemoteVersion}
 	copy(f.SHA256[:], r.FactDebRemoteSha256)
 	return f
 }

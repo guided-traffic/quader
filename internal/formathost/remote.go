@@ -109,14 +109,23 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 				hit.Facts = facts
 				preq.Hit = &hit
 			}
+			if u := r.fileUndelivered(ctx, rq, p, facts); u != nil {
+				preq.Undelivered = u // a lost item is filled again only for a version the rules deliver
+			}
 		} else if preq.Undelivered != nil {
 			// Step 5a for an artifact that is not stored (R-CUR-003): refused before the format's gate reads a document of it from the
 			// upstream, so no upstream request is made for a version the rules do not deliver.
 			noteRemote(rq, preq.Undelivered)
 			return preq.Undelivered
-		} else if expected, err = r.gate(ctx, rq, p); err != nil {
-			noteRemote(rq, err)
-			return err
+		} else {
+			var facts formats.ServeFacts
+			if expected, facts, err = r.gateWith(ctx, rq, p, formats.ServeFacts{}); err == nil {
+				err = r.fileUndelivered(ctx, rq, p, facts)
+			}
+			if err != nil {
+				noteRemote(rq, err)
+				return err
+			}
 		}
 	}
 	preq.Expected = proxy.Digests{SHA256: expected.SHA256, SHA512: expected.SHA512, SHA1: expected.SHA1}
@@ -342,7 +351,7 @@ func (r *remote) request(ctx context.Context, rq *formats.Request, p formats.Pat
 		return preq, nil
 	}
 	if kind == proxy.Artifact || ctx.Value(artifactFlow{}) == nil {
-		preq.Undelivered = undelivered(rq, info, kind)
+		preq.Undelivered = undelivered(rq, p, info, kind)
 	}
 	return preq, nil
 }
@@ -350,15 +359,33 @@ func (r *remote) request(ctx context.Context, rq *formats.Request, p formats.Pat
 // undelivered is step 5a of a client's request (R-CUR-003, R-REPO-025): the refusal of the repository's delivery rules for the
 // descriptor the format's classification gives the path, from the replica's snapshot. A path of no package (a search, a service
 // index) is decided by none; a document or an artifact of no version is decided by the package's decision (an OCI blob, R-OCI-038).
-func undelivered(rq *formats.Request, info formats.PathInfo, kind proxy.Kind) error {
-	if info.Package == "" {
-		return nil
-	}
+// A file whose name does not carry the version its rules compare (a Debian pool file) is decided here by its package alone, and by its
+// version once the format's gate has read the facts that name it (fileUndelivered).
+func undelivered(rq *formats.Request, p formats.Path, info formats.PathInfo, kind proxy.Kind) error {
 	rk := rules.KindDocument
 	if kind == proxy.Artifact {
 		rk = rules.KindArtifact
 	}
-	return formats.Undelivered(rq, info.Package, info.Version, rk)
+	return undeliveredFile(rq, serveKeyOf(rq.RepoRef(), p), info, formats.ServeFacts{}, false, rk)
+}
+
+// fileUndelivered is step 5a for a file whose name does not carry the version its rules compare (servefacts.Kind.VersionInFacts):
+// decided by the version the facts of the format's gate name, which it read from the format's rows and not from the upstream, before the
+// upstream is asked for the file; nil for every other file, decided by undelivered alone (R-CUR-003, R-DEB-036). The requests of a
+// background pass and of the upstream catalogue are not refused by the rules (R-CUR-014, R-CUR-008).
+func (r *remote) fileUndelivered(ctx context.Context, rq *formats.Request, p formats.Path, facts formats.ServeFacts) error {
+	key := serveKeyOf(rq.RepoRef(), p)
+	if !key.Kind.VersionInFacts() || ctx.Value(catalogueFlow{}) != nil {
+		return nil
+	}
+	if _, bg := backgroundFrom(ctx); bg {
+		return nil
+	}
+	f, ok := r.h.o.Formats(rq.Repo.Format)
+	if !ok {
+		return nil
+	}
+	return undeliveredFile(rq, key, f.Classify(p), facts, true, rules.KindArtifact)
 }
 
 func principalOf(ctx context.Context) httpserver.Principal { return httpserver.PrincipalFrom(ctx) }

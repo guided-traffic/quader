@@ -34,6 +34,17 @@ func TestR_CUR_003_ADebianRemotePassesItsSignedIndexesAndItsVirtualRepositoryDro
 	if !ok {
 		t.Fatalf("the Filename of quader-hello is %q, want one below members/%s/", hello.Value("Filename"), rRemote)
 	}
+	t.Run("R-DEB-036 a version block refuses the stored file by the version its index lists", func(t *testing.T) {
+		if a := e.get(rRemote, file, e.alice); a.Status != http.StatusOK {
+			t.Fatalf("%s before the rule: %d %s", file, a.Status, a.Body)
+		}
+		version := hello.Value("Version")
+		e.st.MustPutDeliveryRule(e.r, e.admin, rRemote, testenv.VersionRule("quader-hello", version, "block"))
+		e.st.WaitDelivered(t, e.r, e.admin, rRemote, "quader-hello", version, false)
+		if a := e.get(rRemote, file, e.alice); a.Status != http.StatusForbidden || codeOf(a) != "not_allowed_in_repository" {
+			t.Errorf("the stored %s under a block of %s: %d %s, want the rules' 403", file, version, a.Status, a.Body)
+		}
+	})
 	e.st.MustPutDeliveryRule(e.r, e.admin, rRemote, testenv.PackageRule("quader-hello", "block"))
 	e.st.WaitDelivered(t, e.r, e.admin, rRemote, "quader-hello", "", false)
 

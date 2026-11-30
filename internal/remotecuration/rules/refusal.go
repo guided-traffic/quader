@@ -100,3 +100,13 @@ func EventReason(r rc.Reason) string {
 	}
 	return "blocked"
 }
+
+// VersionUnknown is the answer for a file of a remote whose version is not known while the rules decide its package by the version
+// (R-DEB-036): no index the repository read names the file's version, so no rule can be held against it. It is a 404 with
+// Cache-Control: no-store, so the client asks again once the repository has read the index that lists the file. It is no refusal of the
+// rules and is not recorded as one.
+func VersionUnknown(repo qname.Repo, name string) error {
+	return errs.E(errs.NotFound, errs.CodeNotFound,
+		"The version of this file of "+name+" is not known: no index "+repo.String()+" has read lists it, and its delivery rules decide "+name+
+			" by the version. Read the repository's index first.", errs.WithHeader("Cache-Control", "no-store"))
+}
