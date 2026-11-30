@@ -592,6 +592,9 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   dormant for all three as far as checked. **D5 presented; his answer: "Option C".** Building (`.dev/briefs/d5-ci-tokens-follow.md`):
   groups by ID, a narrowing ends the old grant as a disable does (a grant version in the token for project mappings' shares), a widening
   refused at the policy or group write naming the mapping (never a system mapping to a project's Owner), no new setting.
+  **D6 presented; his answer: "Option D".** Building (`.dev/briefs/d6-public-issuer-wording.md`): the pin rule kept, the criterion of
+  the "Public issuer" switch corrected (who can create groups and projects or take a freed path, not open sign-up) in the form's hover,
+  the configuration's description, R-CI-005, H-30 (dormant under the default) and the manual; no setting, no behaviour change.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
