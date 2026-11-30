@@ -7,7 +7,7 @@ configured; the chart turns TLS on for them by default and plain HTTP there is a
 The requirement is [INV-20](../spec/README.md#design-invariants) and [ADR-127](../decisions.md#adr-127--transport-encryption-on-every-connection-quaders-listeners-included).
 
 This page says, per connection, what is encrypted, what the default verifies, where the material comes from and how a
-rotation reaches a running process. The configuration keys are listed in the reference of [README.md](../../README.md#-full-reference).
+rotation reaches a running process. The configuration keys are listed in the generated [Configuration keys](../manual/reference/configuration.md).
 
 ## Connections and their defaults
 

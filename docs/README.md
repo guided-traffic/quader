@@ -33,8 +33,8 @@ flowchart LR
 | Security architecture | The security design, one page per perspective (including the Valkey trust boundary and the backup data flow), and where open gaps are recorded | `H-n` | [security/README.md](security/README.md) |
 | Manual | How to use and how to run Quader, for users and administrators; embedded into the binary and served by every installation under `/docs/` | — | [manual/README.md](manual/README.md) |
 
-Vulnerability reports go through [SECURITY.md](../SECURITY.md). The user-facing overview is the
-root [README.md](../README.md).
+Vulnerability reports go through [SECURITY.md](../SECURITY.md). The overview of the product, its registries and its
+Helm installation is the root [README.md](../README.md).
 
 ## The architecture in brief
 

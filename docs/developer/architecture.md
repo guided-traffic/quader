@@ -5,6 +5,47 @@ stops. Requirements: [R-ARCH-001](../spec/architecture.md), [R-ARCH-005](../spec
 [R-ARCH-006](../spec/architecture.md), [R-ARCH-024](../spec/architecture.md),
 [R-OPS-001](../spec/operations-and-observability.md), [R-OPS-002](../spec/operations-and-observability.md).
 
+## The deployment at a glance
+
+Quader is one Go binary with an embedded Angular UI, deployed with a Helm chart in three roles, `api`, `packages` and `worker`.
+`api` replicas answer the UI and the management API, `packages` replicas the package protocols and raw files; the edge splits each
+host by path between their Services, which spread requests at random, without session affinity. `worker` replicas run
+background jobs; the pods of `vuln-scanner-trivy` and `malware-scanner-clamav` run the third-party scanners for them and are left out
+of the diagram. No replica keeps state between requests. PostgreSQL is the system of record; Valkey with Sentinel holds shared
+ephemeral state. Every connection can run TLS, Quader's own listeners included, and certificates are reloaded without a
+restart.
+
+```mermaid
+flowchart LR
+  cl["Clients<br/>browser, npm, dotnet, docker, apt, ansible-galaxy, curl"]
+  subgraph k8s["Kubernetes (Helm chart)"]
+    edge["Ingress controller<br/>HAProxy Ingress, HTTPS to the backend"]
+    sapi["Service quader-api<br/>api pods"]
+    spkg["Service quader-packages<br/>packages pods"]
+    api["api Deployment<br/>quader serve --role api"]
+    pkg["packages Deployment<br/>quader serve --role packages"]
+    wrk["worker Deployment<br/>quader serve --role worker"]
+    mig["migrate Job<br/>quader migrate up"]
+  end
+  pg[("PostgreSQL<br/>CloudNativePG, system of record")]
+  vk[("Valkey with Sentinel<br/>shared ephemeral state")]
+  s3[("S3-compatible storage<br/>blob store: package and file content")]
+
+  cl -->|TLS| edge
+  edge -->|TLS| sapi --> api
+  edge -->|TLS| spkg --> pkg
+  api -->|TLS| pg
+  pkg -->|TLS| pg
+  wrk -->|TLS| pg
+  api -->|TLS| vk
+  pkg -->|TLS| vk
+  wrk -->|TLS| vk
+  mig -->|TLS| pg
+  api -.->|TLS| s3
+  pkg -.->|TLS| s3
+  wrk -.->|TLS| s3
+```
+
 ## Packages of the shell
 
 | Package | Responsibility |

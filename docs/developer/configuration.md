@@ -399,3 +399,110 @@ R-REPO-031; the runtime switch and its table (`proxy_offline_switch`) are not bu
 document mechanism (`files`, `mode`, `lock_managed_objects`, R-OPS-029, P1) arrive with it.
 The unit tests are in [m2_test.go](../../internal/config/m2_test.go).
 
+## Notes beside the key reference
+
+Every key with its type, default and description is on the generated [Configuration keys](../manual/reference/configuration.md).
+What a key's description does not say:
+
+### The backup section
+
+The section of [internal/config/backup.go](../../internal/config/backup.go) ([R-BAK-011](../spec/backup-and-restore.md#r-bak-011--configuration)).
+Of this section the replicas use `expected_interval`, `manual_run`, `revocation_journal`, `recovery_window` and `object_versioning`;
+the target is used by the backup and restore pods alone, and its credential files exist only there.
+
+The chart sets `backup.manual_run`, `backup.source`, `backup.target.ca_file` and `access_key_id_file`, `secret_access_key_file` and
+`session_token_file` of `backup.target.credentials`; setting them under `config` fails the render. Client-side encryption of the table files (`backup.encryption`, R-BAK-027) is not built
+and has no key.
+
+### Keys without a default
+
+These keys are required by the command that uses them, and have no default in the struct tags:
+`process.role` (by `serve`), `database.host`, `database.name`, `valkey.sentinel.addresses` and `primary_name` (in sentinel mode),
+`valkey.address` (in standalone mode), `storage.connections` with a `bucket` or `bucket_file` in every element (to serve), `secrets.encryption_key_files` and `active_key_id` (to
+serve and to restore), `backup.target.bucket` (by every `quader backup` command). The chart sets the secret-file paths and `storage.spool.dir` of the pods; those keys must not be set under `config`
+(the comment of [values.yaml](../../deploy/helm/quader/values.yaml) says so, R-HA-029).
+
+### The vulnerabilities section
+
+Security notes:
+
+- `enforcement: report` turns every block off for the whole installation, malicious versions included; the would-be refusals are
+  counted in `quader_vuln_downloads_blocked_total{mode="report"}` and recorded as `vulnerability.download_blocked` with
+  `enforced: false`. It is the switch for an emergency and for measuring a policy before enforcing it.
+- `enabled: false` also drops the default of the npm audit to the mode of a repository without the scanning: a remote or virtual
+  npm repository that does not set `npm.audit.mode` then forwards the audited names to its upstream.
+- `sources.*.mode: repository`: whoever holds `deploy` on the named repository decides the advisory data of the installation
+  (what is reported, and which malicious versions are blocked). Every import is audited with its digest and `deployedBy`.
+- `base_url`, `url`: `https` only, also for a source whose mode is not `online` when the URL is set; the refusal names the key. The
+  requests go through the outbound client with the purpose `vuln_source`, under `proxy.outbound.address_policy`.
+- `matching.public_upstreams`: a remote whose upstream host is listed gets public advisories with `matchPublicAdvisories: auto`.
+  Listing the host of a private feed applies public advisories, and the malicious block, to its packages.
+- `epss`: the operator who switches it on decides whether the data's terms permit the installation's use. FIRST publishes the EPSS
+  scores without a stated licence, its site reads "All Rights Reserved", and it asks for attribution in products that use the
+  scores; Quader makes no statement about what that permits ([Q-VULN-21](../spec/vulnerability-scanning.md#q-vuln-21--epss-is-an-operator-option-whose-terms-the-operator-decides)).
+- `images.database.repository`: the repository decides what every image is compared with. With `upstream/scanner-trivy`, its address and
+  account on **Upstream registries** decide it; with a local repository of your own, whoever may push to it does
+  ([H-813](../security/image-scanning.md#h-813--the-integrity-of-the-database-is-that-of-its-repository)). Nothing falls back to the
+  public registry.
+- `images.database.dir`: the loader writes there and the scanner mounts it read-only, so an analyser that an image took over cannot change
+  what judges the next image; the analyser's own detection of a taken-over scanner process is
+  [H-1181](../security/image-scanning.md#h-1181--a-scanner-pod-whose-own-process-is-taken-over-answers-every-detection-it-serves).
+
+### The malware section
+
+The keys come from the struct tags of [internal/config/malware.go](../../internal/config/malware.go) (R-MAL-027). No key is required outside a
+malware scanner: a worker without `scanner.url` keeps the job idle and reports it (Q-MAL-60). The member `malware` is part of the repository
+document, not of `quader.yaml`
+([malware.md](malware.md)).
+
+Whatever the source, every set is kept in `upstream/clamav`: the set in use and the one before it with their files, older versions as
+metadata without files for the rescan cycle (R-MAL-034). A container from the updater is stored only after its archive's MD5 and
+its header's signature verified against ClamAV's public key (R-MAL-033).
+
+When a verdict is made again is no configuration key but a setting of the installation, in the database (R-MAL-037): the rows of
+`malware_settings` that the settings' API changes, with these defaults *(the defaults of migration 00150)*:
+
+| Setting | Default | What it means |
+|---|---|---|
+| `rescan_cycle` | 30 days | a verdict nobody downloads is checked again once the signatures in use are this much newer than its check (1 to 365 days) |
+| `rescan_shortest` | 1 day | the most downloaded content is checked again at the earliest once the signatures are this much newer (1 hour to the cycle) |
+| `rescan_demand_step` | 6 days | each doubling of the downloads since a check brings the next one forward by this much (0 to the cycle; 0 switches demand off) |
+| `rescan_overdue_after` | 7 days | a check due for longer counts as overdue (1 hour to 365 days) |
+| `rescan_recent_within` | 7 days | whatever was downloaded within it is checked again at every new set of signatures (0 to 365 days; 0 switches it off, Q-MAL-9) |
+
+### The signatures section
+
+The keys come from the struct tags of [internal/config/signatures.go](../../internal/config/signatures.go) (R-SIG-040, the bounds R-SIG-013 and
+[Q-SIG-45](../spec/signatures.md#q-sig-45--the-bounds-and-their-defaults)). The loader refuses, naming the key, a `max_object_size` above 1 MiB, a
+`concurrency` of 0 and a `trust_root.url` that is not an `https://` URL with a host. `anchors` is a map keyed by the anchor's key, so a key cannot appear
+twice; in the environment it is one JSON object (`QUADER_SIGNATURES_ANCHORS`). The loader checks the shape of each entry (the key, the title, the kind
+with exactly its block, the material from exactly one place, an absolute file path, the subject attributes, an RFC 3339 `expires`); `quader migrate`
+reads the files and checks the material itself with the rules of [R-SIG-015](../spec/signatures.md#r-sig-015--the-four-kinds-of-anchor-and-the-checks-on-save),
+and stops with the anchor's key and the reason. In the chart, `signatures.anchors` renders the map (see [Helm values](../manual/reference/helm-values.md)); the chart refuses
+`config.signatures.anchors`.
+
+Security: an anchor decides whose signatures read **Verified · internal** in every repository, so whoever can change the values (or the
+ConfigMap a `*From.configMapKeyRef` names) chooses whom the installation trusts. The material is public; a private key in any field stops
+`quader migrate` (`secret_material`, R-SIG-015). With `trust_root.refresh: false` the public Sigstore root is the release's snapshot and ages with
+it ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)).
+
+### The signing section
+
+The keys come from the struct tags of [internal/config/signing.go](../../internal/config/signing.go) (R-SIG-058). Quader signs with one identity
+per installation, an ECDSA P-256 key with a code-signing certificate of the company's CA (R-SIG-045). It comes from the files of the Helm
+values (`identity.*`, which the chart sets from `signing.identity` and mounts into the worker pods alone, see [Helm values](../manual/reference/helm-values.md)) or from
+the admin area, where an administrator creates a key and uploads the certificate the CA issued for its request (R-SIG-047). The loader refuses,
+naming the key, `cert_file` without `key_file` or the reverse, `ca_file` without them, a path that is not clean and absolute, and a value out of
+its range. Only the roles `worker` and `all` read the three files; the private key stays in the worker's memory and is never stored. Without
+an identity Quader signs nothing. With one, the job `signing` signs every version of a local npm repository right after its publish (and,
+by its discovery, what was published before), and the local keys endpoint `-/npm/v1/keys` lists the identity's key, so that `npm audit
+signatures` verifies the packages of local and virtual repositories (R-SIG-050). It also signs a receipt attestation of every artifact a
+repository receives (R-SIG-051 to R-SIG-054): once its checks have their first verdicts or after `attestations.wait_for_checks`, again when the
+malware verdict or the identity changes.
+
+Security: while `identity.cert_file` is set, the files are the installation's identity and uploads answer `409 signing_identity_managed`
+(Helm wins). An uploaded key is sealed by the key ring in PostgreSQL and travels with every backup
+([H-1188](../security/artifact-signatures.md#h-1188--an-uploaded-identity-can-be-opened-by-every-role-that-holds-the-key-ring-and-the-database));
+the key of the files is in its Secret and in no backup. Whoever holds the key can make clients believe anything was received here
+([H-1187](../security/artifact-signatures.md#h-1187--a-holder-of-the-signing-key-can-make-clients-believe-anything-was-received-here)); retire
+an identity whose key is believed taken (`POST /api/v1/signing/identities/{id}/retire`, [runbook](../manual/operate/runbook.md)).

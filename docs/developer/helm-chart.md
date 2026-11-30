@@ -930,7 +930,7 @@ deploy/helm/quader-bastion/
     ├── serviceaccount.yaml  servicemonitor.yaml  prometheusrule.yaml  extra-objects.yaml  validate.yaml  NOTES.txt
 ```
 
-**What it renders.** The names are the table of R-BAS-045 (also in the [README](../../README.md#kubernetes-and-helm)). The workload is
+**What it renders.** The names are the table of R-BAS-045 (also in [naming-conventions.md](naming-conventions.md#kubernetes-and-helm)). The workload is
 a Deployment, or a StatefulSet with `cacheVolume.type: persistent`, whose claim template gives every pod a volume of its own; the
 cache volume of the default `ephemeral` type is a generic ephemeral volume of the pod, `emptyDir` an `emptyDir`, and the bucket
 backend mounts none (the spool of fills is `/tmp`). `replicas` is `replicaCount`, and absent with `autoscaling.enabled`, where the
@@ -1075,3 +1075,290 @@ The values have a schema ([values.schema.json](../../deploy/helm/quader-docs/val
 64 KiB); the generated reference lists them ([helm-values.md](../manual/reference/helm-values.md#chart-quader-docs)). The tests are
 [docs_chart_test.go](../../test/chart/docs_chart_test.go) (`TestR_ARCH_039_*`); the value sets `ci/required-only.yaml`,
 `ci/gateway-legal.yaml` and `ci/plaintext.yaml` are linted by `make chart-lint`.
+
+## Notes beside the values reference
+
+Every value with its default and comment is on the generated [Helm values](../manual/reference/helm-values.md). What the
+comments do not say:
+
+[values.schema.json](../../deploy/helm/quader/values.schema.json) refuses unknown keys. The `config` object is rendered to
+`/etc/quader/quader.yaml`, with the chart-managed paths of the mounted Secrets filled in. The chart never creates a Secret; every Secret
+it names must exist before the install.
+[examples/production.yaml](../../deploy/helm/quader/examples/production.yaml) puts the values of a production installation together (autoscalers, disruption budgets,
+topology spreading, the pooler, Ingress and HTTPRoute, ingress policies, ServiceMonitor and PrometheusRule, the backup); every name in it is an example.
+
+### Images from a mirror
+
+Images from a mirror of your own, or nodes without a registry ([Q-HA-383](../spec/ha-and-helm.md#q-ha-383--a-private-mirror-changes-one-value-per-image-and-nodes-without-a-registry-load-the-images-beforehand)).
+The chart runs up to three images: the Quader image, `trivy.image` while the image scanning is on and `clamav.image` while the malware
+scanning is on; the defaults are the pins `TRIVY_IMAGE` and `CLAMAV_IMAGE` of [tools/versions.env](../../tools/versions.env). Copy each by its
+index digest, so that the digest stays (for example `skopeo copy --all docker://docker.io/aquasec/trivy@sha256:<digest> docker://registry.example.com/mirror/aquasec/trivy:0.76.2`
+or `crane copy`), and set the mirror's names with the same digests:
+
+```yaml
+image:
+  registry: registry.example.com        # example
+  repository: mirror/guidedtraffic/quader   # example
+trivy:
+  image: registry.example.com/mirror/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb   # example: the default's digest under the mirror's name
+clamav:
+  image: registry.example.com/mirror/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7   # example
+global:
+  imagePullSecrets: [{name: registry-pull}]   # example; reaches every container of every pod, the init container trivy included
+```
+
+Nodes that reach no registry get the three images loaded into each node's container runtime beforehand and keep `pullPolicy: IfNotPresent`;
+or the installation switches the image scanning off (`config.vulnerabilities.images.enabled: false`) and pulls nothing of the analyser. The
+analyser's database is not an image of a node: it stays in a repository of the installation (`vulnerabilities.images.database.repository`).
+
+### Backend TLS
+
+With `controller: haproxy` the chart renders `haproxy-ingress.github.io/secure-backends` and `secure-crt-secret` on the Ingress, and
+`secure-sni` with the kind's name and `secure-verify-ca-secret` on each Service the Ingress routes to; Traefik gets each kind's
+ServersTransport on its Services, ingress-nginx an Ingress per kind, the Gateway API a BackendTLSPolicy per Service
+([_tls.tpl](../../deploy/helm/quader/templates/_tls.tpl)). A backend that serves another kind's pair is refused by the edge.
+
+### Gateway API
+
+One rule per row of the Ingress's path table, each a `PathPrefix` match to the Service of its role. Body size and buffering are
+implementation-specific policies the chart does not render. With `helm template`, pass
+`--api-versions gateway.networking.k8s.io/v1/HTTPRoute`.
+
+### Trusted CA bundle, trust anchors, declared Bastions and the signing identity
+
+The files are added to the system roots for every outbound TLS connection (upstreams, OIDC issuers, GitLab, webhooks) of every pod of the
+release, the Jobs included, after the files that `config.proxy.outbound.tls.ca_files` already lists. They are mounted without `subPath`, so a
+rotation of the source reaches the pods at the kubelet's pace and the binary reads the files again within 60 s
+([R-HA-043](../spec/ha-and-helm.md), [H-804](../spec/ha-and-helm.md#h-804--a-change-of-the-ca-source-reaches-the-pods-at-the-kubelets-pace)).
+Security: whoever can write the source can make Quader accept a certificate it signs, so protect it like the issuer of the pairs. PostgreSQL never uses
+the bundle: the database connection trusts `secrets.databaseCA` only. With `useForObjectStore` the file is the object store's whole trust store.
+
+Trust anchors of the signatures on artifacts ([R-SIG-018](../spec/signatures.md#r-sig-018--anchors-declared-in-the-helm-values)): the
+chart renders `signatures.anchors` into `config.signatures.anchors` (a map keyed by `key`, the members in snake case, see
+[Configuration keys](../manual/reference/configuration.md)), and the migration Job applies them on every install and upgrade. The default declares none and
+renders nothing. The tuning keys are `config.signatures.*`.
+
+```yaml
+signatures:
+  anchors: []                           # default: none
+  # - key: gitlab-ci-signing            # example; ^[a-z0-9]+(-[a-z0-9]+)*$, at most 64 characters, unique (a duplicate fails the render)
+  #   title: GitLab CI signing CA       # 1 to 128 characters
+  #   kind: ca                          # ca | openpgp | public-key | sigstore; the schema requires exactly the kind's block
+  #   ca:
+  #     certificatesFrom:               # or certificates: inline PEM; exactly one of the two
+  #       configMapKeyRef: {name: company-ca, key: ca.crt}
+  #     use: codeSigning                # or timestamping
+  #     subject: {O: Example GmbH}      # keys O, OU, CN, C
+  #     subjectAltNames: []
+  #   openpgp:                          # kind openpgp: keys or keysFrom.configMapKeyRef
+  #   publicKey:                        # kind public-key: keys: 1 to 16 of {pem or pemFrom.configMapKeyRef, keyid, expires}
+  #   sigstore:                         # kind sigstore: issuer (https), identity or identityPattern, trustRoot (public | own), trustedRoot or trustedRootFrom.configMapKeyRef
+```
+
+A `*From.configMapKeyRef` names a key of a ConfigMap in the release namespace; only the migration Job mounts it, read-only and without
+`subPath`, at `/etc/quader/signature-anchors/<key>/<file>` (`certificates.pem`, `keys.asc`, `key-<index>.pem`, `trusted_root.json`), and the
+configuration file carries that path (`certificates_file`, `keys_file`, `pem_file`, `trusted_root_file`). A Secret is not accepted: the material is
+public. A ConfigMap that does not exist keeps the Job's pod from starting. With `migrations.mode: disabled`, whoever runs `quader migrate`
+provides the files at those paths. Security: whoever can write the values or the named ConfigMaps chooses whom the installation trusts as a signer.
+
+Bastion registrations declared in the values ([R-BAS-127](../spec/bastion.md#r-bas-127--a-bastion-registration-declared-in-the-main-installations-configuration)):
+the chart renders `bastions.declared` into `config.bastions.declared` (a map keyed by `name`), and the migration Job creates each
+registration, makes its description, networks and token follow the entry, and replaces the token when the Secret holds another value; a
+registration taken out of the list keeps everything but its declared token, which is revoked. The default declares none and renders nothing.
+
+```yaml
+bastions:
+  declared: []                          # default: none
+  # - name: partners                    # example; ^[a-z][a-z0-9-]{0,19}$, unique (a duplicate fails the render)
+  #   description: Partner access       # optional
+  #   egress: [10.252.0.0/16]           # optional; the networks the Bastion connects from, at most 32
+  #   token:
+  #     existingSecret: quader-bastion-token   # required; the Secret the Bastion's chart names in secrets.mainToken
+  #     key: token                      # default
+```
+
+Only the migration Job mounts the Secrets, read-only and optional, at `/var/run/secrets/quader/bastion-tokens/<name>/token`; the database
+keeps the token's hash. The value must be a Bastion token (`qdr_bst_`, 57 characters with its checksum): make it with
+`quader admin bastion token generate` or **Issue token**. A missing Secret or another value stops the Job with the entry's name. Security:
+whoever can write the Secret decides the Bastion's credential at the next rollout, and the declared token does not expire
+([H-2366](../security/bastion.md#h-2366--a-declared-bastion-token-does-not-expire)).
+
+Quader's signing identity ([R-HA-071](../spec/ha-and-helm.md#r-ha-071--the-signing-identitys-secret-in-the-worker-pods-only), [signatures.md
+R-SIG-046](../spec/signatures.md#r-sig-046--the-identity-from-the-helm-values)): at most one source, mounted into the worker pods only, its
+three files set in `config.signing.identity`. The default names none and renders nothing; an administrator then creates the identity in
+**Admin area › Settings › Signatures**, section **Signing identity** (R-SIG-056), or through the API of R-SIG-055. The tuning keys are `config.signing.*`.
+
+```yaml
+signing:
+  identity:
+    existingSecret: ""                  # default; example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256, ca.crt: the root)
+    certManager:                        # the Certificate <fullname>-signing, rendered while issuerRef.name is set
+      issuerRef:
+        kind: ClusterIssuer             # default; ClusterIssuer | Issuer (of the release namespace)
+        name: ""                        # default: no Certificate; example: company-code-signing (it must issue the usage code signing)
+        group: cert-manager.io          # default
+      commonName: Quader signing        # default
+      subject: {}                       # default; example: {organizations: [Example GmbH], countries: [DE]}
+      uris: []                          # default; config.server.base_url is always the first URI
+      duration: 2160h                   # default: 90 days
+      renewBefore: 720h                 # default: 30 days; the key is ECDSA P-256 with rotationPolicy Always
+```
+
+Both sources together fail the render, naming both keys; `config.signing.identity.cert_file`, `key_file` and `ca_file` are the chart's. A
+renewal reaches the workers without a restart (`config.signing.identity.reload_interval`) and is announced before it signs
+(`config.signing.identity.announce_period`). Security: the Secret holds the identity's private key; whoever reads it can sign as this
+installation ([H-1187](../security/artifact-signatures.md#h-1187--a-holder-of-the-signing-key-can-make-clients-believe-anything-was-received-here)),
+so only the worker pods mount it and no other role reads the files.
+
+### Sizing profiles
+
+Sizing profiles ([R-HA-050](../spec/ha-and-helm.md)) are values files of the chart; layer one before your own:
+
+```shell
+helm upgrade --install quader ./deploy/helm/quader -f deploy/helm/quader/profiles/medium.yaml -f my-values.yaml
+```
+
+| Profile | `packages` | `worker` | `packages` requests / memory limit | `config.database.pool.max_conns` | `packages` spool | The operator provides |
+|---|---|---|---|---|---|---|
+| `small` (up to 50 concurrent clients, 500 GB) | 3, no autoscaler | 2, no autoscaler | 500m, 512Mi / 1280Mi | 10 | 10Gi | PostgreSQL 2 vCPU, 4 GiB, 3 instances, `max_connections` 150; Valkey `maxmemory` 256 MiB |
+| `medium` (up to 300, CI-heavy) | 4, autoscaler 4 to 8 | 2, autoscaler 2 to 4 | 1, 1Gi / 2Gi | 20 | 20Gi | PostgreSQL 4 vCPU, 16 GiB, 3 instances, `max_connections` 500; Valkey 512 MiB |
+| `large` (up to 1,000, several TB) | 6, autoscaler 6 to 16 | 3, autoscaler 3 to 6 | 2, 2Gi / 4Gi | 30 | 50Gi `ephemeral` claim | PostgreSQL 8 vCPU, 32 GiB, 3 instances behind the poolers of R-HA-058, `max_connections` 200; Valkey 1 GiB |
+
+Every profile also sets `api` to 2 replicas (an autoscaler of 2 to 4 in `medium` and `large`) with 500m / 512Mi, a 1280Mi limit and a 5Gi spool, and
+`config.storage.upload.max_size` to the spool of a `packages` pod less `spool.headroom` (8, 18 and 48 GiB), because the chart refuses an upload limit
+above the spool. The malware scanner is sized from a measurement (Q-HA-364): two pods in `small` with `clamd` at 250m / 1280Mi, an autoscaler
+of 2 to 4 in `medium` and of 3 to 6 in `large` with 500m / 1280Mi, a `clamd` limit of 2Gi in all; the scan controller's calls follow the replicas (2 slots each), so no profile sets them. The numbers are the starting points of the table in R-HA-050; no reference load test has measured them
+([H-803](../spec/ha-and-helm.md#h-803--the-sizing-profiles-are-not-measured)). The profiles configure no database, pooler or Valkey: the chart deploys none of them.
+
+Size the PostgreSQL primary's memory for the connection budget the chart prints in its notes (it counts one pod more per role for a
+rollout), not only for `max_connections` to cover it: each connection of a serving pod held 6 to 8 MiB of the primary in one measurement
+on the development profile, so allow the budget times 8 MiB beside `shared_buffers`. Without a pooler the connections reach the primary
+itself; behind the poolers of R-HA-058 count the server connections the poolers declare. The migration Job checks the connections, not the
+memory ([Q-HA-446](../spec/ha-and-helm.md#q-ha-446--the-databases-memory-per-connection-is-a-figure-of-the-documents-not-a-check-of-the-preflight)).
+
+### The login secrets
+
+Security notes on the login secrets:
+
+- `secrets.breakGlass` is the password of an account that holds system administration without a role binding
+  ([R-AUTH-014](../spec/identity-and-authentication.md)). Whoever can read the Secret, or `get` it through the Kubernetes API,
+  is an administrator. Restrict that Secret with RBAC like the database credentials. A hash (Argon2id PHC) keeps the plaintext out of
+  the cluster; a plaintext password is hashed in memory by each `api` replica. Without the value the account is off, not open.
+- Both secrets are mounted as a directory of the Secret, read-only, without `subPath`, `defaultMode: 0440`, and only into `api`
+  pods (the main Deployment, its pools and its endpoint pools): `packages`, `worker`, the migration Job and the backup pods never get them. A rotated Secret
+  reaches the pods through the kubelet, Quader notices the new file within `auth.break_glass.check_interval` and refuses the local
+  login for `auth.break_glass.rotation_hold` (Q-AUTH-14) and ends the break-glass sessions.
+- `config.auth.break_glass.password_file` and `config.auth.oidc.providers.<id>.client_secret_file` are chart-managed
+  for a provider named in `secrets.oidc`; setting them inside `config` fails the render. `client_secret_env` stays free for
+  installations that read the secret from the environment.
+
+**First sign-in with the break-glass account.** Create the Secret before the install; the internal-secrets-operator
+generates and, with `iso.gtrfc.com/rotate`, rotates the password (a rotation opens the 2-minute hold above):
+
+```shell
+kubectl -n quader apply -f - <<'EOF'
+apiVersion: v1
+kind: Secret
+metadata:
+  name: quader-break-glass                    # example
+  annotations:
+    iso.gtrfc.com/autogenerate: password     # the field to generate
+    iso.gtrfc.com/length: "32"               # default: 32; Quader needs at least 20
+    # iso.gtrfc.com/rotate: 90d              # example: optional rotation; the operator's minimum is 5m
+type: Opaque
+EOF
+helm upgrade --install quader quader/quader -n quader -f values.yaml --set secrets.breakGlass.existingSecret=quader-break-glass
+kubectl -n quader get secret quader-break-glass -o jsonpath='{.data.password}' | base64 -d; echo
+```
+
+Open `/ui/login?auto_sign_in=false` on the installation's base URL (Quader redirects it to the negotiated locale, `/ui/<locale>/login?auto_sign_in=false`) and sign in as `admin` (`auth.break_glass.username`, default `admin`) with that
+password. Without the operator, `kubectl create secret generic quader-break-glass --from-literal=password="$(head -c 24 /dev/urandom | base64)"`
+does the same once.
+
+Secret keys the platform produces for these values: the provisioner of the object store writes `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_REGION` and `S3_ENDPOINT`; the internal-secrets-operator generates values with the
+`iso.gtrfc.com/autogenerate` annotation. Both are the owner's operators; see the table in [Documentation](local-profile.md#the-production-platform).
+
+### Backup CronJob, restore Job and post-restore Job
+
+The three are Jobs of the binary's commands, not roles ([backup.yaml](../../deploy/helm/quader/templates/backup.yaml),
+[restore.yaml](../../deploy/helm/quader/templates/restore.yaml), [post-restore.yaml](../../deploy/helm/quader/templates/post-restore.yaml),
+[_backup.tpl](../../deploy/helm/quader/templates/_backup.tpl)): they serve nothing, have no probe, mount no volume but `/tmp`, the extra volumes of their own values and their
+Secrets (the age recipients in the backup pod, the age identity in the restore Job), take neither the global `extraEnv` nor `extraVolumes`, and run as a ServiceAccount of their own without a token. Their pod
+failure policy ignores a disruption (a drain, a preemption) first, then fails the Job on exit `2`, `3`, `4` and `6`; `1` and `75`
+are retried within `backoffLimit`.
+
+What the render refuses ([_validate_backup.tpl](../../deploy/helm/quader/templates/_validate_backup.tpl)), each time naming the value:
+`backup.enabled` or `restore.enabled` without `config.backup.target.bucket`; a
+`backup.schedule` outside the dialect of Quader's cron parser; the target in the bucket of a connection on the same endpoint without
+`allow_same_bucket`, or with prefixes that contain each other (the orphan sweep of that connection would delete the backups);
+`config.backup.target.credentials.source: static` without `secrets.backupTarget`; `backup.enabled` with a connection of
+`credentials_source: static` whose entry of `secrets.storageConnections` has no `backupSource`; `restore.enabled` without `restore.backupId`; `restore.enabled` or `postRestore.enabled` with a replica or an
+autoscaler on any role, pool or endpoint pool; a `postRestore.restoredTo` that is not RFC 3339; `postRestore.enabled`
+together with `restore.enabled`; `journalCredentials.source: static` with a connection without drain whose entry has no `journalReader`; `skipRevocationJournal` with a
+`journalCredentials.source` other than `runtime`.
+
+Security notes ([backup and restore](../security/backup-and-restore.md#who-holds-what)):
+
+- **The backup pod** holds the target's credential, the backup's database login (`secrets.databaseBackup`, else the runtime login) and
+  a read-only login of each connection: the entry's `backupSource` with static keys, otherwise the identity of the ServiceAccount
+  `<fullname>-backup`. It never holds the key ring, a Valkey credential or, with static keys, the runtime credential of a connection,
+  so a compromised backup pod can read the installation's content but cannot write or delete a blob or a journal entry. Give the target
+  credential no right to delete object versions, and the target bucket Object Lock where the store offers it: the backup then cannot
+  destroy what the lock keeps.
+- **The restore Job** holds the key ring (`secrets.encryption`, which check 3 opens against the backup), the owner login
+  (`secrets.databaseMigration`, else `secrets.database`), the blob store's credential, the target and, with `journalCredentials.source:
+  static`, the journal reader. It is the only Job with the key ring.
+- **The post-restore Job** holds the owner login, the blob store's credential and, with `journalCredentials.source: static`, the journal
+  reader; no key ring and nothing of the target.
+- **The replicas** never receive a target credential: the shared `quader.yaml` names the paths, and nothing exists under them outside the
+  backup and restore pods. The API shows what the runs recorded, never the target itself.
+- **`journalCredentials.source: runtime`** lists the journal with the blob store's own credential, which can also delete there: a deletion
+  or a delete marker made with it hides an entry from the replay. `default` or `static` lists object versions, which the runtime
+  credential deliberately lacks.
+- **`skipRevocationJournal`** restores without the replay: tokens revoked, users disabled and permissions removed after the snapshot come
+  back until an administrator removes them again.
+- **`allow_same_bucket`** puts the backups in the failure domain of the blobs they protect; it exists for single-bucket evaluation setups.
+
+### Alerts of the backup lane, the scanning, the signatures and the mirror
+
+| Alert | Expression | Severity |
+|---|---|---|
+| `QuaderVulnerabilityDataStale` | `time() - max by (source, ecosystem) (quader_vuln_source_last_success_timestamp_seconds) > stale_after` for 15m; a source that never synced fires too | warning |
+| `QuaderVulnerabilitySyncFailing` | `max by (source, ecosystem) (quader_vuln_source_consecutive_failures) >= 3` | warning |
+| `QuaderVulnerabilityClaimedNameMalicious` | `max(quader_vuln_claimed_name_matches{kind="malicious"}) > 0` | critical |
+| `QuaderSignatureInvalid` | with `config.signatures.enabled`: `sum(increase(quader_signatures_checks_total{result="invalid"}[1h])) > 0`: a check found a signature that does not match its content or whose chain or key does not verify it; the audit event `signature.invalid` names it (R-SIG-039) | warning |
+| `QuaderSignatureBacklog` | with `config.signatures.enabled`: `max(quader_signatures_oldest_pending_seconds) > 3600` for 15m: a signature has waited more than an hour for its check | warning |
+| `QuaderSignatureTrustRootStale` | with `config.signatures.enabled`: `max(quader_signatures_trust_root_age_seconds) > 1209600` for 1h: the public Sigstore root and npm's keys in use are older than 14 days; with `config.signatures.trust_root.refresh: false` this is the release's age (H-1170) | warning |
+| `QuaderSignatureGatePending` | with `config.signatures.enabled`: `sum(increase(quader_signatures_download_wait_seconds_count{outcome="pending"}[15m])) > 0` for 15m: downloads from repositories that serve only verified artifacts got `503 signature_check_pending` because the checks or a remote's background fetch did not decide within `signatures.gate.download_wait` (R-SIG-067, R-SIG-075) | warning |
+| `QuaderSigningIdentityExpiring` | with `config.signing.enabled`: `min(quader_signing_identity_not_after_seconds{state="current"}) - time() < 14 * 86400` unless an identity is announced, for 1h: the signing identity's certificate ends within 14 days (R-SIG-057) | warning |
+| `QuaderSigningIdentityExpired` | with `config.signing.enabled`: the current identity's certificate has ended; Quader signs nothing | critical |
+| `QuaderSigningIdentityNotLoaded` | with `config.signing.enabled`: `max(quader_signing_identity_loaded) == 0` while an identity is current, for 15m: no worker holds its key | warning |
+| `QuaderSigningBacklog` | with `config.signing.enabled`: `max(quader_signing_oldest_due_seconds{kind="npm"}) > 300` for 15m: a local npm version waits for its registry signature | warning |
+| `QuaderMirrorFailing` | `max by (repo) (quader_mirror_consecutive_failures) >= 3`: three failed pass attempts in a row, the status's `failing`; a complete pass resets it | warning |
+| `QuaderMirrorStale` | `time() - max by (repo) (quader_mirror_next_pass_timestamp_seconds) > 3600` for 30m: the next pass was due an hour ago and nothing started it (no process claims the queue, a lost job, a mirror of a well-known upstream without a bound, which does not run), or the pass in progress has not written for an hour; a mirror that never completed a pass fires too; a paused mirror has no series | warning |
+| `QuaderBackupCheckFailed` | `min(quader_backup_check_ok) == 0` for 1h: a platform protection that `backup.recovery_window` or `backup.object_versioning` declares does not hold; the label `check` names it, `quader admin backup check` prints the reason; an undeclared or unreadable check has no series | critical |
+| `QuaderRevocationJournalBacklog` | `max by (connection) (quader_revocation_journal_pending) > 0` for 15m: the shipper does not write `_journal/revocations/` of that connection, so a restore that can read only that connection would replay a journal without those entries | warning |
+| `QuaderRevocationJournalQuarantined` | `sum(increase(quader_revocation_journal_quarantined_total[1h])) > 0`: a change could not be written to the journal and was set aside in `system_state` `journal_quarantined`; `quader admin post-restore` prints it | critical |
+| `QuaderBackupStale` | with `backup.enabled`: `time() - max(quader_backup_last_success_timestamp_seconds) > 1.5 * max(quader_backup_expected_interval_seconds)`, or no success one `config.backup.expected_interval` after the replicas first reported; the condition of the overdue mark in the API and the UI | critical |
+| `QuaderBackupFailed` | with `backup.enabled`: `max(quader_backup_last_failure_timestamp_seconds) > (max(quader_backup_last_success_timestamp_seconds) or vector(0))`: the newest create run failed, was abandoned or lost its lease after the last success; a drain is no failure; resolves with the next success | critical |
+| `QuaderBackupRunningLong` | with `backup.enabled`: `max(quader_backup_running_seconds) > 0.5 * max(quader_backup_expected_interval_seconds)`: a create or delete run holds the target's slot and its pins for more than half an interval | warning |
+| `QuaderBackupGlobalHoldLong` | with `backup.enabled`: `max(quader_backup_gc_hold{mode="all"}) == 1` for 30m: the hold that stops the collection of every blob, meant to last minutes | warning |
+| `QuaderBackupSourceDamage` | with `backup.enabled`: `max(quader_backup_source_blobs_damaged) > 0`: the newest successful backup lacks blobs whose objects it could not copy correctly | critical |
+| `QuaderBackupVerifyFindings` | with `backup.enabled`: `max(quader_backup_last_verify_findings) > 0`: the newest `verify` found missing, damaged or mismatching objects | critical |
+
+The six alerts marked "with `backup.enabled`" read gauges that every replica exports whether a backup runs or not, so without the
+CronJob `QuaderBackupStale` would fire one interval after the install; the chart renders them only while the CronJob is on. The other
+alerts of the chart (replicas, database, object store, Valkey, jobs, leases, spool, versions) are described in
+[monitor](../manual/operate/monitor.md#alerts).
+
+Every selector carries `namespace="<release namespace>"`, so one Prometheus that scrapes several installations does not blend them.
+The chart renders no ServiceMonitor; the scrape is the operator's.
+
+The render fails while `config.vulnerabilities.enabled` is `true` (the default) and `sources.osv.mode` is not `off`, when
+`max_archive_size` is larger than the worker's spool budget: the default `worker.spool.sizeLimit: 8Gi` minus `spool.headroom: 2GiB`
+holds the default 1 GiB ([_validate.tpl](../../deploy/helm/quader/templates/_validate.tpl), [the chart check](../security/vulnerability-scanning.md#the-chart-refuses-a-spool-that-cannot-hold-the-archive)).
+The `worker` pods need egress on port 443 to the hosts of the sources in mode `online`; the chart renders no egress policy.
+
+The chart's values are checked by [values.schema.json](../../deploy/helm/quader/values.schema.json) and by `make chart-lint`. The
+requirement of the chart is [HA and Helm](../spec/ha-and-helm.md).

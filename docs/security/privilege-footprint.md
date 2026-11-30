@@ -241,7 +241,7 @@ and never grants access, which is [H-49](../spec/architecture.md#h-49--write-acc
 Stage: the Valkey instance, when two installations of Quader connect to it with the same user.
 
 Dormant: live only when two installations use one Valkey instance and one user. Quader's keyspace is separated per installation
-by a key prefix and the keyspace ID ([README.md](../../README.md#valkey), `Keyspace`), but an ACL user with `~*` reads all of
+by a key prefix and the keyspace ID ([naming conventions](../developer/naming-conventions.md#valkey), `Keyspace`), but an ACL user with `~*` reads all of
 them. The separation is a naming convention, not an access control.
 
 What makes it real: a second installation on a shared instance, configured without its own ACL user. The mitigation is one

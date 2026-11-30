@@ -56,6 +56,12 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 
 | Page | Content |
 |---|---|
+| [built-features.md](built-features.md) | What each phase built, one line per feature with the page that describes it, and what is not built yet |
+| [naming-conventions.md](naming-conventions.md) | Every name and pattern the code produces: binary, listeners, URL paths, headers, cookies, token prefixes, environment variables, TLS mounts, Valkey keys, object-store and backup layouts, tables, change-log areas, metrics, chart objects, events, error codes, job kinds |
+| [command-line.md](command-line.md) | Every command of the binary with its flags, and the exit codes of the backup and recovery commands |
+| [api-operations.md](api-operations.md) | Every operation of the management API with its permission and what it does, held to `api/openapi.yaml` by R-API-008's test |
+| [api-walkthrough.md](api-walkthrough.md) | The management API step by step with `curl`: a first session and file, the GitLab CI exchange, the advisory data, container images, Debian packages |
+| [repository-documents.md](repository-documents.md) | The members of the repository document particular to the vulnerability scanning, OCI, Debian and the malware scanning |
 | [architecture.md](architecture.md) | Components, layers, request path, startup and shutdown, coordination, configuration and secrets |
 | [build-and-test.md](build-and-test.md) | Build, generate, lint and test targets, the test tiers and their build tags, and the in-process harness (`testenv`: a stack, replicas through `app.New`, seeded principals and real tokens) |
 | [releasing.md](releasing.md) | The CI jobs and their make targets, semantic-release and the release pipeline (Docker Hub and the Helm chart repository), the Renovate policy, the secrets and settings the pipeline needs |
@@ -267,7 +273,7 @@ quader/
 │   └── actions/select-leg/     # decides whether a leg of the nightly runs: the sets of a dispatch, a recent full run on the schedule
 ├── hack/                     # verify-release-tooling.mjs: the release notes of .releaserc.json rendered
 ├── test/coverage/            # report.sh: merges the unit and integration profiles into the badge
-└── docs/                     # README.md, decisions.md, developer/, spec/, security/, coverage/, features/
+└── docs/                     # README.md, decisions.md, developer/, spec/, security/, coverage/, features/, manual/, images/ (the README's banner, make readme-banner)
 ```
 
 M1 ([m1-contracts.md](m1-contracts.md)): the shared types and interfaces of `internal/audit/` (event registry, recorder),

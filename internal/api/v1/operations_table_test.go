@@ -11,16 +11,20 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// The README's table of the management API (section "Management API", the block "Every operation with its permission") is held to
-// api/openapi.yaml (R-API-008): it claimed every operation and missed 154 of them on 2026-11-26. A row is written by hand, so it can
+// operationsPage is the developer page that holds the table, from this package.
+const operationsPage = "../../../docs/developer/api-operations.md"
+
+// The table of the management API of docs/developer/api-operations.md (the block "Every operation with its permission"; the root
+// README held it until 2026-11-30) is held to api/openapi.yaml (R-API-008): it claimed every operation and missed 154 of them on
+// 2026-11-26. A row is written by hand, so it can
 // say more than the document declares (filters, the answer's codes, the body); what the document does declare is checked here: each
 // operation has exactly one row, under the family of its first tag, with its operationId; the permission column begins with the
-// declaration as readmePermission words it; it carries " · recent sign-in" exactly when the operation declares
+// declaration as tablePermission words it; it carries " · recent sign-in" exactly when the operation declares
 // x-quader-recent-auth, and "(`x-quader-owner-rights`)" exactly when it declares x-quader-owner-rights; and the families stand in
 // the order of the document's tags.
 
-// readmePermission words a declaration as the README's permission column begins.
-func readmePermission(q Requirement) string {
+// tablePermission words a declaration as the table's permission column begins.
+func tablePermission(q Requirement) string {
 	switch {
 	case q.Public:
 		return "public"
@@ -47,14 +51,14 @@ func readmePermission(q Requirement) string {
 	return q.String()
 }
 
-type readmeOperation struct {
+type tableOperation struct {
 	key, id, family string
 	permission      string
 	recent, owner   bool
 }
 
 // documentOperations reads every operation of the document in its order, and the order of its tags.
-func documentOperations(t *testing.T) ([]readmeOperation, []string) {
+func documentOperations(t *testing.T) ([]tableOperation, []string) {
 	t.Helper()
 	var doc struct {
 		Tags  []struct{ Name string } `yaml:"tags"`
@@ -67,7 +71,7 @@ func documentOperations(t *testing.T) ([]readmeOperation, []string) {
 	for _, tag := range doc.Tags {
 		tags = append(tags, tag.Name)
 	}
-	var out []readmeOperation
+	var out []tableOperation
 	for i := 0; i+1 < len(doc.Paths.Content); i += 2 {
 		path, item := doc.Paths.Content[i].Value, doc.Paths.Content[i+1]
 		for j := 0; j+1 < len(item.Content); j += 2 {
@@ -90,9 +94,9 @@ func documentOperations(t *testing.T) ([]readmeOperation, []string) {
 				t.Fatalf("%s has no tag", key)
 			}
 			_, owner := op["x-quader-owner-rights"]
-			out = append(out, readmeOperation{
+			out = append(out, tableOperation{
 				key: key, id: fmt.Sprint(op["operationId"]), family: fmt.Sprint(opTags[0]),
-				permission: readmePermission(req), recent: op["x-quader-recent-auth"] == true, owner: owner,
+				permission: tablePermission(req), recent: op["x-quader-recent-auth"] == true, owner: owner,
 			})
 		}
 	}
@@ -100,32 +104,32 @@ func documentOperations(t *testing.T) ([]readmeOperation, []string) {
 }
 
 var (
-	readmeFamilyRE = regexp.MustCompile(`^\*\*([a-z-]+)\*\*`)
-	readmeRowRE    = regexp.MustCompile("^\\| `([A-Z]+ /[^`]*)` \\| `([^`]*)` \\| (.*) \\|$")
+	tableFamilyRE = regexp.MustCompile(`^\*\*([a-z-]+)\*\*`)
+	tableRowRE    = regexp.MustCompile("^\\| `([A-Z]+ /[^`]*)` \\| `([^`]*)` \\| (.*) \\|$")
 )
 
-// readmeRows reads the rows of the README's block of every operation, each with the family it stands under, and the families in
+// tableRows reads the rows of the page's block of every operation, each with the family it stands under, and the families in
 // their order.
-func readmeRows(t *testing.T) (map[string][]readmeOperation, []string) {
+func tableRows(t *testing.T) (map[string][]tableOperation, []string) {
 	t.Helper()
-	raw, err := os.ReadFile("../../../README.md")
+	raw, err := os.ReadFile(operationsPage)
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(raw)
 	start := strings.Index(text, "<summary>Every operation with its permission")
 	if start < 0 {
-		t.Fatal("the README has no block of every operation")
+		t.Fatal("the page has no block of every operation")
 	}
 	end := strings.Index(text[start:], "</details>")
 	if end < 0 {
 		t.Fatal("the block of every operation does not end")
 	}
-	rows := map[string][]readmeOperation{}
+	rows := map[string][]tableOperation{}
 	var families []string
 	family := ""
 	for i, line := range strings.Split(text[start:start+end], "\n") {
-		if m := readmeFamilyRE.FindStringSubmatch(line); m != nil {
+		if m := tableFamilyRE.FindStringSubmatch(line); m != nil {
 			family = m[1]
 			families = append(families, family)
 			continue
@@ -133,12 +137,12 @@ func readmeRows(t *testing.T) (map[string][]readmeOperation, []string) {
 		if !strings.HasPrefix(line, "| `") {
 			continue
 		}
-		m := readmeRowRE.FindStringSubmatch(line)
+		m := tableRowRE.FindStringSubmatch(line)
 		if m == nil {
-			t.Errorf("README block line %d is not a row of one operation (`METHOD /path` | `operationId` | permission): %.120s", i+1, line)
+			t.Errorf("block line %d is not a row of one operation (`METHOD /path` | `operationId` | permission): %.120s", i+1, line)
 			continue
 		}
-		rows[m[1]] = append(rows[m[1]], readmeOperation{
+		rows[m[1]] = append(rows[m[1]], tableOperation{
 			key: m[1], id: m[2], family: family, permission: m[3],
 			recent: strings.Contains(m[3], " · recent sign-in"), owner: strings.Contains(m[3], "(`x-quader-owner-rights`)"),
 		})
@@ -146,9 +150,9 @@ func readmeRows(t *testing.T) (map[string][]readmeOperation, []string) {
 	return rows, families
 }
 
-func TestR_API_008_TheReadmeListsEveryOperationWithItsPermission(t *testing.T) {
+func TestR_API_008_TheOperationsTableListsEveryOperationWithItsPermission(t *testing.T) {
 	ops, tags := documentOperations(t)
-	rows, families := readmeRows(t)
+	rows, families := tableRows(t)
 	if len(ops) < 400 {
 		t.Fatalf("the document has %d operations: the reading of api/openapi.yaml is broken", len(ops))
 	}
@@ -182,11 +186,11 @@ func TestR_API_008_TheReadmeListsEveryOperationWithItsPermission(t *testing.T) {
 		}
 	}
 	if len(missing) > 0 {
-		t.Errorf("%d operations of api/openapi.yaml have no row in the README's table of the management API:\n%s", len(missing), strings.Join(missing, "\n"))
+		t.Errorf("%d operations of api/openapi.yaml have no row in the table of the management API:\n%s", len(missing), strings.Join(missing, "\n"))
 	}
 	for key := range rows {
 		if !inDocument[key] {
-			t.Errorf("the README lists %s, which api/openapi.yaml does not declare", key)
+			t.Errorf("the table lists %s, which api/openapi.yaml does not declare", key)
 		}
 	}
 	var order []string
@@ -196,22 +200,22 @@ func TestR_API_008_TheReadmeListsEveryOperationWithItsPermission(t *testing.T) {
 		}
 	}
 	if !slices.Equal(families, order) {
-		t.Errorf("the README's families are %v, want them in the order of the document's tags: %v", families, order)
+		t.Errorf("the table's families are %v, want them in the order of the document's tags: %v", families, order)
 	}
 }
 
-// TestR_API_008_NoOtherReadmeTableListsAnOperation: a row of the management API stands only in the checked block. A second table
-// beside it (the section "System API" had one) went without rows the document declares (GET /api/v1/system/storage-connections/{id},
+// TestR_API_008_NoOtherTableOfThePageListsAnOperation: a row of the management API stands only in the checked block. A second table
+// beside it (the README's section "System API" had one) went without rows the document declares (GET /api/v1/system/storage-connections/{id},
 // 2026-11-27) and said what the document does not (an anonymous read of the scanners), and no check saw it.
-func TestR_API_008_NoOtherReadmeTableListsAnOperation(t *testing.T) {
-	raw, err := os.ReadFile("../../../README.md")
+func TestR_API_008_NoOtherTableOfThePageListsAnOperation(t *testing.T) {
+	raw, err := os.ReadFile(operationsPage)
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(raw)
 	start := strings.Index(text, "<summary>Every operation with its permission")
 	if start < 0 {
-		t.Fatal("the README has no block of every operation")
+		t.Fatal("the page has no block of every operation")
 	}
 	end := strings.Index(text[start:], "</details>")
 	if end < 0 {
@@ -219,6 +223,6 @@ func TestR_API_008_NoOtherReadmeTableListsAnOperation(t *testing.T) {
 	}
 	outside := text[:start] + text[start+end:]
 	for _, m := range regexp.MustCompile("(?m)^\\| `[A-Z]+ /api/v1/[^`]*`").FindAllString(outside, -1) {
-		t.Errorf("the README lists %s outside the block of every operation", m)
+		t.Errorf("the page lists %s outside the block of every operation", m)
 	}
 }
