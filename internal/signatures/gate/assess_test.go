@@ -90,13 +90,13 @@ func TestR_SIG_070_AReleasePassesInItsRepositoryAlone(t *testing.T) {
 }
 
 // TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches: four files read in batches of two, one signed by the release key (internal), one
-// by the configuration's anchor, one unsigned and a signature file whose scheme was read: with any anchor two pass and one is missing,
+// by the configuration's anchor, one unsigned and a signature file the verifier read: with any anchor two pass and one is missing,
 // with only the release key's anchor chosen one passes, one is not_chosen and one is missing; the newest refused artifact comes first;
 // a limit below the items answers complete false with lower counts; a virtual repository previews its members' items over their
 // attachments. Unit, milliseconds.
 func TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches(t *testing.T) {
 	st := &fakeStore{
-		read: map[[32]byte]bool{blobD: true},
+		files: map[[32]byte]FileState{blobD: FileRead},
 		items: []StoredItem{
 			{ID: 1, RepoID: 7, Path: "tools/a.bin", Blob: blobA},
 			{ID: 4, RepoID: 7, Path: "tools/a.bin.asc", Blob: blobD},

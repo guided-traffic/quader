@@ -53,7 +53,7 @@ func SignedFile(p string) (file, suffix string, ok bool) {
 }
 
 // Gate implements formats.SignatureAdapter (R-SIG-063): every file is an artifact, and a file named like a signature of the file beside
-// it is a signature file, which the core passes while its scheme was read.
+// it is a signature file, which the core passes while the verifier read it as a signature of a stored file.
 func (signatureAdapter) Gate(_ context.Context, _ formats.Host, _ formats.RepoRef, items []formats.GateItem) ([]formats.GateSubject, error) {
 	out := make([]formats.GateSubject, len(items))
 	for i, it := range items {
@@ -108,12 +108,10 @@ func sniff(ev formats.SignatureEvent, suffix string) (scheme string, parts int) 
 			return formats.SignatureSchemeOpenPGP, 1
 		}
 		return formats.SignatureSchemeOpenPGP, min(n, maxSiblingSignatures)
-	case suffix == ".cose.sig" || (len(b) > 0 && b[0] == 0xd2): // CBOR tag 18, COSE_Sign1
+	case len(b) > 0 && b[0] == 0xd2: // CBOR tag 18, COSE_Sign1, as Notation writes its COSE envelope
 		return formats.SignatureSchemeNotationCOSE, 1
 	case len(trimmed) > 0 && trimmed[0] == '{':
 		return jsonScheme(trimmed), 1
-	case suffix == ".jws.sig":
-		return formats.SignatureSchemeNotationJWS, 1
 	case suffix == ".sig" && rawSignature(trimmed):
 		return formats.SignatureSchemePublicKey, 1
 	}

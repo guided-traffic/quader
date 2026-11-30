@@ -36,8 +36,22 @@ const (
 	KindArtifact
 	// KindAttachment is a carrier of signatures the format recognised by its content: passed.
 	KindAttachment
-	// KindSignatureFile is passed while it is the object of a signature whose scheme was read, and judged as an artifact otherwise.
+	// KindSignatureFile is passed while the verifier read it as a signature of a file its repository holds, waits while that check is to
+	// come, and is judged as an artifact otherwise ([FileState]).
 	KindSignatureFile
+)
+
+// FileState is what the store knows of a signature file (R-SIG-063, H-1197).
+type FileState uint8
+
+const (
+	// FileUnread: the verifier did not read it as a signature of a file its repository holds (it does not parse, does not verify, or
+	// signs nothing stored): judged as an artifact.
+	FileUnread FileState = iota
+	// FileRead: a signature it carries is valid or no_key against a file its repository holds: passed.
+	FileRead
+	// FilePending: such a signature is still to be checked: the download waits as for a pending artifact (R-SIG-067).
+	FilePending
 )
 
 // Subject is what the format says of an item.
@@ -81,8 +95,10 @@ type Store interface {
 	GateRows(ctx context.Context, projectID string, repoIDs []int64, subjects [][32]byte) ([]Row, error)
 	// GateFetches reads the state of the background fetch of the subjects in the remote repositories (R-SIG-067).
 	GateFetches(ctx context.Context, repoIDs []int64, subjects [][32]byte) ([]Fetch, error)
-	// GateObjectsRead answers those of the digests that are the object of a signature whose scheme was read, within maxSize (R-SIG-063).
-	GateObjectsRead(ctx context.Context, digests [][32]byte, maxSize int64) (map[[32]byte]bool, error)
+	// GateSignatureFiles answers, of the digests of signature files the repository holds, those the verifier read as a signature of a
+	// file the repository holds and those whose check is still to come, within maxSize (R-SIG-063); a digest it does not answer is judged
+	// as an artifact.
+	GateSignatureFiles(ctx context.Context, repoID int64, digests [][32]byte, maxSize int64) (map[[32]byte]FileState, error)
 	// GateSnapshot reads the anchors, the blocks and the switch (R-SIG-066).
 	GateSnapshot(ctx context.Context) (*Snapshot, error)
 	// GatePrioritize is the priority work of a waiting download (R-SIG-067): the subjects' pending signatures due at priority 0 now,
@@ -274,8 +290,10 @@ type Verdict struct {
 	withheld Reason
 	d        Download
 	digests  [][32]byte
-	views    []view
-	fetches  []Fetch
+	// sigFile says the item is a signature file: each judgement asks first whether the verifier read it (FileState).
+	sigFile bool
+	views   []view
+	fetches []Fetch
 }
 
 // Decide decides a download (R-SIG-062 to R-SIG-066): nil Verdict.Outcome Pass serves it. It classifies the item by its format, passes
@@ -286,11 +304,11 @@ func (g *Gate) Decide(ctx context.Context, d Download) (*Verdict, error) {
 	if d.Generated || !g.Applies(d.Addressed, d.Holder) {
 		return v, nil
 	}
-	digests, judge, err := g.subject(ctx, d)
-	if err != nil || !judge {
+	kind, digests, err := g.subject(ctx, d)
+	if err != nil || kind == KindNone || kind == KindAttachment {
 		return v, err
 	}
-	v.digests = digests
+	v.digests, v.sigFile = digests, kind == KindSignatureFile
 	v.views = views(d)
 	if err := g.judge(ctx, v); err != nil {
 		return v, err
@@ -347,13 +365,14 @@ func (g *Gate) WriterRead(ctx context.Context, v *Verdict) {
 	})
 }
 
-// subject classifies the item: judge is false for an item the gate passes as it is.
-func (g *Gate) subject(ctx context.Context, d Download) (digests [][32]byte, judge bool, err error) {
+// subject classifies the item and answers the digests to judge: its blob and the digests that cover it. A signature file covers nothing:
+// each judgement decides it first by what the verifier read of it (signatureFile), and judges its blob alone when that decides nothing.
+func (g *Gate) subject(ctx context.Context, d Download) (Kind, [][32]byte, error) {
 	s := Subject{Kind: KindArtifact}
 	if g.o.Classify != nil {
 		subs, err := g.o.Classify(ctx, d.Holder, []Item{{Path: d.Path, Blob: d.Blob}})
 		if err != nil {
-			return nil, false, err
+			return KindArtifact, nil, err
 		}
 		if len(subs) == 1 {
 			s = subs[0]
@@ -361,18 +380,29 @@ func (g *Gate) subject(ctx context.Context, d Download) (digests [][32]byte, jud
 	}
 	switch s.Kind {
 	case KindNone, KindAttachment:
-		return nil, false, nil
+		return s.Kind, nil, nil
 	case KindSignatureFile:
-		read, err := g.o.Store.GateObjectsRead(ctx, [][32]byte{d.Blob}, g.o.MaxObjectSize)
-		if err != nil {
-			return nil, false, err
-		}
-		if read[d.Blob] {
-			return nil, false, nil
-		}
-		s.Covering = nil
+		return s.Kind, [][32]byte{d.Blob}, nil
 	}
-	return append([][32]byte{d.Blob}, s.Covering...), true, nil
+	return KindArtifact, append([][32]byte{d.Blob}, s.Covering...), nil
+}
+
+// signatureFile decides a signature file before its judgement as an artifact (R-SIG-063, H-1197): read as a signature of a file its
+// repository holds, it passes; with that check to come, it waits; else decided is false and the file is judged as an artifact.
+func (g *Gate) signatureFile(ctx context.Context, v *Verdict) (decided bool, err error) {
+	states, err := g.o.Store.GateSignatureFiles(ctx, v.d.Holder.ID, [][32]byte{v.d.Blob}, g.o.MaxObjectSize)
+	if err != nil {
+		return false, err
+	}
+	switch states[v.d.Blob] {
+	case FileRead:
+		v.Outcome = Pass
+		return true, nil
+	case FilePending:
+		v.Outcome = Pending
+		return true, nil
+	}
+	return false, nil
 }
 
 // views are the gates that apply, the addressed repository's first: a refusal names the addressed repository either way.
@@ -409,6 +439,11 @@ func (g *Gate) judge(ctx context.Context, v *Verdict) error {
 		return err
 	}
 	v.Outcome, v.Reason, v.Released, v.Signature, v.fetches = Pass, "", false, 0, nil
+	if v.sigFile {
+		if decided, err := g.signatureFile(ctx, v); err != nil || decided {
+			return err
+		}
+	}
 	for i, vw := range v.views {
 		rows, err := g.o.Store.GateRows(ctx, vw.repo.ProjectID, vw.repoIDs, v.digests)
 		if err != nil {

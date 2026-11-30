@@ -100,6 +100,9 @@ func TestR_SIG_032_ASiblingIsASignatureByItsNameAndItsSchemeByItsContent(t *test
 		{"a/tool.sigstore.json", formats.SignatureSchemeSigstoreBundle, []byte(`{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json"}`), 1, "a/tool"},
 		{"a/x.jws.sig", formats.SignatureSchemeNotationJWS, []byte(`{"payload":"e30","protected":"e30","signature":"AA"}`), 1, "a/x"},
 		{"a/x.cose.sig", formats.SignatureSchemeNotationCOSE, []byte{0xd2, 0x84}, 1, "a/x"},
+		// A file's name never tells the scheme (H-1197): a shell script named like Notation's envelopes is unknown.
+		{"bin/tool.cose.sig", formats.SignatureSchemeUnknown, []byte("#!/bin/sh\necho hello\n"), 1, "bin/tool"},
+		{"bin/tool.jws.sig", formats.SignatureSchemeUnknown, []byte("#!/bin/sh\necho hello\n"), 1, "bin/tool"},
 	} {
 		got := detect(t, c.path, c.body)
 		var mine []formats.SignatureCandidate

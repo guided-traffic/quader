@@ -76,21 +76,25 @@ func (s *Store) GateFetches(ctx context.Context, repoIDs []int64, subjects [][32
 	return out, err
 }
 
-// GateObjectsRead implements [gate.Store].
-func (s *Store) GateObjectsRead(ctx context.Context, digests [][32]byte, maxSize int64) (map[[32]byte]bool, error) {
-	out := map[[32]byte]bool{}
+// GateSignatureFiles implements [gate.Store].
+func (s *Store) GateSignatureFiles(ctx context.Context, repoID int64, digests [][32]byte, maxSize int64) (map[[32]byte]gate.FileState, error) {
+	out := map[[32]byte]gate.FileState{}
 	if len(digests) == 0 {
 		return out, nil
 	}
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
-		rs, err := qs.SignatureGateObjectsRead(ctx, q.SignatureGateObjectsReadParams{Digests: digestsOf(digests), MaxSize: maxSize})
+		rs, err := qs.SignatureGateFiles(ctx, q.SignatureGateFilesParams{Digests: digestsOf(digests), MaxSize: maxSize, RepoID: repoID})
 		if err != nil {
 			return err
 		}
 		clear(out)
-		for _, d := range rs {
-			if len(d) == 32 {
-				out[[32]byte(d)] = true
+		for _, r := range rs {
+			switch {
+			case len(r.Sha256) != 32:
+			case r.Read:
+				out[[32]byte(r.Sha256)] = gate.FileRead
+			case r.Pending:
+				out[[32]byte(r.Sha256)] = gate.FilePending
 			}
 		}
 		return nil

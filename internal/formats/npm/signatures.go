@@ -57,7 +57,7 @@ func (signatureAdapter) Declaration() formats.SignatureDeclaration {
 }
 
 // Gate implements formats.SignatureAdapter (R-SIG-063): a version's tarball is the artifact, its provenance bundle a signature file the
-// core passes while its scheme was read, and nothing else a repository stores is an artifact of its own (the documents of a remote, its
+// core passes while the verifier read it as a signature of a stored file, and nothing else a repository stores is an artifact of its own (the documents of a remote, its
 // keys and attestations).
 func (signatureAdapter) Gate(_ context.Context, _ formats.Host, _ formats.RepoRef, items []formats.GateItem) ([]formats.GateSubject, error) {
 	out := make([]formats.GateSubject, len(items))

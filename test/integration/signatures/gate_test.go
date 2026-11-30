@@ -127,7 +127,8 @@ func TestR_SIG_061_TheGateIsARepositorySettingAnOwnerMayNarrow(t *testing.T) {
 // TestR_SIG_064_TheGateAtTheServePointOfFiles: with the gate on files-internal and the release key as an anchor of the installation, an
 // unsigned file answers 403 signature_not_verified (GET, HEAD and If-None-Match with its ETag) with the reason missing, no-store and the
 // address of its page, and a refusal is listed once with its count; a file with a valid .asc of the release key is served, and its .asc
-// too; files-open without the gate serves both (R-SIG-064, R-SIG-068, R-SIG-073's table). A block of the key's fingerprint through web1
+// too, while a script named like its COSE signature is refused as unsigned (R-SIG-063); files-open without the gate serves both
+// (R-SIG-064, R-SIG-068, R-SIG-073's table). A block of the key's fingerprint through web1
 // refuses the signed file on web2 before a trust row changed, the worker held (R-SIG-066). While the checks are held, a new signed file
 // waits download_wait (2 s) and answers 503 signature_check_pending with Retry-After 30; once a worker runs it is served (R-SIG-067).
 // Integration, about 9 s, files of a kilobyte.
@@ -166,6 +167,11 @@ func TestR_SIG_064_TheGateAtTheServePointOfFiles(t *testing.T) {
 		wantStatus(t, e.download(e.r, "GET", "files-internal/tools/signed.bin.asc"), 200, "")
 		for _, p := range []string{"tools/signed.bin", "tools/unsigned.bin"} {
 			wantStatus(t, e.download(e.r, "GET", "files-open/"+p), 200, "")
+		}
+		// A file named like a signature of the signed file that the verifier does not read as one is judged as what it is (H-1197).
+		e.put(e.tokRita, "web/files-internal/tools/signed.bin.cose.sig", []byte("#!/bin/sh\necho hello\n"))
+		if p := e.eventually(e.r, "files-internal/tools/signed.bin.cose.sig", http.StatusForbidden).JSON(t); p["reason"] != "missing" {
+			t.Fatalf("a script named like a COSE signature: %v", p)
 		}
 	})
 	t.Run("R-SIG-066 a block acts at once on another replica, before a trust row changed", func(t *testing.T) {

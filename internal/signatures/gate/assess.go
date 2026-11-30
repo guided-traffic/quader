@@ -26,7 +26,7 @@ type AssessItem struct {
 }
 
 // Assessed is the gate's decision of one item. Artifact is false for an item the format names no artifact (an attachment, a layer, a
-// signature file whose scheme was read): it passes as it is.
+// signature file the verifier read as a signature of a file its repository holds): it passes as it is.
 type Assessed struct {
 	Judgement
 	Artifact bool
@@ -43,7 +43,7 @@ func (g *Gate) Assess(ctx context.Context, a Assessment) ([]Assessed, error) {
 	if !g.Enabled() || len(a.Items) == 0 {
 		return out, nil
 	}
-	digests, err := g.classifyAll(ctx, a.Items)
+	digests, waiting, err := g.classifyAll(ctx, a.Items)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,10 @@ func (g *Gate) Assess(ctx context.Context, a Assessment) ([]Assessed, error) {
 	vw := viewOf(a.Repo, a.Members)
 	var all [][32]byte
 	for i, ds := range digests {
-		out[i].Artifact = ds != nil
+		out[i].Artifact = ds != nil || waiting[i]
+		if waiting[i] {
+			out[i].Judgement = Judgement{Outcome: Pending}
+		}
 		all = append(all, ds...)
 	}
 	all = unique(all)
@@ -103,8 +106,8 @@ func (g *Gate) Assess(ctx context.Context, a Assessment) ([]Assessed, error) {
 }
 
 // classifyAll asks the formats about the items, one call per holding repository, and answers each item's digests to judge: its blob and
-// the digests that cover it, nil for an item that passes as it is.
-func (g *Gate) classifyAll(ctx context.Context, items []AssessItem) ([][][32]byte, error) {
+// the digests that cover it, nil for an item that passes as it is or for a signature file whose check is to come (waiting).
+func (g *Gate) classifyAll(ctx context.Context, items []AssessItem) ([][][32]byte, []bool, error) {
 	subs := make([]Subject, len(items))
 	for i := range subs {
 		subs[i] = Subject{Kind: KindArtifact}
@@ -126,7 +129,7 @@ func (g *Gate) classifyAll(ctx context.Context, items []AssessItem) ([][][32]byt
 			}
 			got, err := g.o.Classify(ctx, items[idx[0]].Holder, batch)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if len(got) != len(batch) {
 				continue // fail closed: every item of the batch stays an artifact
@@ -136,31 +139,58 @@ func (g *Gate) classifyAll(ctx context.Context, items []AssessItem) ([][][32]byt
 			}
 		}
 	}
-	var sigFiles [][32]byte
-	for i, s := range subs {
-		if s.Kind == KindSignatureFile {
-			sigFiles = append(sigFiles, items[i].Blob)
-		}
-	}
-	read := map[[32]byte]bool{}
-	if len(sigFiles) > 0 {
-		var err error
-		if read, err = g.o.Store.GateObjectsRead(ctx, unique(sigFiles), g.o.MaxObjectSize); err != nil {
-			return nil, err
-		}
+	files, err := g.signatureFiles(ctx, items, subs)
+	if err != nil {
+		return nil, nil, err
 	}
 	out := make([][][32]byte, len(items))
+	waiting := make([]bool, len(items))
 	for i, s := range subs {
 		switch s.Kind {
 		case KindNone, KindAttachment:
 			continue
 		case KindSignatureFile:
-			if read[items[i].Blob] {
+			switch files[i] {
+			case FileRead:
+				continue
+			case FilePending:
+				waiting[i] = true
 				continue
 			}
 			s.Covering = nil
 		}
 		out[i] = append([][32]byte{items[i].Blob}, s.Covering...)
+	}
+	return out, waiting, nil
+}
+
+// signatureFiles reads what the verifier read of the items that are signature files, one read per holding repository (R-SIG-063).
+func (g *Gate) signatureFiles(ctx context.Context, items []AssessItem, subs []Subject) (map[int]FileState, error) {
+	byHolder := map[int64][]int{}
+	var order []int64
+	for i, s := range subs {
+		if s.Kind != KindSignatureFile {
+			continue
+		}
+		id := items[i].Holder.ID
+		if _, ok := byHolder[id]; !ok {
+			order = append(order, id)
+		}
+		byHolder[id] = append(byHolder[id], i)
+	}
+	out := map[int]FileState{}
+	for _, id := range order {
+		var blobs [][32]byte
+		for _, i := range byHolder[id] {
+			blobs = append(blobs, items[i].Blob)
+		}
+		states, err := g.o.Store.GateSignatureFiles(ctx, id, unique(blobs), g.o.MaxObjectSize)
+		if err != nil {
+			return nil, err
+		}
+		for _, i := range byHolder[id] {
+			out[i] = states[items[i].Blob]
+		}
 	}
 	return out, nil
 }

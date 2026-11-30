@@ -1383,7 +1383,8 @@ The owner's decision ([Q-SIG-8](#q-sig-8--generic-files)): a sibling file is a s
 - **The scheme is read from the content** ([Q-SIG-38](#q-sig-38--a-generic-siblings-scheme-is-read-from-its-content)): an armored or binary
   OpenPGP signature packet; a Sigstore bundle; a Notation JWS or COSE envelope; for `.sig` also the base64 raw signature of `cosign sign-blob`
   with a key (`public-key`, checked against the public-key anchors); anything else is **Scheme not supported** with "detected, scheme
-  unknown".
+  unknown". The name finds the file and never the scheme: a `.cose.sig` or `.jws.sig` whose content is no envelope is unknown too. The
+  scheme is only the detector's guess of which verifier runs; what the gate passes is what that verifier read (R-SIG-063).
 - **Either order:** the signature file committed before its file waits `subject_missing`; a file replaced by other bytes makes its signature
   `invalid`, and its new bytes are checked again; a signature file deleted removes its attachment.
 - **Shown:** the signed file carries the badge; the signature file stays a downloadable file, listed with "Signature of `<file>`".
@@ -2927,7 +2928,7 @@ type GateSubject struct {
 |---|---|---|
 | `GateArtifact` | an artifact a client fetches | judges the item's blob and each `Covering` digest (R-SIG-062); the item passes when one of them passes |
 | `GateAttachment` | a carrier of signatures, attestations or SBOMs that the format recognised by its content | passes it: a client must reach the signatures of an artifact to check them |
-| `GateSignatureFile` | a file named like a signature of the file beside it | passes it while it is the object of a signature whose scheme was read (`signature_objects.scheme` other than `unknown`, within `max_object_size`, R-SIG-032); else judges it as an artifact |
+| `GateSignatureFile` | a file named like a signature of the file beside it | passes it while the verifier read it as a signature of a file the repository holds (a signature it carries is `valid` or `no_key` against a stored, untrashed file of the repository, within `max_object_size`); waits as for a pending artifact while that check is to come; else judges it as an artifact (its name and its first bytes decide nothing) |
 | `GateNone` | no artifact of its own: a layer or a config blob of an image | passes it |
 
 An item Quader generated (`items.generated`) is never asked about and passes, as at the malware gate (R-MAL-013).
@@ -2962,6 +2963,12 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
   artifact type" of R-SIG-023 is no attachment here: a Helm chart pushed with a `subject` is an artifact. A subject is not required: the
   older layout's `.sig` and Docker's attestation manifests carry none, and a manifest that passes as an attachment opens nothing its blobs
   fetched by digest would not (H-1196).
+- **A signature file counts by what the verifier read, never by its name** (the security read before the beta): `no_key` passes, because a
+  client of the gate verifies with a key Quader may not hold (a publisher's `.asc`); `invalid` does not, because a signature that does not
+  match the file beside it passes no download of that file (a replaced file makes its signatures `invalid`, R-SIG-032, and is refused
+  itself), so refusing its signature costs a client nothing; `pending` against a stored file waits, as an artifact's check does
+  (R-SIG-067, the file's own check put first). What a well-formed signature can still carry is
+  [H-1197](../security/artifact-signatures.md#h-1197--a-file-read-as-a-signature-passes-the-gate-as-an-attachment).
 - **An index covers its platform manifests.** A signature over an index commits to the digests of its children, and `cosign sign` of a tag
   signs the digest the tag names, the index of a multi-platform image, and its children only with `--recursive` (cosign's
   `cmd/cosign/cli/sign/sign.go`, read 2026-11-21: the walk skips the children unless `--recursive` is set). A client pulls the index by tag
@@ -2996,6 +3003,10 @@ Acceptance criteria:
   with a layer of an unknown type, a type that only begins like a bundle's and an index whose entry names a platform; the carriers of every
   scheme (Notation JWS and COSE, a bundle, the older `.sig`, `.att` and `.sbom`, cosign's OCI 1.1 referrer, Docker's attestation manifest,
   an SPDX referrer, a referrers tag's index) stay attachments. Kit check 18's OCI cases hold such an image pushed by tag as `GateArtifact`.
+- Unit (`internal/signatures/gate`, `TestR_SIG_063_ASignatureFilePassesOnlyWhenTheVerifierReadIt`, milliseconds): a signature file the
+  verifier did not read is refused as `missing`, one whose check is to come is pending, one it read passes, at a download and in the
+  preview; `internal/formats/generic`: a shell script named `.cose.sig` or `.jws.sig` is of the scheme `unknown`. Integration (area
+  `signatures`, `TestR_SIG_064_…`, about a second more, bytes): that script beside a signed file of a gated repository is refused.
 
 ### R-SIG-064 · Where the gate acts
 Priority: **P1** · Covers: BEYOND-019

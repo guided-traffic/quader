@@ -22,7 +22,7 @@ type fakeStore struct {
 	mu        sync.Mutex
 	rows      []Row
 	fetches   []Fetch
-	read      map[[32]byte]bool
+	files     map[[32]byte]FileState
 	refusals  []Reason
 	reads     atomic.Int32
 	asked     atomic.Int32
@@ -51,10 +51,16 @@ func (f *fakeStore) GateFetches(context.Context, []int64, [][32]byte) ([]Fetch, 
 	return append([]Fetch(nil), f.fetches...), nil
 }
 
-func (f *fakeStore) GateObjectsRead(_ context.Context, ds [][32]byte, _ int64) (map[[32]byte]bool, error) {
+func (f *fakeStore) GateSignatureFiles(_ context.Context, _ int64, ds [][32]byte, _ int64) (map[[32]byte]FileState, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.read, nil
+	out := map[[32]byte]FileState{}
+	for _, d := range ds {
+		if s, ok := f.files[d]; ok {
+			out[d] = s
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeStore) GateSnapshot(context.Context) (*Snapshot, error) { return snapshotOf(), nil }
@@ -199,10 +205,10 @@ func TestR_SIG_064_AGateThatDoesNotApplyReadsNoRow(t *testing.T) {
 
 // TestR_SIG_068_TheAnswers: a refusal is 403 signature_not_verified with the reason, the digest and Cache-Control: no-store, its text
 // names the addressed repository and the file's page and no signer; it records one audit event a minute per repository, path and
-// client address, counts every refusal and lists it once per artifact; a signature file whose scheme was read passes, one whose scheme
-// was not is judged as an artifact; an attachment and a layer pass. Unit, milliseconds.
+// client address, counts every refusal and lists it once per artifact; a signature file the verifier read passes, one it did not read is
+// judged as an artifact; an attachment and a layer pass. Unit, milliseconds.
 func TestR_SIG_068_TheAnswers(t *testing.T) {
-	st := &fakeStore{read: map[[32]byte]bool{}}
+	st := &fakeStore{files: map[[32]byte]FileState{}}
 	rec := &recorder{}
 	kind := KindArtifact
 	g := newGate(st, rec, Options{Classify: func(context.Context, Repo, []Item) ([]Subject, error) {
@@ -237,16 +243,62 @@ func TestR_SIG_068_TheAnswers(t *testing.T) {
 	st.set()
 	kind = KindSignatureFile
 	if err := g.Check(context.Background(), d); err == nil {
-		t.Error("a signature file whose scheme was not read passed")
+		t.Error("a signature file the verifier did not read passed")
 	}
-	st.read[fileBlob] = true
+	st.files[fileBlob] = FileRead
 	if err := g.Check(context.Background(), d); err != nil {
-		t.Errorf("a signature file whose scheme was read: %v", err)
+		t.Errorf("a signature file the verifier read: %v", err)
 	}
 	for _, k := range []Kind{KindAttachment, KindNone} {
 		kind = k
 		if err := g.Check(context.Background(), d); err != nil {
 			t.Errorf("kind %d: %v", k, err)
+		}
+	}
+}
+
+// TestR_SIG_063_ASignatureFilePassesOnlyWhenTheVerifierReadIt: a file named like a signature passes when the store says the verifier read
+// it as a signature of a file its repository holds, waits while that check is to come, and is judged as an artifact otherwise: whatever
+// its name or first bytes made the detector guess, bytes that do not parse, do not verify or sign nothing stored are refused as an unsigned
+// file (H-1197). The preview judges it the same. Unit, milliseconds.
+func TestR_SIG_063_ASignatureFilePassesOnlyWhenTheVerifierReadIt(t *testing.T) {
+	st := &fakeStore{files: map[[32]byte]FileState{}}
+	classify := func(context.Context, Repo, []Item) ([]Subject, error) {
+		return []Subject{{Kind: KindSignatureFile}}, nil
+	}
+	g := newGate(st, &recorder{}, Options{Classify: classify})
+	d := dl(filesInternal)
+	d.Path = "bin/tool.sh.cose.sig"
+	assess := func() Assessed {
+		t.Helper()
+		got, err := g.Assess(context.Background(), Assessment{Repo: filesInternal, Items: []AssessItem{{Holder: filesInternal, Path: d.Path, Blob: d.Blob}}})
+		if err != nil || len(got) != 1 {
+			t.Fatalf("assess: %v %v", got, err)
+		}
+		return got[0]
+	}
+	for _, tc := range []struct {
+		name    string
+		state   FileState
+		outcome Outcome
+		reason  Reason
+	}{
+		{"a file the verifier did not read", FileUnread, Refused, ReasonMissing},
+		{"a file whose check is to come", FilePending, Pending, ""},
+		{"a file read as a signature of a stored file", FileRead, Pass, ""},
+	} {
+		if tc.state == FileUnread {
+			delete(st.files, fileBlob)
+		} else {
+			st.files[fileBlob] = tc.state
+		}
+		v, err := g.Decide(context.Background(), d)
+		if err != nil || v.Outcome != tc.outcome || v.Reason != tc.reason {
+			t.Errorf("%s: %+v %v, want %d %q", tc.name, v, err, tc.outcome, tc.reason)
+		}
+		a := assess()
+		if a.Outcome != tc.outcome || a.Reason != tc.reason || a.Artifact != (tc.state != FileRead) {
+			t.Errorf("%s, previewed: %+v", tc.name, a)
 		}
 	}
 }

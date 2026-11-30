@@ -108,8 +108,8 @@ const (
 	// GateAttachment is a carrier of signatures, attestations or SBOMs the format recognised by its content: the gate passes it, so that
 	// a client reaches the signatures of an artifact to check them.
 	GateAttachment
-	// GateSignatureFile is a file named like a signature of the file beside it: the gate passes it while it is the object of a signature
-	// whose scheme was read, and judges it as an artifact otherwise.
+	// GateSignatureFile is a file named like a signature of the file beside it: the gate passes it while the verifier read it as a
+	// signature of a file its repository holds, and judges it as an artifact otherwise (its name never decides).
 	GateSignatureFile
 )
 

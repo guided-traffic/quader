@@ -2396,7 +2396,7 @@ type ReferrerFile struct {
 
 // GateKind is what the gate judges an item as (R-SIG-063): GateNone (passed: a layer, a config, every item of a format without
 // publisher signatures), GateArtifact (judged by its blob and each Covering digest), GateAttachment (a carrier of signatures the format
-// recognised by its content: passed), GateSignatureFile (passed while it is the object of a signature whose scheme was read).
+// recognised by its content: passed), GateSignatureFile (passed while the verifier read it as a signature of a stored file).
 type GateKind uint8
 
 const (

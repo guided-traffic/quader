@@ -200,31 +200,50 @@ func (q *Queries) SignatureGateFetches(ctx context.Context, arg SignatureGateFet
 	return items, nil
 }
 
-const signatureGateObjectsRead = `-- name: SignatureGateObjectsRead :many
-SELECT sha256 FROM signature_objects
- WHERE sha256 = ANY($1::bytea[]) AND scheme <> 'unknown' AND size <= $2::bigint
+const signatureGateFiles = `-- name: SignatureGateFiles :many
+SELECT s.object_sha256::bytea AS sha256,
+       bool_or(s.state IN ('valid', 'no_key'))::boolean AS read,
+       bool_or(s.state = 'pending')::boolean AS pending
+  FROM signatures s
+  JOIN signature_objects o ON o.sha256 = s.object_sha256
+ WHERE s.object_sha256 = ANY($1::bytea[]) AND o.size <= $2::bigint
+   AND s.state IN ('valid', 'no_key', 'pending')
+   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = $3::bigint)
+   AND EXISTS (SELECT 1 FROM items i
+                WHERE i.repo_id = $3::bigint AND i.blob_sha256 = s.subject_sha256 AND i.trashed_at IS NULL)
+ GROUP BY s.object_sha256
 `
 
-type SignatureGateObjectsReadParams struct {
+type SignatureGateFilesParams struct {
 	Digests [][]byte
 	MaxSize int64
+	RepoID  int64
 }
 
-// Those of the digests that are the object of a signature whose scheme was read, within the bound of an object (R-SIG-063: a signature
-// file passes the gate while this holds).
-func (q *Queries) SignatureGateObjectsRead(ctx context.Context, arg SignatureGateObjectsReadParams) ([][]byte, error) {
-	rows, err := q.db.Query(ctx, signatureGateObjectsRead, arg.Digests, arg.MaxSize)
+type SignatureGateFilesRow struct {
+	Sha256  []byte
+	Read    bool
+	Pending bool
+}
+
+// What the gate asks of signature files the repository holds (R-SIG-063, H-1197), per digest: whether the verifier read it as a signature
+// of a file the repository holds (a signature it carries is valid, or no_key: read whole, its key not known here), and whether such a check
+// is still to come (pending against a stored file). A file the verifier could not read (malformed, unsupported, failed), whose signature
+// does not verify (invalid) or that signs no file the repository holds is neither, and the gate judges it as an artifact. Within the bound
+// of an object.
+func (q *Queries) SignatureGateFiles(ctx context.Context, arg SignatureGateFilesParams) ([]SignatureGateFilesRow, error) {
+	rows, err := q.db.Query(ctx, signatureGateFiles, arg.Digests, arg.MaxSize, arg.RepoID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := [][]byte{}
+	items := []SignatureGateFilesRow{}
 	for rows.Next() {
-		var sha256 []byte
-		if err := rows.Scan(&sha256); err != nil {
+		var i SignatureGateFilesRow
+		if err := rows.Scan(&i.Sha256, &i.Read, &i.Pending); err != nil {
 			return nil, err
 		}
-		items = append(items, sha256)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -234,10 +253,12 @@ func (q *Queries) SignatureGateObjectsRead(ctx context.Context, arg SignatureGat
 
 const signatureGatePrioritize = `-- name: SignatureGatePrioritize :execrows
 UPDATE signatures SET priority = 0, not_before = LEAST(not_before, now())
- WHERE subject_sha256 = ANY($1::bytea[]) AND due AND state = 'pending' AND (priority > 0 OR not_before > now())
+ WHERE (subject_sha256 = ANY($1::bytea[]) OR object_sha256 = ANY($1::bytea[]))
+   AND due AND state = 'pending' AND (priority > 0 OR not_before > now())
 `
 
-// The priority work of a waiting download (R-SIG-067): the subjects' pending signatures are due at priority 0 now.
+// The priority work of a waiting download (R-SIG-067): the subjects' pending signatures, and those a waiting signature file carries, are
+// due at priority 0 now.
 func (q *Queries) SignatureGatePrioritize(ctx context.Context, subjects [][]byte) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureGatePrioritize, subjects)
 	if err != nil {

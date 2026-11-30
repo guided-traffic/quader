@@ -31,11 +31,23 @@ SELECT f.repo_id, f.target::text AS target, f.subject_sha256, (f.queued_at IS NO
   FROM signature_fetches f
  WHERE f.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND f.subject_sha256 = ANY(sqlc.arg(subjects)::bytea[]);
 
--- name: SignatureGateObjectsRead :many
--- Those of the digests that are the object of a signature whose scheme was read, within the bound of an object (R-SIG-063: a signature
--- file passes the gate while this holds).
-SELECT sha256 FROM signature_objects
- WHERE sha256 = ANY(sqlc.arg(digests)::bytea[]) AND scheme <> 'unknown' AND size <= sqlc.arg(max_size)::bigint;
+-- name: SignatureGateFiles :many
+-- What the gate asks of signature files the repository holds (R-SIG-063, H-1197), per digest: whether the verifier read it as a signature
+-- of a file the repository holds (a signature it carries is valid, or no_key: read whole, its key not known here), and whether such a check
+-- is still to come (pending against a stored file). A file the verifier could not read (malformed, unsupported, failed), whose signature
+-- does not verify (invalid) or that signs no file the repository holds is neither, and the gate judges it as an artifact. Within the bound
+-- of an object.
+SELECT s.object_sha256::bytea AS sha256,
+       bool_or(s.state IN ('valid', 'no_key'))::boolean AS read,
+       bool_or(s.state = 'pending')::boolean AS pending
+  FROM signatures s
+  JOIN signature_objects o ON o.sha256 = s.object_sha256
+ WHERE s.object_sha256 = ANY(sqlc.arg(digests)::bytea[]) AND o.size <= sqlc.arg(max_size)::bigint
+   AND s.state IN ('valid', 'no_key', 'pending')
+   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = sqlc.arg(repo_id)::bigint)
+   AND EXISTS (SELECT 1 FROM items i
+                WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.blob_sha256 = s.subject_sha256 AND i.trashed_at IS NULL)
+ GROUP BY s.object_sha256;
 
 -- name: SignatureGateAnchors :many
 -- Every anchor as the replica's snapshot of the gate holds it (R-SIG-066): its scope and key for the references of a repository's member,
@@ -53,9 +65,11 @@ SELECT id, kind, value, COALESCE(issuer, '')::text AS issuer, anchor_epoch FROM 
 SELECT project_anchors, anchor_epoch FROM signature_settings WHERE id;
 
 -- name: SignatureGatePrioritize :execrows
--- The priority work of a waiting download (R-SIG-067): the subjects' pending signatures are due at priority 0 now.
+-- The priority work of a waiting download (R-SIG-067): the subjects' pending signatures, and those a waiting signature file carries, are
+-- due at priority 0 now.
 UPDATE signatures SET priority = 0, not_before = LEAST(not_before, now())
- WHERE subject_sha256 = ANY(sqlc.arg(subjects)::bytea[]) AND due AND state = 'pending' AND (priority > 0 OR not_before > now());
+ WHERE (subject_sha256 = ANY(sqlc.arg(subjects)::bytea[]) OR object_sha256 = ANY(sqlc.arg(subjects)::bytea[]))
+   AND due AND state = 'pending' AND (priority > 0 OR not_before > now());
 
 -- name: SignatureGateRaiseFetch :execrows
 -- The priority work of a waiting download (R-SIG-067): the waiting job signature-fetch of a target runs first. An enqueue of a key that

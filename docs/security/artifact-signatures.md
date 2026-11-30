@@ -414,10 +414,12 @@ runtime would have run that image was not tried; the repair does not depend on i
 ### H-1197 · A file read as a signature passes the gate as an attachment
 
 Component: `GateSignatureFile` (R-SIG-063). Subject: gated generic and npm repositories. Live where a gate is on. A file named like a
-signature of the file beside it (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`) and npm's provenance bundle pass while they were
-read as a signature of a known scheme, so that a client can verify what it downloads; within the bound of 256 KiB such a file can carry
-other bytes, in an OpenPGP notation or a bundle's fields. What makes it real: a writer who hides a payload in a signature file and a consumer
-that fetches and runs it.
+signature of the file beside it (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`) and npm's provenance bundle pass once the
+verifier read them as a signature of a file the repository holds: `valid`, or `no_key` (read whole, its key not known here), so that a client
+verifies with a key Quader does not hold. Neither the name nor the first bytes decide; until 2026-11-30 the detector's guess did, and any file
+of up to 256 KiB named `.cose.sig` passed (the security read before the beta). What remains is what a well-formed signature carries that its
+writer chooses without a key: an OpenPGP packet's notations, a bundle's fields, the 64 to 1,024 bytes of a raw `.sig` no known key verifies.
+What makes it real: a writer who hides a payload in a signature file and a consumer that fetches and runs it.
 
 ### H-1198 · Switching the signature checks off lifts every repository's gate
 
