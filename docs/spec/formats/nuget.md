@@ -2252,6 +2252,10 @@ the Helm chart.
 Acceptance criteria: the suite is green in CI for every change that touches the NuGet plug-in or
 the shared request path, and the full run of Test and Release on the commit that closes the phase is green.
 
+Not verified: the rows Windows and Manual, per release (the Visual Studio 2022 checks of R-NUGET-009 and R-NUGET-018); no run
+executes them ([Q-NUGET-72](#q-nuget-72--the-windows-row-of-e31-and-the-visual-studio-checklist-run-in-the-owner-walkthrough-not-on-a-ci-runner)).
+nuget.exe runs on Mono on Linux (`TestNuGetExe`).
+
 ### R-NUGET-028 · Audit events and metrics for NuGet
 Priority: **MVP** · Covers: quader-only
 
@@ -4766,7 +4770,17 @@ Context: E3.1 asks for nuget.exe and the .NET 10 SDK on a Windows runner and for
 
 **Rationale:** the protocol the Windows clients speak is covered on Linux on every change; what only Windows shows needs the real client in front of a person, which the walkthrough already plans. The development agent revisits this when the owner provides a Windows runner or approves a GitHub-hosted one against a reachable test instance.
 
-**Applied in the spec:** none. Plan: [BETA.md](../../projektplan/BETA.md) phases 4 and 8; [roadmap](../../coverage/roadmap.md) E3.1.
+**Revisited** on 2026-11-30: the walkthrough does not take place (the owner, 2026-11-30), so the Windows row of R-NUGET-027 and
+the Visual Studio 2022 checks of R-NUGET-027, R-NUGET-009 and R-NUGET-018 are not run and stand as **not verified**. Of the
+Windows row, Linux covers the protocol: `TestNuGetExe` runs nuget.exe on Mono on Linux (push, install, search, delete,
+`nuget.config` with credentials; Q-NUGET-33). Only Windows shows nuget.exe on .NET Framework, the .NET SDK on Windows, the cmd and
+PowerShell setup snippets executed (a unit test compares them as text) and the Visual Studio panes. No CI leg stands in: the binary
+does not build for Windows (`internal/vuln/imagescan` uses Unix-only process calls), Valkey has no Windows build, and the hosted
+Windows image ships another Visual Studio release than 2022. What would verify it: a person on Windows with Visual Studio 2022 for
+about half an hour against a running Quader, or a job that runs the stack under the Windows subsystem for Linux, which waits for the
+owner's word.
+
+**Applied in the spec:** R-NUGET-027's line "Not verified" (2026-11-30). Plan: [BETA.md](../../projektplan/BETA.md) phases 4 and 8; [roadmap](../../coverage/roadmap.md) E3.1.
 
 ### Q-NUGET-73 · The NuGet part of the drain test moves to phase 7 with the other long legs
 

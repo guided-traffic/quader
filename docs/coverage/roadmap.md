@@ -1,13 +1,19 @@
 # Roadmap
 
-Status: plan. Nothing is implemented. Milestones carry no dates: a milestone is reached when every
-exit criterion passes on `main` in CI. The calendar does not end a milestone.
+Status: the record of the beta's exit criteria and of where each one is shown. M0 to M5, M4b, 6a, 6b and the Bastion (M13) are
+built; [BETA.md](../projektplan/BETA.md) tracks the plan item by item. Each criterion is shown by the tests named at it, in the
+runs [Where the criteria run](#where-the-criteria-run) lists; what no test shows is listed as not verified under
+[Owner walkthrough](#owner-walkthrough). Where a later decision replaced a criterion's text, the criterion says so in one line with
+the decision's ID.
 
-Every question this plan depends on is decided. The development agent selected one of the
-documented options for each question on the spec pages and for the four questions on this page
-([Decisions](#decisions)). No milestone from M0 to M5, M4b included, waits for the owner. The development agent
-builds the prototype through M5 on its own, and the owner reviews it at the
-[walkthrough](#owner-walkthrough) after M5.
+"Beta" is a state of this plan, not a version and not a promise of compatibility: Quader stays pre-alpha, with no backward
+compatibility, until its first stable release
+([Q-ARCH-340](../spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release)). The beta keeps no
+upgrade working.
+
+Every question this plan depends on is decided. The development agent selected one of the documented options for each question
+on the spec pages and on this page ([Decisions](#decisions)). A choice "decided by the development agent" stands until the owner
+objects to it (the owner's rule of 2026-11-22); no walkthrough reviews the choices (the owner, 2026-11-30).
 
 On 2026-10-28 the owner added constraints that cannot be deselected
 ([docs/spec/README.md](../spec/README.md#owner-constraints)): HA PostgreSQL, HA Valkey with
@@ -25,8 +31,8 @@ INV-13, INV-18 and INV-19. This page folds the work they own into M0 to M5, all 
 | No state between requests, no ReadWriteMany | M0 (R-ARCH-032, R-HA-061), then per page in M1 to M4 | `scatter` profile from E0.11 on |
 | Backup create and restore, with the revocation journal | M5, in a lane that starts after M1 (Q-ROAD-2) | E5.11, E5.12 |
 
-This page orders the work from an empty repository to the Quader beta release (the MVP: the release Semantic Release cuts
-from the commits that close phase 8 of [BETA.md](../projektplan/BETA.md)), then through P1, P2 and Later. It is built from these inputs:
+This page orders the work from an empty repository to the Quader beta release (the MVP: the newest release when phase 8 of
+[BETA.md](../projektplan/BETA.md) closes), then through P1, P2 and Later. It is built from these inputs:
 
 - the requirements in [docs/spec/](../spec/README.md), each with a `Priority:` line and a
   `Covers:` line;
@@ -34,16 +40,26 @@ from the commits that close phase 8 of [BETA.md](../projektplan/BETA.md)), then 
 - the [format matrix](../features/formats/README.md);
 - the [beyond-baseline candidates](../features/beyond-baseline.md).
 
-Once M0's coverage generator exists, it publishes the status of each requirement as a generated
-checklist in this directory ([README.md](README.md)). This page owns the order, the scope and the
-exit criteria.
+The coverage generator publishes the status of each requirement as a generated checklist in this directory
+([README.md](README.md)). This page owns the order, the scope and the exit criteria.
 
 Reading the scope lists:
 
 - `R-AUTH-001…018` means every requirement of that prefix from 001 to 018.
-- Every MVP requirement appears in exactly one of M0 to M5 and M4b. Every P1 requirement appears in exactly
-  one of M6 to M11, or in the format lane. There is one exception, named where it occurs: M0 builds
+- The scope lists name the MVP requirements that existed when each milestone was cut. The MVP requirements written later, about
+  220 of 746 (counted on 2026-11-30: screens and API rules of the owner's walk, the 45 download limits of
+  [usage-and-limits.md](../spec/usage-and-limits.md), the Bastion beyond R-BAS-049, and the nine of
+  [formats/generic.md](../spec/formats/generic.md) that M1 names only in prose), appear in no list; most belong to
+  [Built beyond the milestones](#built-beyond-the-milestones). E5.6 counts every MVP requirement, listed or not. Every P1
+  requirement of that time appears in exactly one of M6 to M11, or in the format lane. There is one exception, named where it occurs: M0 builds
   the `/v2/` reservation bullet of R-HA-041, and the rest of R-HA-041 stays in F4 (Q-HA-4).
+- Repository keys in the criteria (`npm-all`, `generic-local`, …) are keys inside a project: every repository belongs to exactly
+  one project and is addressed `/api/<format>/<projectKey>/<repoKey>/` and `/files/<projectKey>/<repoKey>/`
+  ([Q-AUTHZ-206](../spec/authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project),
+  [Q-REPO-212](../spec/repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)).
+- The roles are `api`, `packages` and `worker` since phase 6a
+  ([ADR-155](../decisions.md#adr-155--three-roles-api-packages-and-worker-variants-are-pools)); where the text of M0 to M4b says
+  `web` outside its criteria, read `api` and `packages`.
 - A requirement sits in the milestone that builds its mechanism. Where one of its acceptance
   criteria needs a client, a repository class or a load that a later milestone brings, that
   criterion first runs in the later milestone, and the scope section of the earlier milestone
@@ -53,7 +69,8 @@ Reading the scope lists:
 
 ## Starting point
 
-These numbers were measured on 2026-10-29 over the catalog and spec pages, after every spec
+This section is the record of 2026-10-29 and is not updated; today's counts are in [README.md](README.md). These numbers were
+measured on 2026-10-29 over the catalog and spec pages, after every spec
 question was decided and the spec pages had taken in the owner constraints of 2026-10-28. A
 throwaway script did the counting. It applied the parsing rules that M0's coverage generator will
 own, and it reproduces the numbers of the previous version (491 requirements, 658 listed entries)
@@ -128,9 +145,8 @@ Six findings shaped this plan:
 
 ## Milestones at a glance
 
-No milestone has a version number expected beforehand: Semantic Release cuts every release from the commits, and the
-release that closes a milestone is recorded once it is published, in [BETA.md](../projektplan/BETA.md)'s Version column
-([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0), owner, 2026-10-31).
+No milestone has a version number: Semantic Release cuts every release from the commits, and the plan tracks what is built, not
+release numbers ([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0); the owner, 2026-11-02).
 
 | Milestone | Theme | Requirements | Can start when | Ends with |
 |---|---|---|---|---|
@@ -140,10 +156,11 @@ release that closes a milestone is recorded once it is published, in [BETA.md](.
 | [M3](#m3--nuget) | NuGet v3; freeze of the format contract | 28 MVP | M2's WP2.1 to WP2.3 | the release that closes it |
 | [M4](#m4--gitlab-ci-oidc) | GitLab CI OIDC token exchange | 28 MVP | M1 for the work, M3 for the exit | the release that closes it |
 | [M4b](#m4b--vulnerability-scanning) | Vulnerability scanning: advisory mirror from OSV, matching by package identity, findings and the vulnerability report, blocking of malicious versions, npm and NuGet audits from Quader's data | 29 MVP | M3 for the exit; the advisory and npm work from M2 (Q-ROAD-8) | the release that closes it |
-| [6a](#phase-6a--task-areas) | Task areas: the roles `api`, `packages` and `worker` as Deployments of their own, path routing at the edge, worker pools by queue, ingress rules per Deployment, the upgrade across the cut; specified, not built | R-HA-064 added; the requirements of its scope table changed | M4b | the release that closes it |
+| [6a](#phase-6a--task-areas) | Task areas: the roles `api`, `packages` and `worker` as Deployments of their own, path routing at the edge, worker pools by queue, ingress rules per Deployment; built | the requirements of its scope table changed | M4b | the release that closes it |
 | [6b](#phase-6b--remote-full-mirror) | Remote full mirror: background passes of a remote repository within its bounds, throttling, clients first, status; built | 10 MVP | M4b and 6a (the roles and the queue restriction) | the release that closes it |
 | [M5](#m5--ha-hardening-and-helm-ga) | HA hardening under drains and failovers, backup and restore with the revocation journal, Helm GA | 64 MVP | M3, M4 and M4b; the backup lane from M1 (Q-ROAD-2) | the release that closes it: the **beta candidate** |
-| [Walkthrough](#owner-walkthrough) | The owner reviews the prototype; objections are worked off | — | M5 | the **beta** release: the release cut from the commits that close phase 8 |
+| [Built beyond the milestones](#built-beyond-the-milestones) | Formats, scanning, signatures, storage, limits, curation and the Bastion's web interface, built before the beta | the requirements of their spec pages | as each was asked for | in the beta |
+| [Phase 8](#owner-walkthrough) | No guided walkthrough (the owner, 2026-11-30): tests show what it was to show, and what no test shows is written down as not verified | — | M5 | the **beta** release: the newest release when phase 8 closes |
 | Beta phase | Beta feedback worked off, upgrade path from the beta, import tooling, user documentation ([FULL.md](../projektplan/FULL.md) block A) | — | Beta | further `v0` releases; 1.0 only on the owner's explicit decision |
 | [M6 to M12](#p1-platform-milestones) | P1 platform | 140 P1, plus 3 spec pages to write (builds, search, curation) | Beta | `v0` releases |
 | [F0 to F7](#p1-format-expansion-order) | P1 formats | 3 P1 plus the 13 Ansible entries, 7 format spec pages to write and `formats/generic.md` to extend | Beta | `v0` releases |
@@ -167,7 +184,7 @@ flowchart LR
   V --> M5
   V --> T6a["6a Task areas: api, packages, worker"]
   T6a --> M5
-  M5 --> R["Owner walkthrough, objections worked off = beta release"]
+  M5 --> R["Phase 8: what no test shows written down = beta release"]
   R --> P1["M6 to M12 platform"]
   R --> F["F1 to F7 formats"]
 ```
@@ -234,43 +251,66 @@ Rules that hold across all milestones:
 - No milestone waits for an owner decision. A question that comes up during the work is decided by
   the development agent in the `## Decisions` section of the page that owns it, in the form that
   [docs/spec/README.md](../spec/README.md) prescribes, and the work goes on with that choice.
-- Every end-to-end test runs in the `scatter` profile of R-ARCH-032 from M0 onward: the chart with
-  three `web` and two `worker` replicas on three kind worker nodes, an edge that balances every
-  request round robin over the `web` replicas, PostgreSQL with a standby, Valkey with a replica and
-  three Sentinels, and the S3 store. Each format's end-to-end job also runs with Valkey
-  stopped, in the full run of Test and Release on the commit that closes the phase.
+- Every end-to-end test runs in the `scatter` profile of R-ARCH-032 from M0 onward: the chart on three kind worker nodes
+  (since 6a `api` 2, `packages` 3, `worker` 2 and a `vuln` pool of 2), an edge that balances every request round robin over the
+  serving replicas, PostgreSQL with a standby, Valkey with a replica and three Sentinels, and the S3 store. Each format's suite
+  also runs with Valkey stopped, in its leg of [the closing run](#the-closing-run).
 - No change renders a ReadWriteMany volume, a PersistentVolumeClaim, a StatefulSet or session
   affinity, or keeps request state in a package-level variable: R-HA-061's template check and
   R-ARCH-032's architecture test fail CI otherwise.
-- Migrations follow expand/contract from the first one (INV-3). The pre-releases of M2 to M4b are
-  real upgrade sources: M5 upgrades from the M4b pre-release (E5.4). Switched off by the owner on
-  2026-11-06 until the first stable release: there is no backward compatibility until then, a
-  migration file may be edited, and an upgrade may need a new database
-  ([Q-ARCH-340](../spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release)).
+- Migrations follow expand/contract (INV-3) from the first stable release on. Until then there is no backward compatibility, a
+  migration file may be edited, and an upgrade may need a new database (the owner, 2026-11-06,
+  [Q-ARCH-340](../spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release)).
 - A requirement counts as implemented when a test that names it passes on `main`
   ([Q-ROAD-4](#q-road-4--how-the-coverage-generator-learns-implementation-status)).
 - Each tool and dependency is pinned once, and local builds and CI read the same pin.
 - A change that alters documented behavior updates the documentation in the same change.
 
+## Where the criteria run
+
+| Run | When | What it runs |
+|---|---|---|
+| Test and Release ([release.yml](../../.github/workflows/release.yml)) | every change outside `docs/` | unit, Angular, chart, generate and the integration shards a to d; the e2e sets `push`, `access-long` and `ci`; a format's set (`npm`, `nuget`, `oci`, `deb`, `ansible`) and the sets `bastion` and `vuln` only when their own code changed, `npm` also on shared code ([Q-ARCH-540](../spec/architecture.md#q-arch-540--a-formats-e2e-leg-runs-on-a-push-only-when-that-formats-own-code-changed)) |
+| HA and Performance ([performance.yml](../../.github/workflows/performance.yml)) | nightly and on dispatch | the long legs (the owner, 2026-11-01): failovers, drains, the HA suite, the pooler, backup, edge, alerts, the rolling upgrade of the commit, the long scanning and Bastion sets, every format's set, the latency and scanning performance jobs; `upgrade-release` only on a dispatch that names it ([Q-HA-314](../spec/ha-and-helm.md#q-ha-314--the-nightly-run-runs-the-rolling-upgrade-of-the-commit-the-upgrade-from-the-published-release-stays-on-dispatch)) |
+| [The closing run](#the-closing-run) | once, on the commit that closes the plan | the legs below |
+
+Until the first stable release a minimal set of jobs gates Semantic Release, and no e2e or integration leg holds a release
+([Q-ARCH-457](../spec/architecture.md#q-arch-457--until-the-first-stable-release-a-minimal-set-of-jobs-gates-semantic-release)).
+A red leg is a finding to fix, not a gate. Where a spec page says "the full run of Test and Release on the commit that closes the
+phase", its long legs run in the nightly and its Valkey-stopped, public-registry and fuzz parts in the closing run.
+
+### The closing run
+
+A dispatch of Test and Release with `closing=true`
+([Q-NPM-46](../spec/formats/npm.md#q-npm-46--what-marks-the-run-that-closes-the-phase)) on the commit that closes the plan adds the
+legs no other run starts; [BETA.md](../projektplan/BETA.md) records the run. A closing test started outside it fails, never skips.
+
+| Leg | Tests | Criteria |
+|---|---|---|
+| `e2e (npm-closing)` | `TestNPMClosing`: R-NPM-045's scenario list and the cold-cache install with Valkey stopped, the read-only subset against the public registry | E2.1, E2.2 |
+| `e2e (npm-ha-closing)` | `TestNPMHA`, `TestNPMHACrash`, `TestNPMPerf`, as the nightly's `npm-ha` and `npm-ha-soak` run them | E2.11 |
+| `e2e (nuget-closing)` | `TestNuGetClosing`: R-NUGET-030 to R-NUGET-032 and E3.2's cold restore with Valkey stopped; `TestNuGetClosingPublic`: the read-only run against nuget.org | E3.1 (nuget.org), E3.2, E3.6 |
+| `e2e (oci-closing)`, `e2e (deb-closing)`, `e2e (ansible-closing)` | `TestOCIClosing`, `TestDebClosing`, `TestAnsibleClosing` with Valkey stopped; `TestOCIClosingPublic` and `TestDebClosingPublic` against Docker Hub and deb.debian.org | the Valkey-stopped rule for the formats of [Built beyond the milestones](#built-beyond-the-milestones) |
+| `fuzz npm` (3 legs of 30 minutes) | `FuzzKitMatch`, `FuzzInspect`, `FuzzMatch` | E2.6 |
+| `fuzz nuget` (8 legs of 30 minutes) | the targets of `NUGET_FUZZ_TARGETS` in the [Makefile](../../Makefile): the NuGet readers, the version and ID rules, the reader of a NuGet signature ([Q-ARCH-278](../spec/architecture.md#q-arch-278--how-is-the-nuget-fuzz-run-of-the-closing-run-laid-out)) | none of its own: R-NUGET-003, R-NUGET-005, R-ARCH-028, R-SIG-013 |
+
 ## Decisions the milestones build on
 
 No milestone waits for a decision. Every question was decided by the development agent: it worked
 out the options on the question's page, selected one, recorded the rationale and the condition
-under which it would revisit the choice, and applied the choice to the spec. The owner reviews the
-choices at the [walkthrough](#owner-walkthrough). Until then development proceeds on them. Each
+under which it would revisit the choice, and applied the choice to the spec. A choice stands until the owner objects to it. Each
 question's page is authoritative. The ADR log indexes the spec questions under
 [Decisions by the development agent](../decisions.md#decisions-by-the-development-agent), and the
 four questions of this page are decided in [Decisions](#decisions) below.
 
 The table shows which decisions each milestone's first commits encode. A question appears in the
 row of the milestone that first builds on it. The layout questions Q-UI-2, Q-UI-3 and Q-UI-4 were
-decided without example screenshots, and the owner judges the layouts on the running UI at the
-walkthrough.
+decided without example screenshots, and the owner judges the layouts on the running UI in his own walk of the screens.
 
 | Milestone | Questions | What the first commits encode |
 |---|---|---|
 | M0 | Q-ARCH-1…5, Q-ARCH-11, Q-ARCH-13…16, Q-ARCH-18, Q-API-1, Q-HA-2, Q-HA-3, Q-HA-8, Q-HA-11…16, Q-STOR-2, Q-STOR-4 (same as Q-OPS-7), Q-STOR-6, Q-STOR-10, Q-STOR-12, Q-STOR-13, Q-OPS-9, Q-OPS-12, Q-OPS-13, Q-OPS-18, Q-ROAD-4, Q-EP-1, Q-EP-3, Q-EP-6, Q-EP-7 | `net/http.ServeMux` serves every route, and each format resolves its own escaped path (Q-ARCH-1). PostgreSQL is reached through pgx's native API, sqlc and the confined `listq` builder, and Quader uses no `LISTEN` (Q-ARCH-2). A Quader-owned migration runner applies each file together with its `schema_migration` row in one transaction (Q-ARCH-3). The `service/s3` client is used with Quader's own multipart upload from the spool file (Q-ARCH-4). The job queue is Quader's PostgreSQL job table, claimed only by `worker` replicas, with wake-ups from Valkey and polling as the bound (Q-ARCH-5). Valkey is reached through valkey-go, against Valkey 9.0 and later, in Sentinel mode for production (Q-ARCH-13). The main pool is transaction-scoped and may run through a transaction-mode pooler; session connections exist only for the lease pool of `worker` replicas, `quader migrate` and `quader backup` (Q-ARCH-14). Cross-replica invalidation is a per-area epoch and change log in PostgreSQL that every replica polls, with Valkey Pub/Sub as a fast path that can only evict early (Q-ARCH-15). Valkey holds coordination state and the negative cache, and nothing served to a client and no positive authentication or authorization result is read from it (Q-ARCH-16). A transfer still running at the shutdown deadline is cut, and clients resume with `Range` or retry (Q-ARCH-18). Only configuration errors hold back a replica's first readiness, and Valkey never affects readiness (Q-HA-13). Sentinel is the only production topology; a standalone instance serves development, and the endpoint mode is P1 (Q-HA-14). The dev profile and CI run Valkey with a replica and three Sentinels from `deploy/dev/valkey.yaml` (Q-HA-15). The chart defaults to three `web` and two `worker` replicas, with R-HA-059's N + 1 rule (Q-HA-16). Usage is folded from append-only deltas by every `worker` replica with `SKIP LOCKED`, and download statistics stay in per-replica buffers (Q-STOR-12). Storage maintenance runs are excluded only by their exclusive job key (Q-STOR-13). `worker` replicas run the same readiness checks as `web` and claim jobs only while ready (Q-OPS-12). `role` and `pool` are target labels that the ServiceMonitor attaches, and `quader_build_info{role}` reports the role (Q-OPS-13). Gauges read from PostgreSQL are evaluated in the background once per interval on every replica (Q-OPS-18). INV-6 is unchanged, with ports 8080 and 8081 (Q-ARCH-11). Go models, the server interface and the TypeScript types are generated from the hand-written OpenAPI 3.1 document (Q-API-1). PostgreSQL 16 is the floor version (Q-HA-2). SeaweedFS runs on every change, and MinIO (built from source at a pinned commit, on isolated runners) and AWS S3 run nightly (Q-HA-3). The operator creates the encryption-key Secret, and the chart fails without it (Q-HA-8). Images and chart are published to `ghcr.io/guided-traffic/quader` and `oci://ghcr.io/guided-traffic/charts/quader` (Q-HA-11). The replica table, heartbeat, pruning and read-only replica API are MVP (Q-HA-12). SHA-512 is computed for every upload (Q-STOR-2). Every schedule Quader's scheduler evaluates is five-field cron in UTC, read by one parser; the chart checks the backup CronJob's schedule against the same rejected forms, with `backup.timeZone` defaulting to `Etc/UTC` (Q-STOR-4, Q-OPS-7). Download verification is on (Q-STOR-6). Storage jobs are tasks of the shared framework (Q-STOR-10). The job API R-OPS-019 is MVP (Q-OPS-9). A test that names a requirement ID is the evidence that the requirement is implemented (Q-ROAD-4). The endpoint of a request is the listener it arrived on, and a foreign host answers `421` (Q-EP-1). A further endpoint may run on a pool of its own, off by default (Q-EP-3). An endpoint has exact hosts and at most one single-label wildcard, and a host may bind its root to one repository, a mechanism without an MVP consumer (Q-EP-6). Endpoints are MVP over M0 to M3, until the owner objects (Q-EP-7). |
-| M1 | Q-AUTH-1…4, Q-AUTH-6, Q-AUTH-7, Q-AUTH-9…14, Q-AUTHZ-3, Q-AUTHZ-5, Q-AUTHZ-9…13, Q-API-2…4, Q-API-6…9, Q-API-12, Q-ARCH-10, Q-ARCH-17, Q-UI-1, Q-UI-2, Q-UI-4, Q-UI-5, Q-UI-7, Q-OPS-3, Q-OPS-4, Q-OPS-14, Q-OPS-22, Q-STOR-9, Q-ROAD-1, Q-EP-2, Q-EP-4, Q-EP-8…13 | Login providers are configured only in the YAML file (Q-AUTH-1). The cookies are `__Host-qdr_session`, `__Host-qdr_csrf` and `__Host-qdr_oidc_binding` (Q-AUTH-2). There are no refresh tokens (Q-AUTH-3). A missing group claim clears the user's groups and emits a warning event (Q-AUTH-4). Revocation by value works unauthenticated, is rate-limited and has no existence oracle (Q-AUTH-6). Nobody but a PAT's owner ever holds its secret (Q-AUTH-7). Sessions, tokens, principals and runtime settings are cached in each replica's memory only, and Valkey carries only their change messages (Q-AUTH-9). The auth caches answer only while the replica's view of the change log is younger than `auth.revocation_bound`; otherwise the lookup goes to PostgreSQL, and a failed lookup answers `503`, never a cached acceptance (Q-AUTH-10). The failed-credential throttle and the login-flow limits count cluster-wide in Valkey, and the break-glass lockout stays in PostgreSQL (Q-AUTH-11). Multi-request login flows keep their state in PostgreSQL only (Q-AUTH-12). Idle expiry is decided from the session row (Q-AUTH-13). A break-glass password rotation opens a hold in PostgreSQL that ends every earlier break-glass session (Q-AUTH-14). The grant index follows the `authz` and `repo_config` change areas and treats a Valkey message as a hint that an epoch query confirms (Q-AUTHZ-11). A request may carry `Quader-Authz-Min-Epoch`, and every replica honours it (Q-AUTHZ-12). No decision is made on a grant index unconfirmed for longer than `authz.cache.max_staleness`; the request waits, then is decided or answered `503` `authz_stale` (Q-AUTHZ-13). The built-in principal `authenticated` is read-only, covers users only and is R-AUTHZ-030 (Q-AUTHZ-3). Refused reads are audited by default, allowed reads only with `authz.audit.reads: all` (Q-AUTHZ-5). A token scope element is a policy resource set plus `actions` (Q-AUTHZ-9). A scope names only resource types of the grant model, `repositories` in the MVP, and is always intersected with the subject's rights (Q-AUTHZ-10). `If-Match` is required on PUT and PATCH of resources with a revision ETag (Q-API-2). The rate-limit classes `read`, `write` and `anonymous` count cluster-wide in Valkey and fall back to per-replica shares while Valkey is unavailable; H-43 covers only that fallback (Q-API-3). The limiter of R-ARCH-034 serves every class that limits callers with cluster scope (Q-ARCH-17). Management reads come from PostgreSQL, and every other effect on enforcement follows R-ARCH-018's propagation bound (Q-API-12). INV-17 covers `/files/…` and `/auth/…` (Q-API-4). Lists page with `limit` and `cursor` (Q-API-6). Custom methods are kebab-case sub-path verbs (Q-API-7). The key-ring status endpoint is R-API-049 (Q-API-8). Singleton tasks start only through the task trigger and stop only through job cancel (Q-API-9). Content is served from one origin with content headers that the core enforces (Q-ARCH-10). The UI uses Angular Material, the CDK and `@angular/aria` (Q-UI-1). The side bar is pinned from 1024 CSS px, with compact density (Q-UI-2). The policy editor is one page with a sticky preview (Q-UI-4). Translations use compile-time i18n, one build per locale (Q-UI-5). The status screen groups replicas by role, states drain safety per role and summarises Valkey from the replicas' views (Q-UI-7). The version endpoint needs a credential (Q-OPS-3). Audit rows are append-only for the runtime role (Q-OPS-4). Audit deduplication stays per replica, so the bound is n first events and n summaries per key and window (Q-OPS-14). An event type flagged for the revocation journal requires an entry from its producer, except the allow-listed shared types `package.published` and `package.deleted` (Q-OPS-22). Permissions and retention share one pattern syntax (Q-STOR-9). The generic local class is built in M1 (Q-ROAD-1). Endpoints are file configuration, their exposure rules live in PostgreSQL inside the grant index (Q-EP-2). Hidden content answers `404`, writes on an endpoint with rules `403` (Q-EP-4). A rule names one repository by key (Q-EP-8). Endpoints with rules are read only (Q-EP-9). A further endpoint accepts only service-account tokens bound to it (Q-EP-10). Exposure is decided on the addressed repository (Q-EP-11) and binds administrators too (Q-EP-12). Sign-in and the UI stay on the default endpoint (Q-EP-13). |
+| M1 | Q-AUTH-1…4, Q-AUTH-6, Q-AUTH-7, Q-AUTH-9…14, Q-AUTHZ-3, Q-AUTHZ-5, Q-AUTHZ-9…13, Q-API-2…4, Q-API-6…9, Q-API-12, Q-ARCH-10, Q-ARCH-17, Q-UI-1, Q-UI-2, Q-UI-4, Q-UI-5, Q-UI-7, Q-OPS-3, Q-OPS-4, Q-OPS-14, Q-OPS-22, Q-STOR-9, Q-ROAD-1, Q-EP-2, Q-EP-4, Q-EP-8…13 | Login providers are configured only in the YAML file (Q-AUTH-1). The cookies are `__Host-qdr_session`, `__Host-qdr_csrf` and `__Host-qdr_oidc_binding` (Q-AUTH-2). There are no refresh tokens (Q-AUTH-3). A missing group claim clears the user's groups and emits a warning event (Q-AUTH-4). Revocation by value works unauthenticated, is rate-limited and has no existence oracle (Q-AUTH-6). Nobody but a PAT's owner ever holds its secret (Q-AUTH-7). Sessions, tokens, principals and runtime settings are cached in each replica's memory only, and Valkey carries only their change messages (Q-AUTH-9). The auth caches answer only while the replica's view of the change log is younger than `auth.revocation_bound`; otherwise the lookup goes to PostgreSQL, and a failed lookup answers `503`, never a cached acceptance (Q-AUTH-10). The failed-credential throttle and the login-flow limits count cluster-wide in Valkey, and the break-glass lockout stays in PostgreSQL (Q-AUTH-11). Multi-request login flows keep their state in PostgreSQL only (Q-AUTH-12). Idle expiry is decided from the session row (Q-AUTH-13). A break-glass password rotation opens a hold in PostgreSQL that ends every earlier break-glass session (Q-AUTH-14). The grant index follows the `authz` and `repo_config` change areas and treats a Valkey message as a hint that an epoch query confirms (Q-AUTHZ-11). A request may carry `Quader-Authz-Min-Epoch`, and every replica honours it (Q-AUTHZ-12). No decision is made on a grant index unconfirmed for longer than `authz.cache.max_staleness`; the request waits, then is decided or answered `503` `authz_stale` (Q-AUTHZ-13). The built-in principal `authenticated` is read-only, covers users only and is R-AUTHZ-030 (Q-AUTHZ-3). Refused reads are audited by default, allowed reads only with `authz.audit.reads: all` (Q-AUTHZ-5). A token scope element is a policy resource set plus `actions` (Q-AUTHZ-9). A scope names only resource types of the grant model, `repositories` in the MVP, and is always intersected with the subject's rights (Q-AUTHZ-10). `If-Match` is required on PUT and PATCH of resources with a revision ETag (Q-API-2). The rate-limit classes `read`, `write` and `anonymous` count cluster-wide in Valkey and fall back to per-replica shares while Valkey is unavailable; H-43 covers only that fallback (Q-API-3). The limiter of R-ARCH-034 serves every class that limits callers with cluster scope (Q-ARCH-17). Management reads come from PostgreSQL, and every other effect on enforcement follows R-ARCH-018's propagation bound (Q-API-12). INV-17 covers `/files/…` and `/auth/…` (Q-API-4). Lists page with `limit` and `cursor` (Q-API-6). Custom methods are kebab-case sub-path verbs (Q-API-7). The key-ring status endpoint is R-API-049 (Q-API-8). Singleton tasks start only through the task trigger and stop only through job cancel (Q-API-9). Content is served from one origin with content headers that the core enforces (Q-ARCH-10). The UI uses Angular Material, the CDK and `@angular/aria` (Q-UI-1; Material replaced by Quader's own controls, Q-UI-126). The side bar is pinned from 1024 CSS px, with compact density (Q-UI-2). The policy editor is one page with a sticky preview (Q-UI-4). Translations use compile-time i18n, one build per locale (Q-UI-5). The status screen groups replicas by role, states drain safety per role and summarises Valkey from the replicas' views (Q-UI-7). The version endpoint needs a credential (Q-OPS-3). Audit rows are append-only for the runtime role (Q-OPS-4). Audit deduplication stays per replica, so the bound is n first events and n summaries per key and window (Q-OPS-14). An event type flagged for the revocation journal requires an entry from its producer, except the allow-listed shared types `package.published` and `package.deleted` (Q-OPS-22). Permissions and retention share one pattern syntax (Q-STOR-9). The generic local class is built in M1 (Q-ROAD-1). Endpoints are file configuration, their exposure rules live in PostgreSQL inside the grant index (Q-EP-2). Hidden content answers `404`, writes on an endpoint with rules `403` (Q-EP-4). A rule names one repository by key (Q-EP-8). Endpoints with rules are read only (Q-EP-9). A further endpoint accepts only service-account tokens bound to it (Q-EP-10). Exposure is decided on the addressed repository (Q-EP-11) and binds administrators too (Q-EP-12). Sign-in and the UI stay on the default endpoint (Q-EP-13). |
 | M2 | Q-NPM-1, Q-NPM-2, Q-NPM-4…6, Q-NPM-8…11, Q-NPM-13, Q-NPM-61…65, Q-ARCH-6…9, Q-ARCH-12, Q-REPO-1…9, Q-AUTHZ-1, Q-AUTHZ-2, Q-AUTHZ-4, Q-UI-3, Q-UI-6, Q-OPS-10, Q-EP-5 | npm's trusted-publishing routes are reserved at the host root and below every registry URL, and the exchange itself is R-NPM-022 in M10 (Q-NPM-1). Versions the upstream removed are hidden by default (Q-NPM-2). The gate rows are npm 10, 11 and 12, pnpm 10, 11 and 12, Yarn 4 and Yarn 1.22 (Q-NPM-4). Remotes store only the full package document (Q-NPM-5). Inconsistent manifests are rejected (Q-NPM-6). Tombstones are never purged (Q-NPM-8). Dist-tags and deprecation need `deploy` plus ownership (Q-NPM-9). npm documents are cached per replica under keys read from PostgreSQL, and dates do not validate a document (Q-NPM-10). An identical publish retried by the same principal within 10 minutes is acknowledged with `201` and changes nothing (Q-NPM-11). A cached tarball is served only while its package document is current (Q-NPM-13). The fetch lock is a Valkey lock per flight with a 30 s TTL that the holder extends, behind `cluster.FlightLock`, with per-replica collapsing as the fallback; no PostgreSQL connection is held during a fetch (Q-ARCH-6). Its key is the SHA-256 of the flight key, and every remaining PostgreSQL advisory lock keeps the two-key form (Q-ARCH-7). Signals from client traffic leave through a post-commit coalescer to Valkey Pub/Sub, and Quader sends no `NOTIFY` (Q-ARCH-8). Merged metadata checks each local member's `rev_seq` on every hit (Q-ARCH-9). Derived indexes are rendered per request, and no publish waits for one (Q-ARCH-12). R-ARCH-021 seals every stored secret (Q-REPO-1). A metadata period of `0` is allowed (Q-REPO-2). An upstream 404 or 410 for a package document marks the package gone (Q-REPO-3). Every remote of the format refuses `global`-claimed names (Q-REPO-4). Pins, claims, extra hosts and upstream credentials are generic members (Q-REPO-5). The shadowing check is R-REPO-048, and it reads no negative entry from Valkey (Q-REPO-6). A draining replica finishes the fetches it holds until 5 s before its deadline and takes no new flight after `SIGTERM` (Q-REPO-7). `limits.maxConcurrentFetches` is a budget for the installation, shared out per replica from the replica registry (Q-REPO-8). `remote.sourceNetwork` takes a CIDR prefix with one address per replica (Q-REPO-9). `read` on a virtual repository is only an endpoint gate (Q-AUTHZ-1). New npm and NuGet local repositories enforce ownership (Q-AUTHZ-2). `cacheFillAction` defaults to `read` (Q-AUTHZ-4). The package page has two columns from 960 CSS px (Q-UI-3). External README images are blocked unless their origin is listed (Q-UI-6). The `repo` metric label is capped at 500 keys per metric family, the same keys on every replica, chosen from the repository snapshot (Q-OPS-10). Further endpoints do not fill caches from upstreams unless configured to (Q-EP-5). The security audit is MVP (owner, Q-NPM-61): a remote, or the first forwarding remote member of a virtual repository, forwards through its upstream client (Q-NPM-62) only the names one statement finds fetched and not internal (Q-NPM-63), bodies are bounded to 1 MiB as sent by default (Q-NPM-64), and npm 6's audit endpoints, which pnpm 10 uses, answer 501, untranslated; pnpm 10 and Yarn 1 stay gate rows with their audit scenario not applicable (owner, Q-NPM-65). |
 | M3 | Q-NUGET-1…13, Q-NUGET-16…27 | A protocol delete unlists unless the repository sets `deleteMode: delete` (Q-NUGET-1). NuGet remotes default to a 300 s metadata period (Q-NUGET-2). IDs pushed to local repositories are ASCII (Q-NUGET-3). Search is forwarded to the upstream unless a term is protected (Q-NUGET-4). The version that created a package fixes its ID casing (Q-NUGET-5). Versions are immutable, every removal leaves a tombstone, and an identical-bytes push of a stored version answers 201 (Q-NUGET-6). Symbol requests carry a routing name for patterns, claims and pin rules (Q-NUGET-7). Forwarded search results are cached unfiltered in each `web` replica's memory and filtered on every use (Q-NUGET-8). Rendered documents carry a weak ETag over a render version and their inputs, and stored files keep the strong, content-addressed ETag (Q-NUGET-9). Publishes and deletions on local repositories are journaled, so that a restore reserves the numbers of lost versions for their exact bytes and reports revived versions; the replay arrives with the journal in M5 (Q-NUGET-10). A symbol push only validates and stores the `.snupkg`, and indexing runs as one `nuget-symbol-index` job per symbol package on `worker` (Q-NUGET-11). The migration has no trigram index and builds `search_doc` with the `simple` configuration, and one step creates all four NuGet tables (Q-NUGET-12, Q-NUGET-18, Q-NUGET-19). A raw deploy into a NuGet repository answers 409 (Q-NUGET-13). The forwarded-search cache is the engine's, and the core evaluates the withheld-query rule (Q-NUGET-16, Q-NUGET-17). Floating dependency ranges are refused, a version string is at most 255 bytes, and signed pre-release identifiers order as text (Q-NUGET-20…22). The package reader scans the central directory itself, applies its name rules to both spellings of a name and reads the `.nuspec` by namespace and element rules (Q-NUGET-23…25). The test upstream generates its corpus in code and the reference solution is a generated project (Q-NUGET-26, Q-NUGET-27). |
 | M4 | Q-CI-1…4, Q-CI-6…10, Q-CI-12…15, Q-AUTHZ-6 | Mappings use first match per tier and union across tiers (Q-CI-1). The `scope` parameter is a scope string per RFC 6749 (Q-CI-2). Every `aud` element must be an allowed audience (Q-CI-3). Single use is off for GitLab and on for GitHub and generic issuers (Q-CI-4). Ownership is claimed on first publish (Q-CI-6). Each job revokes its own CI token, and the TTL stays the bound (Q-CI-7). A rejected subject token answers 400 `invalid_request` (Q-CI-8). Fork pipelines are denied by default (Q-CI-9). A mapping's principal is named `<CI issuer name>/<mapping name>` (Q-CI-10). An issuer's key set lives in one PostgreSQL row, refreshed by a `worker` task, with in-process copies on every replica (Q-CI-12). The replay set lives in PostgreSQL only, inside the exchange transaction, and after a restore single-use issuers refuse subject tokens issued before it finished (Q-CI-13). Exchange limits count cluster-wide per client address and per issuer and subject (Q-CI-14). The exchange evaluates again from PostgreSQL when its mapping cache is behind the issuer row's `mappings_version` (Q-CI-15). A writing CI inline grant that omits `ownership` is saved as `bind_project`, and any other inline grant as `none` (Q-AUTHZ-6). |
@@ -343,7 +383,7 @@ end-to-end reports.
 - **E0.1** `go build ./cmd/quader` succeeds on a clean checkout without Node.js, and
   `go generate ./... && git diff --exit-code` passes in CI (R-ARCH-003).
 - **E0.2** One version per tool. CI fails in any of these cases:
-  - the `go version` in its log differs from `go 1.27.3` in `go.mod`;
+  - the `go version` in its log differs from the `go` directive of `go.mod`;
   - a code generator runs at a version other than its `tool` directive;
   - the Angular packages differ from the lockfile of `web/`.
 
@@ -351,12 +391,13 @@ end-to-end reports.
   image, Valkey image, SeaweedFS image) are read from one place by both the task runner and CI,
   and every image is pinned by digest (R-HA-051).
 - **E0.3** On a machine with Docker and the pinned tools, `dev-up` produces, in under 15 minutes,
-  on a kind cluster with one control-plane and three worker nodes: two `web` and two `worker`
-  replicas, a two-instance CloudNativePG cluster, Valkey with a replica and three Sentinels over
+  on a kind cluster with one control-plane and three worker nodes: `api` 2, `packages` 3, `worker` 2
+  and the `vuln` pool 2, a two-instance CloudNativePG cluster, Valkey with a replica and three Sentinels over
   TLS, and the S3 store with its blob, WAL-archive and backup buckets (R-HA-051). Every Quader pod
-  answers `200` on `:8081/readyz`. `GET /api/v1/system/replicas` lists two replicas with role
-  `web` and two with role `worker`, and `GET /api/v1/system/ping` answers `OK` through the Ingress
-  (R-HA-002). R-HA-051's `npm ping` criterion moves to M2.
+  answers `200` on `:8081/readyz`. `GET /api/v1/system/replicas` lists every replica with its role,
+  and `GET /api/v1/system/ping` answers `OK` through the Ingress
+  (R-HA-002). R-HA-051's `npm ping` criterion moves to M2. `TestE03DevProfile` (set `push`) shows it; no test holds the
+  15 minutes.
 - **E0.4** On an empty PostgreSQL 18, the version under test (Q-ARCH-219; the floor is 16, Q-HA-2), the migration Job creates the
   schema. If two migration Jobs start at once, one applies the migrations and the other waits on
   the advisory lock, then exits with nothing to do. A migration that fails on purpose leaves the
@@ -370,15 +411,15 @@ end-to-end reports.
   provides an AWS account and a CI role. No run reports AWS S3 as passed or as skipped, because no run
   includes it (R-HA-051), and M0 exits without it. The
   race test of R-STOR-005 passes, and so does R-STOR-024's variant with the collector killed at
-  random points. When 100 concurrent uploads of identical content are spread across the `web`
+  random points. When 100 concurrent uploads of identical content are spread across the `packages`
   replicas, exactly one object exists under its content address. The blob-store integration tier
   passes with Valkey stopped, and R-STOR-046's source test passes: nothing below `internal/blob`
   imports the Valkey client or takes a session-level advisory lock.
 - **E0.6** A singleton job holds its lease on exactly one `worker` replica. Force-deleting that
   pod moves the lease to the other `worker` replica, and at most one session holds the scheduler
   lease's advisory lock in `pg_locks` (`locktype = 'advisory'`) at any sample, because leases are session
-  advisory locks with no table (R-HA-006, Q-ARCH-14). No `web` replica's instance ID ever appears in
-  `job.locked_by`, and no `web` replica holds a lease connection (R-ARCH-001). In the same run,
+  advisory locks with no table (R-HA-006, Q-ARCH-14). No `api` or `packages` replica's instance ID ever appears in
+  `job.locked_by`, and none holds a lease connection (R-ARCH-001). In the same run,
   `GET /api/v1/system/replicas` shows the killed pod with `"lost": true` within 30 s and then
   lists its replacement (R-OPS-003). A force delete with `--grace-period=0` still delivers SIGTERM, so the replica
   shuts down cleanly and its row is removed, not marked lost. The lost case is produced by a real SIGKILL of the
@@ -388,12 +429,13 @@ end-to-end reports.
 - **E0.7** `helm lint` and `helm template` pass with the dev values. `helm template` without the
   encryption-key Secret fails with R-HA-029's message. The pods start in a namespace that enforces
   the restricted Pod Security Standard (R-HA-033). For every value set in `ci/`, the chart renders
-  `<fullname>-web` and `<fullname>-worker` with `--role web` and `--role worker`, never `all`, and
-  `--set worker.replicaCount=0` fails naming that key (R-HA-002). The output holds no
+  `<fullname>-api`, `<fullname>-packages` and `<fullname>-worker` with `--role api`, `packages` and `worker`, never `all`
+  (ADR-155), and `--set worker.replicaCount=0` fails naming that key (R-HA-002). The output holds no
   `ReadWriteMany` or `ReadOnlyMany` access mode, no PersistentVolumeClaim, no StatefulSet and no
   `volumeClaimTemplates`, and a ReadWriteMany spool fails schema validation (R-HA-061).
-- **E0.8** The coverage generator reproduces the table in [Starting point](#starting-point) from
-  the pages, fails CI on each rule violation listed above, and its committed output passes
+- **E0.8** The coverage generator reproduces from the pages the counts per catalog priority that its test holds
+  (`internal/tools/coverage/coverage_test.go`, "E0.8 catalog counts per priority"; [Starting point](#starting-point) is the
+  count of 2026-10-29), fails CI on each rule violation listed above, and its committed output passes
   `git diff --exit-code`. Given a fixture `go test -json` stream with a passing test named after
   one requirement and a failing test named after another, it marks exactly the first one
   implemented (Q-ROAD-4).
@@ -402,11 +444,11 @@ end-to-end reports.
 - **E0.10** `:8081/metrics` exposes `quader_` metrics, the request log is JSON, and a request that
   carries `traceparent` keeps its trace ID in the log and in `X-Request-Id` (R-OPS-002, R-OPS-018).
 - **E0.11** No state between requests from the first commit. The `scatter` e2e profile exists: the
-  edge balances every request round robin over three `web` replicas with its keep-alive to Quader
+  edge balances every request round robin over the serving replicas with its keep-alive to Quader
   off, and M0's end-to-end checks pass in it. The architecture test of R-ARCH-032 fails on a
   package-level variable of map, slice, pointer or `sync.Map` type outside the allowed packages.
 - **E0.12** Valkey with Sentinel. On the dev profile, `CLIENT LIST` on the Valkey primary shows
-  connections named `quader:<pod>:…` from every `web` and `worker` pod over TLS only, at most six
+  connections named `quader:<pod>:…` from every Quader pod over TLS only, at most six
   per replica. A new replica with a wrong `primary_name` or a wrong password stays not ready and
   logs the cause; with every Sentinel unreachable at its first start it becomes ready with
   `"degraded":["valkey"]` (R-HA-056, Q-HA-13). R-ARCH-031's criteria pass: a Valkey 8.1 server
@@ -425,20 +467,20 @@ end-to-end reports.
     `/readyz` answers `200` on every replica throughout, and changes and jobs keep P-13's and
     P-14's bounds without Valkey.
 - **E0.14** A node drain without a failed request. `kubectl drain --ignore-daemonsets
-  --delete-emptydir-data` of a kind node that hosts a `web` and a `worker` pod runs under E0.13's
+  --delete-emptydir-data` of a kind node that hosts a serving and a `worker` pod runs under E0.13's
   load, while a test job that persists its cursor every second runs on that `worker`. k6 records
   only `200` and no connection error. The job finishes on the other `worker` from its cursor with
   `attempt` unchanged. The kubelet events show no `SIGKILL` of a Quader container, and no Quader pod
-  stays `Pending` for longer than 60 s (R-ARCH-024, R-HA-011). This drain runs on every change to
-  `main` from here on and gains each later milestone's client load.
+  stays `Pending` for longer than 60 s (R-ARCH-024, R-HA-011). This drain (`TestE14Drain`, set `push`) runs on every change to
+  `main`; the drains under each format's client load run in the nightly.
 - **E0.15** TLS on every connection. The listener certificate is rotated under E0.13's load: k6 records only
   `200`, the new certificate is served within `server.tls.reload_interval` + 1 s (checked with `openssl s_client`),
   and the process start time does not change. The dev profile and the integration tier run every connection over
   TLS, and a plaintext connection fails the suite (R-ARCH-035, R-HA-063, R-HA-051).
 - **E0.16** A second endpoint. On the dev profile, the endpoint `customers` (R-HA-051) listens on its own port with
-  its own host and certificate, reached through its own Traefik route: a request whose `Host` is not one of its
-  hosts answers `421`, also when it carries `X-Forwarded-Host` with a valid host from an untrusted peer; `/ui/`,
-  `/api/v1/` and `/files/` answer the `404` of an unknown path while `/api/<format>/<repoKey>/` routes are served;
+  its own host and certificate, reached through its own route of the dev edge (HAProxy Ingress): a request whose `Host` is not
+  one of its hosts answers `421`, also when it carries `X-Forwarded-Host` with a valid host from an untrusted peer; `/ui/`,
+  `/api/v1/` and `/files/` answer the `404` of an unknown path while `/api/<format>/<projectKey>/<repoKey>/` routes are served;
   `openssl s_client` receives the endpoint's certificate for its host and its wildcard certificate for a host under
   its wildcard; rotating that certificate under E0.13's load follows E0.15. Requests on `:8080` are unchanged, and
   `quader_http_requests_total` carries both `endpoint` values (R-EP-002 to R-EP-005, R-EP-008, R-EP-009).
@@ -534,9 +576,9 @@ R-HA-054 in M5, so no event type has to be revisited then.
   authentication settings, audit log and system status. An automated accessibility check reports no
   serious violations on any of them (R-UI-044). The English and German builds both pass (R-UI-045).
 - **E1.8** R-AUTH-038's brute-force thresholds trigger in an automated test against Basic, Bearer
-  and the login flow, with requests spread over three `web` replicas. R-API-016's rate limits
+  and the login flow, with requests spread over the serving replicas. R-API-016's rate limits
   answer `429` with `Retry-After`. R-ARCH-034's criteria pass: limits count cluster-wide across
-  three `web` replicas, hold the same bound with Valkey stopped, and add no delay once the circuit
+  the serving replicas, hold the same bound with Valkey stopped, and add no delay once the circuit
   breaker is open.
 - **E1.9** R-API-049's acceptance criteria pass on two replicas whose key rings differ. The system
   status screen shows the same key-ring state in its "Stored-secret keys" card (R-UI-038).
@@ -550,15 +592,15 @@ R-HA-054 in M5, so no event type has to be revisited then.
   break-glass lockout, each with consecutive requests on different replicas, also with Valkey
   stopped and with `FLUSHALL` in the middle. Its npm web and device logins join with R-AUTH-034
   and R-AUTH-036 (P1). A management read on another replica shows a write at once (R-API-052).
-- **E1.12** R-AUTHZ-032's criteria pass: with three `web` replicas, Valkey stopped and propagation
+- **E1.12** R-AUTHZ-032's criteria pass: with three `packages` replicas, Valkey stopped and propagation
   slowed for the test, 20 parallel uploads that carry `Quader-Authz-Min-Epoch` follow a new grant
   and then its removal on every replica.
 - **E1.13** Drains with raw transfers. R-HA-011's upload criterion and R-ARCH-024's two
   `generic-local` download criteria pass: no `curl -T` of 500 MB fails during
-  `kubectl rollout restart deploy/quader-web`, and a download longer than the grace period is cut
+  `kubectl rollout restart deploy/quader-packages`, and a download longer than the grace period is cut
   once and resumes with `206` from another replica with a matching SHA-256. E0.14's drain runs with
   an upload and download loop on `generic-local` added. R-HA-002's GC criterion passes: a GC run
-  triggered through a `web` pod executes on a `worker` pod.
+  triggered through an `api` pod executes on a `worker` pod.
 - **E1.14** Exposure on a customer endpoint. On the endpoint `customers` with exposure rules, in the
   `scatter` profile: a rule with `paths.include: ["releases/**"]` on `generic-local` makes
   `releases/1.0/app.zip` downloadable with a service-account token bound to `customers`, while
@@ -615,23 +657,24 @@ contract (Q-ARCH-235) that kit check 8 enforces.
 
 **Exit criteria.**
 
-- **E2.1** In the `scatter` profile of R-ARCH-032 (three `web` and two `worker` replicas, Valkey
-  with Sentinel), and with Valkey stopped in the full run of Test and Release on the commit that closes the phase, every MVP scenario of R-NPM-045 passes for
+- **E2.1** In the `scatter` profile of R-ARCH-032 (the replicas of every role, Valkey
+  with Sentinel), and with Valkey stopped in the closing run, every MVP scenario of R-NPM-045 passes for
   each of its gate rows: npm 10, 11 and 12, pnpm 10, 11 and 12, Yarn 4 and Yarn 1.22 (Q-NPM-4).
   The rows follow R-NPM-045's rule, which is re-evaluated at every release, so the list can change;
-  a scenario a row's client cannot run is marked not applicable with its reason. The P1 scenarios
-  (deprecate, login, search) receive the answers R-NPM-043 specifies. The audit scenario is MVP
+  a scenario a row's client cannot run is marked not applicable with its reason. Deprecate (R-NPM-018) is built and runs as a
+  scenario; the P1 scenarios login and search receive the answers R-NPM-043 specifies. The audit scenario is MVP
   (R-NPM-038, Q-NPM-61): `npm audit`, `pnpm audit` and `yarn npm audit` through `npm-all` report the
   counting upstream's advisories, and `npm audit` at `npm-local` reports the 501 of R-NPM-038. The
   audit scenario of pnpm 10 (npm 6's audit protocol, which Quader answers with 501) and of Yarn 1
-  (`yarn audit` asks registry.yarnpkg.com) is not applicable, with that reason (owner, Q-NPM-65). The
-  `e2e-npm` job gates every change.
+  (`yarn audit` asks registry.yarnpkg.com) is not applicable, with that reason (owner, Q-NPM-65).
+  `TestNPMMatrix` (set `npm`) shows it; with Valkey stopped, `TestNPMClosing`.
 - **E2.2** Cold cache, concurrent clients: three clients run `npm ci` at once, each against a
   different replica of three. They use an empty client cache and the reference lockfile in `perf/`
   (at least 500 packages), and resolve through `npm-all`, a virtual repository over `npm-local` and
   `npm-remote`, with the remote pointing at the counting test upstream. All three succeed. The
   upstream records exactly one request per tarball and at most one per package document (P-12).
-  With Valkey stopped, it records at most one of each per replica.
+  With Valkey stopped, it records at most one of each per replica. `TestNPMUpstream` (set `npm`); with Valkey stopped,
+  `TestNPMClosing`.
 - **E2.3** `npm publish` through replica A, followed at once by `npm view` of that version through
   `npm-all` on replica B, returns the new version (R-ARCH-012, Q-ARCH-9).
 - **E2.4** With the upstream stopped, `npm ci` on a warm cache succeeds from stale metadata
@@ -643,10 +686,10 @@ contract (Q-ARCH-235) that kit check 8 enforces.
   `shadows_remote_package`, a `manage` holder's succeeds and is audited, and while the upstream
   cannot be asked a `deploy` holder gets `503` `shadow_check_unavailable`. Its NuGet criterion runs
   from M3 on.
-- **E2.6** npm passes checks 1 to 8 of the conformance kit (R-ARCH-010). A Go fuzz run, in the full run of Test and Release on the commit that closes the phase (dispatched with `closing=true`, Q-NPM-46), of
+- **E2.6** npm passes checks 1 to 8 of the conformance kit (R-ARCH-010). A Go fuzz run in the closing run of
   npm's `Match` and `Inspect`, lasting at least 30 minutes, finds no crash and no breach of the
   R-ARCH-028 limits.
-- **E2.7** `npm ping --registry https://localhost:8080/api/npm/npm-all/` succeeds on the dev profile
+- **E2.7** `npm ping --registry https://localhost:8080/api/npm/<projectKey>/npm-all/` succeeds on the dev profile
   (which serves TLS only, R-ARCH-035).
   This is the remaining criterion of R-HA-051.
 - **E2.8** The version published in E2.3 appears in the packages list, its README renders
@@ -683,9 +726,9 @@ contract (Q-ARCH-235) that kit check 8 enforces.
   have the sections `what`, `configure`, `authenticate`, `install` and `troubleshooting`, and no code
   block spells a credential. Every code of the troubleshooting table is a code of the problem catalog
   under its status, and the texts the guide quotes are the handlers'. The browser journey
-  `09-guides.spec.ts` opens the guides from the side bar and the How to use tab of a virtual npm
-  repository, whose configure snippet equals the client setup page's for the same repository and
-  client.
+  `09-guides.spec.ts` opens Guides from the user menu and leads from the npm tile to the page Set up client of a virtual npm
+  repository, whose configure snippet equals the guide's for the same repository and client (R-UI-120 to R-UI-125; the How to use
+  tab is gone).
 
 **Work packages.**
 
@@ -723,32 +766,27 @@ and then freezes it.
 - **E3.1** R-NUGET-027 is green:
   - the .NET 10 SDK on Linux;
   - nuget.exe and the .NET 10 SDK on a Windows runner;
-  - the run against nuget.org, in the full run of Test and Release on the commit that closes the phase.
+  - the run against nuget.org, in the closing run.
 
   The manual Visual Studio 2022 checklist has been run once against the M3 build.
 
-  *Status (2026-11-02):* the Linux row runs on every change (job `e2e-nuget`, set `nuget`: the .NET 10 SDK and nuget.exe on
-  Mono through local, remote and virtual repositories of the counting test upstream). The Windows row and the Visual Studio
-  checklist run by hand in the owner walkthrough of phase 8
-  ([Q-NUGET-72](../spec/formats/nuget.md#q-nuget-72--the-windows-row-of-e31-and-the-visual-studio-checklist-run-in-the-owner-walkthrough-not-on-a-ci-runner)).
-  The run against nuget.org is `TestNuGetClosingPublic` in the closing set
-  ([Q-NUGET-91](../spec/formats/nuget.md#q-nuget-91--the-run-against-nugetorg-is-a-read-only-subset-of-the-closing-set-with-the-search-first-and-an-id-of-more-than-128-versions));
-  on kind after the fix wave of phase 4 all seven cases pass (2026-11-02): `dotnet package search Newtonsoft` through a remote
-  that has cached nothing lists Newtonsoft.Json with nuget.org's download count and 1,054 addresses, all Quader's; nuget.exe
-  installs through the remote; `dotnet restore` of Newtonsoft.Json and Serilog through the virtual repository; and the
-  registrations of both through the remote and the virtual repository (Serilog: 602 versions in 10 pages listed by address,
-  every address Quader's). Its run in Test and Release on the commit that closes the phase is still to come.
+  *Where shown:* the Linux row in the set `nuget` (`TestNuGet*`), where `TestNuGetExe` runs nuget.exe on Mono; the run against
+  nuget.org is `TestNuGetClosingPublic`
+  ([Q-NUGET-91](../spec/formats/nuget.md#q-nuget-91--the-run-against-nugetorg-is-a-read-only-subset-of-the-closing-set-with-the-search-first-and-an-id-of-more-than-128-versions)).
+  **Not verified:** the Windows row and the Visual Studio 2022 checklist; the walkthrough they were moved to does not take place
+  ([Q-NUGET-72](../spec/formats/nuget.md#q-nuget-72--the-windows-row-of-e31-and-the-visual-studio-checklist-run-in-the-owner-walkthrough-not-on-a-ci-runner)
+  says why no CI leg stands in).
 - **E3.2** Cold cache, concurrent clients: three clients run `dotnet restore --no-cache` at once
   against three replicas. They restore the reference solution in `perf/` (at least 100 packages in
   its restore graph) through `nuget-all`. All three succeed, and the counting upstream records one
   request per `.nupkg`.
 
-  *Status (2026-11-02):* `TestNuGetCollapse` ([test/e2e/nuget_collapse_test.go](../../test/e2e/nuget_collapse_test.go), set
-  `nuget`) passes on kind after the fix wave of phase 4: the three restores succeed and the counting upstream records one
-  request per `.nupkg`.
+  *Where shown:* `TestNuGetCollapse` ([test/e2e/nuget_collapse_test.go](../../test/e2e/nuget_collapse_test.go), set
+  `nuget`); with Valkey stopped, at most one request per replica, `TestNuGetClosing`.
 - **E3.3** Contract freeze: at the end of M3 the format contract (R-ARCH-008, R-ARCH-009) has
   `ContractVersion` 1, and both formats pass the conformance kit. Any contract change that NuGet
-  needed was applied to npm in the same change. From here on, every contract change is an ADR.
+  needed was applied to npm in the same change. From here on, every contract change is an ADR. The version of today is the
+  constant `ContractVersion` in [internal/formats/formats.go](../../internal/formats/formats.go).
 
   *Evidence (WP3.5, 2026-11-02, [ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)):*
   `ContractVersion` is 1 and its exported surface, with the catalog leaf, is recorded in
@@ -767,9 +805,9 @@ and then freezes it.
 
   *Evidence (2026-11-02):* `TestR_AUTHZ_007_NPMActionMap` ([test/integration/npm/actions_test.go](../../test/integration/npm/actions_test.go))
   and `TestR_AUTHZ_007_NuGetActionMap` ([test/integration/nuget/actions_test.go](../../test/integration/nuget/actions_test.go)) run each
-  built row with and without its action, on repositories with `packageOwnership: off` so that only the action decides. The rows
-  that are not built yet (npm deprecate, npm search, metadata recalculation, NuGet autocomplete) pin their current answer and
-  fail once the feature lands. R-AUTHZ-007 now states what the code does for an npm document `PUT` and for `whoami` and `ping`
+  built row with and without its action, on repositories with `packageOwnership: off` so that only the action decides; npm
+  deprecate is built and has its row. The rows that are not built yet (npm search, metadata recalculation, NuGet autocomplete)
+  pin their current answer and fail once the feature lands. R-AUTHZ-007 now states what the code does for an npm document `PUT` and for `whoami` and `ping`
   ([Q-AUTHZ-166](../spec/authorization.md#q-authz-166--the-path-classifies-a-write-to-an-npm-package-document),
   [Q-AUTHZ-167](../spec/authorization.md#q-authz-167--npm-whoami-and-ping-need-a-subject-that-can-read-the-repository)).
 - **E3.5** A push with a personal access token as `X-NuGet-ApiKey` succeeds, and so does a restore
@@ -778,14 +816,13 @@ and then freezes it.
   profile and with Valkey stopped, and so does R-REPO-049's NuGet criterion. A `dotnet nuget push`
   whose answer a fault-injecting edge drops is repeated by the client and exits `0`, because an
   identical push of a stored version answers `201` (Q-NUGET-6). Every rendered document has the
-  same body and the same weak `ETag` on all three `web` replicas (R-NUGET-030, Q-NUGET-9). Variant
+  same body and the same weak `ETag` on all three `packages` replicas (R-NUGET-030, Q-NUGET-9). Variant
   A of the drain test gains the NuGet part of its load, and R-ARCH-024's drain criterion, whose
   load needs both formats, passes.
 
-  *Status (2026-11-02):* the scatter profile, the dropped answer (`TestNuGetPushRetry`), equal bodies and ETags on every
-  replica (`TestNuGetReplicas`, since the fix wave without a request that fills the `.nuspec` first) and the Valkey-stopped
-  cases (`TestNuGetClosing`) pass on kind, again after the fix wave of phase 4. The drain part moved to phase 7
-  ([Q-NUGET-73](../spec/formats/nuget.md#q-nuget-73--the-nuget-part-of-the-drain-test-moves-to-phase-7-with-the-other-long-legs)).
+  *Where shown:* the dropped answer `TestNuGetPushRetry`, equal bodies and ETags `TestNuGetReplicas` (set `nuget`); the
+  Valkey-stopped cases `TestNuGetClosing` (closing run); the drain `TestNuGetHA` (nightly `nuget-ha`,
+  [Q-NUGET-73](../spec/formats/nuget.md#q-nuget-73--the-nuget-part-of-the-drain-test-moves-to-phase-7-with-the-other-long-legs)).
 - **E3.7** NuGet on a customer endpoint. Through `customers` and its own Ingress, with a bound
   token as password, `dotnet restore` and nuget.exe restore only exposed versions of `Acme.Sdk` from
   `nuget-customers`: the version list, the three registration hives and search list exactly the
@@ -803,8 +840,8 @@ and then freezes it.
   endpoint follow only what it shows for local, remote and virtual documents (Q-NUGET-87).
 - **E3.8** NuGet's guide (R-UI-049, R-UI-019, R-NUGET-026): NuGet passes kit check 8 with a guide for
   local, remote and virtual repositories and the .NET CLI, nuget.exe and Visual Studio; the guides area
-  offers NuGet without a screen change, and the How to use tab of `nuget-all` shows the setup page's
-  configure snippet for each client.
+  offers NuGet without a screen change, and the page Set up client of `nuget-all` shows the configure snippet for each client
+  (the How to use tab is gone, as in E2.13).
 
 **Work packages.** These can run in parallel:
 
@@ -814,8 +851,7 @@ and then freezes it.
   search of a remote and of a remote member was built on 2026-11-02 (Q-NUGET-78 to Q-NUGET-81, Q-ARCH-282);
 - WP3.3, symbol package push, which validates and stores the `.snupkg`; extraction and indexing
   are the `nuget-symbol-index` job of M6 (Q-NUGET-11);
-- WP3.4, the acceptance suite, including the Windows runner and the `scatter` and Valkey-stopped
-  runs;
+- WP3.4, the acceptance suite, including the `scatter` and Valkey-stopped runs (the Windows runner was never built, E3.1);
 - WP3.6, NuGet's exposure filter on endpoints with rules (R-NUGET-034).
 
 After those, WP3.5 holds the contract-freeze review and the action-map tests. WP3.0 comes first: the NuGet work packages build on its additions.
@@ -899,7 +935,7 @@ they produce.
   tester (R-UI-036) return the grants that the real exchange issued.
 - **E4.6** A CI token used after its expiry gets `401`. Revoking an issuance makes its token fail
   within R-AUTH-029's 2 s bound.
-- **E4.7** R-CI-028 passes in the `scatter` profile with a `web` node drained during the run and
+- **E4.7** R-CI-028 passes in the `scatter` profile with a serving node drained during the run and
   again with Valkey stopped. Single-use exchanges yield exactly one success across a forced
   Sentinel failover (R-CI-018, R-CI-029). The tasks of R-CI-030 run only on `worker` replicas. The
   restore part of this criterion, a single-use subject token issued before a restore finished that
@@ -931,7 +967,10 @@ licence. `environment_protected` is therefore `"false"` in every fixture, and a 
 `"true"` is not recorded. A GitLab release after 19.0.1 is noticed only when someone re-records; by
 GitLab's documentation, 19.5 adds `source_project_*`.
 
-**Not in M4:** delegated mapping management, and GitHub Actions and generic issuers (M10). The
+**Not in M4:** the delegations of R-CI-023, and GitHub Actions and generic issuers (M10). Built in the beta beyond M4: the
+project tier of CI mappings, which a project's Owner manages
+([Q-CI-26](../spec/gitlab-ci-oidc.md#q-ci-26--project-administrators-manage-the-ci-mappings-of-their-project),
+`test/integration/ci/project_mappings_test.go`, journey `13-ci`). The
 `CI_JOB_TOKEN` fallback (R-CI-022) is P2 and is built only when a concrete population of pipelines
 needs it (Q-CI-5).
 
@@ -982,7 +1021,7 @@ R-BAK-004, and the package-page tab of R-UI-007. The npm audit endpoint's reques
   packages recorded the same day, lists the GHSA identifiers of the recorded public answer, with no request to any upstream; `pnpm audit` (pnpm 11, 12) and `yarn npm audit` (Yarn 4) report the
   test advisory through `npm-local`, `npm-remote` and `npm-all`; `dotnet restore` (.NET 8, 9, 10) reports NU1903 and NU1904
   through `nuget-all`, and from `nuget-local` as a second source.
-- **E4b.6** The report (R-VULN-020 to R-VULN-023): the browser journeys pass with axe across three `web` replicas with random
+- **E4b.6** The report (R-VULN-020 to R-VULN-023): the browser journeys pass with axe across the serving replicas with random
   distribution; a caller narrowed to `@team-a/*` sees only those findings in the list, the counts, the trend and the export.
 - **E4b.7** Restore (R-VULN-026): a backup restored into an empty namespace keeps its blocks and triage before the first sync,
   and reconciles them after it.
@@ -1006,11 +1045,12 @@ R-BAK-004, and the package-page tab of R-UI-007. The npm audit endpoint's reques
 
 **Not in M4b:** EPSS (an operator option, off by default, whose terms of use the operator decides, Q-VULN-21), time-limited
 dismissals and vulnerabilities in NuGet registrations (P1, M6); curation policies with fallback, and with them any
-policy-based severity threshold (M12, Q-VULN-20); container images (F4); licenses, SBOMs and content analyses (Later).
+policy-based severity threshold (M12, Q-VULN-20); container images (F4; built before the beta, see
+[Built beyond the milestones](#built-beyond-the-milestones)); licenses, SBOMs and content analyses (Later).
 
 ## Phase 6a · Task areas
 
-**Status:** specified on 2026-11-04; WP6a.1 to WP6a.4 are built, WP6a.5 (tests and the dev profile) is not. The owner cut Quader into task areas: roles of one binary, each its own
+**Status:** built (specified on 2026-11-04); `TestE03Roles` and `TestDrainRoles` show the roles. The owner cut Quader into task areas: roles of one binary, each its own
 Deployment, network seams only at trust or load boundaries, and no fetch service
 ([ADR-153](../decisions.md#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries));
 network policies are ingress rules between the chart's pods, each with its port
@@ -1185,8 +1225,7 @@ guard, which comes with the quotas of R-STOR-029 (P1, H-506); the failure suite'
 **Goal.** M5 proves the failure-mode contract under real client load: node drains, PostgreSQL and
 Valkey failovers and the full failure-injection suite, each with zero failed client requests. It
 ships Quader's own backup and restore with the revocation journal, and finishes the chart for
-production. Its result is the the beta candidate, which the owner reviews at the
-[walkthrough](#owner-walkthrough).
+production. Its result is the beta candidate.
 
 **Scope.**
 
@@ -1209,29 +1248,34 @@ so the journal ships with the backup, not after it (Q-ROAD-2).
 
 **Exit criteria.**
 
-- **E5.1** The full R-HA-052 suite is green in a full run of Test and Release on the commit that closes the phase, including its Valkey,
+- **E5.1** The full R-HA-052 suite is green in the nightly (the long legs, the owner's rule of 2026-11-01;
+  [Q-HA-281](../spec/ha-and-helm.md#q-ha-281--tests-run-before-a-release-not-after-it)), including its Valkey,
   drain, pooler, backup and restore rows. Both restore drills pass: the quader-backup drill into an
   empty namespace (R-HA-060) and the point-in-time drill from a PostgreSQL backup and a versioned
   bucket set up as R-HA-023 specifies, following R-HA-025's steps. In both, `post-restore` or the
   restore replays the revocation journal, and a token revoked after the restore point stays
   rejected (R-HA-054). The journal-off case runs only as the documented
-  `--skip-revocation-journal` variant (R-BAK-024).
+  `--skip-revocation-journal` variant (R-BAK-024). Sets `ha-suite`, `ha-faults`, `ha-pooler`, `npm-ha`, `failover`, `alerts`,
+  `backup` and `backup-pitr` (`TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLayer`).
 - **E5.2** Cold cache with a replica killed mid-run: `npm ci` of the 500-package reference lockfile
-  through `npm-all` succeeds on three `web` replicas while one of them is force-deleted partway
+  through `npm-all` succeeds on three `packages` replicas while one of them is force-deleted partway
   through. The same holds for `dotnet restore --no-cache` of the reference solution through
   `nuget-all`. No client iteration fails after the clients' own retries, and
   `quader admin storage verify` reports no item without its object. Test: `TestColdCrash`
   ([e2e.md](../developer/e2e.md#a-replica-killed-during-a-cold-install), set `cold-crash`,
   [Q-HA-220](../spec/ha-and-helm.md#q-ha-220--the-cold-install-crash-of-exit-criterion-e52-kills-one-packages-replica-once-the-upstream-has-served-a-share-of-the-packages-and-the-clients-go-through-the-edge));
   the command is [Q-STOR-200](../spec/storage.md#q-stor-200--quader-admin-storage-verify-reads-the-live-blob-rows-reports-their-items-changes-nothing-and---since-selects-rows-by-their-creation-or-state-change).
-- **E5.3** P-1 to P-17 of R-ARCH-027 are met in a full run of Test and Release on the commit that closes the phase, on the reference
-  environment, among them the scale-out from three to six `web` replicas (P-16) and the latency
-  with Valkey down (P-17). The reference load test also runs once with Valkey stopped and records
-  upstream request rates and PostgreSQL load (R-HA-057).
-- **E5.4** A rolling upgrade from the release that closed M4b to the beta candidate with the migration Job,
-  followed by `helm rollback`, shows zero failed iterations under R-HA-052's load (R-HA-020). Test:
-  `TestUpgrade_R_HA_020_RollingFromThePreviousRelease` ([e2e.md](../developer/e2e.md#the-upgrade-tests)); it runs the loops of
-  [Q-HA-97](../spec/ha-and-helm.md#q-ha-97--the-loops-of-the-upgrade-tests), not k6's rate.
+- **E5.3** Met in the reduced form of [Q-ROAD-14](#q-road-14--e53-closes-the-beta-on-the-nightly-measurements-and-the-gate-on-the-reference-environment-stays-open):
+  the nightly gates P-13, P-14 and V-1 to V-9 and reports P-1, P-3, P-5, P-7 and P-8; the rest is not verified (H-821). As
+  written: P-1 to P-17 of R-ARCH-027 on the reference environment, among them the scale-out from three to six `packages`
+  replicas (P-16) and the latency with Valkey down (P-17), and the reference load test once with Valkey stopped (R-HA-057).
+- **E5.4** Replaced by [Q-ARCH-340](../spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release)
+  and [Q-HA-314](../spec/ha-and-helm.md#q-ha-314--the-nightly-run-runs-the-rolling-upgrade-of-the-commit-the-upgrade-from-the-published-release-stays-on-dispatch):
+  until the first stable release the nightly runs the rolling upgrade of the commit (`TestUpgrade_R_HA_020_AcrossTwoBundles`, set
+  `upgrade`), and the upgrade from the published release with `helm rollback`
+  (`TestUpgrade_R_HA_020_RollingFromThePreviousRelease`, set `upgrade-release`) runs only on dispatch. As written: a rolling upgrade
+  from the release that closed M4b to the beta candidate, then `helm rollback`, with zero failed iterations under R-HA-052's load
+  (R-HA-020; [e2e.md](../developer/e2e.md#the-upgrade-tests)).
 - **E5.5** The values reference documents every chart value, and the values schema validates it
   (R-HA-031). Production example values render the PodDisruptionBudget, topology spreading,
   HorizontalPodAutoscaler and NetworkPolicy (R-HA-032, R-HA-042). R-HA-038's criteria pass through
@@ -1252,7 +1296,7 @@ so the journal ships with the backup, not after it (Q-ROAD-2).
   [Q-OPS-196](../spec/operations-and-observability.md#q-ops-196--the-failed-backup-scenario-kills-the-runs-process-with-kill--9-the-run-is-left-abandoned-which-the-gauge-counts-as-a-failure)).
 - **E5.6** The coverage generator shows no uncovered MVP catalog entry. Every MVP requirement has at
   least one passing test that names it (Q-ROAD-4).
-- **E5.7** [docs/security/](../security/) describes the the beta mechanisms. Each H-item from the spec
+- **E5.7** [docs/security/](../security/) describes the beta mechanisms. Each H-item from the spec
   pages that applies to the beta appears under its H number in the `What this does not cover` section of
   the security page for its mechanism.
 - **E5.8** The release pipeline publishes the beta candidate, the release Semantic Release cuts from the commits that close
@@ -1262,14 +1306,15 @@ so the journal ships with the backup, not after it (Q-ROAD-2).
   The image carries provenance and SBOM attestations from the release; no signature
   is part of the pipeline (R-HA-047).
 - **E5.9** Node drain with zero failed requests. R-HA-059's acceptance test passes with variants A
-  to E in a full run of Test and Release on the commit that closes the phase, under its full load: eight `npm ci` loops, four
+  to E in the nightly, under its full load: eight `npm ci` loops, four
   `dotnet restore` loops, an npm and a NuGet publish every 10 s, k6 at 150 requests/s, and the
   long-transfer probes. Every `npm` and `dotnet` command exits `0` with the clients' default
   retries; k6 records only `2xx` and `304` and no connection error; every acknowledged publish
-  installs afterwards; a long transfer is cut at most once per evicted `web` pod and completes by
+  installs afterwards; a long transfer is cut at most once per evicted serving pod and completes by
   resume; no Quader container gets `SIGKILL`; and every job of an evicted `worker` finishes
   elsewhere with `attempt` unchanged. R-STOR-046's drain criterion passes in the same runs.
-  Built in the nightly HA and Performance workflow: variant A and the failovers (`nuget-ha`), variants B, C and E (`drain-load-b`, `-c`, `-e`) and variant D (`drain-load-pooler`), each
+  Built in the nightly HA and Performance workflow: variant A (`nuget-ha`; its switchover and Valkey failover run under the npm
+  load in `npm-ha`, [Q-HA-488](../spec/ha-and-helm.md#q-ha-488--nuget-ha-keeps-the-drain-under-the-nuget-load-and-leaves-the-switchover-and-the-valkey-failover-to-npm-ha)), variants B, C and E (`drain-load-b`, `-c`, `-e`) and variant D (`drain-load-pooler`), each
   with the long-transfer probes and a full collection run on the evicted worker ([e2e.md](../developer/e2e.md#the-drain-under-the-full-load),
   [Q-HA-240](../spec/ha-and-helm.md#q-ha-240--the-variants-b-to-e-under-the-full-load-run-as-long-as-variant-a-and-judge-attempt-unchanged-on-the-jobs-that-moved) to
   [Q-HA-242](../spec/ha-and-helm.md#q-ha-242--the-variants-under-the-full-load-run-in-the-nightly-in-five-legs),
@@ -1280,14 +1325,15 @@ so the journal ships with the backup, not after it (Q-ROAD-2).
   `retry.maxElapsed`, all `503`, with every client iteration succeeding after its own retries; the
   database at 0 instances for 2 minutes restarts no container (R-HA-052). Valkey: R-HA-057's
   criteria pass under R-HA-052's load (planned failover, primary loss, a 5-minute outage with a
-  `web` pod replaced, Sentinel quorum loss, `FLUSHALL`, a slow Valkey) with zero failed commands and
+  `packages` pod replaced, Sentinel quorum loss, `FLUSHALL`, a slow Valkey) with zero failed commands and
   `/readyz` answering `200` throughout, and drain variant B passes. The pooler profile passes
-  R-HA-058's criteria in the full run of Test and Release on the commit that closes the phase, drain variant D among them.
+  R-HA-058's criteria in the nightly, drain variant D among them.
   Tests: `TestHAFaults_PostgresOutage` (the database at 0 instances for 2 minutes), `TestHAFaults_ValkeySentinelQuorumLoss`, `TestHAFaults_ValkeyFlushAll`,
   `TestHAFaults_ValkeySlow` and `TestHAFaults_ValkeyPlannedFailover` of the set `ha-faults`, and `TestHAPooler_InstanceLoss` of the set `ha-pooler`
   ([e2e.md](../developer/e2e.md#the-failure-suite-ha-faults); nightly and on dispatch, [Q-HA-250](../spec/ha-and-helm.md#q-ha-250--where-the-scenarios-of-e510-run-and-in-which-lane));
-  the switchover, the force-deleted primary, the planned failover, the Valkey primary loss and the 5-minute outage are `TestNPMHA`, `TestHASuite_PostgresPrimaryLoss`,
-  `TestHASuite_ValkeyPrimaryLoss` and `TestNPMHAClosing`. The alerts of the Valkey scenarios are rule tests ([H-791](../spec/ha-and-helm.md#h-791--the-sentinel-alert-is-tested-as-a-rule-not-as-an-alert-of-a-running-installation)).
+  the switchover, the force-deleted primary, the planned failover and the Valkey primary loss are `TestNPMHA`, `TestHASuite_PostgresPrimaryLoss`
+  and `TestHASuite_ValkeyPrimaryLoss`; the 5-minute outage with a `packages` pod replaced, once `TestNPMHAClosing`, is a subtest of
+  `TestNPMHA` (set `npm-ha`). The alerts of the Valkey scenarios are rule tests ([H-791](../spec/ha-and-helm.md#h-791--the-sentinel-alert-is-tested-as-a-rule-not-as-an-alert-of-a-running-installation)).
   R-HA-007's rows without a scenario are proven as [Q-HA-257](../spec/ha-and-helm.md#q-ha-257--where-each-remaining-row-of-r-ha-007-is-proven) lists.
 - **E5.11** A backup taken during publishing restores into an empty installation. R-BAK-029 passes
   scenario by scenario in CI. In scenario 1, npm and NuGet packages are published, deleted and
@@ -1333,10 +1379,8 @@ so the journal ships with the backup, not after it (Q-ROAD-2).
   reconciles them after the first sync (R-VULN-026). Tests of the vulnerability e2e sets ([e2e.md](../developer/e2e.md#the-vulnerability-tests)), run on kind:
   the drain of a full sync (E4b.1), a worker killed mid-sync (Q-VULN-89), the switchover during an evaluation (Q-VULN-87), the blocks through drain variant A and the
   Valkey and PostgreSQL failovers (Q-VULN-88), through variants B, C and E in `TestVulnLong_R_VULN_015_BlockHoldsThroughDrainVariants` and through variant D in the set
-  `vuln-pooler` (Q-VULN-128), and the restore drill `TestVulnLong_R_VULN_026_RestoreKeepsBlocksAndTriage` (Q-VULN-125 to Q-VULN-127): on kind on 2026-11-08 the whole set `vuln-long` passed once (85 tests and subtests, 1052 s); the variants test was then run three times after the review changes: the first run failed variant B (the evicted Valkey primary returned before Sentinel's
-  `down-after-milliseconds`, no failover happened, the counters stayed 0) and variant C (the order), the second failed variant C (a `quader-restore` installation left by
-  `TestBackupJournal` held the drain), the third passed all of B, C and E; B passed in the second run too (e2e.md, findings);
-  the nightly run on a CI runner is still to come.
+  `vuln-pooler` (Q-VULN-128), and the restore drill `TestVulnLong_R_VULN_026_RestoreKeepsBlocksAndTriage` (Q-VULN-125 to Q-VULN-127).
+  The sets `vuln-long` and `vuln-pooler` run in the nightly.
 **Work packages.** These can run in parallel:
 
 | WP | Content | Can start |
@@ -1353,48 +1397,66 @@ so the journal ships with the backup, not after it (Q-ROAD-2).
 | WP5.10 | Revocation journal: writer from the outbox, replay rules, R-AUTHZ-031's comparator, the identity entries and the exposure entries of R-EP-020, then the CI entries and the npm and NuGet version entries | M1; CI entries after M4 |
 | WP5.11 | Valkey degraded mode under client load, the drain rules and the pooler profile with its control pool (R-HA-057 to R-HA-059) | M2 |
 
+## Built beyond the milestones
+
+Built before the beta on the owner's requests, ahead of the P1 order below. They have no exit criteria on this page; each is held
+to its spec page's acceptance criteria and its tests name its requirements (E5.6); the formats among them run with Valkey stopped
+in [the closing run](#the-closing-run).
+
+| What | Spec | Where its tests run |
+|---|---|---|
+| OCI and Docker images, Helm charts through OCI (F4, F5's chart view) | [formats/oci.md](../spec/formats/oci.md) | integration `ocilocal`, `ociremote`, `ocivirtual`, `oci`; e2e `oci` (per change on its code, nightly), `oci-long` (nightly) |
+| Ansible Galaxy collections and roles (F0) | [formats/ansible.md](../spec/formats/ansible.md) | integration `ansiblelocal`, `ansibleremote`, `ansiblevirtual`; e2e `ansible` |
+| Debian and APT repositories (P2 family 3) | [formats/debian.md](../spec/formats/debian.md) | integration `deblocal`, `debremote`, `debvirtual`, `debkeys`; e2e `deb` |
+| Generic files: the curl guide and a file's download commands (R-GENERIC-016, R-GENERIC-017); the remote and virtual classes (F1) are not built | [formats/generic.md](../spec/formats/generic.md) | integration `files`, `transfer` |
+| Malware scanning with ClamAV, and its definitions as a format | [malware-scanning.md](../spec/malware-scanning.md), [formats/clamav.md](../spec/formats/clamav.md) | integration `malware`; e2e `TestVuln_R_MAL_030_TheRealClamdFindsTheTestsMarker` (set `vuln`) |
+| Signatures on artifacts: verification, Quader's own signatures, the gate per repository | [signatures.md](../spec/signatures.md) | integration `signatures`, `signing`; e2e `TestNPMSignatures_R_SIG_050_…` (`npm`), `TestOCIAttestation_R_SIG_052_…`, `TestOCIGate_R_SIG_064_…` (`oci`) |
+| Several object-store connections, encryption of stored content, delivery by signed links | [storage.md](../spec/storage.md) (R-STOR-014, R-STOR-050 and later) | integration `blob`, `storageverify`; e2e `TestOCI_R_STOR_071_ClientsCheckALink`, `TestAnsible_R_STOR_071_ClientsCheckALink` |
+| Download limits, usage and technical tokens | [usage-and-limits.md](../spec/usage-and-limits.md) | integration `limits`; e2e `Test<Format>Limits_R_LIM_020_…` in each format's set |
+| Curation of a remote repository | [remote-curation.md](../spec/remote-curation.md) | integration `repository`, `upstream` and the remote areas of each format; e2e `Test<Format>Curation_R_CUR_004_…` in each format's set |
+| Image scanning with Trivy in a scanner pod | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) (section "Images", R-VULN-033 and following) | integration `vulnimage`; e2e `TestVuln_R_VULN_041_…` (set `vuln`) |
+| The Bastion beyond R-BAS-049: every format through a Bastion, its own Valkey, its read-only web interface with the documentation per repository | [bastion.md](../spec/bastion.md) (R-BAS-050 to R-BAS-138) | unit `internal/bastion/gui`, `internal/bastion/server`; integration `bastion*`; e2e `bastion` (per change on its code, nightly), `bastion-long` (nightly), `TestOCI_R_BAS_051_ThroughABastion` |
+
 ## Owner walkthrough
 
-The plan waits for the owner at this one point, and it comes after the MVP milestones. Until then
-the development agent builds M0 to M5 and M4b on its own. It decides every question that comes up on the
-way, and the owner reviews the result here instead of approving steps along the way.
+No guided walkthrough takes place (the owner, 2026-11-30): he walks the screens himself as the work goes on, and does not repeat it
+as a walkthrough. What the walkthrough was to show is shown by tests:
 
-- **When.** M5's exit criteria pass on `main`, and the release pipeline has published the the beta
-  candidate (E5.8).
-- **What.** The development agent guides the owner through the the beta candidate. It is installed by
-  digest from its published chart on the dev profile (R-HA-051), with the repositories and data of
-  the acceptance suites. The walk covers:
-  - OIDC sign-in, users, groups, tokens and the policy editor;
-  - npm and NuGet clients against local, remote and virtual repositories;
-  - the GitLab reference pipeline (R-CI-028);
-  - the vulnerability report, a blocked malicious version and the npm and .NET audits from Quader's data (R-VULN-022, R-VULN-015, R-VULN-017, R-VULN-018);
-  - a node drain and a PostgreSQL and a Valkey failover under client load (R-HA-059, R-HA-057);
-  - a backup taken by the CronJob and its restore into an empty namespace (R-HA-060);
-  - a failure drill from R-HA-052;
-  - the coverage numbers.
+| Walk item | Tests that show it |
+|---|---|
+| OIDC sign-in, users, groups, tokens and the policy editor | `TestE1_01Login`, `TestE1_11Scatter`, the journeys `01-sign-in`, `03-access`, `04-tokens` in `TestE1_11Journeys` (set `access-long`); integration `identity`, `authz`, `login`, `apikey` |
+| npm and NuGet clients against local, remote and virtual repositories | `TestNPMMatrix`, `TestNPMClients` (set `npm`); `TestNuGetPush`, `TestNuGetRestore`, `TestNuGetExe` (nuget.exe on Mono), `TestNuGetRemote`, `TestNuGetVirtual` (set `nuget`) |
+| The GitLab reference pipeline (R-CI-028) | `TestCIPipeline` (set `ci`) against the issuer double, held to the recording of a real GitLab ([Q-CI-25](../spec/gitlab-ci-oidc.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double)); `TestCIHADrain`, `TestCIHAValkeyStopped` (nightly `ci-ha`) |
+| The vulnerability report, a blocked malicious version, the npm and .NET audits (R-VULN-022, R-VULN-015, R-VULN-017, R-VULN-018) | `TestVuln_R_VULN_022_Journeys`, `TestVuln_R_VULN_015_NPMBlockedInstallMalicious`, `TestVuln_R_VULN_015_NuGetBlockedRestoreInTriage`, `TestVuln_R_VULN_017_NPMAuditThroughEveryRepository`, `TestVuln_R_VULN_018_NuGetRestoreAudit` (set `vuln`) |
+| A node drain and a PostgreSQL and a Valkey failover under client load (R-HA-059, R-HA-057) | `TestE14Drain` (set `push`); `TestNPMHA`, `TestNuGetHA`, `TestDrainLoad`, `TestDrainLoadPooler`, `TestE13Failover`, `TestHAFaults_*` (nightly) |
+| A backup by the CronJob and its restore into an empty namespace (R-HA-060) | `TestBackupDrill`, `TestBackupDrain`, `TestBackupJournal` (nightly `backup`): a Job made from `cronjob/quader-backup` as `kubectl create job --from` makes it, restored into a second namespace; `TestR_HA_060_BackupCronJob` (chart) |
+| A failure drill of R-HA-052 | the nightly sets `ha-suite`, `ha-faults`, `ha-pooler` |
+| The coverage numbers | the job `coverage evidence (implemented.txt)` and the record on the branch `coverage` (E5.6) |
 
-  Every decision is open to objection: the spec questions are indexed in the ADR log's
-  [Decisions by the development agent](../decisions.md#decisions-by-the-development-agent), and
-  the questions of this page are in [Decisions](#decisions).
-- **What follows.** Each objection becomes a change on `main` that updates the documentation and
-  the code together. When the owner overturns a choice, the question's block on its page records
-  the owner's choice, and the ADR log adds an entry that supersedes the old one. An objection that
-  moves a requirement to another priority also moves it to another milestone on this page. Once
-  the objections are worked off and M5's exit criteria pass again, the release Semantic Release
-  cuts from the commits that close phase 8 is the beta release; no version number is expected for
-  it ([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0)). Releases after it are
-  cut the same way; Quader stays on major version 0 until the owner decides otherwise. The
-  owner's checklists for both steps are [BETA.md](../projektplan/BETA.md) and
-  [FULL.md](../projektplan/FULL.md).
-- **Before the walkthrough.** If M5 exits before the walkthrough takes place, the development agent
-  may write the P1 spec pages listed under
-  [Spec work before P1 implementation](#spec-work-before-p1-implementation). It builds no P1
-  requirement, so that objections and the format order ([Q-ROAD-3](#q-road-3--ecosystems-the-owners-teams-use-after-npm-and-nuget))
-  are settled before P1 code depends on them.
+**Not verified**, because no test shows it:
+
+- the Windows row and the Visual Studio 2022 checklist of E3.1 (nuget.exe and the .NET SDK on Windows,
+  [Q-NUGET-72](../spec/formats/nuget.md#q-nuget-72--the-windows-row-of-e31-and-the-visual-studio-checklist-run-in-the-owner-walkthrough-not-on-a-ci-runner));
+- a sign-in provider other than Keycloak: the e2e sets sign in through Keycloak, the integration tier through a fake provider of
+  its own;
+- the setup snippets for cmd and PowerShell executed: a unit test compares them as text;
+- the real advisory feed: the tests read the OSV stub (`test/osvstub`);
+- a cluster of several real nodes: every drain and failover runs on kind, three worker nodes on one machine;
+- the backup CronJob firing on its own schedule: the chart test renders it, and the drill makes its Job from the CronJob;
+- the restore across releases and across PostgreSQL major versions
+  ([H-568](../spec/backup-and-restore.md#h-568--the-restore-across-releases-and-across-postgresql-major-versions-is-not-run-by-the-drill)).
+
+**What follows.** An objection of the owner, whenever he raises it, becomes a change on `main` that updates the documentation and
+the code together; when he overturns a choice, the question's block records his choice and the ADR log supersedes the old entry.
+The beta release is the newest release when phase 8 closes; no version number is expected for it
+([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0)), and Quader stays on major version 0 until the owner decides
+otherwise. The owner's checklists are [BETA.md](../projektplan/BETA.md) and [FULL.md](../projektplan/FULL.md). No new format starts
+before the owner declares the existing ones finished (the owner, 2026-11-23).
 
 ## After the beta: P1
 
-P1 has two lanes, both starting at the beta release; fixes from beta feedback take precedence. The
+P1 has two lanes, both starting at the beta release; fixes from beta feedback take precedence. F0, F4 and the chart view of F5
+were built before the beta ([Built beyond the milestones](#built-beyond-the-milestones)). The
 platform lane (M6 to M12) extends subsystems that the beta already has. The format lane (F0 to F7) adds formats through the frozen contract. Each lane ships `v0`
 releases, cut by Semantic Release from its commits. M7 to M11 touch separate subsystems and can run in parallel. The order below is the
 sequence to follow if only one team is available. The revocation journal, which this page used to
@@ -1409,10 +1471,10 @@ put first after the beta, ships in the beta since Q-HA-9 made it MVP
 | **M7 · Storage lifecycle and retention** | R-STOR-026…029, R-STOR-037…042, R-STOR-044, R-STOR-045, R-REPO-007, R-REPO-046, R-OPS-022, R-OPS-023, R-API-043 | A cleanup dry run over a repository with 10,000 versions lists exactly the versions the real run then deletes, and GC reclaims their blobs after the grace period. Remote-cache items unused past the configured period are removed and fetched again on request. The integrity scrub reports an object altered in the bucket out of band. A deploy beyond a repository cap answers `507` (Q-STOR-7) and leaves no orphaned object after the orphan sweep. | Remote caches and CI publishing grow storage without limit after go-live, so this is the first operational need. Upload sessions (M8) expire through collection runs and through their own age check on every request (R-STOR-011, R-STOR-025); the orphan sweep is only their backstop. |
 | **M8 · Content operations and search** | R-STOR-008…011, R-STOR-015, R-STOR-017, R-STOR-019…023, R-API-026…028, R-UI-012…015, R-OPS-034; the SRCH entries once the search page exists | A chunked upload session survives killing the replica that received the first chunk (R-STOR-011). Copying 1,000 files between repositories creates no new object and keeps every digest. A file restored from the trash can is byte-identical. Checksum-first deploy of a known digest succeeds without a body. R-API-028's search criteria pass. | Start with R-STOR-011, which unblocks F4 (OCI), and with R-STOR-008 and R-STOR-010, which unblock F7 (Maven). |
 | **M9 · Automation and integration** | R-OPS-029…032, R-API-044, R-OPS-033, R-OPS-035…044, R-API-041, R-UI-039, R-API-042, R-UI-040, R-AUTHZ-027, R-STOR-043; the BLD entries once the builds page exists | Applying the same configuration document twice yields zero changes on the second apply. Exporting an installation and applying the export to an empty one reproduces its repositories, policies and CI mappings. An npm publish event reaches a test receiver with a valid signature, succeeds by retry after three `503` answers, and every attempt shows in the delivery log. Deliveries to link-local addresses are refused (R-OPS-042). A build record from the reference pipeline links that job's npm and NuGet artifacts. | Operators can script the the beta API (INV-17) until then. Configuration documents, webhooks and builds are where they stop scripting it by hand. |
-| **M10 · Identity, access and CI breadth** | R-AUTHZ-026 (projects, with IAM-051, IAM-052 and IAM-057), R-API-047 and R-UI-041 (with UI-003, UI-050 and UI-051) moved into the beta as [BETA.md](../projektplan/BETA.md#phase-5a--projects-and-delegated-administration) phase 5a (owner, 2026-11-02). R-AUTH-019, R-AUTH-021, R-AUTH-025, R-AUTH-030, R-AUTH-031, R-AUTH-036, R-AUTH-039, R-AUTHZ-011, R-AUTHZ-012, R-AUTHZ-017, R-AUTHZ-020, R-AUTHZ-024, R-AUTHZ-025, R-CI-023…027, R-NPM-022, R-API-034, R-API-046, R-API-048, R-UI-028, R-UI-032 | A GitHub Actions job publishes an npm package through the exchange (R-CI-025). A generic issuer works against an issuer double (R-CI-026). From GitLab CI, without a stored token, `npm publish` (npm 11 and 12 rows, host-root route), `pnpm publish` (pnpm 11 and 12 rows) and `yarn npm publish` (Yarn 4 row), both through the route below the registry URL, publish natively through the exchange (R-NPM-022). A SCIM client provisions and deprovisions users and groups, and deprovisioning revokes their tokens. For 10,000 random requests, the effective-permission explainer returns the evaluator's decision. | Extends the access model that the beta proved. Projects ship without touching CI delegations, which stay independent of them in P1 (Q-AUTHZ-7, decided). |
+| **M10 · Identity, access and CI breadth** | R-AUTHZ-026 (projects, with IAM-051, IAM-052 and IAM-057), R-API-047 and R-UI-041 (with UI-003, UI-050 and UI-051) moved into the beta as [BETA.md](../projektplan/BETA.md#phase-5a--projects-and-delegated-administration) phase 5a (owner, 2026-11-02) and redesigned with members in four roles (Q-AUTHZ-206 to Q-AUTHZ-209). They have no exit criterion on this page; they are held to the tests of phase 5a as they exist today: `TestR_AUTHZ_026_*` of `test/integration/projects`, `authz` and `identity`, `TestNPMProjectPartner` and `TestNuGetProjectPartner` (sets `npm`, `nuget`), the journey `12-projects`, and `test/integration/ci/project_mappings_test.go`. R-AUTH-019, R-AUTH-021, R-AUTH-025, R-AUTH-030, R-AUTH-031, R-AUTH-036, R-AUTH-039, R-AUTHZ-011, R-AUTHZ-012, R-AUTHZ-017, R-AUTHZ-020, R-AUTHZ-024, R-AUTHZ-025, R-CI-023…027, R-NPM-022, R-API-034, R-API-046, R-API-048, R-UI-028, R-UI-032 | A GitHub Actions job publishes an npm package through the exchange (R-CI-025). A generic issuer works against an issuer double (R-CI-026). From GitLab CI, without a stored token, `npm publish` (npm 11 and 12 rows, host-root route), `pnpm publish` (pnpm 11 and 12 rows) and `yarn npm publish` (Yarn 4 row), both through the route below the registry URL, publish natively through the exchange (R-NPM-022). A SCIM client provisions and deprovisions users and groups, and deprovisioning revokes their tokens. For 10,000 random requests, the effective-permission explainer returns the evaluator's decision. | Extends the access model that the beta proved. The beta already has a project tier of CI mappings, managed by a project's Owner (Q-CI-26); the delegations of R-CI-023 stay P1 and apart from projects (Q-AUTHZ-7). |
 | **M11 · HA and deployment breadth** | R-HA-017, R-HA-026, R-HA-044, R-HA-046, R-HA-047, R-HA-053, R-HA-055, R-HA-062, R-STOR-032, R-STOR-034, R-REPO-031, R-REPO-034…037, R-OPS-012, R-OPS-024…027, R-OPS-047, R-BAK-025, R-BAK-027, R-API-045, R-UI-034, R-ARCH-029 | R-HA-052 passes, and so does R-HA-059's drain test for each pool, with a `web` pool for the package paths and a `worker` pool for the `maintenance` queue (R-HA-062). R-HA-038's criteria pass through a Gateway that the chart creates (R-HA-053). A restore with `--existing-blobs reuse` passes R-BAK-025's criteria, and a backup whose database files are encrypted to age recipients restores only with a matching identity (R-BAK-027). `POST /api/v1/system/caches/flush` drops the in-process and negative caches on every replica and deletes no Valkey key (R-OPS-047). Database credential rotation under load causes zero failed iterations. An air-gapped install from a private registry verifies image and chart signatures before installing. A dual-stack kind cluster passes the npm suite. R-HA-055's chart criteria pass. On a chart install with `contentOrigin.host` set to a second host name, R-ARCH-029's acceptance criteria pass: a logged-in browser that opens `evil.svg` from the UI host ends on the content host and sends it no Quader cookie, and `npm ci` and `dotnet restore` against the UI host make no request to the content host. | Most the beta installations do not need these immediately. Signatures (R-HA-047) are the item most likely to be pulled forward. Further pools (R-HA-062) are a change of values on top of the `web` and `worker` split that the beta already deploys. The P1 backup options (R-BAK-025, R-BAK-027) extend the backup that the beta ships. The separate content origin (R-ARCH-029, chart side R-HA-055) is deployment-level hardening on top of the header defence that the beta already enforces in the core (R-ARCH-007). It is off by default and needs a second host name, certificate and edge route. It moves into an earlier milestone, or into the beta, as soon as one of the revisit triggers of [Q-ARCH-10](../spec/architecture.md#q-arch-10--separate-content-origin-for-package-content-a-browser-can-render) occurs. |
 | **M12 · Upstream curation** | The 18 P1 curation entries (SEC-007…011, SEC-013, SEC-014, SEC-021…023, SEC-025…028, SEC-032, SEC-035…037); spec page first. The risk data source, its synchronization, malicious-package intelligence and the malicious condition (SEC-001, SEC-002, SEC-004, SEC-012) are MVP in M4b | A curated npm remote blocks a version whose advisory exceeds a policy's CVSS threshold, and serves the newest compliant version where the client allows a fallback. A dry-run policy only records its decisions. A waiver lets one version through. | The rubric's P1 list does not name curation, but the catalog marks these entries P1. Curation needs a spec page and remotes in several ecosystems before it is worth building; it builds on M4b's advisory data, which already blocks malicious versions. Until then, R-NPM-012's release-age policy and R-REPO-023's namespace claims provide the cheapest protections. |
-| **M13 · Bastion** | Built in beta phase 5b (2026-11-03; [BETA.md](../projektplan/BETA.md#phase-5b--quader-bastion-m13)), moved into the beta before M4b (owner, 2026-11-02). R-BAS-001…R-BAS-049 on [bastion.md](../spec/bastion.md) (owner's request of 2026-10-31, decisions of 2026-10-31 and 2026-11-02 in Q-BAS-1 to Q-BAS-21); it pulls the chained remote repository (RMT-040, RMT-041, RMT-044) and the read-only deployment profile with its trust between source and instance (DIST-024, DIST-025) forward to MVP, while RMT-042, RMT-043, RMT-045 and RMT-046 stay P2 ([Q-BAS-47](../spec/bastion.md#q-bas-47--which-catalog-entries-the-bastion-pulls-forward)) | A Bastion installed with its own chart in front of a main installation serves `npm ci` and `dotnet restore` with the main installation's tokens; a second run with an empty client cache within the metadata period sends no request for a tarball, a package or a document to the main installation, and after it only conditional requests that transfer no artifact; a token revoked at the main installation is refused at the Bastion within 5 s (R-BAS-026); a version hidden by an exposure rule or a permission of the main installation is hidden at the Bastion too, cached or not; a publish to the Bastion is refused in the client's protocol shape, since it is read-only (owner, 2026-10-31); with the main installation unreachable, cached content and stale metadata are served for the grace period and nothing after it; an interface version mismatch fires its alert; the e2e scenarios of R-BAS-049 pass. | It needs the remote engine of M2, both beta formats, the endpoints and exposure rules of M1 and the HA chart of M5; it is the owner's request for sites that should not load the main installation, and it can run in parallel with M6 to M12. |
+| **M13 · Bastion** | In the beta: built in phase 5b (2026-11-03; [BETA.md](../projektplan/BETA.md#phase-5b--quader-bastion-m13)), moved into the beta before M4b (owner, 2026-11-02), and extended since to R-BAS-138, among them a read-only web interface (R-BAS-116 and following) and every format through a Bastion ([Built beyond the milestones](#built-beyond-the-milestones)). This row's criteria are those of R-BAS-001…R-BAS-049 on [bastion.md](../spec/bastion.md) (owner's request of 2026-10-31, decisions of 2026-10-31 and 2026-11-02 in Q-BAS-1 to Q-BAS-21); it pulls the chained remote repository (RMT-040, RMT-041, RMT-044) and the read-only deployment profile with its trust between source and instance (DIST-024, DIST-025) forward to MVP, while RMT-042, RMT-043, RMT-045 and RMT-046 stay P2 ([Q-BAS-47](../spec/bastion.md#q-bas-47--which-catalog-entries-the-bastion-pulls-forward)) | A Bastion installed with its own chart in front of a main installation serves `npm ci` and `dotnet restore` with the main installation's tokens; a second run with an empty client cache within the metadata period sends no request for a tarball, a package or a document to the main installation, and after it only conditional requests that transfer no artifact; a token revoked at the main installation is refused at the Bastion within 5 s (R-BAS-026); a version hidden by a permission of the main installation is hidden at the Bastion too, cached or not (the exposure rules of an endpoint are not the Bastion's, [Q-BAS-114](../spec/bastion.md#q-bas-114--hidden-content-in-the-suite-is-a-package-permission-the-exposure-rules-of-an-endpoint-are-not-the-bastions)); a publish to the Bastion is refused in the client's protocol shape, since it is read-only (owner, 2026-10-31); with the main installation unreachable, cached content and stale metadata are served for the grace period and nothing after it; an interface version mismatch fires its alert; the e2e scenarios of R-BAS-049 pass (sets `bastion` and `bastion-long`). | The owner's request for sites that should not load the main installation; built in the beta, not after it. |
 
 ### P1 format expansion order
 
@@ -1420,8 +1482,8 @@ Every format follows the same path:
 
 1. A spec page `docs/spec/formats/<format>.md` with requirements and `Covers:` lines.
 2. The conformance kit.
-3. A native-client acceptance matrix in the `scatter` profile, and with Valkey stopped in the full run of Test and Release on the commit that closes the phase.
-4. A cold-cache install of a reference project through a virtual repository on three `web`
+3. A native-client acceptance matrix in the `scatter` profile, and with Valkey stopped in the closing run.
+4. A cold-cache install of a reference project through a virtual repository on three `packages`
    replicas, with one replica killed mid-run.
 5. One more load loop in R-HA-052 and in the load of R-HA-059's drain test, and a section in the
    format's spec page that lists its state across replicas and in backups, as R-NPM-046 and
@@ -1435,7 +1497,7 @@ already exists goes first, because each new format then adds a single unknown. A
 prerequisites are platform work starts that work early and runs as its own lane. Demand here is
 judged, not measured: no usage data from the owner's teams was available. The order stands
 ([Q-ROAD-3](#q-road-3--ecosystems-the-owners-teams-use-after-npm-and-nuget), option (a)). The owner
-can reorder it at the walkthrough, before any format-lane work starts.
+can reorder it whenever he chooses.
 
 | Order | Format | P1 catalog entries | Closeness to what exists | Prerequisites beyond the beta | Format-specific exit criterion |
 |---|---|---|---|---|---|
@@ -1459,7 +1521,7 @@ Lanes:
 - **Lane C** (after Lane A frees capacity): F6, then F7 once M7 and M8 have delivered its storage
   prerequisites.
 
-If the walkthrough shows that the owner's teams depend on Maven (Q-ROAD-3), pull R-STOR-008 and
+If the owner's teams turn out to depend on Maven (Q-ROAD-3), pull R-STOR-008 and
 R-STOR-010 to the front of M8 and move F7 directly after F2.
 
 The three P1 requirements of the format lane are R-HA-041 (container-registry routing at the edge,
@@ -1578,8 +1640,8 @@ breadth list after the catalog formats of their family.
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options, and the owner
-reviews the choices at the [walkthrough](#owner-walkthrough).
+Each question below was decided by the development agent from the listed options. "Decided by the development agent" means the
+choice stands until the owner objects to it (his rule of 2026-11-22); no walkthrough reviews it (the owner, 2026-11-30).
 
 ### Q-ROAD-1 · Generic local repositories in M1
 
@@ -1688,7 +1750,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 Revisited on 2026-10-29 after the owner named Ansible Galaxy as a system in use that Quader replaces
 after the beta: that is measured demand, so Ansible Galaxy becomes F0 (P1) ahead of F1, and its 13
-catalog entries move from P2 to P1. The rest of the order stands under (a).
+catalog entries move from P2 to P1. The rest of the order stands under (a). Since 2026-11-30 no walkthrough takes place: the
+owner reorders the lanes whenever he chooses, and F0 and F4 were built before the beta.
 
 The P1 format order (F1 to F7) rests on judged demand. Measured demand from the teams that will use
 Quader could reorder it, for example by moving Maven ahead of OCI preparation.
@@ -1714,7 +1777,7 @@ The order then follows (b). For Maven, the move is already written down below th
   spec work; Ansible Galaxy removed from the P2 families.
 - [docs/features/formats/ansible.md](../features/formats/ansible.md): the 13 entries at P1; the
   format matrix row at P1.
-- [Owner walkthrough](#owner-walkthrough): no P1 code before the walkthrough.
+- [Owner walkthrough](#owner-walkthrough): no P1 code before the walkthrough (until the owner cancelled it on 2026-11-30).
 
 ### Q-ROAD-4 · How the coverage generator learns implementation status
 
