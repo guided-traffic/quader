@@ -580,6 +580,11 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   stays after "Jetzt nicht", the data not kept, the refresh paused, every other error unchanged), B (the last data kept behind the dialog,
   not recommended: it defeats the idle expiry) and C (the block kept, its details folded). **His choice: "Option A, bitte so bauen".**
   Building (`.dev/briefs/session-end-calm.md`, 08:2x).
+- **The owner, 08:3x, on the login page after "Erneut anmelden"** (logo, "Anmelden", a 16 px spinner beside "Weiterleitung zum
+  Identitätsanbieter."): "Hier ist der Spinner viel zu klein und auch 'weiterleiten zum identitätsanbieter' kommt nicht richtig rüber."
+  Added to the same package: a state that is the whole screen uses `quader-loading size="page"` (48 px, centred), the sentence says
+  plainly where it leads ("Sie werden zur Anmeldung weitergeleitet.", with the provider's name where the page has it); every other
+  screen whose only content is a line-size spinner fixed the same way.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
