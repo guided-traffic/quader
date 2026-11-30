@@ -5,6 +5,8 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/pem"
 	"errors"
 
@@ -48,7 +50,12 @@ func ParseKey(text, passphrase []byte) (*ecdsa.PrivateKey, error) {
 		if len(passphrase) == 0 {
 			return nil, refuse(CheckMalformed, "the key is encrypted: give its passphrase")
 		}
+		if err := checkDerivation(b.Bytes); err != nil {
+			return nil, err
+		}
+		kdfGate <- struct{}{}
 		k, _, err = pkcs8.ParsePrivateKey(b.Bytes, passphrase)
+		<-kdfGate
 		if err != nil {
 			return nil, refuse(CheckMalformed, "the encrypted key does not open with the passphrase")
 		}
@@ -70,4 +77,82 @@ func ParseKey(text, passphrase []byte) (*ecdsa.PrivateKey, error) {
 		return nil, err
 	}
 	return ek, nil
+}
+
+// The bounds of the derivation that opens an encrypted PKCS#8 key (R-SIG-047). PBES2 names its own cost, and the derivation runs with
+// it before the passphrase is judged: PBKDF2 with up to 2^31 iterations, scrypt with memory of 128·N·r bytes. OpenSSL writes PBKDF2
+// with 2,048 iterations (OWASP asks 600,000 for SHA-256) and scrypt with N 16,384, r 8 and p 1, 16 MiB; the bounds leave room far
+// above both.
+const (
+	maxPBKDF2Iterations = 10_000_000
+	maxScryptMemory     = 256 << 20 // 128·N·r bytes
+	maxScryptLanes      = 4
+)
+
+// kdfGate lets one passphrase derivation run at a time in the process, so that concurrent imports hold one bound's memory.
+var kdfGate = make(chan struct{}, 1)
+
+// The object identifiers of PBES2, PBKDF2 and scrypt, in dotted form.
+const (
+	oidPBES2  = "1.2.840.113549.1.5.13"
+	oidPBKDF2 = "1.2.840.113549.1.5.12"
+	oidScrypt = "1.3.6.1.4.1.11591.4.11"
+)
+
+// The ASN.1 of an encrypted PKCS#8 key as far as its cost is named (RFC 5958, RFC 8018, RFC 7914), in the shapes the library reads it
+// in, so that what does not read here does not read there either.
+type (
+	encryptedKeyInfo struct {
+		Algorithm pkix.AlgorithmIdentifier
+		Data      []byte
+	}
+	pbes2Params struct {
+		KDF    pkix.AlgorithmIdentifier
+		Scheme pkix.AlgorithmIdentifier
+	}
+	pbkdf2Params struct {
+		Salt       []byte
+		Iterations int
+		PRF        pkix.AlgorithmIdentifier `asn1:"optional"`
+	}
+	scryptParams struct {
+		Salt []byte
+		N    int
+		R    int
+		P    int
+	}
+)
+
+// checkDerivation reads the key derivation an encrypted PKCS#8 key names and refuses one above the bounds before it runs. A form that
+// does not read here is refused by the library too, before it derives anything.
+func checkDerivation(der []byte) error {
+	var info encryptedKeyInfo
+	if _, err := asn1.Unmarshal(der, &info); err != nil || info.Algorithm.Algorithm.String() != oidPBES2 {
+		return nil
+	}
+	var p pbes2Params
+	if _, err := asn1.Unmarshal(info.Algorithm.Parameters.FullBytes, &p); err != nil {
+		return nil
+	}
+	switch {
+	case p.KDF.Algorithm.String() == oidPBKDF2:
+		var k pbkdf2Params
+		if _, err := asn1.Unmarshal(p.KDF.Parameters.FullBytes, &k); err != nil {
+			return nil
+		}
+		if k.Iterations > maxPBKDF2Iterations {
+			return refuse(CheckMalformed, "the key's encryption asks for %d PBKDF2 iterations; a key is opened with at most %d (OpenSSL writes 2,048): encrypt it again with fewer",
+				k.Iterations, maxPBKDF2Iterations)
+		}
+	case p.KDF.Algorithm.String() == oidScrypt:
+		var k scryptParams
+		if _, err := asn1.Unmarshal(p.KDF.Parameters.FullBytes, &k); err != nil {
+			return nil
+		}
+		if k.N > maxScryptMemory/128 || k.R > maxScryptMemory/128 || int64(k.N)*int64(k.R)*128 > maxScryptMemory || k.P > maxScryptLanes {
+			return refuse(CheckMalformed, "the key's encryption asks for scrypt with N %d, r %d and p %d; a key is opened with at most %d MiB (128·N·r bytes) and p %d (OpenSSL writes N 16384, r 8, p 1): encrypt it again with a smaller setting",
+				k.N, k.R, k.P, maxScryptMemory>>20, maxScryptLanes)
+		}
+	}
+	return nil
 }

@@ -54,7 +54,9 @@ of a restore (below).
 - **Import.** An uploaded secret key meets the rules of R-DEB-015 in the library before anything is stored: algorithm 22 over Ed25519 or
   RSA of at least 3072 bits, able to sign, not revoked, no expiry, created and bound no later than the database's time, no signing
   subkey, algorithm 27 and version 6 refused. A protected key is opened with the passphrase of the request, which is used once and not
-  kept; the stored secret is the unprotected key, sealed. Every refusal is 422 `deb_key_unsupported`. A fingerprint that any repository
+  kept; the stored secret is the unprotected key, sealed. The cost of opening it is the key's choice, so an Argon2 protection above
+  256 MiB, 8 passes or 16 lanes is refused before it runs, the key is opened outside the transaction that holds the repository's row,
+  and one derivation runs at a time per process: a Maintainer cannot end an `api` replica with one import. Every refusal is 422 `deb_key_unsupported`. A fingerprint that any repository
   holds in any state answers 409 `deb_key_in_use`, so a retired or withheld key cannot come back by import, and one key cannot serve two
   repositories.
 - **Backups** carry the sealed key (export class `data`), so a restore with the key ring in escrow keeps the repository's signature

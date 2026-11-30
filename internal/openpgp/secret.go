@@ -60,6 +60,9 @@ func ParseSecret(armored, passphrase []byte, now time.Time, lim Limits) (*Key, e
 	if err != nil {
 		return nil, err
 	}
+	if err := checkProtections(body); err != nil {
+		return nil, err
+	}
 	ents, err := readEntities(body, 1)
 	if err != nil {
 		return nil, err
@@ -199,10 +202,130 @@ func openPrivate(e *pgp.Entity, passphrase []byte) error {
 	if len(passphrase) == 0 {
 		return invalid("the secret key is protected by a passphrase, which was not given")
 	}
-	if err := e.PrivateKey.Decrypt(passphrase); err != nil {
+	kdfGate <- struct{}{}
+	err := e.PrivateKey.Decrypt(passphrase)
+	<-kdfGate
+	if err != nil {
 		return invalid("the passphrase does not open the secret key")
 	}
 	return nil
+}
+
+// The bounds of the Argon2 protection of an imported key (R-DEB-015). Opening a protected key derives its key with the memory, passes
+// and lanes the key names, before the passphrase is judged; RFC 9580 lets the memory reach 2 TiB. OpenPGP.js, the Go library and
+// RFC 9580's second recommendation write 64 MiB, 3 passes and 4 lanes, GnuPG protects a v4 key without Argon2 at all; the bounds are
+// four times the memory and more than twice the passes and lanes of that. The cheaper S2K forms (iterated and salted: at most 65 MiB
+// hashed, a fraction of a second) need no bound.
+const (
+	maxArgon2MemoryExp   = 18 // 2^18 KiB, 256 MiB
+	maxArgon2Passes      = 8
+	maxArgon2Parallelism = 16
+)
+
+// kdfGate lets one passphrase derivation run at a time in the process, so that concurrent imports hold one bound's memory, never one
+// per request.
+var kdfGate = make(chan struct{}, 1)
+
+// The S2K usage octets of a secret-key packet that a derivation follows (RFC 9580, section 5.5.3).
+const (
+	s2kUsageAEAD     = 253
+	s2kUsageSHA1     = 254
+	s2kUsageChecksum = 255
+	s2kTypeArgon2    = 4
+	argon2SaltSize   = 16
+)
+
+// argon2Params are the cost parameters of an Argon2 S2K specifier.
+type argon2Params struct {
+	passes, parallelism, memoryExp byte
+}
+
+// checkProtections reads the S2K specifier of every secret-key and secret-subkey packet of a binary key stream, derives nothing, and
+// refuses an Argon2 protection above the bounds before anything opens it. A packet the library cannot parse is left to the reader of
+// the entity, which refuses it.
+func checkProtections(body []byte) error {
+	r := packet.NewOpaqueReader(bytes.NewReader(body))
+	for {
+		op, err := r.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return invalid("key: %v", err)
+		}
+		if op.Tag != packetTagSecretKey && op.Tag != packetTagSecretSubkey {
+			continue
+		}
+		p, err := op.Parse()
+		if err != nil {
+			return invalid("key: %v", err)
+		}
+		priv, ok := p.(*packet.PrivateKey)
+		if !ok {
+			continue
+		}
+		a, ok, err := argon2Of(op.Contents, &priv.PublicKey)
+		if err != nil {
+			return err
+		}
+		if ok && (a.memoryExp > maxArgon2MemoryExp || a.passes > maxArgon2Passes || a.parallelism > maxArgon2Parallelism) {
+			return unsupported("the passphrase protection asks for Argon2 with %s of memory, %d passes and %d lanes; a key is opened with at "+
+				"most %s, %d passes and %d lanes (common tools write 64 MiB, 3 passes and 4 lanes): protect it again with a smaller setting",
+				kibText(a.memoryExp), a.passes, a.parallelism, kibText(maxArgon2MemoryExp), maxArgon2Passes, maxArgon2Parallelism)
+		}
+	}
+}
+
+// The packet tags of a secret key and a secret subkey (RFC 9580, section 5).
+const (
+	packetTagSecretKey    = 5
+	packetTagSecretSubkey = 7
+)
+
+// argon2Of reads the Argon2 parameters of a secret-key packet's contents, whose public part pub is: the contents begin with the public
+// key's own, and the S2K usage octet follows them. ok is false for a packet that is not protected with Argon2.
+func argon2Of(contents []byte, pub *packet.PublicKey) (argon2Params, bool, error) {
+	var buf bytes.Buffer
+	if err := pub.Serialize(&buf); err != nil {
+		return argon2Params{}, false, invalid("key: %v", err)
+	}
+	own, err := packet.NewOpaqueReader(&buf).Next()
+	if err != nil || len(own.Contents) >= len(contents) || !bytes.Equal(contents[:len(own.Contents)], own.Contents) {
+		return argon2Params{}, false, invalid("the secret key packet does not read")
+	}
+	rest := contents[len(own.Contents):]
+	usage := rest[0]
+	i := 1
+	if pub.Version == 5 || (pub.Version == 6 && usage != 0) {
+		i++ // the count of the fields that follow
+	}
+	switch usage {
+	case s2kUsageAEAD, s2kUsageSHA1, s2kUsageChecksum:
+	default:
+		return argon2Params{}, false, nil // unprotected, or a legacy form the library refuses before it derives anything
+	}
+	i++ // the cipher
+	if usage == s2kUsageAEAD {
+		i++ // the AEAD mode
+	}
+	if pub.Version == 6 {
+		i++ // the length of the S2K specifier
+	}
+	if len(rest) <= i || rest[i] != s2kTypeArgon2 {
+		return argon2Params{}, false, nil
+	}
+	at := i + 1 + argon2SaltSize
+	if len(rest) < at+3 {
+		return argon2Params{}, false, invalid("the secret key packet does not read")
+	}
+	return argon2Params{passes: rest[at], parallelism: rest[at+1], memoryExp: rest[at+2]}, true, nil
+}
+
+// kibText renders 2^exp KiB in the largest whole unit.
+func kibText(exp byte) string {
+	units := []string{"KiB", "MiB", "GiB", "TiB"}
+	u := min(int(exp)/10, len(units)-1)
+	return fmt.Sprintf("%d %s", uint64(1)<<(uint(exp)-uint(u*10)), units[u])
 }
 
 // selfTest signs a byte and checks the signature with the public key, so a corrupt or mismatched key fails at the import and not

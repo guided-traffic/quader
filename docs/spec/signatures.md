@@ -2007,7 +2007,9 @@ The plain path is a certificate request: Quader makes the key, and it never leav
 - **Import** (`POST /api/v1/signing/identity/import`), behind **More options**: a PEM private key (PKCS#8 or SEC 1, unencrypted, or an
   encrypted PKCS#8 whose passphrase is used once and not kept, as Debian's import, [formats/debian.md](formats/debian.md) R-DEB-015) and
   the chain, for a CA that hands out key and certificate together or a key moved from another installation. PKCS#12 is not taken; the
-  manual names `openssl pkcs12 -in <file> -nodes` to convert.
+  manual names `openssl pkcs12 -in <file> -nodes` to convert. The derivation an encrypted key names runs before its passphrase is
+  judged, so one above 10,000,000 PBKDF2 iterations or scrypt above 256 MiB (128·N·r bytes) or p 4 is refused before it runs (OpenSSL
+  writes 2,048 iterations, or N 16,384, r 8, p 1), and one derivation runs at a time per process.
 - **Discard** (`DELETE /api/v1/signing/identity/pending`) removes a pending key and its request.
 - The plaintext key is held in a type that renders nothing, never logged, and in no answer, audit event, journal entry or error text. The
   request, the certificate and the chain are public.

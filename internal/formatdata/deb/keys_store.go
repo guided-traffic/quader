@@ -175,12 +175,41 @@ func (s keysStore) SigningKeys(ctx context.Context, repoID int64) ([]rows.Signin
 	return out, err
 }
 
+// parseImport reads and opens an imported key before any transaction (R-DEB-015): opening a protected key costs what its protection
+// asks for, which openpgp bounds, and no row lock or connection is held while it runs. The time is the database's, read in a
+// statement of its own. A generated key has nothing to read here.
+func (s keysStore) parseImport(ctx context.Context, in rows.NewKey) (*openpgp.Key, error) {
+	if in.Generate {
+		return nil, nil
+	}
+	var now time.Time
+	if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		now, err = dbNow(ctx, qs)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	key, err := openpgp.ParseSecret(in.Armored, in.Passphrase, now, openpgp.Limits{})
+	if err != nil && isImportRefusal(err) {
+		return nil, keyUnsupported(err)
+	}
+	return key, err
+}
+
 // CreateNext adds the next key, generated or imported (R-DEB-017). A repository has at most one: a second answers 409 deb_key_state.
 // An imported key that does not meet the rules of R-DEB-015 answers 422 deb_key_unsupported; a fingerprint any repository holds in
 // any state answers 409 deb_key_in_use, so a retired or withheld key cannot come back by import (Q-DEB-31).
 func (s keysStore) CreateNext(ctx context.Context, in rows.NewKey) (rows.Key, error) {
+	imported, err := s.parseImport(ctx, in)
+	if err != nil {
+		return rows.Key{}, err
+	}
 	var out rows.Key
-	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		out = rows.Key{}
 		qs, err := queries(tx)
 		if err != nil {
@@ -197,22 +226,12 @@ func (s keysStore) CreateNext(ctx context.Context, in rows.NewKey) (rows.Key, er
 		if _, exists := list.inState(rows.KeyNext); exists {
 			return errs.E(errs.Conflict, errs.CodeDebKeyState, "The repository has a next key already: promote it or retire it first (R-DEB-017).")
 		}
-		origin := rows.KeyImported
-		var key *openpgp.Key
+		origin, key := rows.KeyImported, imported
 		if in.Generate {
 			origin = rows.KeyGenerated
-			key, err = s.generate(ctx, qs, repo.Ref)
-		} else {
-			var now time.Time
-			if now, err = dbNow(ctx, qs); err == nil {
-				key, err = openpgp.ParseSecret(in.Armored, in.Passphrase, now, openpgp.Limits{})
-				if err != nil && isImportRefusal(err) {
-					return keyUnsupported(err)
-				}
+			if key, err = s.generate(ctx, qs, repo.Ref); err != nil {
+				return err
 			}
-		}
-		if err != nil {
-			return err
 		}
 		known, err := qs.DebFingerprintKnown(ctx, key.Fingerprint)
 		if err != nil {

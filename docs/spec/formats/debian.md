@@ -757,6 +757,11 @@ Priority: **P2** · Covers: PKG-DEB-018, PKG-DEB-019
   `deb_key_unsupported`. A fingerprint that `deb_signing_keys` holds in **any** state, of this or another repository, answers
   409 `deb_key_in_use`, so a retired or withheld key cannot come back by import (Q-DEB-31). An imported key becomes the next
   key (R-DEB-017); a repository's first key is always generated.
+- **What opening a protected key may cost.** The key names its own derivation, which runs before the passphrase is judged (RFC 9580
+  lets Argon2 ask for 2 TiB). Before anything opens it, a protection with Argon2 above 256 MiB of memory, 8 passes or 16 lanes
+  answers 422 `deb_key_unsupported` with the figures; OpenPGP.js, the Go library and RFC 9580's second recommendation write 64 MiB,
+  3 passes and 4 lanes, and GnuPG protects a version 4 key without Argon2. The key is read and opened before the transaction that
+  stores it, and one derivation runs at a time per process.
 - **States.** `primary` (signs, served in `signing-key.asc`), `next` (co-signs, served), `withheld` (set only by the journal
   replay: neither signs nor is served, the sealed private key is kept; an administrator confirms the retirement or reinstates
   it, R-DEB-032), `retired` (neither signs nor is served, the private key erased).
