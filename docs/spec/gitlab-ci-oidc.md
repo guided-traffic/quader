@@ -2127,6 +2127,11 @@ says so), `expired` (the record's expiry has passed, also when the retention tas
 gone before the expiry, because it went with the principal of a deleted mapping, `api_token.principal_id` cascades; no revocation time is
 known) or `active`. `active` is true exactly for `active`; `?active=true` lists those and `?active=false` the others.
 
+The bundle holds the groups of a system mapping by principal ID (R-AUTHZ-002). A record's representation names them in `groups`, each
+once in the bundle's order with the name the group has now, `null` for a group deleted since (it grants nothing then); the list and the
+read resolve a page's groups in one query. The issuance detail shows the bundle with those names in place of the IDs and says
+"deleted group" for one without a name.
+
 **API** (system administrator; read access for the auditor role, which holds `tokens:read`,
 [authorization.md](authorization.md) R-AUTHZ-011)
 

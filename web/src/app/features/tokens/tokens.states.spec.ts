@@ -24,6 +24,24 @@ const issuance = sampleIssuance({
   userLogin: 'priya.ramanathan-subramaniam',
   userAgent: 'quader-ci-exchange/0.48.2 (linux; amd64) gitlab-runner/18.6.0',
   grantedScope: 'read deploy:platform-engineering/release-candidates-npm deploy:platform-engineering/release-candidates-oci',
+  // A system mapping's groups, by name, one deleted since (R-CI-020).
+  grants: {
+    version: 3,
+    issuer: 'gitlab-platform-engineering-eu-central',
+    contributions: [
+      {
+        ref: 'ci:gitlab-platform-engineering-eu-central/platform-engineering-release-candidates',
+        tier: 'system',
+        groups: ['0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a21'],
+        grantVersion: 4,
+        caps: ['read'],
+      },
+    ],
+  },
+  groups: [
+    { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20', name: 'platform-engineering-release-managers' },
+    { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a21', name: null },
+  ],
 });
 
 describe('token dialogs and the shown-once secret in a browser (R-UI-029, R-UI-035, R-UI-042, R-UI-043, R-UI-173, R-UI-175)', () => {

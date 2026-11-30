@@ -251,6 +251,19 @@ function filtersOpen(fill?: (drawer: Locator) => Promise<void>): Screen['walk'] 
 }
 
 /**
+ * The issued CI tokens (R-CI-020): the list, its filters, then the seeded token's **Details**, whose bundle names its groups, `web-team`
+ * and one deleted since, by name and as deleted, never by ID. The filters close by Escape, without applying.
+ */
+async function* issuances(page: Page): AsyncGenerator<string> {
+  yield* filtersOpen()(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Filters' })).toBeHidden();
+  await page.locator('main quader-ci-issuance-list tbody tr td.actions button').first().click();
+  await expect(page.locator('quader-ci-issuance-detail pre').first()).toContainText(group);
+  yield 'detail';
+}
+
+/**
  * A list with its first row's menu open (G5-20, R-UI-163): the menu of **Actions for <name>** over the list, which no other state shows,
  * so that the layout checks see its entries and the row it stands beside. One state per list that has a row menu; nothing is chosen.
  */
@@ -4097,7 +4110,7 @@ export const screens: readonly Screen[] = [
   { id: 'admin-limits-blocks', path: '/ui/admin/limits/blocks', kinds: auditors },
   { id: 'admin-ci', path: '/ui/admin/ci', kinds: admins },
   { id: 'admin-ci-new', path: '/ui/admin/ci/new', kinds: admins },
-  { id: 'admin-ci-issuances', path: '/ui/admin/ci/issuances', kinds: admins, walk: filtersOpen() },
+  { id: 'admin-ci-issuances', path: '/ui/admin/ci/issuances', kinds: admins, walk: issuances, states: overlays('detail') },
   // The direct reads from the object store on a registration's card (R-BAS-071), answered in the browser (bastions.ts).
   { id: 'admin-bastions', path: '/ui/admin/bastions', kinds: admins, walk: bastionsHandover, tables: 'quader-bastion-card quader-data-table' },
   { id: 'admin-bastions-read', path: '/ui/admin/bastions', kinds: ['auditor'], walk: bastionsRead, tables: 'quader-bastion-card quader-data-table' },

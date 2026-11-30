@@ -143,6 +143,11 @@ func issuanceBody(is ci.Issuance) gen.CiIssuance {
 	if out.Claims == nil {
 		out.Claims = map[string]any{}
 	}
+	// The bundle's group IDs with their names now (R-CI-020): null for a group deleted since.
+	out.Groups = make([]gen.CiIssuanceGroup, 0, len(is.Groups))
+	for _, g := range is.Groups {
+		out.Groups = append(out.Groups, gen.CiIssuanceGroup{Id: g.ID, Name: nonEmpty(g.Name)})
+	}
 	// The bundle is shown in its stored form, the JSON of claims.Frozen (Q-CI-17).
 	raw, _ := json.Marshal(is.Grants)
 	_ = json.Unmarshal(raw, &out.Grants)

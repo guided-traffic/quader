@@ -27555,7 +27555,7 @@ components:
       type: object
       description: The record of one exchange (R-CI-020). It holds no token, no hash and no claim outside the allowlist.
       additionalProperties: false
-      required: [tokenId, issuer, mappingNames, subjectKind, projectId, jobId, claims, grants, grantedScope, crossProject, issuedAt, expiresAt, active, state]
+      required: [tokenId, issuer, mappingNames, subjectKind, projectId, jobId, claims, grants, groups, grantedScope, crossProject, issuedAt, expiresAt, active, state]
       properties:
         tokenId: {type: string, format: uuid}
         issuer: {type: string}
@@ -27577,6 +27577,10 @@ components:
         userLogin: {type: [string, "null"]}
         claims: {type: object, additionalProperties: true, description: The allowlisted claim snapshot.}
         grants: {type: object, additionalProperties: true, description: "The frozen use-time bundle (version 3): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps."}
+        groups:
+          type: array
+          description: "The groups the bundle lists, each once in the bundle's order, with the name each has now (R-CI-020): the bundle holds their principal IDs (R-AUTHZ-002). Empty in an Owner's view, whose project mappings list no group."
+          items: {$ref: "#/components/schemas/CiIssuanceGroup"}
         requestedScope: {type: [string, "null"]}
         grantedScope: {type: string, description: "The scope the token was issued with. Empty in an Owner's view, whose kept contributions show their own inline grants (Q-CI-52)."}
         crossProject: {type: boolean}
@@ -27593,6 +27597,13 @@ components:
             because it went with the principal of a deleted mapping; no revocation time is known.
         clientIp: {type: [string, "null"]}
         userAgent: {type: [string, "null"]}
+    CiIssuanceGroup:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string, description: The group's principal ID as the bundle holds it.}
+        name: {type: [string, "null"], description: "The group's name now; null when the group was deleted since the exchange, and it grants nothing then."}
     CiIssuanceList:
       type: object
       additionalProperties: false

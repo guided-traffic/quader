@@ -2,6 +2,7 @@ package ci
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -89,5 +90,40 @@ func TestR_CI_020_TheBulkRevokeNeedsAnIssuerAndAFilter(t *testing.T) {
 	}
 	if got := (RevokeFilter{Issuer: "g", JobID: "9"}).record(); len(got) != 2 || got["jobId"] != "9" {
 		t.Errorf("the event's filter %v", got)
+	}
+}
+
+// R-CI-020, R-AUTHZ-002: an issuance's bundle lists its groups by ID; the read names each by the name the group has now, once per
+// record in the order of the bundle, and a group deleted since keeps its ID without a name. A page reads the names of all its records'
+// groups at once, and a record without a group reads none.
+func TestR_CI_020_AnIssuancesGroupsAreNamedAndADeletedOneHasNoName(t *testing.T) {
+	bundle := func(groups ...[]string) claims.Frozen {
+		var f claims.Frozen
+		for i, g := range groups {
+			f.Add(claims.FrozenMapping{Ref: "ci:gitlab-main/m" + strconv.Itoa(i), ID: "m" + strconv.Itoa(i), Tier: "system", Groups: g, GrantVersion: 1})
+		}
+		return f
+	}
+	items := []Issuance{
+		{Grants: bundle([]string{"g-release", "g-gone"}, []string{"g-release", "g-deploy"})},
+		{Grants: bundle([]string{"g-deploy"})},
+		{Grants: bundle(nil)},
+	}
+	if got := bundleGroups(items); !slices.Equal(got, []string{"g-release", "g-gone", "g-deploy"}) {
+		t.Fatalf("the page asks for %v", got)
+	}
+	if got := bundleGroups(items[2:]); len(got) != 0 {
+		t.Fatalf("a record without a group asks for %v", got)
+	}
+	setGroups(items, map[string]string{"g-release": "release-managers", "g-deploy": "deployers"})
+	want := []IssuanceGroup{{ID: "g-release", Name: "release-managers"}, {ID: "g-gone"}, {ID: "g-deploy", Name: "deployers"}}
+	if !slices.Equal(items[0].Groups, want) {
+		t.Errorf("first record: %+v", items[0].Groups)
+	}
+	if !slices.Equal(items[1].Groups, []IssuanceGroup{{ID: "g-deploy", Name: "deployers"}}) {
+		t.Errorf("second record: %+v", items[1].Groups)
+	}
+	if items[2].Groups != nil {
+		t.Errorf("a record without a group has %+v", items[2].Groups)
 	}
 }

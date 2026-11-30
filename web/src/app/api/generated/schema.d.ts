@@ -11024,6 +11024,7 @@ export interface components {
          *       "disabledReason": null,
          *       "isAdmin": false,
          *       "adminVia": [],
+         *       "declaredRoles": [],
          *       "identities": [
          *         {
          *           "provider": "corp",
@@ -11836,6 +11837,8 @@ export interface components {
             grants: {
                 [key: string]: unknown;
             };
+            /** @description The groups the bundle lists, each once in the bundle's order, with the name each has now (R-CI-020): the bundle holds their principal IDs (R-AUTHZ-002). Empty in an Owner's view, whose project mappings list no group. */
+            groups: components["schemas"]["CiIssuanceGroup"][];
             requestedScope?: string | null;
             /** @description The scope the token was issued with. Empty in an Owner's view, whose kept contributions show their own inline grants (Q-CI-52). */
             grantedScope: string;
@@ -11860,6 +11863,12 @@ export interface components {
             state: "active" | "revoked" | "expired" | "removed";
             clientIp?: string | null;
             userAgent?: string | null;
+        };
+        CiIssuanceGroup: {
+            /** @description The group's principal ID as the bundle holds it. */
+            id: string;
+            /** @description The group's name now; null when the group was deleted since the exchange, and it grants nothing then. */
+            name: string | null;
         };
         CiIssuanceList: {
             items: components["schemas"]["CiIssuance"][];

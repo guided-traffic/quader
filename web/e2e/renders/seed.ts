@@ -1984,7 +1984,13 @@ export const repoId = (project: string, key: string): string =>
 const projectPlace = (project: string): string => `(SELECT 'project:' || id::text FROM project WHERE key = ${lit(project)})`;
 const repoPlace = (project: string, key: string): string => `('repository:' || ${repoId(project, key)}::text)`;
 
-/** The CI issuer and one issuance of the renders' CI project, so that the project is named by its path (R-LIM-034). */
+/** A group ID that names no group: the group a CI mapping listed and that was deleted since the exchange (R-CI-020, R-AUTHZ-002). */
+const deletedGroupId = '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d00';
+
+/**
+ * The CI issuer and one issuance of the renders' CI project, so that the project is named by its path (R-LIM-034). Its bundle is one
+ * system mapping that lists two groups by ID, `web-team` and one deleted since, which the issuance's detail names (R-CI-020).
+ */
 function ciIssuerSql(): string {
   return `
 INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, description)
@@ -1993,8 +1999,15 @@ SELECT gen_random_uuid(), ${lit(ciIssuer)}, 'gitlab', 'https://gitlab.renders.in
  WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(ciIssuer)});
 INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, project_path, job_id, claims,
                                 grants, granted_scope, issued_at, expires_at)
-SELECT gen_random_uuid(), i.id, '{}', '{}', 'id_token', ${lit(ciProject.id)}, ${lit(ciProject.path)}, '1', '{}', '[]', '', now(), now() + interval '1 hour'
-  FROM ci_issuers i
+SELECT gen_random_uuid(), i.id, ARRAY[m.id], '{release-publish}', 'id_token', ${lit(ciProject.id)}, ${lit(ciProject.path)}, '1', '{}',
+       jsonb_build_object('version', 3, 'issuer', i.name, 'issuerId', i.id::text, 'projectId', ${lit(ciProject.id)},
+         'projectPath', ${lit(ciProject.path)}, 'mappings', jsonb_build_array('ci:' || i.name || '/release-publish'),
+         'mappingIds', jsonb_build_array(m.id::text),
+         'contributions', jsonb_build_array(jsonb_build_object('ref', 'ci:' || i.name || '/release-publish', 'id', m.id::text,
+           'tier', 'system', 'grantVersion', 1, 'caps', jsonb_build_array('read'),
+           'groups', jsonb_build_array((SELECT id::text FROM principal WHERE kind = 'group' AND name = ${lit(group)}), ${lit(deletedGroupId)})))),
+       'read', now(), now() + interval '1 hour'
+  FROM ci_issuers i, (SELECT gen_random_uuid() AS id) m
  WHERE i.name = ${lit(ciIssuer)}
    AND NOT EXISTS (SELECT 1 FROM ci_token_issuances x WHERE x.issuer_id = i.id AND x.project_id = ${lit(ciProject.id)});
 `;

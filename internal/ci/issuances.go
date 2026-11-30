@@ -74,7 +74,56 @@ func (s *IssuanceStore) List(ctx context.Context, f IssuanceFilter) (IssuancePag
 	for _, r := range rows {
 		out.Items = append(out.Items, issuanceOf(r))
 	}
-	return out, nil
+	return out, s.nameGroups(ctx, out.Items)
+}
+
+// nameGroups sets each record's Groups from the group IDs of its bundle, with the names the groups have now, in one read for the
+// whole page: the bundle holds IDs since a mapping stores its groups by ID (R-CI-013, R-AUTHZ-002), and a reader names a group by
+// its name. A page without a group reads nothing.
+func (s *IssuanceStore) nameGroups(ctx context.Context, items []Issuance) error {
+	ids := bundleGroups(items)
+	if len(ids) == 0 {
+		return nil
+	}
+	var rows []q.CiGroupsByIDRow
+	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
+		var err error
+		rows, err = q.New(db).CiGroupsByID(ctx, ids)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	names := make(map[string]string, len(rows))
+	for _, r := range rows {
+		names[r.ID] = r.Name
+	}
+	setGroups(items, names)
+	return nil
+}
+
+// bundleGroups are the group IDs of the records' bundles, each once.
+func bundleGroups(items []Issuance) []string {
+	var ids []string
+	for _, is := range items {
+		for _, id := range is.Grants.Groups() {
+			if !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
+// setGroups sets each record's Groups in the order of its bundle, named by names; a group missing from names was deleted and keeps
+// its ID without a name.
+func setGroups(items []Issuance, names map[string]string) {
+	for i := range items {
+		items[i].Groups = nil
+		for _, id := range items[i].Grants.Groups() {
+			items[i].Groups = append(items[i].Groups, IssuanceGroup{ID: id, Name: names[id]})
+		}
+	}
 }
 
 // ListForProject returns the records of tokens whose contributing mappings include a mapping of the project's
@@ -105,7 +154,8 @@ func (s *IssuanceStore) ListForProject(ctx context.Context, project string, f Is
 	for _, r := range rows {
 		out.Items = append(out.Items, onlyProject(issuanceOf(q.CiIssuanceListRow(r)), ProjectTier(project)))
 	}
-	return out, nil
+	// A project's contributions list no group (claims.Frozen.Check), so this reads nothing; it keeps the record's shape one.
+	return out, s.nameGroups(ctx, out.Items)
 }
 
 // projectHiddenClaims are the claims of the snapshot a project's view leaves out (Q-CI-52): the person who started the
@@ -201,7 +251,12 @@ func (s *IssuanceStore) Get(ctx context.Context, tokenID string) (Issuance, Usag
 		}
 		return nil
 	})
-	return is, use, err
+	if err != nil {
+		return is, use, err
+	}
+	items := []Issuance{is}
+	err = s.nameGroups(ctx, items)
+	return items[0], use, err
 }
 
 // CleanupReplay is the body of ci-replay-cleanup (R-CI-018, R-CI-030): it deletes the replay rows whose

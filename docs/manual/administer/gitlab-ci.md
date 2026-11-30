@@ -120,7 +120,7 @@ of `web` builds it in **New mapping**, or sends it to `POST /api/v1/projects/web
 | `pipeline_source` | Pushes and pipelines started by hand; keep `merge_request_event` and `trigger` out of a writing mapping |
 
 **Ownership `bind_project`**, the default of every writing grant, binds each new package name to the GitLab project that first
-publishes it. Every other project gets `403 package_owned_by_other_owner`, even when its pattern matches. A name with versions but no
+publishes it. Every other project gets `403 package_owned_by_other_owner`, though its pattern matches. A name with versions but no
 owner is never taken over: a `manage` holder adds the owner first.
 
 ## Give a group read access
@@ -133,19 +133,20 @@ A read mapping at a higher priority number catches every other pipeline:
 | A group, by ID | `{"claim": "namespace_id", "in": ["4711", "4712"]}` |
 | Some projects | `{"claim": "project_id", "in": ["4242", "4243"]}` |
 
-An ID token carries only its immediate `namespace_id`: list every subgroup with projects, and add new ones by hand. A fork's merge
+An ID token carries only its immediate `namespace_id`: list every subgroup with projects; add new ones by hand. A fork's merge
 request pipeline contributes nothing unless **Pipelines from other projects** is `read_only`.
 
 ## Test a mapping with the dry run
 
-**Test with claims** evaluates the mappings against claims, never a token, and issues nothing. A pasted ID token is decoded in the
-browser and discarded. The answer shows each mapping looked at, its first failed leaf with expected and actual values, the grants and
-the lifetime. The claim snapshot of an issuance record, or of a refused exchange's audit event, is a ready input.
+**Test with claims** evaluates the mappings against claims, not a token, and issues nothing. A pasted ID token is decoded in the
+browser and discarded. The answer shows each mapping looked at, its first failed leaf with expected and actual value, grants and
+lifetime. The claim snapshot of an issuance record, or of a refused exchange's audit event, is a ready input.
 
 ## Issuance records
 
-**Issued tokens** holds one record per token: GitLab project, pipeline, job, ref, mapping, grants, claims and state, kept
-`ci.issuances.retention` (one year) after expiry, never the token. A publish's audit event carries the same token ID.
+**Issued tokens** holds one record per token: GitLab project, pipeline, job, ref, mapping, grants (a deleted group as "deleted
+group"), claims and state, kept `ci.issuances.retention` (one year) after expiry, never the token. The token's audit events carry
+its ID.
 
 ## Revoke CI tokens
 

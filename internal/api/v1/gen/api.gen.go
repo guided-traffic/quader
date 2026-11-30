@@ -11946,21 +11946,24 @@ type CiIssuance struct {
 	GrantedScope string `json:"grantedScope"`
 
 	// Grants The frozen use-time bundle (version 3): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps.
-	Grants         map[string]interface{} `json:"grants"`
-	IssuedAt       time.Time              `json:"issuedAt"`
-	Issuer         string                 `json:"issuer"`
-	JobId          string                 `json:"jobId"`
-	Jti            *string                `json:"jti,omitempty"`
-	MappingNames   []string               `json:"mappingNames"`
-	NamespaceId    *string                `json:"namespaceId,omitempty"`
-	PipelineId     *string                `json:"pipelineId,omitempty"`
-	PipelineSource *string                `json:"pipelineSource,omitempty"`
-	ProjectId      string                 `json:"projectId"`
-	ProjectPath    *string                `json:"projectPath,omitempty"`
-	Ref            *string                `json:"ref,omitempty"`
-	RefProtected   *bool                  `json:"refProtected,omitempty"`
-	RefType        *string                `json:"refType,omitempty"`
-	RequestedScope *string                `json:"requestedScope,omitempty"`
+	Grants map[string]interface{} `json:"grants"`
+
+	// Groups The groups the bundle lists, each once in the bundle's order, with the name each has now (R-CI-020): the bundle holds their principal IDs (R-AUTHZ-002). Empty in an Owner's view, whose project mappings list no group.
+	Groups         []CiIssuanceGroup `json:"groups"`
+	IssuedAt       time.Time         `json:"issuedAt"`
+	Issuer         string            `json:"issuer"`
+	JobId          string            `json:"jobId"`
+	Jti            *string           `json:"jti,omitempty"`
+	MappingNames   []string          `json:"mappingNames"`
+	NamespaceId    *string           `json:"namespaceId,omitempty"`
+	PipelineId     *string           `json:"pipelineId,omitempty"`
+	PipelineSource *string           `json:"pipelineSource,omitempty"`
+	ProjectId      string            `json:"projectId"`
+	ProjectPath    *string           `json:"projectPath,omitempty"`
+	Ref            *string           `json:"ref,omitempty"`
+	RefProtected   *bool             `json:"refProtected,omitempty"`
+	RefType        *string           `json:"refType,omitempty"`
+	RequestedScope *string           `json:"requestedScope,omitempty"`
 
 	// RevokedAt Set when the token row carries a revocation; absent when the token row is gone.
 	RevokedAt *time.Time `json:"revokedAt,omitempty"`
@@ -11994,6 +11997,15 @@ type CiIssuanceDetail struct {
 		PackagesDeployed []string   `json:"packagesDeployed"`
 		Requests         int64      `json:"requests"`
 	} `json:"usage"`
+}
+
+// CiIssuanceGroup defines model for CiIssuanceGroup.
+type CiIssuanceGroup struct {
+	// Id The group's principal ID as the bundle holds it.
+	Id string `json:"id"`
+
+	// Name The group's name now; null when the group was deleted since the exchange, and it grants nothing then.
+	Name *string `json:"name"`
 }
 
 // CiIssuanceList defines model for CiIssuanceList.

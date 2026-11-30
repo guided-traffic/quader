@@ -33,7 +33,10 @@ type Issuance struct {
 
 	Claims map[string]any
 	// Grants is the frozen use-time bundle: the same value api_token.ci_context holds (Q-CI-17).
-	Grants         claims.Frozen
+	Grants claims.Frozen
+	// Groups are the groups the bundle lists by ID ([claims.Frozen.Groups]), each with its name now; a group deleted since has
+	// none. The bundle keeps IDs (R-AUTHZ-002), so a reader sees the names only through the read.
+	Groups         []IssuanceGroup
 	RequestedScope string
 	GrantedScope   string
 	CrossProject   bool
@@ -47,6 +50,12 @@ type Issuance struct {
 	// State is the state the database computed for the record (Q-CI-52), one of the State constants. The
 	// filter ?active= and the representation read the same value.
 	State string
+}
+
+// IssuanceGroup is a group of an issuance's bundle: its principal ID and its name, empty when the group no longer exists.
+type IssuanceGroup struct {
+	ID   string
+	Name string
 }
 
 // The states of an issuance record (R-CI-020, Q-CI-52). Only StateActive is active.

@@ -19,6 +19,24 @@ import { Busy } from '../../shared/ui/busy';
 
 const pretty = (v: unknown): string => JSON.stringify(v, null, 2);
 
+/**
+ * The bundle as the detail shows it (R-CI-020): each group ID a contribution lists replaced by the group's name as `groups` of the record
+ * names it, and a group deleted since by the words "deleted group". The bundle keeps IDs (R-AUTHZ-002); a reader names a group by its name.
+ */
+export function namedGrants(issuance: Pick<CiIssuance, 'grants' | 'groups'>): unknown {
+  const names = new Map(issuance.groups.map((g) => [g.id, g.name ?? $localize`:@@ci.issuance.group-deleted:deleted group`]));
+  const contributions: unknown = issuance.grants['contributions'];
+  if (!Array.isArray(contributions)) return issuance.grants;
+  return {
+    ...issuance.grants,
+    contributions: contributions.map((c: unknown) => {
+      const groups: unknown = c && typeof c === 'object' ? (c as Record<string, unknown>)['groups'] : undefined;
+      if (!Array.isArray(groups)) return c;
+      return { ...(c as Record<string, unknown>), groups: groups.map((id: unknown) => (typeof id === 'string' ? (names.get(id) ?? id) : id)) };
+    }),
+  };
+}
+
 /** What the detail of one issued token opens with: the record from the list, and whether the usage can be read (R-CI-020). */
 export interface IssuanceDetailData {
   readonly issuance: CiIssuance;
@@ -95,11 +113,11 @@ export interface IssuanceDetailData {
         }
       </dl>
       <h3 i18n="@@ci.issuance.grants">Grants of the token</h3>
-      <!-- A block as tall as its lines: the dialog's body is the one thing that scrolls up and down (R-UI-215). A long line scrolls
-           the block sideways, so it is a tab stop for a keyboard user (WCAG 2.1.1, axe scrollable-region-focusable). -->
-      <pre translate="no" tabindex="0" i18n-aria-label="@@ci.issuance.grants" aria-label="Grants of the token">{{ grants }}</pre>
+      <!-- A block as tall as its lines: the dialog's body is the one thing that scrolls up and down (R-UI-215). A long line (a mapping's
+           reference of a long issuer and mapping name) wraps inside the block: scrolled sideways it was a second scroll in the dialog. -->
+      <pre translate="no" i18n-aria-label="@@ci.issuance.grants" aria-label="Grants of the token">{{ grants }}</pre>
       <h3 i18n="@@ci.issuance.claims">Claims at the time of the exchange</h3>
-      <pre translate="no" tabindex="0" i18n-aria-label="@@ci.issuance.claims" aria-label="Claims at the time of the exchange">{{ claims }}</pre>
+      <pre translate="no" i18n-aria-label="@@ci.issuance.claims" aria-label="Claims at the time of the exchange">{{ claims }}</pre>
     </div>
     <div class="dialog-actions">
       <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@ci.close">Close</button>
@@ -110,7 +128,8 @@ export interface IssuanceDetailData {
     pre {
       margin: 0 0 var(--quader-space-3);
       padding: var(--quader-space-2) var(--quader-space-3);
-      overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
       border: 1px solid var(--quader-border);
       border-radius: var(--quader-radius-s);
       font-size: 0.8125rem;
@@ -127,7 +146,7 @@ export class IssuanceDetailDialog {
 
   protected readonly usage = signal<CiIssuanceDetail['usage'] | null>(null);
   protected readonly error = signal<ApiError | null>(null);
-  protected readonly grants = pretty(this.data.issuance.grants);
+  protected readonly grants = pretty(namedGrants(this.data.issuance));
   protected readonly claims = pretty(this.data.issuance.claims);
 
   constructor() {

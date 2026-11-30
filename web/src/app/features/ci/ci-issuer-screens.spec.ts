@@ -365,6 +365,25 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     await expectAccessible(dialog);
   });
 
+  it('R-CI-020 the detail names the groups of the bundle, and a group deleted since as deleted, never by its ID', async () => {
+    const [kept, gone] = ['0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a21'];
+    const record = sampleIssuance({
+      grants: { version: 3, contributions: [{ ref: 'ci:gitlab/release', tier: 'system', groups: [kept, gone], grantVersion: 1 }] },
+      groups: [
+        { id: kept, name: 'release-managers' },
+        { id: gone, name: null },
+      ],
+    });
+    const { root, fixture } = await renderScreen(IssuancesPage, { setup: (g) => (ci(g).issuances = [record]) });
+    buttonByText(root, 'Details').click();
+    await sleep(fixture, 100);
+    const grants = text(overlay().querySelector('quader-ci-issuance-detail pre')!);
+    expect(grants).toContain('"release-managers"');
+    expect(grants).toContain('"deleted group"');
+    expect(grants).not.toContain(kept);
+    expect(grants).not.toContain(gone);
+  });
+
   it('R-CI-020 the bulk revoke needs an issuer and a narrowing filter, and the confirmation states how many tokens it revokes', async () => {
     const { root, fixture, get } = await renderScreen(IssuancesPage, {
       setup: (g) => (ci(g).issuances = [sampleIssuance(), sampleIssuance({ tokenId: '33333333-3333-4333-8333-333333333333' }), sampleIssuance({ tokenId: '44444444-4444-4444-8444-444444444444', active: false })]),

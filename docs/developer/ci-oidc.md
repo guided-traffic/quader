@@ -556,7 +556,8 @@ answer, the prefix order, the replay margin, the issuer re-read). The gaps are H
 - **The bundle is version 3.** Write `claims.FrozenVersion`; set `Frozen.AuthzEpoch` from the transaction (`CiExchangeClock`) and a
   contribution's `ExpiresAt` only when its window is shorter than the token's; every contribution carries `GrantVersion` (at least 1)
   and a system tier's group IDs. `DecodeFrozen` reads version 3 only; a reader of an issuance record's `grants` (the issuance views)
-  sees `expiresAt`, `authzEpoch`, `grantVersion` and group IDs.
+  sees `expiresAt`, `authzEpoch`, `grantVersion` and group IDs, and the record's `groups` names each ID as the group is called now,
+  `null` for one deleted since (`nameGroups` of [issuances.go](../../internal/ci/issuances.go), one `CiGroupsByID` per page).
 - **The evaluator drops contributions.** Code that builds a CI `Subject` by hand (a test) and expects every contribution to count either
   lists the mappings in `Snapshot.CIMappings` at the contributions' grant versions or sets `Frozen.AuthzEpoch` above the index's epoch (`laterEpoch` in
   [authz/ci_test.go](../../internal/authz/ci_test.go)). The grant index reads `CiMappingsActive` in its snapshot.
@@ -601,7 +602,7 @@ The owner's choice D5 (c) of 2026-11-30 closes three gaps where each arises ([R-
 
 | Gap | What holds now | Where |
 |---|---|---|
-| a group created again under a listed name (was H-417) | a mapping stores its groups by principal ID (`storedGrants`), a read shows the names of those that exist (`fillGroupNames`), the bundle and the evaluator use the IDs | [mappings_store.go](../../internal/ci/mappings_store.go), [mappings_read.go](../../internal/ci/mappings_read.go), [authz/ci.go](../../internal/authz/ci.go) |
+| a group created again under a listed name (was H-417) | a mapping stores its groups by principal ID (`storedGrants`), a read shows the names of those that exist (`fillGroupNames`), an issuance record's read names its bundle's IDs (`nameGroups`), the bundle and the evaluator use the IDs | [mappings_store.go](../../internal/ci/mappings_store.go), [mappings_read.go](../../internal/ci/mappings_read.go), [authz/ci.go](../../internal/authz/ci.go) |
 | a narrowed mapping's issued tokens (was H-415) | every replacement that `widens` does not accept (the restore's `mappingNarrower`, read in reverse) runs `endGrants`: `RevokeMappingTx`, `CiMappingEndGrants` (`grant_version + 1`), the area `authz`; `ciContributes` compares the contribution's `GrantVersion` with `CiMappingsActive`'s | [mappings_write.go](../../internal/ci/mappings_write.go), [journal_replay.go](../../internal/ci/journal_replay.go) `writeMapping`, [authz/ci.go](../../internal/authz/ci.go) |
 | a policy widened after the save (was H-412) | `authz.Service` calls `ServiceOptions.CIGuard` after a create's or update's entries are written; `ci.PolicyGuard` reads the mappings the entries reach (`CiMappingsOfPolicy`), their actions (`mappingActions`) and applies `claims.WriteRuleViolation`; 409 `mappings_widened`, names only for `authz.ShowsCIMappings` (the handlers pass it to a holder of `ci:read`) or the policy's own project | [policy_guard.go](../../internal/ci/policy_guard.go), [authz/store.go](../../internal/authz/store.go), [authz_api.go](../../internal/api/v1/authz_api.go) `policyWriteOpts` |
 

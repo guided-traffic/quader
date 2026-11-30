@@ -135,6 +135,7 @@ export function sampleIssuance(over: Partial<CiIssuance> = {}): CiIssuance {
     userLogin: 'alice',
     claims: { project_path: 'team-a/app', ref: 'v1.0.0' },
     grants: { inline: [{ repositories: ['npm-internal'], actions: ['read', 'deploy'] }] },
+    groups: [],
     requestedScope: null,
     grantedScope: 'read deploy:npm-internal',
     crossProject: false,

@@ -10535,6 +10535,15 @@
         <target>Mindestens eines davon</target>
       </segment>
     </unit>
+    <unit id="ci.issuance.group-deleted">
+      <notes>
+        <note category="location">src/app/features/ci/issuance-list.ts:27</note>
+      </notes>
+      <segment>
+        <source>deleted group</source>
+        <target>gelöschte Gruppe</target>
+      </segment>
+    </unit>
     <unit id="ci.cond.all-label">
       <notes>
         <note category="location">src/app/features/ci/condition-builder.ts:289</note>
@@ -10546,7 +10555,7 @@
     </unit>
     <unit id="ci.issuance.title">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:38,39</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:56,57</note>
       </notes>
       <segment>
         <source>Issued token</source>
@@ -10555,7 +10564,7 @@
     </unit>
     <unit id="ci.issuance.state">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:44,46</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:62,64</note>
       </notes>
       <segment>
         <source>State</source>
@@ -10564,7 +10573,7 @@
     </unit>
     <unit id="ci.issuance.revoked">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:47</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:65</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -10573,8 +10582,8 @@
     </unit>
     <unit id="ci.issuance.active">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:49,50</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:258,259</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:67,68</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:277,278</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -10583,7 +10592,7 @@
     </unit>
     <unit id="ci.issuance.removed">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:51,52</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:69,70</note>
       </notes>
       <segment>
         <source>Removed with its mapping</source>
@@ -10592,8 +10601,8 @@
     </unit>
     <unit id="ci.issuance.expired">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:53,54</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:262,263</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:71,72</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:281,282</note>
       </notes>
       <segment>
         <source>Expired</source>
@@ -10602,7 +10611,7 @@
     </unit>
     <unit id="ci.issuance.token-id">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:56,57</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:74,75</note>
       </notes>
       <segment>
         <source>Token ID</source>
@@ -10611,7 +10620,7 @@
     </unit>
     <unit id="ci.issuance.issuer">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:58,59</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:76,77</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -10620,7 +10629,7 @@
     </unit>
     <unit id="ci.issuance.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:60,62</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:78,80</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -10629,7 +10638,7 @@
     </unit>
     <unit id="ci.issuance.project">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:68,69</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:86,87</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -10638,7 +10647,7 @@
     </unit>
     <unit id="ci.issuance.job">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:70,71</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:88,89</note>
       </notes>
       <segment>
         <source>Pipeline and job</source>
@@ -10647,7 +10656,7 @@
     </unit>
     <unit id="ci.issuance.ref">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:73</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:91</note>
       </notes>
       <segment>
         <source>Ref</source>
@@ -10656,7 +10665,7 @@
     </unit>
     <unit id="ci.issuance.user">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:74,75</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:92,93</note>
       </notes>
       <segment>
         <source>Started by</source>
@@ -10665,7 +10674,7 @@
     </unit>
     <unit id="ci.issuance.issued">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:76,77</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:94,95</note>
       </notes>
       <segment>
         <source>Issued</source>
@@ -10674,7 +10683,7 @@
     </unit>
     <unit id="ci.issuance.expires">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:78,79</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:96,97</note>
       </notes>
       <segment>
         <source>Expires</source>
@@ -10683,7 +10692,7 @@
     </unit>
     <unit id="ci.issuance.requested-scope">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:80,81</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:98,99</note>
       </notes>
       <segment>
         <source>Requested scope</source>
@@ -10692,7 +10701,7 @@
     </unit>
     <unit id="ci.issuance.granted-scope">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:82,83</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:100,101</note>
       </notes>
       <segment>
         <source>Granted scope</source>
@@ -10701,7 +10710,7 @@
     </unit>
     <unit id="ci.issuance.client">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:84,85</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:102,103</note>
       </notes>
       <segment>
         <source>Client</source>
@@ -10710,7 +10719,7 @@
     </unit>
     <unit id="ci.issuance.usage">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:87,89</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:105,107</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -10719,7 +10728,7 @@
     </unit>
     <unit id="ci.issuance.usage-text">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:89,90</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:107,108</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ u.requests }}"/> requests, last used</source>
@@ -10728,8 +10737,8 @@
     </unit>
     <unit id="ci.issuance.grants">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:97,98</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:100,101</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:115,116</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:118,119</note>
       </notes>
       <segment>
         <source>Grants of the token</source>
@@ -10738,8 +10747,8 @@
     </unit>
     <unit id="ci.issuance.claims">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:101,102</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:102,104</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:119,120</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:120,122</note>
       </notes>
       <segment>
         <source>Claims at the time of the exchange</source>
@@ -10748,7 +10757,7 @@
     </unit>
     <unit id="ci.close">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:105,107</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:123,125</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -10757,7 +10766,7 @@
     </unit>
     <unit id="ci.issuances.revoke-matching">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:175,178</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:194,197</note>
       </notes>
       <segment>
         <source> Revoke matching tokens </source>
@@ -10766,8 +10775,8 @@
     </unit>
     <unit id="ci.issuances.f.issuer">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:181</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:321</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:200</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:340</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -10776,8 +10785,8 @@
     </unit>
     <unit id="ci.issuances.f.project-id">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:184</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:322</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:203</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:341</note>
       </notes>
       <segment>
         <source>GitLab project ID</source>
@@ -10786,9 +10795,9 @@
     </unit>
     <unit id="ci.issuances.f.project-path">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:185</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:323</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:414</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:204</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:342</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:433</note>
       </notes>
       <segment>
         <source>Project path</source>
@@ -10797,8 +10806,8 @@
     </unit>
     <unit id="ci.issuances.f.pipeline">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:186</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:324</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:205</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:343</note>
       </notes>
       <segment>
         <source>Pipeline ID</source>
@@ -10807,8 +10816,8 @@
     </unit>
     <unit id="ci.issuances.f.job">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:188</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:325</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:207</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:344</note>
       </notes>
       <segment>
         <source>Job ID</source>
@@ -10817,8 +10826,8 @@
     </unit>
     <unit id="ci.issuances.f.mapping">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:190</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:326</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:209</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:345</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -10827,9 +10836,9 @@
     </unit>
     <unit id="ci.issuances.f.state">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:192</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:327</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:415</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:211</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:346</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:434</note>
       </notes>
       <segment>
         <source>State</source>
@@ -10838,9 +10847,9 @@
     </unit>
     <unit id="ci.issuances.f.from">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:194</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:328</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:416</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:213</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:347</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:435</note>
       </notes>
       <segment>
         <source>Issued from</source>
@@ -10849,9 +10858,9 @@
     </unit>
     <unit id="ci.issuances.f.to">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:195</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:329</note>
-        <note category="location">src/app/features/ci/issuance-list.ts:417</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:214</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:348</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:436</note>
       </notes>
       <segment>
         <source>Issued until</source>
@@ -10860,7 +10869,7 @@
     </unit>
     <unit id="ci.issuances.revoke-unsupported">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:202,203</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:221,222</note>
       </notes>
       <segment>
         <source>The bulk revoke acts on the issuer, project ID, pipeline ID, job ID and mapping only. It would revoke more than the list shows while these filters are applied:</source>
@@ -10869,7 +10878,7 @@
     </unit>
     <unit id="ci.issuances.revoke-note">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:207,211</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:226,230</note>
       </notes>
       <segment>
         <source> To revoke in bulk, filter by one issuer and by a project ID, a pipeline ID, a job ID or a mapping, then apply the filters. </source>
@@ -10878,7 +10887,7 @@
     </unit>
     <unit id="ci.issuances.loading">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:223,224</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:242,243</note>
       </notes>
       <segment>
         <source>Loading the issued tokens.</source>
@@ -10887,7 +10896,7 @@
     </unit>
     <unit id="ci.issuance.revoked-short">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:256,257</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:275,276</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -10896,7 +10905,7 @@
     </unit>
     <unit id="ci.issuance.removed-short">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:260,261</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:279,280</note>
       </notes>
       <segment>
         <source>Removed</source>
@@ -10905,7 +10914,7 @@
     </unit>
     <unit id="ci.issuances.details">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:266,268</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:285,287</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -10914,7 +10923,7 @@
     </unit>
     <unit id="ci.issuances.empty-none">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:316</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:335</note>
       </notes>
       <segment>
         <source>There is no CI token yet.</source>
@@ -10923,7 +10932,7 @@
     </unit>
     <unit id="ci.issuances.empty">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:317</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:336</note>
       </notes>
       <segment>
         <source>No CI token matches.</source>
@@ -10932,7 +10941,7 @@
     </unit>
     <unit id="ci.issuances.state.any">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:342</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:361</note>
       </notes>
       <segment>
         <source>Any</source>
@@ -10941,7 +10950,7 @@
     </unit>
     <unit id="ci.issuances.state.active">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:343</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:362</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -10950,7 +10959,7 @@
     </unit>
     <unit id="ci.issuances.state.inactive">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:344</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:363</note>
       </notes>
       <segment>
         <source>Expired or revoked</source>
@@ -10959,7 +10968,7 @@
     </unit>
     <unit id="ci.issuances.caption">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:346</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:365</note>
       </notes>
       <segment>
         <source>Issued CI tokens</source>
@@ -10968,7 +10977,7 @@
     </unit>
     <unit id="ci.issuances.col.issued">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:348</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:367</note>
       </notes>
       <segment>
         <source>Issued</source>
@@ -10977,7 +10986,7 @@
     </unit>
     <unit id="ci.issuances.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:349</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:368</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -10986,7 +10995,7 @@
     </unit>
     <unit id="ci.issuances.col.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:350</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:369</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -10995,7 +11004,7 @@
     </unit>
     <unit id="ci.issuances.col.project">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:351</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:370</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -11004,7 +11013,7 @@
     </unit>
     <unit id="ci.issuances.col.job">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:352</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:371</note>
       </notes>
       <segment>
         <source>Pipeline / job</source>
@@ -11013,7 +11022,7 @@
     </unit>
     <unit id="ci.issuances.col.ref">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:353</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:372</note>
       </notes>
       <segment>
         <source>Ref</source>
@@ -11022,7 +11031,7 @@
     </unit>
     <unit id="ci.issuances.col.state">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:354</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:373</note>
       </notes>
       <segment>
         <source>State</source>
@@ -11031,7 +11040,7 @@
     </unit>
     <unit id="ci.issuances.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:355</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:374</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -11040,7 +11049,7 @@
     </unit>
     <unit id="ci.issuances.none-to-revoke">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:469</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:488</note>
       </notes>
       <segment>
         <source>No active token matches the filters.</source>
@@ -11049,7 +11058,7 @@
     </unit>
     <unit id="ci.issuances.revoke-title">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:473</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:492</note>
       </notes>
       <segment>
         <source>Revoke <ph id="0" equiv="count" disp="count"/> tokens?</source>
@@ -11058,7 +11067,7 @@
     </unit>
     <unit id="ci.issuances.revoke-text">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:475</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:494</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="count" disp="count"/> active tokens that match the applied filters stop working at once on every replica. Running jobs that use them fail. This cannot be undone.</source>
@@ -11067,7 +11076,7 @@
     </unit>
     <unit id="ci.issuances.revoke-confirm">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:477</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:496</note>
       </notes>
       <segment>
         <source>Revoke <ph id="0" equiv="count" disp="count"/> tokens</source>
@@ -11076,7 +11085,7 @@
     </unit>
     <unit id="ci.issuances.revoked">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:481</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:500</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="revoked"/> tokens revoked.</source>
