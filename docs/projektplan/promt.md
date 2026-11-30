@@ -532,7 +532,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   stale (the Bastion's row listed one of its 74 gaps); the thirteen rows it touched are rebuilt, the others may still be stale, and
   nothing checks them. **Not confirmed:** whether a push through a virtual repository while a member's check is pending ends in
   `MANIFEST_BLOB_UNKNOWN` (read, not run).
-- **The red signatures test was a defect of the product, repaired and landed at 20:50 (two commits).** Removing or changing an
+- **The red signatures test was a defect of the product, repaired and landed at 20:38 (two commits).** Removing or changing an
   anchor made the invalid verdicts due and started only the trust job; nothing started `signature-verify`, the one job that takes
   due rows, so a verdict waited for the scheduled run, up to five minutes (`quader migrate`'s store had no such wake at all). The
   test passed locally because an upload's own check happened to start after the removal. Shown both ways: with the wake off the
@@ -544,6 +544,31 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   gates all green, the area `signatures` once (40 s). **Not verified:** the lock order's freedom from deadlock is reasoned, not shown
   against PostgreSQL. **Left:** a refreshed public root raises the epoch and computes no `log_entry_invalid` verdict again; a check
   that names a block being removed at that moment fails on the foreign key and is retried.
+- **Pushed at 20:38 (`d84117a66`): the sweep, the gaps, the plan and the two signature repairs.** Until 22:00 no run is attended (the
+  owner's windows); the local work goes on. **Started at 20:38, one builder** (`.dev/briefs/beta-leftovers.md`): the gap index of
+  `docs/security/README.md` generated and checked by the coverage tool instead of written by hand; E2.9's drain during a cold
+  install as an in-process test; R-LIM-006's two cases without a test. Not built in this run, each recorded where it stands: the
+  platform matrix's smoke subset (R-HA-049, H-805: work on kind), the backup CronJob firing by its own schedule (kind), a return to
+  the page after the sign-in from `/docs`.
+- **20:51, read on the owner's question what is still open: two more areas red on `main`, both caused by today's landings, and
+  the landing's gate is why.** `integration (shard c)`, area `bastion`, five tests since `7dd50b2bc` (the Bastion intake's
+  package, whose builder ran `limits`, `bastioniface` and `bastionreg` and not `bastion`): the rule that a report from outside the
+  registration's networks speaks for no caller's address meets a stack, and perhaps installations, whose registration holds no
+  such network. `integration (shard a)`, area `npm`, `TestR_CUR_009_…` since `d3c6abdfc` (the catalogue guard's builder did not
+  run `npm`). The signatures' area in shard d is the failure repaired at 20:38. **Two builders started at 20:55**, each to decide
+  from the specification whether product or test is wrong. **The landing's fault:** its gate on the final stack ran the full unit
+  run and the migration areas, not every integration area; the gate that closes this run runs every area, as the night of
+  2026-11-28 had already taught. Releases are not held (integration does not gate); the newest is of the 19:55 landing.
+- **The `npm` area's red test was a regression of today's catalogue guard, in the product, repaired and landed (one commit).** The
+  guard had been wired to the decision a forwarded search asks, which in the mode "only what is allowed" withholds every term no
+  allow rule covers: every search of the tab Upstream for a package not yet allowed answered an empty page, for the reader and for
+  the Maintainer who would ask for it. It was released with the 20:07 landing and live for about an hour and a half. The catalogue
+  asks `Routing.Protects` now: a blocked term, an exclude pattern, the stems of both and a global claim are kept from the
+  upstream, the allow list is not a reason to keep a term (R-CUR-008's own text; the lookup by exact name sends any name anyway,
+  H-1721). `TestR_CUR_008_TheCatalogueSearchIsGuardedByWhatProtectsANameNotByTheAllowList` (unit); the area `npm` green (481 s).
+  Every format's catalogue search runs through that one engine; no other format's area holds the case. The owner's installation
+  (configuration read): its Bastion's registration lists the pod network as egress, so the intake's new network rule should not
+  touch it; not shown by an audit event.
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 
