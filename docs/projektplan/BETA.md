@@ -1179,12 +1179,13 @@ no test shows is written down as not verified. The owner's walk of the screens g
   since 2026-11-08), the roadmap brought in line with what was built, and one closing run on the commit that closes this plan (`Test and
   Release` with `closing=true` for the runs against the public registries, with Valkey stopped and the fuzz legs of E2.1, E2.2, E2.6, E3.1,
   E3.2 and E3.6, which last ran on 2026-10-31; `upgrade-release` for E5.4)
-- 🟡 Beta documentation: installation guide, configuration reference, known limitations. The [manual](../manual/README.md) was rewritten
+- 🟢 Beta documentation: installation guide, configuration reference, known limitations. The [manual](../manual/README.md) was rewritten
   on 2026-11-29 (55 pages, 61,100 words, 19 diagrams, 45 screenshots held fresh by a check), is served by the `api` role under `/docs` and as a
   container of its own (R-API-054, R-ARCH-039); the references of every configuration key, Helm value, API operation, error code and audit
   event are generated from the code and cannot go stale (`make generate-check` gates a release). The installation and configuration pages
-  matched the chart and the code where sampled on 2026-11-30. In work: the known limitations swept against the landings since the page was
-  written, with a part "Not verified", and the install page's list of pods
+  matched the chart and the code where sampled on 2026-11-30. The known limitations were swept on that day against what landed since the
+  page was written (a stale row gone, eight added, each checked against code or spec) and carry a part "Not verified"; the install page
+  lists every pod a default installation runs. Not read again in that sweep: the limitations' rows on backup, audit and storage
   - 🟢 The manual uses the width it has (owner, 2026-11-02; [Q-UI-97](../spec/api-and-ui.md#q-ui-97--the-manuals-article-takes-the-width-of-its-column-only-the-prose-keeps-a-measure)): on a wide screen the article and its tables widen instead of
     a narrow column with words broken mid-word in table cells; prose up to 110 characters a line, tables that are still too wide scroll in their own box
 - 🟢 Design language in both colour schemes. Colours, type and measures are those of the owner's GitLab since 2026-11-06 (Q-UI-128), on

@@ -404,6 +404,16 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the design-language page says which contrast checks run. Its gates: build, vet, lint, `chart-lint`, `chart-test`,
   `generate-check`, the coverage check and links, the manual's tests; the landing ran the coverage check, the links and the
   generators again. Not re-read by the writer: the limitations page's rows on backup, audit and storage.
+- **`main` is green again, read at 18:40:** `Test and Release` 46466641778 ended green in every job (three red runs before it). The
+  release it cut is published (`Release Docker & Helm` green). **The owner's installation, read at 18:42:** both HelmReleases
+  upgraded to that release's chart (`quader`, `quader-bastion`), the seven Deployments ready on its image, eleven certificates
+  ready, `302` to `/ui/` through its ingress. Runs 46472855070 (package A) and 46474655419 (the manual and the gaps) are queued.
+- **18:52, the host is overloaded, and that is the development agent's doing:** load 135 on 20 cores with seven builders, most of
+  them in their gates at once (rule 10's four were exceeded for the four blockers' sake at 18:13 to 18:19). `make lint` is serial
+  across the worktrees and one run stood at 35 minutes. Every builder was told: a test that fails now and passes alone is a load
+  failure, one line in its report and not chased; heavy gates one at a time; the blockers' commits are reported to the landing as
+  soon as their package's unit tests are green. No further builder is started until the count is back at four. **For the next
+  run:** a blocker found while four builders run takes the place of one that is stopped or waits, it is not added on top.
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 
