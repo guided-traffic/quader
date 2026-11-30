@@ -605,7 +605,9 @@ it.
 
 - updates email, `email_verified` and display name from the claims;
 - renames the user to a changed mapped username if `sync_username` is true and the new name is
-  free; otherwise it keeps the old name and emits `user.rename_conflict`;
+  free; otherwise it keeps the old name and emits `user.rename_conflict`. A user that `authz.role_bindings` binds
+  ([authorization.md](authorization.md) R-AUTHZ-010) keeps the name the values file declares, and the event carries the reason
+  `declared`: the rename would free the name for another identity that the next `quader migrate` resolves it to;
 - records `last_login_at`, `last_interactive_auth_at` and the mapped claim values
   (`last_claims`), with the state of the group claim of R-AUTH-008. Raw tokens are never stored.
 

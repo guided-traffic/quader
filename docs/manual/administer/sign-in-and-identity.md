@@ -139,11 +139,11 @@ config:
         group: platform-admins
 ```
 
-- A missing group is created empty, so the binding holds before anyone signs in; a missing user or service account fails the Job.
-- **System roles** shows these bindings as **Helm configuration**, without **Unbind**; an entry removed from the list is unbound at the
-  next upgrade, but never the last administrator while the break-glass account is disabled.
-- Whoever changes the group at the provider decides who administers Quader. After an upgrade, the Job's log says `role bindings of the
-  configuration applied`.
+- A missing group is created empty; a missing user or service account fails the Job.
+- Declare a user after that person signed in; it keeps the name when the provider renames it (reason `declared`).
+- **System roles** shows these bindings as **Helm configuration**, without **Unbind**; a removed entry is unbound at the next upgrade,
+  never the last administrator while break-glass is disabled.
+- Whoever changes the group at the provider decides who administers Quader. The Job logs `role bindings of the configuration applied`.
 
 ## Sessions
 

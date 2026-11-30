@@ -20,7 +20,7 @@ func TestR_AUTHZ_010_TheValuesBindAgainWhatAReplayRemoved(t *testing.T) {
 	e.stack.User("pa", "platform-admins")
 	e.stack.User("keeper", "keepers")
 	gid, keep := e.principalID("group", "platform-admins"), e.principalID("group", "keepers")
-	e.stack.Exec("INSERT INTO authz_role_binding (role, principal_id, source) VALUES ('admin', $1::uuid, 'configuration'), ('auditor', $2::uuid, 'configuration')", gid, keep)
+	e.stack.Exec("INSERT INTO authz_role_binding (role, principal_id, source, declared_name) VALUES ('admin', $1::uuid, 'configuration', 'platform-admins'), ('auditor', $2::uuid, 'configuration', 'keepers')", gid, keep)
 	declared := []config.AuthzRoleBinding{{Role: "admin", Group: "platform-admins"}, {Role: "auditor", Group: "keepers"}}
 	svc, groups := e.declaredServices()
 

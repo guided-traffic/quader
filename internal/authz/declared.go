@@ -160,6 +160,9 @@ func resolveDeclared(ctx context.Context, tx meta.Tx, qs *q.Queries, declared []
 	for i, b := range declared {
 		key := fmt.Sprintf("authz.role_bindings[%d]", i)
 		d, problem, err := resolveOne(ctx, tx, qs, b, groups, out)
+		if err == nil && problem == "" {
+			problem, err = boundElsewhere(ctx, qs, d)
+		}
 		switch {
 		case err != nil:
 			return nil, fmt.Errorf("%s: %w", key, err)
@@ -239,11 +242,26 @@ func resolveOne(ctx context.Context, tx meta.Tx, qs *q.Queries, b config.AuthzRo
 	return d, "", nil
 }
 
+// boundElsewhere refuses a declaration whose name resolves to another principal than the one the configuration bound the role to for
+// the same declaration (R-AUTHZ-010, Q-AUTHZ-235): the name moved, and moving the role with it would give it to whoever holds the
+// name now. A sign-in never renames a principal a declaration binds, so only a rename around the product reaches this.
+func boundElsewhere(ctx context.Context, qs *q.Queries, d declaredBinding) (string, error) {
+	rows, err := qs.AuthzDeclaredBindingElsewhere(ctx, q.AuthzDeclaredBindingElsewhereParams{
+		Role: string(d.role), DeclaredName: d.ref.Name, Kind: string(d.ref.Kind), PrincipalID: d.id,
+	})
+	if err != nil || len(rows) == 0 {
+		return "", err
+	}
+	return fmt.Sprintf("%s now names the principal %s, but the role %s is bound for this entry to the principal %s, now named %q; the name "+
+		"moved, and the role does not follow it (declaration_moved): remove the entry and run the upgrade, then declare the name again",
+		d.ref, d.id, d.role, rows[0].PrincipalID, rows[0].PrincipalName), nil
+}
+
 // declare writes one declared binding: an insert, the take-over of a binding
 // the API made, or nothing when the configuration keeps it already. It returns
 // the change to audit, nil for none.
 func (s *Service) declare(ctx context.Context, tx meta.Tx, qs *q.Queries, d declaredBinding, out *DeclaredOutcome) (*declaredChange, error) {
-	n, err := qs.AuthzInsertDeclaredBinding(ctx, q.AuthzInsertDeclaredBindingParams{Role: string(d.role), PrincipalID: d.id})
+	n, err := qs.AuthzInsertDeclaredBinding(ctx, q.AuthzInsertDeclaredBindingParams{Role: string(d.role), PrincipalID: d.id, DeclaredName: d.ref.Name})
 	if err != nil {
 		if postgres.IsState(err, stateAccountOutsideProject) {
 			return nil, fmt.Errorf("%w: %s belongs to a project and takes no system role (role_not_allowed)", ErrDeclared, d.ref)
@@ -254,7 +272,7 @@ func (s *Service) declare(ctx context.Context, tx meta.Tx, qs *q.Queries, d decl
 	if n == 1 {
 		out.Bound = append(out.Bound, d.String())
 	} else {
-		m, err := qs.AuthzAdoptBinding(ctx, q.AuthzAdoptBindingParams{Role: string(d.role), PrincipalID: d.id})
+		m, err := qs.AuthzAdoptBinding(ctx, q.AuthzAdoptBindingParams{Role: string(d.role), PrincipalID: d.id, DeclaredName: d.ref.Name})
 		if err != nil || m == 0 {
 			return nil, err
 		}

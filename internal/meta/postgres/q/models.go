@@ -318,11 +318,12 @@ type AuthzProjectPolicyEntry struct {
 }
 
 type AuthzRoleBinding struct {
-	Role        string
-	PrincipalID pgtype.UUID
-	GrantedBy   pgtype.UUID
-	GrantedAt   pgtype.Timestamptz
-	Source      string
+	Role         string
+	PrincipalID  pgtype.UUID
+	GrantedBy    pgtype.UUID
+	GrantedAt    pgtype.Timestamptz
+	Source       string
+	DeclaredName pgtype.Text
 }
 
 type BackupBlobPin struct {

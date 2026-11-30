@@ -235,11 +235,19 @@ func (p *PGProvisioner) resolveUser(ctx context.Context, tx meta.Tx, qs *q.Queri
 
 // rename applies the mapped username of a returning login (R-AUTH-007): with
 // sync_username and a free name the user is renamed, otherwise the old name stays
-// and user.rename_conflict is recorded.
+// and user.rename_conflict is recorded. A user that authz.role_bindings binds keeps
+// its name, which the values file declares (reason declared): the sign-in would move
+// the name away from the role, and free it for another identity that the next
+// quader migrate would resolve it to (R-AUTHZ-010, Q-AUTHZ-235).
 func (p *PGProvisioner) rename(ctx context.Context, tx meta.Tx, qs *q.Queries, c LoginClaims, id, old string) (bool, error) {
 	actor := audit.Actor{Kind: "user", ID: id, Name: old}
 	subject := audit.Subject{Kind: "user", ID: id, Name: old}
-	if c.SyncUsername {
+	reason, err := keepsName(ctx, qs, c, id)
+	if err != nil {
+		return false, err
+	}
+	if reason == "" {
+		reason = "username_taken"
 		rows, err := qs.IdentityRenamePrincipal(ctx, q.IdentityRenamePrincipalParams{ID: id, Name: c.Username})
 		if err != nil {
 			return false, err
@@ -259,9 +267,22 @@ func (p *PGProvisioner) rename(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 		}
 	}
 	return false, p.rec.RecordTx(ctx, tx, audit.Event{
-		Type: audit.EventUserRenameConflict, Outcome: audit.Failure, Reason: "username_taken", Actor: actor, Source: c.Source, Subject: subject,
+		Type: audit.EventUserRenameConflict, Outcome: audit.Failure, Reason: reason, Actor: actor, Source: c.Source, Subject: subject,
 		Details: details(map[string]string{"source": "jit", "wanted": c.Username}),
 	})
+}
+
+// keepsName is why a returning login keeps the user's name before a rename is tried: without sync_username the name stays (recorded as
+// username_taken, as it always was), and a user a declared binding names keeps it (declared); "" when the rename may be tried.
+func keepsName(ctx context.Context, qs *q.Queries, c LoginClaims, id string) (string, error) {
+	if !c.SyncUsername {
+		return "username_taken", nil
+	}
+	declared, err := qs.IdentityDeclaredRoles(ctx, id)
+	if err != nil || len(declared) == 0 {
+		return "", err
+	}
+	return "declared", nil
 }
 
 // syncGroups makes the user's oidc:<provider> memberships exactly the target set

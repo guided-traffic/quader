@@ -1326,8 +1326,13 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
     `role_binding_managed_by_configuration` through the API and the commands alike (`guardDeclaredBinding`), so the binding
     never goes with the principal's row or its name; the entry is removed from the configuration first. A group, a user and an
     instance-wide service account read their configuration roles as `declaredRoles`, and their screens offer **Delete** (a group's
-    name too) unavailable with the key (R-UI-270). A user's name stays its identity provider's: a rename there moves the binding
-    with the principal, and the next `quader migrate` stops, naming the declared name that no longer exists.
+    name too) unavailable with the key (R-UI-270). A user that a configuration binding names keeps its name when its identity
+    provider renames it: the sign-in does not apply the new username and records `user.rename_conflict` with the reason
+    `declared` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-007), so the declared name never comes free
+    for another identity. A binding keeps the name it was declared for (`declared_name`); a declaration whose name resolves to
+    another principal than the one bound for it stops `quader migrate` (`declaration_moved`, naming both principals) instead of
+    moving the role. A declaration names a user by its username, so the first identity that signs in with that username is the
+    one it binds ([permissions.md](../security/permissions.md#role-bindings-from-the-configuration)).
   - The values file wins at every run ([Q-AUTHZ-235](#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)):
     a declared binding a journal replay removed after a restore, by an unbinding or with its group, is bound again (the group
     created again) by the next `quader migrate`.
@@ -1357,6 +1362,10 @@ Acceptance criteria:
   is bound to `admin`; a user whose IdP groups map to `gh-ops` logs in and can create a repository. `DELETE
   /api/v1/role-bindings/admin/group:gh-ops` answers 409. With the entry removed, the next `quader migrate` unbinds it and
   the same user's next request needs no new login to be refused (R-AUTHZ-032).
+- `authz.role_bindings: [{role: admin, user: alice}]`: Alice's sign-in with the username `alice2` keeps the name `alice`, a second
+  identity with the username `alice` is refused (`username_taken`), and `quader migrate` keeps `admin` with Alice; with her
+  principal renamed around the product and a second identity named `alice`, `quader migrate` stops and binds nobody
+  (`TestR_AUTHZ_010_ADeclaredUsersRoleStaysWithThePrincipalItBound`).
 
 ### R-AUTHZ-011 · Security administrator and auditor roles
 Priority: **MVP** · Covers: IAM-006, ADMAPI-041, TOK-014
@@ -6252,7 +6261,9 @@ older values file brings back exactly its state, a credential retired because of
 values file declares lies wholly with Git.
 **Applied:** `ApplyDeclared` of [declared.go](../../internal/authz/declared.go) consults no mark; the replay of `authz.role.unbound`
 and `group.deleted` writes none; a group that a declared binding names is neither renamed nor deleted through the API (`409
-role_binding_managed_by_configuration`, [guards.go](../../internal/auth/principal/guards.go)) and the group screen offers its name and
+role_binding_managed_by_configuration`, [guards.go](../../internal/auth/principal/guards.go)), a user one names is not renamed by a
+sign-in (R-AUTH-007, reason `declared`), a declaration whose name has moved to another principal stops `quader migrate`
+(`declaration_moved`, R-AUTHZ-010) rather than moving the role to whoever holds the name, and the group screen offers its name and
 **Delete group** unavailable with the key, the screens of a user and a service account that one names their **Delete** (R-UI-270); the
 declared Bastion token is not revoked on the API (Q-BAS-517). Tests: `TestR_AUTHZ_010_TheValuesBindAgainWhatAReplayRemoved` (area `backup`),
 the replayed cases of `TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration` (`ci`),

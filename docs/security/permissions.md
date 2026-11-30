@@ -327,6 +327,13 @@ Who decides, and what makes it real:
   public issuer, and [H-85](tokens-and-credentials.md#h-85--group-names-from-the-login-flow-are-applied-as-given) applies.
 - A declared group that does not exist is created as a local group without members, so it holds nobody until the sync or an
   administrator adds one.
+- A declared user is named by its username, so whoever the identity provider lets sign in first with that username claim is the
+  user the declaration binds; declare a user only once that person has signed in. From then on the role stays with that
+  principal: a sign-in does not rename a user a declaration binds (it keeps the declared name and records `user.rename_conflict`
+  with the reason `declared`, [provisioner.go](../../internal/auth/principal/provisioner.go)), so the name never comes free for a
+  second identity; and a binding keeps the name it was declared for (`declared_name`), so `quader migrate` refuses
+  (`declaration_moved`) to bind the role to another principal that holds that name now, instead of moving it
+  (`TestR_AUTHZ_010_ADeclaredUsersRoleStaysWithThePrincipalItBound`).
 
 The rules of the API bind the declaration (Q-AUTHZ-171): a declared auto-join group stops the run
 (`auto_join_admin_conflict`), and so does a removal that would leave no active user or service account holding `admin` while

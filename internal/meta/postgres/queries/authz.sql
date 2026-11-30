@@ -259,17 +259,27 @@ DELETE FROM authz_role_binding
 SELECT source FROM authz_role_binding WHERE role = sqlc.arg(role)::text AND principal_id = sqlc.arg(principal_id)::text::uuid;
 
 -- name: AuthzInsertDeclaredBinding :execrows
--- A binding of authz.role_bindings that does not exist yet (Q-AUTHZ-170). It has
--- no granting principal: the configuration granted it.
-INSERT INTO authz_role_binding (role, principal_id, source)
-VALUES (sqlc.arg(role)::text, sqlc.arg(principal_id)::text::uuid, 'configuration')
+-- A binding of authz.role_bindings that does not exist yet (Q-AUTHZ-170), with the
+-- name it was declared for. It has no granting principal: the configuration granted it.
+INSERT INTO authz_role_binding (role, principal_id, source, declared_name)
+VALUES (sqlc.arg(role)::text, sqlc.arg(principal_id)::text::uuid, 'configuration', sqlc.arg(declared_name)::text)
 ON CONFLICT (role, principal_id) DO NOTHING;
 
 -- name: AuthzAdoptBinding :execrows
 -- A declared binding that the API made earlier: the configuration keeps it from
 -- now on, with its grant time and granting principal (Q-AUTHZ-170).
-UPDATE authz_role_binding SET source = 'configuration'
+UPDATE authz_role_binding SET source = 'configuration', declared_name = sqlc.arg(declared_name)::text
  WHERE role = sqlc.arg(role)::text AND principal_id = sqlc.arg(principal_id)::text::uuid AND source <> 'configuration';
+
+-- name: AuthzDeclaredBindingElsewhere :many
+-- The principals other than principal_id that the configuration bound the role to for the same declaration, a principal of the
+-- kind declared by the name: a declaration whose name now resolves to another principal (R-AUTHZ-010, Q-AUTHZ-235).
+SELECT b.principal_id::text AS principal_id, p.name AS principal_name
+  FROM authz_role_binding b
+  JOIN principal p ON p.id = b.principal_id
+ WHERE b.source = 'configuration' AND b.role = sqlc.arg(role)::text AND b.declared_name = sqlc.arg(declared_name)::text
+   AND p.kind = sqlc.arg(kind)::text AND b.principal_id <> sqlc.arg(principal_id)::text::uuid
+ ORDER BY p.name;
 
 -- name: AuthzDeclaredBindings :many
 -- The bindings the configuration keeps, for quader migrate to remove the ones no

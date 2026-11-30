@@ -31,19 +31,20 @@ func (q *Queries) AuthzAdminBindings(ctx context.Context) (AuthzAdminBindingsRow
 }
 
 const authzAdoptBinding = `-- name: AuthzAdoptBinding :execrows
-UPDATE authz_role_binding SET source = 'configuration'
- WHERE role = $1::text AND principal_id = $2::text::uuid AND source <> 'configuration'
+UPDATE authz_role_binding SET source = 'configuration', declared_name = $1::text
+ WHERE role = $2::text AND principal_id = $3::text::uuid AND source <> 'configuration'
 `
 
 type AuthzAdoptBindingParams struct {
-	Role        string
-	PrincipalID string
+	DeclaredName string
+	Role         string
+	PrincipalID  string
 }
 
 // A declared binding that the API made earlier: the configuration keeps it from
 // now on, with its grant time and granting principal (Q-AUTHZ-170).
 func (q *Queries) AuthzAdoptBinding(ctx context.Context, arg AuthzAdoptBindingParams) (int64, error) {
-	result, err := q.db.Exec(ctx, authzAdoptBinding, arg.Role, arg.PrincipalID)
+	result, err := q.db.Exec(ctx, authzAdoptBinding, arg.DeclaredName, arg.Role, arg.PrincipalID)
 	if err != nil {
 		return 0, err
 	}
@@ -539,6 +540,54 @@ func (q *Queries) AuthzClearPolicyChildren(ctx context.Context, policyID string)
 	return err
 }
 
+const authzDeclaredBindingElsewhere = `-- name: AuthzDeclaredBindingElsewhere :many
+SELECT b.principal_id::text AS principal_id, p.name AS principal_name
+  FROM authz_role_binding b
+  JOIN principal p ON p.id = b.principal_id
+ WHERE b.source = 'configuration' AND b.role = $1::text AND b.declared_name = $2::text
+   AND p.kind = $3::text AND b.principal_id <> $4::text::uuid
+ ORDER BY p.name
+`
+
+type AuthzDeclaredBindingElsewhereParams struct {
+	Role         string
+	DeclaredName string
+	Kind         string
+	PrincipalID  string
+}
+
+type AuthzDeclaredBindingElsewhereRow struct {
+	PrincipalID   string
+	PrincipalName string
+}
+
+// The principals other than principal_id that the configuration bound the role to for the same declaration, a principal of the
+// kind declared by the name: a declaration whose name now resolves to another principal (R-AUTHZ-010, Q-AUTHZ-235).
+func (q *Queries) AuthzDeclaredBindingElsewhere(ctx context.Context, arg AuthzDeclaredBindingElsewhereParams) ([]AuthzDeclaredBindingElsewhereRow, error) {
+	rows, err := q.db.Query(ctx, authzDeclaredBindingElsewhere,
+		arg.Role,
+		arg.DeclaredName,
+		arg.Kind,
+		arg.PrincipalID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuthzDeclaredBindingElsewhereRow{}
+	for rows.Next() {
+		var i AuthzDeclaredBindingElsewhereRow
+		if err := rows.Scan(&i.PrincipalID, &i.PrincipalName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const authzDeclaredBindings = `-- name: AuthzDeclaredBindings :many
 SELECT b.role, b.principal_id::text AS principal_id, p.kind AS principal_kind, p.name AS principal_name
   FROM authz_role_binding b
@@ -767,20 +816,21 @@ func (q *Queries) AuthzInsertBinding(ctx context.Context, arg AuthzInsertBinding
 }
 
 const authzInsertDeclaredBinding = `-- name: AuthzInsertDeclaredBinding :execrows
-INSERT INTO authz_role_binding (role, principal_id, source)
-VALUES ($1::text, $2::text::uuid, 'configuration')
+INSERT INTO authz_role_binding (role, principal_id, source, declared_name)
+VALUES ($1::text, $2::text::uuid, 'configuration', $3::text)
 ON CONFLICT (role, principal_id) DO NOTHING
 `
 
 type AuthzInsertDeclaredBindingParams struct {
-	Role        string
-	PrincipalID string
+	Role         string
+	PrincipalID  string
+	DeclaredName string
 }
 
-// A binding of authz.role_bindings that does not exist yet (Q-AUTHZ-170). It has
-// no granting principal: the configuration granted it.
+// A binding of authz.role_bindings that does not exist yet (Q-AUTHZ-170), with the
+// name it was declared for. It has no granting principal: the configuration granted it.
 func (q *Queries) AuthzInsertDeclaredBinding(ctx context.Context, arg AuthzInsertDeclaredBindingParams) (int64, error) {
-	result, err := q.db.Exec(ctx, authzInsertDeclaredBinding, arg.Role, arg.PrincipalID)
+	result, err := q.db.Exec(ctx, authzInsertDeclaredBinding, arg.Role, arg.PrincipalID, arg.DeclaredName)
 	if err != nil {
 		return 0, err
 	}
