@@ -218,8 +218,8 @@ func ReadArchive(ctx context.Context, r io.Reader, lim untrusted.Limits, opts ..
 			var w io.Writer = h
 			var tapped *capWriter
 			if cfg.tap != nil {
-				if max, ok := cfg.tap.Wants(name); ok {
-					tapped = &capWriter{max: max}
+				if n, ok := cfg.tap.Wants(name, e.Size); ok {
+					tapped = newCapWriter(n, e.Size)
 					w = io.MultiWriter(h, tapped)
 				}
 			}

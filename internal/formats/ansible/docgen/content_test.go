@@ -439,7 +439,7 @@ func TestR_ANS_062_AChangelogInDocsIsReadAfterTheRootsAndEveryKindCountsAsOne(t 
 	for files, want := range map[string]bool{"": false, "CHANGELOG.rst": true, "docs/changelog.rst": true, "changelogs/changelog.yaml": true} {
 		g := docgen.NewGenerator(docgen.DefaultLimits())
 		if files != "" {
-			if _, ok := g.Wants(files); !ok {
+			if _, ok := g.Wants(files, 64); !ok {
 				t.Fatalf("the generator does not want %s", files)
 			}
 			// A changelog.yaml without releases is read and refused: it still is a changelog member.
@@ -456,12 +456,12 @@ func TestR_ANS_062_AChangelogInDocsIsReadAfterTheRootsAndEveryKindCountsAsOne(t 
 func TestR_ANS_053_AChangelogReaderAloneReadsTheChangelogOfAnArchive(t *testing.T) {
 	r := docgen.NewChangelogReader()
 	for _, p := range []string{"plugins/modules/m.py", "README.md", "docs/sub/changelog.md", "roles/r/CHANGELOG.md", "x/docs/CHANGELOG.md"} {
-		if _, ok := r.Wants(p); ok {
+		if _, ok := r.Wants(p, 64); ok {
 			t.Errorf("wants %s", p)
 		}
 	}
 	for _, p := range []string{"changelogs/changelog.yaml", "docs/CHANGELOG.md", "docs/changelog.rst"} {
-		if _, ok := r.Wants(p); !ok {
+		if _, ok := r.Wants(p, 64); !ok {
 			t.Fatalf("does not want %s", p)
 		}
 	}

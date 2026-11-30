@@ -15,6 +15,7 @@ package docgen
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"path"
 	"sort"
 	"strings"
@@ -40,6 +41,11 @@ type Limits struct {
 	Entry, EntriesPerVersion, BytesPerVersion int64
 	// File is the largest Markdown file read and Files the most files of docs/ kept.
 	File, Files int64
+	// Held is the most bytes the generator keeps of an archive's members at once: sidecar YAML, Markdown, role READMEs and argument
+	// specs, changelogs, and the literals of the sources (a source itself is dropped once scanned). It is reserved before a member is read,
+	// so a member that does not fit is not read. The format lowers it to what the archive reader leaves of the bound of one ingest
+	// (collection.TapBytes, R-ARCH-028).
+	Held int64
 }
 
 // DefaultLimits are the bounds of R-ANS-031.
@@ -47,7 +53,7 @@ func DefaultLimits() Limits {
 	return Limits{
 		Literal: 512 << 10, Source: 2 << 20, SourceBudget: 256 << 20,
 		Entry: 1 << 20, EntriesPerVersion: rows.MaxDocEntriesPerVersion, BytesPerVersion: 16 << 20,
-		File: 512 << 10, Files: rows.MaxDocFiles,
+		File: 512 << 10, Files: rows.MaxDocFiles, Held: 40 << 20,
 	}
 }
 
@@ -111,7 +117,9 @@ type Generator struct {
 	warns     warnings
 	spent     int64
 	exhausted bool
-	cutPaths  map[string]bool
+	// held is what the generator keeps or has reserved of the members (Limits.Held).
+	held     int64
+	cutPaths map[string]bool
 	// collection is the full name of the collection, known at Build; fragments are the collection's fragments read so far (R-ANS-051).
 	collection string
 	fragments  map[string]fragment
@@ -125,15 +133,40 @@ func NewGenerator(lim Limits) *Generator {
 	return &Generator{
 		lim: lim, items: map[string]*item{}, sidecars: map[string][]byte{}, markdown: map[string][]byte{},
 		roles: map[string]bool{}, roleDocs: map[string][]byte{}, cutPaths: map[string]bool{},
-		fragments: map[string]fragment{}, roleSpecs: map[string]map[string][]byte{}, changelog: NewChangelogReader(),
+		fragments: map[string]fragment{}, roleSpecs: map[string]map[string][]byte{}, changelog: newChangelogReader(math.MaxInt64),
 	}
 }
 
-// Wants reports whether the member at path is read, and how many bytes of it at most (R-ANS-034); a member it does not want is streamed
-// through the digest and kept nowhere. The archive reader's tap asks it for every file member, so it also notes the roles it sees.
-func (g *Generator) Wants(p string) (maxBytes int64, ok bool) {
-	if max, ok := g.changelog.Wants(p); ok {
-		return max, true
+// Wants reports whether the member at path, of size bytes, is read, and how many bytes of it at most (R-ANS-034); a member it does not
+// want is streamed through the digest and kept nowhere. The archive reader's tap asks it for every file member, so it also notes the roles
+// it sees. What a wanted member will hold is reserved against Limits.Held first: a member that does not fit is not read and leaves a
+// warning, a Python source that does not fit is listed without documentation as one past the source budget is.
+func (g *Generator) Wants(p string, size int64) (maxBytes int64, ok bool) {
+	n, ok := g.wants(p)
+	if !ok || n == 0 {
+		return n, ok
+	}
+	n = min(n, max(size, 0))
+	if g.held+n > g.lim.Held {
+		if strings.HasSuffix(p, ".py") {
+			g.cutPaths[p] = true
+			g.warns.add(p, CodeBudgetExhausted, "the source does not fit the bytes the generator keeps of an archive, so its item is listed without documentation")
+			return 0, true
+		}
+		if changelogKind(p) != "" {
+			g.changelog.dropped = true
+		}
+		g.warns.add(p, CodeBudgetExhausted, "the file does not fit the bytes the generator keeps of an archive, so it is not read")
+		return 0, false
+	}
+	g.held += n
+	return n, true
+}
+
+// wants is the decision of Wants without the reservation: whether p is read and the most bytes of it.
+func (g *Generator) wants(p string) (int64, bool) {
+	if n, ok := g.changelog.cap(p); ok {
+		return n, true
 	}
 	segs := strings.Split(p, "/")
 	switch {
@@ -226,6 +259,7 @@ func (g *Generator) addPlugin(m Member, typ string, rest []string) {
 	for _, part := range parts {
 		if !validName(part) {
 			g.warns.add(m.Path, CodeInvalidName, "the name "+quote(part)+" is not a valid plugin name, so the file is no item")
+			g.release(int64(len(m.Body)))
 			return
 		}
 	}
@@ -246,10 +280,19 @@ func (g *Generator) addPlugin(m Member, typ string, rest []string) {
 	if typ == "doc_fragments" {
 		// A fragment is no entry of its own; its class attributes are merged into the entries that extend it (R-ANS-051).
 		it.lits = scanFragment(src, int(g.lim.Literal))
-		return
+	} else {
+		it.lits = scanLiterals(src, int(g.lim.Literal))
 	}
-	it.lits = scanLiterals(src, int(g.lim.Literal))
+	// The source is dropped: what stays held of it is its literals.
+	var kept int64
+	for _, l := range it.lits {
+		kept += int64(len(l.text))
+	}
+	g.release(int64(len(m.Body)) - kept)
 }
+
+// release gives back n bytes of what Wants reserved.
+func (g *Generator) release(n int64) { g.held = max(g.held-n, 0) }
 
 // validName reports whether s matches ^(?!.*__)[a-z_][0-9a-z_]*$.
 func validName(s string) bool {
@@ -481,6 +524,7 @@ func (g *Generator) role(name string) rows.DocEntry {
 		}
 	}
 	if body, ok := g.roleDocs[name]; ok {
+		delete(g.roleDocs, name) // what is kept of it is a copy
 		switch {
 		case int64(len(body)) > g.lim.File:
 			g.warns.add("roles/"+name+"/README.md", CodeFileTooLarge, "the README of the role is larger than the bound of a file")
@@ -529,6 +573,7 @@ func (g *Generator) files(readmeName string, set *rows.DocSet) (readme *rows.Doc
 	sort.Strings(names)
 	for _, p := range names {
 		text, ok := readOK(p, g.markdown[p])
+		delete(g.markdown, p) // the text is a copy; the bytes need not be held beside it
 		if !ok {
 			continue
 		}

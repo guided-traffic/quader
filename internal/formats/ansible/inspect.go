@@ -35,7 +35,10 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 		return nil, err
 	}
 	defer func() { _ = body.Close() }()
-	gen := docgen.NewGenerator(docgen.DefaultLimits())
+	// What the generator keeps counts against the one bound of an ingest with what the reader holds itself (R-ARCH-028, R-ANS-031).
+	lim := docgen.DefaultLimits()
+	lim.Held = min(lim.Held, collection.TapBytes(in.Limits))
+	gen := docgen.NewGenerator(lim)
 	a, err := collection.ReadArchive(ctx, body, in.Limits, collection.WithTap(gen))
 	if err != nil {
 		return nil, archiveError(err)

@@ -1131,6 +1131,8 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 | Documentation: the stored `docs-blob/` document of a remote | 16 MiB (`MaxDocumentBytes`) | remote fill (R-ANS-035) |
 | Documentation: search terms / characters per term / entries answered | 8 / 64 / 5,000 | the operations (R-ANS-036) |
 | Documentation: Python source scanned per archive / input of one markup conversion | 256 MiB / 64 KiB | `Inspect` (R-ANS-034), the operations (R-ANS-039) |
+| Documentation: what the generator keeps of an archive (sidecar YAML, Markdown, role READMEs and argument specs, changelogs, the literals of the sources) | 40 MiB, and never more than the archive reader leaves of the 64 MiB one read may hold (R-ARCH-028, `collection.TapBytes`: 64 MiB less `MANIFEST.json`, `FILES.json` and `meta/runtime.yml` at their bounds) | `Inspect` (R-ANS-034) |
+| Documentation: the changelog members a remote's fill keeps | 16 MiB (four members at 4 MiB) | `InspectFill` (R-ANS-053) |
 
 A bound crossed is 422 `invalid_archive` (a failed task for a publish; the exception is the documentation, whose bounds drop the part and warn, R-ANS-034) or 413 `payload_too_large` for sizes declared before reading,
 502 for an upstream's. The crafted-input corpus of the kit (R-ARCH-010) includes: a tar bomb, a path traversal member, a link member,
@@ -1307,8 +1309,10 @@ decoded under bounds ([Q-ANS-58](#q-ans-58--the-generator-scans-the-python-sourc
   R-ANS-035 are dropped; scalar values keep their type (a default `1000` stays a number, `true` a boolean, a string a string).
 - **Short description.** `doc.short_description` as text, at most 300 characters, control characters removed; an entry without one has an empty
   string.
-- **Bounds.** Those of R-ANS-031 (a literal 512 KiB, a source file 2 MiB, 256 MiB of source scanned per archive, 1 MiB per stored entry, 5,000 entries and 16 MiB per version, 512 KiB
-  per README and file). Past the 256 MiB the remaining sources are listed with `has_docs` false and one warning `docs_budget_exhausted`, so a crafted archive cannot spend the request's deadline on scanning. A bound crossed never fails the publish: the entry (or file) is kept with `has_docs` false (or dropped), the warning names
+- **Bounds.** Those of R-ANS-031 (a literal 512 KiB, a source file 2 MiB, 256 MiB of source scanned per archive, 40 MiB kept of an archive, 1 MiB per stored entry, 5,000 entries and 16 MiB
+  per version, 512 KiB per README and file). Past the 256 MiB the remaining sources are listed with `has_docs` false and one warning `docs_budget_exhausted`, so a crafted archive cannot spend the request's deadline on scanning.
+  What a member will hold is reserved before it is read, from the size its header declares: a member that does not fit the 40 MiB is not read and
+  warns `docs_budget_exhausted` (a source is then listed with `has_docs` false), so what a publish holds does not grow with its archive. A bound crossed never fails the publish: the entry (or file) is kept with `has_docs` false (or dropped), the warning names
   the member and the code, `truncated` is set when entries were dropped, and the import task of the publish carries the warnings as messages of level
   `WARNING` (R-ANS-009; at most 100 warnings, the rest counted in one last message). The documentation is a convenience; a collection that
   `ansible-galaxy collection build` accepted is never refused for its documentation.

@@ -15,8 +15,8 @@ import (
 // namesTap wants every member and records the names it was handed.
 type namesTap struct{ took []string }
 
-func (r *namesTap) Wants(string) (int64, bool) { return 1 << 10, true }
-func (r *namesTap) Take(path string, _ []byte) { r.took = append(r.took, path) }
+func (r *namesTap) Wants(string, int64) (int64, bool) { return 1 << 10, true }
+func (r *namesTap) Take(path string, _ []byte)        { r.took = append(r.took, path) }
 
 // linked is a collection the way ansible.posix 2.2.2 is built: a script that a link beside it names, a module behind a link one directory
 // up, and the README a link names, as `ansible-galaxy collection build` writes and FILES.json lists them (a file with the digest of its

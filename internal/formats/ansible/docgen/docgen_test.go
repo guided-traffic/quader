@@ -31,7 +31,7 @@ func buildAs(t testing.TB, lim docgen.Limits, readme, collection string, members
 	}
 	sortStrings(paths)
 	for _, p := range paths {
-		max, ok := g.Wants(p)
+		max, ok := g.Wants(p, int64(len(members[p])))
 		if !ok {
 			continue
 		}
@@ -130,7 +130,7 @@ def main():
 func TestR_ANS_031_TheDefaultLimitsAreTheBoundsOfTheSpec(t *testing.T) {
 	want := docgen.Limits{
 		Literal: 512 << 10, Source: 2 << 20, SourceBudget: 256 << 20,
-		Entry: 1 << 20, EntriesPerVersion: 5000, BytesPerVersion: 16 << 20, File: 512 << 10, Files: 64,
+		Entry: 1 << 20, EntriesPerVersion: 5000, BytesPerVersion: 16 << 20, File: 512 << 10, Files: 64, Held: 40 << 20,
 	}
 	if got := docgen.DefaultLimits(); got != want {
 		t.Errorf("DefaultLimits = %+v, want %+v", got, want)

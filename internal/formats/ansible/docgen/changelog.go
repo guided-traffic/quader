@@ -46,10 +46,22 @@ const (
 type ChangelogReader struct {
 	bodies map[string][]byte
 	warns  []rows.DocWarning
+	// held is what the reader keeps or has reserved, at most max; dropped says a changelog member did not fit and was not read.
+	held, max int64
+	dropped   bool
 }
 
-// NewChangelogReader returns an empty reader.
-func NewChangelogReader() *ChangelogReader { return &ChangelogReader{bodies: map[string][]byte{}} }
+// ChangelogHeld is the most bytes a reader used alone keeps: four changelog members at their bound. An archive names a changelog in a
+// handful of places, but the root's and docs/'s names are matched without regard to case, so it can name hundreds.
+const ChangelogHeld = 4 * (ChangelogSource + 1)
+
+// NewChangelogReader returns an empty reader that keeps at most ChangelogHeld bytes.
+func NewChangelogReader() *ChangelogReader { return newChangelogReader(ChangelogHeld) }
+
+// newChangelogReader returns a reader that keeps at most held bytes; the generator's own reserves against the generator's budget.
+func newChangelogReader(held int64) *ChangelogReader {
+	return &ChangelogReader{bodies: map[string][]byte{}, max: held}
+}
 
 // changelogKind is the kind of a changelog member: "yaml", "md", "rst", or "" for any other member. A Markdown or reStructuredText
 // changelog is CHANGELOG.md or CHANGELOG.rst at the root or in docs/, the places Galaxy's importer looks (R-ANS-053, R-ANS-062); the
@@ -73,7 +85,22 @@ func changelogKind(p string) string {
 }
 
 // Wants implements the tap: a changelog member, at most ChangelogSource bytes and one more to tell a longer one.
-func (c *ChangelogReader) Wants(p string) (int64, bool) {
+func (c *ChangelogReader) Wants(p string, size int64) (int64, bool) {
+	n, ok := c.cap(p)
+	if !ok {
+		return 0, false
+	}
+	n = min(n, max(size, 0))
+	if c.held+n > c.max {
+		c.dropped = true
+		return 0, false
+	}
+	c.held += n
+	return n, true
+}
+
+// cap says whether p is a changelog member and the most bytes of it read.
+func (c *ChangelogReader) cap(p string) (int64, bool) {
 	if changelogKind(p) == "" {
 		return 0, false
 	}
@@ -92,7 +119,7 @@ func (c *ChangelogReader) Warnings() []rows.DocWarning { return c.warns }
 
 // Seen says that the archive has a changelog member at all, read or not: an archive without one is warned of at its import (R-ANS-062),
 // one whose changelog could not be read has the warning of that.
-func (c *ChangelogReader) Seen() bool { return len(c.bodies) > 0 }
+func (c *ChangelogReader) Seen() bool { return len(c.bodies) > 0 || c.dropped }
 
 // Changelog builds the changelog of the collection named collection ("<namespace>.<name>"); nil when the archive holds none that can be
 // read.
