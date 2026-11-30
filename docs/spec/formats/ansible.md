@@ -1374,8 +1374,11 @@ Quader (as the upstream of a remote) read; no client of the matrix does. The ver
   (`description`, `notes`, `requirements`, `short_description`, `seealso[].description`, `options[].description`) are the Ansible markup of
   R-ANS-039 as text, never HTML, **except** in the `html` and `readme_html` members, which are HTML.
 - **Local**: rendered from the rows; `collection_readme.html` and `documentation_files[].html` are the HTML the Host's Markdown renderer makes of the
-  Markdown rows, and `readme_html` of a role likewise (R-ANS-039; the format imports no renderer). The order of `contents` is by type, then name. Weak `ETag` (a digest of the bytes) and
-  `If-None-Match` as the other documents (Q-ANS-35). A version without a row is 404 `not_found`.
+  Markdown rows, and `readme_html` of a role likewise (R-ANS-039; the format imports no renderer). The order of `contents` is by type, then name. A version without a row is 404 `not_found`.
+- **Validator, every class.** The weak `ETag` is a digest of what decides the document: the rows it is made of (README, files, entries in the
+  document's order), the version of the document's shape and the Host's markup policy (`Markup.Policy`: the renderer's version and its image
+  origins). It is computed before anything is rendered, so `If-None-Match` with it is answered 304 without a rendering, and a changed policy is
+  a changed validator. A full answer renders each text once per replica (the renderer's cache of R-UI-008).
 - **Remote**: the route is an ordinary **metadata document of the remote** (R-ARCH-013): the engine fetches it from the upstream, stores it as
   received at the canonical path `collections/<ns>/<name>/docs/<version>.json` (`Classify` maps it to metadata of the package, never to an artifact),
   revalidates it like every other document and serves it through `Rewrite`. The format adds three things to the engine's path:
@@ -1389,8 +1392,8 @@ Quader (as the upstream of a remote) read; no client of the matrix does. The ver
     `upstream_unavailable` and keeps the previous entry; the fetch row becomes `unavailable` (`too_large` or `invalid_document`).
   - `OnFill` writes the rows (`source = 'upstream'`, `generator` 0) in the fill transaction, under the entry's row lock, with `PutDocs`; an upstream 404 (a
     negative entry of 300 s) writes the fetch row `none`; a 5xx or a network error writes `unavailable` with `upstream_error`.
-  The upstream's `html` and `readme_html` members are **untrusted HTML**: `Rewrite` serves the stored document with every one of them run through the
-  Host's sanitizer (R-ANS-039); the rest of the document passes unchanged. The engine's rules apply as they are: the credential and its host rule,
+  The upstream's `html` and `readme_html` members are **untrusted HTML**: the route serves the parsed document with every one of them run through the
+  Host's sanitizer (R-ANS-039), under the validator above; the rest of the document passes unchanged. The engine's rules apply as they are: the credential and its host rule,
   the egress check, the rate limit, the circuit and the one-flight rule. Who triggers the fetch: a client's request for this route (another
   Quader, a Galaxy-compatible tool) and the job of R-ANS-042; **a UI read never queries the upstream** (R-API-029), it reads rows.
 - **Virtual**: the member that serves the version document (R-ANS-022, first match over the same plan) serves this document too, through its own

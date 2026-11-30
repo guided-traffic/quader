@@ -2171,6 +2171,7 @@ func NoVulnerabilityData() VulnerabilityData
 type Markup interface {
 	Markdown(src string) (html string, truncated bool) // Markdown to sanitized HTML; truncated when a limit of the renderer applied
 	SanitizeHTML(html string) string                   // the allowlist applied to HTML somebody else wrote
+	Policy() string                                    // what besides the input decides the output; part of a validator computed before rendering
 }
 
 // NoMarkup returns the Markup of a host that has not wired the renderer: it returns the empty string, never its input.

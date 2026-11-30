@@ -42,11 +42,7 @@ func (f *Format) remoteDocs(ctx context.Context, rq *formats.Request, w http.Res
 	if !found {
 		return errNoDocs(ns+"."+name, ver)
 	}
-	body, err := renderDocs(rq, set)
-	if err != nil {
-		return err
-	}
-	return writeDocument(rq, w, body)
+	return serveDocs(rq, w, set)
 }
 
 // remoteDocSet reads the documentation of a version of a remote repository: through the engine, which serves the stored document while it is

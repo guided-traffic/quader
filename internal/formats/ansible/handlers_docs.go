@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -40,17 +41,33 @@ func docsTarget(ns, name, ver string) formats.Target {
 	return formats.Target{Package: ns + "." + name, Version: ver, Path: DocsDocumentPath(ns, name, ver), Actions: []formats.Action{formats.ActionRead}}
 }
 
-// renderDocs renders the document of a set under the Host's renderer. A Host without one fails the request: nothing unrendered is served.
-func renderDocs(rq *formats.Request, set rows.DocSet) ([]byte, error) {
-	body, err := galaxydoc.RenderDocsBlob(set, rq.Host.Markup())
-	if err != nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "The documentation of the version cannot be rendered on this replica.", errs.WithCause(err))
+// serveDocs answers the document of a set under the Host's renderer. Its weak validator is computed from what decides the answer (the
+// rows, the version of the document's shape and the Host's markup policy) before anything is rendered, so a revalidation renders nothing; the
+// renderer keeps what it rendered, so a full answer renders a text once per replica (R-UI-008). A Host without a renderer fails the
+// request: nothing unrendered is served.
+func serveDocs(rq *formats.Request, w http.ResponseWriter, set rows.DocSet) error {
+	m := rq.Host.Markup()
+	etag := galaxydoc.DocsTag(set, m.Policy())
+	h := w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("ETag", etag)
+	if matches(rq.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return nil
 	}
-	return body, nil
+	body, err := galaxydoc.RenderDocsBlob(set, m)
+	if err != nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "The documentation of the version cannot be rendered on this replica.", errs.WithCause(err))
+	}
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
+	if rq.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
+	return nil
 }
 
-// handleDocs is the local class: the document is rendered from the rows of the data port on every request and carries a weak validator
-// of its bytes.
+// handleDocs is the local class: the document is rendered from the rows of the data port (serveDocs).
 func (f *Format) handleDocs(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, err := collectionOf(rq)
 	if err != nil {
@@ -79,11 +96,7 @@ func (f *Format) handleDocs(ctx context.Context, rq *formats.Request, w http.Res
 	if !found {
 		return errNoDocs(name, ver)
 	}
-	body, err := renderDocs(rq, set)
-	if err != nil {
-		return err
-	}
-	return reply(w, rq, body)
+	return serveDocs(rq, w, set)
 }
 
 // virtualDocs serves the documentation of the first member that has it, in the order of the plan (R-ANS-041). The walk is the format's
@@ -133,11 +146,7 @@ func (f *Format) virtualDocs(ctx context.Context, rq *formats.Request, w http.Re
 		if !found {
 			continue
 		}
-		body, err := renderDocs(rq, set)
-		if err != nil {
-			return err
-		}
-		return writeDocument(rq, w, body)
+		return serveDocs(rq, w, set)
 	}
 	return errNoDocs(name, ver)
 }

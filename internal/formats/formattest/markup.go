@@ -20,3 +20,6 @@ func (StandInMarkup) Markdown(src string) (string, bool) {
 
 // SanitizeHTML implements [formats.Markup].
 func (StandInMarkup) SanitizeHTML(h string) string { return html.EscapeString(h) }
+
+// Policy implements [formats.Markup].
+func (StandInMarkup) Policy() string { return "stand-in" }

@@ -59,6 +59,9 @@ func (m readmeMarkup) Markdown(src string) (string, bool) {
 // SanitizeHTML implements [formats.Markup].
 func (m readmeMarkup) SanitizeHTML(html string) string { return m.r.SanitizeHTML(html) }
 
+// Policy implements [formats.Markup]: the renderer's PolicyHash.
+func (m readmeMarkup) Policy() string { return m.r.PolicyHash() }
+
 // hostMarkup builds the Markup of a Host from the ui.readme keys, as the README operation reads them. A configuration the renderer
 // refuses stops the start-up: the same keys stop wirePackagesAPI.
 func (a *App) hostMarkup() (formats.Markup, error) {

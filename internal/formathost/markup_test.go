@@ -6,6 +6,7 @@ type markupProbe struct{}
 
 func (markupProbe) Markdown(string) (string, bool) { return "wired", false }
 func (markupProbe) SanitizeHTML(string) string     { return "wired" }
+func (markupProbe) Policy() string                 { return "wired" }
 
 // TestR_ANS_039_TheHostAnswersTheWiredMarkupOrNoMarkup: Host.Markup is the renderer the composition root gave the options, and a host
 // without one answers formats.NoMarkup, never nil.

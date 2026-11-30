@@ -292,6 +292,7 @@ formats.LinkBuilder: method Path(string) string
 formats.LinkBuilder: method Registry(qname.Repo) string
 formats.LinkBuilder: method Repository() string
 formats.Markup: method Markdown(string) (string, bool)
+formats.Markup: method Policy() string
 formats.Markup: method SanitizeHTML(string) string
 formats.MemberDocument: field CachedVersions map[string]bool
 formats.MemberDocument: field Doc []byte

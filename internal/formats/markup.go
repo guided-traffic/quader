@@ -9,6 +9,9 @@ type Markup interface {
 	Markdown(src string) (html string, truncated bool)
 	// SanitizeHTML applies the allowlist of the policy to HTML that came from somebody else, such as an upstream's documentation.
 	SanitizeHTML(html string) string
+	// Policy names what besides the input decides the output: the renderer's version and its image origins. A validator a format
+	// computes before it renders includes it, so a changed policy is a changed validator and a revalidation costs no rendering.
+	Policy() string
 }
 
 // NoMarkup returns the Markup of a host that has not wired the renderer: every call returns the empty string and Markdown reports
@@ -25,3 +28,6 @@ func (noMarkup) Markdown(string) (string, bool) { return "", true }
 
 // SanitizeHTML implements [Markup]: the result is empty.
 func (noMarkup) SanitizeHTML(string) string { return "" }
+
+// Policy implements [Markup].
+func (noMarkup) Policy() string { return "none" }

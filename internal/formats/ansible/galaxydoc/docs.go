@@ -2,10 +2,14 @@ package galaxydoc
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -372,6 +376,57 @@ func RenderDocsBlob(d rows.DocSet, m Markup) ([]byte, error) {
 }
 
 func ptr(s string) *string { return &s }
+
+// docsShape is the version of what RenderDocsBlob makes of a set; it is raised with every change of the document's shape, so a validator
+// of the old shape no longer matches.
+const docsShape = 1
+
+// DocsTag is the weak validator of the document RenderDocsBlob makes of d under a Markup of the given policy (formats.Markup.Policy): a
+// digest of every field the document is made of, in the order the document has them, and of the shape's version and the policy. It is
+// computed without rendering, so a request that holds it costs none (R-ANS-035).
+func DocsTag(d rows.DocSet, policy string) string {
+	h := sha256.New()
+	field := func(s string) {
+		var n [8]byte
+		binary.BigEndian.PutUint64(n[:], uint64(len(s)))
+		h.Write(n[:])
+		h.Write([]byte(s))
+	}
+	field(strconv.Itoa(docsShape))
+	field(policy)
+	if d.Readme != nil {
+		field(d.Readme.Name)
+		field(d.Readme.Format)
+		field(d.Readme.Body)
+	} else {
+		field("")
+	}
+	files := append([]rows.DocFile(nil), d.Files...)
+	sort.Slice(files, func(i, j int) bool { return files[i].Name < files[j].Name })
+	field(strconv.Itoa(len(files)))
+	for _, f := range files {
+		field(f.Name)
+		field(f.Format)
+		field(f.Body)
+	}
+	entries := append([]rows.DocEntry(nil), d.Entries...)
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].Type != entries[j].Type {
+			return entries[i].Type < entries[j].Type
+		}
+		return entries[i].Name < entries[j].Name
+	})
+	field(strconv.Itoa(len(entries)))
+	for _, e := range entries {
+		field(e.Type)
+		field(e.Name)
+		field(strconv.FormatBool(e.HasDocs))
+		field(string(e.Doc))
+		field(e.ReadmeMD)
+		field(e.ReadmeHTML)
+	}
+	return `W/"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
+}
 
 func renderMarkdown(m Markup, src string) (string, error) {
 	h, truncated := m.Markdown(src)
