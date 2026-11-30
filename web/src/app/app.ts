@@ -119,6 +119,7 @@ export class App {
   private readonly destroyRef = inject(DestroyRef);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly search = viewChild(SearchField);
+  private readonly signedOutLine = viewChild(SignedOut);
 
   /**
    * Whether the active screen stands alone (route data `bare`), read when a navigation ends or fails;
@@ -248,7 +249,12 @@ export class App {
       if (this.destroyRef.destroyed) return;
       const dialog = this.injector.get(QuaderDialog);
       if (kind === 'ended') {
-        dialog.open(SessionDialog, { data: { kind }, disableClose: true });
+        const ended = dialog.open(SessionDialog, { data: { kind }, disableClose: true });
+        // Opened first, so that it took the drafts of an editor in another dialog; what the others show belongs to the ended session.
+        dialog.closeOthers(ended);
+        // What had the focus went with the screen: after "Not now" it is on the calm line's Sign in again (its own Sign in again
+        // navigates away).
+        void ended.closed.forEach(() => this.signedOutLine()?.focus());
         return;
       }
       const ref = dialog.open(SessionDialog, { data: { kind } });

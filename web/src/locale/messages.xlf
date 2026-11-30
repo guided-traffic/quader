@@ -507,7 +507,7 @@
     </unit>
     <unit id="shell.theme.system">
       <notes>
-        <note category="location">src/app/app.ts:187</note>
+        <note category="location">src/app/app.ts:188</note>
       </notes>
       <segment>
         <source>Follow the system</source>
@@ -515,7 +515,7 @@
     </unit>
     <unit id="shell.theme.light">
       <notes>
-        <note category="location">src/app/app.ts:188</note>
+        <note category="location">src/app/app.ts:189</note>
       </notes>
       <segment>
         <source>Light</source>
@@ -523,7 +523,7 @@
     </unit>
     <unit id="shell.theme.dark">
       <notes>
-        <note category="location">src/app/app.ts:189</note>
+        <note category="location">src/app/app.ts:190</note>
       </notes>
       <segment>
         <source>Dark</source>
@@ -55115,7 +55115,7 @@
     <unit id="session.sign-in-again">
       <notes>
         <note category="location">src/app/shared/session-dialog.ts:43,46</note>
-        <note category="location">src/app/shared/signed-out.ts:14,17</note>
+        <note category="location">src/app/shared/signed-out.ts:15,18</note>
       </notes>
       <segment>
         <source> Sign in again </source>
@@ -55844,7 +55844,7 @@
     </unit>
     <unit id="session.signed-out">
       <notes>
-        <note category="location">src/app/shared/signed-out.ts:12,13</note>
+        <note category="location">src/app/shared/signed-out.ts:13,14</note>
       </notes>
       <segment>
         <source>You are signed out.</source>

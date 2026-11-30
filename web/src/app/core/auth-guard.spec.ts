@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { App } from '../app';
@@ -13,6 +13,11 @@ import { Layout } from './layout';
 import { SessionStore } from './session-store';
 import { BrowserStorage } from './storage';
 import { settle, waitUntil } from '../testing/screen';
+import { QuaderDialog } from '../shared/ui/dialog';
+
+/** A dialog of the screen that shows data of the session. */
+@Component({ selector: 'quader-spec-dialog', template: '<p>The members of web.</p>' })
+class ScreenDialog {}
 
 /**
  * The browser of these specs holds the cookie of a session that has ended. The server answers it with `401 session_expired`,
@@ -111,10 +116,13 @@ describe('authGuard and an ended session (R-UI-004)', () => {
     expect(store.state()).toBe('anonymous');
   });
 
-  it('R-UI-004 a session that ends during use leaves one calm line in place of the screen, behind the dialog and after "Not now"', async () => {
+  it('R-UI-004 a session that ends during use leaves one calm line in place of the screen and its dialogs, behind the dialog and, focused, after "Not now"', async () => {
     const { fixture, root, router } = await render('/projects/web/repositories', true, () => undefined);
     expect(root.querySelector('main router-outlet')).toBeTruthy();
     expect(root.querySelector('main quader-signed-out')).toBeNull();
+    TestBed.inject(QuaderDialog).open(ScreenDialog);
+    await settle(fixture);
+    expect(document.querySelector('quader-spec-dialog')).toBeTruthy();
     endedCookie(TestBed.inject(SessionApi) as FakeSessionApi);
     TestBed.inject(SessionStore).markEnded();
     const button = (scope: ParentNode, text: string): HTMLButtonElement | undefined =>
@@ -125,10 +133,15 @@ describe('authGuard and an ended session (R-UI-004)', () => {
     expect(calm()?.textContent).toContain('You are signed out.');
     expect(root.querySelector('main [data-testid="error-notice"]')).toBeNull();
     expect(root.querySelector('main router-outlet')).toBeNull();
+    // The screen's dialog closed with the screen; the session's dialog is the one left.
+    expect(document.querySelector('quader-spec-dialog')).toBeNull();
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     button(document, 'Not now')!.click();
     await settle(fixture);
     expect(document.querySelector('quader-session-dialog')).toBeNull();
     expect(calm()?.textContent).toContain('You are signed out.');
+    // What had the focus went with the screen: it is on the line's Sign in again.
+    expect(document.activeElement).toBe(button(calm()!, 'Sign in again'));
     // Its "Sign in again" is the dialog's: the sign-in screen, and from there back to this address.
     button(calm()!, 'Sign in again')!.click();
     await settle(fixture);

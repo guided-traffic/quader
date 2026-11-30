@@ -127,7 +127,7 @@ import {
 import { downloadsButtonWalk, downloadsExpected, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
 import { loginLoadsWalk } from './login-loads';
-import { sessionEndExpected, sessionEndWalk } from './session-end';
+import { sessionEndDialogWalk, sessionEndExpected, sessionEndWalk } from './session-end';
 import { loadingWalk, pageLoadExpected, pageLoadNotices, pageLoadWalk } from './loading';
 import {
   adminLists,
@@ -4186,6 +4186,8 @@ export const screens: readonly Screen[] = [
   // The owner's case of 2026-11-30 (R-UI-004, session-end.ts): the session ends while System status is open; the dialog over the
   // calm line, then the line alone after "Not now".
   { id: 'session-ended-system', path: '/ui/admin/system', kinds: admins, walk: sessionEndWalk, expected: sessionEndExpected, only: narrowAndWide, de: true },
+  // A dialog of the page open when the session ends: it closes, the session's dialog stays over the calm line.
+  { id: 'session-ended-dialog', path: '/ui/admin/bastions', kinds: admins, walk: sessionEndDialogWalk, expected: sessionEndExpected, only: narrowAndWide },
   { id: 'failure-malware-database', path: '/ui/admin/settings/malware', kinds: admins, walk: malwareDatabaseFailure, de: true },
   { id: 'failure-advisory-sources', path: '/ui/admin/advisory-sources', kinds: admins, walk: advisorySourceFailures, de: true },
   { id: 'failure-signature-root', path: '/ui/admin/settings/signatures', kinds: admins, walk: signatureRootFailure, de: true },

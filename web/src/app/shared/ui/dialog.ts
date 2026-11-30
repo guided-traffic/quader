@@ -41,6 +41,18 @@ export class QuaderDialog {
     if (options.width) config.width = `min(${options.width}, calc(100vw - 2rem))`;
     return this.dialog.open<R, D, T>(component, config);
   }
+
+  /**
+   * Closes every open dialog but `keep`, without a result: what they show belongs to a session that has ended (R-UI-004). None gives
+   * the focus back to its opener, which would take it out of `keep`.
+   */
+  closeOthers<R, T>(keep: DialogRef<R, T>): void {
+    for (const ref of [...this.dialog.openDialogs]) {
+      if (ref === (keep as unknown)) continue;
+      ref.config.restoreFocus = false;
+      ref.close();
+    }
+  }
 }
 
 let nextTitleId = 1;

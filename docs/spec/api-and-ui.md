@@ -4098,7 +4098,8 @@ The flow and its security properties are owned by
   | Where | What it shows or does |
   |---|---|
   | a read that answered so | no error notice: the dialog is the one message |
-  | the page, behind the dialog and after "Not now" | one calm line, "You are signed out." with **Sign in again** (the dialog's), in place of the screen and its breadcrumbs; the screen and its data are gone, so a screen left alone no longer shows what the session could read |
+  | the page, behind the dialog and after "Not now" | one calm line, "You are signed out." with **Sign in again** (the dialog's), in place of the screen and its breadcrumbs; the screen and its data are gone, so a screen left alone no longer shows what the session could read; after "Not now" the focus is on that **Sign in again** |
+  | every other open dialog | closed without a result once the session's dialog has taken the editors' drafts: what it shows is data of the ended session |
   | the views' automatic refresh (R-UI-213) | paused; after the sign-in the page loads again by itself |
   | every other failure (403, 5xx, no answer, another 401) | its notice with every fact (R-UI-216) |
 
@@ -4142,11 +4143,12 @@ Acceptance criteria:
   request sent after the answer of the first `whoami` carries the session cookie. The same browser without the cookie opens **Guides** directly.
   Tests: [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [login.spec.ts](../../web/src/app/features/login/login.spec.ts),
   [session-store.spec.ts](../../web/src/app/core/session-store.spec.ts).
-- With System status open, a session that ends shows the dialog over the calm line and no error notice, the line stays after "Not now",
-  no read goes out while it is ended, and its **Sign in again** opens `/login?returnTo=<route>`. Tests (Vitest, about 0.6 s together):
+- With System status open, a session that ends shows the dialog over the calm line and no error notice, a dialog the page had open
+  closes, the line stays after "Not now" with the focus on its **Sign in again**, no read goes out while it is ended, and **Sign in
+  again** opens `/login?returnTo=<route>`. Tests (Vitest, about 0.6 s together):
   [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [error-notice.spec.ts](../../web/src/app/shared/error-notice.spec.ts),
   [live-refresh.spec.ts](../../web/src/app/core/live-refresh.spec.ts), [interceptors.spec.ts](../../web/src/app/core/http/interceptors.spec.ts);
-  the render walk `session-ended-system` ([session-end.ts](../../web/e2e/renders/session-end.ts), English and German).
+  the render walks `session-ended-system` (English and German) and `session-ended-dialog` ([session-end.ts](../../web/e2e/renders/session-end.ts)).
 - Signing out in tab A shows `/logged-out` in tab B within two seconds.
 - With one provider, auto-redirect on, nothing public and `rp_initiated_logout` false,
   signing out lands on `/ui/{locale}/logged-out` and stays there. The browser sends no request to
