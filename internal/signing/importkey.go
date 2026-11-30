@@ -123,22 +123,26 @@ type (
 	}
 )
 
-// checkDerivation reads the key derivation an encrypted PKCS#8 key names and refuses one above the bounds before it runs. A form that
-// does not read here is refused by the library too, before it derives anything.
+// checkDerivation reads the key derivation an encrypted PKCS#8 key names and refuses one above the bounds before it runs. A key whose
+// encryption does not read in the library's shapes is refused here as the library would refuse it, before anything derives.
 func checkDerivation(der []byte) error {
+	unreadable := refuse(CheckMalformed, "the encrypted key does not read as PKCS#8 encrypted with PBES2")
 	var info encryptedKeyInfo
-	if _, err := asn1.Unmarshal(der, &info); err != nil || info.Algorithm.Algorithm.String() != oidPBES2 {
-		return nil
+	if _, err := asn1.Unmarshal(der, &info); err != nil {
+		return unreadable
+	}
+	if info.Algorithm.Algorithm.String() != oidPBES2 {
+		return nil // the library takes PBES2 alone and refuses the rest without deriving
 	}
 	var p pbes2Params
 	if _, err := asn1.Unmarshal(info.Algorithm.Parameters.FullBytes, &p); err != nil {
-		return nil
+		return unreadable
 	}
 	switch {
 	case p.KDF.Algorithm.String() == oidPBKDF2:
 		var k pbkdf2Params
 		if _, err := asn1.Unmarshal(p.KDF.Parameters.FullBytes, &k); err != nil {
-			return nil
+			return unreadable
 		}
 		if k.Iterations > maxPBKDF2Iterations {
 			return refuse(CheckMalformed, "the key's encryption asks for %d PBKDF2 iterations; a key is opened with at most %d (OpenSSL writes 2,048): encrypt it again with fewer",
@@ -147,7 +151,7 @@ func checkDerivation(der []byte) error {
 	case p.KDF.Algorithm.String() == oidScrypt:
 		var k scryptParams
 		if _, err := asn1.Unmarshal(p.KDF.Parameters.FullBytes, &k); err != nil {
-			return nil
+			return unreadable
 		}
 		if k.N > maxScryptMemory/128 || k.R > maxScryptMemory/128 || int64(k.N)*int64(k.R)*128 > maxScryptMemory || k.P > maxScryptLanes {
 			return refuse(CheckMalformed, "the key's encryption asks for scrypt with N %d, r %d and p %d; a key is opened with at most %d MiB (128·N·r bytes) and p %d (OpenSSL writes N 16384, r 8, p 1): encrypt it again with a smaller setting",
