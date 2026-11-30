@@ -470,8 +470,8 @@ Quader's `database.ssl_mode`/`ssl_root_cert_file` and the object-store client's 
 **Rotating a certificate in place.** [rotate-cert.sh](../../test/integration/rotate-cert.sh)
 `<postgres|pgbouncer|valkey|s3> [days]` re-issues that service's certificate with a new key and serial from
 the existing CA and makes the running service serve it: PostgreSQL by `pg_reload_conf()`, PgBouncer by
-SIGHUP, Valkey by `CONFIG SET tls-cert-file` on the main installation's five processes (`bastion-valkey` reads the new pair at its next
-start; the same CA verifies both), and the S3 gateway by a container restart
+SIGHUP, Valkey by `CONFIG SET tls-cert-file` on the primary, the replica and `bastion-valkey` (all serve the same pair) and by a
+restart of each Sentinel in turn (a Sentinel has no `CONFIG SET`; two of three keep the quorum), and the S3 gateway by a container restart
 (SeaweedFS reads the pair at start only; the script waits for health). The CA does not change, so clients
 keep verifying. Pass a short `days` to test expiry. A test shells out to the script from the repository
 root, as the Valkey tests do with `docker`. The script acts on the instance `QUADER_TEST_INSTANCE` names (every env file

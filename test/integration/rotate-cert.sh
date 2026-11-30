@@ -7,7 +7,9 @@
 # service is one of: postgres, pgbouncer, valkey, s3
 #   postgres   copies the new pair into the container and reloads the server (pg_reload_conf)
 #   pgbouncer  signals the process to reload (SIGHUP re-reads the TLS files)
-#   valkey     re-issues server.crt/server.key and re-applies them on all five processes (CONFIG SET)
+#   valkey     re-issues server.crt/server.key, re-applies them on the main installation's primary and replica and
+#              on the Bastion's Valkey (CONFIG SET), and restarts the three Sentinels one at a time (they have no
+#              CONFIG SET)
 #   s3         re-issues s3.crt/s3.key and restarts the gateway container: SeaweedFS reads the pair
 #              only at start, so this one is not a hot reload and the restart takes several seconds
 # days is the validity of the new certificate (default 365); a short value makes expiry observable.
@@ -30,6 +32,24 @@ certs="${QUADER_TEST_CERT_DIR:-$IT_STATE/certs}"
 p="$IT_PROJECT"
 [ -f "$certs/ca.crt" ] || { echo "rotate-cert.sh: no stack certificates in $certs; run make integration-up" >&2; exit 1; }
 
+# reapply <container> <port> <ops password>: the Valkey node at the port serves the pair now. valkey-cli exits 0 on an error
+# reply, so the reply itself is checked.
+reapply() {
+  local out
+  out="$(docker exec "$1" valkey-cli --tls --cacert /certs/ca.crt -h 127.0.0.1 -p "$2" --user ops --pass "$3" --no-auth-warning \
+    CONFIG SET tls-cert-file /certs/server.crt tls-key-file /certs/server.key)"
+  [ "$out" = OK ] || { echo "rotate-cert.sh: $1 port $2 answered: $out" >&2; exit 1; }
+}
+
+# healthy <container>: waits up to two minutes for the container's health check.
+healthy() {
+  for _ in $(seq 1 60); do
+    [ "$(docker inspect -f '{{.State.Health.Status}}' "$1")" = healthy ] && return 0
+    sleep 2
+  done
+  return 1
+}
+
 case "$svc" in
   postgres)
     "$here/certs.sh" --issue postgres "$certs" "$days"
@@ -42,22 +62,19 @@ case "$svc" in
     ;;
   valkey)
     "$here/certs.sh" --issue server "$certs" "$days"
-    for port in "$IT_VALKEY_PRIMARY_PORT" "$IT_VALKEY_REPLICA_PORT" "$IT_SENTINEL_1_PORT" "$IT_SENTINEL_2_PORT" "$IT_SENTINEL_3_PORT"; do
-      auth=(--user ops --pass ops-valkey-it)
-      case "$port" in "$IT_SENTINEL_1_PORT" | "$IT_SENTINEL_2_PORT" | "$IT_SENTINEL_3_PORT") auth=(-a sentinel-valkey-it) ;; esac
-      docker exec "$p-valkey-primary" valkey-cli --tls --cacert /certs/ca.crt -h 127.0.0.1 -p "$port" "${auth[@]}" --no-auth-warning \
-        CONFIG SET tls-cert-file /certs/server.crt tls-key-file /certs/server.key >/dev/null
+    reapply "$p-valkey-primary" "$IT_VALKEY_PRIMARY_PORT" ops-valkey-it
+    reapply "$p-valkey-primary" "$IT_VALKEY_REPLICA_PORT" ops-valkey-it
+    reapply "$p-bastion-valkey" 6379 ops-bastion-valkey-it
+    # A Sentinel has no CONFIG SET: each restarts in turn, so two of three keep the quorum, and keeps its state in its volume.
+    for n in 1 2 3; do
+      docker restart "$p-valkey-sentinel-$n" >/dev/null
+      healthy "$p-valkey-sentinel-$n" || { echo "rotate-cert.sh: Sentinel $n did not become healthy after the restart" >&2; exit 1; }
     done
     ;;
   s3)
     "$here/certs.sh" --issue s3 "$certs" "$days"
     docker restart "$p-seaweedfs" >/dev/null
-    for _ in $(seq 1 60); do
-      [ "$(docker inspect -f '{{.State.Health.Status}}' "$p-seaweedfs")" = healthy ] && exit 0
-      sleep 2
-    done
-    echo "rotate-cert.sh: the S3 gateway did not become healthy after the restart" >&2
-    exit 1
+    healthy "$p-seaweedfs" || { echo "rotate-cert.sh: the S3 gateway did not become healthy after the restart" >&2; exit 1; }
     ;;
   *) echo "rotate-cert.sh: unknown service '$svc' (postgres, pgbouncer, valkey, s3)" >&2; exit 2 ;;
 esac
