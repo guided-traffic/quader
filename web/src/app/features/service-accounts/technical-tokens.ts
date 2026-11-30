@@ -106,7 +106,7 @@ type FormFor = { readonly kind: 'token' } | { readonly kind: 'secret'; readonly 
         />
       }
     } @else if (!loadError()) {
-      <quader-loading i18n="@@tt.loading">Loading technical tokens.</quader-loading>
+      <quader-loading size="page" i18n="@@tt.loading">Loading technical tokens.</quader-loading>
     }
   `,
   styleUrl: '../../shared/access/access.scss',

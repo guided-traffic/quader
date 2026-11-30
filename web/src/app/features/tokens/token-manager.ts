@@ -132,7 +132,7 @@ export class RotateDialog {
         (rotate)="rotate($event)"
       />
     } @else if (list.loading() && !list.error()) {
-      <quader-loading i18n="@@tokens.loading">Loading tokens.</quader-loading>
+      <quader-loading size="page" i18n="@@tokens.loading">Loading tokens.</quader-loading>
     }
 
     @if (revokeAllHere() && offersRevokeAll()) {

@@ -126,6 +126,7 @@ import {
 } from './server-texts';
 import { downloadsButtonWalk, downloadsExpected, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
+import { loginLoadsWalk } from './login-loads';
 import { sessionEndExpected, sessionEndWalk } from './session-end';
 import { loadingWalk, pageLoadExpected, pageLoadNotices, pageLoadWalk } from './loading';
 import {
@@ -3297,6 +3298,8 @@ export const screens: readonly Screen[] = [
   // The sign-in screen as the guard opens it for a session that has ended (R-UI-004, Q-UI-710): the notice above the providers,
   // and Continue without signing in while the seed makes a project public.
   { id: 'login-session-ended', path: '/ui/login?returnTo=%2Fprojects&ended=1', kinds: ['anonymous'] },
+  // The sign-in's states that are the whole screen (R-UI-217): the options loading, and the redirect to the provider by its name.
+  { id: 'login-loads', path: '/ui/login', kinds: ['anonymous'], walk: loginLoadsWalk, only: narrowAndWide, de: true },
   { id: 'logged-out', path: '/ui/logged-out', kinds: ['anonymous'] },
   // The imprint and the privacy notice (R-UI-225, R-UI-226) of the profile's configuration (deploy/ui-dev/config.sh): the imprint in
   // both languages with an address block, a table, links and an image shown as a link; the privacy notice in German only, so the English

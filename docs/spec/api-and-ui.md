@@ -10263,7 +10263,10 @@ product's mark: "Quader spinner sieht gut aus, aber bitte 3 reihen Steine und da
 of `upstream/galaxy`, where the results' box said only "Loading.": "Hier auch loading ohne Spinner. Finde selbstständig alle Stellen die
 einen Spinner brauchen. Tipp: der OIDC Login ebenso", and at a search for "common" that took 5.9 s: "Hier suche nach upstream repos in
 ansibil galaxy, spinner". The search had shown the level's 38,655 packages as its hits and said that nothing matched, until its 392 hits
-arrived.
+arrived. On 2026-11-30, at the sign-in screen after **Sign in again**, a 16 px spinner beside "Weiterleitung zum Identitätsanbieter.":
+"Hier ist der Spinner viel zu klein und auch 'weiterleiten zum identitätsanbieter' kommt nicht richtig rüber." A load that is the whole
+screen or stands in a large area takes the page's spinner, and the sign-in's redirect names where it leads: "You are being redirected to
+sign in at UI development users." (the provider's display name; "You are being redirected to sign in." without one).
 
 *Built*: [spinner.ts](../../web/src/app/shared/ui/spinner.ts) (`quader-spinner`), [loading.ts](../../web/src/app/shared/ui/loading.ts)
 (`quader-loading`), [busy.ts](../../web/src/app/shared/ui/busy.ts) (`[quaderBusy]`, `busyActInterceptor`), the look and the delay in
@@ -10311,6 +10314,8 @@ a flag keeps its label and spins only where it was pressed; one without a flag s
 second press, and spins for no read of a live view and no write that something else started; a switch whose answer is open shows the
 spinner in place of its word. [data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts): a list that loads a new question
 shows its load and never its empty sentence, and **Load more** spins where its rows arrive.
+[login.spec.ts](../../web/src/app/features/login/login.spec.ts): the redirect is the whole screen, the page's spinner and the provider's
+name; the render walk `login-loads` ([login-loads.ts](../../web/e2e/renders/login-loads.ts)) pictures it and the options' load.
 [remote-upstream.spec.ts](../../web/src/app/features/repositories/upstream/remote-upstream.spec.ts): the owner's case, a search started
 after a level's page with its answer held, shows its load, neither the level's total as hits nor the empty sentence, and its button is
 held. [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts): an empty queue read again by
@@ -23196,7 +23201,7 @@ signing in, which an immediate redirect would never show.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `ended=1` waives `autoRedirect` while `publicContent` is true, and only then (chosen) | With public content: the notice, the providers and "Continue without signing in"; without it: the redirect as before | The choice is shown where there is one; where there is none, the operator's "send everyone straight there" stays and the person is signed in again without a click | Without public content the notice is not seen (the screen shows "Redirecting to the identity provider." for a moment) |
+| (a) `ended=1` waives `autoRedirect` while `publicContent` is true, and only then (chosen) | With public content: the notice, the providers and "Continue without signing in"; without it: the redirect as before | The choice is shown where there is one; where there is none, the operator's "send everyone straight there" stays and the person is signed in again without a click | Without public content the notice is not seen (the screen shows "You are being redirected to sign in at <provider>." for a moment) |
 | (b) `ended=1` always waives it | The notice everywhere | The person always reads why | One click more on every installation with one provider and nothing public, for nothing to choose |
 | (c) It never waives it | As before | No special case | The choice of the owner's option is never offered on an installation with `autoRedirect` |
 
@@ -29771,8 +29776,8 @@ owner's "der OIDC Login ebenso".
 | (b) Nothing before the app starts | — | — | A white page while the scripts load and the session is read |
 
 **Choice:** (a). The server renders no page of the sign-in path that loads: the provider's return is a redirect to the app, the failure
-page (`internal/api/login/page.go`) is final. The click on a provider shows "Redirecting to the identity provider." with the spinner until
-the page unloads; the break-glass form's **Sign in** is a busy button; the sign-out says "Signing out." with the spinner in the top bar.
+page (`internal/api/login/page.go`) is final. The click on a provider shows "You are being redirected to sign in at <provider>." with the page's spinner until
+the page unloads (owner, 2026-11-30, R-UI-217); the break-glass form's **Sign in** is a busy button; the sign-out says "Signing out." with the spinner in the top bar.
 **Applied in the spec:** R-UI-217. Code: [index.html](../../web/src/index.html), [app.html](../../web/src/app/app.html),
 [login.ts](../../web/src/app/features/login/login.ts), [session-store.ts](../../web/src/app/core/session-store.ts).
 ### Q-UI-1240 · The panel of a version's commands is a tab per client and Set up client at the row's end

@@ -65,6 +65,15 @@ describe('Sign-in screen', () => {
     }
   });
 
+  it('R-UI-217 the redirect is the whole screen: the page spinner and where it leads, by the provider\'s name', async () => {
+    const { root, fixture } = await open('/login');
+    (root.querySelector('main button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const load = root.querySelector('main quader-loading');
+    expect(load?.classList).toContain('quader-loading-page');
+    expect(load?.textContent?.trim()).toBe('You are being redirected to sign in at Corporate SSO.');
+  });
+
   it('R-UI-004 on the development server, whose base is /ui/, return_to is under /ui/ and not under a locale it does not serve', async () => {
     const done = withBase('/ui/');
     try {

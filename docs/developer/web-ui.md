@@ -1642,7 +1642,7 @@ they read. **Before** is what showed between the act and the answer on 2026-11-2
 | Screen or dialog | What loads | Before | After |
 |---|---|---|---|
 | Before the app starts, and until its first screen stands (a cold load, the return from the identity provider, a reload, a change of language) | the scripts, the session, the caller's rights, the screen's code | a white page | *first paint*, "Loading Quader." |
-| Sign-in | the sign-in options; the break-glass form's submit; a provider's button | "Loading the sign-in options."; **Sign in** disabled; "Redirecting to the identity provider." | *line*; *button*; *line* until the page unloads |
+| Sign-in | the sign-in options; the break-glass form's submit; a provider's button | "Loading the sign-in options."; **Sign in** disabled; "Redirecting to the identity provider." | *page*; *button*; *page* "You are being redirected to sign in at UI development users." until the page unloads |
 | Top bar | the sign-out | nothing until the page changed | *line* "Signing out." |
 | Top bar: search | the suggestions | "Searching…" | *line* in the list |
 | Top bar: Downloads panel | the downloads | "Loading the downloads." | *line* |

@@ -102,7 +102,7 @@ import { Loading } from '../../shared/ui/loading';
         }
       </quader-data-table>
     } @else if (!error()) {
-      <quader-loading i18n="@@ci.keys.loading">Loading the keys.</quader-loading>
+      <quader-loading size="page" i18n="@@ci.keys.loading">Loading the keys.</quader-loading>
     }
   `,
   styleUrl: '../../shared/access/access.scss',

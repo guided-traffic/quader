@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, input, resource, signal, untracked
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { LoginApi } from '../../api/login-api';
+import { LoginApi, LoginOptions } from '../../api/login-api';
 import { ApiError } from '../../api/problem';
 import { BrowserNavigation, safeReturnTo } from '../../core/browser-navigation';
 import { asFailure } from '../../core/http/failure';
@@ -48,10 +48,15 @@ import { Busy } from '../../shared/ui/busy';
       @if (optionsFailure(); as failure) {
         <quader-error-notice [error]="failure" (retry)="optionsFailure.retry()" />
       } @else if (options.isLoading()) {
-        <quader-loading class="state" i18n="@@login.loading">Loading the sign-in options.</quader-loading>
+        <!-- The states that are the whole screen show the page's spinner under the heading (R-UI-217). -->
+        <quader-loading size="page" i18n="@@login.loading">Loading the sign-in options.</quader-loading>
       } @else if (options.value(); as o) {
-        @if (redirecting()) {
-          <quader-loading class="state" i18n="@@login.redirecting">Redirecting to the identity provider.</quader-loading>
+        @if (redirectingTo(); as to) {
+          @if (to.name) {
+            <quader-loading size="page" i18n="@@login.redirecting-to">You are being redirected to sign in at {{ to.name }}.</quader-loading>
+          } @else {
+            <quader-loading size="page" i18n="@@login.redirecting">You are being redirected to sign in.</quader-loading>
+          }
         } @else {
           @if (o.providers.length === 0 && !showLocal()) {
             <p class="state" i18n="@@login.no-providers">No sign-in method is configured.</p>
@@ -110,7 +115,7 @@ import { Busy } from '../../shared/ui/busy';
                     [class.btn-default]="showLocal()"
                     type="button"
                     [disabled]="!p.available"
-                    (click)="start(p.startUrl)"
+                    (click)="start(p)"
                   >
                     @if (!showLocal()) {
                       <ng-container i18n="@@login.with">Sign in with</ng-container>
@@ -212,7 +217,8 @@ export class Login {
   protected readonly options = resource({ loader: () => this.api.options() });
   /** The failure of the sign-in options, kept while its notice reads them again (R-UI-216). */
   protected readonly optionsFailure = failureOf(this.options);
-  protected readonly redirecting = signal(false);
+  /** The provider the page leaves for, by its display name ('' where it has none), until the page unloads. */
+  protected readonly redirectingTo = signal<{ readonly name: string } | null>(null);
   protected readonly username = signal('');
   protected readonly password = signal('');
   protected readonly busy = signal(false);
@@ -248,7 +254,7 @@ export class Login {
       // With public content the caller of an ended session chooses: sign in, or continue as a visitor (Q-UI-712).
       if (o.publicContent && this.sessionEnded()) return;
       const provider = o.providers.find((p) => p.id === o.autoRedirect && p.available);
-      if (provider) untracked(() => this.start(provider.startUrl));
+      if (provider) untracked(() => this.start(provider));
     });
   }
 
@@ -263,15 +269,15 @@ export class Login {
    * `/ui/de/` in the German one, `/ui/` on the development server, which serves no locale folder (UI-A-49). A base outside
    * `/ui/` (no `<base>` element) gives the application's base `/ui/`.
    */
-  protected start(startUrl: string): void {
+  protected start(provider: LoginOptions['providers'][number]): void {
     const resolved = new URL(this.document.baseURI).pathname;
     const base = (resolved.startsWith('/ui/') ? resolved : '/ui/').replace(/\/+$/, '');
     const target = new URLSearchParams({
       return_to: `${base}${safeReturnTo(this.returnTo())}`,
     });
     if (this.reauth() === '1') target.set('purpose', 'reauth');
-    this.redirecting.set(true);
-    this.navigation.assign(`${startUrl}?${target.toString()}`);
+    this.redirectingTo.set({ name: provider.displayName.trim() });
+    this.navigation.assign(`${provider.startUrl}?${target.toString()}`);
   }
 
   protected async submitLocal(event: Event): Promise<void> {
