@@ -94,6 +94,10 @@ type drainSample struct {
 	LastAfterFlipMS int64 `json:"last_request_after_flip_ms"`
 	// Buckets counts the arrivals after the flip per half second, "0.0" being the first half second.
 	Buckets map[string]int `json:"requests_per_half_second"`
+	// BeforeFlipMS is how long before the flip the last request before it arrived, -1 without one. A pod without a request after
+	// the flip whose flow went on until just before it shows an edge that stopped sending before the pod's SIGTERM: the edge
+	// follows the pod's deletion, and the kubelet's signal can come later.
+	BeforeFlipMS int64 `json:"last_request_before_flip_ms"`
 }
 
 // readDrainSample reads one pod's log. ok is false when the log holds no flip or the pod serves no client requests
@@ -148,9 +152,13 @@ func readDrainSample(file string) (s drainSample, ok bool, err error) {
 	}
 	s.Buckets = map[string]int{}
 	var last time.Duration
+	before := time.Duration(-1)
 	for _, a := range arrivals {
 		d := a.Sub(s.FlippedAt)
 		if d < 0 {
+			if before < 0 || -d < before {
+				before = -d
+			}
 			continue
 		}
 		s.Requests++
@@ -158,6 +166,10 @@ func readDrainSample(file string) (s drainSample, ok bool, err error) {
 		last = max(last, d)
 	}
 	s.LastAfterFlipMS = last.Milliseconds()
+	s.BeforeFlipMS = -1
+	if before >= 0 {
+		s.BeforeFlipMS = before.Milliseconds()
+	}
 	return s, s.Requests > 0, nil
 }
 
@@ -167,7 +179,7 @@ func readDrainSample(file string) (s drainSample, ok bool, err error) {
 func checkEndpointRemoval(t testing.TB, name string, streams []*podLogStream) (time.Duration, time.Duration) {
 	t.Helper()
 	var samples []drainSample
-	var skipped []string
+	var skipped, why []string
 	for _, s := range streams {
 		s.finish(30 * time.Second)
 		smp, ok, err := readDrainSample(s.File)
@@ -177,6 +189,14 @@ func checkEndpointRemoval(t testing.TB, name string, streams []*podLogStream) (t
 		}
 		if !ok {
 			skipped = append(skipped, s.Pod)
+			switch {
+			case smp.FlippedAt.IsZero():
+				why = append(why, s.Pod+": no flip in the log")
+			case smp.BeforeFlipMS < 0:
+				why = append(why, s.Pod+": no client request")
+			default:
+				why = append(why, fmt.Sprintf("%s: the last request arrived %dms before the flip", s.Pod, smp.BeforeFlipMS))
+			}
 			continue
 		}
 		samples = append(samples, smp)
@@ -196,10 +216,10 @@ func checkEndpointRemoval(t testing.TB, name string, streams []*podLogStream) (t
 		}
 	}
 	if len(skipped) > 0 {
-		t.Logf("no request after the readiness flip, or no flip in the log, for %v: nothing to measure there", skipped)
+		t.Logf("no request after the readiness flip, nothing to measure there: %s", strings.Join(why, "; "))
 	}
 	noteResult(t, name+"-endpoint-removal", map[string]any{
-		"samples": samples, "skipped": skipped, "longest_ms": longest.Milliseconds(), "longest_pod": worst,
+		"samples": samples, "skipped": skipped, "skipped_why": why, "longest_ms": longest.Milliseconds(), "longest_pod": worst,
 		"required_silence_ms": drainSilence.Milliseconds(),
 	})
 	if len(samples) == 0 {

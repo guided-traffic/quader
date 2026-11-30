@@ -660,7 +660,8 @@ of the role before its first eviction) and the drain of `TestNPMHA` (prefix `npm
    arrivals per half second.
 3. The samples go to the test log (`endpoint removal of <pod> (<role>): the last of N requests after the readiness flip arrived
    X after it, drain delay Y`) and to `<name>-endpoint-removal.json` (`e14-drain`, `e14-drain-roles`, `npm-ha-drain`) with the
-   samples, the pods without one and the longest time.
+   samples, the pods without one and why (no flip, no client request, or how long before the flip the last request arrived) and
+   the longest time.
 4. The test fails when `delay < longest + 1 s` ([Q-HA-113](../spec/ha-and-helm.md#q-ha-113--what-the-drain-test-fails-on)): the
    listener accepts until the delay ends, so a delay that is too short shows as requests until its last moment, and the second of
    silence is what tells "the edge had stopped" from "the listener closed first". A pod without a request after the flip (workers,
@@ -675,15 +676,20 @@ Measured (the longest time from the readiness flip to the last request that reac
 | Actions nightly dispatch 42126196109, drain variant A of `TestNPMHA` under 150 requests/s | no request after the flip | 0.98 s (54 requests) |
 | Local, idle host, `make e2e SET=drain` 2026-11-06 | 0.14 s (7 requests) | no request after the flip |
 | Local, CPU-starved host (load average 16 to 27 on 20 CPUs, kubectl answering `TLS handshake timeout`), `make e2e SET=drain-roles` 2026-11-06 | 13.4 s (the first pod: about 100 requests/s for 10 s, then 9 queued requests at 13.4 s), 1.3 s (the second) | not reached |
+| Actions 2026-11-29: `e2e (push)` of run 46312963994 and `e2e (drain-load-e)` of the nightly 46251758976, the two runs of that day that failed on it | no request after the flip: 52 requests/s until 118 ms before it; HAProxy disabled the pod 206 ms after its deletion, the kubelet's `SIGTERM` came 321 ms after it | no request after the flip: 225 requests/s until 30 ms before it |
 
-The Actions rows come from the logs of the pods that the tests kept before this measurement existed (`--tail=-1`), read with the same
+The first two Actions rows come from the logs of the pods that the tests kept before this measurement existed (`--tail=-1`), read with the same
 rule. The chart default of 5 s ([Q-HA-111](../spec/ha-and-helm.md#q-ha-111--the-default-of-healthshutdown_drain_delay)) is 2.8
-times the longest time on the runners; the dev profile keeps 15 s for hosts like the last row
+times the longest time on the runners; the dev profile keeps 15 s for hosts like the CPU-starved one
 ([Q-HA-112](../spec/ha-and-helm.md#q-ha-112--whether-the-dev-profile-keeps-its-drain-delay-of-15-s)). The two local `drain-roles`
 runs of 2026-11-06 ended on the host's load before the measurement (`TestDrainRoles` calls `kubectl` for the pods of a role and a
 `TLS handshake timeout` ends it with `t.Fatal`), so `e14-drain-roles-endpoint-removal.json` has not been written by a green run yet; the
 nightly run is its first.
 
+HAProxy Ingress takes a pod out when its deletion marks the endpoint terminating, not when the pod flips its readiness at `SIGTERM`.
+Where the kubelet signals later than the edge reacts, the edge has stopped before the flip and the pod gives no sample: the
+measured time is then below zero, the case rule 4 guards against cannot occur, and a run in which every drained pod is such a case
+fails as "measured nothing" (Q-HA-113).
 
 ### E0.15
 
