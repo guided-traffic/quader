@@ -1183,7 +1183,8 @@ Stage: R-BAS-094, Q-BAS-335, Q-BAS-435 (package E14a, built). Subject: what an a
 installation counts of anonymous pulls. Live on every Bastion whose main installation admits anonymous reads. The token's MAC is random
 bytes that nobody verifies, so whoever writes `1:bastion:{"a":true,…}` in the registry token's form, or any token whose readable claim
 `a` is true, has one, at any Bastion; and any Bastion drops it and serves the anonymous caller (Q-BAS-168). What it gains: exactly what a
-request without a credential gains there, nothing more: the anonymous caller's answers, its limits and slots, its ceiling (since E9a).
+request without a credential gains there, nothing more: the anonymous caller's answers, its limits and slots, its ceiling (since E9a);
+an expired one with a grant and a MAC of zeros or of all `A` included (`TestR_BAS_052_RegistryTokensAtTheBastion`, 2026-11-30).
 At the main installation the key ID `bastion` names no key, so the token is refused `401` there. What it costs the operator: the main
 installation's `quader_oci_registry_tokens_total{outcome="anonymous"}` and its request log no longer count the anonymous pulls through a
 Bastion; the Bastion's `quader_bastion_requests_total{class="pass",result="hit"}` counts them with its other own `pass` answers. What would

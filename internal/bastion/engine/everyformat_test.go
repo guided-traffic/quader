@@ -315,8 +315,9 @@ func issueRegistryToken(t *testing.T, signer *registrytoken.Signer, tokenID stri
 
 // TestR_BAS_052_RegistryTokensAtTheBastion: below /v2/ a registry token is a credential checked by its form, forwarded
 // unchanged, its shape capped at partial; elsewhere its prefix is unknown. A malformed one is refused and counted, an
-// anonymous one is the anonymous caller, one past the expiry its claims name is refused without a request and without a
-// count, also by a replica that never saw it (Q-BAS-252), and insufficient_scope is no statement about the credential.
+// anonymous one is the anonymous caller, and so is a forged one, expired and with a grant (H-2350), one past the expiry its claims
+// name is refused without a request and without a count, also by a replica that never saw it (Q-BAS-252), and insufficient_scope is no
+// statement about the credential.
 func TestR_BAS_052_RegistryTokensAtTheBastion(t *testing.T) {
 	user, anon := registryTokens(t)
 	s := newSiteHarness(t, options{})
@@ -407,6 +408,45 @@ func TestR_BAS_052_RegistryTokensAtTheBastion(t *testing.T) {
 		}
 		if a := s.e.answers.credential(t.Context(), credentialKey(user)); a == nil || a.Subject.Kind == iface.SubjectInvalid {
 			t.Fatalf("the credential answer after insufficient_scope: %+v", a)
+		}
+	})
+	t.Run("a forged anonymous token, expired and with a grant, is the anonymous caller and nothing more", func(t *testing.T) {
+		// The form anyone can write (H-2350): payload version 1, the key ID the main installation does not hold, a MAC of zeros or of
+		// all A, which is valid strict base64url too.
+		forge := func(claims string, mac string) string {
+			return iface.RegistryTokenPrefix + base64.RawURLEncoding.EncodeToString([]byte("1:bastion:"+claims)) + "." + mac
+		}
+		zeros, as := base64.RawURLEncoding.EncodeToString(make([]byte, 32)), strings.Repeat("A", 43)
+		grant := `"g":[{"r":"web/docker","n":"app","a":7}]`
+		for i, mac := range []string{zeros, as} {
+			hex := []string{"0101", "0303"}[i]
+			forged := forge(`{"a":true,"exp":1577836800,`+grant+`}`, mac) // expired on 2020-01-01, pull, push and delete on the image
+			path := strings.Replace(manifest, "abab", hex, 1)
+			before, failed := len(s.main.requests()), s.guard.failedCount()
+			if w := s.get(path, "Authorization", bearer(forged)); w.Code != http.StatusOK {
+				t.Fatalf("%d %s", w.Code, w.Body)
+			}
+			reqs := s.main.requests()[before:]
+			if len(reqs) != 1 || reqs[0].Header.Get("Authorization") != "" || reqs[0].Class != mainclient.Anonymous || s.guard.failedCount() != failed {
+				t.Fatalf("forwarded as %+v, %d failures", reqs, s.guard.failedCount()-failed)
+			}
+			if a := s.e.answers.credential(t.Context(), credentialKey(forged)); a != nil {
+				t.Fatalf("an answer kept under the forged token: %+v", a)
+			}
+			if p := s.e.answers.pkg(t.Context(), anonymousKey, "web/docker", "app"); p != nil {
+				t.Fatalf("a package answer from the unverified grant: %+v", p)
+			}
+		}
+		// The same claims with "a" false are a credential: forwarded with the header, refused there, counted.
+		path := strings.Replace(manifest, "abab", "0202", 1)
+		before, failed := len(s.main.requests()), s.guard.failedCount()
+		notAnonymous := forge(`{"a":false,"exp":4102444800,`+grant+`}`, zeros)
+		if w := s.get(path, "Authorization", bearer(notAnonymous)); w.Code != http.StatusUnauthorized {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		reqs := s.main.requests()[before:]
+		if len(reqs) != 1 || reqs[0].Header.Get("Authorization") != bearer(notAnonymous) || reqs[0].Class != mainclient.Authenticated || s.guard.failedCount() != failed+1 {
+			t.Fatalf("forwarded as %+v, %d failures", reqs, s.guard.failedCount()-failed)
 		}
 	})
 	t.Run("a token past the expiry its claims name is refused without a request and without a count", func(t *testing.T) {
