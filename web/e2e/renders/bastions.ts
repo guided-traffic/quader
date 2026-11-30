@@ -688,6 +688,9 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
   const tokens = named('partners').locator('[data-testid="bastion-tokens"] button[aria-expanded]');
   if ((await tokens.getAttribute('aria-expanded')) !== 'true') await tokens.click();
   await expect(tokens).toHaveAttribute('aria-expanded', 'true');
+  // The section opens over 200 ms with its content clipped, and a forced tap skips the check of what is under the pointer: a tap within
+  // them can land beside the button and pin no tooltip.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   const invalidate = named('partners').locator('[data-testid="bastion-tokens"] td.actions button[aria-disabled="true"]');
   await invalidate.scrollIntoViewIfNeeded();
   await invalidate.click({ force: true });
