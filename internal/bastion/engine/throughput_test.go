@@ -56,8 +56,10 @@ func TestR_BAS_097_AMissTheThroughputRefusesIsBusyOrUsedUpAndAHitIsServed(t *tes
 }
 
 // TestR_BAS_097_AHandoversDirectReadIsPaced: the direct read of a handover from the object store takes its bytes from the
-// throughput like a fill from the main installation (Q-BAS-331): at 1 MB/s a blob of 192 KiB waits for later slices, and is
-// read whole and kept. The pacer's sleep only records the waits, so nothing waits for real time.
+// throughput like a fill from the main installation (Q-BAS-331): at 1 MB/s a blob of 192 KiB fills the 100 KB of its first
+// slice, waits for the next, and is read whole and kept. The pacer and its counters run on a clock that only the pacer's
+// sleep moves, so the read starts at a slice's beginning and no slice passes while it reads: on the real clock, a read that
+// crossed a slice's end before it had filled the slice found its next slice already begun and never waited.
 func TestR_BAS_097_AHandoversDirectReadIsPaced(t *testing.T) {
 	bytesPerSecond := int64(1_000_000)
 	c := settings.Builtin()
@@ -66,10 +68,11 @@ func TestR_BAS_097_AHandoversDirectReadIsPaced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	clk := &testClock{t: epoch}
 	var slept atomic.Int64
 	p := throughput.New(throughput.Options{
-		Bytes: shared.NewLocal(1, nil).Bytes, Figures: func() *settings.Applied { return a },
-		Sleep: func(_ context.Context, d time.Duration) error { slept.Add(int64(d)); return nil },
+		Bytes: shared.NewLocal(1, clk.now).Bytes, Figures: func() *settings.Applied { return a }, Now: clk.now,
+		Sleep: func(_ context.Context, d time.Duration) error { slept.Add(int64(d)); clk.advance(d); return nil },
 	})
 	x := newHandoverRig(t, options{throughput: p})
 	blob := payload(192 << 10)
@@ -80,7 +83,7 @@ func TestR_BAS_097_AHandoversDirectReadIsPaced(t *testing.T) {
 	if x.handovers(metrics.HandoverRead) != 1 || x.fillBytes(metrics.SourceStore) != float64(len(blob)) {
 		t.Fatalf("handovers read %v, fill bytes from the store %v", x.handovers(metrics.HandoverRead), x.fillBytes(metrics.SourceStore))
 	}
-	if slept.Load() <= 0 {
-		t.Fatal("the direct read never waited for the throughput's cap")
+	if got := time.Duration(slept.Load()); got < throughput.Slice {
+		t.Fatalf("the direct read waited %v for the throughput's cap, want at least the %v until its second slice", got, throughput.Slice)
 	}
 }
