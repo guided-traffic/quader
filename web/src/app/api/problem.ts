@@ -118,6 +118,15 @@ export class ApiError extends Error {
     return this.problem?.code ?? null;
   }
 
+  /**
+   * The answer says the caller is signed out (R-UI-004): a 401 of a session that ended (`session_expired`) or of none, as every read
+   * after that end meets (`unauthenticated`). During use it ends the session in the tab, and no notice shows it while it is ended; a
+   * 401 of another code (`reauthentication_required`, a token's) is not about the session and is shown as every failure is.
+   */
+  get signedOut(): boolean {
+    return this.status === 401 && (this.code === 'session_expired' || this.code === 'unauthenticated');
+  }
+
   /** The `ETag` the server holds now, from a 412 (R-API-012). */
   get currentEtag(): string | null {
     return this.problem?.currentEtag ?? null;

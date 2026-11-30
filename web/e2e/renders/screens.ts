@@ -126,6 +126,7 @@ import {
 } from './server-texts';
 import { downloadsButtonWalk, downloadsExpected, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
+import { sessionEndExpected, sessionEndWalk } from './session-end';
 import { loadingWalk, pageLoadExpected, pageLoadNotices, pageLoadWalk } from './loading';
 import {
   adminLists,
@@ -4179,6 +4180,9 @@ export const screens: readonly Screen[] = [
   { id: 'failure-ci-issuers', path: '/ui/admin/ci', kinds: admins, walk: issuerListFailure, de: true },
   { id: 'failure-system-jobs', path: '/ui/admin/system/jobs', kinds: admins, walk: jobsFailures, de: true },
   { id: 'failure-system-valkey', path: '/ui/admin/system', kinds: admins, walk: valkeyDegraded, de: true },
+  // The owner's case of 2026-11-30 (R-UI-004, session-end.ts): the session ends while System status is open; the dialog over the
+  // calm line, then the line alone after "Not now".
+  { id: 'session-ended-system', path: '/ui/admin/system', kinds: admins, walk: sessionEndWalk, expected: sessionEndExpected, only: narrowAndWide, de: true },
   { id: 'failure-malware-database', path: '/ui/admin/settings/malware', kinds: admins, walk: malwareDatabaseFailure, de: true },
   { id: 'failure-advisory-sources', path: '/ui/admin/advisory-sources', kinds: admins, walk: advisorySourceFailures, de: true },
   { id: 'failure-signature-root', path: '/ui/admin/settings/signatures', kinds: admins, walk: signatureRootFailure, de: true },

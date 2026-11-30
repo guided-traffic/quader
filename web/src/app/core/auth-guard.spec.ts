@@ -110,4 +110,30 @@ describe('authGuard and an ended session (R-UI-004)', () => {
     expect(router.url).toBe('/projects/web/repositories');
     expect(store.state()).toBe('anonymous');
   });
+
+  it('R-UI-004 a session that ends during use leaves one calm line in place of the screen, behind the dialog and after "Not now"', async () => {
+    const { fixture, root, router } = await render('/projects/web/repositories', true, () => undefined);
+    expect(root.querySelector('main router-outlet')).toBeTruthy();
+    expect(root.querySelector('main quader-signed-out')).toBeNull();
+    endedCookie(TestBed.inject(SessionApi) as FakeSessionApi);
+    TestBed.inject(SessionStore).markEnded();
+    const button = (scope: ParentNode, text: string): HTMLButtonElement | undefined =>
+      [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text);
+    await waitUntil(fixture, () => button(document, 'Not now') !== undefined, 'the dialog of the ended session');
+    // Behind the dialog the screen is gone with its data, and no technical failure stands in its place.
+    const calm = (): HTMLElement | null => root.querySelector('main quader-signed-out');
+    expect(calm()?.textContent).toContain('You are signed out.');
+    expect(root.querySelector('main [data-testid="error-notice"]')).toBeNull();
+    expect(root.querySelector('main router-outlet')).toBeNull();
+    button(document, 'Not now')!.click();
+    await settle(fixture);
+    expect(document.querySelector('quader-session-dialog')).toBeNull();
+    expect(calm()?.textContent).toContain('You are signed out.');
+    // Its "Sign in again" is the dialog's: the sign-in screen, and from there back to this address.
+    button(calm()!, 'Sign in again')!.click();
+    await settle(fixture);
+    expect(router.url).toBe('/login?returnTo=%2Fprojects%2Fweb%2Frepositories');
+    expect(calm()).toBeNull();
+    expect(root.querySelector('main h1')?.textContent).toContain('Sign in');
+  });
 });

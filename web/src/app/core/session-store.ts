@@ -11,6 +11,7 @@ import {
 import { AuthzEpoch } from './authz-epoch';
 import { asFailure } from './http/failure';
 import { BrowserNavigation } from './browser-navigation';
+import { SessionEnd } from './session-end';
 
 /**
  * `ended`: `whoami` answered `session_expired` at load. The browser still sent the cookie of a session that has ended, and that
@@ -38,7 +39,8 @@ export class SessionStore {
   private readonly _state = signal<SessionState>('unknown');
   private readonly _whoami = signal<Whoami | null>(null);
   private readonly _me = signal<AuthzMe | null>(null);
-  private readonly _ended = signal(false);
+  /** Shared with the views' refresh and the error notice, which the Bastion's views use without a session. */
+  private readonly _ended = inject(SessionEnd).ended;
   private readonly _reauthRequired = signal(false);
   private readonly _loadError = signal<ApiError | null>(null);
   private readonly _signingOut = signal(false);
@@ -52,7 +54,10 @@ export class SessionStore {
   readonly state = this._state.asReadonly();
   readonly whoami = this._whoami.asReadonly();
   readonly me = this._me.asReadonly();
-  /** The server ended the session while the app was open: the "session has ended" dialog. */
+  /**
+   * The server ended the session while the app was open: the "session has ended" dialog, and behind it and after "Not now" the calm
+   * line in place of the screen, until the session is loaded again (R-UI-004).
+   */
   readonly ended = this._ended.asReadonly();
   /** A request needed recent authentication (401 `reauthentication_required`). */
   readonly reauthRequired = this._reauthRequired.asReadonly();

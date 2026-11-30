@@ -82,7 +82,7 @@ export class UploadTransfer {
     if (!(err instanceof HttpErrorResponse)) return err;
     const req = { method, urlWithParams: url };
     const error = await apiErrorOf(req, err, { retried: false, inRow: this.failures.failed(callOf(req)) });
-    if (err.status === 401 && error.code !== 'reauthentication_required') this.session.markEnded();
+    if (error.signedOut) this.session.markEnded();
     return error;
   }
 }

@@ -1513,6 +1513,16 @@ read, a way to read again; the rest is the notice's.
 | `FailureToasts` | [failure-dialog.ts](../../web/src/app/shared/failure-dialog.ts) | A failure in a toast with **Details**, which opens the whole notice in a dialog; `details(error)` for a row of a list |
 | `ErrorSummary.error` | [field-errors.ts](../../web/src/app/shared/field-errors.ts) | A form's summary folds the answer's report under its field list |
 
+**A session that ended is a state, not an error**
+([R-UI-004](../spec/api-and-ui.md#r-ui-004--sign-in-session-and-sign-out)). No screen handles it; three places do:
+
+| Place | File | Does |
+|---|---|---|
+| `ApiError.signedOut` | [problem.ts](../../web/src/app/api/problem.ts) | A 401 `session_expired` or `unauthenticated`; the interceptor and the upload's client end the session on it (`markEnded`), on no other 401 |
+| `SessionEnd` | [session-end.ts](../../web/src/app/core/session-end.ts) | The ended state, held apart from `SessionStore` so that the Bastion's views, which share the two below, load no session |
+| the notice and `live()` | [error-notice.ts](../../web/src/app/shared/error-notice.ts), [live-refresh.ts](../../web/src/app/core/live-refresh.ts) | While it is ended, a `signedOut` failure's notice shows nothing, and every live view pauses; it reads at once when the session is back |
+| the shell | [app.ts](../../web/src/app/app.ts), [signed-out.ts](../../web/src/app/shared/signed-out.ts) | Once the dialog has taken the editors' drafts, `<quader-signed-out>` replaces the router outlet (the screen is destroyed) and the breadcrumbs, until the session is loaded again |
+
 **How a screen reads and fails** (the one form, [Q-UI-1195](../spec/api-and-ui.md#q-ui-1195--a-failed-reads-failure-is-cleared-by-its-answer-in-one-form-and-a-rule-refuses-the-other)):
 a failed read's failure is cleared by the read's answer, never by its start, so its notice stays in place while it reads again.
 
@@ -1697,7 +1707,7 @@ requirement ID (`R-ARCH-004`, `R-UI-001`, ...) for the coverage generator.
 
 | Interceptor | Does |
 |---|---|
-| `problemInterceptor` | Maps a failed answer to `ApiError` (`status`, `problem`, `requestId`, `retryAfterSeconds`, `afterRetry`, and `answer`: the call, the time, the headers, a non-problem body, the failures in a row; `apiErrorOf` of [failure.ts](../../web/src/app/core/http/failure.ts), R-UI-216). A 401 during use ends the session (`SessionStore.ended`, dialog "Your session has ended"); the probes `whoami` and `login-options` are exempt, and the session store reads the `code` of `whoami`'s 401 itself. 401 `reauthentication_required` sets `reauthRequired`. 403 drops the cached permission decisions |
+| `problemInterceptor` | Maps a failed answer to `ApiError` (`status`, `problem`, `requestId`, `retryAfterSeconds`, `afterRetry`, and `answer`: the call, the time, the headers, a non-problem body, the failures in a row; `apiErrorOf` of [failure.ts](../../web/src/app/core/http/failure.ts), R-UI-216). A 401 `session_expired` or `unauthenticated` during use (`ApiError.signedOut`) ends the session (`SessionStore.ended`, dialog "Your session has ended", [above](#errors-in-screens-r-ui-216)); a 401 of another code ends nothing; the probes `whoami` and `login-options` are exempt, and the session store reads the `code` of `whoami`'s 401 itself. 401 `reauthentication_required` sets `reauthRequired`. 403 drops the cached permission decisions |
 | `resilienceInterceptor` | The one automatic retry of R-UI-042 (rules in Q-UI-12) |
 | `conventionsInterceptor` | `Accept`, `Quader-Authz-Min-Epoch` from `AuthzEpoch`, `Idempotency-Key` from the request context; stores `Quader-Authz-Epoch` of an answer |
 

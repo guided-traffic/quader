@@ -1,5 +1,6 @@
 import { DestroyRef, ResourceRef, Signal, effect, inject, signal, untracked } from '@angular/core';
 import { PageVisibility } from './page-visibility';
+import { SessionEnd } from './session-end';
 
 /**
  * How often a live view reads again (api-and-ui.md R-UI-213, Q-UI-1075): fast while something on it runs (a scan that has not
@@ -66,11 +67,13 @@ export interface Live {
 /**
  * Makes a view live (R-UI-213): it is read again every `every()` milliseconds while the window is seen and `when()` holds, at once
  * when the window is seen again after it was hidden (or the view shown again), and a failed read waits twice as long as the one
- * before, up to `LIVE_MAX_BACKOFF_MS`. The first read is the view's own: the helper only reads again. Reads never overlap: a tick
- * that comes while one runs is skipped. Call it in an injection context (a constructor); it ends with the view.
+ * before, up to `LIVE_MAX_BACKOFF_MS`. It pauses while the session has ended (R-UI-004): every read could only answer 401, and it
+ * reads at once when the session is there again. The first read is the view's own: the helper only reads again. Reads never
+ * overlap: a tick that comes while one runs is skipped. Call it in an injection context (a constructor); it ends with the view.
  */
 export function live(options: LiveOptions): Live {
   const visibility = inject(PageVisibility);
+  const session = inject(SessionEnd);
   const failures = signal(0);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void> | null = null;
@@ -117,7 +120,7 @@ export function live(options: LiveOptions): Live {
   };
 
   effect((onCleanup) => {
-    const seen = visibility.visible() && (options.when?.() ?? true);
+    const seen = visibility.visible() && !session.ended() && (options.when?.() ?? true);
     const every = options.every();
     untracked(() => {
       interval = every;

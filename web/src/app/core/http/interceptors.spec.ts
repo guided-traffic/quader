@@ -231,9 +231,15 @@ describe('HTTP layer', () => {
     await probe;
     expect(session.ended()).toBe(false);
 
-    const p = client.getJson('/api/v1/repositories').catch(() => null);
+    // A 401 that is not about the session (a token's code) ends nothing: its notice shows it as every failure.
+    const token = client.getJson('/api/v1/repositories').catch((e: unknown) => e);
+    http.expectOne('/api/v1/repositories').flush({ code: 'invalid_token' }, { status: 401, statusText: 'Unauthorized' });
+    expect(((await token) as ApiError).signedOut).toBe(false);
+    expect(session.ended()).toBe(false);
+
+    const p = client.getJson('/api/v1/repositories').catch((e: unknown) => e);
     http.expectOne('/api/v1/repositories').flush({ code: 'unauthenticated' }, { status: 401, statusText: 'Unauthorized' });
-    await p;
+    expect(((await p) as ApiError).signedOut).toBe(true);
     expect(session.ended()).toBe(true);
     expect(session.state()).toBe('unknown');
   });

@@ -564,7 +564,7 @@
     </unit>
     <unit id="shell.theme.system">
       <notes>
-        <note category="location">src/app/app.ts:185</note>
+        <note category="location">src/app/app.ts:187</note>
       </notes>
       <segment>
         <source>Follow the system</source>
@@ -573,7 +573,7 @@
     </unit>
     <unit id="shell.theme.light">
       <notes>
-        <note category="location">src/app/app.ts:186</note>
+        <note category="location">src/app/app.ts:188</note>
       </notes>
       <segment>
         <source>Light</source>
@@ -582,7 +582,7 @@
     </unit>
     <unit id="shell.theme.dark">
       <notes>
-        <note category="location">src/app/app.ts:187</note>
+        <note category="location">src/app/app.ts:189</note>
       </notes>
       <segment>
         <source>Dark</source>
@@ -13614,7 +13614,7 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:131</note>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:147</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
-        <note category="location">src/app/shared/error-notice.ts:410</note>
+        <note category="location">src/app/shared/error-notice.ts:417</note>
       </notes>
       <segment>
         <source>Copied to the clipboard.</source>
@@ -13626,7 +13626,7 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:133</note>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:149</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
-        <note category="location">src/app/shared/error-notice.ts:412</note>
+        <note category="location">src/app/shared/error-notice.ts:419</note>
       </notes>
       <segment>
         <source>The clipboard is not available. Select the text and copy it.</source>
@@ -33310,7 +33310,7 @@
     <unit id="error.copy-report">
       <notes>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:74,75</note>
-        <note category="location">src/app/shared/error-notice.ts:202,203</note>
+        <note category="location">src/app/shared/error-notice.ts:206,207</note>
       </notes>
       <segment>
         <source>Copy report</source>
@@ -60206,7 +60206,7 @@
     </unit>
     <unit id="error.retry">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:198,200</note>
+        <note category="location">src/app/shared/error-notice.ts:202,204</note>
       </notes>
       <segment>
         <source>Retry</source>
@@ -60215,7 +60215,7 @@
     </unit>
     <unit id="error.copy-request-id">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:301</note>
+        <note category="location">src/app/shared/error-notice.ts:306</note>
       </notes>
       <segment>
         <source>Copy request ID</source>
@@ -60224,7 +60224,7 @@
     </unit>
     <unit id="error.trying">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:355</note>
+        <note category="location">src/app/shared/error-notice.ts:362</note>
       </notes>
       <segment>
         <source>Trying again.</source>
@@ -60233,7 +60233,7 @@
     </unit>
     <unit id="error.tries-again">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:357</note>
+        <note category="location">src/app/shared/error-notice.ts:364</note>
       </notes>
       <segment>
         <source>This page tries again by itself in <ph id="0" equiv="wait" disp="secondsText(Math.round(retryWaitMs(this.error()) / 1000))"/>.</source>
@@ -61880,6 +61880,7 @@
     <unit id="session.sign-in-again">
       <notes>
         <note category="location">src/app/shared/session-dialog.ts:43,46</note>
+        <note category="location">src/app/shared/signed-out.ts:14,17</note>
       </notes>
       <segment>
         <source> Sign in again </source>
@@ -62695,6 +62696,15 @@
       <segment>
         <source>Uploaded in the admin area</source>
         <target>Im Adminbereich hochgeladen</target>
+      </segment>
+    </unit>
+    <unit id="session.signed-out">
+      <notes>
+        <note category="location">src/app/shared/signed-out.ts:12,13</note>
+      </notes>
+      <segment>
+        <source>You are signed out.</source>
+        <target>Sie sind abgemeldet.</target>
       </segment>
     </unit>
     <unit id="technical-details.heading">

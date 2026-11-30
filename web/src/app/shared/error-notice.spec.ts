@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ApiError, FailedAnswer } from '../api/problem';
 import { PageVisibility } from '../core/page-visibility';
+import { SessionEnd } from '../core/session-end';
 import { settle } from '../testing/screen';
 import { seriousViolations } from '../testing/axe';
 import { ErrorNotice, retryWaitMs } from './error-notice';
@@ -233,5 +234,26 @@ describe('the error notice (R-UI-216)', () => {
     const notice = root.querySelector<HTMLElement>('.unbound [data-testid="error-notice"]')!;
     expect(buttons(notice)).toEqual(['Copy report']);
     expect(notice.querySelector('.retry-note')).toBeNull();
+  });
+
+  it('R-UI-004 a read that answers the session has ended shows nothing while it has; every other failure stays as it is', async () => {
+    const answer = (code: string, status = 401): ApiError =>
+      new ApiError(status, { code }, 'req-1', null, { ...read(`/api/v1/system/${code}`), at: AT });
+    const { fixture, shown } = await show([
+      answer('session_expired'),
+      answer('unauthenticated'),
+      answer('reauthentication_required'),
+      answer('forbidden', 403),
+    ]);
+    // Before the end (a visitor's 401) the notice is as for every failure.
+    expect(shown()).toHaveLength(4);
+    TestBed.inject(SessionEnd).ended.set(true);
+    await settle(fixture);
+    // The dialog "Your session has ended" is the one message of the two; the re-authentication and the refusal keep their facts.
+    expect(shown().map((n) => n.querySelector('.text')!.textContent)).toEqual([
+      'This action needs a recent sign-in.',
+      'You do not have the permission for this.',
+    ]);
+    expect(shown()[0]!.textContent).toContain('req-1');
   });
 });

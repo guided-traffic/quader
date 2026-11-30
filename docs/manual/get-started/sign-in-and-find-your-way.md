@@ -25,7 +25,8 @@ documentation only when the repository's wiki is public too.
 
 A session ends after a time without activity and after a maximum lifetime, by default one hour and twelve hours
 ([`auth.sessions`](../reference/configuration.md#auth)). Quader then shows **Your session has ended**: **Sign in again** returns you
-to the same page, **Copy draft as JSON** first saves what you were editing, **Not now** closes the dialog.
+to the same page, **Copy draft as JSON** first saves what you were editing, **Not now** closes the dialog. The page then shows only
+**You are signed out.** with **Sign in again**: what the session could read does not stay on the screen.
 
 Creating a token or another credential needs a recent sign-in: Quader asks **Confirm it is you**, and the form keeps your entries.
 

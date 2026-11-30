@@ -4082,12 +4082,27 @@ The flow and its security properties are owned by
   posts to the local login endpoint of the owning page. The screen stands alone, without the shell,
   in one column: the form first, then the providers below "or sign in with" (Q-UI-125).
   A login notice is P2 ([operations-and-observability.md](operations-and-observability.md)).
-- A 401 during use (expired or revoked session) opens a dialog "Your session has ended" with "Sign
-  in again"; editors with unsaved changes first offer "Copy draft as JSON". "Sign in again" opens `/login?returnTo=<route>`
-  without `ended=1`, since the dialog has said it. The dialog has told the person, so the next `whoami` of the tab that answers
-  `session_expired` (and clears the cookie) makes a visitor, not the sign-in screen again: "Continue without signing in" from
-  that screen leads into the visitor session at once (Q-UI-713). "Not now" leaves the page as it is; the next load of a page
-  in the browser meets the cookie at `whoami` and takes the path above, with the notice. No second mechanism clears the cookie.
+- A 401 during use that says the caller is signed out (`session_expired`, or `unauthenticated` once that answer cleared the cookie)
+  opens a dialog "Your session has ended" with "Sign in again"; editors with unsaved changes first offer "Copy draft as JSON". "Sign
+  in again" opens `/login?returnTo=<route>` without `ended=1`, since the dialog has said it. The dialog has told the person, so the
+  next `whoami` of the tab that answers `session_expired` (and clears the cookie) makes a visitor, not the sign-in screen again:
+  "Continue without signing in" from that screen leads into the visitor session at once (Q-UI-713). The next load of a page in the
+  browser meets the cookie at `whoami` and takes the path above, with the notice. No second mechanism clears the cookie. A 401 of
+  another code (`reauthentication_required`, a token's) ends nothing and is shown as every failure is (R-UI-216).
+- **An ended session is a state, not an error.** The owner, 2026-11-30, at System status, where the red notice "Sie sind nicht
+  angemeldet, oder Ihre Sitzung ist beendet." with four calls and four request IDs stood under the dialog: "Ich liebe es, wie du das
+  mit den technischen Details geklärt hast. Aber hier wünsche ich mir eine bessere Lösung. Der technische Fehler kommt klar, vom
+  ausgebliebenen Login. Ich denke es wäre besser, in diesem Zustand vielleicht nicht den technischen Fehler anzuzeigen?", and of the
+  options: "Option A, bitte so bauen". While the session is ended:
+
+  | Where | What it shows or does |
+  |---|---|
+  | a read that answered so | no error notice: the dialog is the one message |
+  | the page, behind the dialog and after "Not now" | one calm line, "You are signed out." with **Sign in again** (the dialog's), in place of the screen and its breadcrumbs; the screen and its data are gone, so a screen left alone no longer shows what the session could read |
+  | the views' automatic refresh (R-UI-213) | paused; after the sign-in the page loads again by itself |
+  | every other failure (403, 5xx, no answer, another 401) | its notice with every fact (R-UI-216) |
+
+  The rule holds in every view; the Bastion's GUI has no session (R-UI-227) and so no such state.
 - Sign-out: `POST /auth/logout` with the CSRF header, then navigation to the returned
   `redirectTo`, or to `/logged-out`.
 - `/logged-out` is where the post-logout redirect URI `<baseURL>/ui/logged-out` lands. R-AUTH-003
@@ -4127,6 +4142,11 @@ Acceptance criteria:
   request sent after the answer of the first `whoami` carries the session cookie. The same browser without the cookie opens **Guides** directly.
   Tests: [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [login.spec.ts](../../web/src/app/features/login/login.spec.ts),
   [session-store.spec.ts](../../web/src/app/core/session-store.spec.ts).
+- With System status open, a session that ends shows the dialog over the calm line and no error notice, the line stays after "Not now",
+  no read goes out while it is ended, and its **Sign in again** opens `/login?returnTo=<route>`. Tests (Vitest, about 0.6 s together):
+  [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [error-notice.spec.ts](../../web/src/app/shared/error-notice.spec.ts),
+  [live-refresh.spec.ts](../../web/src/app/core/live-refresh.spec.ts), [interceptors.spec.ts](../../web/src/app/core/http/interceptors.spec.ts);
+  the render walk `session-ended-system` ([session-end.ts](../../web/e2e/renders/session-end.ts), English and German).
 - Signing out in tab A shows `/logged-out` in tab B within two seconds.
 - With one provider, auto-redirect on, nothing public and `rp_initiated_logout` false,
   signing out lands on `/ui/{locale}/logged-out` and stays there. The browser sends no request to

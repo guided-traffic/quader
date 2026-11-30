@@ -5,6 +5,7 @@ import { Page } from '../api/pagination';
 import { PagedResource, valueOf } from '../shared/paged-resource';
 import { settle } from '../testing/screen';
 import { LIVE_FAST_MS, LIVE_IDLE_MS, LIVE_MAX_BACKOFF_MS, LIVE_STEP_MS, Live, live, refreshResource, slowingWhile } from './live-refresh';
+import { SessionEnd } from './session-end';
 
 function setVisibility(state: 'visible' | 'hidden'): void {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
@@ -99,6 +100,23 @@ describe('A live view', () => {
     expect(view.reads).toBe(3);
     await advance(fixture, 1_000);
     expect(view.reads).toBe(4);
+  });
+
+  it('R-UI-004 pauses while the session has ended and reads at once when it is there again', async () => {
+    const { fixture, view } = await host();
+    await advance(fixture, 1_000);
+    expect(view.reads).toBe(1);
+    const end = TestBed.inject(SessionEnd).ended;
+    end.set(true);
+    await settle(fixture);
+    // Every read would answer 401: none is sent while the session has ended, however long the page stays.
+    await advance(fixture, 60_000);
+    expect(view.reads).toBe(1);
+    end.set(false);
+    await settle(fixture);
+    expect(view.reads).toBe(2);
+    await advance(fixture, 1_000);
+    expect(view.reads).toBe(3);
   });
 
   it('R-UI-213 waits twice as long after each failed read, up to the bound, and the interval again after one that answers', async () => {

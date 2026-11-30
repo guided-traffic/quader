@@ -18,6 +18,7 @@ import { ApiError } from '../api/problem';
 import { LIVE_FAST_MS, LIVE_MAX_BACKOFF_MS } from '../core/live-refresh';
 import { Notifier } from '../core/notifier';
 import { PageVisibility } from '../core/page-visibility';
+import { SessionEnd } from '../core/session-end';
 import { CopyButton } from './copy-button';
 import { FailureGroups } from './failure-groups';
 import {
@@ -70,13 +71,16 @@ export function retryWaitMs(error: ApiError): number {
  * A failed read whose failure may pass reads its view again by itself while the window is seen, after 3 s, 6 s, 12 s … up to 5
  * minutes, and says so; a write is never repeated by itself. Notices of one cause in one place are one notice (`FailureGroups`):
  * the first names every call and retries every view; the others show nothing.
+ *
+ * A failure that says the caller is signed out shows nothing while the session has ended (R-UI-004): the dialog "Your session has
+ * ended" is the one message, and the shell's calm line stands in place of the screen.
  */
 @Component({
   selector: 'quader-error-notice',
   imports: [CopyButton, TechnicalDetails],
-  host: { '[attr.hidden]': 'follower() ? "" : null' },
+  host: { '[attr.hidden]': 'follower() || silent() ? "" : null' },
   template: `
-    @if (!follower()) {
+    @if (!follower() && !silent()) {
       <div class="notice" data-testid="error-notice">
         <span class="material-icons" aria-hidden="true">error</span>
         <div class="body">
@@ -293,6 +297,7 @@ export class ErrorNotice implements OnInit {
   private readonly notifier = inject(Notifier);
   private readonly groups = inject(FailureGroups);
   private readonly visibility = inject(PageVisibility);
+  private readonly sessionEnd = inject(SessionEnd);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly id = this.groups.newId();
   private readonly group = this.groups.groupOf(this.id);
@@ -307,6 +312,8 @@ export class ErrorNotice implements OnInit {
    */
   private readonly trying = signal(false);
 
+  /** The read answered that the session has ended, and it has: the session's dialog says so, not a technical error (R-UI-004). */
+  protected readonly silent = computed(() => this.error().signedOut && this.sessionEnd.ended());
   /** Another notice of the group stands first: this one shows nothing. */
   protected readonly follower = computed(() => {
     const g = this.group();

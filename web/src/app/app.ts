@@ -47,6 +47,7 @@ import { SearchField } from './features/search/search-field';
 import { UpstreamDownloadsButton } from './shared/upstream-downloads/upstream-downloads-button';
 import { Loading } from './shared/ui/loading';
 import { LegalFooter } from './shared/legal-footer';
+import { SignedOut } from './shared/signed-out';
 
 /** Whether a key typed at `target` is text: a text field, a text area, a select or an editable element. */
 function isTextTarget(target: EventTarget | null): boolean {
@@ -92,6 +93,7 @@ function isBare(route: ActivatedRouteSnapshot | null): boolean {
     ErrorNotice,
     Notices,
     LegalFooter,
+    SignedOut,
   ],
   // Escape closes the drawer (the key bubbles up from the focus trapped in it); the pinned sidebar stays. `/`, Ctrl+K and ⌘K
   // focus the search (R-UI-095).
@@ -186,6 +188,12 @@ export class App {
     { value: 'light', label: $localize`:@@shell.theme.light:Light`, icon: 'light_mode' },
     { value: 'dark', label: $localize`:@@shell.theme.dark:Dark`, icon: 'dark_mode' },
   ];
+  /**
+   * The session ended during use (R-UI-004): the screen gives way to the calm line, behind the dialog and after its "Not now", so a
+   * screen left alone no longer shows what the session could read. Set once the dialog is open, which has taken the drafts of the open
+   * editors for "Copy draft as JSON"; cleared when the session is loaded again.
+   */
+  protected readonly signedOut = signal(false);
   /** The session's failed read, kept while it is read again, so its notice stays in place and counts (R-UI-216). */
   protected readonly loadFailure = computed(() => {
     const state = this.session.state();
@@ -223,6 +231,7 @@ export class App {
     });
     effect(() => {
       if (this.session.ended()) untracked(() => void this.openSessionDialog('ended'));
+      else untracked(() => this.signedOut.set(false));
     });
     effect(() => {
       if (this.session.reauthRequired()) untracked(() => void this.openSessionDialog('reauth'));
@@ -234,16 +243,21 @@ export class App {
    * them, not with the first page: most visits never show it.
    */
   private async openSessionDialog(kind: 'ended' | 'reauth'): Promise<void> {
-    const [{ QuaderDialog }, { SessionDialog }] = await Promise.all([import('./shared/ui/dialog'), import('./shared/session-dialog')]);
-    if (this.destroyRef.destroyed) return;
-    const dialog = this.injector.get(QuaderDialog);
-    if (kind === 'ended') {
-      dialog.open(SessionDialog, { data: { kind }, disableClose: true });
-      return;
+    try {
+      const [{ QuaderDialog }, { SessionDialog }] = await Promise.all([import('./shared/ui/dialog'), import('./shared/session-dialog')]);
+      if (this.destroyRef.destroyed) return;
+      const dialog = this.injector.get(QuaderDialog);
+      if (kind === 'ended') {
+        dialog.open(SessionDialog, { data: { kind }, disableClose: true });
+        return;
+      }
+      const ref = dialog.open(SessionDialog, { data: { kind } });
+      // `afterClosed` is an observable; the flag only has to be cleared, so use the promise form.
+      void ref.closed.forEach(() => this.session.clearReauthRequired());
+    } finally {
+      // After the dialog took the drafts, and also when its code could not be loaded: the screen's data does not stay.
+      if (kind === 'ended' && !this.destroyRef.destroyed && this.session.ended()) this.signedOut.set(true);
     }
-    const ref = dialog.open(SessionDialog, { data: { kind } });
-    // `afterClosed` is an observable; the flag only has to be cleared, so use the promise form.
-    void ref.closed.forEach(() => this.session.clearReauthRequired());
   }
 
   /** Skip link target: moves focus to the main heading, or to the main region without one. */
