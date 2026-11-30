@@ -620,6 +620,15 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   token (Q-BAS-517). That was the development agent's decision of 2026-11-27; the owner's rule of 09:2x leaves no exception, so the
   invalidation is refused again and a leaked declared token is replaced in Git. Users and service accounts a declared binding names get
   their Delete unavailable with the reason, as groups have.
+- **The owner, 11:4x, on the README:** "Ich möchte, dass sich ein Subagent darum kümmert unsere readme.md zu entmüllen. Alle Inhalte
+  daraus, wandern irgendwo in die docs oder sind dort schon zufinden und werden gelöscht. Ich möchte, dass die Readme.md zu einer Art
+  Werbetafel wird. Oben wie bei Cogpit einen Banner mit unserem Icon und einem passenden Slogan. Danach ein kurze Übersicht über unsere
+  Features, gefolgt von einer Kopatibilitâtstabelle mit all den Registries die wir aktuell und in Zukunft unterstützen. Danach noch eine
+  kurze Anleitung wie unser Produkt mit Helm ausgerollt werden kann. Darunter nochmal eine kurzzusammenfassung für das Produkt Bastion,
+  die Ziele dieses Produkts und ein kurze Helm Installationsanleitung." Building (`.dev/briefs/readme-billboard.md`): a banner as
+  Cogpit's (the mark, the name, a slogan, light and dark, made reproducibly), features, the compatibility table (supported from the code,
+  planned from BETA.md and FULL.md B and D), the Helm install, the Bastion's summary, goals and install; every other section of the
+  4,200-line README moved into docs/ or found there, with a table of where each went.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
