@@ -519,6 +519,18 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   00:2x, a findings package (`.dev/briefs/render-flakes-1130.md`): the storage `column-lines` timing, the search results' package tab
   stacking at 1,440 px, the docs shots stale only in the long run (`tokens-list`, `signatures-version`), the boot spinner's
   `loading-place`. `TestE14Drain`'s rule 4 stays a recurrence read.
+- **Landed 01:2x, the findings package (4 commits):** (4) the boot spinner's `loading-place`: `settle` waited for the load and 400 ms
+  without an API call, and loading a screen's code is none, so on a busy runner it returned during the app's first navigation (CI's
+  1,024 px picture 768 px tall: the window never grew); `settle` now also waits until `.quader-boot` is gone, unless a walk holds a call
+  (the −21 px itself not explained). (3) A docs shot whose region shows before its list answers (`tokens-list`) is settled again before
+  its snapshot; no screen of the run was found that changes the tokens; that this was the long run's cause is derived, not measured.
+  (2) The search results' package list declared least widths its values never need (Q-UI-563: format, latest, updated declare none,
+  package 12 rem as the project's list): 1,270 px instead of 1,370, a table at 1,440 with the side bar closed; with it pinned (1,128 px)
+  it still stacks by R-UI-174 — merging Project and Repository is queued for the owner (`.dev/decisions-queue.md` 131). (1) Storage
+  `column-lines`: cause not found in three logged runs (ruled out: the check between measure and apply, a zero-width measure, a stale
+  room; not ruled out: the frame between a resize and its measure, a late font in a leading column). Side finding: at a real 1,440 window
+  (a scrollbar, 1,113 px) the period's two Storage lists share lines only with their own kind (`data-lines-columns`), in the renders'
+  grown window (1,128 px) they line up — within "wenn möglich". Gate: the thirteen, chart, archtest, ui-states, 28 renders, 0 findings.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
