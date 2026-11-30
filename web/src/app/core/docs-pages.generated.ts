@@ -429,7 +429,9 @@ export interface DocPages {
     | 'audit-trail'
     | 'backup-and-restore'
     | 'ci-scanning-and-the-ui'
+    | 'not-verified'
     | 'package-formats'
+    | 'remote-repositories-and-bastions'
     | 'storage'
     | 'upgrades-and-high-availability';
   'reference/configuration':

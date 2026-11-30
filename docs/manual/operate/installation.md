@@ -16,8 +16,19 @@ The chart deploys none of these; Quader's pods need no persistent volume.
 | Ingress controller | HAProxy Ingress is the tested default; the chart also renders backend TLS for Traefik and ingress-nginx, or a Gateway API route. |
 | OpenID Connect provider | A client with the redirect URI `<base URL>/auth/oidc/<provider ID>/callback` ([Sign-in and identities](../administer/sign-in-and-identity.md)). |
 
-The default pods: 2 `api` (0.5 CPU, 512 MiB requested, 1,280 MiB limit), 3 `packages` (1 CPU, 1 GiB, 2 GiB limit), 2 `worker`
-(0.5 CPU, 512 MiB, 1 GiB limit), no CPU limit. The chart refuses a serving pod's memory limit that its cache budgets would fill past the
+The default pods, with no CPU limit:
+
+| Pods | Replicas | Requested CPU, memory | Memory limit |
+|---|---|---|---|
+| `api` | 2 | 0.5, 512 MiB | 1,280 MiB |
+| `packages` | 3 | 1, 1 GiB | 2 GiB |
+| `worker` | 2 | 0.5, 512 MiB | 1 GiB |
+| `vuln-scanner-trivy`, the image scanning | 2 | 0.55, 1,088 MiB | 2,304 MiB |
+| `malware-scanner-clamav`, the malware scanning | 2 | 0.75, 1,536 MiB | 2,560 MiB |
+| `malware-updater-freshclam`, ClamAV's signatures | 1 | 0.1, 192 MiB | 768 MiB |
+
+The last three run while their scanning is on and the signatures come from the updater, the defaults; their figures add up
+their two containers. The chart refuses a serving pod's memory limit that its cache budgets would fill past the
 low-water mark of its memory guard: such a replica would answer `503` for good once the guard closed.
 
 ## Get the chart

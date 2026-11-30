@@ -1,6 +1,6 @@
 apiVersion: v2
 name: quader
-description: quader, an artifact repository manager for package formats, as a web and a worker Deployment.
+description: Quader, a repository manager for packages, container images and files, run as api, packages and worker Deployments with scanner pods for vulnerabilities and malware.
 type: application
 # version and appVersion are rewritten to the release version by the release pipeline (build.yml,
 # job release-helm-gh): R-HA-028, version = appVersion = quader's version.

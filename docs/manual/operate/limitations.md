@@ -2,6 +2,9 @@
 
 Plan around what this version of Quader does not do, and use the way around each where one exists.
 
+This page lists what a user meets; the open gaps with their causes end each page of the
+[security architecture](security-overview.md#the-security-architecture), under "What this does not cover".
+
 ## Package formats
 
 | Not done | Instead |
@@ -10,6 +13,9 @@ Plan around what this version of Quader does not do, and use the way around each
 | Remote or virtual generic repositories | Local generic repositories |
 | `npm login`, `adduser`, `search`, `token`, `access`, `org`, `team`, staged and trusted publishing: `404`, or `501` for a `POST` | A Quader token in `.npmrc`, as **Set up client** shows |
 | npm 6's legacy audit (`501`) | npm 7 or later, pnpm, Yarn |
+| Uploading an npm tarball or a Debian package on the screen | `npm publish`; Debian's [upload through the API](../formats/apt-packages.md#upload-and-install) |
+| Giving an Ansible collection's signature on the screen | [Post it through the API](../formats/ansible-collections.md#sign-a-collection), from CI for example |
+| NuGet's symbol server for debuggers (`501`) | — |
 | What the formats leave out | [Container images](../formats/container-images.md#not-available), [Debian](../formats/apt-packages.md#not-available), [Ansible](../formats/ansible-collections.md#not-available), [NuGet](../formats/nuget.md#not-available) |
 
 ## CI, scanning and the UI
@@ -17,10 +23,19 @@ Plan around what this version of Quader does not do, and use the way around each
 | Not done | Instead |
 |---|---|
 | CI issuers other than GitLab (`422 kind_not_available`), the `CI_JOB_TOKEN` fallback, webhooks | A narrow service-account token in a masked CI variable |
-| Content analysis of npm and NuGet packages: they match advisories by identity; Debian and Ansible are not scanned | Container images are analysed ([Container images](../security/vulnerability-sources.md#container-images)) |
+| Checking Debian packages and Ansible collections for vulnerabilities; npm and NuGet packages match advisories by name and version, their content is not analysed | Container images are analysed ([Container images](../security/vulnerability-sources.md#container-images)) |
+| Telling ClamAV's false alarm on Go programs from content made to pass a scan limit: both are **Not checkable** | Release it with a reason ([Malware scanning](../security/malware-scanning.md#could-not-be-checked)) |
 | Advisories for internal names: an audit reports names a namespace claim covers as clean | Watch `quader_npm_audit_names_withheld_total` |
 | A search over files from the top bar, a warning before a session ends, a trash can | A repository's file pages; deleted files cannot be restored |
 | Binding a token to an endpoint on the token screens | `quader admin token` or the API ([Endpoints](endpoints.md#bind-a-token-to-an-endpoint)) |
+| Package lists whose time does not grow with a package's versions: with 100,000 versions or image tags of one package a page took 0.2 to 0.4 s | — |
+
+## Remote repositories and Bastions
+
+| Not done | Instead |
+|---|---|
+| A fair share of a replica's fetch slots: a remote whose upstream answers slowly can hold them all, and the other remotes' uncached requests answer `503 fetch_queue_timeout` | — |
+| An anonymous first fetch through a Bastion: what the remote has not cached is refused with `403 populate_not_permitted` | A mirror or a token ([Anonymous clients](../bastion/limits-and-blocking.md#anonymous-clients-and-remote-repositories)) |
 
 ## Backup and restore
 
@@ -75,4 +90,13 @@ Plan around what this version of Quader does not do, and use the way around each
 | Container images, Debian and Ansible on an endpoint with `exposure: rules` | An endpoint with `exposure: all` |
 | Separate credentials for endpoint pools: they hold those of every `api` and `packages` pod | — |
 | Noticing a missing upstream secret at start: the first request answers `502 upstream_secret_unavailable` | The repository's upstream test after a rollout |
-| Limiting which mounted upstream secret an administrator points at which host | Mount only secrets those administrators may use |
+
+## Not verified
+
+No test runs these; what is tested instead is named beside each.
+
+| Not verified | Tested |
+|---|---|
+| nuget.exe and the .NET SDK on Windows; Visual Studio 2022 against Quader | The .NET SDK on Linux, nuget.exe on Mono |
+| A sign-in provider other than Keycloak | Keycloak and the tests' own OpenID provider |
+| A restore of a backup taken by an older release, or onto a newer PostgreSQL major version | A restore with the release and the PostgreSQL version that took the backup |
