@@ -550,6 +550,12 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   `docs/developer/e2e.md`; the rule in `test/e2e/drainsample` with three unit tests on the CI artifacts' real log lines (92 KB, ms).
   Gates: the thirteen, chart-lint, chart-test, archtest, `go vet -tags e2e`. Not verified on a cluster: the push's e2e leg and the
   nightly show it.
+- **CI read 03:1x (`cf3651c51`):** `e2e (push)` (the drain with the new sample rule, the rotation and scatter with eight load tokens),
+  `e2e (ci)`, `e2e (npm)` and the four integration shards green. `UI layout checks (part 4)` red with every screen passed: a handler of
+  `version-heads.ts` (a version of the thirty read as the seed's newest) still fetched when its test ended, the error fell outside every
+  test, and one screen did not run. Fixed: a render releases its routes with `ignoreErrors` once its pictures are taken (11 renders of the
+  screens with such handlers, 0 findings). The monitor of this run had a broken jq filter and stayed silent: a filter is tried once before
+  it watches.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
