@@ -80,10 +80,15 @@ func TestOCIClosing(t *testing.T) {
 					t.Fatalf("pull %d (%s) failed: %v\n%s", i, clients[i].tool, r.err, tailLines(r.out, 15))
 				}
 			}
+			// The pulls' GET of the tag's manifest is a probe: a worker downloads the image in the background too (R-REPO-065), and
+			// without Valkey its fill joins no flight of a packages replica (R-REPO-026: one fetch per replica and flight). Each run of
+			// that download is one more replica that may fetch a layer; it is waited for, so that the counts are final.
+			runs := ociProbeDownloadRuns(t, fx.adm, repos.remote)
+			bound := len(webs[:3]) + runs
 			counts := s.ociCounts(t)
 			for _, d := range ociPlatformBlobs(t, info, arch) {
-				if n := counts.BlobFetches(d); n < 1 || n > 3 {
-					t.Errorf("the upstream delivered the blob %s %d times for six pulls on three replicas without Valkey, want one to three (one per replica)", d, n)
+				if n := counts.BlobFetches(d); n < 1 || n > bound {
+					t.Errorf("the upstream delivered the blob %s %d times for six pulls on three replicas and %d runs of the probe's background download without Valkey, want one to %d (one per replica)", d, n, runs, bound)
 				}
 			}
 		})
@@ -109,6 +114,33 @@ func TestOCIClosing(t *testing.T) {
 		})
 	})
 	servingReadyDegraded(t, false)
+}
+
+// ociProbeDownloadRuns waits until no background download of a probe (origin probe of the repository's download queue, remote-curation.md
+// R-CUR-013) waits or runs in the repository, and returns the attempts its rows ran: each attempt is one job on one worker replica.
+func ociProbeDownloadRuns(t testing.TB, adm *api, repo string) int {
+	t.Helper()
+	var page struct {
+		Items []struct {
+			State    string `json:"state"`
+			Attempts int    `json:"attempts"`
+		} `json:"items"`
+	}
+	waitFor(t, "the background downloads of the probes in "+repo+" to end", 2*time.Minute, 250*time.Millisecond, func() bool {
+		adm.get(repoAPI(repo)+"/downloads?origin=probe").want(t, "the probes' downloads of "+repo, 200).JSON(t, &page)
+		for _, r := range page.Items {
+			if r.State == "waiting" || r.State == "running" {
+				return false
+			}
+		}
+		return true
+	})
+	runs := 0
+	for _, r := range page.Items {
+		runs += r.Attempts
+	}
+	t.Logf("%d background downloads of a probe in %s ran %d times", len(page.Items), repo, runs)
+	return runs
 }
 
 // TestOCIClosingPublic is the read-only subset against Docker Hub (R-OCI-035): a pull-through remote of the registry's default upstream pulls
