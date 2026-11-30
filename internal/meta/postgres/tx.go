@@ -40,6 +40,25 @@ func Unwrap(tx meta.Tx) (pgx.Tx, bool) {
 	return t.tx, true
 }
 
+// InSavepoint runs fn on the queries of a savepoint of tx: when fn fails, what it wrote is rolled back to the savepoint and tx stays
+// usable, so a statement the store refuses for its data does not end the transaction it runs in (limits-cleanup, R-LIM-028). For a
+// meta.Tx this package did not create it runs nothing.
+func InSavepoint(ctx context.Context, tx meta.Tx, fn func(*q.Queries) error) error {
+	ptx, ok := Unwrap(tx)
+	if !ok {
+		return nil
+	}
+	sp, err := ptx.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	if err := fn(q.New(sp)); err != nil {
+		_ = sp.Rollback(ctx)
+		return err
+	}
+	return sp.Commit(ctx)
+}
+
 var _ meta.Runner = (*DB)(nil)
 
 // InTx runs fn in a READ COMMITTED transaction on the request pool and repeats

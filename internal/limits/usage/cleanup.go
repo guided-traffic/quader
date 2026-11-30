@@ -6,8 +6,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -43,23 +41,22 @@ func Cleanup(ctx context.Context, run meta.Runner, rec audit.Recorder, now time.
 		rec = audit.Nop{}
 	}
 	var res CleanupResult
-	step := func(fn func(ptx pgx.Tx, tx meta.Tx) error) error {
+	step := func(fn func(qs *q.Queries, tx meta.Tx) error) error {
 		return run.InTx(ctx, func(tx meta.Tx) error {
 			ptx, ok := postgres.Unwrap(tx)
 			if !ok {
 				return nil
 			}
-			return fn(ptx, tx)
+			return fn(q.New(ptx), tx)
 		})
 	}
 	hourCut := ts(now.Add(-HourlyRetention))
-	foldErr := step(func(ptx pgx.Tx, _ meta.Tx) error {
-		n, aside, err := fold(ctx, ptx, rec, hourCut)
+	foldErr := step(func(qs *q.Queries, tx meta.Tx) error {
+		n, aside, err := fold(ctx, qs, tx, rec, hourCut)
 		if err != nil {
 			return err
 		}
 		res.Folded, res.SetAside = n, aside
-		qs := q.New(ptx)
 		if res.Hourly, err = qs.DeleteUsageBuckets(ctx, q.DeleteUsageBucketsParams{Granularity: "1h", Cutoff: hourCut}); err != nil {
 			return err
 		}
@@ -67,8 +64,7 @@ func Cleanup(ctx context.Context, run meta.Runner, rec audit.Recorder, now time.
 		return err
 	})
 	fiveCut := ts(now.Add(-FiveMinuteRetention))
-	fiveErr := step(func(ptx pgx.Tx, _ meta.Tx) (err error) {
-		qs := q.New(ptx)
+	fiveErr := step(func(qs *q.Queries, _ meta.Tx) (err error) {
 		if res.FiveMinute, err = qs.DeleteUsageBuckets(ctx, q.DeleteUsageBucketsParams{Granularity: "5m", Cutoff: fiveCut}); err != nil {
 			return err
 		}
@@ -76,8 +72,7 @@ func Cleanup(ctx context.Context, run meta.Runner, rec audit.Recorder, now time.
 		res.Events += n
 		return err
 	})
-	retentionErr := step(func(ptx pgx.Tx, _ meta.Tx) (err error) {
-		qs := q.New(ptx)
+	retentionErr := step(func(qs *q.Queries, _ meta.Tx) (err error) {
 		if summaryRetention <= 0 {
 			summaryRetention = 400 * 24 * time.Hour
 		}
@@ -87,8 +82,7 @@ func Cleanup(ctx context.Context, run meta.Runner, rec audit.Recorder, now time.
 		res.Blocks, err = qs.DeleteLimitBlocksBefore(ctx, ts(now.Add(-BlockRetention)))
 		return err
 	})
-	eraseErr := step(func(ptx pgx.Tx, tx meta.Tx) error {
-		qs := q.New(ptx)
+	eraseErr := step(func(qs *q.Queries, tx meta.Tx) error {
 		n, err := qs.EraseUsageOfDeletedSubjects(ctx)
 		if err != nil {
 			return err
@@ -124,27 +118,22 @@ func Cleanup(ctx context.Context, run meta.Runner, rec audit.Recorder, now time.
 	return res, errors.Join(foldErr, fiveErr, retentionErr, eraseErr)
 }
 
-// fold folds the hourly rows older than cutoff into the daily sums in one statement, under a savepoint of ptx. When the store
+// fold folds the hourly rows older than cutoff into the daily sums in one statement, under a savepoint of tx. When the store
 // refuses that for its data, it folds group by group (day, repository, kind of caller), each under a savepoint of its own, and sets
 // a group it refuses aside: the group is not folded, and limits.usage.set_aside names it. It returns the groups folded and set aside.
-func fold(ctx context.Context, ptx pgx.Tx, rec audit.Recorder, cutoff string) (folded, aside int64, err error) {
-	whole := func(p q.FoldUsageDaysParams) (int64, error) {
-		sp, err := ptx.Begin(ctx)
-		if err != nil {
-			return 0, err
-		}
-		n, err := q.New(sp).FoldUsageDays(ctx, p)
-		if err != nil {
-			_ = sp.Rollback(ctx)
-			return 0, err
-		}
-		return n, sp.Commit(ctx)
+func fold(ctx context.Context, qs *q.Queries, tx meta.Tx, rec audit.Recorder, cutoff string) (folded, aside int64, err error) {
+	whole := func(p q.FoldUsageDaysParams) (n int64, err error) {
+		err = postgres.InSavepoint(ctx, tx, func(sp *q.Queries) (err error) {
+			n, err = sp.FoldUsageDays(ctx, p)
+			return err
+		})
+		return n, err
 	}
 	folded, err = whole(q.FoldUsageDaysParams{Cutoff: cutoff})
 	if !postgres.IsDataError(err) {
 		return folded, 0, err
 	}
-	groups, err := q.New(ptx).UsageFoldGroups(ctx, cutoff)
+	groups, err := qs.UsageFoldGroups(ctx, cutoff)
 	if err != nil {
 		return 0, 0, err
 	}
