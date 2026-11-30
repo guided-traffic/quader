@@ -1781,7 +1781,8 @@ what "sized for it" means.
    evicted `api` and `packages` pod, under the load of the test: the time from the line "shutting down"
    (the readiness flip) to the arrival of the last request of a client listener that came after it,
    both stamped by the same pod's clock ([Q-HA-110](#q-ha-110--how-the-drain-test-measures-the-edges-endpoint-removal-time)).
-   The delay must exceed the longest time measured by at least 1 s of silence
+   A pod whose steady flow stopped before the flip (the edge followed its deletion ahead of the kubelet's `SIGTERM`) gives a
+   negative time: the distance of its last request before the flip (Q-HA-113). The delay must exceed the longest time measured by at least 1 s of silence
    ([Q-HA-113](#q-ha-113--what-the-drain-test-fails-on)); the test fails with both numbers otherwise. The default of 5 s
    ([Q-HA-111](#q-ha-111--the-default-of-healthshutdown_drain_delay)) is almost three times the longest time measured on the
    dev profile's HAProxy Ingress on the CI runners, and the drain test is how an installation finds out that its own edge needs
@@ -9154,7 +9155,26 @@ delay ends, so a delay that is too short shows as requests until its last moment
 that separates "the edge stopped" from "the listener closed on the last request"; the measured times are 0.2 to 1.8 s. Revisit when
 the load of `TestE14Drain` on `packages` is raised so that every pod gets a sample.
 
-**Applied in the spec:** R-HA-059 rule 4; [drain_measure_test.go](../../test/e2e/drain_measure_test.go) (`drainSilence`).
+**Revised on 2026-11-30 by the development lead** (not an owner decision): a pod whose client flow was steady up to its
+readiness flip and stopped before it is a sample, with a negative endpoint-removal time. HAProxy Ingress takes a pod out when its
+deletion marks the endpoint terminating, not when the pod flips at `SIGTERM`; where the kubelet signals later than the edge reacts,
+the edge has stopped before the flip, and the risk of rule 4 (new requests on a closed listener) cannot occur. The push of
+`37f452012` and the nightly of 2026-11-29 measured nothing for that reason: their pods' last requests came 118 ms and 29 ms before
+the flip (52 and 225 requests a second until then), and the edge's log shows the api pod disabled 206 ms after its deletion, the
+kubelet's `SIGTERM` 321 ms after it. The third pod of those runs with a request before its flip, an api pod with the harness's
+calls only (the last 590 ms before the flip, the one before it 9 s earlier), had no steady flow and stays without a sample.
+
+| Rule ([test/e2e/drainsample](../../test/e2e/drainsample/drainsample.go)) | Value | Why |
+|---|---|---|
+| Steady: a request in each of the windows that end at the last request before the flip | 4 windows of 500 ms | At least two requests a second for 2 s without a pause of a second: about ten times the edge's removal times on the runners (0.15 to 0.25 s for `api`), and at two a second a drain delay of 5 s (the default) without a request has a chance of e^-10 while the edge still sends |
+| The last request before the flip | at most 1 s before it | The second of silence of this decision; a longer silence cannot be told from a pause of the load. Not derived from the pod's rate: the edge's lead over the kubelet is hundreds of milliseconds at any rate, and a bound of a few intervals would refuse fast pods |
+| Value | minus the distance of that request before the flip | The edge stopped between that request and the flip; any value at or below zero passes the check |
+
+"No sample at all fails" stands for pods without such a flow: no flip, no client request, a flow that was not steady, or one that
+ended more than 1 s before the flip.
+
+**Applied in the spec:** R-HA-059 rule 4; [drain_measure_test.go](../../test/e2e/drain_measure_test.go) (`drainSilence`),
+[drainsample](../../test/e2e/drainsample/drainsample.go) (the sample rule, unit-tested on the logs of those runs).
 
 ### Q-HA-114 · Which background migrations the migration report lists before R-HA-022's table exists
 

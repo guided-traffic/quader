@@ -656,17 +656,21 @@ of the role before its first eviction) and the drain of `TestNPMHA` (prefix `npm
 2. After the drain, `checkEndpointRemoval` reads each log with one clock, the pod's own: the line `shutting down` is the readiness
    flip (the process sets the drain state right after it), the line `draining` carries the delay it waits, and every
    `"log":"request"` line of a client listener (not `ops`, the kubelet's probes) is a request whose arrival is its stamp minus its
-   `duration_ms`. The sample of a pod is the arrival of the last request after the flip, counted from the flip, and a count of the
-   arrivals per half second.
+   `duration_ms`. The sample of a pod is the arrival of the last request after the flip, counted from the flip. A pod with no
+   request after the flip whose flow was steady up to its last request (one in each of the four half seconds before it) and whose
+   last request came at most 1 s before the flip gives a negative sample, that request's distance before the flip: the edge had
+   stopped before the pod's `SIGTERM`. The rule is [test/e2e/drainsample](../../test/e2e/drainsample/drainsample.go), without the
+   build tag, so `go test ./test/e2e/drainsample/` checks it on the logs of the runs below without a cluster.
 3. The samples go to the test log (`endpoint removal of <pod> (<role>): the last of N requests after the readiness flip arrived
-   X after it, drain delay Y`) and to `<name>-endpoint-removal.json` (`e14-drain`, `e14-drain-roles`, `npm-ha-drain`) with the
-   samples, the pods without one and why (no flip, no client request, or how long before the flip the last request arrived) and
-   the longest time.
+   X after it, drain delay Y`, or `…: -X, no request after the readiness flip, a steady flow until the last request X before it`)
+   and to `<name>-endpoint-removal.json` (`e14-drain`, `e14-drain-roles`, `npm-ha-drain`) with the samples, the pods without one
+   and why (no flip, no client request, a flow that was not steady, or one that ended more than 1 s before the flip) and the
+   longest time.
 4. The test fails when `delay < longest + 1 s` ([Q-HA-113](../spec/ha-and-helm.md#q-ha-113--what-the-drain-test-fails-on)): the
    listener accepts until the delay ends, so a delay that is too short shows as requests until its last moment, and the second of
-   silence is what tells "the edge had stopped" from "the listener closed first". A pod without a request after the flip (workers,
-   which have no client listener; `packages` in `TestE14Drain`, which gets 4 requests/s) is no sample and no failure; a run in which
-   no pod has one fails, because then the rule was not tested.
+   silence is what tells "the edge had stopped" from "the listener closed first". A pod without a sample (workers, which have no
+   client listener; `packages` in `TestE14Drain`, which gets 4 requests/s) is no failure; a run in which no pod has one fails,
+   because then the rule was not tested.
 
 Measured (the longest time from the readiness flip to the last request that reached the pod, the dev profile's HAProxy Ingress):
 
@@ -687,9 +691,9 @@ runs of 2026-11-06 ended on the host's load before the measurement (`TestDrainRo
 nightly run is its first.
 
 HAProxy Ingress takes a pod out when its deletion marks the endpoint terminating, not when the pod flips its readiness at `SIGTERM`.
-Where the kubelet signals later than the edge reacts, the edge has stopped before the flip and the pod gives no sample: the
-measured time is then below zero, the case rule 4 guards against cannot occur, and a run in which every drained pod is such a case
-fails as "measured nothing" (Q-HA-113).
+Where the kubelet signals later than the edge reacts, the edge has stopped before the flip, the case rule 4 guards against cannot
+occur, and the pod's sample is negative. Until the revision of Q-HA-113 on 2026-11-30 such a pod gave no sample, and the two runs of
+the last row failed as "measured nothing"; with the rule of step 2 they measure -118 ms and -29 ms.
 
 ### E0.15
 

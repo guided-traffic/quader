@@ -1,0 +1,9 @@
+{"time":"2026-11-29T21:58:55.202Z","log":"request","listener":"client","duration_ms":43.357}
+{"time":"2026-11-29T21:58:55.204Z","log":"request","listener":"client","duration_ms":46.149}
+{"time":"2026-11-29T21:58:55.206Z","log":"request","listener":"client","duration_ms":42.285}
+{"time":"2026-11-29T21:58:55.217Z","log":"request","listener":"client","duration_ms":12.538}
+{"time":"2026-11-29T21:58:56.195Z","log":"request","listener":"client","duration_ms":36.618}
+{"time":"2026-11-29T21:58:56.195Z","log":"request","listener":"client","duration_ms":35.608}
+{"time":"2026-11-29T21:58:56.210Z","log":"request","listener":"client","duration_ms":11.615}
+{"time":"2026-11-29T21:58:56.852Z","level":"INFO","msg":"shutting down","replica":"quader-packages-5855746fc8-9l9rb","role":"packages","log":"app"}
+{"time":"2026-11-29T21:58:56.867Z","level":"INFO","msg":"draining","replica":"quader-packages-5855746fc8-9l9rb","role":"packages","log":"app","delay":"15s"}

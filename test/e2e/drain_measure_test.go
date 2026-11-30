@@ -11,14 +11,12 @@ package e2e
 // between the pod, the node and the edge, and the measurement needs no access log of the edge (which names the backend
 // server by an index, not by the pod).
 //
-// The last request that arrived after the flip is the edge's endpoint-removal time seen from the pod. A pod that got no
-// request after the flip, or whose stream missed the flip, yields no sample for the maximum and is no failure; only a run
-// that measured nothing at all is one, because then the rule was not tested.
+// The sample of a pod is the rule of test/e2e/drainsample: the last request after the flip, or, for a steady flow that stopped
+// before the flip (the edge followed the pod's deletion ahead of the kubelet's SIGTERM), the distance of the last request
+// before it, negative (Q-HA-113). A pod without a sample is no failure; only a run that measured nothing at all is one,
+// because then the rule was not tested.
 
 import (
-	"bufio"
-	"encoding/json"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,12 +25,14 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/e2e/drainsample"
 )
 
 // drainSilence is the quiet time the edge must leave before the listener closes: the last request after the flip has to
 // arrive at least this long before the delay ends. A delay that is too short shows up as requests until its very end (the
 // listener accepts until then), so "the last request is before the delay" alone could not fail.
-const drainSilence = time.Second
+const drainSilence = drainsample.Silence
 
 // podLogStream is `kubectl logs -f` of one pod into a file, so that the log outlives the pod.
 type podLogStream struct {
@@ -80,97 +80,14 @@ func (s *podLogStream) finish(wait time.Duration) {
 	})
 }
 
-// drainSample is the measurement of one evicted pod.
-type drainSample struct {
-	Pod  string `json:"pod"`
-	Role string `json:"role"`
-	// FlippedAt is the pod's "shutting down" line: the readiness flip.
-	FlippedAt time.Time `json:"flipped_at"`
-	// DelayMS is the drain delay the pod logged ("draining"); 0 when it logged none.
-	DelayMS int64 `json:"delay_ms"`
-	// Requests is the number of requests of the client listeners that arrived after the flip.
-	Requests int `json:"requests_after_flip"`
-	// LastAfterFlipMS is the arrival of the last of them, from the flip: the endpoint-removal time seen from the pod.
-	LastAfterFlipMS int64 `json:"last_request_after_flip_ms"`
-	// Buckets counts the arrivals after the flip per half second, "0.0" being the first half second.
-	Buckets map[string]int `json:"requests_per_half_second"`
-	// BeforeFlipMS is how long before the flip the last request before it arrived, -1 without one. A pod without a request after
-	// the flip whose flow went on until just before it shows an edge that stopped sending before the pod's SIGTERM: the edge
-	// follows the pod's deletion, and the kubelet's signal can come later.
-	BeforeFlipMS int64 `json:"last_request_before_flip_ms"`
-}
-
-// readDrainSample reads one pod's log. ok is false when the log holds no flip or the pod serves no client requests
-// (a worker): there is nothing to measure.
-func readDrainSample(file string) (s drainSample, ok bool, err error) {
+// readDrainSample applies the sample rule of drainsample to one pod's log file.
+func readDrainSample(file string) (drainsample.Sample, bool, string, error) {
 	f, err := os.Open(file)
 	if err != nil {
-		return s, false, err
+		return drainsample.Sample{}, false, "", err
 	}
 	defer f.Close()
-	var arrivals []time.Time
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 1<<20), 64<<20)
-	for sc.Scan() {
-		line := sc.Text()
-		switch {
-		case strings.Contains(line, `"msg":"shutting down"`):
-			var r struct {
-				Time time.Time `json:"time"`
-				Role string    `json:"role"`
-				Pod  string    `json:"replica"`
-			}
-			if json.Unmarshal([]byte(line), &r) == nil && s.FlippedAt.IsZero() {
-				s.FlippedAt, s.Role, s.Pod = r.Time, r.Role, r.Pod
-			}
-		case strings.Contains(line, `"msg":"draining"`):
-			var r struct {
-				Delay string `json:"delay"`
-			}
-			if json.Unmarshal([]byte(line), &r) == nil {
-				if d, perr := time.ParseDuration(r.Delay); perr == nil {
-					s.DelayMS = d.Milliseconds()
-				}
-			}
-		case strings.Contains(line, `"log":"request"`):
-			var r struct {
-				Time     time.Time `json:"time"`
-				Listener string    `json:"listener"`
-				Duration float64   `json:"duration_ms"`
-			}
-			if json.Unmarshal([]byte(line), &r) != nil || r.Listener == "ops" {
-				continue
-			}
-			arrivals = append(arrivals, r.Time.Add(-time.Duration(r.Duration*float64(time.Millisecond))))
-		}
-	}
-	if err := sc.Err(); err != nil {
-		return s, false, err
-	}
-	if s.FlippedAt.IsZero() {
-		return s, false, nil
-	}
-	s.Buckets = map[string]int{}
-	var last time.Duration
-	before := time.Duration(-1)
-	for _, a := range arrivals {
-		d := a.Sub(s.FlippedAt)
-		if d < 0 {
-			if before < 0 || -d < before {
-				before = -d
-			}
-			continue
-		}
-		s.Requests++
-		s.Buckets[fmt.Sprintf("%.1f", float64(d/(500*time.Millisecond))/2)]++
-		last = max(last, d)
-	}
-	s.LastAfterFlipMS = last.Milliseconds()
-	s.BeforeFlipMS = -1
-	if before >= 0 {
-		s.BeforeFlipMS = before.Milliseconds()
-	}
-	return s, s.Requests > 0, nil
+	return drainsample.Read(f)
 }
 
 // checkEndpointRemoval ends the streams, measures every pod that served requests, writes the samples to
@@ -178,25 +95,18 @@ func readDrainSample(file string) (s drainSample, ok bool, err error) {
 // time by drainSilence. It returns the longest time measured and the delay it was measured against (0 and 0 without a sample).
 func checkEndpointRemoval(t testing.TB, name string, streams []*podLogStream) (time.Duration, time.Duration) {
 	t.Helper()
-	var samples []drainSample
+	var samples []drainsample.Sample
 	var skipped, why []string
 	for _, s := range streams {
 		s.finish(30 * time.Second)
-		smp, ok, err := readDrainSample(s.File)
+		smp, ok, reason, err := readDrainSample(s.File)
 		if err != nil {
 			t.Errorf("reading the log of %s: %v", s.Pod, err)
 			continue
 		}
 		if !ok {
 			skipped = append(skipped, s.Pod)
-			switch {
-			case smp.FlippedAt.IsZero():
-				why = append(why, s.Pod+": no flip in the log")
-			case smp.BeforeFlipMS < 0:
-				why = append(why, s.Pod+": no client request")
-			default:
-				why = append(why, fmt.Sprintf("%s: the last request arrived %dms before the flip", s.Pod, smp.BeforeFlipMS))
-			}
+			why = append(why, s.Pod+": "+reason)
 			continue
 		}
 		samples = append(samples, smp)
@@ -205,10 +115,15 @@ func checkEndpointRemoval(t testing.TB, name string, streams []*podLogStream) (t
 	var longest, delay time.Duration
 	var worst string
 	failed := false
-	for _, s := range samples {
+	for i, s := range samples {
 		last, d := time.Duration(s.LastAfterFlipMS)*time.Millisecond, time.Duration(s.DelayMS)*time.Millisecond
-		t.Logf("endpoint removal of %s (%s): the last of %d requests after the readiness flip arrived %s after it, drain delay %s", s.Pod, s.Role, s.Requests, last, d)
-		if last > longest {
+		if s.StoppedBeforeFlip {
+			t.Logf("endpoint removal of %s (%s): %s, no request after the readiness flip, a steady flow until the last request %s before it (requests per %s before that one: %v), drain delay %s",
+				s.Pod, s.Role, last, -last, drainsample.Window, s.BeforeFlipWindows, d)
+		} else {
+			t.Logf("endpoint removal of %s (%s): the last of %d requests after the readiness flip arrived %s after it, drain delay %s", s.Pod, s.Role, s.Requests, last, d)
+		}
+		if i == 0 || last > longest {
 			longest, delay, worst = last, d, s.Pod
 		}
 		if last+drainSilence > d {
@@ -216,14 +131,14 @@ func checkEndpointRemoval(t testing.TB, name string, streams []*podLogStream) (t
 		}
 	}
 	if len(skipped) > 0 {
-		t.Logf("no request after the readiness flip, nothing to measure there: %s", strings.Join(why, "; "))
+		t.Logf("nothing to measure: %s", strings.Join(why, "; "))
 	}
 	noteResult(t, name+"-endpoint-removal", map[string]any{
 		"samples": samples, "skipped": skipped, "skipped_why": why, "longest_ms": longest.Milliseconds(), "longest_pod": worst,
 		"required_silence_ms": drainSilence.Milliseconds(),
 	})
 	if len(samples) == 0 {
-		t.Errorf("R-HA-059 rule 4: no drained pod showed requests after its readiness flip in %d logs, so the endpoint-removal time was not measured", len(streams))
+		t.Errorf("R-HA-059 rule 4: no drained pod showed requests after its readiness flip or a steady flow that stopped before it in %d logs, so the endpoint-removal time was not measured", len(streams))
 		return 0, 0
 	}
 	if failed {
