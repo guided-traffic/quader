@@ -295,7 +295,7 @@ a missing member, an oversized value or a digest that is not the expected shape 
   |---|---|---|
   | `authz.role_bindings` | unbinds, or deletes the group | binds again, the group created anew |
   | `ci.issuers` | disables or suspends the issuer, revokes its tokens | writes the declared settings (enabled again); the revoked tokens stay revoked |
-  | `bastions.declared` | removes networks; revokes a rotated token | sets the declared networks; a revoked token value stops the run (Q-BAS-468) |
+  | `bastions.declared` | removes networks; revokes a rotated token | sets the declared networks; the Secret's token value is valid, also one the replay revoked (Q-BAS-468) |
   | `signatures.anchors` | removes the anchor, or switches it off | creates it again, switched on |
 
   So a restore runs with the values in force: a revocation made after the restore point is also made in the values file, and an

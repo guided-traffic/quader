@@ -41,7 +41,7 @@ naming `bastions.declared`. The declared token never expires; **Rotate token** a
 replaced by rotating it (below); meanwhile **Disable hard** stops its forwards. Switches and limits stay yours, but a fresh database resets them.
 
 **Rotate** by putting a new value into both Secrets, the Bastion's first, and rolling out the main installation: its Job revokes the
-old value at once, for good. **Take a declaration out** to manage the registration on the screen: the next Job revokes its token and
+old value at once. A value written back to the Secret is valid again, so never revert to a leaked one. **Take a declaration out** to manage the registration on the screen: the next Job revokes its token and
 keeps the registration. After a restore, see [After the restore](../operate/backup-and-restore.md#after-the-restore).
 
 ## Register it on the screen

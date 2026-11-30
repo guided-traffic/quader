@@ -84,7 +84,11 @@ func applyDeclaredBastions(ctx context.Context, s *postgres.MigrationSession, ch
 	}
 	log.Info("the Bastion registrations of the configuration applied", "declared", len(declared), "created", res.Created,
 		"marked", res.Marked, "updated", res.Updated, "tokens_stored", res.TokensStored, "tokens_taken", res.TokensTaken,
-		"tokens_replaced", res.TokensReplaced)
+		"tokens_replaced", res.TokensReplaced, "tokens_reinstated", res.TokensReinstated)
+	for _, name := range res.TokensReinstated {
+		log.Warn("a declared Bastion token that was revoked or had expired is valid again, because the configuration declares its value; if it was retired because it leaked, put a new value into its Secret and roll out",
+			"bastion", name)
+	}
 	for _, name := range res.Released {
 		log.Warn("a Bastion registration is no longer declared in the configuration: its declared token is revoked, the registration stays; delete it on the Bastions page if it is no longer needed",
 			"bastion", name)

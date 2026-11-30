@@ -8329,9 +8329,11 @@ The chart renders the map from `bastions.declared` of its values, a list of `{na
     (its row becomes `created_via: configuration`, the one form of a Bastion token without an expiry the database admits;
     `bastion.updated` with `fields: [token]`); then a previous declared token is revoked with the reason `rotated`
     (`token.revoked`, journaled), so a rotation is a change of the Secret and a rollout;
-  - a value that is revoked (also the declared token's own value, revoked since), expired, or another registration's token stops the run with
-    the entry named and the hint, never the value
-    ([Q-BAS-468](#q-bas-468--a-declaration-taken-out-keeps-the-registration-a-revoked-value-stops-the-run)).
+  - a value that is a token of this registration revoked or expired since (written back by a revert, an older Secret or a restore) is
+    taken the same way and is valid again (`bastion.updated` with `reinstated: true`, and the run logs a warning naming the registration):
+    the values file rules what it declares ([Q-BAS-468](#q-bas-468--a-declaration-taken-out-keeps-the-registration-a-value-the-values-file-writes-back-is-valid-again), the owner's rule of Q-AUTHZ-235). A value retired because it
+    leaked becomes valid again when Git brings it back: a leaked value is replaced, never reverted to;
+  - a value that is another registration's token stops the run with the entry named and the hint, never the value.
 
   A registration marked whose name the configuration no longer declares loses the mark, its declared token is revoked with the reason
   `admin`, `bastion.updated` records `reason: configuration_removed`, and the run logs a warning naming it; the registration, its other
@@ -8379,9 +8381,9 @@ Acceptance criteria:
   fresh database the registration exists with its members and the authenticator of the handshake accepts the value without an expiry; a
   second run records nothing and keeps the revision; the API reads it declared with the Secret's name and refuses the declared members,
   a token issued beside the declared one and the deletion with `409 managed_by_config` while it takes a switch; a new value replaces the
-  token and the old one is refused within the revocation bound; the revoked value back in the file stops the run naming the entry and not
-  the value; a network the journal removed is declared again; a value issued on the screen before the declaration is taken; the
-  declared token's revocation answers `409 managed_by_config` by ID and by value is not revoked (Q-BAS-517); a run without the declaration releases the registration and keeps it and its issued token.
+  token and the old one is refused within the revocation bound; the retired value written back is valid again and the value it replaced is
+  retired; a network the journal removed is declared again; a value issued on the screen before the declaration is taken; the
+  declared token's revocation answers `409 managed_by_config` by ID, and a report of its value revokes nothing (Q-BAS-517); a run without the declaration releases the registration and keeps it and its issued token.
 - Chart: `TestR_BAS_127_TheDeclaredBastionsReachTheMigrationJobAlone`. Web: the card's case of `bastions.spec.ts`.
 
 ## Deferred
@@ -15752,20 +15754,25 @@ without the prefix. Whether such a value could be accepted was the question.
 issuance or a run. **Applied in the spec:** R-BAS-127; code: `ParseDeclaredBastion` in
 [token/bastion.go](../../internal/auth/token/bastion.go), `bastionTokenGenerate` in [admin_bastion.go](../../cmd/quader/admin_bastion.go).
 
-### Q-BAS-468 · A declaration taken out keeps the registration; a revoked value stops the run
+### Q-BAS-468 · A declaration taken out keeps the registration; a value the values file writes back is valid again
 
-Status: **Decided by the development agent on 2026-11-26** (R-BAS-127) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the owner on 2026-11-30** — option (a) for a declaration taken out, as the development agent chose on 2026-11-26 (R-BAS-127),
+and option (c) for a revoked or expired value, replacing the agent's refusal by the owner's rule for everything the values file
+declares ([authorization.md](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)
+Q-AUTHZ-235): "Die Values Datei gewinnt immer! Was in der Values Datei steht, kann in der UI und im Backend nicht verändert werden. Values Datei rules them all!". Told that an older values file then brings back exactly its state, a credential retired because of a
+compromise included, and that the security of declared objects lies wholly with Git, he kept the rule.
 
 Context: what a run does with a registration the configuration no longer names, and with a value that is not usable.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The registration stays, its mark and declared token go (reason `admin`), the run logs a warning; a revoked, expired or foreign value stops the run naming the entry (chosen) | As the brief and the declared accounts do | A typo in the values does not delete a registration with its limits and contacts; a revoked value never becomes valid again by configuration | A registration no longer wanted is deleted by hand |
+| (a) The registration stays, its mark and declared token go (reason `admin`), the run logs a warning; a revoked, expired or foreign value stops the run naming the entry (chosen for a declaration taken out) | As the brief and the declared accounts do | A typo in the values does not delete a registration with its limits and contacts | A registration no longer wanted is deleted by hand |
 | (b) The registration is deleted | | The configuration is the whole truth | One wrong rollout deletes what an administrator set |
-| (c) A revoked value is accepted again | | Rolling the Secret back works | A token revoked because it leaked would be valid again |
+| (c) A revoked or expired value of the registration is accepted again (chosen for the value) | | Rolling the Secret back works; the values file rules what it declares | A token retired because it leaked is valid again when Git brings it back |
 
-**Choice:** (a). **Applied in the spec:** R-BAS-127; code: `release` and `applyToken` in [declared.go](../../internal/bastionmain/declared.go).
+**Choice:** (a) for a declaration taken out, (c) for a value: a value of the registration that was revoked or had expired is made the
+declared token again (`BastionTokenDeclare`), only another registration's value stops the run. **Applied:** R-BAS-127; `release` and
+`applyToken` in [declared.go](../../internal/bastionmain/declared.go).
 
 ### Q-BAS-469 · Only the migration Job reads the declared token
 
@@ -16595,7 +16602,8 @@ Context: R-BAS-127 answered the declared token's revocation `409 managed_by_conf
 | (b) The 409 on the revocation, by ID and by value, as on every declared member (chosen) | The declaration decides alone | What the values file declares holds | A leaked declared token ends with the rollout of a new value, not at once |
 
 **Choice:** (b). A leaked declared token is replaced by a new value in its Secret; the migration of the next rollout stores it and
-revokes the old one with the reason `rotated`. Until then a hard disable stops the registration's forwards, checks and catalogue at once
+revokes the old one with the reason `rotated`. A value written back later (a revert, an older Secret) is valid again
+([Q-BAS-468](#q-bas-468--a-declaration-taken-out-keeps-the-registration-a-value-the-values-file-writes-back-is-valid-again)): a leaked value is replaced, never reverted to. Until then a hard disable stops the registration's forwards, checks and catalogue at once
 (R-BAS-133); what the token still gives is on [the security page](../security/bastion.md#a-registration-the-configuration-declares). A
 value issued on the screen before the declaration still becomes the declared token (Q-BAS-466). **Applied:** R-BAS-004, R-BAS-127,
 R-BAS-133; `RevokeBastionToken` and `RevokeByValue` of [bastion.go](../../internal/auth/token/bastion.go) and

@@ -264,16 +264,18 @@ RETURNING principal_id::text AS id;
 UPDATE bastion SET declared_token = NULLIF(sqlc.arg(token_id)::text, '')::uuid WHERE principal_id = sqlc.arg(id)::text::uuid;
 
 -- name: BastionTokenByHash :many
--- A token whose value has the hash, whatever its state: quader migrate takes a value the configuration declares that was issued on
--- the screen as the declared token, and refuses one that is revoked, expired or another principal's (R-BAS-127). At most one row
--- (secret_sha256 is unique).
+-- A token whose value has the hash, whatever its state: quader migrate takes a value the configuration declares that is a token of the
+-- registration as the declared token, valid again when it was revoked or had expired, and refuses one of another principal (R-BAS-127,
+-- Q-AUTHZ-235). At most one row (secret_sha256 is unique).
 SELECT t.id::text AS id, t.principal_id::text AS principal_id, t.type, (t.revoked_at IS NOT NULL)::boolean AS revoked,
        coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired, coalesce(p.name, '')::text AS owner_name
   FROM api_token t LEFT JOIN principal p ON p.id = t.principal_id
  WHERE t.secret_sha256 = sqlc.arg(secret_sha256)::bytea;
 
--- name: BastionTokenUnexpire :exec
--- A token issued on the screen whose value the configuration declares becomes the declared token: it no longer expires, its lifetime
+-- name: BastionTokenDeclare :exec
+-- A token of the registration whose value the configuration declares becomes the declared token: it no longer expires, its lifetime
 -- is its declaration's, and the row is the configuration's (created_via configuration, which the check api_token_check requires of a
--- Bastion token without an expiry; token.created keeps how it was issued) (R-BAS-127, Q-BAS-466).
-UPDATE api_token SET expires_at = NULL, created_via = 'configuration' WHERE id = sqlc.arg(id)::text::uuid AND type = 'bst';
+-- Bastion token without an expiry; token.created keeps how it was issued) (R-BAS-127, Q-BAS-466). A revocation is lifted: a value the
+-- values file writes back is valid again, the values file ruling what it declares (Q-AUTHZ-235).
+UPDATE api_token SET expires_at = NULL, created_via = 'configuration', revoked_at = NULL, revoked_by = NULL, revocation_reason = NULL
+ WHERE id = sqlc.arg(id)::text::uuid AND type = 'bst';

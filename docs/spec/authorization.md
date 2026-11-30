@@ -6247,7 +6247,9 @@ next migration; the migration then restores the values' state. A restore runs wi
 values after the restore point holds; something revoked in a hurry (a compromised GitLab, a leaked key) is taken out of the values
 file too. No API act revokes a declared Bastion token either ([bastion.md](bastion.md) Q-BAS-517, revised the same day): its value
 is revoked only when the values file retires it, by a new value in its Secret or by taking the declaration out, and a retired value
-written back stops the migration (R-BAS-127, Q-BAS-468).
+written back is valid again ([bastion.md](bastion.md) R-BAS-127, Q-BAS-468). The owner was told the consequence before he answered: an
+older values file brings back exactly its state, a credential retired because of a compromise included; the security of what the
+values file declares lies wholly with Git.
 **Applied:** `ApplyDeclared` of [declared.go](../../internal/authz/declared.go) consults no mark; the replay of `authz.role.unbound`
 and `group.deleted` writes none; a group that a declared binding names is neither renamed nor deleted through the API (`409
 role_binding_managed_by_configuration`, [guards.go](../../internal/auth/principal/guards.go)) and the group screen offers its name and

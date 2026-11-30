@@ -43,6 +43,9 @@ type DeclaredResult struct {
 	TokensStored   []string
 	TokensTaken    []string
 	TokensReplaced []string
+	// TokensReinstated are the registrations whose value is a token of theirs that was revoked or had expired: it is valid again,
+	// the values file ruling what it declares (Q-AUTHZ-235).
+	TokensReinstated []string
 	// Released are the registrations the configuration no longer declares: the mark is cleared and the declared token revoked, the
 	// registration stays.
 	Released []string
@@ -50,7 +53,8 @@ type DeclaredResult struct {
 
 // Changed reports whether the run wrote anything.
 func (d DeclaredResult) Changed() bool {
-	return len(d.Created)+len(d.Marked)+len(d.Updated)+len(d.TokensStored)+len(d.TokensTaken)+len(d.TokensReplaced)+len(d.Released) > 0
+	return len(d.Created)+len(d.Marked)+len(d.Updated)+len(d.TokensStored)+len(d.TokensTaken)+len(d.TokensReplaced)+
+		len(d.TokensReinstated)+len(d.Released) > 0
 }
 
 // declaredNow is a registration the database marks as declared, with its declared token as the run finds it.
@@ -70,16 +74,14 @@ const (
 	tokenLookup                  // the value is not the declared token's: look it up, then store or take it
 )
 
-// planToken decides an entry's token from the registration's declared token: the same value is kept unless it was revoked, which
-// stops the run (a revoked value never becomes valid again); another value, or none yet, is looked up.
-func planToken(now *declaredNow, want token.DeclaredBastionToken) (tokenStep, error) {
-	if now == nil || now.TokenID == "" || !slices.Equal(now.Hash, want.Hash[:]) {
-		return tokenLookup, nil
+// planToken decides an entry's token from the registration's declared token: the same value, still valid, is kept; another value,
+// none yet, or the same value revoked since (a journal replay, or a rotation the values file now reverts) is looked up and made valid:
+// the values file rules what it declares (Q-AUTHZ-235).
+func planToken(now *declaredNow, want token.DeclaredBastionToken) tokenStep {
+	if now == nil || now.TokenID == "" || now.Revoked || !slices.Equal(now.Hash, want.Hash[:]) {
+		return tokenLookup
 	}
-	if now.Revoked {
-		return 0, fmt.Errorf("the token in the file was revoked (%s); a revoked token never becomes valid again: put a new value in its Secret and roll out", want.Hint)
-	}
-	return tokenKeep, nil
+	return tokenKeep
 }
 
 // released are the registrations marked as declared that the entries no longer name, in name order.
@@ -96,10 +98,10 @@ func released(now []declaredNow, in []Declared) []declaredNow {
 // ApplyDeclared applies bastions.declared inside tx, under the configuration lock of the registrations (R-ARCH-017), with the
 // caller of the configuration (R-BAS-127): for each entry the registration is created when it is missing and marked, its description
 // and networks follow the entry, and its declared token is the value of the file - the same value writes nothing, another value is
-// stored (or a token issued on the screen with that value is taken) and the previous declared token revoked with the reason rotated.
-// A registration marked but no longer declared loses the mark and its declared token (reason admin) and stays. Each change records
-// its event with the caller's actor. A value that is a revoked or expired token, or a token of another principal, stops the run with
-// the entry named and writes nothing.
+// stored (or a token of this registration with that value is taken, valid again and without an expiry whatever revoked or expired it:
+// the values file rules what it declares, Q-AUTHZ-235) and the previous declared token revoked with the reason rotated. A registration
+// marked but no longer declared loses the mark and its declared token (reason admin) and stays. Each change records its event with the
+// caller's actor. A value that is a token of another principal stops the run with the entry named and writes nothing.
 func (r *Registrations) ApplyDeclared(ctx context.Context, tx meta.Tx, c principal.Caller, in []Declared) (DeclaredResult, error) {
 	var out DeclaredResult
 	if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigBastionRegistrations); err != nil {
@@ -198,9 +200,8 @@ func (r *Registrations) applyOne(ctx context.Context, tx meta.Tx, c principal.Ca
 
 // applyToken makes the value of the entry's file the registration's declared token (planToken).
 func (r *Registrations) applyToken(ctx context.Context, tx meta.Tx, c principal.Caller, d Declared, id string, cur *declaredNow, out *DeclaredResult) error {
-	step, err := planToken(cur, d.Token)
-	if err != nil || step == tokenKeep {
-		return err
+	if planToken(cur, d.Token) == tokenKeep {
+		return nil
 	}
 	qs := principal.Queries(tx)
 	found, err := qs.BastionTokenByHash(ctx, d.Token.Hash[:])
@@ -215,27 +216,28 @@ func (r *Registrations) applyToken(ctx context.Context, tx meta.Tx, c principal.
 		out.TokensStored = append(out.TokensStored, d.Name)
 	} else {
 		t := found[0]
-		switch {
-		case t.PrincipalID != id:
+		if t.PrincipalID != id {
 			return fmt.Errorf("the token in the file (%s) belongs to %q; one value belongs to one registration: put a new value in its Secret", d.Token.Hint, t.OwnerName)
-		case t.Revoked:
-			return fmt.Errorf("the token in the file was revoked (%s); a revoked token never becomes valid again: put a new value in its Secret and roll out", d.Token.Hint)
-		case t.Expired:
-			return fmt.Errorf("the token in the file has expired (%s): put a new value in its Secret and roll out", d.Token.Hint)
 		}
-		// A token issued on the screen whose value the Secret holds becomes the declared one: it no longer expires (Q-BAS-466).
+		// A token of this registration whose value the Secret holds becomes the declared one: it no longer expires (Q-BAS-466), and
+		// a value revoked or expired since - written back by a revert, an older Secret or a restore - is valid again (Q-AUTHZ-235).
 		tokenID = t.ID
-		if err := qs.BastionTokenUnexpire(ctx, tokenID); err != nil {
+		if err := qs.BastionTokenDeclare(ctx, tokenID); err != nil {
 			return err
+		}
+		details := map[string]any{"fields": []string{"token"}, "reason": "configuration", "tokenId": tokenID}
+		if t.Revoked || t.Expired {
+			details["reinstated"] = true
+			out.TokensReinstated = append(out.TokensReinstated, d.Name)
+		} else {
+			out.TokensTaken = append(out.TokensTaken, d.Name)
 		}
 		if err := r.o.Recorder.RecordTx(ctx, tx, audit.Event{
 			Type: audit.EventBastionUpdated, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
-			Subject: audit.Subject{Kind: "bastion", ID: id, Name: d.Name},
-			Details: mustJSON(map[string]any{"fields": []string{"token"}, "reason": "configuration", "tokenId": tokenID}),
+			Subject: audit.Subject{Kind: "bastion", ID: id, Name: d.Name}, Details: mustJSON(details),
 		}); err != nil {
 			return err
 		}
-		out.TokensTaken = append(out.TokensTaken, d.Name)
 	}
 	if err := qs.BastionSetDeclaredToken(ctx, q.BastionSetDeclaredTokenParams{ID: id, TokenID: tokenID}); err != nil {
 		return err

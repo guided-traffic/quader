@@ -154,8 +154,11 @@ fresh database:
 - **The values win after a restore** ([Q-AUTHZ-235](../spec/authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)).
   A network the journal's replay removes from a declared registration is declared again by the next `quader migrate`: the networks are
   narrowed in the values file, and an older values file brings back the networks it lists.
-- **What it does not loosen.** A revoked, expired or another registration's value stops the run: a value the values file itself
-  retired (by a rotation, or by taking the declaration out) does not come back by configuration. The value must be a Bastion token in the issued format, so the routing by prefix (R-BAS-005), the Bastion's
+- **A retired value comes back with Git** ([Q-BAS-468](../spec/bastion.md#q-bas-468--a-declaration-taken-out-keeps-the-registration-a-value-the-values-file-writes-back-is-valid-again), the owner's rule). A value the
+  values file retired (a rotation, a declaration taken out) or that expired becomes the valid declared token again when the values bring it
+  back: a revert, an older Secret, a restore with older values. A value retired because it leaked is then valid again, so a leaked value
+  is replaced by a new one and never reverted to; the run logs a warning and records `bastion.updated` with `reinstated: true`. Only
+  another registration's value stops the run. The value must be a Bastion token in the issued format, so the routing by prefix (R-BAS-005), the Bastion's
   own check and the log redaction hold for it as for every Bastion token.
 - **It does not expire** ([H-2366](#h-2366--a-declared-bastion-token-does-not-expire)), and a restore can leave the Bastion refused until the
   next migration when `migrations.mode` is `disabled` ([H-2367](#h-2367--with-migrationsmode-disabled-a-restored-installation-holds-the-restore-points-declared-token-until-quader-migrate-runs)).
@@ -1591,9 +1594,8 @@ anything a caller's address decides (R-BAS-017). Rotating the Secret on a schedu
 Stage: R-BAS-127, R-HA-054, [backup-and-restore.md](../spec/backup-and-restore.md). Subject: a registration the configuration declares, after
 a restore. The restore Job applies no declaration: the registration, its mark and its declared token are the restore point's, and the
 journal's replay revokes a declared token a rotation revoked after that point. Only `quader migrate` stores the Secret's current value
-([declared.go](../../internal/bastionmain/declared.go)). Since no API act revokes a declared token (Q-BAS-517), a declared value is revoked
-only when the values file retired it (a new value in the Secret, the declaration taken out); such a value written back, as an older
-Secret restored with older values would, stops the migration naming the entry (Q-BAS-468). Dormant under
+([declared.go](../../internal/bastionmain/declared.go)), and it makes the Secret's value the valid declared token whatever revoked it
+(Q-BAS-468). Dormant under
 `migrations.mode: hook`, the default: the migration Job is a `pre-install,pre-upgrade` hook, and the chart refuses every replica while
 `restore.enabled` or the post-restore is set, so after either kind of restore the migration runs with the values in force before a replica
 serves. Live with `migrations.mode: disabled` (R-HA-019) between the replicas' start and the operator's `quader migrate up`: a restore of the

@@ -1028,9 +1028,9 @@ type BastionTokenByHashRow struct {
 	OwnerName   string
 }
 
-// A token whose value has the hash, whatever its state: quader migrate takes a value the configuration declares that was issued on
-// the screen as the declared token, and refuses one that is revoked, expired or another principal's (R-BAS-127). At most one row
-// (secret_sha256 is unique).
+// A token whose value has the hash, whatever its state: quader migrate takes a value the configuration declares that is a token of the
+// registration as the declared token, valid again when it was revoked or had expired, and refuses one of another principal (R-BAS-127,
+// Q-AUTHZ-235). At most one row (secret_sha256 is unique).
 func (q *Queries) BastionTokenByHash(ctx context.Context, secretSha256 []byte) ([]BastionTokenByHashRow, error) {
 	rows, err := q.db.Query(ctx, bastionTokenByHash, secretSha256)
 	if err != nil {
@@ -1113,6 +1113,20 @@ func (q *Queries) BastionTokenBySecret(ctx context.Context, secretSha256 []byte)
 	return items, nil
 }
 
+const bastionTokenDeclare = `-- name: BastionTokenDeclare :exec
+UPDATE api_token SET expires_at = NULL, created_via = 'configuration', revoked_at = NULL, revoked_by = NULL, revocation_reason = NULL
+ WHERE id = $1::text::uuid AND type = 'bst'
+`
+
+// A token of the registration whose value the configuration declares becomes the declared token: it no longer expires, its lifetime
+// is its declaration's, and the row is the configuration's (created_via configuration, which the check api_token_check requires of a
+// Bastion token without an expiry; token.created keeps how it was issued) (R-BAS-127, Q-BAS-466). A revocation is lifted: a value the
+// values file writes back is valid again, the values file ruling what it declares (Q-AUTHZ-235).
+func (q *Queries) BastionTokenDeclare(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, bastionTokenDeclare, id)
+	return err
+}
+
 const bastionTokenOwner = `-- name: BastionTokenOwner :many
 SELECT t.id::text AS id, t.principal_id::text AS bastion_id, t.revoked_at,
        EXISTS (SELECT 1 FROM bastion b WHERE b.declared_token = t.id)::boolean AS declared
@@ -1158,18 +1172,6 @@ func (q *Queries) BastionTokenOwner(ctx context.Context, arg BastionTokenOwnerPa
 		return nil, err
 	}
 	return items, nil
-}
-
-const bastionTokenUnexpire = `-- name: BastionTokenUnexpire :exec
-UPDATE api_token SET expires_at = NULL, created_via = 'configuration' WHERE id = $1::text::uuid AND type = 'bst'
-`
-
-// A token issued on the screen whose value the configuration declares becomes the declared token: it no longer expires, its lifetime
-// is its declaration's, and the row is the configuration's (created_via configuration, which the check api_token_check requires of a
-// Bastion token without an expiry; token.created keeps how it was issued) (R-BAS-127, Q-BAS-466).
-func (q *Queries) BastionTokenUnexpire(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, bastionTokenUnexpire, id)
-	return err
 }
 
 const bastionUpdateDescription = `-- name: BastionUpdateDescription :exec

@@ -58,7 +58,7 @@ func tokenFile(t *testing.T, dir, name, value string) string {
 // of the handshake, with no expiry; a second run writes nothing; the card's API reads it declared with the Secret's name and its
 // token declared without an expiry, and refuses a new description, new networks, a token issued beside the declared one (R-BAS-133) and
 // the deletion (409 managed_by_config) while it takes the switches; a new value in the file replaces the token (the old one refused
-// within the revocation bound), a network the journal removes is declared again by the next run, a value issued on the screen before the
+// within the revocation bound) and either written back is valid again (Q-AUTHZ-235), a network the journal removes is declared again by the next run, a value issued on the screen before the
 // declaration is taken as the declared one, the declared token is not invalidated on the API, by ID or by value (409 managed_by_config,
 // Q-BAS-517), and a run without the declaration
 // releases the registration: unmarked, its declared token revoked, the registration and its issued tokens kept. About 3 s, bytes.
@@ -171,9 +171,29 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 		if n := e.number(`SELECT count(*) FROM audit_event WHERE action = 'token.revoked' AND details->>'reason' = 'rotated'`); n != 1 {
 			t.Errorf("token.revoked rotated: %d", n)
 		}
-		if err := e.declare(map[string]config.DeclaredBastion{"partners": {TokenFile: tokenFile(t, dir, "back", first), Egress: entry.Egress, Description: entry.Description}}); err == nil ||
-			!strings.Contains(err.Error(), "bastions.declared.partners") || !strings.Contains(err.Error(), "revoked") || strings.Contains(err.Error(), first[8:]) {
-			t.Errorf("the revoked value back in the file: %v", err)
+		// The retired value written back (a revert, an older Secret, a restore) is the declared token again: the values file rules
+		// what it declares (Q-AUTHZ-235), and the value it replaces is retired in turn.
+		back := entry
+		back.TokenFile = tokenFile(t, dir, "back", first)
+		if err := e.declare(map[string]config.DeclaredBastion{"partners": back}); err != nil {
+			t.Fatalf("the retired value back in the file: %v", err)
+		}
+		if _, err := r.auth.Authenticate(ctx, first); err != nil {
+			t.Errorf("the value written back is refused: %v", err)
+		}
+		if n := e.number(`SELECT count(*) FROM audit_event WHERE action = $1 AND (details->>'reinstated')::boolean`, audit.EventBastionUpdated); n != 1 {
+			t.Errorf("bastion.updated reinstated: %d", n)
+		}
+		waitFor(t, "the value it replaced refused", revocationBound+2*time.Second, func() bool {
+			_, err := r.auth.Authenticate(ctx, second)
+			return err != nil
+		})
+		// And forward again, so the next cases start from the second value.
+		if err := e.declare(map[string]config.DeclaredBastion{"partners": entry}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.auth.Authenticate(ctx, second); err != nil {
+			t.Errorf("the second value written back is refused: %v", err)
 		}
 	})
 
