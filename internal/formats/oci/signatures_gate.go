@@ -2,6 +2,7 @@ package oci
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -14,23 +15,14 @@ import (
 // of a tag signs the index; a manifest the format recognised by its content as a carrier of signatures, attestations or SBOMs is an
 // attachment the gate passes, so that a client can reach and verify an image's signatures; a blob (a layer, a config) is no artifact of
 // its own. The recognition looks at the content, never at a tag's name: an image pushed under `sha256-<hex>.sig` is judged.
+//
+// What passes without a signature is recognised by what it holds, never by what it lacks (Q-SIG-82): every layer of an attachment has a
+// media type of R-SIG-023, so one layer of another type (an image layer of any compression, a type nobody knows) makes the manifest an
+// artifact the gate judges. No runtime unpacks a layer of those types, so an attachment holds nothing a runtime runs.
 
-// imageLayerTypes are the media types of a runnable image's layers: a manifest with one of them is never an attachment.
-func imageLayerTypes() []string {
-	return []string{
-		"application/vnd.oci.image.layer.v1.tar",
-		"application/vnd.oci.image.layer.v1.tar+gzip",
-		"application/vnd.oci.image.layer.v1.tar+zstd",
-		"application/vnd.oci.image.layer.nondistributable.v1.tar",
-		"application/vnd.oci.image.layer.nondistributable.v1.tar+gzip",
-		"application/vnd.oci.image.layer.nondistributable.v1.tar+zstd",
-		"application/vnd.docker.image.rootfs.diff.tar.gzip",
-		"application/vnd.docker.image.rootfs.foreign.diff.tar.gzip",
-	}
-}
-
-// attachmentTypes are the artifact, config and layer media types R-SIG-023 recognises as a signature, an attestation or an SBOM. The row
-// "every other artifact type" of R-SIG-023 is not among them: a Helm chart pushed with a subject is an artifact.
+// attachmentTypes are the artifact, config and layer media types R-SIG-023 recognises as a signature, an attestation or an SBOM, besides
+// a Sigstore bundle's (isSigstoreBundleType). The row "every other artifact type" of R-SIG-023 is not among them: a Helm chart pushed
+// with a subject is an artifact.
 func attachmentTypes() []string {
 	return []string{
 		artifactNotation, layerJWS, layerCOSE, artifactCosignSig, layerSimpleSigning, layerDSSE,
@@ -39,64 +31,128 @@ func attachmentTypes() []string {
 	}
 }
 
-func isAttachmentType(t string) bool {
-	if t == "" {
-		return false
-	}
+// attachmentConfigTypes are the config media types an attachment may carry besides an attachment type: the empty config of an OCI
+// artifact, and the image config of cosign's older layout and of Docker's attestation manifests.
+func attachmentConfigTypes() []string {
+	return []string{mediaTypeEmpty, manifest.MediaTypeImageConfig, manifest.MediaTypeDockerConfig}
+}
+
+// baseType is a media type without its parameters, in lower case (RFC 6838: type and subtype are case-insensitive).
+func baseType(t string) string {
 	base, _, _ := strings.Cut(t, ";")
-	base = strings.TrimSpace(base)
-	if strings.HasPrefix(base, sigstoreBundlePrefix) {
+	return strings.ToLower(strings.TrimSpace(base))
+}
+
+// isSigstoreBundleType reports whether a media type is a Sigstore bundle's: application/vnd.dev.sigstore.bundle+json (its version a
+// parameter) or application/vnd.dev.sigstore.bundle.v0.<n>+json. A type that only begins like one is none.
+func isSigstoreBundleType(base string) bool {
+	if base == sigstoreBundlePrefix+"+json" {
 		return true
 	}
-	for _, a := range attachmentTypes() {
-		if base == a {
-			return true
+	minor, ok := strings.CutPrefix(base, sigstoreBundlePrefix+".v0.")
+	if !ok {
+		return false
+	}
+	minor, ok = strings.CutSuffix(minor, "+json")
+	if !ok || minor == "" {
+		return false
+	}
+	for _, c := range minor {
+		if c < '0' || c > '9' {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
-func isImageLayer(t string) bool {
-	for _, l := range imageLayerTypes() {
-		if t == l {
-			return true
-		}
-	}
-	return false
+func isAttachmentType(t string) bool {
+	base := baseType(t)
+	return base != "" && (isSigstoreBundleType(base) || slices.Contains(attachmentTypes(), base))
 }
 
-// IsAttachment reports whether a parsed manifest is a carrier of signatures, attestations or SBOMs by its content (R-SIG-063): an image
-// manifest without an image layer whose artifact type, config media type or a layer media type is one R-SIG-023 recognises, or an index
-// that lists at least one manifest and whose every descriptor carries such an artifact type (a referrers tag's index).
+// IsAttachment reports whether a parsed manifest is a carrier of signatures, attestations or SBOMs by its content (R-SIG-063). Every
+// condition is a statement about what the manifest holds:
+//   - an image manifest whose artifact type, when it has one, is an attachment type; whose config is an attachment type, the empty
+//     config or an image config; whose every layer has an attachment type; and of which at least one of these names an attachment type;
+//   - an index that lists at least one manifest, every entry an image manifest with an attachment artifact type and no platform (a
+//     referrers tag's index): a client that resolves a platform finds none in it, and an entry it fetches is judged on its own.
 func IsAttachment(m *manifest.Manifest) bool {
 	if m == nil {
 		return false
 	}
-	if m.Config == nil && len(m.Layers) == 0 {
-		if len(m.Manifests) == 0 {
+	if m.Type == manifest.TypeIndex {
+		return attachmentIndex(m)
+	}
+	if m.ArtifactType != "" && !isAttachmentType(m.ArtifactType) {
+		return false
+	}
+	named := m.ArtifactType != ""
+	if m.Config != nil {
+		switch {
+		case isAttachmentType(m.Config.MediaType):
+			named = true
+		case !slices.Contains(attachmentConfigTypes(), baseType(m.Config.MediaType)):
 			return false
 		}
-		for _, d := range m.Manifests {
-			if !isAttachmentType(d.ArtifactType) {
-				return false
-			}
+	}
+	for _, l := range m.Layers {
+		if !isAttachmentType(l.MediaType) {
+			return false
 		}
+	}
+	return named || len(m.Layers) > 0
+}
+
+func attachmentIndex(m *manifest.Manifest) bool {
+	if len(m.Manifests) == 0 {
+		return false
+	}
+	for _, d := range m.Manifests {
+		if d.Platform != nil || !isAttachmentType(d.ArtifactType) {
+			return false
+		}
+		if d.MediaType != manifest.MediaTypeImageManifest && d.MediaType != manifest.MediaTypeDockerManifest {
+			return false
+		}
+	}
+	return true
+}
+
+// IsImage reports whether a parsed manifest is a container image the image scanning scans (vulnerability-scanning.md R-VULN-033,
+// Q-VULN-269): an image manifest that is no attachment, whose config a runtime reads as an image's or one of whose layers a runtime
+// unpacks. Both are read as the runtimes read them, by family and not by a closed list: Docker Engine pulls a config of the image config
+// types and of application/octet-stream, application/json and text/html, and a layer of any type under application/vnd.oci.image. or
+// application/vnd.docker. or of those three (its distribution/registry.go); containerd unpacks application/vnd.oci.image.layer.* and
+// Docker's rootfs types. What is left out holds neither (a Helm chart, a Flux artifact, a signature): nothing a runtime runs.
+func IsImage(m *manifest.Manifest) bool {
+	if m == nil || m.Type != manifest.TypeImage || IsAttachment(m) {
+		return false
+	}
+	if m.Config != nil && runtimeConfigType(m.Config.MediaType) {
 		return true
 	}
 	for _, l := range m.Layers {
-		if isImageLayer(l.MediaType) {
-			return false
-		}
-	}
-	if isAttachmentType(m.ArtifactType) || (m.Config != nil && isAttachmentType(m.Config.MediaType)) {
-		return true
-	}
-	for _, l := range m.Layers {
-		if isAttachmentType(l.MediaType) {
+		if runtimeLayerType(l.MediaType) {
 			return true
 		}
 	}
 	return false
+}
+
+// runtimeLegacyTypes are the types Docker Engine takes for an image's config or layer from registries that served no better one.
+func runtimeLegacyTypes() []string {
+	return []string{"", "application/octet-stream", "application/json", "text/html"}
+}
+
+func runtimeConfigType(t string) bool {
+	base := baseType(t)
+	return base == manifest.MediaTypeImageConfig || base == manifest.MediaTypeDockerConfig || slices.Contains(runtimeLegacyTypes(), base)
+}
+
+func runtimeLayerType(t string) bool {
+	base := baseType(t)
+	return strings.HasPrefix(base, "application/vnd.oci.image.") || strings.HasPrefix(base, "application/vnd.docker.") ||
+		slices.Contains(runtimeLegacyTypes(), base)
 }
 
 // Gate implements formats.SignatureAdapter (R-SIG-063). The facts of the manifests come from the format's data port in one read; a

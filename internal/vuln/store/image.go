@@ -57,8 +57,8 @@ type ImageDue struct {
 }
 
 // Discover adds the scan rows of manifests that have none, at most limit, and reports how many it added. In the same transaction it drops
-// the rows of manifests that are no image to scan (Q-VULN-269): an attachment, a referrer, the object of a signature, which the selection
-// leaves out and an earlier one queued.
+// the rows of manifests that are no image to scan (Q-VULN-269, oci_manifests.image), which the selection leaves out and an earlier one
+// queued.
 func (s *Images) Discover(ctx context.Context, delay time.Duration, limit int) (n int64, err error) {
 	err = s.tx(ctx, func(qs *q.Queries) (err error) {
 		if _, err = qs.VulnImageDropAttachments(ctx); err != nil {
@@ -301,7 +301,7 @@ type ImageVerdict struct {
 	// pass); both empty otherwise.
 	ErrorCode, Judged string
 	// Image says that the manifest is an image to scan (VulnImageDiscover's selection), or one the repository holds no row of yet; an
-	// index, an attachment, a referrer, a signature and an artifact that is no container image are not (Q-VULN-271).
+	// index, an attachment and an artifact that holds nothing a runtime runs are not (Q-VULN-271).
 	Image bool
 }
 

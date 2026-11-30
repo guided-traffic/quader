@@ -880,7 +880,7 @@ the job are [signatures.md](signatures.md)'s.
 | A fill of a tag's manifest, and of a manifest by digest that no stored index lists, queues the fetch through the data port; a client's revalidated tag queues a refresh (Q-SIG-100) | [remote.go](../../internal/formats/oci/remote.go) `OnFill`, `remoteCommit`; [remote_handlers.go](../../internal/formats/oci/remote_handlers.go) `refreshSignatures` |
 | The mirror's plan runs the same fetch for every kept tag (Q-SIG-99) | [mirror_plan.go](../../internal/formats/oci/mirror_plan.go) `tagItems` |
 | BuildKit's attestation entries stand under `attestations` of the version's data, not under `platforms` (R-SIG-024) | [view.go](../../internal/formats/oci/view.go) `tagMetadata` |
-| The image scanning leaves out a referrer and a manifest that is a signature's object in its repository (Q-SIG-104) | [vuln_image.sql](../../internal/meta/postgres/queries/vuln_image.sql) `VulnImageDiscover` |
+| The image scanning selects what the format recorded as an image, never an attachment (Q-SIG-104, revised) | [signatures_gate.go](../../internal/formats/oci/signatures_gate.go) `IsImage`; [vuln_image.sql](../../internal/meta/postgres/queries/vuln_image.sql) `VulnImageDiscover` |
 
 The kit's OCI signature cases set `RemoveSubject`: the DELETE of the image takes each of them. Tests: unit
 [signatures_fetch_test.go](../../internal/formats/oci/signatures_fetch_test.go), [signatures_follow_test.go](../../internal/formats/oci/signatures_follow_test.go);

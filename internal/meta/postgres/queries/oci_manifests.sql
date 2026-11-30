@@ -8,11 +8,11 @@
 -- configuration was not read. A configuration that another manifest of the name names was read already when that one's was: its facts
 -- are a function of the config's bytes, so they are taken over.
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, config_digest, blobs, config_facts)
+                           attachment, image, config_digest, blobs, config_facts)
 VALUES (
   sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(digest)::bytea, sqlc.arg(media_type)::text,
   NULLIF(sqlc.arg(artifact_type)::text, ''), sqlc.narg(subject)::bytea, sqlc.arg(size)::bigint, sqlc.arg(content_size)::bigint,
-  sqlc.narg(annotations)::jsonb, sqlc.arg(annotations_cut)::boolean, sqlc.arg(attachment)::boolean,
+  sqlc.narg(annotations)::jsonb, sqlc.arg(annotations_cut)::boolean, sqlc.arg(attachment)::boolean, sqlc.arg(image)::boolean,
   sqlc.narg(config_digest)::bytea, sqlc.narg(blobs)::jsonb,
   COALESCE(sqlc.narg(config_facts)::jsonb,
            (SELECT s.config_facts FROM oci_manifests s

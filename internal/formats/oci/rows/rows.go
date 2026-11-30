@@ -55,7 +55,10 @@ type Manifest struct {
 	// Attachment says the format recognised the manifest by its content as a carrier of signatures, attestations or SBOMs and not as a
 	// runnable image (signatures.md R-SIG-063, Q-SIG-82): the signature gate passes it.
 	Attachment bool
-	CreatedAt  time.Time
+	// Image says the format recognised the manifest by its content as a container image a runtime may run (vulnerability-scanning.md
+	// R-VULN-033): the image scanning scans it, and nothing else.
+	Image     bool
+	CreatedAt time.Time
 	// ConfigDigest is the digest of an image's configuration (R-OCI-040); nil for an index and for a config of another kind.
 	ConfigDigest *[32]byte
 	// Blobs is the JSON of the [ImageBlobs] of an image manifest; nil for an index.

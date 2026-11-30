@@ -3,37 +3,27 @@
 
 -- name: VulnImageDiscover :execrows
 -- The image manifests of active local and remote repositories of the format that have no scan row yet: a push, a fill, an image stored
--- before the scanning was switched on and a restored installation all arrive here. An index is not scanned, its children are; an artifact
--- that is no container image (a chart, a signature) is left out by its media types. A signature, an attestation or an SBOM by R-SIG-023 is
--- left out as well (signatures.md R-SIG-024, Q-VULN-269), because cosign's older layout and Docker's attestation manifests carry an image
--- configuration: a manifest the format recorded as an attachment by its content (oci_manifests.attachment: no image layer, a layer or a type
--- of R-SIG-023, such as the in-toto layer of Docker's attestation manifest), a referrer by its subject, and a manifest that is the object of
--- a signature in the repository. VulnImageManifests and VulnImageGradeScans count the children of an index by the same selection, and
--- VulnImageVerdict lets what it leaves out pass the missing-data rule of a pull.
+-- before the scanning was switched on and a restored installation all arrive here. The selection is what the format recorded at the
+-- commit (oci_manifests.image, Q-VULN-269): an image manifest that is no attachment by R-SIG-063 and whose config is an image's or one of
+-- whose layers a runtime unpacks. An index, a chart, a signature, an attestation and an SBOM are left out by what they hold, never by a
+-- subject or an artifact type a runnable image could carry as well. VulnImageManifests and VulnImageGradeScans count the children of an
+-- index by the same column, and VulnImageVerdict lets what it leaves out pass the missing-data rule of a pull.
 INSERT INTO vuln_image_scan (repo_id, name, digest, not_before)
 SELECT m.repo_id, m.name, m.digest, now() + make_interval(secs => sqlc.arg(delay_seconds)::float8)
   FROM oci_manifests m
   JOIN repositories r ON r.id = m.repo_id
- WHERE r.format = 'oci' AND r.class IN ('local', 'remote') AND r.lifecycle = 'active'
-   AND m.media_type IN ('application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json')
-   AND COALESCE(m.artifact_type, '') IN ('', 'application/vnd.oci.image.config.v1+json', 'application/vnd.docker.container.image.v1+json')
-   AND m.subject IS NULL AND NOT m.attachment
+ WHERE r.format = 'oci' AND r.class IN ('local', 'remote') AND r.lifecycle = 'active' AND m.image
    AND NOT EXISTS (SELECT 1 FROM vuln_image_scan s WHERE s.repo_id = m.repo_id AND s.name = m.name AND s.digest = m.digest)
-   AND NOT EXISTS (SELECT 1 FROM signatures g JOIN signature_attachments a ON a.signature_id = g.id
-                    WHERE g.object_sha256 = m.digest AND a.repo_id = m.repo_id)
  LIMIT sqlc.arg(max_rows)::int
 ON CONFLICT DO NOTHING;
 
 -- name: VulnImageDropAttachments :execrows
--- The scan rows of manifests that are no image to scan by VulnImageDiscover's selection (Q-VULN-269): an attachment, a referrer, the object
--- of a signature. A row of such a manifest was queued before the selection left it out (Docker's attestation manifests, whose in-toto layer
--- failed layer_format); it goes at the next run, and the findings it had resolve as those of a manifest that is gone.
+-- The scan rows of manifests that are no image to scan by VulnImageDiscover's selection (Q-VULN-269). A row of such a manifest was queued
+-- before the selection left it out (Docker's attestation manifests, whose in-toto layer failed layer_format); it goes at the next run, and
+-- the findings it had resolve as those of a manifest that is gone.
 DELETE FROM vuln_image_scan s
  USING oci_manifests m
- WHERE m.repo_id = s.repo_id AND m.name = s.name AND m.digest = s.digest
-   AND (m.attachment OR m.subject IS NOT NULL
-        OR EXISTS (SELECT 1 FROM signatures g JOIN signature_attachments a ON a.signature_id = g.id
-                    WHERE g.object_sha256 = m.digest AND a.repo_id = m.repo_id));
+ WHERE m.repo_id = s.repo_id AND m.name = s.name AND m.digest = s.digest AND NOT m.image;
 
 -- name: VulnImageDue :many
 -- The next manifests to work on: never scanned or to retry and due, or scanned against another database than the current one. The rows
@@ -277,21 +267,16 @@ UPDATE vuln_finding SET components = sqlc.arg(components)::jsonb
 
 -- name: VulnImageVerdict :one
 -- What a pull of a manifest needs to know (R-VULN-015): the finding that blocks the manifest in the repository, if any, how far the
--- manifest has been scanned, and whether it is an image to scan at all. image is VulnImageDiscover's selection of the manifest's row: an
--- index, an attachment (Docker's attestation manifest), a referrer, a signature and an artifact that is no container image are no image
--- and are never scanned, so the missing-data rule does not hold them (Q-VULN-271); the platform image a client fetches next is gated on its
--- own. A manifest the repository holds no row of (a remote's miss by digest, before its fetch) counts as an image: what it is is not known
--- yet. error_code and judged say why a scan failed and whether it is tried again, for the text of the refusal. One statement, the
--- finding's unique index and the keys of the scan row and of the manifest row.
+-- manifest has been scanned, and whether it is an image to scan at all. image is VulnImageDiscover's selection of the manifest's row
+-- (oci_manifests.image): an index, an attachment, a chart and every other artifact that holds nothing a runtime runs are never scanned, so
+-- the missing-data rule does not hold them (Q-VULN-271); the platform image a client fetches next is gated on its own. A manifest the
+-- repository holds no row of (a remote's miss by digest, before its fetch) counts as an image: what it is is not known yet. error_code and
+-- judged say why a scan failed and whether it is tried again, for the text of the refusal. One statement, the finding's unique index and
+-- the keys of the scan row and of the manifest row.
 SELECT COALESCE(blk.id::text, '')::text AS finding_id, COALESCE(blk.advisory_id, '')::text AS advisory_id,
        COALESCE(blk.kind, '')::text AS kind, COALESCE(blk.status, '')::text AS status, COALESCE(s.state, '')::text AS scan_state,
        (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
-       (m.digest IS NULL
-        OR (m.media_type IN ('application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json')
-            AND COALESCE(m.artifact_type, '') IN ('', 'application/vnd.oci.image.config.v1+json', 'application/vnd.docker.container.image.v1+json')
-            AND m.subject IS NULL AND NOT m.attachment
-            AND NOT EXISTS (SELECT 1 FROM signatures g JOIN signature_attachments a ON a.signature_id = g.id
-                             WHERE g.object_sha256 = m.digest AND a.repo_id = m.repo_id)))::boolean AS image
+       (m.digest IS NULL OR m.image)::boolean AS image
   FROM (SELECT 1) AS one
   LEFT JOIN vuln_image_scan s ON s.repo_id = sqlc.arg(repo_id)::bigint AND s.name = sqlc.arg(name)::text AND s.digest = sqlc.arg(digest)
   LEFT JOIN oci_manifests m ON m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = sqlc.arg(digest)
@@ -330,11 +315,7 @@ WITH tagged AS (
       FROM tagged t
       JOIN oci_references r ON r.repo_id = t.repo_id AND r.name = t.name AND r.manifest = t.digest AND r.kind = 'manifest'
       JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
-     WHERE c.media_type IN ('application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json')
-       AND COALESCE(c.artifact_type, '') IN ('', 'application/vnd.oci.image.config.v1+json', 'application/vnd.docker.container.image.v1+json')
-       AND c.subject IS NULL AND NOT c.attachment
-       AND NOT EXISTS (SELECT 1 FROM signatures g JOIN signature_attachments a ON a.signature_id = g.id
-                        WHERE g.object_sha256 = c.digest AND a.repo_id = c.repo_id)
+     WHERE c.image
 )
 SELECT g.repo_id::bigint AS repo_id, ('sha256:' || encode(g.digest, 'hex'))::text AS digest, g.platform::text AS platform,
        COALESCE(s.state, '')::text AS state, COALESCE(s.error_code, '')::text AS error_code,
@@ -347,11 +328,7 @@ SELECT g.repo_id::bigint AS repo_id, ('sha256:' || encode(g.digest, 'hex'))::tex
        COALESCE(s.tool_version, '')::text AS tool_version,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
              WHEN m.media_type IN ('application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json') THEN 'index'
-             WHEN m.media_type IN ('application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json')
-              AND COALESCE(m.artifact_type, '') IN ('', 'application/vnd.oci.image.config.v1+json', 'application/vnd.docker.container.image.v1+json')
-              AND m.subject IS NULL AND NOT m.attachment
-              AND NOT EXISTS (SELECT 1 FROM signatures sg JOIN signature_attachments sa ON sa.signature_id = sg.id
-                               WHERE sg.object_sha256 = m.digest AND sa.repo_id = m.repo_id) THEN 'image'
+             WHEN m.image THEN 'image'
              ELSE 'other' END)::text AS kind
   FROM images g
   LEFT JOIN vuln_image_scan s ON s.repo_id = g.repo_id AND s.name = g.name AND s.digest = g.digest
@@ -424,11 +401,7 @@ WITH wanted AS (
       FROM tagged t
       JOIN oci_references r ON r.repo_id = t.repo_id AND r.name = t.name AND r.manifest = t.digest AND r.kind = 'manifest'
       JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
-     WHERE c.media_type IN ('application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json')
-       AND COALESCE(c.artifact_type, '') IN ('', 'application/vnd.oci.image.config.v1+json', 'application/vnd.docker.container.image.v1+json')
-       AND c.subject IS NULL AND NOT c.attachment
-       AND NOT EXISTS (SELECT 1 FROM signatures g JOIN signature_attachments a ON a.signature_id = g.id
-                        WHERE g.object_sha256 = c.digest AND a.repo_id = c.repo_id)
+     WHERE c.image
 )
 SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS version, ('sha256:' || encode(g.digest, 'hex'))::text AS digest,
        g.platform::text AS platform, COALESCE(s.state, '')::text AS state,
@@ -441,11 +414,7 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
        COALESCE(s.tool_version, '')::text AS tool_version,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
              WHEN m.media_type IN ('application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json') THEN 'index'
-             WHEN m.media_type IN ('application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json')
-              AND COALESCE(m.artifact_type, '') IN ('', 'application/vnd.oci.image.config.v1+json', 'application/vnd.docker.container.image.v1+json')
-              AND m.subject IS NULL AND NOT m.attachment
-              AND NOT EXISTS (SELECT 1 FROM signatures sg JOIN signature_attachments sa ON sa.signature_id = sg.id
-                               WHERE sg.object_sha256 = m.digest AND sa.repo_id = m.repo_id) THEN 'image'
+             WHEN m.image THEN 'image'
              ELSE 'other' END)::text AS kind
   FROM images g
   LEFT JOIN vuln_image_scan s ON s.repo_id = g.repo_id AND s.name = g.name AND s.digest = g.digest

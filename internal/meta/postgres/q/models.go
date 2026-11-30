@@ -1241,6 +1241,7 @@ type OciManifest struct {
 	ConfigDigest   []byte
 	Blobs          json.RawMessage
 	ConfigFacts    json.RawMessage
+	Image          bool
 }
 
 type OciReference struct {

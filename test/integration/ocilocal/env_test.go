@@ -25,7 +25,9 @@ import (
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	"github.com/guided-traffic/quader/internal/formats/oci"
+	ocimanifest "github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -142,7 +144,7 @@ func (e *env) manifestOf(repo, name, body, mediaType string, subject *[32]byte, 
 	e.t.Helper()
 	d := e.put(repo, name+"/_manifests/"+dg(sha256.Sum256([]byte(body))), body, mediaType)
 	im := image{name: name, digest: d}
-	e.row(repo, im, mediaType, subject, artifactType, int64(len(body)), refs...)
+	e.rowOf(repo, im, body, mediaType, subject, artifactType, int64(len(body)), refs...)
 	return im
 }
 
@@ -150,9 +152,19 @@ func (e *env) manifestOf(repo, name, body, mediaType string, subject *[32]byte, 
 // references and bounds the annotations).
 func (e *env) row(repo string, im image, mediaType string, subject *[32]byte, artifactType string, size int64, refs ...ref) {
 	e.t.Helper()
+	e.rowOf(repo, im, "", mediaType, subject, artifactType, size, refs...)
+}
+
+// rowOf is row with the manifest's bytes, from which the facts the format recognises at the commit are taken as the hook takes them: an
+// attachment by R-SIG-063 and an image to scan by R-VULN-033. A body that is no manifest (a test's placeholder bytes) records neither.
+func (e *env) rowOf(repo string, im image, body, mediaType string, subject *[32]byte, artifactType string, size int64, refs ...ref) {
+	e.t.Helper()
 	in := rows.ManifestInput{Manifest: rows.Manifest{
 		RepoID: e.repoID(repo), Name: im.name, Digest: im.digest, MediaType: mediaType, ArtifactType: artifactType, Subject: subject, Size: size,
 	}}
+	if m, err := ocimanifest.Parse([]byte(body), mediaType, untrusted.Limits{DocumentBytes: oci.MaxDocumentBytes}); err == nil {
+		in.Attachment, in.Image = oci.IsAttachment(m), oci.IsImage(m)
+	}
 	for _, r := range refs {
 		in.References = append(in.References, rows.Reference{Target: r.target, Kind: r.kind})
 	}

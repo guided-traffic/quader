@@ -406,6 +406,11 @@ manifests by tag and by digest; layers, configs and the content of an attachment
 of an unsigned image, or pulls the layer of an SBOM or signature artifact with a tool such as `oras`, gets the bytes; no image runtime runs an
 image without its manifest. What makes it real: a consumer that fetches blobs by digest from a list it got elsewhere.
 
+The manifest itself passes unsigned only as an attachment, and an attachment is recognised by what it holds: every layer of a type of
+R-SIG-023, which no runtime unpacks. Until 2026-11-30 it was recognised by the absence of a listed image layer type, and a runnable image
+with an uncompressed Docker layer under a signature's `artifactType` passed the gate whole (the security read before the beta). Whether a
+runtime would have run that image was not tried; the repair does not depend on it.
+
 ### H-1197 · A file read as a signature passes the gate as an attachment
 
 Component: `GateSignatureFile` (R-SIG-063). Subject: gated generic and npm repositories. Live where a gate is on. A file named like a

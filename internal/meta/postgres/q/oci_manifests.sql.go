@@ -482,16 +482,16 @@ func (q *Queries) OCIPutConfigFacts(ctx context.Context, arg OCIPutConfigFactsPa
 const oCIPutManifest = `-- name: OCIPutManifest :exec
 
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, config_digest, blobs, config_facts)
+                           attachment, image, config_digest, blobs, config_facts)
 VALUES (
   $1::bigint, $2::text, $3::bytea, $4::text,
   NULLIF($5::text, ''), $6::bytea, $7::bigint, $8::bigint,
-  $9::jsonb, $10::boolean, $11::boolean,
-  $12::bytea, $13::jsonb,
-  COALESCE($14::jsonb,
+  $9::jsonb, $10::boolean, $11::boolean, $12::boolean,
+  $13::bytea, $14::jsonb,
+  COALESCE($15::jsonb,
            (SELECT s.config_facts FROM oci_manifests s
              WHERE s.repo_id = $1::bigint AND s.name = $2::text
-               AND s.config_digest = $12::bytea AND s.config_facts IS NOT NULL
+               AND s.config_digest = $13::bytea AND s.config_facts IS NOT NULL
              LIMIT 1))
 )
 ON CONFLICT (repo_id, name, digest) DO UPDATE
@@ -514,6 +514,7 @@ type OCIPutManifestParams struct {
 	Annotations    json.RawMessage
 	AnnotationsCut bool
 	Attachment     bool
+	Image          bool
 	ConfigDigest   []byte
 	Blobs          json.RawMessage
 	ConfigFacts    json.RawMessage
@@ -539,6 +540,7 @@ func (q *Queries) OCIPutManifest(ctx context.Context, arg OCIPutManifestParams) 
 		arg.Annotations,
 		arg.AnnotationsCut,
 		arg.Attachment,
+		arg.Image,
 		arg.ConfigDigest,
 		arg.Blobs,
 		arg.ConfigFacts,

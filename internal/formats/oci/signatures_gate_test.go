@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -94,6 +95,124 @@ func TestR_SIG_063_AnAttachmentIsRecognisedByItsContent(t *testing.T) {
 	}
 }
 
+// TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment: a manifest that marks itself as a signature (cosign's artifact type, or a
+// simple-signing layer beside the image's) and carries a runnable layer of a type the former list of image layers did not name is an
+// artifact the gate judges and an image the scanning scans (Q-SIG-82, Q-VULN-269); so is one with a layer of a type nobody knows, an
+// image config under a signature's artifact type without signature layers, and an index whose entries name a platform. The real
+// carriers of every scheme R-SIG-023 reads stay attachments and are never an image to scan. Unit, milliseconds, manifests built by the
+// test.
+func TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment(t *testing.T) {
+	imageConfig := descOf(manifest.MediaTypeImageConfig, seedConfig)
+	dockerConfig := descOf(manifest.MediaTypeDockerConfig, seedConfig)
+	simple := descOf(layerSimpleSigning, sigPayload1)
+	for _, layerType := range []string{
+		"application/vnd.docker.image.rootfs.diff.tar",
+		"application/vnd.docker.image.rootfs.diff.tar.zstd",
+		"application/vnd.docker.image.rootfs.foreign.diff.tar",
+		"application/vnd.oci.image.layer.v1.tar+gzip+encrypted",
+		"application/vnd.oci.image.layer.v1.tar+lz4",
+	} {
+		layer := descOf(layerType, seedLayer)
+		for name, body := range map[string][]byte{
+			"under cosign's artifact type":        signatureManifest(artifactCosignSig, imageConfig, nil, nil, layer),
+			"beside a simple-signing layer":       signatureManifest("", imageConfig, nil, nil, simple, layer),
+			"as a referrer of cosign's type":      signatureManifest(artifactCosignSig, imageConfig, seedSubject(), nil, simple, layer),
+			"under a Sigstore bundle's type":      signatureManifest("application/vnd.dev.sigstore.bundle.v0.3+json", emptyConfig, nil, nil, layer),
+			"with a Docker config and an in-toto": signatureManifest("", dockerConfig, nil, nil, descOf("application/vnd.in-toto+json", sigDSSE), layer),
+		} {
+			m := parsed(t, body, ctImage)
+			if IsAttachment(m) {
+				t.Errorf("an image with a %s layer %s is recognised as an attachment", layerType, name)
+			}
+			if !IsImage(m) {
+				t.Errorf("an image with a %s layer %s is not an image to scan", layerType, name)
+			}
+		}
+	}
+	unknown := signatureManifest(artifactCosignSig, imageConfig, nil, nil, simple, descOf("application/x-unknown", seedLayer))
+	if IsAttachment(parsed(t, unknown, ctImage)) {
+		t.Error("a signature manifest with a layer of an unknown type is recognised as an attachment")
+	}
+	lookalike := signatureManifest("application/vnd.dev.sigstore.bundle.v9.tar+gzip", emptyConfig, nil, nil,
+		descOf("application/vnd.dev.sigstore.bundle.v9.tar+gzip", seedLayer))
+	if IsAttachment(parsed(t, lookalike, ctImage)) {
+		t.Error("a type that only begins like a Sigstore bundle's is recognised as an attachment")
+	}
+	notation := signatureManifest(artifactNotation, emptyConfig, seedSubject(), nil, descOf(layerJWS, sigEnvelope))
+	withPlatform := []byte(`{"schemaVersion":2,"mediaType":"` + ctIndex + `","manifests":[{"mediaType":"` + ctImage + `","digest":"` +
+		sha(notation) + `","size":` + strconv.Itoa(len(notation)) + `,"artifactType":"` + artifactNotation +
+		`","platform":{"os":"linux","architecture":"amd64"}}]}`)
+	if IsAttachment(parsed(t, withPlatform, ctIndex)) {
+		t.Error("an index whose entry names a platform is recognised as an attachment")
+	}
+
+	// The carriers of every scheme R-SIG-023 reads, in the shapes their tools push.
+	bundleType := "application/vnd.dev.sigstore.bundle.v0.3+json"
+	carriers := map[string][]byte{
+		"a Notation JWS referrer":  notation,
+		"a Notation COSE referrer": signatureManifest(artifactNotation, emptyConfig, seedSubject(), nil, descOf(layerCOSE, sigEnvelope)),
+		"a Notation referrer in an image manifest's config": signatureManifest("", descOf(artifactNotation, seedConfig), seedSubject(), nil,
+			descOf(layerJWS, sigEnvelope)),
+		"a cosign 3 bundle referrer": signatureManifest(bundleType, emptyConfig, seedSubject(), nil, descOf(bundleType, sigBundle)),
+		"a bundle layer of the unversioned type": signatureManifest("", emptyConfig, seedSubject(), nil,
+			descOf("application/vnd.dev.sigstore.bundle+json", sigBundle)),
+		"an older .sig manifest with two signatures": signatureManifest("", imageConfig, nil, nil, simple, descOf(layerSimpleSigning, sigPayload2)),
+		"an older .sig manifest of Docker's types":   signatureManifest("", dockerConfig, nil, nil, simple),
+		"a cosign referrer of the OCI 1.1 layout":    signatureManifest(artifactCosignSig, emptyConfig, seedSubject(), nil, simple),
+		"an .att manifest":                           signatureManifest("", imageConfig, nil, nil, descOf(layerDSSE, sigDSSE)),
+		"Docker's attestation manifest":              signatureManifest("", imageConfig, nil, nil, descOf("application/vnd.in-toto+json", sigDSSE)),
+		"an SPDX referrer":                           signatureManifest("application/spdx+json", emptyConfig, seedSubject(), nil, descOf("application/spdx+json", sigSPDX)),
+		"an .sbom manifest":                          signatureManifest("", imageConfig, nil, nil, descOf("text/spdx", sigSPDX)),
+	}
+	for name, body := range carriers {
+		m := parsed(t, body, ctImage)
+		if !IsAttachment(m) {
+			t.Errorf("%s is not recognised as an attachment", name)
+		}
+		if IsImage(m) {
+			t.Errorf("%s is an image to scan", name)
+		}
+	}
+	if !IsAttachment(parsed(t, referrersTagIndex(artifactNotation, notation), ctIndex)) {
+		t.Error("a referrers tag's index is not recognised as an attachment")
+	}
+}
+
+// TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns: an image is scanned by what it holds, whatever subject or artifact type it carries;
+// an artifact whose config and layers no runtime reads as an image's (a Helm chart, a Flux artifact) and an index are not. Unit,
+// milliseconds, manifests built by the test.
+func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
+	imageConfig := descOf(manifest.MediaTypeImageConfig, seedConfig)
+	layer := descOf("application/vnd.oci.image.layer.v1.tar+gzip", seedLayer)
+	images := map[string][]byte{
+		"an image":                          signatureManifest("", imageConfig, nil, nil, layer),
+		"an image with a subject":           signatureManifest("", imageConfig, seedSubject(), nil, layer),
+		"an image under a chart's type":     signatureManifest(manifest.MediaTypeHelmConfig, imageConfig, nil, nil, layer),
+		"an image under an SPDX type":       signatureManifest("application/spdx+json", imageConfig, seedSubject(), nil, layer),
+		"an image under a foreign config":   signatureManifest("", descOf("application/vnd.example.config+json", seedConfig), nil, nil, layer),
+		"an image of Docker's legacy types": signatureManifest("", descOf("application/octet-stream", seedConfig), nil, nil, descOf("application/octet-stream", seedLayer)),
+	}
+	for name, body := range images {
+		if !IsImage(parsed(t, body, ctImage)) {
+			t.Errorf("%s is not an image to scan", name)
+		}
+	}
+	others := map[string][]byte{
+		"a Helm chart": signatureManifest("", descOf(manifest.MediaTypeHelmConfig, seedConfig), seedSubject(), nil,
+			descOf(manifest.MediaTypeHelmContent, seedLayer)),
+		"a Flux artifact": signatureManifest("", descOf("application/vnd.cncf.flux.config.v1+json", seedConfig), nil, nil,
+			descOf("application/vnd.cncf.flux.content.v1.tar+gzip", seedLayer)),
+	}
+	for name, body := range others {
+		if IsImage(parsed(t, body, ctImage)) {
+			t.Errorf("%s is an image to scan", name)
+		}
+	}
+	if IsImage(parsed(t, indexOf(seedDigest+" linux/amd64"), ctIndex)) {
+		t.Error("an index is an image to scan")
+	}
+}
+
 // pushIndex pushes an index the way a client does.
 func pushIndex(h *formattest.Host, path string, body []byte) error {
 	resp, err := h.Serve(context.Background(), http.MethodPut, path, bytes.NewReader(body), false, func(r *http.Request) {
@@ -120,6 +239,14 @@ func gateCases() []formattest.GateCase {
 		}
 		return pushIndex(h, "app/manifests/multi", idx)
 	}
+	posing := signatureManifest(artifactCosignSig, descOf(manifest.MediaTypeImageConfig, seedConfig), nil, nil,
+		descOf("application/vnd.docker.image.rootfs.diff.tar", seedLayer))
+	withPosing := func(h *formattest.Host) error {
+		if err := seed(h); err != nil {
+			return err
+		}
+		return pushManifest(h, "app/manifests/posing", posing)
+	}
 	withReferrer := func(h *formattest.Host) error {
 		if err := seed(h); err != nil {
 			return err
@@ -133,6 +260,10 @@ func gateCases() []formattest.GateCase {
 		{
 			Name: "a platform manifest is covered by its index", Seed: withIndex, Path: ManifestPath("app", seedDigest), Want: formats.GateArtifact,
 			Covering: []string{ManifestPath("app", sha(idx))},
+		},
+		{
+			Name: "a runnable image under a signature's artifact type is an artifact", Seed: withPosing, Path: TagPath("app", "posing"),
+			Want: formats.GateArtifact,
 		},
 		{Name: "a Notation referrer is an attachment", Seed: withReferrer, Path: ManifestPath("app", sha(notation)), Want: formats.GateAttachment},
 		{Name: "a layer is none", Seed: seed, Path: BlobPath("app", sha(seedLayer)), Want: formats.GateNone},

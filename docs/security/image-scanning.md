@@ -185,6 +185,21 @@ from its own image into a volume the scanner mounts read-only (2026-11-21); the 
   database that outgrows two copies replaces the newest instead of failing. [H-817](#h-817--one-job-scans-at-a-time) holds, and a new
   database now costs detections in the scanners' slots (R-VULN-048 says how long).
 
+## What is an image to scan
+
+What the scanning leaves out passes the block's missing-data rule unscanned, so it is recognised by what the manifest holds, recorded at
+the commit (`oci_manifests.image`, [R-VULN-033](../spec/vulnerability-scanning.md#r-vuln-033--what-is-scanned-by-what-and-when)):
+
+| Manifest | Scanned |
+|---|---|
+| config of an image type, or a layer a runtime unpacks (`application/vnd.oci.image.*`, `application/vnd.docker.*`, Docker Engine's legacy types) | yes, whatever `subject` or `artifactType` it carries |
+| every layer a signature, attestation or SBOM type ([R-SIG-063](../spec/signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)) | no: no runtime unpacks such a layer |
+| config and layers of other types (a Helm chart, a Flux artifact) | no: no runtime runs it |
+| an index | no: each platform image is scanned and blocked on its own |
+
+A `subject`, a signature's `artifactType` or a `.sig` tag that names a runnable image no longer takes it out of the scanning: before
+2026-11-30 they did, and a pusher could pass such an image unscanned through `onMissingData: block` (the security read before the beta).
+
 ## What this does not cover
 
 ### H-810 · Java archives are not analysed

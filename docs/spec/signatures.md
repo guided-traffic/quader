@@ -1054,7 +1054,7 @@ UI they appear in no tag or version list and in no count, but at the image.
   | The package's version list, its count and its newest version ([api-and-ui.md](api-and-ui.md) R-API-029) | `package_versions` | not listed, not counted |
   | The search and its suggestions ([security/search.md](../security/search.md)) | packages and versions | not found as a version |
   | The download count and the last download of a version ([storage.md](storage.md) R-STOR-015) | the version's items | not counted for any version |
-  | The image scanning ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033) | every image manifest by its media types | a manifest that is a signature or an attestation by R-SIG-023 is no image and is `not_covered`, as R-VULN-033 says of a signature; an older cosign signature's manifest carries an image configuration, so R-SIG-023's recognition is what tells it apart |
+  | The image scanning ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033) | every image manifest the format records as an image (`oci_manifests.image`) | a manifest that is an attachment by R-SIG-063 is no image and is `not_covered`, as R-VULN-033 says of a signature; an older cosign signature's manifest carries an image configuration, so R-SIG-063's recognition by its layers is what tells it apart |
   | Retention by version (R-STOR-039, not built) | versions | counted with the image it attaches to (R-SIG-025) |
   | Download limits ([usage-and-limits.md](usage-and-limits.md) R-LIM-007) | requests by route kind | unchanged: a client that fetches a signature spends its budget as for any request |
 
@@ -1062,8 +1062,8 @@ UI they appear in no tag or version list and in no count, but at the image.
   manifest the tag points at (and, for an index, of each platform's manifest under its platform), and a section **Attestations and SBOMs**.
   BuildKit's attestation entries leave the version's list of platforms (today `unknown/unknown` rows) and stand there. Built of this: the
   version's data lists them under `attestations` and no longer under `platforms` ([view.go](../../internal/formats/oci/view.go)); the image
-  scanning's selection leaves out a referrer and a manifest that is the object of a signature attached in its repository
-  ([Q-SIG-104](#q-sig-104--the-image-scanning-leaves-out-what-is-a-signature-in-its-repository)). The screens are built (package 4, R-SIG-035).
+  scanning's selection leaves out what R-SIG-063 recognises as an attachment
+  ([Q-SIG-104](#q-sig-104--the-image-scanning-leaves-out-what-is-a-signature-in-its-repository), revised). The screens are built (package 4, R-SIG-035).
 
 Acceptance criteria:
 
@@ -2934,7 +2934,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 
 | Format | `GateArtifact` (`Covering`) | `GateAttachment` | `GateSignatureFile` | `GateNone` |
 |---|---|---|---|---|
-| OCI | a manifest or an index that is no attachment (each index of the name in the repository that lists it, R-OCI-007's references) | a manifest R-SIG-023 recognises as a signature, an attestation or an SBOM, with no image layer; an index whose every descriptor carries such an `artifactType` (a referrers tag's index) | — | layers, configs, every other blob |
+| OCI | a manifest or an index that is no attachment (each index of the name in the repository that lists it, R-OCI-007's references) | a manifest every layer of which has a media type R-SIG-023 recognises as a signature, an attestation or an SBOM; an index whose every entry is such a manifest's descriptor with an `artifactType` of R-SIG-023 and no platform (a referrers tag's index) | — | layers, configs, every other blob |
 | npm | a tarball | — | the provenance bundle `<name>/-/<basename>-<version>.sigstore` | — |
 | NuGet | a `.nupkg`; a `.snupkg` (the `.nupkg` of the same id and version in the repository) | — | — | — |
 | Debian | — (the setting is not applicable, R-SIG-061) | — | — | every item |
@@ -2945,11 +2945,23 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 - **OCI recognises an attachment by its content, never by a tag's name**
   ([Q-SIG-82](#q-sig-82--oci-the-gate-is-on-manifests-an-index-covers-its-children-and-an-attachment-is-known-by-its-content)): a tag
   `sha256-<hex>` or `sha256-<hex>.sig` that holds a runnable image is an artifact. The format records the recognition at the commit, in
-  `oci_manifests.attachment boolean NOT NULL DEFAULT false` ([formats/oci.md](formats/oci.md) R-OCI-007), by the detector's rules of
-  R-SIG-023 (the artifact type, the config's media type, the layers' media types) and only when no layer has an image layer's media type
-  (`application/vnd.oci.image.layer.v1.tar` with its compressed and non-distributable forms, `application/vnd.docker.image.rootfs.diff.tar.gzip`,
-  `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip`). The row "every other artifact type" of R-SIG-023 is no attachment here: a
-  Helm chart pushed with a `subject` is an artifact.
+  `oci_manifests.attachment boolean NOT NULL DEFAULT false` ([formats/oci.md](formats/oci.md) R-OCI-007), **by what the manifest holds,
+  never by what it lacks**:
+
+  | Part | An attachment only when |
+  |---|---|
+  | `artifactType` | absent, or a type of R-SIG-023 |
+  | config | a type of R-SIG-023, the empty config `application/vnd.oci.empty.v1+json`, or an image config (cosign's older layout, Docker's attestation manifests) |
+  | every layer | a type of R-SIG-023: Notation's JWS and COSE, a Sigstore bundle (`…bundle+json`, `…bundle.v0.<n>+json`), cosign's simple signing, DSSE, in-toto, the SBOM types |
+  | at least one of them | names a type of R-SIG-023 |
+
+  One layer of any other type (an image layer of any compression, `application/vnd.docker.image.rootfs.diff.tar`, a type nobody knows)
+  makes the manifest an artifact the gate judges. No runtime unpacks a layer of R-SIG-023's types (Docker Engine pulls layers of the
+  `application/vnd.oci.image.` and `application/vnd.docker.` families, containerd unpacks `application/vnd.oci.image.layer.*` and Docker's
+  rootfs types), so an attachment holds nothing a runtime runs; the rule does not depend on what a client tolerates. The row "every other
+  artifact type" of R-SIG-023 is no attachment here: a Helm chart pushed with a `subject` is an artifact. A subject is not required: the
+  older layout's `.sig` and Docker's attestation manifests carry none, and a manifest that passes as an attachment opens nothing its blobs
+  fetched by digest would not (H-1196).
 - **An index covers its platform manifests.** A signature over an index commits to the digests of its children, and `cosign sign` of a tag
   signs the digest the tag names, the index of a multi-platform image, and its children only with `--recursive` (cosign's
   `cmd/cosign/cli/sign/sign.go`, read 2026-11-21: the walk skips the children unless `--recursive` is set). A client pulls the index by tag
@@ -2966,7 +2978,8 @@ Built (package 1): `formats.SignatureAdapter.Gate`, `GateKind`, `GateItem`, `Gat
 9, not to 10, because stage 2 was not built then ([Q-SIG-132](#q-sig-132--the-contract-rises-to-version-9-and-signatureverdicts-gains-refuse)).
 Every format on `main` implements it as the table says; NuGet, npm and Ansible Galaxy name what they derive or store as documents
 `GateNone` ([Q-SIG-143](#q-sig-143--what-a-format-derives-or-stores-as-a-document-is-gatenone)); OCI records `oci_manifests.attachment` at
-the commit (`oci.IsAttachment`, migration 00102) and reads it with the indexes that list a manifest (`Store.GateFacts`). Kit check 18 has
+the commit (`oci.IsAttachment`, migration 00102; recognised by what it holds since migration 00168, which recomputed the stored rows) and
+reads it with the indexes that list a manifest (`Store.GateFacts`). Kit check 18 has
 `Fixture.GateCases` and the defects `GatesAttachment` and `PassesArtifact`; a format without signatures is held to `GateNone` over every
 content case.
 
@@ -2977,6 +2990,12 @@ Acceptance criteria:
 - Unit (`internal/formats/oci`, milliseconds, manifests built by the test): `attachment` is set for a Notation referrer, a cosign 3 bundle,
   an older `.sig` manifest with an image config, an SPDX referrer and a referrers tag's index; it is not set for an image with a `subject`, a
   Helm chart with a `subject` and an index under the tag `sha256-<hex>` that lists images.
+- Unit (`internal/formats/oci`, `TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment`, milliseconds, manifests built by the test): a
+  runnable image that marks itself as a signature (cosign's `artifactType`, a simple-signing layer beside its own, a bundle's type, an
+  in-toto layer) with a layer of each of five types the former list of image layers missed is no attachment and an image to scan, as is one
+  with a layer of an unknown type, a type that only begins like a bundle's and an index whose entry names a platform; the carriers of every
+  scheme (Notation JWS and COSE, a bundle, the older `.sig`, `.att` and `.sbom`, cosign's OCI 1.1 referrer, Docker's attestation manifest,
+  an SPDX referrer, a referrers tag's index) stay attachments. Kit check 18's OCI cases hold such an image pushed by tag as `GateArtifact`.
 
 ### R-SIG-064 · Where the gate acts
 Priority: **P1** · Covers: BEYOND-019
@@ -4886,6 +4905,10 @@ Context: a signature covers a manifest's digest; `cosign sign` of a tag signs th
 
 **Choice:** (a). **Applied in the spec:** R-SIG-063; [formats/oci.md](formats/oci.md) R-OCI-007, R-OCI-009.
 
+**Revised on 2026-11-30** (the security read before the beta): the content is recognised by what it holds, every layer of a type of
+R-SIG-023, and no longer by the absence of a listed image layer type, under which a runnable image with an uncompressed Docker layer and a
+signature's `artifactType` passed the gate and the image scanning (R-SIG-063's table; migration 00168 recomputed the stored rows).
+
 ### Q-SIG-83 · A virtual repository: its own gate and the holding member's, each in its own scope
 
 Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
@@ -5172,6 +5195,11 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Media types alone | | No join | An older cosign signature carries an image configuration |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-024; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033.
+
+**Revised on 2026-11-30** (the security read before the beta): a subject and a signature's object no longer leave a manifest out, because a
+runnable image can carry a subject and can be named the object of a `.sig` tag's signature; the selection is `oci_manifests.image`, which
+the format records by what the manifest holds ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033), and the carriers this
+decision meant to leave out are attachments by R-SIG-063.
 
 ### Q-SIG-105 · Debian's coverage is an optional interface of the format over the remote's parsed rows
 

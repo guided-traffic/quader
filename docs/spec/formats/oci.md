@@ -435,10 +435,12 @@ ALTER TABLE remote_cache_entries ADD COLUMN media_type text CHECK (length(media_
   SHA-256 (R-STOR-005).
 - **The column `attachment`** (stage 3 of the signatures, built: [signatures.md](../signatures.md) R-SIG-063,
   [Q-SIG-82](../signatures.md#q-sig-82--oci-the-gate-is-on-manifests-an-index-covers-its-children-and-an-attachment-is-known-by-its-content)):
-  `oci_manifests.attachment boolean NOT NULL DEFAULT false`, set by the hook that records a manifest when its content is a signature, an
-  attestation or an SBOM by R-SIG-023's rules and no layer has an image layer's media type, or for an index whose every descriptor carries
-  such an `artifactType`. A repository's signature gate passes such a manifest and judges every other manifest as an artifact, by its
-  own signatures and those of the indexes of the name that list it; a tag's name decides nothing.
+  `oci_manifests.attachment boolean NOT NULL DEFAULT false`, set by the hook that records a manifest when every layer has a media type of
+  R-SIG-023 (its config and `artifactType` as R-SIG-063's table says), or for an index whose every entry is such a manifest's descriptor
+  with an `artifactType` of R-SIG-023 and no platform. A repository's signature gate passes such a manifest and judges every other manifest
+  as an artifact, by its own signatures and those of the indexes of the name that list it; a tag's name decides nothing. Beside it,
+  `oci_manifests.image` says the manifest is a container image the image scanning scans
+  ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-033).
 
 Acceptance criteria:
 

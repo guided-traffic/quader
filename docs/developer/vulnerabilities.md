@@ -712,13 +712,13 @@ detection come before the re-detections of a new database (`VulnImageDue`, Q-VUL
 discovered waits out `scan_delay` enqueues itself for the moment that manifest is due (`Service.ended`, `VulnImageNextNew`, Q-VULN-268);
 a manifest pushed while a run goes is discovered by the next run, which the push's wake-up queues behind it. Every path that stores a manifest
 (a push, a client's fill, a mirror pass, a row of the download queue) wakes the job through the item store's commit alone (R-VULN-050).
-**What is scanned** (`VulnImageDiscover`, Q-VULN-269): an image manifest that is no attachment by its content (`oci_manifests.attachment`,
-which the signature gate writes at the commit: Docker's attestation manifests with their in-toto layer, cosign's and Notation's carriers),
-no referrer and no signature's object; `VulnImageDropAttachments`, in the discovery's transaction, drops a row such a manifest got before.
+**What is scanned** (`VulnImageDiscover`, Q-VULN-269): a manifest whose `oci_manifests.image` the format set at the commit
+([signatures_gate.go](../../internal/formats/oci/signatures_gate.go) `IsImage`): an image manifest that is no attachment (`IsAttachment`:
+every layer a signature, attestation or SBOM type) and whose config or a layer a runtime reads as an image's. `VulnImageDropAttachments`,
+in the discovery's transaction, drops a row a manifest that is no image got before.
 A tag's state is that of its **platform images** (`VulnImageManifests` for the version view, `VulnImageGradeScans` for the grades and the
-list): for an index the children the repository stores that the same selection scans, so an attestation and a platform a remote has not
-fetched do not count; the index stands alone only while none is stored. The selection is written in all three statements and in
-`VulnImageVerdict` (below). **A terminal
+list): for an index the children the repository stores that the same column selects, so an attestation and a platform a remote has not
+fetched do not count; the index stands alone only while none is stored. `VulnImageVerdict` (below) reads the same column. **A terminal
 failure** names what judged it (`vuln_image_scan.judged`, [judged.go](../../internal/vuln/imagescan/judged.go), Q-VULN-270): the four bounds
 for a code of a bound, the release for a code of reading; `VulnImageDue` and `VulnImageUnanalysed` take it again when it is none of the
 worker's `Judges` (wired from `vulnerabilities.images` and `buildinfo`), with no back-off and whatever its attempts. The result enters the lifecycle of findings

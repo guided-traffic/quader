@@ -209,7 +209,7 @@ func manifestInput(repoID int64, name string, m *manifest.Manifest, facts []byte
 	annotations, cut := m.RowAnnotations(manifest.MaxAnnotationBytes)
 	in := rows.ManifestInput{Manifest: rows.Manifest{
 		RepoID: repoID, Name: name, Digest: m.Sum, MediaType: m.MediaType, ArtifactType: m.EffectiveArtifactType(),
-		Size: m.Size, ContentSize: m.ContentSize(), Annotations: annotations, AnnotationsCut: cut, Attachment: IsAttachment(m),
+		Size: m.Size, ContentSize: m.ContentSize(), Annotations: annotations, AnnotationsCut: cut, Attachment: IsAttachment(m), Image: IsImage(m),
 	}}
 	if m.Type == manifest.TypeImage && m.Config != nil {
 		in.Blobs = manifest.ImageBlobs(m)
