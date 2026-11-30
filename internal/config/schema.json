@@ -1565,7 +1565,7 @@
                 "type": "array"
               },
               "public_issuer": {
-                "description": "Default true: anyone can get ID tokens from the instance, so every mapping must pin an ID claim. False only for an instance without open sign-up; never for https://gitlab.com.",
+                "description": "Default true: every mapping must pin an ID claim. False only where only trusted people can create groups and projects on the instance: there a read-only mapping may match by path alone, and a path freed by a rename or deletion matches whoever takes it. Never false for https://gitlab.com.",
                 "type": "boolean"
               },
               "required_claims": {

@@ -135,6 +135,7 @@ import {
   editorPaths,
   everySection,
   findingAndAdvisory,
+  issuerPublicHelp,
   issuerStates,
   legalAlone,
   loginNotice,
@@ -4221,6 +4222,16 @@ export const screens: readonly Screen[] = [
   { id: 'project-settings-sections', path: `${P}/settings`, kinds: ['power'], walk: everySection, states: sections },
   { id: 'admin-endpoint-sections', path: '/ui/admin/endpoints/default', kinds: ['admin'], walk: everySection, states: sections },
   { id: 'admin-ci-new-sections', path: '/ui/admin/ci/new', kinds: ['admin'], walk: everySection, states: sections },
+  // The help of "Public issuer" tapped (R-CI-005): its criterion in both schemes, wide and narrow, in German too.
+  {
+    id: 'admin-ci-new-help',
+    path: '/ui/admin/ci/new',
+    kinds: ['admin'],
+    walk: issuerPublicHelp,
+    de: true,
+    only: narrowAndWide,
+    states: { 'public-help': { widths: narrowAndWide, dark: narrowAndWide } },
+  },
   { id: 'repository-settings-ansible-sections', path: `${O}/repositories/collections/settings`, kinds: ['admin'], walk: everySection, states: sections },
   // A Debian repository's signing keys in the states with actions: the next key's certificate, its menu, a promotion that fails.
   {

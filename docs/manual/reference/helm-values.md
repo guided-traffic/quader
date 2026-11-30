@@ -465,7 +465,7 @@ ci:
     - name: gitlab-main             # example: ^[a-z0-9][a-z0-9._-]{1,63}$
       kind: gitlab                  # the only kind of this release
       issuer: https://gitlab.example.com   # example: https, exactly the iss of the ID tokens
-      public_issuer: false          # example: an instance without open sign-up; default true
+      public_issuer: false          # example: only trusted people create groups and projects there; default true
       allowed_audiences: ["https://packages.example.com"]   # without it the base URL and npm:<host name>
       ca_bundle_ref: file:/var/run/secrets/gitlab-ca/ca.crt  # example: an instance behind a private CA
 ```

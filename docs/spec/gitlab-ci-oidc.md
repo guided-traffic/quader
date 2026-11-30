@@ -125,7 +125,7 @@ cannot be mixed up):
 | `allow_missing_typ` | Accept tokens without a `typ` header | `true` # default (proposed) |
 | `clock_skew_seconds` | Leeway for `exp`, `nbf`, `iat`; at most 300 | `60` # default (proposed) |
 | `required_claims` | Claims that must be present and non-null | kind preset, see R-CI-006 |
-| `public_issuer` | Anyone can obtain tokens from this issuer (e.g. GitLab.com, or any instance with open sign-up). Turns on the ID-pinning rule of R-CI-010. | `true` # default (proposed) |
+| `public_issuer` | Every mapping must pin an ID claim (R-CI-005, R-CI-010). `false` only where only trusted people can create groups and projects on the instance: there a read-only mapping may match by path alone (H-30) | `true` # default (proposed) |
 | `pin_claims` | Claims that count as immutable identifiers for the pinning rule | `gitlab`: `project_id`, `namespace_id`, `job_project_id`, `job_namespace_id` # default (proposed) |
 | `single_use_subject_tokens` | Reject a second exchange of the same `jti` (R-CI-018, Q-CI-4) | kind preset: `false` for `gitlab`, `true` for `github` and `generic` # default (proposed) |
 | `max_ttl_seconds` | Upper bound for CI tokens of this issuer, between `ci.token.min_ttl` and `ci.token.max_ttl` ([Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)) | `null` (global bound only) # default (proposed) |
@@ -177,7 +177,7 @@ ci:
     - name: gitlab-main                        # example
       kind: gitlab
       issuer: https://gitlab.example.com       # example
-      public_issuer: false                     # example: an instance without open sign-up
+      public_issuer: false                     # example: only trusted people create groups and projects there
       allowed_audiences: ["https://packages.example.com"]   # example; without it the default audiences above
       ca_bundle_ref: file:/var/run/secrets/gitlab-ca/ca.crt  # example: an instance behind a private CA
 ```
@@ -648,13 +648,21 @@ Priority: **MVP** · Covers: CIOIDC-001, CIOIDC-002, CIOIDC-033
 - Claim values such as `project_id` and `namespace_id` are only unique within one GitLab
   instance. Everything that stores them stores the CI issuer with them: issuance records,
   ownership owner keys (R-CI-015) and delegations (R-CI-023).
-- Public issuers: anyone with an account on GitLab.com (or on any instance with open sign-up)
-  can obtain an ID token with any `aud`. So the audience check proves nothing about who the
-  caller is. For a CI issuer with `public_issuer: true`, every mapping MUST be pinned. That
-  means its condition MUST contain, at the top level of an `all` combinator, a leaf with
-  `equals` or `in` on one of the issuer's `pin_claims` (R-CI-010). Path claims alone are not
-  enough: GitLab paths change on rename and transfer and can later be registered by someone
-  else. GitLab's own guidance is to prefer `project_id` and `namespace_id` over path claims.
+- Public issuers: anyone with an account on GitLab.com can obtain an ID token with any `aud`, so
+  the audience check proves nothing about who the caller is. For a CI issuer with
+  `public_issuer: true`, the default, every mapping MUST be pinned: its condition MUST contain,
+  at the top level of an `all` combinator, a leaf with `equals` or `in` on one of the issuer's
+  `pin_claims` (R-CI-010). Path claims alone are not enough: GitLab paths change on rename and
+  transfer, and a freed path can be taken by anyone who may create a group or project there.
+  GitLab's own guidance is to prefer `project_id` and `namespace_id` over path claims.
+- `public_issuer: false` is for an instance where only trusted people can create groups and
+  projects. Closed sign-up is not that criterion: on a company GitLab without open sign-up,
+  every employee who may create a group can take a freed path.
+
+  | `public_issuer` | A pin is required for | For |
+  |---|---|---|
+  | `true` (default; always for `https://gitlab.com`) | every mapping (`pin_required`) | every instance where people other than trusted ones can create groups or projects |
+  | `false` | a mapping that writes (`unpinned_write`, R-CI-010); a read-only mapping may match by path alone and is saved with the warning `unpinned_condition` (H-30) | an instance where only trusted people can create groups and projects |
 
 **Acceptance criteria**
 
@@ -4954,8 +4962,14 @@ mapping on that project, and either an opt-in or a change in what GitLab reports
 Component: identity mappings of CI issuers with `public_issuer: false` (R-CI-005, R-CI-010).
 Subject: a GitLab project created later under a path that a mapping's `project_path` or
 `namespace_path` condition matches, after a rename, transfer or deletion released it, or under a
-new group whose name fits a glob prefix. Live with the MVP for read grants: `unpinned_write`
-(R-CI-010) keeps such mappings from writing without ownership binding, but read-only mappings may
-still be path-only, and they hand the newcomer every package the grant can read. What makes it
-real: an internal GitLab where ordinary users may create groups or projects, combined with an
-unpinned read mapping. The `unpinned_condition` warning is the only signal.
+new group whose name fits a glob prefix. `unpinned_write` (R-CI-010) keeps such mappings from
+writing without ownership binding, but a read-only mapping may be path-only and hands the newcomer
+every package its grant can read.
+
+Dormant under the default: `public_issuer` is `true` unless an administrator switches it off, and
+it cannot be switched off for `https://gitlab.com`. Live per issuer where an administrator
+switched it off against the stated criterion (R-CI-005), on a GitLab where people other than
+trusted ones may create groups or projects; the actor is any such user, the exposure the read
+grants of the issuer's unpinned mappings. The `unpinned_condition` warning at every such save is
+the only signal. Kept open by the owner's decision of 2026-11-30: no pin rule for reads, the
+switch's criterion corrected instead.

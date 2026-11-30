@@ -10122,7 +10122,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:42</note>
         <note category="location">src/app/features/ci/issuer-form.ts:87</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:169,170</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:171,172</note>
       </notes>
       <segment>
         <source>Signing algorithms</source>
@@ -10132,6 +10132,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:43</note>
         <note category="location">src/app/features/ci/issuer-form.ts:88</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:252</note>
       </notes>
       <segment>
         <source>Public issuer</source>
@@ -10159,7 +10160,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:46</note>
         <note category="location">src/app/features/ci/issuer-form.ts:91</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:179</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:181</note>
       </notes>
       <segment>
         <source>Clock skew (seconds)</source>
@@ -10169,7 +10170,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:47</note>
         <note category="location">src/app/features/ci/issuer-form.ts:92</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:180</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:182</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -10179,7 +10180,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:48</note>
         <note category="location">src/app/features/ci/issuer-form.ts:93</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:166</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:168</note>
       </notes>
       <segment>
         <source>Discovery document</source>
@@ -10189,7 +10190,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:49</note>
         <note category="location">src/app/features/ci/issuer-form.ts:94</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:167</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:169</note>
       </notes>
       <segment>
         <source>Key set URL</source>
@@ -10199,7 +10200,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:50</note>
         <note category="location">src/app/features/ci/issuer-form.ts:95</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:183</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:185</note>
       </notes>
       <segment>
         <source>CA bundle</source>
@@ -10217,7 +10218,7 @@
     <unit id="ci.form.single-use">
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:52</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:181,182</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:183,184</note>
       </notes>
       <segment>
         <source>Reject a second exchange of the same ID token</source>
@@ -10289,15 +10290,15 @@
     </unit>
     <unit id="ci.form.public-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:144,145</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:145,146</note>
       </notes>
       <segment>
-        <source>Public issuer (anyone can obtain tokens from it, such as GitLab.com): mappings must pin a project or namespace ID</source>
+        <source>Public issuer: every mapping must pin a project or namespace ID</source>
       </segment>
     </unit>
     <unit id="ci.form.pin-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:151,153</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:153,155</note>
       </notes>
       <segment>
         <source>Pin claims</source>
@@ -10305,7 +10306,7 @@
     </unit>
     <unit id="ci.form.pin-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:157,160</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:159,162</note>
       </notes>
       <segment>
         <source>One per line. Immutable ID claims only. Empty: project_id, namespace_id, job_project_id and job_namespace_id.</source>
@@ -10313,7 +10314,7 @@
     </unit>
     <unit id="ci.form.advanced">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:162,163</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:164,165</note>
       </notes>
       <segment>
         <source>More settings</source>
@@ -10321,7 +10322,7 @@
     </unit>
     <unit id="ci.form.advanced-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:164,166</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:166,168</note>
       </notes>
       <segment>
         <source>Discovery, algorithms, claims, lifetimes and the connection to the issuer.</source>
@@ -10329,7 +10330,7 @@
     </unit>
     <unit id="ci.form.discovery-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:166,167</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:168,169</note>
       </notes>
       <segment>
         <source>Empty: the issuer URL followed by /.well-known/openid-configuration</source>
@@ -10337,7 +10338,7 @@
     </unit>
     <unit id="ci.form.jwks-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:167,168</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:169,170</note>
       </notes>
       <segment>
         <source>Empty: the jwks_uri of the discovery document</source>
@@ -10345,7 +10346,7 @@
     </unit>
     <unit id="ci.form.exclusive-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:177,178</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:179,180</note>
       </notes>
       <segment>
         <source>Accept only tokens whose audience is in the list above</source>
@@ -10353,7 +10354,7 @@
     </unit>
     <unit id="ci.form.required-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:178</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:180</note>
       </notes>
       <segment>
         <source>Required claims</source>
@@ -10361,7 +10362,7 @@
     </unit>
     <unit id="ci.form.required-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:178,179</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:180,181</note>
       </notes>
       <segment>
         <source>One per line. Empty: the preset of the kind.</source>
@@ -10369,7 +10370,7 @@
     </unit>
     <unit id="ci.form.skew-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:179,180</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:181,182</note>
       </notes>
       <segment>
         <source>0 to 300</source>
@@ -10377,7 +10378,7 @@
     </unit>
     <unit id="ci.form.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:180,181</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:182,183</note>
       </notes>
       <segment>
         <source>Empty: only the global maximum applies</source>
@@ -10385,7 +10386,7 @@
     </unit>
     <unit id="ci.form.proxy-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:182,183</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:184,185</note>
       </notes>
       <segment>
         <source>Fetch discovery and keys through the outbound proxy</source>
@@ -10393,7 +10394,7 @@
     </unit>
     <unit id="ci.form.ca-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:183,184</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:185,186</note>
       </notes>
       <segment>
         <source>A reference such as file:/path or env:NAME, for an instance behind a private CA</source>
@@ -10401,7 +10402,7 @@
     </unit>
     <unit id="ci.form.validate">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:187,189</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:189,191</note>
       </notes>
       <segment>
         <source>Check the discovery document and the keys before saving</source>
@@ -10409,7 +10410,7 @@
     </unit>
     <unit id="ci.form.create">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:192,193</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:194,195</note>
       </notes>
       <segment>
         <source>Create issuer</source>
@@ -10417,7 +10418,7 @@
     </unit>
     <unit id="ci.form.save-changes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:194,196</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:196,198</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -10425,7 +10426,7 @@
     </unit>
     <unit id="ci.form.source.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:248</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:250</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -10433,15 +10434,23 @@
     </unit>
     <unit id="ci.form.source.helm-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:249</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:251</note>
       </notes>
       <segment>
         <source>Its settings are set in config.ci.issuers of the Helm configuration and changed there. Its mappings are managed here.</source>
       </segment>
     </unit>
+    <unit id="ci.form.public-help">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:255</note>
+      </notes>
+      <segment>
+        <source>Leave it on unless only trusted people can create groups and projects on this GitLab. Off, a read-only mapping may match by path alone and then also grants to a project that takes over a freed path.</source>
+      </segment>
+    </unit>
     <unit id="ci.yes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:250</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:256</note>
         <note category="location">src/app/features/ci/project-ci.ts:80</note>
       </notes>
       <segment>
@@ -10450,7 +10459,7 @@
     </unit>
     <unit id="ci.no">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:251</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:257</note>
         <note category="location">src/app/features/ci/project-ci.ts:81</note>
       </notes>
       <segment>
@@ -10459,7 +10468,7 @@
     </unit>
     <unit id="ci.form.name-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:282</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:288</note>
       </notes>
       <segment>
         <source>Use two to 64 characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.</source>
@@ -10467,7 +10476,7 @@
     </unit>
     <unit id="ci.form.url-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:287</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:293</note>
       </notes>
       <segment>
         <source>The issuer URL must be an https URL.</source>
@@ -10475,7 +10484,7 @@
     </unit>
     <unit id="ci.form.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:334</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:340</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the issuer again.</source>
@@ -10483,7 +10492,7 @@
     </unit>
     <unit id="ci.form.created">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:407</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:413</note>
       </notes>
       <segment>
         <source>CI issuer created.</source>
@@ -10491,7 +10500,7 @@
     </unit>
     <unit id="ci.form.saved">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:427</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:433</note>
       </notes>
       <segment>
         <source>CI issuer saved.</source>

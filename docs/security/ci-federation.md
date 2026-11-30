@@ -298,7 +298,7 @@ The gaps of the spec page whose mechanisms this page describes ([gitlab-ci-oidc.
 - [H-25](../spec/gitlab-ci-oidc.md#h-25--bearer-tokens-without-sender-constraint): the ID token and the CI token are bearer tokens without sender constraint.
 - [H-26](../spec/gitlab-ci-oidc.md#h-26--ci-tokens-outlive-the-job): CI tokens outlive the job.
 - [H-27](../spec/gitlab-ci-oidc.md#h-27--group-hierarchies-cannot-be-pinned-by-immutable-id): group hierarchies cannot be pinned by immutable ID.
-- [H-30](../spec/gitlab-ci-oidc.md#h-30--path-only-read-mappings-on-private-issuers-follow-released-paths): path-only read mappings on private issuers follow released paths.
+- [H-30](../spec/gitlab-ci-oidc.md#h-30--path-only-read-mappings-on-private-issuers-follow-released-paths): path-only read mappings on private issuers follow released paths; dormant while "Public issuer" keeps its default, live only where an administrator switches it off on a GitLab where people other than trusted ones can create groups or projects.
 
 npm's trusted-publishing exchange, which would rest on these mappings, is not built; its gap
 [H-31](../spec/formats/npm.md#h-31--trusted-publishing-widens-the-set-of-credentials-that-can-publish) is linked on [npm.md](npm.md).

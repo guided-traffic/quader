@@ -2089,7 +2089,7 @@ ci:                                     # GitLab CI OIDC (docs/spec/gitlab-ci-oi
   #   - name: gitlab-main               # required: ^[a-z0-9][a-z0-9._-]{1,63}$
   #     kind: gitlab                    # required: gitlab (github and generic are not available)
   #     issuer: https://gitlab.example.com   # required: https, exactly the iss of the ID tokens
-  #     public_issuer: false            # example: an instance without open sign-up; default true
+  #     public_issuer: false            # example: only trusted people create groups and projects there; default true
   #     allowed_audiences: ["https://packages.example.com"]   # example; default: the base URL and npm:<host name>
   #     ca_bundle_ref: file:/var/run/secrets/gitlab-ca/ca.crt # example: an instance behind a private CA
 bastions:                               # the main installation's side of the Bastion (docs/spec/bastion.md; the Bastion's own tree is a separate file)

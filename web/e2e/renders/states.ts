@@ -435,6 +435,20 @@ export async function* issuerStates(page: Page): AsyncGenerator<string> {
   await escape(page);
 }
 
+/**
+ * The create form of a CI issuer with the help sign of "Public issuer" tapped (R-UI-267, R-CI-005): the switch's criterion, who can
+ * create groups and projects on that GitLab, pinned in its bubble, inside the window at every width.
+ */
+export async function* issuerPublicHelp(page: Page): AsyncGenerator<string> {
+  const sign = page.locator('main quader-ci-issuer-form quader-checkbox button.help-sign').first();
+  await sign.scrollIntoViewIfNeeded();
+  await sign.click();
+  await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
+  yield 'public-help';
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cdk-overlay-container quader-tooltip')).toHaveCount(0);
+}
+
 /** The addresses of the seed's editors that have a page of their own (seed.ts, `seedPoliciesAndMappings`). */
 export const editorPaths = {
   policy: `${P}/policies/${projectPolicy}`,

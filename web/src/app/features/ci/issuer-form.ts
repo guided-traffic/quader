@@ -141,7 +141,9 @@ function issuerConflictFields(): Record<string, string> {
           i18n-hint="@@ci.form.audiences-hint"
           hint="One per line. Empty: the base URL of this server and npm:host."
         />
-        <quader-checkbox [checked]="publicIssuer()" (checkedChange)="publicIssuer.set($event)" i18n="@@ci.form.public-check">Public issuer (anyone can obtain tokens from it, such as GitLab.com): mappings must pin a project or namespace ID</quader-checkbox>
+        <quader-checkbox [checked]="publicIssuer()" [help]="publicHelp" [about]="publicName" (checkedChange)="publicIssuer.set($event)">
+          <ng-container i18n="@@ci.form.public-check">Public issuer: every mapping must pin a project or namespace ID</ng-container>
+        </quader-checkbox>
         @if (fieldError('/publicIssuer'); as text) {
           <p class="field-error">{{ text }}</p>
         }
@@ -247,6 +249,10 @@ export class IssuerForm {
   protected readonly algorithms = ALGORITHMS;
   protected readonly helmName = $localize`:@@ci.form.source.helm:Helm configuration`;
   protected readonly declaredHelp = $localize`:@@ci.form.source.helm-help:Its settings are set in config.ci.issuers of the Helm configuration and changed there. Its mappings are managed here.`;
+  protected readonly publicName = $localize`:@@ci.form.public:Public issuer`;
+  // The criterion is who can create groups and projects, not who can sign up (R-CI-005, H-30): off, a read-only mapping may match
+  // by path alone, and a path freed by a rename or deletion can be taken by anyone who may create a group or project there.
+  protected readonly publicHelp = $localize`:@@ci.form.public-help:Leave it on unless only trusted people can create groups and projects on this GitLab. Off, a read-only mapping may match by path alone and then also grants to a project that takes over a freed path.`;
   protected readonly yes = $localize`:@@ci.yes:yes`;
   protected readonly no = $localize`:@@ci.no:no`;
 

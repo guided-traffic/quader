@@ -51,7 +51,7 @@ config:
       - name: gitlab-main                  # example
         kind: gitlab                       # the only kind
         issuer: https://gitlab.example.com # example: exactly its iss
-        public_issuer: false               # example: no open sign-up
+        public_issuer: false               # example: only trusted people create groups and projects there
         # example: a private CA's bundle, mounted with extraVolumes
         ca_bundle_ref: file:/var/run/secrets/gitlab-ca/ca.crt
 ```
@@ -61,8 +61,9 @@ Every field with its default: [`ci.issuers`](../reference/configuration.md#ci).
 - `quader migrate` applies the list at every upgrade; such issuers are read-only elsewhere (**Helm configuration**). A removed entry is
   disabled, its tokens revoked, its mappings kept. `name`, `issuer` and `kind` never change.
 - **New issuer** checks the discovery document and the keys before it saves. The `worker` replicas keep the keys current.
-- **Public instances.** On gitlab.com or any instance with open sign-up, anyone can get an ID token for Quader's audience. There every
-  mapping must be **pinned**: its top-level `all` holds an `equals` or `in` leaf on an ID claim such as `project_id` (`pin_required`).
+- **Public issuer**, on by default and always for gitlab.com, requires every mapping to be **pinned** on an ID claim such as
+  `project_id` (`pin_required`). Switch it off only if only trusted people can create groups and projects there: off, a
+  read-only mapping may match by path and follows freed paths.
 - An ID token that also names another service is refused: one `id_tokens:` entry per service.
 
 ## How mappings are evaluated
