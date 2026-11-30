@@ -2157,6 +2157,11 @@ with the tree in `nav.yaml`, embedded into the binary, so an installation serves
   caller with a credential (the session cookie is one on `/docs` for `GET` and `HEAD`, R-AUTH-001 item 3) and by an anonymous one
   while `publicContent` is true (R-AUTH-037); any other caller gets the sign-in page, `401`, without the navigation. The files below
   `/docs/_/` are served to every caller but the search index, which holds the pages' text. Another method answers `405`.
+- **A refused credential gets a page.** The site is the error shape of `/docs/` (R-ARCH-023): a credential the authentication stage
+  refuses gets the sign-in page with the stage's challenge, never a problem body in a browser tab, and the cookie of an ended
+  session the page "Your session has ended", also while `publicContent` is true: the person is told, as the application tells them
+  (R-UI-004), and its link into the application clears the cookie there. The site's files are served to such a request too, the
+  search index answers `401` without a body.
 - **Version and theme.** The header shows the binary's version where `GET /api/v1/system/version` answers the caller (a credential,
   or `system.public_version`); the root element carries the theme stored in the caller's preferences (R-API-021), which the reader's
   own choice in the site overrides in the browser.
@@ -2178,11 +2183,14 @@ with the tree in `nav.yaml`, embedded into the binary, so an installation serves
 Acceptance criteria:
 
 - The embedded documentation loads and lays out: every page of `nav.yaml` with its title, summary and headings, the home page, every
-  section's index, the 404 and the sign-in page (`TestR_API_054_TheSiteLoads`); `nav.yaml` covers every page file once
+  section's index, the 404 and the two sign-in pages (`TestR_API_054_TheSiteLoads`); `nav.yaml` covers every page file once
   (`TestR_API_054_NavCoversEveryFileOnce`); a link becomes `/docs/<section>/<page>#<slug>` with GitHub's slugs
   (`TestR_API_054_LinksAndAnchorsResolve`); every defect above stops the render (`TestR_API_054_DefectsAreRefused`).
 - A signed-in caller reads a page; an anonymous one with public content too; without it the sign-in page answers `401`
-  (`TestR_API_054_DocsGate`); the entity tag, `304`, the CSP and its nonce, the files' caching (`TestR_API_054_ETagAndCSP`); the
+  (`TestR_API_054_DocsGate`); an ended session's cookie gets the page that says so, its stylesheet loads, the index is `401` without
+  a body, a refused token gets the sign-in page and an error that is no refusal stays a problem
+  (`TestR_API_054_AnEndedSessionGetsAPageNeverAProblem`), and on a replica of the role `api` too, while the role `packages`, which
+  serves no documentation, answers `/docs/` as an unknown path (`TestR_ARCH_001_AFamilyOfTheOtherRoleIsAnUnknownPath`); the entity tag, `304`, the CSP and its nonce, the files' caching (`TestR_API_054_ETagAndCSP`); the
   version follows its gate (`TestR_API_054_VersionFollowsItsGate`); an unknown address is the 404 page, a section without its slash
   redirects, a broken site answers `503` (`TestR_API_054_UnknownPageIsTheLayout404`); building the handler renders nothing, the first
   page renders once (`TestR_API_054_TheSiteIsRenderedByTheFirstRequest`); the other release's files come from the store

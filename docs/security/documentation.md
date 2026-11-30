@@ -14,7 +14,7 @@ root's [wire_docs.go](../../internal/app/wire_docs.go) and the session path rule
 | Path | Who reads it | What it holds |
 |---|---|---|
 | `/docs/`, `/docs/<section>/`, `/docs/<section>/<page>` | a caller with a credential; an anonymous one while the endpoint shows public content (R-AUTH-037) | the binary's own pages, the same for every reader |
-| the same, any other caller | everyone | the sign-in page (`401`): the header, a title and a link to `/ui/`; no navigation, no page title |
+| the same, any other caller | everyone | the sign-in page (`401`): the header, a title and a link to `/ui/`; no navigation, no page title; for the cookie of an ended session the title says the session has ended |
 | `/docs/_/<file>` | everyone | the site's stylesheet, script, fonts and their notices, and the screenshots' pictures (`shots/<id>.<scheme>-<hash>.png`): the binary's own files, no secret |
 | `/docs/_/search-<hash>.json` | as the pages; any other caller gets `401` without a body | the search index: the pages' text, so it stands behind their gate and is cached `private` |
 
@@ -27,16 +27,19 @@ leaves `ui` out answers it like any unknown path (R-EP-005).
 
 ```text
 browser ──GET /docs/…──► stage ── session cookie (GET, HEAD), token, or anonymous ──► docserver
-                                                                                        │ anonymous and no public content → 401 sign-in page
-                                                                                        │ otherwise → the page, version and theme filled in
+           │                                                                            │ anonymous and no public content → 401 sign-in page
+           │                                                                            │ otherwise → the page, version and theme filled in
+           └── refused (an ended session, a rejected token) ──► docserver.WriteError → 401 sign-in page, the files below /docs/_/ served
 ```
 
 ## The session cookie on `/docs`
 
 The session cookie is a credential on `/docs` for `GET` and `HEAD` (R-AUTH-001 item 3), as on `/api/<format>`. A page is read-only and
 changes nothing, so no CSRF check is needed; the cookie extends the session's idle deadline as any read of the UI does. A cookie of an ended
-session is refused with the stage's `401 session_expired`, as on every route but `whoami`. On another method the cookie is ignored and the
-handler answers `405`.
+session is refused with the stage's `401 session_expired`, as on every route but `whoami`; the site renders that refusal as its page "Your
+session has ended" (`WriteError`, the error shape of `/docs/`), never as a problem body, and serves the files that page loads. It does
+not turn the refused request into an anonymous one: the refusal stands, only its form is the site's. On another method the cookie is
+ignored and the handler answers `405`.
 
 ## The version and the theme
 

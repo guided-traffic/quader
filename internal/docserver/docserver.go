@@ -6,7 +6,8 @@
 //   - /docs/ is the home page, /docs/<section>/ a section's index, /docs/<section>/<page> a page; /docs/<section> redirects to
 //     /docs/<section>/, and any other address is the site's 404 page in the layout.
 //   - A page is read under the gate of the management API's public reads (Q-UI-1676): a signed-in caller, or an anonymous one
-//     while the installation has public content (R-AUTH-037); any other caller gets the sign-in page (401). The header shows the
+//     while the installation has public content (R-AUTH-037); any other caller gets the sign-in page (401), and so does a request the
+//     authentication stage refused, through the site's error shape (WriteError): the page of an ended session for its cookie. The header shows the
 //     binary's version only where GET /api/v1/system/version would answer the caller, and the root element carries the theme
 //     stored in the caller's account, which a choice made in the site's own toggle overrides in the browser.
 //   - Every document is rendered once, on the first request that needs it (Q-OPS-157), carries an entity tag of the site and the
@@ -35,6 +36,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/manual"
 	"github.com/guided-traffic/quader/internal/webui"
@@ -141,6 +143,42 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.write(w, r, site, doc, show, theme)
+}
+
+// WriteError is the error shape of /docs/ (httpserver.Router.HandleErrorShape): it renders the refusals of the chain's stages on
+// the site. A browser tab gets a page, never a problem body: a request the authentication stage refused gets the sign-in page,
+// 401 with the stage's challenge, and the page that says the session has ended for the cookie of an ended session (R-API-054,
+// R-UI-004); the files below /docs/_/ are served to every caller, so the stylesheet of that page is too, and the search index
+// answers 401 without a body. Every other error is the problem the chain renders elsewhere.
+func (h *Handler) WriteError(w http.ResponseWriter, r *http.Request, err error) {
+	e, ok := errs.As(err)
+	if !ok || e.Kind != errs.Unauthenticated || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+		errs.Write(w, r, err, httpserver.RequestID(r.Context()), httpserver.Logger(r.Context()))
+		return
+	}
+	rest, _ := strings.CutPrefix(r.URL.Path, MountPath)
+	if name, isAsset := strings.CutPrefix(rest, manual.AssetDir); isAsset && !isIndex(name) {
+		h.serveAsset(w, r, name)
+		return
+	}
+	challenge := e.Challenge
+	if challenge == "" {
+		challenge = `Bearer realm="quader"`
+	}
+	w.Header().Set("WWW-Authenticate", challenge)
+	site, ok := h.site(w)
+	if !ok {
+		return
+	}
+	doc := site.SignIn()
+	if e.Code == errs.CodeSessionExpired {
+		doc = site.SessionEnded()
+	}
+	if doc == nil || strings.HasPrefix(rest, manual.AssetDir) {
+		plain(w, http.StatusUnauthorized)
+		return
+	}
+	h.write(w, r, site, doc, false, "")
 }
 
 // site is the rendered site, or false after it answered 503.

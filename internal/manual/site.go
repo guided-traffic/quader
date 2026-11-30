@@ -82,6 +82,7 @@ type Site struct {
 	docs     map[string]*Document
 	notFound *Document
 	signIn   *Document
+	ended    *Document
 	etag     string
 	// indexGzip is the search index compressed, for a browser that takes gzip.
 	indexGzip []byte
@@ -99,6 +100,10 @@ func (s *Site) NotFound() *Document { return s.notFound }
 
 // SignIn is the page of a caller the installation does not show the documentation to (401); nil on the public site.
 func (s *Site) SignIn() *Document { return s.signIn }
+
+// SessionEnded is the sign-in page of a caller whose session has ended (401): it says so, whether or not the installation shows
+// the documentation to anonymous readers (R-UI-004); nil on the public site.
+func (s *Site) SessionEnded() *Document { return s.ended }
 
 // ETag is a strong entity tag of the site: it changes with any document.
 func (s *Site) ETag() string { return s.etag }
@@ -276,6 +281,10 @@ func newSite(m *Manual, a Assets, public bool, legal []LegalPage) (*Site, error)
 	si.Kind, si.Title = "sign-in", "Sign in to read the documentation"
 	si.Summary = "This installation shows its documentation to signed-in users."
 	if s.signIn, err = render(si, http.StatusUnauthorized); err != nil {
+		return nil, err
+	}
+	si.Title, si.Summary = "Your session has ended", "Sign in again to continue where you left off."
+	if s.ended, err = render(si, http.StatusUnauthorized); err != nil {
 		return nil, err
 	}
 	s.etag = `"` + hex.EncodeToString(sum.Sum(nil)[:12]) + `"`

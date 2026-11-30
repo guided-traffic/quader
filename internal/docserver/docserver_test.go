@@ -10,6 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/manual"
 	"github.com/guided-traffic/quader/internal/webui"
@@ -68,6 +69,7 @@ func serve(t *testing.T, o Options, authn func(*http.Request) (httpserver.Princi
 	}
 	router := httpserver.NewClientRouter()
 	router.Handle(MountPath, h)
+	router.HandleErrorShape(MountPath, h.WriteError)
 	res, err := httpserver.NewResolver(nil, "https://quader.example.com", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -108,6 +110,43 @@ func TestR_API_054_DocsGate(t *testing.T) {
 	h := serve(t, Options{PublicContent: public(false)}, nil)
 	if w := get(h, "/docs/_/docs-ABCDEFGH.css"); w.Code != 200 {
 		t.Errorf("an anonymous caller's stylesheet: %d", w.Code)
+	}
+}
+
+// TestR_API_054_AnEndedSessionGetsAPageNeverAProblem: a browser that still sends the cookie of an ended session is refused by
+// the authentication stage, and the chain renders that refusal through the site's error shape: the page that says the session
+// has ended, 401 with the challenge, also where anonymous readers may read the documentation (R-UI-004: told, not made a
+// visitor); the stylesheet of that page is served; the search index answers 401 without a body. A refused token gets the
+// sign-in page, and an error that is no refusal stays the problem it is.
+func TestR_API_054_AnEndedSessionGetsAPageNeverAProblem(t *testing.T) {
+	refuse := func(err error) func(*http.Request) (httpserver.Principal, error) {
+		return func(*http.Request) (httpserver.Principal, error) { return httpserver.Principal{}, err }
+	}
+	ended := errs.E(errs.Unauthenticated, errs.CodeSessionExpired, "The session has ended. Sign in again.", errs.WithChallenge(`Bearer realm="quader"`))
+	h := serve(t, Options{PublicContent: public(true)}, refuse(ended))
+	w := get(h, "/docs/use/start", "Sec-Fetch-Mode", "navigate")
+	body := w.Body.String()
+	if w.Code != http.StatusUnauthorized || w.Header().Get("Content-Type") != "text/html; charset=utf-8" ||
+		w.Header().Get("WWW-Authenticate") != `Bearer realm="quader"` || !strings.Contains(body, "Your session has ended") ||
+		!strings.Contains(body, `<a class="sign-in" href="/ui/">`) || strings.Contains(body, "<h1>Start</h1>") || strings.Contains(body, `class="docs-nav"`) {
+		t.Fatalf("an ended session's page: %d %v %s", w.Code, w.Header(), body)
+	}
+	if w := get(h, "/docs/_/docs-ABCDEFGH.css"); w.Code != http.StatusOK || w.Body.String() != "body{}" {
+		t.Errorf("the stylesheet of the page, with the ended session's cookie: %d", w.Code)
+	}
+	s, _ := site(t)()
+	index, _, _ := s.SearchIndex()
+	if w := get(h, "/docs/_/"+index); w.Code != http.StatusUnauthorized || strings.Contains(w.Body.String(), "{") {
+		t.Errorf("the search index, with the ended session's cookie: %d %q", w.Code, w.Body.String())
+	}
+	token := errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.", errs.WithChallenge(`Bearer realm="quader", error="invalid_token"`))
+	if w := get(serve(t, Options{}, refuse(token)), "/docs/use/start"); w.Code != http.StatusUnauthorized ||
+		!strings.Contains(w.Body.String(), "Sign in to read the documentation") || w.Header().Get("WWW-Authenticate") != `Bearer realm="quader", error="invalid_token"` {
+		t.Errorf("a refused token: %d %v", w.Code, w.Header())
+	}
+	busy := errs.E(errs.Unavailable, errs.CodeServerBusy, "The server is busy.")
+	if w := get(serve(t, Options{}, refuse(busy)), "/docs/use/start"); w.Code != http.StatusServiceUnavailable || w.Header().Get("Content-Type") != "application/problem+json" {
+		t.Errorf("an error that is no refusal: %d %q", w.Code, w.Header().Get("Content-Type"))
 	}
 }
 

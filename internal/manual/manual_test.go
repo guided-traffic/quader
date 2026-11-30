@@ -40,8 +40,8 @@ func TestR_API_054_TheSiteLoads(t *testing.T) {
 	if _, ok := s.Document(""); !ok {
 		t.Error("no home page")
 	}
-	if !strings.HasPrefix(s.ETag(), `"`) || s.NotFound().Status != 404 || s.SignIn().Status != 401 {
-		t.Errorf("ETag %q, not found %d, sign-in %d", s.ETag(), s.NotFound().Status, s.SignIn().Status)
+	if !strings.HasPrefix(s.ETag(), `"`) || s.NotFound().Status != 404 || s.SignIn().Status != 401 || s.SessionEnded().Status != 401 {
+		t.Errorf("ETag %q, not found %d, sign-in %d, session ended %d", s.ETag(), s.NotFound().Status, s.SignIn().Status, s.SessionEnded().Status)
 	}
 }
 
@@ -295,7 +295,9 @@ func TestR_UI_050_PageLayout(t *testing.T) {
 		!strings.Contains(string(idx.Body), "<a href=\"/docs/use/tokens\">Tokens</a>\n            <p>What the page is for.</p>") {
 		t.Error("the section's index does not list its pages or mark itself")
 	}
-	if strings.Contains(string(s.SignIn().Body), `class="docs-nav"`) {
-		t.Error("the sign-in page shows the navigation")
+	for _, d := range []*Document{s.SignIn(), s.SessionEnded()} {
+		if strings.Contains(string(d.Body), `class="docs-nav"`) {
+			t.Error("a sign-in page shows the navigation")
+		}
 	}
 }

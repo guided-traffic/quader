@@ -266,6 +266,7 @@ func TestR_ARCH_001_AFamilyOfTheOtherRoleIsAnUnknownPath(t *testing.T) {
 			{"PUT", "/api/v1/projects/it/repositories/gen-local/content/x"},
 			{"OPTIONS", "/api/v1/system/ping"},
 			{"OPTIONS", "/api/v1/repositories"},
+			{"GET", "/docs/"},
 		},
 		"api": {
 			{"GET", "/api/npm/it/npm-all/" + "left-pad"},
@@ -316,6 +317,11 @@ func TestR_ARCH_001_AFamilyOfTheOtherRoleIsAnUnknownPath(t *testing.T) {
 	}
 	if got := in.probe(replicas["api"], http.MethodGet, "/api/v1/users/me/preferences", "", "Cookie", ended); got.Code(t) != "session_expired" {
 		t.Errorf("the ended session on the management API of api: %d %s", got.Status, got.Body)
+	}
+	// The documentation site renders the same refusal as its page, never as a problem body in a browser tab (R-API-054).
+	if got := in.probe(replicas["api"], http.MethodGet, "/docs/", "", "Cookie", ended); got.Status != http.StatusUnauthorized ||
+		!strings.HasPrefix(got.Header.Get("Content-Type"), "text/html") || !strings.Contains(string(got.Body), "Your session has ended") {
+		t.Errorf("the ended session on the documentation of api: %d %v %.200s", got.Status, got.Header, got.Body)
 	}
 }
 

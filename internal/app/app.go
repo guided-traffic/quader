@@ -646,6 +646,8 @@ func (a *App) startClient() error {
 		router.Handle(webui.MountPath, ui)
 		// The documentation site, in the family ui like the UI (R-API-054).
 		router.Handle(docserver.MountPath, docs)
+		// A refusal of the chain on /docs/ is a page of the site, never a problem body in a browser tab (R-API-054).
+		router.HandleErrorShape(docserver.MountPath, docs.WriteError)
 		var extra []string
 		if a.o.Extra != nil {
 			extra = routesOf(router, func() { a.o.Extra(router) })

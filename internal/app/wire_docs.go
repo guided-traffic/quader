@@ -26,7 +26,7 @@ const docsThemeTimeout = 2 * time.Second
 // family ui. The site is the binary's own text; the test of internal/manual loads the same files, so a site that fails here
 // never passed CI. It is rendered when the first request needs it, not before the replica is ready: rendering the pages is the
 // largest single cost of a start-up otherwise (Q-OPS-157).
-func (a *App) docsHandler() (http.Handler, error) {
+func (a *App) docsHandler() (*docserver.Handler, error) {
 	log := a.log.With("component", "docs")
 	assets, err := docsAssets()
 	if err != nil {
