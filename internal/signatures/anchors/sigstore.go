@@ -1,6 +1,10 @@
 package anchors
 
 import (
+	"bytes"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"crypto/x509"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -109,5 +113,43 @@ func sigstoreTrustRoot(m *SigstoreMaterial) error {
 	if len(tr.RekorLogs()) == 0 && len(tr.TimestampingAuthorities()) == 0 {
 		return refuse(ptr, "the trusted root holds neither a transparency log nor a timestamp authority")
 	}
+	return logIDsMatch(tr)
+}
+
+// logIDsMatch refuses a trusted root with a transparency log or a certificate transparency log whose ID its key does not make: the
+// SHA-256 of the key's SubjectPublicKeyInfo (RFC 6962 3.2, Sigstore's TransparencyLogInstance.log_id), or for an Ed25519 log of signed
+// notes (Rekor v2) the SHA-256 of the origin (the base URL's host), a newline, the byte 1 and the key (C2SP signed-note key ID; both
+// verified against the public root the release ships). sigstore-go does not compare them, and a root that claimed another log's ID, the
+// public log's included, with a key of its own would contradict every root that knows that log: no two roots can then disagree about one.
+func logIDsMatch(tr *root.TrustedRoot) error {
+	const ptr = "/sigstore/trustedRoot"
+	for _, logs := range []map[string]*root.TransparencyLog{tr.RekorLogs(), tr.CTLogs()} {
+		for _, l := range logs {
+			der, err := x509.MarshalPKIXPublicKey(l.PublicKey)
+			if err != nil {
+				return refuse(ptr, "the key of the log "+l.BaseURL+" cannot be encoded: "+err.Error())
+			}
+			if sum := sha256.Sum256(der); bytes.Equal(sum[:], l.ID) || noteKeyID(l, l.ID) {
+				continue
+			}
+			return refuse(ptr, "the log "+l.BaseURL+" has an ID that its public key does not make")
+		}
+	}
 	return nil
+}
+
+// noteKeyID reports whether id is the signed-note key ID of an Ed25519 log: SHA-256(origin || "\n" || 0x01 || key).
+func noteKeyID(l *root.TransparencyLog, id []byte) bool {
+	key, ok := l.PublicKey.(ed25519.PublicKey)
+	if !ok {
+		return false
+	}
+	u, err := url.Parse(l.BaseURL)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	h := sha256.New()
+	h.Write([]byte(u.Host + "\n\x01"))
+	h.Write(key)
+	return bytes.Equal(h.Sum(nil), id)
 }

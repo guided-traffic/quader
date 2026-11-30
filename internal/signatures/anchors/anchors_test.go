@@ -2,6 +2,7 @@ package anchors
 
 import (
 	"crypto/elliptic"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/json"
 	"fmt"
@@ -274,6 +275,17 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 		b, _ := json.Marshal(d)
 		return b
 	}
+	// A root that claims another log's ID (the public log's, in the security read before the beta) with a key of its own.
+	claiming := func() json.RawMessage {
+		var d map[string]any
+		if err := json.Unmarshal(own, &d); err != nil {
+			t.Fatal(err)
+		}
+		other := sha256.Sum256([]byte("another log's key"))
+		d["tlogs"].([]any)[0].(map[string]any)["logId"] = map[string]any{"keyId": other[:]}
+		b, _ := json.Marshal(d)
+		return b
+	}
 	gitlab := "https://gitlab.example.com"
 	for _, tc := range []struct {
 		name    string
@@ -309,6 +321,9 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 		{"an own root without a certificate authority", SigstoreMaterial{
 			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn,
 			TrustedRoot: without("certificateAuthorities"),
+		}, "/sigstore/trustedRoot"},
+		{"an own root whose log ID is not the SHA-256 of the log's key", SigstoreMaterial{
+			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: claiming(),
 		}, "/sigstore/trustedRoot"},
 		{"an own root without a log or a timestamp authority", SigstoreMaterial{
 			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn,

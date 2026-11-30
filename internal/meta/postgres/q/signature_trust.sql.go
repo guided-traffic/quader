@@ -1199,6 +1199,23 @@ func (q *Queries) SignatureReachingProjects(ctx context.Context, arg SignatureRe
 	return items, nil
 }
 
+const signatureRecheckInvalid = `-- name: SignatureRecheckInvalid :execrows
+UPDATE signatures SET due = true, attempts = 0, not_before = now()
+ WHERE state = 'invalid' AND reason IN ('log_entry_invalid', 'timestamp_invalid', 'signature_mismatch') AND NOT due
+`
+
+// The signatures whose invalid verdict an anchor's material of the installation may have decided (R-SIG-012): a log entry or a timestamp
+// a trust root refuted, a signature a key the issuer names refuted. A write that takes such an anchor away or changes its material makes
+// them due again, so that no verdict outlives the material that decided it. The state stays invalid until the check writes its verdict
+// (fail closed), and a check that finds the same verdict records no new event.
+func (q *Queries) SignatureRecheckInvalid(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, signatureRecheckInvalid)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const signatureRetryFailed = `-- name: SignatureRetryFailed :execrows
 WITH slot AS (
     UPDATE signature_settings SET failed_retried_at = now()

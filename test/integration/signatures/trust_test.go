@@ -249,10 +249,18 @@ func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T)
 		e.put(e.tokRita, "web/files-internal/tools/b.bin", []byte("b"))
 		e.put(e.tokRita, "web/files-internal/tools/b.bin.asc", k.sign(t, []byte("b")))
 		e.waitFor("the second signature", installationTrust, "internal", "files-internal", "tools/b.bin")
+		// An invalid verdict a key of an anchor may have decided is computed again once the anchor goes (R-SIG-012): the replaced file's
+		// signature stands for one here.
+		e.st.Exec(`UPDATE signatures SET reason = 'signature_mismatch', due = false WHERE state = 'invalid'`)
 		e.call("DELETE", "/api/v1/signatures/anchors/"+strconv.FormatInt(anchor.ID, 10), e.tokRita, nil, http.StatusNoContent)
 		e.waitFor("the trust without the anchor", installationTrust, "untrusted", "files-internal", "tools/b.bin")
 		if got := e.st.Text(stateOf, "files-internal", "tools/b.bin"); got != "valid" {
 			t.Fatalf("integrity after the anchor went = %s, want valid", got)
+		}
+		e.waitFor("the invalid verdict computed again", `SELECT COALESCE(string_agg(reason, ','), '') FROM signatures WHERE state = 'invalid'`,
+			"digest_mismatch")
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'signature.invalid'`); n != 1 {
+			t.Fatalf("%d events signature.invalid after the verdict was computed again, want still 1", n)
 		}
 	})
 }

@@ -411,8 +411,9 @@ func noKey(t *testing.T, id int64, k *ecdsa.PrivateKey, msg string) trust.Signat
 
 // TestR_SIG_012_TheTrustStepPerSignature: the scopes are the installation's and one per project with anchors of its own while the
 // switch is on; a signature gets a row in the installation's scope and in each project scope that reaches it; a block wins over every
-// anchor; a no_key signature an anchor's key verifies becomes valid, one the key the issuer names refutes becomes invalid with no trust
-// row and its event.
+// anchor; a no_key signature an anchor's key verifies becomes valid, one an installation anchor's key the issuer names refutes becomes
+// invalid with no trust row and its event, while a project anchor's refuting key leaves it as it is and its project's row untrusted, and
+// a project's keys are never handed to the integrity check (anchors only add).
 func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	key, projectAnchor := ecdsaAnchor(t, 11, anchors.ScopeProject)
@@ -424,7 +425,7 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 	}
 	t.Run("scopes follow the switch", func(t *testing.T) {
 		if sc := buildScopes(material(true), log); !slices.Equal(sc.projectIDs, []string{"p-web"}) || len(sc.inst.Anchors) != 0 ||
-			len(sc.keys.Public) != 1 {
+			len(sc.keys.Public) != 0 {
 			t.Fatalf("scopes with the switch on: %v, %d installation anchors, %d keys", sc.projectIDs, len(sc.inst.Anchors), len(sc.keys.Public))
 		}
 		if sc := buildScopes(material(false), log); len(sc.projectIDs) != 0 {
@@ -447,10 +448,24 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 			t.Errorf("project row %+v", got.rows[1])
 		}
 	})
-	t.Run("a refuting key makes it invalid, without rows, with its event", func(t *testing.T) {
+	t.Run("a project's refuting key leaves the verdict of every other project alone", func(t *testing.T) {
 		f := newFake()
 		sc := buildScopes(material(true), log)
 		f.sigs[2] = noKey(t, 2, key, "signed something else")
+		f.reach[2] = []string{"p-web"}
+		if err := applyTrust(context.Background(), nil, f, sc, []int64{2}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := f.integrity[2]; ok || len(f.invalids) != 0 || len(f.deleted) != 0 || len(f.trustRows) != 2 ||
+			f.trustRows[1].Project != "p-web" || f.trustRows[1].State != trust.StateUntrusted {
+			t.Fatalf("integrity %v, events %v, removed %v, rows %+v", f.integrity, f.invalids, f.deleted, f.trustRows)
+		}
+	})
+	t.Run("an installation anchor's refuting key makes it invalid, without rows, with its event", func(t *testing.T) {
+		f := newFake()
+		instKey, instAnchor := ecdsaAnchor(t, 12, anchors.ScopeInstallation)
+		sc := buildScopes(store.TrustMaterial{Epoch: 4, Anchors: []store.ScopedAnchor{{Anchor: instAnchor}}}, log)
+		f.sigs[2] = noKey(t, 2, instKey, "signed something else")
 		f.reach[2] = []string{"p-web"}
 		if err := applyTrust(context.Background(), nil, f, sc, []int64{2}, nil); err != nil {
 			t.Fatal(err)

@@ -19,7 +19,8 @@ import (
 
 // scopes are the scopes of one run, built once (R-SIG-008, R-SIG-012, R-SIG-016): the installation's, and one per project with
 // enabled anchors of its own while the switch is on; with the blocks, the anchor epoch they were read under, and what the integrity
-// check of a keyless scheme or a bundle is handed (the keys and the Sigstore roots of every scope).
+// check of a keyless scheme or a bundle is handed: the public root in use and the keys and Sigstore roots of the installation's anchors
+// (shipped, Helm values, administrator). A project's anchor never takes part in a verdict that is the same for every project.
 type scopes struct {
 	epoch    int64
 	inst     *trust.Scope
@@ -64,8 +65,6 @@ func buildScopes(m store.TrustMaterial, log *slog.Logger) *scopes {
 			continue
 		}
 		p := a.Anchor.Parsed
-		sc.keys.OpenPGP = append(sc.keys.OpenPGP, p.OpenPGP...)
-		sc.keys.Public = append(sc.keys.Public, p.Public...)
 		if p.Sigstore != nil && len(p.Sigstore.TrustedRoot) > 0 {
 			r, err := sigstore.LoadRoot(p.Sigstore.TrustedRoot)
 			if err != nil {
@@ -73,12 +72,18 @@ func buildScopes(m store.TrustMaterial, log *slog.Logger) *scopes {
 				continue
 			}
 			own[a.Anchor.ID] = r
-			sc.roots = append(sc.roots, scheme.SigstoreRoot{AnchorID: a.Anchor.ID, TrustedRoot: p.Sigstore.TrustedRoot})
 		}
-		if a.Project == "" {
-			instAnchors = append(instAnchors, a.Anchor)
-		} else if m.ProjectAnchors {
-			byProject[a.Project] = append(byProject[a.Project], a.Anchor)
+		if a.Project != "" {
+			if m.ProjectAnchors {
+				byProject[a.Project] = append(byProject[a.Project], a.Anchor)
+			}
+			continue // a project's anchor acts in its project's trust step only, never in the integrity check (anchors only add)
+		}
+		instAnchors = append(instAnchors, a.Anchor)
+		sc.keys.OpenPGP = append(sc.keys.OpenPGP, p.OpenPGP...)
+		sc.keys.Public = append(sc.keys.Public, p.Public...)
+		if _, ok := own[a.Anchor.ID]; ok {
+			sc.roots = append(sc.roots, scheme.SigstoreRoot{AnchorID: a.Anchor.ID, TrustedRoot: p.Sigstore.TrustedRoot})
 		}
 	}
 	sc.inst = &trust.Scope{Anchors: instAnchors, PublicRoot: public, Roots: own}
@@ -101,14 +106,19 @@ type decision struct {
 }
 
 // decide judges a signature in the installation's scope and in the scope of each project that reaches it (R-SIG-008). The integrity
-// verdict an anchor's key gives a no_key signature is a fact of the bytes and holds for every scope (R-SIG-012): one scope's invalid
-// wins, as a key the issuer names that does not verify is a mismatch whichever scope holds it.
+// verdict an anchor's key gives a no_key signature is a fact of the bytes and holds for every scope (R-SIG-012), but a project's anchors
+// only add (R-SIG-016, R-SIG-019): a key of any scope that verifies the signature makes it valid, a key the issuer names that refutes it
+// makes it invalid only when the installation's scope holds that key; a project's refuting key leaves its project's row untrusted.
 func decide(sig trust.Signature, sc *scopes, reach []string) decision {
 	type judged struct {
 		project string
 		v       trust.Verdict
 	}
-	all := []judged{{project: "", v: trust.Judge(sig, sc.inst, sc.blocks)}}
+	inst := trust.Judge(sig, sc.inst, sc.blocks)
+	if inst.Integrity == signatures.StateInvalid {
+		return decision{integrity: signatures.StateInvalid, reason: inst.Reason}
+	}
+	all := []judged{{project: "", v: inst}}
 	for _, p := range reach {
 		if s, ok := sc.projects[p]; ok {
 			all = append(all, judged{project: p, v: trust.Judge(sig, s, sc.blocks)})
@@ -116,10 +126,7 @@ func decide(sig trust.Signature, sc *scopes, reach []string) decision {
 	}
 	var d decision
 	for _, x := range all {
-		switch x.v.Integrity {
-		case signatures.StateInvalid:
-			return decision{integrity: signatures.StateInvalid, reason: x.v.Reason}
-		case signatures.StateValid:
+		if x.v.Integrity == signatures.StateValid {
 			d.integrity = signatures.StateValid
 		}
 	}

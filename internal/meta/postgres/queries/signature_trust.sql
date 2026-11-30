@@ -529,3 +529,11 @@ SELECT l.version::text, l.version::text, p.repo_id::bigint, l.document_sha256, '
   JOIN package_version_listing l ON l.package_id = p.id AND l.document_sha256 IS NOT NULL
  WHERE p.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND p.name = sqlc.arg(name)::text
    AND l.version = ANY(sqlc.arg(versions)::text[]);
+
+-- name: SignatureRecheckInvalid :execrows
+-- The signatures whose invalid verdict an anchor's material of the installation may have decided (R-SIG-012): a log entry or a timestamp
+-- a trust root refuted, a signature a key the issuer names refuted. A write that takes such an anchor away or changes its material makes
+-- them due again, so that no verdict outlives the material that decided it. The state stays invalid until the check writes its verdict
+-- (fail closed), and a check that finds the same verdict records no new event.
+UPDATE signatures SET due = true, attempts = 0, not_before = now()
+ WHERE state = 'invalid' AND reason IN ('log_entry_invalid', 'timestamp_invalid', 'signature_mismatch') AND NOT due;

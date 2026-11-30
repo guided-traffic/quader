@@ -227,7 +227,13 @@ func (s *Store) UpdateAnchor(ctx context.Context, actor audit.Actor, id int64, p
 		if err != nil {
 			return err
 		}
-		return markNarrowed(ctx, qs, cur.ID, epoch, cur.Enabled, next.Enabled, cur.Material, next.Material)
+		if err := markNarrowed(ctx, qs, cur.ID, epoch, cur.Enabled, next.Enabled, cur.Material, next.Material); err != nil {
+			return err
+		}
+		if cur.Scope != anchors.ScopeProject && narrowsForGate(cur.Enabled, next.Enabled, cur.Material, next.Material) {
+			return recheckInvalid(ctx, qs)
+		}
+		return nil
 	})
 	if err != nil {
 		return signatures.AnchorRecord{}, err
@@ -239,10 +245,23 @@ func (s *Store) UpdateAnchor(ctx context.Context, actor audit.Actor, id int64, p
 // its material changed in any way. A change of the material counts whole, as a removal, because the gate cannot tell without
 // cryptography which signers the new material still knows (fail closed until the trust job computed the rows again).
 func markNarrowed(ctx context.Context, qs *q.Queries, id, epoch int64, wasOn, isOn bool, before, after json.RawMessage) error {
-	if !wasOn || (isOn && string(before) == string(after)) {
+	if !narrowsForGate(wasOn, isOn, before, after) {
 		return nil
 	}
 	return qs.SignatureAnchorNarrowed(ctx, q.SignatureAnchorNarrowedParams{ID: id, Epoch: epoch})
+}
+
+// narrowsForGate reports whether a write narrows an anchor for the gate: it was on, and it is switched off or its material changed.
+func narrowsForGate(wasOn, isOn bool, before, after json.RawMessage) bool {
+	return wasOn && (!isOn || string(before) != string(after))
+}
+
+// recheckInvalid makes due again the invalid verdicts an anchor's material of the installation may have decided, in the transaction of a
+// write that took such material away (R-SIG-012): a verdict computed under an anchor that no longer exists is computed again. A project's
+// anchor never takes part in the integrity check, so its writes need none.
+func recheckInvalid(ctx context.Context, qs *q.Queries) error {
+	_, err := qs.SignatureRecheckInvalid(ctx)
+	return err
 }
 
 // anchorRow is an anchor as a change reads it.
@@ -383,8 +402,10 @@ func (s *Store) DeleteAnchor(ctx context.Context, actor audit.Actor, id int64) e
 		if err := s.o.Audit.RecordTx(ctx, tx, removedEvent(actor, cur, rec.ProjectKey)); err != nil {
 			return err
 		}
-		_, err = s.changed(ctx, qs, tx)
-		return err
+		if _, err = s.changed(ctx, qs, tx); err != nil || cur.Scope == anchors.ScopeProject {
+			return err
+		}
+		return recheckInvalid(ctx, qs)
 	})
 }
 

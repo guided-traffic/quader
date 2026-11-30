@@ -100,7 +100,8 @@ func (s *Store) ApplyShipped(ctx context.Context, tx meta.Tx, list []shipped.Anc
 }
 
 // changedNarrowing raises the anchor epoch as changed does and records it on the anchors whose material a declaration replaced, which
-// the gate of stage 3 counts for no older trust row (R-SIG-066).
+// the gate of stage 3 counts for no older trust row (R-SIG-066). A change of the shipped or declared anchors may take material away that
+// decided an invalid verdict, so those verdicts are computed again (recheckInvalid).
 func (s *Store) changedNarrowing(ctx context.Context, qs *q.Queries, tx meta.Tx, narrowed []int64) error {
 	epoch, err := s.changed(ctx, qs, tx)
 	if err != nil {
@@ -111,7 +112,7 @@ func (s *Store) changedNarrowing(ctx context.Context, qs *q.Queries, tx meta.Tx,
 			return err
 		}
 	}
-	return nil
+	return recheckInvalid(ctx, qs)
 }
 
 // sameMaterial compares two stored forms of material, whatever spelling PostgreSQL's jsonb gave the stored one.

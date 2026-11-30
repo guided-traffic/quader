@@ -719,7 +719,7 @@ CREATE TABLE signature_anchors (
 | **CA certificate** (`ca`) | 1 to 16 PEM certificates; a detail `use`: `codeSigning` (default) or `timestamping`; an optional subject restriction: attributes of the leaf's subject that must match exactly (`O`, `OU`, `CN`, `C`) and patterns of its alternative names | each parses, is a CA certificate or a pinned end-entity certificate (a certificate that is the signer itself), uses RSA of 2048 bits or more, ECDSA P-256 to P-521 or Ed25519, and is not expired at save; a `timestamping` anchor's leaf or CA allows `timeStamping`; at most 64 KiB |
 | **OpenPGP key** (`openpgp`) | 1 to 32 armored public certificates | each parses, holds no secret key material, has a signing key or subkey, uses RSA of 2048 bits or more, ECDSA, EdDSA or X25519/Ed25519, and is neither revoked nor expired at save (the rules of `deb.upstreamKeys`, [formats/debian.md](formats/debian.md) R-DEB-020); at most 256 KiB |
 | **Public key** (`public-key`) | 1 to 16 PEM public keys, each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 bits or more, or Ed25519 |
-| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the company's Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, and is at most 1 MiB |
+| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the company's Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), and is at most 1 MiB |
 
 - **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material, the expiry of its certificates and keys,
   whether it is switched on, and the number of signatures it knows in the installation's scope (read from `signature_trust.anchor_ids`).
@@ -749,14 +749,31 @@ Priority: **P1** · Covers: quader-only
 | `project` | the project's Owner while the switch is on (R-SIG-019) | the repositories of its project, and what its virtual repositories serve | the Owner; an administrator removes it; the switch makes all of them stop applying |
 
 - Anchors only add: no scope can lower a judgement another scope made, and a project cannot switch off an anchor of the installation
-  ([Q-SIG-16](#q-sig-16--the-eight-readings-of-the-request) r4).
+  ([Q-SIG-16](#q-sig-16--the-eight-readings-of-the-request) r4). So the integrity check (R-SIG-006), whose verdict is the same in every
+  project, is handed the public root in use and the keys and Sigstore roots of the installation's scopes (shipped, configuration,
+  installation) only; a project's anchor acts in its project's trust step alone. There a key of the project that verifies a `no_key`
+  signature makes it `valid` (a fact of the bytes, shown everywhere, trusted in that project only), and one the issuer names that
+  refutes it leaves the project's row `untrusted` and the verdict as it was; only a refuting key of the installation's scopes makes it
+  `invalid`. Until 2026-11-30 every scope's roots and keys took part, and a project Owner's root that claimed the public log's ID turned
+  publicly logged signatures `invalid` in every project (the security read before the beta).
 - A shipped or a configuration anchor cannot be edited or removed through the API (409 `anchor_managed`); a shipped one can be switched
   off and on.
-- **What a removed or switched-off anchor does to stored verdicts:** nothing to the integrity verdicts; the trust job recomputes every row
-  the anchor was in (R-SIG-012): such a signature becomes `untrusted`, or stays trusted when another anchor knows it.
+- **What a removed or switched-off anchor does to stored verdicts:** the trust job recomputes every row the anchor was in (R-SIG-012):
+  such a signature becomes `untrusted`, or stays trusted when another anchor knows it. A `valid` verdict stays (the bytes matched).
+  When an anchor of the installation's scopes goes, is switched off or changes its material, every `invalid` verdict such material can
+  have decided (`signature_mismatch`, `log_entry_invalid`, `timestamp_invalid`) is due for its check again in the same transaction
+  (`SignatureRecheckInvalid`): it stays `invalid` until the check writes its verdict, and a check that finds the same records no new
+  event. A project anchor decides no integrity verdict, so its writes need none.
 
 Acceptance criteria: those of R-SIG-012 and R-SIG-019; this one adds the unit test of the precedence table (`internal/signatures/trust`,
-milliseconds).
+milliseconds), and:
+
+- Unit (`internal/signatures/job`, `TestR_SIG_012_TheTrustStepPerSignature`, milliseconds): a project's keys are not handed to the check;
+  a project's refuting key leaves the verdict alone and its row `untrusted`, an installation anchor's makes it `invalid`.
+- Unit (`internal/signatures/anchors`, milliseconds): an own root that claims a log ID its key does not make is refused; every log of the
+  shipped public root (Rekor v1 and v2, the CT logs) passes the same rule.
+- Integration (area `signatures`, `TestR_SIG_012_…`, a second more): removing an administrator's anchor makes an anchor-decidable
+  `invalid` verdict due, its check computes it again and records no second `signature.invalid`.
 
 ### R-SIG-017 · Shipped anchors: what, how they are packaged and how they stay current
 Priority: **P1** · Covers: quader-only
