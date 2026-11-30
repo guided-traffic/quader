@@ -601,6 +601,12 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   migrate` applies the values every time, the development agent's hold for role bindings (Q-AUTHZ-235) removed; every declared object
   read-only in UI and API, marked as from the values file; H-565 is no gap by his rule (a revocation of a declared object is made in the
   values, a restore runs with the values in force), H-2367 corrected; no setting, no hold, no command.
+- **Option A and the login screen landed, 09:3x** (three commits after this entry): a 401 `session_expired` or `unauthenticated` is a
+  state, not an error. The error notice stays silent while the session has ended, `live()` pauses, the calm line "Sie sind abgemeldet.
+  [Erneut anmelden]" replaces the page and its breadcrumbs, the session dialog closes every other open dialog, and after "Jetzt nicht"
+  the focus goes to the line's "Erneut anmelden". The login page shows the page-size spinner and "Sie werden zur Anmeldung bei
+  \<Anbieter\> weitergeleitet." Gate green (build, unit, lint, web tests, layout, renders of 12 screens, 0 failed). Renders looked at:
+  System status as he saw it and a dialog open at the moment the session ended, light and dark, 1,440 and 390, English and German.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
