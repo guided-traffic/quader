@@ -913,8 +913,9 @@ td.class-cell .material-icons {
     }
 
     // A value cut with an ellipsis takes its field's column of values before it is cut (R-UI-173): its 24 characters are the
-    // measure of a table's column, and a field of a block has the line (an image's platform digests at 1,024 px, Q-UI-1050).
-    td .ellipsis {
+    // measure of a table's column, and a field of a block has the line (an image's platform digests at 1,024 px, Q-UI-1050). A row's
+    // name cut so (a technical token's) takes what the row's actions leave of the block's first line.
+    :is(td, th) .ellipsis {
       max-inline-size: 100%;
     }
 

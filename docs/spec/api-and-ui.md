@@ -8717,8 +8717,10 @@ Priority: **MVP** · Covers: quader-only
 
 A status or a badge, a chip, a button's label, a tab, a table's header, a date or a time, a key or an identifier in a cell (an
 element the app marks `translate="no"`), a number with its unit, a format, a class and a visibility level stand on one line
-(R-UI-145, Q-UI-428, Q-UI-563). The toggle of an inline fold is a button, so its label stays on one line too; only the toggle
-that is a section's heading wraps as the heading does (Q-UI-810). Not covered: a name that breaks inside itself beside its icon
+(R-UI-145, Q-UI-428, Q-UI-563). A technical token's name in a list of tokens (a service account's, Tokens of the admin area) is
+one such unit: cut with an ellipsis where its place is narrower, its whole name the title (`.ellipsis`), never broken at a hyphen (at
+390 px it broke at every hyphen, a finding of 2026-11-30). The toggle of an inline fold is a button, so its label stays on one line
+too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810). Not covered: a name that breaks inside itself beside its icon
 (Q-UI-425), a key a list lets break after its hyphens (`th.wrap-name`, Q-UI-303), and the name of a row that stands as a block
 (R-UI-174).
 

@@ -9372,20 +9372,20 @@
         <source>Any of these</source>
       </segment>
     </unit>
-    <unit id="ci.issuance.group-deleted">
-      <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:27</note>
-      </notes>
-      <segment>
-        <source>deleted group</source>
-      </segment>
-    </unit>
     <unit id="ci.cond.all-label">
       <notes>
         <note category="location">src/app/features/ci/condition-builder.ts:289</note>
       </notes>
       <segment>
         <source>All of these</source>
+      </segment>
+    </unit>
+    <unit id="ci.issuance.group-deleted">
+      <notes>
+        <note category="location">src/app/features/ci/issuance-list.ts:27</note>
+      </notes>
+      <segment>
+        <source>deleted group</source>
       </segment>
     </unit>
     <unit id="ci.issuance.title">
@@ -34252,7 +34252,7 @@
     </unit>
     <unit id="tt-table.expires-line">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:60,61</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:61,62</note>
       </notes>
       <segment>
         <source>expires <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;s.expiresAt&quot; absolute=&quot;title&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;s.expiresAt&quot; absolute=&quot;title&quot; /&gt;"></pc></source>
@@ -34260,7 +34260,7 @@
     </unit>
     <unit id="tt-table.never-expires">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:62,64</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:63,65</note>
       </notes>
       <segment>
         <source>never expires</source>
@@ -34268,7 +34268,7 @@
     </unit>
     <unit id="tt-table.soon">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:69,70</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:70,71</note>
       </notes>
       <segment>
         <source>Expires soon</source>
@@ -34276,7 +34276,7 @@
     </unit>
     <unit id="tt-table.expired">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:101,102</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:102,103</note>
       </notes>
       <segment>
         <source>Expired</source>
@@ -34284,7 +34284,7 @@
     </unit>
     <unit id="tt-table.revoked">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:103,104</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:104,105</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -34292,7 +34292,7 @@
     </unit>
     <unit id="tt-table.not-used">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:111,113</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:112,114</note>
       </notes>
       <segment>
         <source>Not used yet</source>
@@ -34300,7 +34300,7 @@
     </unit>
     <unit id="tt-table.rotate">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:118,119</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:119,120</note>
       </notes>
       <segment>
         <source>Rotate</source>
@@ -34308,7 +34308,7 @@
     </unit>
     <unit id="tt-table.revoke">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:124,125</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:125,126</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -34316,7 +34316,7 @@
     </unit>
     <unit id="tt-table.renew">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:131,132</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:132,133</note>
       </notes>
       <segment>
         <source>Issue new secret</source>
@@ -34324,7 +34324,7 @@
     </unit>
     <unit id="tt-table.edit-description">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:156,158</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:157,159</note>
       </notes>
       <segment>
         <source> Edit description </source>
@@ -34332,7 +34332,7 @@
     </unit>
     <unit id="tt-table.delete">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:158,160</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:159,161</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -34340,7 +34340,7 @@
     </unit>
     <unit id="tt-table.caption">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:189</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:190</note>
       </notes>
       <segment>
         <source>Technical tokens</source>
@@ -34348,7 +34348,7 @@
     </unit>
     <unit id="tt-table.empty">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:190</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:191</note>
       </notes>
       <segment>
         <source>This account has no technical token yet.</source>
@@ -34356,7 +34356,7 @@
     </unit>
     <unit id="tt-table.actions-for">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:200</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:201</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="t.name"/></source>
@@ -34364,7 +34364,7 @@
     </unit>
     <unit id="tt-table.set-limit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:212</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:213</note>
       </notes>
       <segment>
         <source>Set limit</source>
@@ -34372,7 +34372,7 @@
     </unit>
     <unit id="tt-table.change-limit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:213</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:214</note>
       </notes>
       <segment>
         <source>Change limit</source>
@@ -34380,7 +34380,7 @@
     </unit>
     <unit id="tt-table.rotate-tip">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:214</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:215</note>
       </notes>
       <segment>
         <source>Rotate: a new secret now, the old one ends after the overlap you choose. The token keeps its name and its limit.</source>
@@ -34388,7 +34388,7 @@
     </unit>
     <unit id="tt-table.token">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:221</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:222</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -34396,7 +34396,7 @@
     </unit>
     <unit id="tt-table.limit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:226</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:227</note>
       </notes>
       <segment>
         <source>Limit</source>
@@ -34404,7 +34404,7 @@
     </unit>
     <unit id="tt-table.help.limit-day">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:228</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:229</note>
       </notes>
       <segment>
         <source>The download limit of this token: its own rule at the account&apos;s place, or the default of technical tokens. Below it, what the token downloaded in the last 24 hours.</source>
@@ -34412,7 +34412,7 @@
     </unit>
     <unit id="tt-table.help.limit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:229</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:230</note>
       </notes>
       <segment>
         <source>The download limit of this token: its own rule at the account&apos;s place, or the default of technical tokens.</source>
@@ -34420,7 +34420,7 @@
     </unit>
     <unit id="tt-table.ended">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:233</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:234</note>
       </notes>
       <segment>
         <source>Ended</source>
@@ -34428,7 +34428,7 @@
     </unit>
     <unit id="tt-table.last-used">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:236</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:237</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -34436,7 +34436,7 @@
     </unit>
     <unit id="tt-table.help.last-used">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:237</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:238</note>
       </notes>
       <segment>
         <source>The last time a secret of the token authenticated a request. Not every use is recorded immediately.</source>
@@ -34444,7 +34444,7 @@
     </unit>
     <unit id="tt-table.actions">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:239</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:240</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -45538,7 +45538,7 @@
     <unit id="token-table.empty">
       <notes>
         <note category="location">src/app/features/tokens/token-admin.ts:78</note>
-        <note category="location">src/app/shared/access/token-table.ts:189</note>
+        <note category="location">src/app/shared/access/token-table.ts:190</note>
       </notes>
       <segment>
         <source>No token matches.</source>
@@ -53180,7 +53180,7 @@
     </unit>
     <unit id="token-table.admin-inactive">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:116,118</note>
+        <note category="location">src/app/shared/access/token-table.ts:117,119</note>
       </notes>
       <segment>
         <source>Administrator rights inactive: the owner is no administrator now</source>
@@ -53188,7 +53188,7 @@
     </unit>
     <unit id="token-table.unknown-endpoints">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:124,126</note>
+        <note category="location">src/app/shared/access/token-table.ts:125,127</note>
       </notes>
       <segment>
         <source>Bound to an endpoint that is not configured:</source>
@@ -53196,7 +53196,7 @@
     </unit>
     <unit id="token-table.soon">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:137,138</note>
+        <note category="location">src/app/shared/access/token-table.ts:138,139</note>
       </notes>
       <segment>
         <source>Expires soon</source>
@@ -53204,7 +53204,7 @@
     </unit>
     <unit id="token-table.never">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:141,143</note>
+        <note category="location">src/app/shared/access/token-table.ts:142,144</note>
       </notes>
       <segment>
         <source>Never</source>
@@ -53212,7 +53212,7 @@
     </unit>
     <unit id="token-table.not-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:148,150</note>
+        <note category="location">src/app/shared/access/token-table.ts:149,151</note>
       </notes>
       <segment>
         <source>Not used yet</source>
@@ -53220,7 +53220,7 @@
     </unit>
     <unit id="token-table.rotate">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:161,162</note>
+        <note category="location">src/app/shared/access/token-table.ts:162,163</note>
       </notes>
       <segment>
         <source>Rotate</source>
@@ -53228,7 +53228,7 @@
     </unit>
     <unit id="token-table.revoke">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:167,168</note>
+        <note category="location">src/app/shared/access/token-table.ts:168,169</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -53236,7 +53236,7 @@
     </unit>
     <unit id="token-table.state.expired">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:173,175</note>
+        <note category="location">src/app/shared/access/token-table.ts:174,176</note>
       </notes>
       <segment>
         <source>Expired</source>
@@ -53244,7 +53244,7 @@
     </unit>
     <unit id="token-table.state.revoked">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:176,178</note>
+        <note category="location">src/app/shared/access/token-table.ts:177,179</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -53252,7 +53252,7 @@
     </unit>
     <unit id="token-table.caption">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:204</note>
+        <note category="location">src/app/shared/access/token-table.ts:205</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -53260,7 +53260,7 @@
     </unit>
     <unit id="token-table.rotate-tip">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:205</note>
+        <note category="location">src/app/shared/access/token-table.ts:206</note>
       </notes>
       <segment>
         <source>Rotate: a new value now, the old one ends after the overlap you choose</source>
@@ -53268,7 +53268,7 @@
     </unit>
     <unit id="token-table.select">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:215</note>
+        <note category="location">src/app/shared/access/token-table.ts:216</note>
       </notes>
       <segment>
         <source>Select</source>
@@ -53276,7 +53276,7 @@
     </unit>
     <unit id="token-table.token">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:217</note>
+        <note category="location">src/app/shared/access/token-table.ts:218</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -53284,7 +53284,7 @@
     </unit>
     <unit id="token-table.owner">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:218</note>
+        <note category="location">src/app/shared/access/token-table.ts:219</note>
       </notes>
       <segment>
         <source>Owner</source>
@@ -53292,7 +53292,7 @@
     </unit>
     <unit id="token-table.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:221</note>
+        <note category="location">src/app/shared/access/token-table.ts:222</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -53300,7 +53300,7 @@
     </unit>
     <unit id="token-table.help.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:222</note>
+        <note category="location">src/app/shared/access/token-table.ts:223</note>
       </notes>
       <segment>
         <source>What the token may do: all permissions of its owner, or only the listed repository grants.</source>
@@ -53308,7 +53308,7 @@
     </unit>
     <unit id="token-table.expires">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:225</note>
+        <note category="location">src/app/shared/access/token-table.ts:226</note>
       </notes>
       <segment>
         <source>Expires</source>
@@ -53316,7 +53316,7 @@
     </unit>
     <unit id="token-table.last-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:228</note>
+        <note category="location">src/app/shared/access/token-table.ts:229</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -53324,7 +53324,7 @@
     </unit>
     <unit id="token-table.help.last-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:229</note>
+        <note category="location">src/app/shared/access/token-table.ts:230</note>
       </notes>
       <segment>
         <source>The last time the token authenticated a request. Not every use is recorded immediately.</source>
@@ -53332,7 +53332,7 @@
     </unit>
     <unit id="token-table.created">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:234</note>
+        <note category="location">src/app/shared/access/token-table.ts:235</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -53340,7 +53340,7 @@
     </unit>
     <unit id="token-table.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:236</note>
+        <note category="location">src/app/shared/access/token-table.ts:237</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -53348,7 +53348,7 @@
     </unit>
     <unit id="token-table.select-one">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:268</note>
+        <note category="location">src/app/shared/access/token-table.ts:269</note>
       </notes>
       <segment>
         <source>Select <ph id="0" equiv="description" disp="description"/></source>
