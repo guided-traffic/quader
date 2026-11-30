@@ -255,10 +255,14 @@ func TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch(t *testing.T) {
 	}{
 		{iface.UsageReport{Rows: []iface.UsageRow{row(maxUsageRowCount, maxUsageRowBytes), row(math.MaxInt64, 0)}}, "/usage/rows/1/requests"},
 		{iface.UsageReport{Rows: []iface.UsageRow{row(1, maxUsageRowBytes+1)}}, "/usage/rows/0/cachedBytes"},
-		{iface.UsageReport{Rows: []iface.UsageRow{{BucketStart: bucket, Subject: "anonymous:203.0.113.7", Repository: "web/npm-all",
-			Limited: map[string]int64{"requestsPerHour": maxUsageRowCount + 1}}}}, "/usage/rows/0/limited/requestsPerHour"},
-		{iface.UsageReport{Overflow: []iface.UsageOverflow{{BucketStart: bucket, SubjectKind: "anonymous", Repository: "web/npm-all",
-			UncachedBytes: math.MaxInt64}}}, "/usage/overflow/0/uncachedBytes"},
+		{iface.UsageReport{Rows: []iface.UsageRow{{
+			BucketStart: bucket, Subject: "anonymous:203.0.113.7", Repository: "web/npm-all",
+			Limited: map[string]int64{"requestsPerHour": maxUsageRowCount + 1},
+		}}}, "/usage/rows/0/limited/requestsPerHour"},
+		{iface.UsageReport{Overflow: []iface.UsageOverflow{{
+			BucketStart: bucket, SubjectKind: "anonymous", Repository: "web/npm-all",
+			UncachedBytes: math.MaxInt64,
+		}}}, "/usage/overflow/0/uncachedBytes"},
 	} {
 		sink := &deltas{}
 		in := NewIntake(IntakeOptions{MaxBatch: 3, MaxAge: time.Hour, Now: func() time.Time { return now }, Usage: UsageOptions{Sink: sink}})

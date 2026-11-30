@@ -61,8 +61,10 @@ func boundedUsage(u iface.UsageReport) error {
 	}
 	for i, r := range u.Rows {
 		cs := []count{
-			{"requests", r.Requests, maxUsageRowCount}, {"refused", r.Refused, maxUsageRowCount},
-			{"upstreamRequests", r.UpstreamRequests, maxUsageRowCount}, {"cachedBytes", r.CachedBytes, maxUsageRowBytes},
+			{"requests", r.Requests, maxUsageRowCount},
+			{"refused", r.Refused, maxUsageRowCount},
+			{"upstreamRequests", r.UpstreamRequests, maxUsageRowCount},
+			{"cachedBytes", r.CachedBytes, maxUsageRowBytes},
 			{"uncachedBytes", r.UncachedBytes, maxUsageRowBytes},
 		}
 		for figure, n := range r.Limited {

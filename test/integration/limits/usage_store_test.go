@@ -67,8 +67,10 @@ func TestR_LIM_028_OneRowTheStoreRefusesHoldsNoOther(t *testing.T) {
 	now := time.Now().UTC()
 	bastion := limits.BastionPlace("0192f1c4-0000-7000-8000-0000000000b1", "partners")
 	poisoned := limits.UsageDelta{At: now, Subject: limits.Subject{Kind: limits.KindAnonymous, Ref: "198.51.100.1"}, Place: bastion, Requests: math.MaxInt64}
-	own := limits.UsageDelta{At: now, Subject: limits.Subject{Kind: limits.KindAnonymous, Ref: "203.0.113.9"}, Place: limits.InstancePlace(), Requests: 1,
-		Events: []limits.EventDelta{{Figure: "requestsPerHour", Mode: limits.ModeAudit, Count: 1}}}
+	own := limits.UsageDelta{
+		At: now, Subject: limits.Subject{Kind: limits.KindAnonymous, Ref: "203.0.113.9"}, Place: limits.InstancePlace(), Requests: 1,
+		Events: []limits.EventDelta{{Figure: "requestsPerHour", Mode: limits.ModeAudit, Count: 1}},
+	}
 
 	b := usage.NewBuffer(usage.Options{Runner: db, Audit: aside})
 	b.Add(poisoned)
