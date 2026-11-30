@@ -2,7 +2,7 @@
 
 Status: specified on 2026-11-23 ([remote-curation.md](../spec/remote-curation.md)); the delivery rules (R-CUR-001 to R-CUR-006,
 R-CUR-017), the downloads ahead with their queue (R-CUR-010 to R-CUR-013), and the examination, the requests and the retention
-(R-CUR-014 to R-CUR-016) are built; the catalogue is not. A gap of an unbuilt mechanism says "dormant".
+(R-CUR-014 to R-CUR-016) and the catalogue (R-CUR-007 to R-CUR-009, R-CUR-028) are built.
 The perspective of this page is what the curation of a remote repository lets a person make Quader do and show: what a search of the
 upstream tells its operator and shows its caller, which hosts it reaches, what a delivery rule keeps from a client and what it does not,
 who can make Quader download how much, and what is kept of content that no client may get.
@@ -36,7 +36,9 @@ who can make Quader download how much, and what is kept of content that no clien
   operator therefore learns what the installation's people look for, under the installation's account ([H-1720](#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for)).
 - The search guard withholds a term that a blocking rule covers, and in mode `onlyAllowed` every term no allowing rule covers, so an
   internal name that a block protects is not sent upstream by a search (R-CUR-002, as R-NUGET-016 withholds a term an exclude pattern
-  covered). A lookup by exact name sends the name.
+  covered). The catalogue's search asks it of the whole query and of each word before the upstream is asked, and a withheld search
+  answers an empty page with a note; the same decision guards a virtual repository's forwarded search and NuGet's remote search
+  (`Routing.KeepsAway`). A lookup by exact name sends the name.
 - With an upstream credential the catalogue shows what that credential sees: a private registry's packages to every signed-in reader of
   the repository in mode `allExceptBlocked`, to its deciders in mode `onlyAllowed`, and by exact name to every reader in either mode
   ([H-1722](#h-1722--the-catalogue-shows-what-the-upstream-credential-sees), [H-1721](#h-1721--a-reader-of-a-remote-that-delivers-only-what-is-allowed-can-look-up-names-one-by-one)).

@@ -622,7 +622,10 @@ Priority: **P1** · Covers: ART-044
   100 versions; a text from the upstream (a description) is cut at 1,000 characters and shown as text, never as markup. Above a bound the
   call answers `502 catalogue_answer_too_large` with the bound in the detail, and the screen says it (R-CUR-018).
 - **What a search tells the upstream:** the query, from Quader's address, with the repository's credential where the upstream receives
-  it ([../security/remote-curation.md](../security/remote-curation.md)). The search guard of R-CUR-002 withholds a term a block covers.
+  it ([../security/remote-curation.md](../security/remote-curation.md)). The search guard of R-CUR-002 withholds a term a block covers:
+  the engine asks it (`Routing.KeepsAway`, the decision of a forwarded search) of the whole query and of each word before an upstream
+  that answers searches itself is asked, and a withheld search answers an empty page with the note "The search was not sent to the
+  upstream: …", counted with the outcome `withheld`. A search over an index Quader holds (Debian's) leaves nothing for the upstream.
 
 Acceptance criteria:
 
@@ -1573,7 +1576,7 @@ Priority: **P1** · Covers: SEC-032
 | `quader_remote_download_failures_total` | `repo`, `class` | failed attempts |
 | `quader_remote_download_sync_runs_total` | `repo`, `outcome` | looks at due syncs and **Run now** (`started`, `overlapped`, `limited`, `bounded`, `disabled`, `paused`; R-CUR-027) |
 | `quader_remote_download_syncs` | `repo`, `state` | syncs by state, `active` or `paused` (gauge, read by the dispatch task every minute) |
-| `quader_remote_catalogue_requests_total` | `repo`, `call`, `outcome` | catalogue calls (`caps`, `search`, `levels`, `package`, `readme` of R-CUR-028) by outcome (`ok`, `cached`, `budget`, `upstream_error`, `not_offered`, `too_large`, `shape`) |
+| `quader_remote_catalogue_requests_total` | `repo`, `call`, `outcome` | catalogue calls (`caps`, `search`, `levels`, `package`, `readme` of R-CUR-028) by outcome (`ok`, `cached`, `budget`, `upstream_error`, `not_offered`, `too_large`, `shape`, `withheld`) |
 | `quader_remote_catalogue_seconds` | `call` | duration of a catalogue call (histogram) |
 | `quader_remote_delivery_requests_open` | `repo` | open request entries (gauge; specified, not built) |
 

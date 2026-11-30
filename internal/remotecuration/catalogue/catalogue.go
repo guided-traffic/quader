@@ -46,6 +46,8 @@ const (
 	OutcomeNotOffered    = "not_offered"
 	OutcomeTooLarge      = "too_large"
 	OutcomeShape         = "shape"
+	// OutcomeWithheld: the search guard kept the search from the upstream (R-CUR-008).
+	OutcomeWithheld = "withheld"
 )
 
 // MaxQueryRunes bounds a search's text after trimming (R-CUR-007).
@@ -105,9 +107,12 @@ type Options struct {
 	// RepoBudget and PersonBudget take the budget's units; nil takes a window of this process at the settings' values (the share of a
 	// replica without Valkey is the limiter's, R-CUR-008).
 	RepoBudget, PersonBudget Budget
-	Metrics                  *Metrics
-	Now                      func() time.Time
-	Log                      *slog.Logger
+	// Withheld is the search guard (R-CUR-002, R-CUR-008): whether the configuration in effect keeps a search term away from the
+	// repository's upstream, the one decision a forwarded search asks too (repository.Routing.KeepsAway); nil withholds nothing.
+	Withheld func(ctx context.Context, repoID int64, term string) (bool, error)
+	Metrics  *Metrics
+	Now      func() time.Time
+	Log      *slog.Logger
 }
 
 // Engine is the catalogue's engine of one process. It is safe for concurrent use.
@@ -198,6 +203,11 @@ func (e *Engine) Search(ctx context.Context, t Target, q discover.SearchQuery) (
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
+	if caps.Search == discover.SearchUpstream {
+		if withheld, err := e.withheld(ctx, t, q.Text); err != nil || withheld {
+			return discover.SearchPage{Total: 0, Done: true, Note: WithheldNote}, err
+		}
+	}
 	var page discover.SearchPage
 	err = e.call(ctx, t, CallSearch, q, &page, func(ctx context.Context, u discover.Upstream) (any, error) {
 		p, err := cat.Search(ctx, u, q)
@@ -209,6 +219,33 @@ func (e *Engine) Search(ctx context.Context, t Target, q discover.SearchQuery) (
 		return p, nil
 	})
 	return page, err
+}
+
+// WithheldNote is the note of a search the guard did not send (R-CUR-008).
+const WithheldNote = "The search was not sent to the upstream: a word of it names a package this repository keeps away from its upstream. " +
+	"Look the package up by its exact name."
+
+// withheld asks the search guard about the query as a whole and about each of its words, before anything of it leaves for an upstream
+// that answers searches itself (R-CUR-002, R-CUR-008): a term a blocking rule or an exclude pattern covers, and in mode onlyAllowed a
+// term no allowing rule covers, is not sent. An index the format holds itself (Debian's) is no upstream and needs no guard.
+func (e *Engine) withheld(ctx context.Context, t Target, text string) (bool, error) {
+	if e.o.Withheld == nil {
+		return false, nil
+	}
+	terms := []string{text}
+	if words := strings.Fields(text); len(words) > 1 {
+		terms = append(terms, words...)
+	}
+	for _, term := range terms {
+		away, err := e.o.Withheld(ctx, t.RepoID, term)
+		if err != nil || away {
+			if away {
+				e.o.Metrics.count(t.Repo, CallSearch, OutcomeWithheld)
+			}
+			return away, err
+		}
+	}
+	return false, nil
 }
 
 // Children answers one page of a level (R-CUR-007): 400 catalogue_not_offered where the repository's upstream lists none.

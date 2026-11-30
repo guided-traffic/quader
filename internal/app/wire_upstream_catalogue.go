@@ -66,6 +66,17 @@ func (a *App) buildCatalogue() (*catalogue.Engine, error) {
 		o.RepoBudget = limiterBudget{ls.NewLimiter(LimiterCatalogueRepository, cluster.ScopeCluster, float64(c.RequestsPerMinute)/60, c.RequestsPerMinute)}
 		o.PersonBudget = limiterBudget{ls.NewLimiter(LimiterCataloguePerson, cluster.ScopeCluster, float64(c.RequestsPerMinutePerPerson)/60, c.RequestsPerMinutePerPerson)}
 	}
+	if routing := part[virtualArea](a.parts).routing; routing != nil {
+		// The search guard: the decision a forwarded search of a virtual repository and NuGet's remote search ask too (R-CUR-002).
+		repos := a.Repositories()
+		o.Withheld = func(ctx context.Context, repoID int64, term string) (bool, error) {
+			repo, err := repos.ByID(ctx, repoID)
+			if err != nil {
+				return false, err
+			}
+			return routing.KeepsAway(ctx, nil, repo, term)
+		}
+	}
 	if a.tele != nil {
 		m, err := catalogue.NewMetrics(a.tele.metrics.Registry(), a.tele.metrics.Repos().Value)
 		if err != nil {
