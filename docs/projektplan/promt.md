@@ -567,6 +567,12 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   when a triggered job already waits (Coalesce). Gate: the thirteen (`ui-layout-test` once red in Firefox, `requests.spec.ts:79`, the
   open call not seen in 5 s while the machine ran an integration instance; alone 3 of 3 green — a finding), archtest, the builder's
   `bastion`, `bastionshared`, `bastionreg` green.
+- **The nightly on `dc26e416a` (46340142915), read 08:0x: green in every leg** (43 jobs): `failover` with `TestE1_08RateLimits` on the
+  default read class, `drain-load-b`, `-c` (the 403 gone), `-e`, `drain-roles`, `drain-load-pooler`, `cold-crash`, `nuget-ha`, the HA,
+  upgrade, backup and format legs. In `drain-load-e` the packages pod took 46 requests after its flip (229 ms, drain delay 15 s), so the
+  negative sample of the revised Q-HA-113 was not needed and is still unproven on a cluster; the api pod is logged without a sample with
+  its reason (one request 491 ms before the flip, `[1 0 0 0]`). Two CI monitors of the night stayed silent on a jq filter that did not
+  compile; filters are now tried once before a monitor is armed.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
