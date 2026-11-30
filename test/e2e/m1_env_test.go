@@ -678,24 +678,33 @@ func adminToken(t testing.TB) string {
 		// within R-AUTHZ-028's bound. /api/v1/authz/me is of the api family, so wait until the binding is
 		// in force on every api replica, as an administrator who read the command's result would: the edge
 		// balances per connection, so a count of answers does not show that each replica
-		// answered; the replicas are told apart by X-Quader-Replica.
+		// answered; the replicas are told apart by X-Quader-Replica. Right after a profile switch the edge still
+		// serves a terminating pod of the old rollout beside the new ones, so a count of replicas is not the test
+		// (drain-load-c of 2026-11-29: three answering replicas held the binding, a fourth that had started 13 s
+		// before did not yet and refused the next write): a round passes only when no answer lacked the binding and
+		// every ready api pod gave one.
 		replicas, _ := strconv.Atoi(strings.TrimSpace(kn(t, "get", "deployment", "quader-api", "-o", "jsonpath={.spec.replicas}")))
 		deadline := time.Now().Add(15 * time.Second)
 		for {
-			inForce := map[string]bool{}
+			inForce, lacking := map[string]bool{}, map[string]bool{}
 			for range 4 * max(replicas, 1) {
 				var me struct {
 					Capabilities []string `json:"capabilities"`
 				}
-				if r := a.get("/api/v1/authz/me"); r.Status == 200 && json.Unmarshal(r.Body, &me) == nil && slices.Contains(me.Capabilities, "endpoints:write") {
+				r := a.get("/api/v1/authz/me")
+				if r.Status == 200 && json.Unmarshal(r.Body, &me) == nil && slices.Contains(me.Capabilities, "projects:write") {
 					inForce[r.Replica()] = true
+				} else {
+					lacking[r.Replica()] = true
 				}
 			}
-			if len(inForce) >= max(replicas, 1) {
+			ready := readyAPIPods(t)
+			missing := slices.DeleteFunc(slices.Clone(ready), func(p string) bool { return inForce[p] })
+			if len(lacking) == 0 && len(missing) == 0 && len(inForce) >= max(replicas, 1) {
 				break
 			}
 			if time.Now().After(deadline) {
-				adminErr = fmt.Errorf("the admin binding of e2e-admin is in force on %d of %d api replicas after 15 s", len(inForce), replicas)
+				adminErr = fmt.Errorf("the admin binding of e2e-admin is not in force on every api replica after 15 s: held by %v, lacking on %v, no answer from the ready pods %v", sortedKeys(inForce), sortedKeys(lacking), missing)
 				return
 			}
 			time.Sleep(200 * time.Millisecond)
