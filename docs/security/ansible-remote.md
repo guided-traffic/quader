@@ -26,9 +26,10 @@ host or a URL a client sent.
 | 5 | The credential of the remote goes to the origin and to the `extraHosts` entries with `sendCredentials`, and nowhere else | the client's hop policy | the request carries no `Authorization` to a host the remote does not send it to |
 
 The address of an archive is the `download_url` of its version document, kept as a URL-map row (R-REPO-043) only for the archive of the
-document's own collection and version, and only when its host is the upstream's or an `extraHosts` entry: a version document that names its
-archive elsewhere is refused whole (502), so a document cannot send a fetch to a host the operator did not allow. It passes steps 3 to 5 again
-when it is used.
+document's own collection and version, and only when its host name is the upstream's or an `extraHosts` entry: a version document that names
+its archive on another host is refused whole (502). The format compares host names only, so an address on such a host at another port, or
+over `http` under an `https` upstream, is stored; the engine's check at the fetch (step 4) refuses `http` under `https` and the upstream's host
+at another port, so no request is sent and no credential leaves. An `extraHosts` entry matches a host name at any port, here and at the fetch.
 
 ## What is read of an upstream document
 
