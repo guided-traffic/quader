@@ -573,6 +573,13 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   negative sample of the revised Q-HA-113 was not needed and is still unproven on a cluster; the api pod is logged without a sample with
   its reason (one request 491 ms before the flip, `[1 0 0 0]`). Two CI monitors of the night stayed silent on a jq filter that did not
   compile; filters are now tried once before a monitor is armed.
+- **The owner, 08:1x, on System status in the morning** (the red 401 `session_expired` block with four calls under the session dialog):
+  "Ich liebe es, wie du das mit den technischen Details geklärt hast. Aber hier wünsche ich mir eine bessere Lösung. Der technische
+  Fehler kommt klar, vom ausgebliebenen Login. Ich denke es wäre besser, in diesem Zustand vielleicht nicht den technischen Fehler
+  anzuzeigen?" Offered A (no error block for a session 401, the dialog alone, a calm line "Sie sind abgemeldet. [Erneut anmelden]" that
+  stays after "Jetzt nicht", the data not kept, the refresh paused, every other error unchanged), B (the last data kept behind the dialog,
+  not recommended: it defeats the idle expiry) and C (the block kept, its details folded). **His choice: "Option A, bitte so bauen".**
+  Building (`.dev/briefs/session-end-calm.md`, 08:2x).
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
