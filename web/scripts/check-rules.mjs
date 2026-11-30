@@ -7,6 +7,8 @@
 //  - R-UI-126, R-UI-158: no link to the removed routes /setup, /browse and /admin/security (removed-routes-rule.mjs).
 //  - Q-UI-552: no bare <details> in a template: every fold is <quader-disclosure>, with the app's one chevron.
 //  - Q-UI-560: no icon stands directly in a table cell: it is one element with its word (status-rule.mjs).
+//  - R-UI-152: no hint and no placeholder asks for a principal's syntax (`user:`, `group:`, `sa:`): a person is chosen in the
+//    principal field (principal-syntax-rule.mjs).
 //  - R-UI-163: no row shows two word actions at once: several actions are the row's menu (row-actions-rule.mjs).
 //  - Q-UI-1006: no template interpolates a principal's reference (`…By`, `by`, `lastDownloader`) as it is; it goes through personName.
 //  - Q-UI-564: the word of a badge or a status starts with a capital (**Disabled**, not "disabled"), as the manual writes it.
@@ -39,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { numberFieldsWithoutWidth } from './field-width-rule.mjs';
 import { linksToRemovedRoutes } from './removed-routes-rule.mjs';
 import { bareIconsInCells } from './status-rule.mjs';
+import { principalSyntaxHints } from './principal-syntax-rule.mjs';
 import { wordActionsSideBySide } from './row-actions-rule.mjs';
 import { offTheLine } from './line-rule.mjs';
 import { separatorsOutsideTheRules } from './separator-rule.mjs';
@@ -128,6 +131,14 @@ for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('
   for (const { line, tag } of bareIconsInCells(readFileSync(file, 'utf8'))) {
     failed = true;
     console.error(`Q-UI-560: ${relative(root, file)}:${line}: an icon directly in a table cell; put it and its word into the badge or .icon-name: ${tag.split('\n')[0].trim()}`);
+  }
+}
+
+// A person is chosen in the principal field, never typed in a principal's syntax (R-UI-152).
+for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('.spec.ts'))) {
+  for (const { line, attribute } of principalSyntaxHints(readFileSync(file, 'utf8'))) {
+    failed = true;
+    console.error(`R-UI-152: ${relative(root, file)}:${line}: a hint or a placeholder asks for a principal's syntax; choose the person in quader-principal-field: ${attribute}`);
   }
 }
 

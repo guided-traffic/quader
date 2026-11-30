@@ -33,7 +33,7 @@ function asMember(role: 'reader' | 'developer' | 'maintainer' | 'owner') {
 }
 
 describe('Project members (R-UI-041)', () => {
-  it('R-UI-041 R-UI-150 R-UI-163 an Owner adds a member found by the lookup with a role, changes it and removes it with the row\'s word Remove', async () => {
+  it('R-UI-041 R-UI-150 R-UI-152 R-UI-163 an Owner adds a member found by the lookup with a role, changes it and removes it with the row\'s word Remove', async () => {
     const { fixture, root, get } = await renderScreen(ProjectMembersPage, {
       inputs: { project: 'web' },
       capabilities: [],

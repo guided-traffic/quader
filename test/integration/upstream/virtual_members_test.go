@@ -200,4 +200,21 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 			t.Fatalf("members in mobile %v", got)
 		}
 	})
+
+	t.Run("R-REPO-074 the cases asked the test upstream and no other", func(t *testing.T) {
+		const series = "quader_remote_upstream_requests_total{"
+		asked := 0
+		for _, line := range strings.Split(e.r.Metrics(t), "\n") {
+			if !strings.HasPrefix(line, series) {
+				continue
+			}
+			if !strings.Contains(line, `repo="upstream/npmjs"`) {
+				t.Errorf("an upstream other than the test upstream was asked: %s", line)
+			}
+			asked++
+		}
+		if asked == 0 || e.stub.Counts().Total() == 0 {
+			t.Fatalf("the test upstream was not asked (%d series, %d requests at the stub)", asked, e.stub.Counts().Total())
+		}
+	})
 }

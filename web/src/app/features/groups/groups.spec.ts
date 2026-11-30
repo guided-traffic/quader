@@ -34,7 +34,7 @@ describe('Groups (R-UI-025)', () => {
     expect(api.keys).toHaveLength(1);
   });
 
-  it('R-UI-025 R-UI-150 adding a manual member chosen from the search lists it with the source manual', async () => {
+  it('R-UI-025 R-UI-150 R-UI-152 adding a manual member chosen from the search lists it with the source manual', async () => {
     const { fixture, root, get } = await renderScreen(GroupDetail, { inputs: { name: 'platform' } });
     await choosePrincipal(fixture, root, 'Add a member', 'sam', '@sam');
     buttonByText(root, 'Add').click();

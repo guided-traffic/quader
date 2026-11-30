@@ -138,7 +138,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     expect(chips(root)).toEqual(['team-web-publish', 'not-yet-listed']);
   });
 
-  it('R-UI-035 R-UI-150 the groups of a system mapping are chosen from the search and kept by name', async () => {
+  it('R-UI-035 R-UI-150 R-UI-152 the groups of a system mapping are chosen from the search and kept by name', async () => {
     const { root, fixture } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com' } });
     expect(root.querySelector('quader-principal-field')).not.toBeNull();
     await choosePrincipal(fixture, root, 'Groups', 'leads', 'web-leads');

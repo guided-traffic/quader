@@ -1,6 +1,7 @@
 import { PolicyApi } from '../../api/authz-api';
 import { FakePolicyApi, samplePolicy } from '../../api/testing/access-fakes';
-import { chipTexts, renderScreen, settle, text } from '../../testing/screen';
+import { buttonByText, chipTexts, choosePrincipal, openFilters, renderScreen, settle, text } from '../../testing/screen';
+import type { PolicyFilters } from '../../api/authz-api';
 import { PolicyList } from './policy-list';
 
 describe('Policy list table and filter panel (R-UI-027, R-UI-020)', () => {
@@ -21,5 +22,22 @@ describe('Policy list table and filter panel (R-UI-027, R-UI-020)', () => {
     const { root } = await renderScreen(PolicyList, { inputs: { principal: 'user:alice' } });
     expect(chipTexts(root)).toEqual(['Principal: alice']);
     expect(root.querySelector('button.filter-toggle .filter-count')?.textContent).toBe('1');
+  });
+
+  it('R-UI-150 R-UI-152 the principal filter is chosen from the search and sent as the reference', async () => {
+    const { fixture, root, get } = await renderScreen(PolicyList);
+    const api = get(PolicyApi) as FakePolicyApi;
+    const seen: (string | undefined)[] = [];
+    const list = api.list.bind(api);
+    api.list = (filters: PolicyFilters) => {
+      seen.push(filters.principal);
+      return list(filters);
+    };
+    const drawer = await openFilters(fixture, root);
+    await choosePrincipal(fixture, drawer, 'Principal', 'sam', '@sam');
+    buttonByText(drawer, 'Apply filters').click();
+    await settle(fixture);
+    expect(seen.at(-1)).toBe('user:sam');
+    expect(chipTexts(root)).toEqual(['Principal: sam']);
   });
 });

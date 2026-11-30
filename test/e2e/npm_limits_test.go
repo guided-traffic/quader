@@ -16,7 +16,7 @@ import (
 // npmRetried matches the HTTP log line npm writes for each attempt answered 429 (--loglevel http): "attempt 1 failed with 429".
 var npmRetried = regexp.MustCompile(`attempt [0-9]+ failed with 429`)
 
-// TestNPMLimits_R_LIM_020_WhatNpmShowsAtARefusal is npm's one case of the download limits (R-LIM-039): how the client reacts to a
+// TestNPMLimits_R_LIM_020_R_LIM_039_WhatNpmShowsAtARefusal is npm's one case of the download limits (R-LIM-039): how the client reacts to a
 // refusal. The figures themselves are the integration set's. Each step has a repository of its own with a rule for every technical
 // token (the row's token is one): a request figure of one a second, whose 429 carries Retry-After 1, and a byte figure of one byte an
 // hour, which refuses the tarball after the package document. Payloads of a few hundred bytes.
@@ -24,7 +24,7 @@ var npmRetried = regexp.MustCompile(`attempt [0-9]+ failed with 429`)
 // npm retries a 429 twice with its own back-off and does not read Retry-After (measured with its defaults on 2026-11-20: the refused
 // tarball failed after 70 s, 10 s and 60 s of back-off). The case shortens the back-off to one and two seconds, so that it shows the
 // same attempts in seconds; what the defaults cost is in the manual's table.
-func TestNPMLimits_R_LIM_020_WhatNpmShowsAtARefusal(t *testing.T) {
+func TestNPMLimits_R_LIM_020_R_LIM_039_WhatNpmShowsAtARefusal(t *testing.T) {
 	fx := npmFx(t)
 	c := newNPMClient(t, fx, "npm11", 0)
 	name := "lim-" + fx.run

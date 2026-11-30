@@ -6,13 +6,14 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-// TestR_LIM_036_EveryRouteOfEveryFormatCountsByItsKind pins, per format, the kind of each route: the kind is the declaration
-// of what the download limits count (usage-and-limits.md R-LIM-007, R-LIM-036). Download is a download (admitted before its
-// status line, paced, a parallel lease); Metadata, Computed and Volatile are documents (their bytes count); Upload, Delete
-// and Admin are writes (requests, package_write). A route added to a format, or a format added to Quader, fails here until
-// its kinds are listed, the way R-API-079 holds the fetch of a version. The generic format has no routes: its protocol is
-// /files/, whose file is a download of the raw-file handler.
-func TestR_LIM_036_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T) {
+// TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind pins, per format, the kind of each route: the kind is the
+// declaration of what the download limits count (usage-and-limits.md R-LIM-007, R-LIM-036), so the table is R-LIM-009's tables of
+// the protocol requests of every format. Download is a download (admitted before its status line, paced, a parallel lease);
+// Metadata, Computed and Volatile are documents (their bytes count); Upload, Delete and Admin are writes (requests,
+// package_write). A route added to a format, or a format added to Quader, fails here until its kinds are listed, the way R-API-079
+// holds the fetch of a version. The generic format has no routes: its protocol is /files/, whose file is a download of the raw-file
+// handler.
+func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T) {
 	want := map[formats.ID]map[string]formats.RouteKind{
 		"ansible": {
 			"ansible.artifact.get":       formats.Download,

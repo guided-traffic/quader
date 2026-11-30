@@ -33,7 +33,7 @@ describe('System roles (R-UI-024)', () => {
     expect((get(RolesApi) as FakeRolesApi).calls.some((c) => c.startsWith('unbind'))).toBe(false);
   });
 
-  it('R-AUTHZ-022 R-UI-150 binds a role to a principal chosen from the search, reads the lists again and refreshes the caller\'s capabilities', async () => {
+  it('R-AUTHZ-022 R-UI-150 R-UI-152 binds a role to a principal chosen from the search, reads the lists again and refreshes the caller\'s capabilities', async () => {
     const { fixture, root, get } = await renderScreen(RoleBindings);
     const me = get(SessionApi) as FakeSessionApi;
     let refreshed = 0;

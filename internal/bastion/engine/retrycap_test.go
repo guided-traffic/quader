@@ -11,11 +11,11 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
 )
 
-// TestR_BAS_058_TheBastionsOwnRefusalsKeepTheFormatsLongestWait: a Bastion's own refusals (its block list, its limits, its
+// TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait: a Bastion's own refusals (its block list, its limits, its
 // failed-authentication timeout) tell a client of NuGet or Ansible Galaxy to wait at most the 30 s the format declares, in
 // Retry-After and in the RateLimit field's t, and name the true wait in the detail; npm and OCI, which declare no cap, are told
-// the true wait (R-BAS-029, R-BAS-058, Q-BAS-310).
-func TestR_BAS_058_TheBastionsOwnRefusalsKeepTheFormatsLongestWait(t *testing.T) {
+// the true wait (R-BAS-029, R-BAS-058, R-BAS-091, Q-BAS-310).
+func TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait(t *testing.T) {
 	s := newSiteHarness(t, options{})
 	paths := map[string]struct {
 		path string

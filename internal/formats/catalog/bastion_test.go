@@ -22,8 +22,8 @@ func TestR_BAS_058_RegisterHoldsTheBastionFactsToTheirRules(t *testing.T) {
 		says string
 	}{
 		"a status that is no rate limit":       {with("st418", BastionFacts{RateLimitedStatus: http.StatusTeapot}), "429 or 503"},
-		"a negative longest wait":              {with("neg", BastionFacts{RetryAfterMax: -time.Second}), "whole seconds"},
-		"a longest wait of a part of a second": {with("frac", BastionFacts{RetryAfterMax: 1500 * time.Millisecond}), "whole seconds"},
+		"a negative longest wait (R-BAS-091)":  {with("neg", BastionFacts{RetryAfterMax: -time.Second}), "whole seconds"},
+		"a part of a second (R-BAS-091)":       {with("frac", BastionFacts{RetryAfterMax: 1500 * time.Millisecond}), "whole seconds"},
 		"a header that is not canonical":       {with("canon", BastionFacts{ReplayHeaders: []string{"Docker-Distribution-API-Version"}}), "Docker-Distribution-Api-Version"},
 		"a name that is no header name":        {with("token", BastionFacts{ReplayHeaders: []string{"Bad Header"}}), "no header name"},
 		"an empty name":                        {with("empty", BastionFacts{ReplayHeaders: []string{""}}), "no header name"},
@@ -74,7 +74,7 @@ func TestR_BAS_058_RegisterHoldsTheBastionFactsToTheirRules(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a cap of 30 s is accepted and tells at most 30 s; no cap tells the true wait", func(t *testing.T) {
+	t.Run("R-BAS-091 a cap of 30 s is accepted and tells at most 30 s; no cap tells the true wait", func(t *testing.T) {
 		r := NewRegistry()
 		r.Register(with("nuget", BastionFacts{RetryAfterMax: 30 * time.Second}))
 		nuget, _ := r.Lookup("nuget")

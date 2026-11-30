@@ -2137,7 +2137,7 @@ The rule that holds every format, built and future, to these figures is part of 
   each example of each `Download` route of a format with a `GET` against a host whose admission refuses, and fails unless the
   answer is 429 in the format's shape with nothing of the body written (or 503, for a format that declares it for a rate limit: the ClamAV
   definitions and Ansible Galaxy, [bastion.md](bastion.md) Q-BAS-453); and `formats/all` pins, per format, the kind of each route
-  name in a table (`TestR_LIM_036_EveryRouteOfEveryFormatCountsByItsKind`), so a new route or a new format fails until its kinds are
+  name in a table (`TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind`), so a new route or a new format fails until its kinds are
   listed there, the way `TestR_API_079_…` holds `VersionFetch`.
 
 ### R-LIM-037 · The hook for background downloads

@@ -183,7 +183,7 @@ describe('User detail (R-UI-024)', () => {
     expect((get(IdentityApi) as FakeIdentityApi).calls).toContain('changeUserGroups alice + -platform');
   });
 
-  it('R-UI-150 a group is added from the search and sent by its name', async () => {
+  it('R-UI-150 R-UI-152 a group is added from the search and sent by its name', async () => {
     const { fixture, root, get } = await renderScreen(UserDetail, { inputs: { username: 'alice' } });
     await choosePrincipal(fixture, root, 'Add to group', 'leads', 'web-leads');
     buttonByText(root.querySelector('form.toolbar') as HTMLElement, 'Add').click();

@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// TestOCILimits_R_LIM_020_WhatDockerAndPodmanShowAtARefusal is the registry's one case of the download limits (R-LIM-039): how docker
+// TestOCILimits_R_LIM_020_R_LIM_039_WhatDockerAndPodmanShowAtARefusal is the registry's one case of the download limits (R-LIM-039): how docker
 // and podman react to a refusal. The figures themselves are the integration set's. Each step has a repository of its own with a rule
 // for every technical token (the publisher's token is one): a request figure of one a second, whose 429 carries Retry-After 1, and a
 // byte figure of one byte an hour, which refuses the image's content after the manifest of its tag. One image of a few hundred bytes.
@@ -22,7 +22,7 @@ import (
 // Retry-After says up to 60 s, five times, and the whole pull three times more: at a request figure it succeeds; at a byte figure,
 // whose wait is up to an hour, it fails only after about 20 minutes (measured once on 2026-11-20, in the manual's table), which is
 // why podman meets the request figure only here.
-func TestOCILimits_R_LIM_020_WhatDockerAndPodmanShowAtARefusal(t *testing.T) {
+func TestOCILimits_R_LIM_020_R_LIM_039_WhatDockerAndPodmanShowAtARefusal(t *testing.T) {
 	fx := ociFx(t)
 	host := ociRegistryHost(t)
 	repo := func(t *testing.T, purpose string, figures map[string]any) string {

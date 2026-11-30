@@ -175,7 +175,7 @@ describe('Token administration (R-UI-030)', () => {
     expect(root.querySelector('tbody button')).toBeNull();
   });
 
-  it('R-UI-150 the owner filter is chosen from the search: a user by its username, a project\'s service account by sa:<name>', async () => {
+  it('R-UI-150 R-UI-152 the owner filter is chosen from the search: a user by its username, a project\'s service account by sa:<name>', async () => {
     const { fixture, root, get } = await renderScreen(TokenAdmin);
     const api = get(TokensApi) as FakeTokensApi;
     let drawer = await openFilters(fixture, root);

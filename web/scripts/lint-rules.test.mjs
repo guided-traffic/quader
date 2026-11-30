@@ -7,6 +7,7 @@ import { ESLint } from 'eslint';
 import { numberFieldsWithoutWidth } from './field-width-rule.mjs';
 import { linksToRemovedRoutes } from './removed-routes-rule.mjs';
 import { bareIconsInCells } from './status-rule.mjs';
+import { principalSyntaxHints } from './principal-syntax-rule.mjs';
 import { wordActionsSideBySide } from './row-actions-rule.mjs';
 import { offTheLine } from './line-rule.mjs';
 import { separatorsOutsideTheRules } from './separator-rule.mjs';
@@ -163,6 +164,23 @@ test('R-UI-145 an icon directly in a table cell fails the check, an icon inside 
   assert.equal(bareIconsInCells('<table>\n<tr>\n<td><span class="material-icons">x</span></td>')[0].line, 3);
 });
 
+test('R-UI-152 a hint or a placeholder that asks for user:, group: or sa: fails the check, one that says to type a name passes', () => {
+  const bad = [
+    '<quader-text-field label="Principal" placeholder="user:alice or group:web" />',
+    '<quader-text-field\n  label="Owner"\n  hint="A username, or sa:<name> for a service account"\n/>',
+    "<input placeholder='group:leads' />",
+  ];
+  for (const t of bad) assert.equal(principalSyntaxHints(t).length, 1, t);
+  const good = [
+    '<quader-principal-field label="Principal" hint="A user, a group or a service account: type its name." />',
+    '<quader-text-field label="Repository" placeholder="web/npm-local" />',
+    '<quader-text-field label="Hint" hint="The repository\'s key, as in npm-local" />',
+    '<p>user: {{ name }}</p>',
+  ];
+  for (const t of good) assert.deepEqual(principalSyntaxHints(t), [], t);
+  assert.equal(principalSyntaxHints('<form>\n<input\n placeholder="sa:deployer" />')[0].line, 3);
+});
+
 test('R-UI-163 two word actions in one row fail the check, one word, a menu with the copy beside it and words of other branches pass', () => {
   const bad = [
     '<td class="actions">\n  <a class="btn btn-tertiary" routerLink="x">Edit</a>\n  <a class="btn btn-tertiary" routerLink="y">Test</a>\n</td>',
@@ -262,7 +280,7 @@ test('R-UI-047 the rewrite takes the extraction\'s order and notes and keeps eve
   assert.equal(rewrite(extracted, out), out, 'a second rewrite changes nothing');
 });
 
-test('R-UI-175 vertical-align: middle and align-items: last baseline fail the check, the line rule and a table cell\'s alignment pass', () => {
+test('R-UI-175 R-UI-176 vertical-align: middle and align-items: last baseline fail the check, the line rule and a table cell\'s alignment pass', () => {
   const bad = [
     '.material-icons.inline {\n  font-size: 1.125rem;\n  vertical-align: middle;\n}',
     ':host {\n  display: inline-block;\n  vertical-align: middle;\n}',

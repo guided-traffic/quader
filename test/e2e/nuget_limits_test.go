@@ -14,11 +14,11 @@ import (
 	"github.com/guided-traffic/quader/test/nugetstub"
 )
 
-// TestNuGetLimits_R_LIM_020_WhatDotnetShowsAtARefusal is NuGet's one case of the download limits (R-LIM-039): how dotnet restore reacts
+// TestNuGetLimits_R_LIM_020_R_LIM_039_WhatDotnetShowsAtARefusal is NuGet's one case of the download limits (R-LIM-039): how dotnet restore reacts
 // to a refusal. The figures themselves are the integration set's. Each step has a repository of its own with a rule for every technical
 // token (the publisher's token is one): a request figure of one a second, whose 429 carries Retry-After 1, and a byte figure of one byte
 // an hour, which refuses the package after its version list. One package of about a kilobyte.
-func TestNuGetLimits_R_LIM_020_WhatDotnetShowsAtARefusal(t *testing.T) {
+func TestNuGetLimits_R_LIM_020_R_LIM_039_WhatDotnetShowsAtARefusal(t *testing.T) {
 	fx := nugetFx(t)
 	id := "E2e.Limits" + fx.run
 	pkg := nugetstub.Nupkg(&nugetstub.Package{ID: id, Description: "a package of the limits' case"}, nugetstub.Version{Version: "1.0.0", Listed: true})

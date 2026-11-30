@@ -38,7 +38,7 @@ function projectOwner(role: 'owner' | 'maintainer' = 'owner') {
 }
 
 describe('The project policy editor (R-UI-041, R-AUTHZ-026)', () => {
-  it('R-UI-041 R-UI-150 a new project policy is named within the project, names its project and finds principals through the lookup', async () => {
+  it('R-UI-041 R-UI-150 R-UI-152 a new project policy is named within the project, names its project and finds principals through the lookup', async () => {
     const { fixture, root, get } = await renderScreen(PolicyEditor, {
       inputs: { project: 'web' },
       capabilities: [],

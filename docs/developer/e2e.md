@@ -355,11 +355,11 @@ new cases (`QUADER_E2E_RUN`), so the seconds include the fixture the full set bu
 
 | Set | Case | Client | Seconds the leg gains | Bytes moved |
 |---|---|---|---|---|
-| `npm` | `TestNPMLimits_R_LIM_020_WhatNpmShowsAtARefusal` | npm 11 | 33 | one tarball of a few hundred bytes |
-| `nuget` | `TestNuGetLimits_R_LIM_020_WhatDotnetShowsAtARefusal` | dotnet restore | 59 | one package of about a kilobyte |
-| `oci` | `TestOCILimits_R_LIM_020_WhatDockerAndPodmanShowAtARefusal`, `TestOCILimits_F161_SignInsAndPullsFromOneAddressMeetNoAnonymousBudget`, `TestOCILimits_R_API_016_APushOfManyTinyLayersMeetsTheWriteClass`, `TestOCIProbe_R_REPO_065_ManifestInspectThroughAVirtualRepositoryDownloadsTheImage` | docker, podman | 63 (37, 12, 13 and 1) | images of a few hundred bytes; the push 40 layers of a few bytes |
-| `deb` | `TestDebLimits_R_LIM_020_WhatAptShowsAtARefusal` | APT 3.0 (Debian 13) | 40 | one package of about a kilobyte |
-| `ansible` | `TestAnsibleLimits_R_LIM_020_WhatAnsibleGalaxyShowsAtARefusal` | ansible-galaxy 2.21 | 36 | one collection of a few KB |
+| `npm` | `TestNPMLimits_R_LIM_020_R_LIM_039_WhatNpmShowsAtARefusal` | npm 11 | 33 | one tarball of a few hundred bytes |
+| `nuget` | `TestNuGetLimits_R_LIM_020_R_LIM_039_WhatDotnetShowsAtARefusal` | dotnet restore | 59 | one package of about a kilobyte |
+| `oci` | `TestOCILimits_R_LIM_020_R_LIM_039_WhatDockerAndPodmanShowAtARefusal`, `TestOCILimits_F161_SignInsAndPullsFromOneAddressMeetNoAnonymousBudget`, `TestOCILimits_R_API_016_APushOfManyTinyLayersMeetsTheWriteClass`, `TestOCIProbe_R_REPO_065_ManifestInspectThroughAVirtualRepositoryDownloadsTheImage` | docker, podman | 63 (37, 12, 13 and 1) | images of a few hundred bytes; the push 40 layers of a few bytes |
+| `deb` | `TestDebLimits_R_LIM_020_R_LIM_039_WhatAptShowsAtARefusal` | APT 3.0 (Debian 13) | 40 | one package of about a kilobyte |
+| `ansible` | `TestAnsibleLimits_R_LIM_020_R_LIM_039_WhatAnsibleGalaxyShowsAtARefusal` | ansible-galaxy 2.21 | 36 | one collection of a few KB |
 
 The cases of the curation of a remote (R-CUR-022, [Q-CUR-161](../spec/remote-curation.md#q-cur-161--each-formats-end-to-end-case-is-the-remotes-own-refusal-an-allow-and-a-download-ahead-what-the-clients-print-is-measured)),
 measured locally on `linux/arm64` on 2026-11-24, each set run with only its case (`QUADER_E2E_RUN`); the seconds are the case's own after
@@ -3310,7 +3310,7 @@ All identifiers are synthetic (`GHSA-aaaa-…`, `MAL-2026-…`) and follow the r
 | NuGet | `MAL-2026-1301` | `Contoso.Json.Codecs@1.0.0` | malicious, `versions[]` only |
 | NuGet | `GHSA-aaaa-aaaa-0102` | `Contoso.Util`: `2.0.0` | `last_affected`, CVSS 5.3 (medium) |
 
-The NuGet names and versions are those of the NuGet test upstream's default corpus; `TestNuGetFixtureMatchesTheNuGetUpstream` fails when the two drift. The npm
+The NuGet names and versions are those of the NuGet test upstream's default corpus; `TestR_VULN_029_NuGetFixtureMatchesTheNuGetUpstream` fails when the two drift. The npm
 packages `quader-test-*` are not in the npm test upstream's generated corpus: a test publishes them (to a local repository, or through the upstream's
 `/-/stub/publish`) and `left-pad` is in its corpus.
 

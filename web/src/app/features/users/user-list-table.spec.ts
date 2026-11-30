@@ -68,7 +68,7 @@ describe('Users list table and filter panel (R-UI-024, R-UI-020)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-UI-150 the group filter is chosen from the search and sent by the group\'s name', async () => {
+  it('R-UI-150 R-UI-152 the group filter is chosen from the search and sent by the group\'s name', async () => {
     const { fixture, root, get } = await renderScreen(UserList);
     const api = get(IdentityApi) as FakeIdentityApi;
     const seen: (string | undefined)[] = [];

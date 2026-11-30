@@ -114,7 +114,7 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
     expect(text(root)).toContain('Web platform');
   });
 
-  it('R-UI-041 R-AUTHZ-026 R-UI-150 creates a project with a first Owner group chosen from the search, then opens it', async () => {
+  it('R-UI-041 R-AUTHZ-026 R-UI-150 R-UI-152 creates a project with a first Owner group chosen from the search, then opens it', async () => {
     const { fixture, root, get } = await renderScreen(ProjectsHome);
     buttonByText(root, 'New project').click();
     await settle(fixture);

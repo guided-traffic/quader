@@ -131,7 +131,7 @@ describe('Policy editor (R-UI-027)', () => {
     expect(text(root)).toContain('Fix the problems in the preview first');
   });
 
-  it('R-UI-027 R-UI-150 creating through the editor sends the same document the API takes, with an idempotency key', async () => {
+  it('R-UI-027 R-UI-150 R-UI-152 creating through the editor sends the same document the API takes, with an idempotency key', async () => {
     const { fixture, root, get } = await renderScreen(PolicyEditor);
     typeInto(root, 'Name', 'team-x');
     typeInto(root, 'Repository selectors', 'npm-internal\nnpm-team-*');
@@ -238,7 +238,7 @@ describe('Policy editor (R-UI-027)', () => {
     expect(text(root.querySelector('.tester + p')!)).toContain('no include pattern matches');
   });
 
-  it('R-UI-027 "Try it" explains an allowed and a denied question from the draft, in order', async () => {
+  it('R-UI-027 R-UI-152 "Try it" explains an allowed and a denied question from the draft, in order', async () => {
     const { fixture, root } = await renderScreen(PolicyEditor, {
       inputs: { name: 'team-web-publish' },
       setup: (get) => {

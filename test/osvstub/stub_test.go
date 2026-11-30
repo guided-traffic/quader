@@ -127,7 +127,7 @@ func md5b64(b []byte) string {
 	return base64.StdEncoding.EncodeToString(s[:])
 }
 
-func TestLayoutAndHeaders(t *testing.T) { // R-VULN-004, R-VULN-029
+func TestR_VULN_029_LayoutAndHeaders(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 
 	if r := f.get("/ecosystems.txt"); r.status != 200 || string(r.body) != "npm\nNuGet\n" {
@@ -209,7 +209,7 @@ func TestChangeFileAndRecords(t *testing.T) { // R-VULN-004
 	}
 }
 
-func TestConditionalRequests(t *testing.T) { // R-VULN-004: If-None-Match ends a run as unchanged
+func TestR_VULN_029_ConditionalRequests(t *testing.T) { // R-VULN-004: If-None-Match ends a run as unchanged
 	f := newServer(t, Config{})
 	for _, p := range []string{"/npm/all.zip", "/npm/modified_id.csv", "/NuGet/all.zip", "/ecosystems.txt", KEVPath, "/npm/" + IDVuln + ".json"} {
 		first := f.get(p)
@@ -253,7 +253,7 @@ func TestConditionalRequests(t *testing.T) { // R-VULN-004: If-None-Match ends a
 	}
 }
 
-func TestRange(t *testing.T) { // R-VULN-004: a ranged read of the change file; a switch turns it off
+func TestR_VULN_029_Range(t *testing.T) { // R-VULN-004: a ranged read of the change file; a switch turns it off
 	f := newServer(t, Config{})
 	full := f.get("/npm/modified_id.csv")
 
@@ -293,7 +293,7 @@ func TestRange(t *testing.T) { // R-VULN-004: a ranged read of the change file; 
 	}
 }
 
-func TestFaultError(t *testing.T) { // R-VULN-004, R-VULN-029
+func TestR_VULN_029_FaultError(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 	f.mustControl(http.MethodPut, "/-/stub/faults/npm", Fault{Error: 500})
 	for _, p := range []string{"/npm/all.zip", "/npm/modified_id.csv", "/npm/" + IDVuln + ".json"} {
@@ -320,7 +320,7 @@ func TestFaultError(t *testing.T) { // R-VULN-004, R-VULN-029
 	}
 }
 
-func TestFaultSlow(t *testing.T) { // R-VULN-004, R-VULN-029
+func TestR_VULN_029_FaultSlow(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 	f.mustControl(http.MethodPut, "/-/stub/faults/npm", Fault{DelayMS: 150, Scope: "changes"})
 	start := time.Now()
@@ -335,7 +335,7 @@ func TestFaultSlow(t *testing.T) { // R-VULN-004, R-VULN-029
 	}
 }
 
-func TestFaultTruncated(t *testing.T) { // R-VULN-004, R-VULN-029
+func TestR_VULN_029_FaultTruncated(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 	good := f.get("/npm/all.zip")
 	f.mustControl(http.MethodPut, "/-/stub/faults/npm", Fault{Truncate: true})
@@ -351,7 +351,7 @@ func TestFaultTruncated(t *testing.T) { // R-VULN-004, R-VULN-029
 	}
 }
 
-func TestFaultAborted(t *testing.T) { // R-VULN-004, R-VULN-029
+func TestR_VULN_029_FaultAborted(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 	f.mustControl(http.MethodPut, "/-/stub/faults/npm", Fault{Abort: true, Scope: "archive"})
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, f.srv.URL+"/npm/all.zip", nil)
@@ -365,7 +365,7 @@ func TestFaultAborted(t *testing.T) { // R-VULN-004, R-VULN-029
 	}
 }
 
-func TestFaultDigestMismatch(t *testing.T) { // R-VULN-004, R-VULN-029
+func TestR_VULN_029_FaultDigestMismatch(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 	f.mustControl(http.MethodPut, "/-/stub/faults/npm", Fault{DigestMismatch: true})
 	r := f.get("/npm/all.zip")
@@ -385,7 +385,7 @@ func TestFaultDigestMismatch(t *testing.T) { // R-VULN-004, R-VULN-029
 	}
 }
 
-func TestFaultInvalidRecords(t *testing.T) { // R-VULN-004, R-VULN-029
+func TestR_VULN_029_FaultInvalidRecords(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{Filler: 100})
 	f.mustControl(http.MethodPut, "/-/stub/faults/npm", Fault{InvalidPercent: 2})
 	n := len(f.stub.IDs("npm"))
@@ -418,7 +418,7 @@ func TestFaultInvalidRecords(t *testing.T) { // R-VULN-004, R-VULN-029
 	}
 }
 
-func TestFaultShrink(t *testing.T) { // R-VULN-004, R-VULN-029
+func TestR_VULN_029_FaultShrink(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{Filler: 100})
 	n := len(f.stub.IDs("npm"))
 	f.mustControl(http.MethodPut, "/-/stub/faults/npm", Fault{ShrinkPercent: 30})
@@ -434,7 +434,7 @@ func TestFaultShrink(t *testing.T) { // R-VULN-004, R-VULN-029
 	}
 }
 
-func TestFaultNotFound(t *testing.T) { // R-VULN-004, R-VULN-029
+func TestR_VULN_029_FaultNotFound(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 	f.mustControl(http.MethodPut, "/-/stub/faults/npm", Fault{NotFound: []string{IDVuln}})
 	if r := f.get("/npm/" + IDVuln + ".json"); r.status != 404 {
@@ -448,7 +448,7 @@ func TestFaultNotFound(t *testing.T) { // R-VULN-004, R-VULN-029
 	}
 }
 
-func TestFaultControl(t *testing.T) { // R-VULN-004, R-VULN-029
+func TestR_VULN_029_FaultControl(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 	f.mustControl(http.MethodPut, "/-/stub/faults/NuGet", Fault{Error: 500})
 	var got map[string]Fault
@@ -645,7 +645,7 @@ func TestFillerLoweredFromAboveTenThousand(t *testing.T) {
 	}
 }
 
-func TestKEV(t *testing.T) { // R-VULN-008
+func TestR_VULN_029_KEV(t *testing.T) { // R-VULN-008
 	f := newServer(t, Config{})
 	type catalog struct {
 		Title           string
@@ -822,7 +822,7 @@ func TestStartIsTLSOnly(t *testing.T) {
 	}
 }
 
-func TestFixtureContent(t *testing.T) { // R-VULN-006 id rules, R-VULN-029 fixture
+func TestR_VULN_029_FixtureContent(t *testing.T) { // R-VULN-006 id rules, R-VULN-029 fixture
 	idRule := regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 	fix := DefaultFixture()
 	seen := map[string]bool{}
@@ -872,7 +872,7 @@ func TestFixtureContent(t *testing.T) { // R-VULN-006 id rules, R-VULN-029 fixtu
 	}
 }
 
-func TestFixtureRecords(t *testing.T) { // R-VULN-029
+func TestR_VULN_029_FixtureRecords(t *testing.T) { // R-VULN-029
 	fix := DefaultFixture()
 	byID := func(eco, id string) Advisory {
 		for _, r := range fix.Base[eco] {
@@ -916,7 +916,7 @@ func TestFixtureRecords(t *testing.T) { // R-VULN-029
 
 // The NuGet fixture names versions of the NuGet test upstream's default corpus; this test is the check that the two
 // stay in step.
-func TestNuGetFixtureMatchesTheNuGetUpstream(t *testing.T) { // R-VULN-029
+func TestR_VULN_029_NuGetFixtureMatchesTheNuGetUpstream(t *testing.T) { // R-VULN-029
 	corpus := nugetstub.Default()
 	for _, want := range []struct{ id, version string }{
 		{NuGetHigh, "13.0.1"}, {NuGetHigh, "13.0.3"}, {NuGetMal, "1.0.0"}, {NuGetMedium, "2.0.0"}, {NuGetLate, "2.1.0"},

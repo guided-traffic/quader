@@ -330,6 +330,26 @@ func TestAPIOperations(t *testing.T) {
 				t.Fatalf("members: %v", got)
 			}
 		}
+		t.Run("R-API-078 a member's row carries its ID, and a user's its display name and avatar; the answer of a write does not", func(t *testing.T) {
+			want(t, next().call(patch, "/api/v1/users/alice", admin, map[string]any{"displayName": "Alice A"}, "If-Match", "*"), 200, "")
+			rows := map[string]map[string]any{}
+			for _, m := range list(t, next().call(get, "/api/v1/groups/team-web/members", admin, nil)) {
+				rows[str(m, "principal")] = m
+			}
+			u, sa := rows["alice"], rows["sa:ci-bot"]
+			if str(u, "id") != alice.ID || str(u, "displayName") != "Alice A" || u["avatarUrl"] != nil {
+				t.Fatalf("the user's row: %v", u)
+			}
+			if str(sa, "id") == "" || sa["displayName"] != nil || sa["avatarUrl"] != nil {
+				t.Fatalf("the service account's row: %v", sa)
+			}
+			rp := next().call(patch, "/api/v1/groups/team-web/members", admin, map[string]any{"add": []string{"alice"}})
+			for _, m := range list(t, rp) {
+				if _, has := m["id"]; has {
+					t.Fatalf("the answer of a write carries an ID: %v", m)
+				}
+			}
+		})
 		// alice is also a member through the provider; removing the manual membership keeps the group.
 		e.exec(`INSERT INTO group_membership (group_id, member_id, source) SELECT g.id, u.id, 'oidc:corp' FROM principal g, principal u WHERE g.name = 'team-web' AND g.kind = 'group' AND u.name = 'alice' AND u.kind = 'user'`)
 		rp = next().call(patch, "/api/v1/groups/team-web/members", admin, map[string]any{"remove": []string{"alice"}})

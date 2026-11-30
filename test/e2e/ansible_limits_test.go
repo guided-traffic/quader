@@ -8,12 +8,12 @@ import (
 	"time"
 )
 
-// TestAnsibleLimits_R_LIM_020_WhatAnsibleGalaxyShowsAtARefusal is Ansible Galaxy's one case of the download limits (R-LIM-039): how
+// TestAnsibleLimits_R_LIM_020_R_LIM_039_WhatAnsibleGalaxyShowsAtARefusal is Ansible Galaxy's one case of the download limits (R-LIM-039): how
 // ansible-galaxy reacts to a refusal. The figures themselves are the integration set's. Each step has a repository of its own with a
 // rule for every technical token (the publisher's token is one): a request figure of one a second, whose refusal carries Retry-After 1, and
 // a byte figure of one byte an hour, which refuses the archive of an install once a document has used the hour up. One collection of a
 // few kilobytes, on ansible-core 2.21.
-func TestAnsibleLimits_R_LIM_020_WhatAnsibleGalaxyShowsAtARefusal(t *testing.T) {
+func TestAnsibleLimits_R_LIM_020_R_LIM_039_WhatAnsibleGalaxyShowsAtARefusal(t *testing.T) {
 	fx := ansibleFx(t)
 	env := tokenEnvVar + "=" + fx.token
 	col := collection{ns: "e2e" + fx.run, name: "limits", version: "1.0.0"}

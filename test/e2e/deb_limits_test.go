@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// TestDebLimits_R_LIM_020_WhatAptShowsAtARefusal is APT's one case of the download limits (R-LIM-039): how apt-get reacts to a refusal.
+// TestDebLimits_R_LIM_020_R_LIM_039_WhatAptShowsAtARefusal is APT's one case of the download limits (R-LIM-039): how apt-get reacts to a refusal.
 // The figures themselves are the integration set's. Each step has a repository of its own with a rule for every technical token (the
 // publisher's token is one): a request figure of one a second, whose 429 carries Retry-After 1, and a byte figure of one byte an hour,
 // which refuses the package after the indexes. One package of about a kilobyte, on the Debian 13 client (APT 3.0).
@@ -17,7 +17,7 @@ import (
 // failed after 90 s (measured 2026-11-20). The byte step caps APT's wait at one second (Acquire::Retries::Delay::Maximum), so it shows the
 // same attempts in seconds; what the defaults cost is in the manual's table. The request step keeps the defaults: a refused request is
 // in no window (R-LIM-017), so a retry after the second its Retry-After names is admitted.
-func TestDebLimits_R_LIM_020_WhatAptShowsAtARefusal(t *testing.T) {
+func TestDebLimits_R_LIM_020_R_LIM_039_WhatAptShowsAtARefusal(t *testing.T) {
 	fx := debFx(t)
 	name := fx.name("limits")
 	repo := func(t *testing.T, purpose string, figures map[string]any) (string, *aptClient) {

@@ -1774,7 +1774,7 @@ Acceptance criteria:
   configured credentials (R-AUTH-002).
 - A blocked address, a refused request and a failed-authentication timeout of 15 minutes answer on a NuGet and an Ansible Galaxy path
   `Retry-After: 30` and `t=30`, on an npm and an OCI path `900`, and name "15 minutes" in the detail on all four
-  (`TestR_BAS_058_TheBastionsOwnRefusalsKeepTheFormatsLongestWait`, unit, milliseconds).
+  (`TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait`, unit, milliseconds).
 
 ## The cache
 
@@ -3965,7 +3965,7 @@ Acceptance criteria:
 
 - Unit (`internal/bastion/engine`, milliseconds): a block, a request limit and a failed-authentication timeout of 15 minutes answer
   `Retry-After: 30` and `t=30` on NuGet's and Galaxy's paths, `900` on npm's and OCI's, and "15 minutes" in every detail
-  (`TestR_BAS_058_TheBastionsOwnRefusalsKeepTheFormatsLongestWait`); the wait is rounded once (`TestR_BAS_029_ARefusalNamesOneWait`).
+  (`TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait`); the wait is rounded once (`TestR_BAS_029_ARefusalNamesOneWait`).
 - Kit (every format, milliseconds): check 19 holds `WriteError` to the declaration; the `testformat` defects `CapsRetryAfterUndeclared`
   and `DeclaresRetryAfterCap` fail it (`TestR_BAS_058_KitCheck19`'s table in `testformat`).
 - Unit (`internal/api/v1`, `internal/bastion/iface`, `internal/formats/catalog`): the handshake's table carries 30 for NuGet and Ansible
@@ -13439,7 +13439,7 @@ Its entry in the decision log: [ADR-299](../decisions.md#adr-299--the-longest-wa
 Context: the main installation tells NuGet's and Ansible Galaxy's clients at most 30 s (`maxRetryAfter` in each format's `WriteError`),
 because their clients count a wait against the timeout of the whole command. A Bastion renders its own refusals without the format's
 code and told them the whole wait: up to 24 hours for a block (W-34, the planner's finding E2, reproduced by
-`TestR_BAS_058_TheBastionsOwnRefusalsKeepTheFormatsLongestWait` on the unchanged code: `Retry-After: 900` and `t=900` on both formats'
+`TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait` on the unchanged code: `Retry-After: 900` and `t=900` on both formats'
 paths). The question is where the cap lives so that both sides apply the same one, for every format to come.
 
 | Option | What it means | For | Against |

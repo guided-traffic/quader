@@ -150,7 +150,7 @@ describe('Audit log', () => {
     expect(span).toBe(7 * 24 * 3_600_000);
   });
 
-  it('R-UI-037 R-UI-150 Apply puts the filters into the URL and keeps the other parameters; the actor is chosen from the search', async () => {
+  it('R-UI-037 R-UI-150 R-UI-152 Apply puts the filters into the URL and keeps the other parameters; the actor is chosen from the search', async () => {
     const { root, fixture, router } = await open();
     const drawer = await openFilters(fixture, root);
     await choosePrincipal(fixture, drawer, 'Actor', 'sam', '@sam');

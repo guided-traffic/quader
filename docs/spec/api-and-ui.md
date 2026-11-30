@@ -2504,10 +2504,12 @@ role that holds it pairs with `identities:read` (R-AUTHZ-010). They search throu
 - The members of a group (`GET /api/v1/groups/{name}/members`, `identities:read`) carry each member's `id`, and a user's
   `displayName` and `avatarUrl`, so a member's row shows what the field's row shows (R-UI-151). The answer of a write does not.
 
-Acceptance criteria (`TestR_API_060_TheAnswerHoldsAMemberPerKindAsked`, `TestR_API_061_TheAdminKindsAreRefusedBeforeAnyLookup`,
-`TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead` in `test/integration/search`): `kind=user,group,service_account` answers the
+Acceptance criteria (their subtests carry R-API-078: `TestR_API_060_TheAnswerHoldsAMemberPerKindAsked` and
+`TestR_API_061_TheAdminKindsAreRefusedBeforeAnyLookup` in `internal/api/v1`, `TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead`
+in `test/integration/search`, the members' rows in `test/integration/identity`): `kind=user,group,service_account` answers the
 members `users`, `groups` and `serviceAccounts`; `kind=service_account` without `identities:read` answers 403 the same for every `q`;
-the administrator's `q=bot&kind=service_account` names the instance-wide `bot` with `project: null`.
+the administrator's `q=bot&kind=service_account` names the instance-wide `bot` with `project: null`; a group's members carry `id`, a
+user's `displayName` and `avatarUrl`, and the answer of a write carries none of them.
 
 ### R-API-082 · The operations of usage, limits and technical tokens
 Priority: **MVP** · Covers: BEYOND-030
@@ -8358,8 +8360,8 @@ Looked at and not a place that names a principal: the exposure rule editor (pack
 (a status and a justification), a CI mapping's **Policies** (policies, not principals; they keep the name picker of Q-UI-334), the
 project's service accounts and the profile (they create or show one principal, they do not name another).
 
-Acceptance criteria: the unit tests of R-UI-150 per place; no template of `web/src/app` holds a hint or a placeholder with
-`user:`, `group:` or `sa:`.
+Acceptance criteria: the unit tests of R-UI-150 per place, whose names carry R-UI-152; no template of `web/src/app` holds a hint or a
+placeholder with `user:`, `group:` or `sa:` (`principal-syntax-rule.mjs`, run by `check-rules.mjs`, tested by `lint-rules.test.mjs`).
 
 ### R-UI-158 · The security dashboard is the auditor's page, under Your work
 Priority: **MVP** · Covers: quader-only

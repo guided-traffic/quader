@@ -6537,11 +6537,12 @@ Acceptance criteria:
 ### R-HA-049 · Platform prerequisites and network locality
 Priority: **MVP** · Covers: HA-068, HA-008
 
-**Status.** The platform matrix is built as the install half of the acceptance: the job `k8s-matrix` of the nightly
+**Status.** Partly built: the install half of the acceptance. The job `k8s-matrix` of the nightly
 ([performance.yml](../../.github/workflows/performance.yml), [deploy/dev/k8s-matrix.sh](../../deploy/dev/k8s-matrix.sh),
 [Q-HA-274](#q-ha-274--the-platform-matrix-is-a-light-kind-leg-per-kubernetes-version-and-helm-major-that-installs-the-chart-without-starting-its-pods))
-installs the chart on kind with Kubernetes 1.34 and 1.37, each with Helm 4 and Helm 3, without starting its pods. R-HA-052's smoke subset does not
-run on it ([H-805](#h-805--the-platform-matrix-installs-the-chart-and-starts-no-pod)).
+installs the chart on kind with Kubernetes 1.34 and 1.37, each with Helm 4 and Helm 3, without starting its pods. Missing: R-HA-052's smoke
+subset on those legs ([H-805](#h-805--the-platform-matrix-installs-the-chart-and-starts-no-pod)); and the legs are a script that writes no
+test report, so no test of the evidence record names this requirement.
 
 | Requirement | Value |
 |---|---|

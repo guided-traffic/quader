@@ -100,7 +100,7 @@ func TestR_API_060_TheAnswerHoldsAMemberPerKindAsked(t *testing.T) {
 		{"kind=repository", kinds("repository"), []string{"repositories"}},
 		{"kind=package&kind=project", kinds("package", "project"), []string{"packages", "projects"}},
 		{"kind=user,group,repository", kinds("user,group,repository"), []string{"groups", "repositories", "users"}},
-		{"R-UI-150 kind=user,group,service_account", kinds("user,group,service_account"), []string{"groups", "serviceAccounts", "users"}},
+		{"R-API-078 kind=user,group,service_account", kinds("user,group,service_account"), []string{"groups", "serviceAccounts", "users"}},
 	}
 	for _, c := range cases {
 		t.Run("R-API-060 "+c.name, func(t *testing.T) {
@@ -145,7 +145,11 @@ func TestR_API_060_TheAnswerHoldsAMemberPerKindAsked(t *testing.T) {
 func TestR_API_061_TheAdminKindsAreRefusedBeforeAnyLookup(t *testing.T) {
 	s := newSetup(t, func(o *Options) { o.Access = denyCapability(authz.IdentitiesRead) }, authed)
 	for _, kind := range []string{"user", "group", "service_account", "repository,user"} {
-		t.Run("R-API-061 kind="+kind+" without identities:read answers 403, the same for two texts", func(t *testing.T) {
+		id := "R-API-061"
+		if kind == "service_account" {
+			id = "R-API-078" // the kind service_account is under the rule of user and group (Q-API-335)
+		}
+		t.Run(id+" kind="+kind+" without identities:read answers 403, the same for two texts", func(t *testing.T) {
 			a := s.get("/api/v1/search/suggestions?q=fr&kind=" + kind)
 			b := s.get("/api/v1/search/suggestions?q=zz&kind=" + kind)
 			if a.Code != http.StatusForbidden || b.Code != http.StatusForbidden {
