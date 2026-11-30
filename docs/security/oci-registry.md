@@ -86,9 +86,9 @@ the other one, which is why R-ARCH-021 adds a key everywhere before any replica 
 
 | Step | Check | Cost | Refusal |
 |---|---|---|---|
-| 1 | Length at most 4 KiB, the prefix, one dot, strict base64url, version `1`, a key ID the ring holds | none | 401 `invalid_token` |
+| 1 | Length at most 4 KiB, the prefix, one dot, strict base64url, version `1` with a key ID the ring holds or version `2` with an opaque key ID of a ring key | none | 401 `invalid_token` |
 | 2 | The MAC with the named key, compared in constant time | one HMAC | 401 `invalid_token` |
-| 3 | The claims parse strictly (no unknown member, no trailing data) and keep the rules of the issuer | a JSON decode of authenticated bytes | 401 `invalid_token` |
+| 3 | For version `2` the sealed claims opened with AES-256-GCM; the claims parse strictly (no unknown member, no trailing data) and keep the rules of the issuer | a JSON decode of authenticated bytes | 401 `invalid_token` |
 | 4 | The expiry against the replica's clock; the issue time at most one minute ahead of it; the span at most `oci.token_lifetime`; the endpoint of the request | none | 401 `invalid_token` |
 | 5 | The endpoint's token types for the Quader token's type (R-EP-010) | none | 401 `invalid_token` |
 | 6 | The Quader token through the token cache with the hash (`token.Service.CheckSecretHash`) | a query only on a cache miss or while the freshness gate bypasses the cache | revoked, expired, unknown: 401 `invalid_token`; owner disabled: 401 `principal_disabled`; throttled address: 429; PostgreSQL unreachable: 503 |

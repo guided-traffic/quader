@@ -33,7 +33,7 @@ and where its credentials live. The specification is [import.md](../spec/import.
 | Secret | Where it comes from | Where it goes | Where it is not |
 |---|---|---|---|
 | The Quader token | `--token-file`, or `QUADER_IMPORT_TOKEN` | the `Authorization` header (and `X-NuGet-ApiKey` for NuGet) of requests to the target's origin | not an argument, not the state file, not the report, not a log line, not an error message |
-| The source's password or token | `--source-password-file`, or `QUADER_IMPORT_SOURCE_PASSWORD` | the `Authorization` header of requests to the source's origin | as above; not to an extra host, not to a redirect target |
+| The source's password or token | `--source-password-file`, or `QUADER_IMPORT_SOURCE_PASSWORD` | the `Authorization` header of requests to the source's origin (`Basic`, `Bearer`, or `Token` for a Galaxy API token, by `--source-auth`) | as above; not to an extra host, not to a redirect target |
 
 The command has no flag that takes a secret, so neither shows in `ps` or in the shell history. A file's trailing line break is
 removed and a file over 8 KiB is refused, as the stored-secret files of a remote repository ([R-REPO-033](../spec/repositories-and-proxy.md)).
@@ -57,11 +57,11 @@ The source's documents are untrusted input. The importer bounds and checks them:
 - **Names.** A package name from a document or a search is checked against the name grammar of the format before it is put into an
   address. A name that carries `..`, a second slash, a query or a space is `invalid_name`; scoped npm names are written with the slash
   as `%2f` in the one path segment npm uses.
-- **Sizes.** A package document is read up to 256 MiB, a search page up to 32 MiB, a registration document up to 64 MiB, and a file
+- **Sizes.** A package document is read up to 256 MiB (a Galaxy document up to 32 MiB), a search page up to 32 MiB, a registration document up to 64 MiB, and a file
   up to `--max-package-bytes` (512 MiB by default); the declared length is checked before the body is read and the stream is cut at
   the limit. A redirect chain is at most five hops and never from `https` to `http`.
 - **The number of requests.** One document per package and one request per file. A source with a search endpoint can list at most
-  400 pages (npm) or 1,000 pages (NuGet) of results.
+  400 pages (npm), 1,000 pages (NuGet) or 10,000 pages (Ansible Galaxy collections) of results.
 - **The bytes.** A file is written to a temporary file with mode 0600 in `--spool-dir` while its SHA-512, SHA-384, SHA-256 and SHA-1
   are computed, compared with the strongest digest the source announced, and deleted after its publish or its failure. A version with
   no announced digest is refused. The archive is read for its `package.json` only up to 2 GiB unpacked, the bound the target applies

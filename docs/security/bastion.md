@@ -109,8 +109,8 @@ that owns it:
   ([tokens-and-credentials.md](tokens-and-credentials.md#bastion-tokens)).
 - **An issued token always expires and is limited in number** (the declared token of [the next section](#a-registration-the-configuration-declares) does not, and counts against no limit). At most three unrevoked tokens per registration by default, so that an overlap fits and
   a forgotten token does not accumulate; the value is shown once and is in no event, no log line and no list.
-- **Who manages it.** `endpoints:write` registers, issues, disables and deletes; `tokens:revoke` alone may revoke a token, so a
-  security administrator can end a leaked token without managing endpoints. Every operation is an audit event with `resource_type`
+- **Who manages it.** `endpoints:write` registers, issues, disables and deletes; `tokens:revoke` alone may revoke an issued token, so a
+  security administrator can end a leaked one without managing endpoints (the declared token is revoked only through the values file). Every operation is an audit event with `resource_type`
   `bastion`, a revocation is journaled, and deleting a registration revokes its tokens first.
 - **Disabling is not revoking.** A disable is a member of the registration's configuration ([Disabling a Bastion](#disabling-a-bastion)):
   its tokens stay valid, so the Bastion keeps its line and learns the disable within seconds. Revoking a token issued on the screen is the
