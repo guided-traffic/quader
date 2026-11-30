@@ -14,7 +14,8 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 
 - Every request names an item path and is decided on it, with the image name as the package and, for a tag, the tag as the version
   (R-OCI-006, Q-OCI-140): a manifest `<name>/_manifests/sha256:<hex>`, a tag `<name>/_tags/<tag>`, a blob `<name>/_blobs/sha256:<hex>`. A
-  grant that is scoped by path or by package therefore holds on the registry routes as it does on `/files/`.
+  grant that is scoped by path or by package therefore holds on the registry routes as it does on `/files/`. The layout's directories
+  are read before the tags list file, so a tag named `_taglist` is a tag of its image like any other (`splitLayout`).
 - A pull of a manifest or a blob needs `read`. A push needs `deploy` on the tag path and on the manifest path; a tag that points at
   another digest also needs `overwrite`, decided from what the tag points at when the commit begins (`commitTag`). A concurrent push
   that moves the tag between the read and the commit makes the item store refuse the overwrite the decision did not cover, and the tag

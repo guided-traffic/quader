@@ -83,6 +83,8 @@ func TestTheLayoutNeverCollidesWithAnImageName(t *testing.T) {
 		{BlobPath("app", digest), formats.PathInfo{Kind: formats.Content, Package: "app"}},
 		{TagPath("a/b/c", "1.0"), formats.PathInfo{Kind: formats.PathMetadata, Package: "a/b/c", Version: "1.0"}},
 		{TaglistPath("app"), formats.PathInfo{Kind: formats.PathMetadata, Package: "app"}},
+		// A tag named like the tags list file is still a tag of its image, so the name's patterns and its owner hold for it.
+		{TagPath("team/app", "_taglist"), formats.PathInfo{Kind: formats.PathMetadata, Package: "team/app", Version: "_taglist"}},
 		{"app", formats.PathInfo{Kind: formats.PathMetadata}},
 		{"", formats.PathInfo{Kind: formats.PathMetadata}},
 		{"app/_other/x", formats.PathInfo{Kind: formats.PathMetadata}},

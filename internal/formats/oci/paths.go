@@ -28,18 +28,20 @@ func TaglistPath(name string) string { return name + "/" + fileTaglist }
 func BlobPath(name, digest string) string { return name + "/" + dirBlobs + "/" + digest }
 
 // splitLayout splits a canonical path into the image name and the layout part after it: kind is one of the directory names
-// and tail what follows it ("" for the tags list). ok is false for a path outside the layout.
+// and tail what follows it ("" for the tags list). ok is false for a path outside the layout. The directories are tested before
+// the tags list file, so "<name>/_tags/_taglist" is the tag "_taglist" of its image: no image name ends in a component that
+// starts with '_'.
 func splitLayout(p string) (name, kind, tail string, ok bool) {
 	segs := strings.Split(p, "/")
 	n := len(segs)
-	if n >= 2 && segs[n-1] == fileTaglist {
-		return strings.Join(segs[:n-1], "/"), fileTaglist, "", true
-	}
 	if n >= 3 {
 		switch segs[n-2] {
 		case dirManifests, dirTags, dirBlobs:
 			return strings.Join(segs[:n-2], "/"), segs[n-2], segs[n-1], true
 		}
+	}
+	if n >= 2 && segs[n-1] == fileTaglist {
+		return strings.Join(segs[:n-1], "/"), fileTaglist, "", true
 	}
 	return "", "", "", false
 }
