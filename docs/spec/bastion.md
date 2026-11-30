@@ -6695,8 +6695,9 @@ Acceptance criteria:
   `TestR_BAS_104_TheBuilderTakesTheDefaultEndpointsAnonymousSetting`; (`internal/api/v1`)
   `TestR_BAS_104_TheRegistrationSaysTheBuildersLastOutcome` (absent, pending, built, stopped with each reason, times in UTC).
 - Integration (area `bastion`, [catalogue_test.go](../../test/integration/bastion/catalogue_test.go), the role all, two npm packages and a
-  NuGet package of bytes, about 11 s with the world's set-up): `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch`: a publish is
-  in the change list within the debounce and a run (measured 0.9 to 1.7 s), every document read through the batch verifies and names
+  NuGet package of bytes, about 20 s with the world's set-up (measured 2026-11-30)): `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch`: a publish is
+  in the change list within the debounce and a run (measured 0.9 to 1.7 s), every document, read through the batch once that run is
+  done (the jobs of the kind `bastion-catalogue`, none running), verifies and names
   neither the main installation's base URL, nor another entry of `server.additional_base_urls`, nor `/api/v1/`, nor the publisher; the
   registration's `catalogue` says `built` with the run's time; a level lowered to private deletes the packages; `gui` off answers `404`
   at once and the next run deletes the catalogue, and the registration carries no `catalogue` then.
@@ -6746,7 +6747,9 @@ Priority: **P1** · Covers: quader-only
   (the index, the set-up per repository, the anchors, the signature objects, the state) are rendered in every run and written only where
   their bytes changed ([Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed)).
 - **Writing.** A document is written only when its bytes changed; a path the unit no longer has is marked deleted; a unit gone from the index
-  is deleted whole. A run that changed nothing writes nothing.
+  is deleted whole. A run that changed nothing writes nothing. A run writes each unit as it renders it and the documents of the
+  registration as a whole last, so an index never names a package whose documents have not arrived; until the run ends, the change list
+  can hold its new versions beside the indexes and the state of the run before.
 
 ```mermaid
 flowchart LR

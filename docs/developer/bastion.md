@@ -1908,9 +1908,9 @@ the tests and the measurement below may set them through `app.Options.BastionSwi
 |---|---|---|---|
 | `TestR_BAS_104_TheBuilderRendersEveryDocumentOnTheBastionsBase`, `TestR_BAS_104_TheBaseURLIsAnEntryOfTheAdditionalBaseURLs`, `TestR_BAS_106_NoDocumentNamesAnInternalIdentityOrTheMainInstallation`, `TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck`, `TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged`, `TestR_BAS_102_TheSwitchesDecideWhatIsBuilt`, `TestR_BAS_107_LinksAreTheBastionsAndItsDataPath`, `TestR_BAS_108_ACatalogueBuiltAgainAnswersReset`, `TestR_MAL_042_TheStateCarriesTodaysSignaturesAndNothingOfTheInstallation` ([internal/bastionmain/catalogue](../../internal/bastionmain/catalogue)) | unit, a fake management API and the store in memory | 0.4 s for the package | one npm package, one generic file, bytes |
 | `TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments`, `TestR_BAS_101_TheBatchStopsAtItsBound`, `TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches` (`internal/api/v1`) | unit, the handlers in process | milliseconds each | three documents |
-| `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch` ([test/integration/bastion](../../test/integration/bastion/catalogue_test.go)) | integration, the role all on the stack | about 11 s with the world's set-up | two npm packages and a NuGet package of bytes |
+| `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch` ([test/integration/bastion](../../test/integration/bastion/catalogue_test.go)) | integration, the role all on the stack | about 20 s with the world's set-up (measured 2026-11-30) | two npm packages and a NuGet package of bytes |
 
-The integration test adds about 11 s to the area `bastion`, a constant: it is no format's case, and a new format adds nothing to it.
+The integration test adds about 20 s to the area `bastion`, a constant: it is no format's case, and a new format adds nothing to it.
 
 ### The catalogue of the project view
 

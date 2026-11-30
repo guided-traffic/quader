@@ -137,6 +137,19 @@ func (w *world) runBuilder() {
 	})
 }
 
+// builderIdle waits until no run of the public catalogue's builder runs. A run keeps each unit's documents as it renders it and the
+// documents of the registration as a whole (the indexes, the set-ups of the repositories, the state) last, so a change list that
+// already holds a run's versions may still hold the indexes and the state of the run before; a list read once the run is done holds
+// what it left.
+func (w *world) builderIdle() {
+	w.t.Helper()
+	testenv.WaitFor(w.t, "the run of the builder done", 30*time.Second, func() bool {
+		a := w.mustAPI("GET", "/api/v1/system/jobs?kind=bastion-catalogue&state=running&state=cancelling", 200, nil)
+		items, ok := a.JSON(w.t)["items"].([]any)
+		return ok && len(items) == 0
+	})
+}
+
 // documentationFollowsTheWikiAndTheSwitch (R-BAS-124): with docs on and a public wiki the READMEs are in the catalogue and their
 // versions announce them; docs off takes every one out at the next run, and docs on with the npm repositories' wiki internal brings
 // back none while the npm repositories' wiki is internal (the NuGet packages of the case carry no README). Two runs of the builder;
@@ -287,19 +300,19 @@ func TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch(t *testing.T) 
 
 	// A publish reaches the change list within the debounce and a run.
 	start := time.Now()
-	var list iface.CatalogueChanges
 	testenv.WaitFor(t, "the published packages in the catalogue", 30*time.Second, func() bool {
-		list = w.changes(0)
-		n, state := 0, false
-		for _, e := range list.Entries {
+		n := 0
+		for _, e := range w.changes(0).Entries {
 			if strings.HasPrefix(e.Path, "packages/") && strings.HasSuffix(e.Path, "/versions/1.0.0") {
 				n++
 			}
-			state = state || e.Path == "state"
 		}
-		return n == 3 && state
+		return n == 3
 	})
 	t.Logf("the three versions arrived %s after the publishes", time.Since(start).Round(100*time.Millisecond))
+	// The run that wrote them writes the indexes and the state after them: the documents are read once it is done.
+	w.builderIdle()
+	list := w.changes(0)
 	// The registration says what the builder did (R-BAS-104): built, with the time of its run.
 	if c, _ := w.mustAPI("GET", "/api/v1/bastions/partners", 200, nil).JSON(t)["catalogue"].(map[string]any); c["outcome"] != "built" ||
 		c["reason"] != nil || c["checkedAt"] == nil {
