@@ -277,6 +277,64 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (Trivy, built image)` — the image build's `npm run build:embed` ended with exit 1 after the docs bundle, without a message, in the
   main bundle's "Building..."; `UI layout checks (screens, part 3 of 5)` — `admin-bastions-states` at 1,440 px found no tooltip
   within 15 s after the forced tap on an unavailable control (green in the run before, which held the same screen).
+- **17:51, the repair pushed (`15eedd55c`):** gates on it: build, vet, lint, the unit run of `./internal/... ./cmd/...`, archtest,
+  `generate-check` (the generators change nothing), the coverage check and links, the white-label scan, and the areas `postgres`
+  (188 s) and `conventions` each ok. `Test and Release` 46466641778 watched per job.
+- **r4, the inventory of open findings (17:47, `.dev/research/beta-close/r4-findings.md`):** 101 rows. No open entry is wrong
+  behaviour on the plain path of a format. Section 8: of 361 entries 316 are headed "Closed", 38 more are closed in their own text
+  with the heading never changed, 7 are open. Classes: 2 block (`main` red, repaired above; `TestR_BAS_097_AHandoversDirectReadIsPaced`
+  red once in the gating `unit tests`, run 46370619077), 11 small and concrete, 27 known limitations for the manual's page, 13 the
+  owner's (a credential, a decision, a fact of his cluster), 48 stale. **Two builders started at 17:52 on `15eedd55c`:** package A
+  (`.dev/briefs/beta-findings-a.md`: the pacing test, `TestR_BAS_104`'s 202 against 409, the `valkey` area's strict scan,
+  `rotate-cert.sh` and the Bastion's Valkey, an ended session on `/docs`, the cluster-state loop named once) and package B
+  (`.dev/briefs/beta-findings-b.md`: the German pass and the docs shots, token names at 390 px, group names in the CI issuance
+  detail, a Bastion card's two contradicting sentences, the tooltip step of `admin-bastions-states`).
+- **r1, phase 7 against the nightly's evidence (17:50, `.dev/research/beta-close/r1-phase7.md`):** every open clause of phase 7 but
+  "Beta candidate published" closes on runs that exist; the test lines of the nightly 46340142915 were read (0 FAIL in 23 legs), not
+  only its job results. BETA.md's phase 7 and its test matrix carry the evidence now; H-795, H-798 and H-799 close (their pages
+  follow with the closing package of the specification). What stands between the plan and the candidate: `main` green, a release,
+  and the nightly with every leg on the closing commit (804 runner minutes, 4 h 41 min; dispatched in the night window after the
+  run's last landing). Not verified by r1: the exit codes of the drained pods, the provenance attestation read back from the
+  registry, the cause of H-795's `502` bursts. **A consequence of H-798's end:** the reason for leaving drain variant D out of
+  "Maintenance stays quiet" no longer holds; D joins the set `alerts` or the text gets its real reason (the closing package decides).
+- **r5, the penetration test report against the code (17:53, `.dev/research/beta-close/r5-security.md`).** A correction of what the
+  development agent told the owner at 17:30: the report is not unrecorded. The attack of 2026-11-27 and both reports stand in
+  section 8 (the gaps H-2447 to H-2450, Q-BAS-525 and Q-BAS-529 to Q-BAS-532, repairs landed on 2026-11-28); only the file
+  `REPORT.md` in the checkout and its F-numbers were not named. Read against the code, none of F1 to F5 is a defect: F1 is what the
+  main installation lets the anonymous caller read through that Bastion (R-BAS-019, R-AUTHZ-043, R-BAS-134), F2 misreads the token
+  (the "nonce" is the prefix decoded as base64; a forged anonymous claim gains nothing over no credential, H-2350), F3 and F4 are
+  decided (Q-BAS-532, R-OCI-004), F5 came from one address. **Two facts of the owner's installation, told to him:** the remote
+  `upstream/docker-hub` carries a Docker Hub token, and what that token can read becomes public through the Bastion (H-1025); his
+  Bastion runs without a Valkey of its own, so every limit and block counts per replica (H-2449, a configuration, Q-BAS-533).
+- **r2, the roadmap's exit criteria (17:53, `.dev/research/beta-close/r2-exit-criteria.md`):** most are shown by green legs. Not
+  met: E5.6 (20 of 746 MVP requirements without a passing test that names them). Stale: E5.7 (the last security read of the whole
+  was on 2026-11-08), the closing-run criteria of M2 and M3 (one `closing=true` run ever, 2026-10-31; `nuget-closing` never ran in
+  CI), and the roadmap itself, which still says nothing is implemented. Only a person on Windows could show E3.1's Windows row.
+- **r3, the rest of phase 8 (17:53, `.dev/research/beta-close/r3-phase8.md`):** every walkthrough item has tests that stand in,
+  named in BETA.md now with what none shows; the colour-contrast check BETA.md listed as open exists and runs in CI; the manual's
+  limitations page has a stale row and no part on what is not verified; nothing is left to publish for the candidate but a
+  statement (every release is published already). 3,713 status lines in 29 files say "the owner reviews it at the walkthrough".
+- **Started 17:53 to 17:57, all on `15eedd55c`:** package C (`.dev/briefs/beta-coverage.md`: each of the 20 requirements gets the
+  test that names it, or its true status; the clauses of exit criteria no test was found for), two packages of documents that
+  carry no test load (`.dev/briefs/beta-roadmap.md`: the roadmap made true, Q-NUGET-72 and ADR-124;
+  `.dev/briefs/beta-manual-gaps.md`: H-795, H-798 and H-799 leave their pages, the decision on drain variant D in the set `alerts`,
+  the manual's limitations and install page, the chart's description, the design-language page), and **the security pass before the
+  beta** (rule 10; `.dev/briefs/beta-security-read.md`): six readers, one theme each (S1 registry and file paths, S2 Debian and what
+  Quader fetches, S3 everything rendered for a reader, S4 machine identities and internal listeners, S5 signatures and keys, S6 the
+  Bastion's trust boundary), each in a worktree of its own, reports under `.dev/research/beta-close/s1.md` to `s6.md`. Builders
+  with test load: A, B, C.
+- **Decided by the development agent, 17:57:**
+  - The Windows row of E3.1 and the Visual Studio 2022 checks are recorded as **not verified** (the walkthrough Q-NUGET-72 moved
+    them to does not take place; no CI leg can stand in: the binary does not build for Windows, Valkey has no Windows build). A job
+    that runs the stack under the Windows subsystem for Linux (half a day to a day and a half, a dependency on hosted runners) is
+    not built without the owner's word.
+  - Phase 7's items close on the nightly run 46340142915 now; the nightly with every leg, `Test and Release` with `closing=true`
+    and `upgrade-release` are dispatched once on the commit that closes the plan, in the night window, and their runs are written
+    into BETA.md. A red leg there is a finding to repair, not a reason to reopen an item (the owner's rule of 2026-11-08).
+  - The status lines "the owner reviews it at the walkthrough" are swept once, after the packages have landed, to "it stands until
+    the owner objects" (his rule of 2026-11-22).
+  - The beta is a state of the plan: no version carries the word, and "pre-alpha, no backward compatibility until the first stable
+    release" stays in `CLAUDE.md` and the README as the owner wrote it.
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 
@@ -1621,7 +1679,7 @@ order is what a user or an operator meets first. The state is kept here.
 
 ### Tests and tools
 
-- **Read on 2026-11-26 from 17:00 (the pipeline window): the runs of the day's pushes, the nightly, and the owner's installation
+- **Closed, as read on 2026-11-30:** the layout checks run in five parts now (job names "UI layout checks (screens, part n of 5)" in run 46409145704, verified); shard b repaired in the entry; B-1126c changed both checks' methods (closed 22:55); Bastion connected at 21:00. As it stood: **Read on 2026-11-26 from 17:00 (the pipeline window): the runs of the day's pushes, the nightly, and the owner's installation
   after v0.154.0.** (1) `UI layout checks` was cancelled by its timeout of 75 minutes in every Test and Release run since 08:00
   (seven runs); its duration grew from 60 minutes on 2026-11-25 19:00 to 74 on 2026-11-26 07:29 with every landed UI package; the render
   pass never finished, so no layout finding of the day's runs was seen in CI (the landings rendered their screens locally). Builder
@@ -1678,7 +1736,7 @@ order is what a user or an operator meets first. The state is kept here.
   green or red), the runs of 07:10 and 07:40, and the runs of the landings that follow. Known from the run of 06:59:
   the deprecation's `PUT` answers on the cluster's API role since the fix.
 
-- **Open since 2026-11-26, 06:18, two gaps of the tools the blocker above showed.** (1) A journey leg keeps the logs of
+- **Closed, as read on 2026-11-30:** closed by B-1128b item (1) and the rule for landings. As it stood: **Open since 2026-11-26, 06:18, two gaps of the tools the blocker above showed.** (1) A journey leg keeps the logs of
   deleted pods only (`evidence/kept-pod-logs`); a failed request's cause on a living API pod is in no artifact, so a
   500 in a journey cannot be read from the run. The leg should keep the logs of the product's pods at its end, at
   least when it failed. (2) The integration areas start replicas of the role `web`; a management operation is served
@@ -1686,7 +1744,7 @@ order is what a user or an operator meets first. The state is kept here.
   page's read that calls into a format, the blob store or an upstream runs that request against a replica of the
   role `api` in its integration area, and the brief says so.
 
-- **Open since 2026-11-26, 03:54, measured by the builder of W30-A3, existing statements it did not change: the package list
+- **Closed, as read on 2026-11-30:** closed by B-1128c. As it stood: **Open since 2026-11-26, 03:54, measured by the builder of W30-A3, existing statements it did not change: the package list
   and the top bar's package suggestions at 50,000 packages of one format.** The list without a text takes 132 ms
   (it reads every visible version), the suggestions about 75 ms whatever the text (13 ms at 1,000, 23 ms at 10,000);
   the cause of neither was read. A mirror of a public registry reaches such counts. For a later package on the lists'
@@ -1710,7 +1768,7 @@ order is what a user or an operator meets first. The state is kept here.
   between (02:15, the image's facts) had failed `e2e (vuln)` for the same journey. The owner's installation: chart
   0.141.0, every pod ready.
 
-- **Open since 2026-11-26, 01:25, two findings of the night's builders, for the next batch of tools.** (1) Builders share one
+- **Closed, as read on 2026-11-30:** (1) a brief rule; (2) B-1128b item (3): waits read from the engine's injected clock. As it stood: **Open since 2026-11-26, 01:25, two findings of the night's builders, for the next batch of tools.** (1) Builders share one
   temporary directory: a builder's helper scripts there were overwritten by another builder's of the same names; it
   noticed and ran none of the changed ones. Briefs now say that a helper script belongs under the builder's own
   worktree. (2) Under load (renders and lint beside an area's run) two tests of the area `mirror` failed on a pause of
@@ -1729,7 +1787,7 @@ order is what a user or an operator meets first. The state is kept here.
   landing's gates of A1; the expectation takes both forms now. A pipeline that ran in those 40 minutes was red in the
   web job by it; not looked up which runs.
 
-- **Open since 2026-11-25, 22:33, found by two builders: the lock of the integration stack hands out an instance whose
+- **Closed, as read on 2026-11-30:** verified: `test/integration/locked.sh:113-130` reads `docker ps -a` and skips exited or unhealthy instances. As it stood: **Open since 2026-11-25, 22:33, found by two builders: the lock of the integration stack hands out an instance whose
   containers are down.** Instance 3's containers had exited 37 hours earlier (exit 255, all at once: the container
   runtime's restart), its env file stood, and `test/integration/locked.sh` took it as free; every test of two builders'
   first runs failed with "connection refused", and both pinned instance 2. Done now: instance 3 taken down and up
@@ -1801,7 +1859,7 @@ order is what a user or an operator meets first. The state is kept here.
   own: S2, whose brief ends with a German pass without a finding, meets them after its rebase; its report says what is
   left.
 
-- **`SBOM generator` red in the run of M1's push: Docker Hub's limit of the site's address, used up by a bulk on the UI
+- **Closed, as read on 2026-11-30:** repaired 07:25 and 08:15 (logins before the first pull), syft's own login `e76266d96`. As it stood: **`SBOM generator` red in the run of M1's push: Docker Hub's limit of the site's address, used up by a bulk on the UI
   profile (2026-11-25; Test and Release 45559185462, job 139018489252, read at 07:17):** the job's `docker run` of the
   pinned `registry` image was answered "429 Too Many Requests" by `registry-1.docker.io`. The job gates Semantic Release
   and was the only job with Docker pulls that did not log in to Docker Hub (the others carry the step "Log in to Docker
@@ -1832,7 +1890,7 @@ order is what a user or an operator meets first. The state is kept here.
   the login stands before the first pull in `.github/workflows/build.yml`. The release's run reads the workflow of its tag,
   so a re-run of v0.124.1 passes only once the address's limit has room; the next release builds with the repaired file.
 
-- **Two red jobs of R5b's push (2026-11-24; Test and Release 45324445298, read at 06:25):** `UI layout checks`: the
+- **Closed, as read on 2026-11-30:** both closed in the entry (06:40, 06:45). As it stood: **Two red jobs of R5b's push (2026-11-24; Test and Release 45324445298, read at 06:25):** `UI layout checks`: the
   renders `repository-npm-remote-upstream` as power and admin ended with eight `cramped` findings at 1440 px (the
   version and its Pre-release badge in two lines beside 76 px no row uses); the check landed after R5b's own render run;
   closed at 06:45 with the version table (Q-CUR-157). `integration (shard a)`:
@@ -1864,7 +1922,7 @@ charged to its own pod, and a neighbour costs a loaded leg about a tenth of its 
 ([Q-HA-305](../spec/ha-and-helm.md#q-ha-305--a-stall-of-the-kind-nodes-is-told-apart-from-a-neighbours-load-and-a-fault-test-does-not-start-on-a-sick-cluster)
 records the recorder that tells such a stall apart).
 
-- **F-126 · `TestConcurrentWritersOnOnePath` R-STOR-003 refused one of the PUTs or DELETEs of six writers on one folder once**
+- **Closed, as inferred on 2026-11-30 and not shown by a recurrence:** `9774c8440` (2026-11-27, Q-HA-507) names this test and its 2 s budget: a deadlock lost after a long lock wait was retried past its deadline and answered 503. The entry was never updated (also section 12 D). No recurrence read confirms it. As it stood: **F-126 · `TestConcurrentWritersOnOnePath` R-STOR-003 refused one of the PUTs or DELETEs of six writers on one folder once**
   (Test and Release 43013671879, shard b); the status was not logged. **Read in the night of 2026-11-18, cause not established:** a
   delete never waits on a folder lock (`SKIP LOCKED`), other deadlocks are retried three times; a deploy's link step gives up with
   503 after five rounds, each of which needs another writer to commit an ancestor's removal inside it (not reachable in practice
@@ -1877,7 +1935,7 @@ records the recorder that tells such a stall apart).
   unlikely cause); left as candidates the deploy's five-round link limit, whose window widens on a starved host,
   the files environment's retry bound of 2 s for a connection error, and a 503 of the object store. The loop of
   4 s became 80 rounds per writer (no fix of the cause, no dependence on the host's speed). Next step unchanged.
-- **A stall without a neighbour** (standing since 2026-11-23; the runs of the stall family before 2026-11-18
+- **Closed, as read on 2026-11-30:** a rule, no case is entered. As it stood: **A stall without a neighbour** (standing since 2026-11-23; the runs of the stall family before 2026-11-18
   are in the list Closed). It opens when a kind leg fails on a latency bound, a `502` or `503` of the edge or
   a request held at the edge, or a fault test stops with "the cluster was not healthy before the fault", and
   the run's `evidence/samples.csv` (artifact `e2e-artifacts-<set>`, kept 14 days), read by step 2 of "Reading
@@ -1902,7 +1960,7 @@ records the recorder that tells such a stall apart).
   lockfile, and re-run 1 was green. The cause is not verified: a failed download of a platform package of an optional dependency is
   the suspect. Read on 2026-11-24 (W16): since eb2be1c1e the job `image (host architecture, no push)` ran in the 31 runs from 45160021052 to 45305430905 and failed in none; its log names every fetch (job 138109104245: 460 `npm http fetch` lines). Open for a recurrence.
 - A disk watcher in the jobs, so that a lost runner can be read, was proposed and not built.
-- **The development machine's disk ran full (2026-11-24, 07:39 to 08:46):** Go's build cache had grown to about 1.6 TiB
+- **Closed, as read on 2026-11-30:** the trim job runs (memory `go-build-cache-bounded`). As it stood: **The development machine's disk ran full (2026-11-24, 07:39 to 08:46):** Go's build cache had grown to about 1.6 TiB
   (Go trims only entries unused for five days and has no size limit; every builder worktree has a path of its own and
   compiles every package of the module again). Docker's VM could no longer write and hung; it was restarted at about
   09:00, every integration and UI stack stopped with it, and the four builders were told to bring theirs up again and to
@@ -1912,7 +1970,7 @@ records the recorder that tells such a stall apart).
 
 ### Product
 
-- **Open since 2026-11-27, 07:42, read in the window of 22:00 to 08:00: the runs of main of 06:04, 06:10 and 06:39 are red
+- **Closed, as read on 2026-11-30:** (1)-(3) closed 09:10 by B-1127f, (4) by batch K 15:56; the leftover race of `onInstall` is gone: verified, `internal/app/wire_limits.go:225` "set at construction"; the scheduler's first tick fixed by B-1127l. As it stood: **Open since 2026-11-27, 07:42, read in the window of 22:00 to 08:00: the runs of main of 06:04, 06:10 and 06:39 are red
   with the same failures, so none is a flake.** (1) A crash: `fatal error: concurrent map read and map write` in
   `integration (shard d)` (`test/integration/vulnfindings`): the catalogue trigger's first comparison, started since W35-P9f
   and B-1127e, reads the wiring's map of parts from its own goroutine while the wiring still writes it; a replica can die
@@ -1936,7 +1994,7 @@ records the recorder that tells such a stall apart).
   index's `onInstall` is set after its component starts (a race not reproduced, a few lines), and the scheduler's first tick
   may run a mutating task before the read-only state is known (tiny window); both for a later batch.
 
-- **Open since 2026-11-27, 08:16, from the owner switching his Bastion's web interface on: two defects of W-35 he found at
+- **Closed, as read on 2026-11-30:** closed in text 09:37 (B-1127h, B-1127i). As it stood: **Open since 2026-11-27, 08:16, from the owner switching his Bastion's web interface on: two defects of W-35 he found at
   once.** (1) "Wo soll der Schalter sein?": the switches **Web interface** and **Documentation** stand at the end of the card's
   **Details**, after every flood figure and the addresses, while **Direct reads from the object store** stands in the plain
   view; decided: the block moves into the plain view after the direct reads (batch L, B-1127h). (2) "Im UI vom Bastion steht
@@ -1954,7 +2012,7 @@ records the recorder that tells such a stall apart).
   the stack: the landing gates, the 45 Bastion screens (0 failed, 0 layout findings, looked at: the start with the tower, the
   card with the section), `bastion` and `bastionreg`, all green.
 
-- **Open since 2026-11-27, 08:41, from the owner's screenshot of an image reading "No database": the admin area says nothing
+- **Closed, as read on 2026-11-30:** closed in text 10:33 (W-38); leftover `TestR_VULN_042` load timeout → part 5. As it stood: **Open since 2026-11-27, 08:41, from the owner's screenshot of an image reading "No database": the admin area says nothing
   of the vulnerability scanning** ("ich habe keine Ahnung was mit meinem Trivy los ist, und wieso nicht gescannt wird"). It was
   his instance 1 of the development profile: the render seed's `resetImageScans`, which I ran at 08:20 to give him his example
   projects back (the instance had been empty since 2026-11-26), deletes the Trivy database's state, and `vuln-sync-trivy-db`
@@ -1981,7 +2039,7 @@ records the recorder that tells such a stall apart).
   first run of `vulnimage` timed out once at 60 s under a host load of 33 and passed alone in 3.8 s
   (`TestR_VULN_042_TheImagesOfADisabledRepositoryAreNotScanned`), recorded as a load finding.
 
-- **Open since 2026-11-27, 08:52, the owner on Admin area › Bastions: "Die ganze Seite ist ein UX Albtraum. Überall massig Text
+- **Closed, as read on 2026-11-30:** W-39 P1, P3 (12:02), P2 (13:48), P5 (15:56), P4 by B-1127k (19:04). As it stood: **Open since 2026-11-27, 08:52, the owner on Admin area › Bastions: "Die ganze Seite ist ein UX Albtraum. Überall massig Text
   Slop. Info-Texte zu Settings gehören als Hover hinter ein kleines Info-Zeichen. Sortiere die Seite neu."** Also: **Last
   contact** takes more than half the page though it matters only when something is wrong; **Web interface** and
   **Documentation** are main settings and were hidden in **Details** (batch L moves them); a value fixed by the chart must say
@@ -2011,7 +2069,7 @@ records the recorder that tells such a stall apart).
   their own PIDs). Its 15 failures are all of the 07:42 entry (batch K's: empty malware cells in the package lists and search,
   `files-many`, `package-npm-many`, `repository-oci-upstream-own`); none new. The next landing renders the whole set again.
 
-- **Open since 2026-11-27, 09:00, the owner on his Bastion's web interface: "der Bastion braucht eine Projektansicht" and
+- **Closed, as read on 2026-11-30:** W-40 P1 to P7 landed by 17:39; the entry runs on as a log to 2026-11-28 02:56; its leftovers are in part 5. As it stood: **Open since 2026-11-27, 09:00, the owner on his Bastion's web interface: "der Bastion braucht eine Projektansicht" and
   "außerdem fehlt im Bastion komplett der Pull-Button".** A project's page at the Bastion lists its packages flat; repository
   pages exist only for a generic repository's files, and no list offers a command (the main installation's **Pull ▾** sits in a
   repository's list of images). The built-in project's description is English inside the German interface. Decided and given
@@ -2195,7 +2253,7 @@ records the recorder that tells such a stall apart).
   The CI run of `e76266d96` (46105020416) failed once in the layout checks' part 5 on Docker Hub's `502 Bad Gateway` for a layer of the
   `postgres` image (the runner, not the change); its re-run passed at 05:52, so the run is green in every job.
 
-- **Decided on 2026-11-28, 10:40, the owner: local LLM models are the first topic after the beta features.** His words: "Der ganze LLM
+- **Closed, as read on 2026-11-30:** a decision record, no finding. As it stood: **Decided on 2026-11-28, 10:40, the owner: local LLM models are the first topic after the beta features.** His words: "Der ganze LLM
   Part den du ausgearbeitet hast gehört in die FULL.md. Es soll das erste Thema sein, dass wir nach den BETA-Features abarbeiten." The
   research of 2026-11-27 (a researcher read the clients' sources and the public endpoints) is in the repository now,
   [llm-models.md](llm-models.md), and FULL.md has block L before every other block after the beta: L1 Hugging Face remote (read path
@@ -2205,7 +2263,7 @@ records the recorder that tells such a stall apart).
   "Hugging Face models and datasets" of block D keeps the datasets only. This sets the order after the beta; the rule of 2026-11-23
   (no new format before he declares the existing ones finished) is otherwise unchanged.
 
-- **Open since 2026-11-28, about 10:55, the owner on two screens of his installation.** (1) The image list of `upstream/docker-hub`, at
+- **Closed, as read on 2026-11-30:** (2) B-1128e 12:23, (1) B-1128d 13:11; banners of features switched off by Helm left for his walk (decided as they are). As it stood: **Open since 2026-11-28, about 10:55, the owner on two screens of his installation.** (1) The image list of `upstream/docker-hub`, at
   the Bastion and at the main installation ("gilt auch für quader"): Docker Hub's long description of `library/ubuntu` wraps over three
   and four lines and the columns after it stand at their least widths ("2 Befunde · 2 behebbar" on two lines); his words: "die Breite
   begrenzen und ggf. über ein 'read more' ausklappbar machen. Dann aber eher nach unten als weiterhin die Tabelle zu quetschen." Batch
@@ -2281,7 +2339,7 @@ records the recorder that tells such a stall apart).
   `web-i18n-check`, `coverage -check` and `-links`, the layout tests, the Bastion admin, image and package list and Bastion repository
   screens in English and German, 0 failed, 0 layout findings; I looked at the German image list at 1,440 px.
 
-- **Open since 2026-11-28, about 17:00, the owner after I counted the open gaps for him (972: 553 on the security pages, 419 on the spec
+- **Closed, as read on 2026-11-30:** Valkey P1-P6 and LHF-1 to LHF-9 landed 2026-11-29. As it stood: **Open since 2026-11-28, about 17:00, the owner after I counted the open gaps for him (972: 553 on the security pages, 419 on the spec
   pages; numbers given up to H-2450).** (1) "Der Bastion braucht die Möglichkeit mit einem Valkey verbunden werden zu können. Wichtig ist,
   dass der Bastion nicht an die Valkeys der Hauptinstanz verbunden wird. Damit wir keine weiteren Wege zwischen diesen beiden Instanztypen
   herstellen. Das Kontingent mehrerer Bastions muss damit zentral verwaltet werden können. Das bitte als Subagent vorbereiten lassen."
@@ -2292,7 +2350,7 @@ records the recorder that tells such a stall apart).
   Bastion and the edge; the formats and the UI; scanning, signatures and curation; storage, identity and the platform) against the code
   and sort them into low-hanging fruits, worth it but a decision, and accepted bounds (`.dev/briefs/lhf-research.md`).
 
-- **Read on 2026-11-28, 17:10 (the window of 17:00 to 20:00): the day's CI runs and the owner's installation.** Every run of main since
+- **Closed, as read on 2026-11-30:** fixed `c8c4d02dd`; the flake → part 5 (C). As it stood: **Read on 2026-11-28, 17:10 (the window of 17:00 to 20:00): the day's CI runs and the owner's installation.** Every run of main since
   11:21 red in `integration (shard d)`, `TestR_MAL_039_ListsCarryTheState`: the test set the signature set in use to a fixed
   2026-11-26, 07:58 UTC, and with `malware.database.stale_after` of 48 h the set turned stale at 07:58 today, and with it every next check
   (`nextCheckInDays` nil); no landing's cause. The set is built two hours before the run now (`c8c4d02dd`, both places of the file;
@@ -2303,7 +2361,7 @@ records the recorder that tells such a stall apart).
   at 17:13 on 0.171.0, 13 pods ready without a restart, the migration job succeeded, no error in the API's last 30 minutes and no
   warning in the Bastion's.
 
-- **2026-11-28, 17:35: the plan for a Bastion's own Valkey is there, and the low-hanging fruits are sorted.** (1) The owner's two additions
+- **Closed, as read on 2026-11-30:** record of a plan, built since. As it stood: **2026-11-28, 17:35: the plan for a Bastion's own Valkey is there, and the low-hanging fruits are sorted.** (1) The owner's two additions
   of 17:20 went to the planner: Valkey stays optional for a Bastion, and the manual recommends the guided-traffic valkey-operator (full
   TLS, highly available, the hardened `valkey/valkey:9.2-alpine`, self-heal unsupervised and supervised). The plan
   (`.dev/bastion-valkey-plan.md`, 569 lines; its worktree was cleaned before I copied it, recovered from the planner's transcript): most
@@ -2322,7 +2380,7 @@ records the recorder that tells such a stall apart).
   its fault back). Reports under the session's scratchpad (`lhf/g1.md` to `g4.md`). Presented to the owner as a private page with the
   ten proposed packages to pick from (his choice kept in the page's store, read back on his word): https://claude.ai/artifact/GeactCoeY53ddGRyePekz8.
 
-- **Open since 2026-11-27, 11:18, the owner on the Bastions page of his installation (the card before W39-P2): "Ich weiß nicht
+- **Closed, as read on 2026-11-30:** W-41 landed whole by 2026-11-28 00:52. As it stood: **Open since 2026-11-27, 11:18, the owner on the Bastions page of his installation (the card before W39-P2): "Ich weiß nicht
   wie du es schaffst, dass jede Seite immer so gnadenlos überladen aussieht, wenn du mit ihr fertig bist."** His points: the page
   reads as if there could be one Bastion only (each card folds); the head names the Bastion, its ingress address in grey and
   its state, its own actions at the right; a pair of deployments may connect with one token; the declared registration's
@@ -2388,7 +2446,7 @@ records the recorder that tells such a stall apart).
   solved; a builder works on it since 21:33 (`.dev/briefs/batch-h2448.md`: every answered request counts against one bucket of its
   address). The watch recorded 89,167 request lines (a lower bound) under the session's scratchpad.
 
-- **Read on 2026-11-27, 17:44: main's CI runs, red in each of the 24 since 2026-11-26, 17:48.** The last finished run (the push of 15:56,
+- **Closed, as read on 2026-11-30:** fixes landed; the flaky walk fixed by B-1128b (4). As it stood: **Read on 2026-11-27, 17:44: main's CI runs, red in each of the 24 since 2026-11-26, 17:48.** The last finished run (the push of 15:56,
   46020395243) failed in two jobs: `integration (shard b)`, `TestR_REPO_067_EveryTableThatReferencesARepositoryIsPurgedOrKeptByADecision`,
   because W41-B1's `repository_bastion` was in neither list (the area `conventions` is in no landing gate); the opt-in is
   configuration and is kept (`fe2209c10`, the area passed locally). And `UI layout checks (screens, part 5 of 5)`,
@@ -2402,7 +2460,7 @@ records the recorder that tells such a stall apart).
   publishes only from a run of main's tip, and every later push, a `[skip ci]` one too, makes the run "behind". v0.168.0 came
   from the run of `450ccb429` at 18:46.
 
-- **Read on 2026-11-27, 17:25: the owner's installation on v0.167.0** (the release of 15:56's landing: W40-P2 and P4b, W39-P5,
+- **Closed, as read on 2026-11-30:** verified: `wds18-flux-apps/apps/quader/README.md:42` names the read-only web interface now; the TLS warnings → part 5 (C). As it stood: **Read on 2026-11-27, 17:25: the owner's installation on v0.167.0** (the release of 15:56's landing: W40-P2 and P4b, W39-P5,
   W41-A, B1 and C0, batch K, interface 13). Every deployment on 0.167.0 and ready, main installation and Bastion both on
   interface 13; the Bastion's one error "interface version differs" (13 against 12) was at 15:24, while the main installation
   rolled. In the last hour each Bastion replica logged four or five warnings "TLS handshake error" (connection reset, i/o
@@ -3290,7 +3348,7 @@ records the recorder that tells such a stall apart).
   directly; 200 MB/s carries a cold image of 5.9 GB in 30 s. An administrator sets the figure per Bastion to a share of the real link
   (the card). Built by W34-E10 (Q-BAS-455).
 
-- **Decided by W34-E15 and taken by me, told to the owner for objection: Ansible Galaxy answers a rate limit 503 instead of 429, at a
+- **Closed, as read on 2026-11-30:** taken; H-2358 closed by B-1126b. As it stood: **Decided by W34-E15 and taken by me, told to the owner for objection: Ansible Galaxy answers a rate limit 503 instead of 429, at a
   Bastion and at the main installation (Q-BAS-451).** Measured with ansible-galaxy 2.17.14 against the bytes the Bastion renders: a 429
   on the version list ends in "Unexpected Exception … 'results'", exit 250; a 503 with the same body in a readable message with the
   code, exit 1. From the client's source: it retries 429, 502 and 520, and for a cached read it writes an empty cache entry before the
@@ -4089,7 +4147,7 @@ records the recorder that tells such a stall apart).
   image's date word is one per screen (H-2172). Not verified: the journey of the collection's documentation on the
   cluster; whether the lookup finds a NuGet ID written in another case.
 
-- **Opened on 2026-11-26, 06:18, a blocker (the pipeline red, and live on every installation with split roles, the
+- **Closed, as read on 2026-11-30:** closed in text 06:59 (Q-ARCH-1070); not verified there: whether a management read on `api` reaches an upstream (C, part 5). As it stood: **Opened on 2026-11-26, 06:18, a blocker (the pipeline red, and live on every installation with split roles, the
   owner's included): the deprecation operation of W30-G4 answers 500 on a replica of the role `api`.** Read at 06:13:
   `e2e (nuget)` red on the push of 04:59; the journey `TestNuGetDeprecated…` (written, not run before) failed at its
   first step, `PUT …/packages/<id>/deprecation` → `500 internal`. The run keeps no log of a living pod, so the cause
@@ -4446,7 +4504,7 @@ records the recorder that tells such a stall apart).
   Not verified: screen readers (whether the status is announced when it appears after the delay); Firefox and WebKit;
   the roughly 170 screens that have a walk under slow reads.
 
-- **Open since 2026-11-25, 21:09: the plan of W-30 is there (`.dev/w30-plan.md` of the main checkout, 83 KB; recovered
+- **Closed, as read on 2026-11-30:** all 14 packages have closing entries (A1-A5, G1-G9, verified by heading). As it stood: **Open since 2026-11-25, 21:09: the plan of W-30 is there (`.dev/w30-plan.md` of the main checkout, 83 KB; recovered
   from the planner's record, its worktree was cleaned with the file in it), 14 build packages in four waves and five
   decisions of the owner's.** What it found, read in code and in Galaxy's answers and source (not on screens unless
   said): (1) a version a remote cached has its format row for NuGet, OCI and Ansible, not for npm and Debian, so their
@@ -4490,7 +4548,7 @@ records the recorder that tells such a stall apart).
   approval before a publish, nothing is built (his fact, whether an approval is used today, was not given; the
   favourite's text is what he chose).
 
-- **Open since 2026-11-25, 20:39, the owner's task at `upstream/galaxy` and at `upstream/docker-hub` (W-30; S19 builds
+- **Closed, as read on 2026-11-30:** S19 closed 2026-11-26 00:45. As it stood: **Open since 2026-11-25, 20:39, the owner's task at `upstream/galaxy` and at `upstream/docker-hub` (W-30; S19 builds
   the three things he named, a planner works out the rest).** His words: "Wenn man auf eine Collection klickt, sollte
   man meiner Meinung nach direkt in der Doku der neusten Version landen. Das wäre das normale Verhalten in Ansible
   Galaxy." At the version's page, the box Install: "ich finde der eingerahmte Platz ist verschwendet, dieses Feld, in
@@ -4726,7 +4784,7 @@ records the recorder that tells such a stall apart).
   verified: the conflict and diff dialogs in German and in dark (H-1910, H-1911); the unknown format's breadcrumb on a
   picture; the toggle's `nowrap` with long German labels outside the rendered screens.
 
-- **Open since 2026-11-25, 15:55, the owner's task: the acts of an opened upstream package are rebuilt, and downloads, a sync
+- **Closed, as read on 2026-11-30:** packages 1 to 4 closed (W1, W2, W4 and package 3). As it stood: **Open since 2026-11-25, 15:55, the owner's task: the acts of an opened upstream package are rebuilt, and downloads, a sync
   and blocks take a range of versions (working paper W-28; nothing is built before he has chosen).** His words: "Wir
   brauchen einen Weg um einen Regelmäßigen sync einzurichten und dass auch mit bestimmten Versionen. Was ich von dir will
   ist ein Refactoring dieses Interfaces. Aktuell 3 Button einfach hingeknallt, sieht scheiße aus. Besser wäre doch man
@@ -4792,7 +4850,7 @@ records the recorder that tells such a stall apart).
   sketch, and it is the mirror's default); its migration is 00130, so W2's becomes 00131; the dialog says when a package
   is not delivered at all, instead of letting a sync be set up that stores nothing.
 
-- **Open since 2026-11-25, 15:40 (seen by me in the owner's picture of an opened upstream image, not named by him):
+- **Closed, as read on 2026-11-30:** verified: `internal/remotecuration/catalogue/catalogue.go:639-649` drops it. As it stood: **Open since 2026-11-25, 15:40 (seen by me in the owner's picture of an opened upstream image, not named by him):
   an upstream version's line lists the attestation as a platform.** The version rows of
   `web/src/app/features/repositories/upstream/upstream-package.html` print `v.platforms.join(', ')`, and for an image
   built with provenance the list holds `unknown/unknown` beside `linux/amd64`; that entry is the index's attestation
@@ -4941,7 +4999,7 @@ records the recorder that tells such a stall apart).
   tests pass. Not read to its cause: which interval each uses (`LIVE_SLOW_MS` is 30 s, `LIVE_IDLE_MS` 60 s) and whether a
   list of events that others write may wait that long under R-UI-213.
 
-- **"Not scanned" without a cause, tags that read as signatures, and versions oldest first (owner, 2026-11-25, 06:55, the
+- **Closed, as read on 2026-11-30:** S5a, S5b, S5c, S6 closed; S6's own "Open" list not re-checked. As it stood: **"Not scanned" without a cause, tags that read as signatures, and versions oldest first (owner, 2026-11-25, 06:55, the
   opened image `guidedtraffic/s3-encryption-proxy` on the tab Images of `upstream/docker-hub`, UI profile; his words,
   whole: "Auch hier gibt es wieder keine prüfung der Vulnerabilitiest, ich habe auch keine Ahung ob hier eine geplant
   ist, es gibt keinen hinweis darauf. Außerdem sehe ich die Signaturen für Images neben den Images. Anstatt also die

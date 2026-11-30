@@ -1,7 +1,7 @@
 # Quader · Project plan to the beta release
 
 **Status:** ⚪ not started · 🟡 in progress or partly done · 🟢 done
-**Last updated:** 2026-11-18
+**Last updated:** 2026-11-30
 
 The way from zero to the beta release. The beta is Quader with two package registries, **npm** and
 **NuGet (.NET)**, each with local, remote (pull-through) and virtual repositories, running on the
@@ -34,7 +34,7 @@ numbers (owner, 2026-11-02).
 | [6a · Task areas](#phase-6a--task-areas) | Quader cut into task areas: `api`, `packages` and `worker` as roles of one binary with Deployments of their own, ingress rules between the chart's pods | 🟢 |
 | [6b · Remote full mirror](#phase-6b--remote-full-mirror) | A remote repository can mirror every discoverable package of its upstream in the background, besides the default pull-through | 🟢 |
 | [7 · HA, backup, Helm](#phase-7--ha-hardening-backup-and-helm-m5) | Drains and failovers without errors, backup and restore; beta candidate | 🟡 |
-| [8 · Walkthrough and beta](#phase-8--walkthrough-and-beta-release) | Owner review, objections fixed; **beta release** | ⚪ |
+| [8 · Walkthrough and beta](#phase-8--walkthrough-and-beta-release) | No guided walkthrough (owner, 2026-11-30): shown by tests, the rest written down as not verified; objections fixed; **beta release** | 🟡 |
 
 ## Testing rule for every registry
 
@@ -959,8 +959,7 @@ Details: [roadmap M5](../coverage/roadmap.md#m5--ha-hardening-and-helm-ga) · sp
   found four defects, fixed: a transport timeout of a download answered `500`, `Retry-After` of an open circuit was 5 s instead of
   `open_duration`, an upload with `Expect: 100-continue` sent its body before the `503`, the audit forward's timeout (Q-STOR-147 to
   Q-STOR-149, Q-HA-103 to Q-HA-105, Q-NPM-77). Node loss met its bounds (replacements ready 65 s after the node was declared lost,
-  the lease moved, never two holders); a command running on the lost node may fail with a network error (Q-HA-105). Open: a run of the
-  whole set after the fixes. The set `ha-suite` passed whole in the dispatched nightly run 42211913572. In the dispatched nightly run 42177273488 the node loss, both primary losses, the audit drain and the 5-minute
+  the lease moved, never two holders); a command running on the lost node may fail with a network error (Q-HA-105). The set `ha-suite` passed whole after the fixes, in the dispatched nightly run 42211913572 and again in 46340142915 (2026-11-30). In the dispatched nightly run 42177273488 the node loss, both primary losses, the audit drain and the 5-minute
   outage passed; the 30 s outage failed on two defects of the test (the outage was counted from before the stop script, which takes
   26 s, and two answers that started before the window were judged by their start), fixed (Q-STOR-150). Pod crash, switchover, Valkey
   failover and outage were green before. In the dispatched nightly run 42192042297 both object-store outages, both primary losses and
@@ -971,7 +970,7 @@ Details: [roadmap M5](../coverage/roadmap.md#m5--ha-hardening-and-helm-ga) · sp
   backs off for 5 minutes; the read marks the blob, `QuaderBlobMissing` fires, and the mark heals once the object is back (a read asks the
   store again once per blob and 30 s) (Q-REPO-202 to Q-REPO-206, Q-STOR-151 to Q-STOR-153, `TestR_STOR_027_*`, `TestR_HA_024_*`)
   (`TestNPMHACrash`, `TestNPMHA`, `TestNPMHAClosing`, `TestE13Failover`). The dispatched nightly run 42461514664 (2026-11-08, release v0.26.0) passed `e2e-npm (ha-suite)` whole, with no reset at the client forwarder (F-70 closed); the stall of F-66 did not recur in the dispatched runs 42338478182 and 42461514664 and is closed as not reproduced
-- 🟡 Node drain under npm and NuGet load with zero failed requests; the NuGet load (`TestNuGetHA`) and R-ARCH-024's drain
+- 🟢 Node drain under npm and NuGet load with zero failed requests; the NuGet load (`TestNuGetHA`) and R-ARCH-024's drain
   criterion move here from phase 4 ([Q-NUGET-73](../spec/formats/nuget.md#q-nuget-73--the-nuget-part-of-the-drain-test-moves-to-phase-7-with-the-other-long-legs)). `TestNuGetHA` (set `nuget-ha`, nightly leg `e2e-nuget (nuget-ha)`
   on the large class, Q-HA-100 to Q-HA-102, Q-NUGET-111) passed on kind on 2026-11-06: drain variant A under the whole load of R-HA-059,
   543 `npm ci`, 34 `npm publish`, 305 `dotnet restore` and 36 `dotnet nuget push`, every command exit 0 (R-ARCH-024's 100, 20, 100 and
@@ -979,10 +978,12 @@ Details: [roadmap M5](../coverage/roadmap.md#m5--ha-hardening-and-helm-ga) · sp
   acknowledged publish and push installed, probe jobs resumed with `attempt` 1, no SIGKILL; the PostgreSQL switchover and the Valkey
   failover under the same load without a failed command. The load took 16 cores of the dev cluster. The leg passed on the large class in
   the dispatched nightly run 42177273488
-  Reopened on 2026-11-09: this item's evidence is variant A; E5.9 asks for variants A to E under the whole load, and the runs below are not green yet
-- 🟡 E5.9, drain variants A to E under the whole client load, the long-transfer probes and R-STOR-046's drain criterion. Built on 2026-11-09 (`TestDrainLoad`, `TestDrainLoadPooler`, Q-HA-240 to Q-HA-245, Q-STOR-211). On branch runs: variant B green (42608957054), D green with the poolers (42642170448: 373 `npm ci`, 283 `dotnet restore`, both downloads cut once and resumed with `206`, `gc-full` moved with attempt 1). Open: variant A red (42647914453: p99 12.1 s against a warm-up of 3.3 s, the Valkey failover subtest), variant C red on its p99 outside the switchover window (15.8 s against 3.75 s, run with neighbours), variant E lost its runner six times, drained pods ending with exit 137 (H-798), no retention run because the product has none (Q-STOR-211). Product defect found and fixed: a switchover cost every running job an attempt
+  Reopened on 2026-11-09 for E5.9's variants A to E, which are green now (next item). Variant A under the npm and NuGet load: `TestNuGetHA` green in the
+  nightly run 46340142915 (2026-11-30: 356 `npm ci`, 44 `npm publish`, 287 `dotnet restore`, 46 `dotnet nuget push`, k6 p99 822 ms against a warm-up of
+  654 ms). Since 2026-11-23 the PostgreSQL switchover and the Valkey failover run under the npm load only, in `TestNPMHA` (set `npm-ha`, Q-HA-488), green in the same run
+- 🟢 E5.9, drain variants A to E under the whole client load, the long-transfer probes and R-STOR-046's drain criterion. Built on 2026-11-09 (`TestDrainLoad`, `TestDrainLoadPooler`, Q-HA-240 to Q-HA-245, Q-STOR-211). On branch runs: variant B green (42608957054), D green with the poolers (42642170448: 373 `npm ci`, 283 `dotnet restore`, both downloads cut once and resumed with `206`, `gc-full` moved with attempt 1). Open: variant A red (42647914453: p99 12.1 s against a warm-up of 3.3 s, the Valkey failover subtest), variant C red on its p99 outside the switchover window (15.8 s against 3.75 s, run with neighbours), variant E lost its runner six times, drained pods ending with exit 137 (H-798), no retention run because the product has none (Q-STOR-211). Product defect found and fixed: a switchover cost every running job an attempt. **Green in the nightly run 46340142915 (2026-11-30):** A in `TestNuGetHA` (p99 822 ms against a warm-up of 654 ms), B, C and E in `TestDrainLoad` (sets `drain-load-b`, `-c`, `-e`: 622 against 563 ms; 620 against 614 ms outside the switchover window, whose 2,011 requests took at most 10.7 s of the 35 s allowed, Q-HA-243; 703 against 616 ms), D in `TestDrainLoadPooler` (946 against 626 ms); every client command exit 0, no pod ended by SIGKILL, `gc-full` finished on the other worker at attempt 1, each long download cut once and resumed with `206`. Variant E has finished on its runner in every full nightly since 2026-11-19. H-798 is closed by its own rule: the ten drained `api` and `packages` pods of the `alerts` leg logged `stopped` 15.0 to 15.5 s after SIGTERM (their exit codes are not in the artifacts and were not read). The retention run stays out: the product has none before R-STOR-040 (P1), its half is judged on the probe jobs (Q-STOR-211)
 - 🟢 E5.2, a replica killed during a cold install. `quader admin storage verify` built (Q-STOR-200), `TestColdCrash` (set `cold-crash`, Q-HA-220): the 500-package lockfile and the reference solution, one `packages` pod force-deleted partway, every client exit 0, the verify report clean; green on kind and in the nightly leg of run 42595813923
-- 🟡 E5.10, the failover rows under load. Built on 2026-11-09 (sets `ha-faults` and `ha-pooler`, Q-HA-250 to Q-HA-259): database at 0 instances for 2 minutes, Sentinel quorum loss, `FLUSHALL`, slow Valkey, a Valkey credential mismatch, a lost pooler instance. Passed at least once on a runner: Sentinel quorum loss, `FLUSHALL`, credential mismatch, the pooler loss. Two product defects found and fixed (a stopping pooler answered 500; a rejected object-store credential never opened the circuit), and H-794: requests during a database outage now fail within the retry budget (a unit reproduction; the scenario has not run since). Open: no run with every test green (H-795), the slow Valkey's p99
+- 🟢 E5.10, the failover rows under load. Built on 2026-11-09 (sets `ha-faults` and `ha-pooler`, Q-HA-250 to Q-HA-259): database at 0 instances for 2 minutes, Sentinel quorum loss, `FLUSHALL`, slow Valkey, a Valkey credential mismatch, a lost pooler instance. Passed at least once on a runner: Sentinel quorum loss, `FLUSHALL`, credential mismatch, the pooler loss. Two product defects found and fixed (a stopping pooler answered 500; a rejected object-store credential never opened the circuit), and H-794: requests during a database outage now fail within the retry budget (a unit reproduction; the scenario has not run since). **Every test of `ha-faults` and `ha-pooler` green in the nightly runs 46134820500, 46251758976 and 46340142915** (H-795 closed; the `502` bursts behind it did not come back and their cause was never shown). The slow Valkey's p99: 753 ms against its bound of 1.483 s with the circuit open on every `packages` replica (46340142915); the bound is relative to the run's own baseline, so a starved run passes it without showing anything (46134820500, baseline 6.4 s). `TestHAFaults_PostgresOutage` green: 13,918 failures, all `503`, all inside the outage (H-794)
 - 🟢 npm load in the drain and failover tests reliably green (moved from phase 3, owner 2026-11-01). Diagnosis of
   2026-11-01: `make e2e SET=npm-ha` passes on a 17-CPU kind cluster (drain: 40,894 k6 requests, 0 failures, every job at
   attempt 1); with the kind nodes held to 6 CPUs the drain gets 1,062 `503`s, all `memory_slots` shedding of Q-ARCH-240 (no
@@ -1070,7 +1071,7 @@ Details: [roadmap M5](../coverage/roadmap.md#m5--ha-hardening-and-helm-ga) · sp
   V-5b missed with 1.065 transactions per cached download against 1. P-13 and P-14 were green in every nightly run of the day. V-5b's miss
   was its measurement: a statement log showed one transaction per cached download, and the database-wide commit count carried the
   background and the delay of PostgreSQL's counters; V-5b is now counted in the replicas by request, and every download must run exactly
-  one statement after the cache refills R-ARCH-027 exempts (Q-VULN-98, Q-VULN-99), 1 in the local runs. Open: two nightly runs in a row
+  one statement after the cache refills R-ARCH-027 exempts (Q-VULN-98, Q-VULN-99), 1 in the local runs. The job `Latency` was green in the nightly runs 46134820500 (2026-11-28) and 46340142915 (2026-11-30); no count of green runs in a row is waited for (the owner's rule of 2026-11-08)
 
 **Backup and restore**
 - 🟢 Backup job (CronJob): consistent database snapshot, blobs copied incrementally to the backup S3 target. Built on 2026-11-07
@@ -1102,14 +1103,16 @@ Details: [roadmap M5](../coverage/roadmap.md#m5--ha-hardening-and-helm-ga) · sp
   reinstate, NuGet reservation, exposure, storage summary and restore origin), the scenarios 1, 2, 5, 7 and 10 of R-BAK-029 against the
   integration stack. On 2026-11-08 E5.12's CI bullets joined `TestBackupJournal` on the cluster (a replayed mapping disable suspends the later mappings, the single-use subject token answers `subject_token_predates_restore`) and E5.13's restore part passed (`TestVulnLong_R_VULN_026_RestoreKeepsBlocksAndTriage`), both on kind. The leg's first CI run (dispatched nightly 42461514664) passed TestBackupDrill and TestBackupJournal and failed TestBackupDrain's two restore subtests, which slept four seconds that the runner's restore outlasted; fixed by acting on the line before the blob copy and proving the interruption (bd2446dc, twice green on kind). The leg passed whole on the CI runner in the nightly runs 42571414393 and 42595813923 (2026-11-09); the restore across releases and PostgreSQL majors stays gap H-568
 
-- 🟡 E5.1, the point-in-time restore of the platform layer. Built on 2026-11-09: WAL archive and base backup through the Barman Cloud plugin in an opt-in dev profile, `TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLayer` (set `backup-pitr`), `postRestore.hold` as the chart's way to stop every role (Q-HA-210 to Q-HA-213). The drill passed in CI run 42586045572: the data of before *t* digest-correct, the blob deleted after *t* back, a token revoked after *t* still `401`. Since then `quader admin storage restore-versions`, `quader admin maintenance pause-deletions` and `resume-deletions` exist and the drill calls them (Q-HA-270, Q-HA-271); that form passed on kind on 2026-11-10 (`make e2e SET=backup-pitr`, 13 of 13, Q-HA-289) and has not yet run in the nightly job on a fresh cluster
+- 🟢 E5.1, the point-in-time restore of the platform layer. Built on 2026-11-09: WAL archive and base backup through the Barman Cloud plugin in an opt-in dev profile, `TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLayer` (set `backup-pitr`), `postRestore.hold` as the chart's way to stop every role (Q-HA-210 to Q-HA-213). The drill passed in CI run 42586045572: the data of before *t* digest-correct, the blob deleted after *t* back, a token revoked after *t* still `401`. Since then `quader admin storage restore-versions`, `quader admin maintenance pause-deletions` and `resume-deletions` exist and the drill calls them (Q-HA-270, Q-HA-271); that form passed on kind on 2026-11-10 (`make e2e SET=backup-pitr`, 13 of 13, Q-HA-289). In the nightly it runs as the second step of the job `e2e (backup)`, on the cluster that job creates, after the set `backup`: 13 of 13 in the runs 46134820500, 46251758976 and 46340142915
 
 **Helm chart and release**
-- 🟡 Chart complete: values reference and schema, autoscaling, network policies, monitoring integration. Built on 2026-11-07: the values reference is held to `values.yaml` and `values.schema.json` (`TestR_HA_031_ValuesReference`), the Gateway API exposure (`TestR_HA_038_GatewayAPIExposure`), the ServiceMonitor and 23 alerts of the PrometheusRule with promtool tests ([Q-HA-135](../spec/ha-and-helm.md)). The backup CronJob, the restore Job and the post-restore hook Job with their values, schema, validation and Secrets by scope (R-HA-060, R-HA-025), and every alert of R-HA-045 (`TestR_HA_045_PrometheusRule`)
-  Reopened on 2026-11-09: E5.5 asks for more than the renders. Built on 2026-11-09: production example values (`deploy/helm/quader/examples/production.yaml`, four chart tests), the profile `edge` with an Envoy Gateway and `TestEdge_R_HA_039_TransfersThroughTheIngressAndTheGateway` (a 6 GiB upload, a 2 GiB slow download, a 1 GiB NuGet push through the Ingress and the HTTPRoute), the profile `alerts` with a Prometheus: eight scenarios, `MaintenanceStaysQuiet` among them, green in run 42647438388 on a GitHub-hosted runner; `QuaderValkeyFailoverFlapping` no longer fires on two changes (Q-OPS-198). Open: `edge` has no CI result, it ended the runner four times (H-799; full size green locally in 25 minutes)
+- 🟢 Chart complete: values reference and schema, autoscaling, network policies, monitoring integration. Built on 2026-11-07: the values reference is held to `values.yaml` and `values.schema.json` (`TestR_HA_031_ValuesReference`), the Gateway API exposure (`TestR_HA_038_GatewayAPIExposure`), the ServiceMonitor and 23 alerts of the PrometheusRule with promtool tests ([Q-HA-135](../spec/ha-and-helm.md)). The backup CronJob, the restore Job and the post-restore hook Job with their values, schema, validation and Secrets by scope (R-HA-060, R-HA-025), and every alert of R-HA-045 (`TestR_HA_045_PrometheusRule`)
+  Reopened on 2026-11-09: E5.5 asks for more than the renders. Built on 2026-11-09: production example values (`deploy/helm/quader/examples/production.yaml`, four chart tests), the profile `edge` with an Envoy Gateway and `TestEdge_R_HA_039_TransfersThroughTheIngressAndTheGateway` (a 6 GiB upload, a 2 GiB slow download, a 1 GiB NuGet push through the Ingress and the HTTPRoute), the profile `alerts` with a Prometheus: eight scenarios, `MaintenanceStaysQuiet` among them, green in run 42647438388 on a GitHub-hosted runner; `QuaderValkeyFailoverFlapping` no longer fires on two changes (Q-OPS-198). `e2e (edge)` is green on the large class in every full nightly since 2026-11-19, at full size in 46340142915 (6,144 MiB up through the Ingress in 1m16s and through the gateway in 1m31s, both slow downloads 17m9s; H-799 closed); the eight alert scenarios green in the same run
 - 🟢 Security documentation in [docs/security](../security/README.md) and security review. Pages for the backup lane and the avatar upload, each audited on 2026-11-07 with every finding fixed or recorded as a gap. The review of the whole beta (E5.7) on 2026-11-08: a security audit found 68 beta gaps not linked on their mechanism's page, stale statuses and pages describing M0 to M2; all fixed, the npm and remote-engine pages written (gaps H-581 to H-583 new; H-581 closed by F-75 on 2026-11-08), and a second audit read every page against the code and found E5.7 met
-- 🟡 Release pipeline: `Release Docker & Helm` publishes the image `guidedtraffic/quader` (Docker Hub) with provenance and SBOM attestations and the chart (GitHub Pages) with each release ([releasing.md](../developer/releasing.md#the-release-pipeline)); it publishes every release since the switch to the organisation's CI standard. Tests run before a release; no job runs against the published artifacts (owner, 2026-11-10, Q-HA-281).
-- ⚪ Beta candidate published
+- 🟢 Release pipeline: `Release Docker & Helm` publishes the image `guidedtraffic/quader` (Docker Hub) with provenance and SBOM attestations and the chart (GitHub Pages) with each release ([releasing.md](../developer/releasing.md#the-release-pipeline)); it publishes every release since the switch to the organisation's CI standard. Tests run before a release; no job runs against the published artifacts (owner, 2026-11-10, Q-HA-281).
+- 🟡 Beta candidate published. Nothing is left to build for it. The evidence above is of the nightly run 46340142915, whose commit `dc26e416a` is older than
+  the product changes of 2026-11-30 (among them what the Helm values declare after a restore). The candidate is the release cut from the commit that closes
+  this plan, once `Test and Release` is green on it and `HA and Performance (nightly)`, dispatched with every leg on that commit, has run; the run is noted here
 
 ## Phase 8 · Walkthrough and beta release
 
@@ -1120,19 +1123,38 @@ UI walkthroughs mache ich schon die ganze Zeit. Das mache ich nicht als Walktrou
 und sollen in diesem Lauf erledigt werden." What the walkthrough was meant to show is shown by tests, named at each item below; what
 no test shows is written down as not verified. The owner's walk of the screens goes on beside the work (W-1 and following).
 
-- ⚪ Guided walkthrough of the running beta candidate with the owner:
-  - ⚪ OIDC sign-in, users, groups, tokens, permission policies
-  - ⚪ npm and .NET clients against local, remote and virtual repositories, with nuget.exe and the .NET SDK on Windows and
-    the Visual Studio 2022 checklist of R-NUGET-027 (E3.1, moved from phase 4,
-    [Q-NUGET-72](../spec/formats/nuget.md#q-nuget-72--the-windows-row-of-e31-and-the-visual-studio-checklist-run-in-the-owner-walkthrough-not-on-a-ci-runner))
-  - ⚪ GitLab reference pipeline
-  - ⚪ Vulnerability report, a blocked malicious version, and the npm and .NET audits from Quader's data
-  - ⚪ Node drain and PostgreSQL and Valkey failover under load
-  - ⚪ Backup by the CronJob and restore into an empty namespace
-  - 🟡 The frontend, screen by screen as the plain user, the power user and the administrator (owner, started 2026-11-18): the
-    objections are recorded as W-1 and following in
-    [promt.md](promt.md#owner-walk-of-2026-11-18-the-frontend); W-1 to W-26 are built, what is open of them is there
-- ⚪ Objections from the walkthrough worked off
+- 🟢 What the walkthrough was to show, by the tests that show it (the nightly run 46340142915 of 2026-11-30 green in every leg; the legs
+  of `Test and Release` named below green in run 46409145704). Each line ends with what no test shows: that is **not verified**.
+  - 🟢 OIDC sign-in, users, groups, tokens, permission policies: `TestE1_01Login` (authorization code with PKCE through the Ingress,
+    just-in-time user, groups from the claim, logout, break-glass), the 44 browser journeys of `TestE1_11Journeys` (sign-in, a group and a
+    policy with its preview and its effect, a token shown once, used and revoked, projects, CI), `TestExternalUser_R_AUTHZ_030_SeesNothingInternal`;
+    set `access-long`, on every push. Not verified: a sign-in provider other than the two of the tests
+  - 🟢 npm and .NET clients against local, remote and virtual repositories: `TestNPMMatrix` and `TestNPMClients` (set `npm`), `TestNuGetPush`,
+    `TestNuGetRestore`, `TestNuGetExe`, `TestNuGetRemote`, `TestNuGetVirtual`, `TestNuGetClients` (set `nuget`). **Not verified: nuget.exe and the
+    .NET SDK on Windows and the Visual Studio 2022 checklist of R-NUGET-027** (E3.1,
+    [Q-NUGET-72](../spec/formats/nuget.md#q-nuget-72--the-windows-row-of-e31-and-the-visual-studio-checklist-run-in-the-owner-walkthrough-not-on-a-ci-runner)
+    had moved them to the walkthrough): `TestNuGetExe` runs nuget.exe on Mono on Linux, the cmd and PowerShell setup snippets are compared as
+    text and never executed, and no CI leg can stand in (the binary does not build for Windows, Valkey has no Windows build). A person on
+    Windows with Visual Studio 2022 verifies it in about half an hour
+  - 🟢 GitLab reference pipeline: `TestCIPipeline` (set `ci`, on every push) runs the pipeline's steps against the issuer double with claim
+    sets recorded from GitLab 19.0.1; `TestCIHADrain` and `TestCIHAValkeyStopped` (set `ci-ha`, nightly). Not verified, by the owner's decision
+    of 2026-11-02 (Q-CI-25): a real GitLab running the pipeline, and a GitLab newer than the recording
+  - 🟢 Vulnerability report, a blocked malicious version, and the npm and .NET audits from Quader's data: `TestVuln_R_VULN_022_Journeys`,
+    `TestVuln_R_VULN_015_NPMBlockedInstallMalicious`, `TestVuln_R_VULN_017_NPMAuditThroughEveryRepository`, `TestVuln_R_VULN_018_NuGetRestoreAudit`,
+    `TestVuln_R_VULN_015_NuGetBlockedRestoreInTriage` (set `vuln`), the blocks through drains and a restore in `vuln-long` and `vuln-pooler`.
+    Not verified: the real advisory feed (the tests use a double)
+  - 🟢 Node drain and PostgreSQL and Valkey failover under load: phase 7's items E5.9 and E5.10 with their runs. Not verified: a cluster of
+    several real nodes (the tests run on kind)
+  - 🟢 Backup by the CronJob and restore into an empty namespace: `TestBackupDrill` (a Job made from `cronjob/quader-backup`, the restore Job
+    into a second namespace with a new database cluster and bucket), `TestBackupDrain`, `TestBackupJournal`, the point-in-time drill; nightly
+    leg `e2e (backup)`. Not verified: the CronJob firing on its own schedule, a restore across releases (H-568)
+  - 🟢 The frontend, screen by screen as the plain user, the power user and the administrator: the owner walks it continuously since
+    2026-11-18 and does not repeat it as a walkthrough; his objections are W-1 and following in
+    [promt.md](promt.md#owner-walk-of-2026-11-18-the-frontend), W-1 to W-41 built. The walk goes on after the beta and is no gate of it
+- 🟡 Objections worked off: the owner's objections of his walk (W-1 to W-41) are built; the four below came before it. Of the run's own
+  open findings (the inventory of 2026-11-30: 101 rows, none of them wrong behaviour on a format's plain path) the eleven small ones are in
+  work in two packages, 27 are known limitations for the manual's page, 13 wait for something only the owner has (a credential, a decision,
+  a fact of his cluster) and are no gate
   - 🟢 Every repository belongs to exactly one project and none is shared (owner, 2026-11-06,
     [Q-AUTHZ-206](../spec/authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project)); a
     repository is addressed inside its project, `/api/<format>/<projectKey>/<repoKey>/…`
@@ -1151,18 +1173,27 @@ no test shows is written down as not verified. The owner's walk of the screens g
   - 🟢 The auditor's instance-wide vulnerability dashboard in the admin area, `/admin/security`
     ([Q-UI-130](../spec/api-and-ui.md#q-ui-130--the-auditor-has-an-instance-wide-vulnerability-dashboard-under-your-work),
     [Q-UI-165](../spec/api-and-ui.md#q-ui-165--the-security-dashboard-is-a-projects-report-mounted-a-second-time-with-its-own-links-and-the-project-as-a-filter))
-- ⚪ All exit checks green again
-- 🟡 Beta documentation: installation guide, configuration reference, known limitations. The first edition of the
-  [manual](../manual/README.md) (7 user and 12 administrator pages, among them installation, configuration and known
-  limitations) is written against the code of 2026-11-01, embedded into the binary and shown behind the "?" of the UI
-  (R-API-054, R-UI-050, owner 2026-11-01). Open: the pages follow every later phase, and the walkthrough reviews them
+- 🟡 All exit checks green again. The audit of every exit criterion of the [roadmap](../coverage/roadmap.md) on 2026-11-30: M0, M1, M4, M4b,
+  M13, 6a and 6b shown by green legs; M5's E5.1, E5.2, E5.5, E5.9 to E5.11 and E5.13 green in the nightly run 46340142915. In work: E5.6 (20 of
+  746 MVP requirements had no passing test naming them), E5.7 (the security pass before the beta: six reading packages over what was built
+  since 2026-11-08), the roadmap brought in line with what was built, and one closing run on the commit that closes this plan (`Test and
+  Release` with `closing=true` for the runs against the public registries, with Valkey stopped and the fuzz legs of E2.1, E2.2, E2.6, E3.1,
+  E3.2 and E3.6, which last ran on 2026-10-31; `upgrade-release` for E5.4)
+- 🟡 Beta documentation: installation guide, configuration reference, known limitations. The [manual](../manual/README.md) was rewritten
+  on 2026-11-29 (55 pages, 61,100 words, 19 diagrams, 45 screenshots held fresh by a check), is served by the `api` role under `/docs` and as a
+  container of its own (R-API-054, R-ARCH-039); the references of every configuration key, Helm value, API operation, error code and audit
+  event are generated from the code and cannot go stale (`make generate-check` gates a release). The installation and configuration pages
+  matched the chart and the code where sampled on 2026-11-30. In work: the known limitations swept against the landings since the page was
+  written, with a part "Not verified", and the install page's list of pods
   - 🟢 The manual uses the width it has (owner, 2026-11-02; [Q-UI-97](../spec/api-and-ui.md#q-ui-97--the-manuals-article-takes-the-width-of-its-column-only-the-prose-keeps-a-measure)): on a wide screen the article and its tables widen instead of
     a narrow column with words broken mid-word in table cells; prose up to 110 characters a line, tables that are still too wide scroll in their own box
-- 🟡 Design language of the owner's example screens in both colour schemes (Q-UI-88, owner 2026-11-01): palette, shell and
-  theme button built and in the component tests; the primary colour is cogpit's blue and green marks positive status only
-  (Q-UI-96, owner 2026-11-02), every pair held at WCAG AA by a palette test; open: the browser tier's colour-contrast check (light and dark) in CI and the
-  owner's review at the walkthrough
-- ⚪ **Beta release** published
+- 🟢 Design language in both colour schemes. Colours, type and measures are those of the owner's GitLab since 2026-11-06 (Q-UI-128), on
+  controls of Quader's own (Q-UI-126); green marks positive status only (Q-UI-96). The colour-contrast check runs in CI in both schemes: the
+  palette test holds every token pair at WCAG AA in the job `web`, which gates a release, and the browser journeys run the contrast rule at
+  122 places on every push (`e2e (access-long)`). Not covered: the render set has no contrast check, most journey screens are checked in the
+  light scheme only. The owner reviews the screens in his walk, not at a walkthrough
+- ⚪ **Beta release** published: the release cut from the commit that closes this plan (see "Beta candidate published" in phase 7). The beta
+  is a state of this plan, not a version and not a promise of compatibility: until the first stable release there is none
 
 ---
 
@@ -1172,10 +1203,10 @@ no test shows is written down as not verified. The owner's walk of the screens g
 |---|---|---|---|
 | Foundation (storage, coordination) | 🟢 | — | 🟢 |
 | Access core (login, tokens, permissions) | 🟢 | 🟢 | 🟢 |
-| **npm** | 🟢 | 🟢 | 🟡 |
+| **npm** | 🟢 | 🟢 | 🟢 |
 | **NuGet (.NET)** | 🟢 | 🟡 | 🟢 |
 | Projects (delegated administration) | 🟢 | 🟢 | — |
 | GitLab CI OIDC | 🟢 | 🟢 | 🟢 |
 | Quader Bastion | 🟢 | 🟢 | 🟢 |
-| Vulnerability scanning | 🟢 | 🟢 | 🟡 |
-| Backup and restore | ⚪ | ⚪ | — |
+| Vulnerability scanning | 🟢 | 🟢 | 🟢 |
+| Backup and restore | 🟢 | 🟢 | — |
