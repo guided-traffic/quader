@@ -36,20 +36,19 @@ func TestZKeysHavePrefixAndTTL(t *testing.T) {
 			keys, _ := arr[1].AsStrSlice()
 			for _, k := range keys {
 				total++
-				// The Bastion's areas use a Valkey of their own (bastion-valkey of compose.yaml). A long-lived local
-				// stack holds the keys they wrote here before (quader-bastion:<prefix>:, R-BAS-034) until their TTL
-				// ends, at most about 30 hours, and a checkout on an older base still writes them: they are checked
-				// for their TTL like the rest.
-				bastion := strings.HasPrefix(k, "quader-bastion:")
-				if !strings.HasPrefix(k, "quader:") && !bastion {
-					t.Errorf("key %q does not start with the prefix quader: or the Bastion's quader-bastion:", k)
+				// The Bastion's areas use a Valkey of their own (bastion-valkey of compose.yaml, R-BAS-034): a key of
+				// the Bastion here has a writer that still talks to the main installation's Valkey.
+				switch {
+				case strings.HasPrefix(k, "quader-bastion:"):
+					t.Errorf("key %q is the Bastion's, in the main installation's Valkey", k)
+					continue
+				case !strings.HasPrefix(k, "quader:"):
+					t.Errorf("key %q does not start with the prefix quader:", k)
 				}
-				if !strings.HasPrefix(k, runPrefix) && !bastion {
+				if !strings.HasPrefix(k, runPrefix) {
 					continue
 				}
-				if !bastion {
-					mine++
-				}
+				mine++
 				ttl, err := admin.Do(ctx, admin.B().Pttl().Key(k).Build()).AsInt64()
 				if err != nil {
 					t.Fatal(err)

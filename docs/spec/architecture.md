@@ -4513,7 +4513,7 @@ Normative rules:
 Acceptance criteria:
 - After the integration suite, `valkey-cli --scan` lists only keys that start with the prefix, and
   `TTL` returns a positive value for each of them. The Bastion's suites run on a Valkey of their own ([bastion.md](bastion.md)
-  R-BAS-034); a Bastion key `quader-bastion:<prefix>:` left on a long-lived local stack is admitted by the scan and must carry a TTL too.
+  R-BAS-034), so a Bastion key `quader-bastion:` in the main installation's Valkey fails the scan.
 - With Valkey stopped for the whole e2e client suite, the suite passes, and every replica stays
   ready with `"degraded":["valkey"]`.
 - `valkey-cli FLUSHALL` in the middle of the reference load test makes no client request fail.
