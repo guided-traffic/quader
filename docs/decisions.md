@@ -3499,6 +3499,41 @@ Counting from the remote members' request metrics (they do not say which virtual
 
 **Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-047; [security/oci-virtual.md](security/oci-virtual.md).
 
+### ADR-322 · A format may let the bytes of a fill it inspects stream to the first client
+
+**Status:** Decided by the development agent — it stands until the owner objects.
+
+**Context.** A remote's fill hook that inspects an artifact (NuGet's check of a package against its upstream's listing) held every
+byte back from the first client until the whole file had arrived, so that a refusal could answer 502
+([Q-ARCH-267](spec/architecture.md), which said to revisit the hold when a second format needs the hook for large artifacts). Since
+2026-11-30 a Debian remote reads the control data of every package file it stores: a stored file is decided by the version it
+declares itself, never by an index that may not be read yet (R-DEB-036). Debian package files reach hundreds of megabytes; holding
+them back would make the first client of every package wait for the whole transfer and run into its timeout.
+
+**Decision.**
+
+- The format contract gains the optional interface `formats.FillStreamer` (`StreamsFill(Path) bool`) and the field
+  `RemoteCaps.FillStreams`. A format whose adapter implements it names the paths whose fill streams.
+- For such a path the engine streams the body to the first client and withholds its last 64 KiB (`proxy.StreamedFill`): the hook's
+  check runs before they go out, and a refusal cuts the response, as a digest mismatch already does. Nothing is stored after a
+  refusal.
+- Debian implements it for `.deb`, `.udeb` and `.ddeb`. NuGet keeps the hold: its packages are small beside these, and its refusal
+  stays a clean 502 for the first client too.
+- `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** The first client of a refused Debian package file sees a cut transfer instead of a 502; no client ever holds a
+complete file that was refused, because the tail is withheld. The refusal of a streamed fill is held by the engine's unit tests and
+by no test with a client. Every later format with large inspected artifacts has the same choice by one method.
+
+**Alternatives considered.** Holding Debian files as NuGet's (the wait above). Deciding a stored file by its index alone (the
+window in which its version is unknown, which the closing run of 2026-11-30 met as a 404). An inspection that refuses early from
+the first bytes (the control data stands at the front of a package file, but the digest the index lists covers the whole file).
+
+**Revisit condition:** a client that keeps a cut transfer, or a format whose check needs the last bytes of the file before any may go out.
+
+**Spec:** [spec/formats/debian.md](spec/formats/debian.md) R-DEB-022, R-DEB-036; [spec/architecture.md](spec/architecture.md)
+R-ARCH-008, Q-ARCH-267; [security/deb-remote.md](security/deb-remote.md).
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -10365,7 +10400,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-264](spec/architecture.md#q-arch-264--the-declared-length-of-a-spooled-body-is-an-option-of-the-spool) | The declared length of a spooled body is an option of the spool | Decided by the development agent | (a) `IngestOptions.Length`; 0 or less is unknown | [ADR-138](#adr-138--what-the-core-knows-of-a-request-reaches-a-format-as-a-typed-value-never-as-an-untyped-slot-or-a-request-copy) |
 | [Q-ARCH-265](spec/architecture.md#q-arch-265--the-host-begins-a-request-through-the-host-interface-and-keeps-its-state-in-the-requests-context) | The host begins a request through the Host interface and keeps its state in the request's context | Decided by the development agent | (a) `Host.Begin(rq) (finish func())`; the state travels in the context of `rq.Request` | [ADR-138](#adr-138--what-the-core-knows-of-a-request-reaches-a-format-as-a-typed-value-never-as-an-untyped-slot-or-a-request-copy) |
 | [Q-ARCH-266](spec/architecture.md#q-arch-266--a-route-declares-that-it-accepts-the-api-key-header) | A route declares that it accepts the API-key header | Decided by the development agent | (a) `Route.APIKey bool`, consumed by the stage that matches the route | [ADR-138](#adr-138--what-the-core-knows-of-a-request-reaches-a-format-as-a-typed-value-never-as-an-untyped-slot-or-a-request-copy) |
-| [Q-ARCH-267](spec/architecture.md#q-arch-267--a-format-inspects-a-fetched-artifact-before-it-is-stored-and-no-byte-goes-out-before-it-did) | A format inspects a fetched artifact before it is stored, and no byte goes out before it did | Decided by the development agent | (a) An optional interface `FillInspector` of the remote adapter, read at `Register`; for a path it declares, the engine does not stream to the leader and runs the hook between the digest check and the commit | [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1) |
+| [Q-ARCH-267](spec/architecture.md#q-arch-267--a-format-inspects-a-fetched-artifact-before-it-is-stored-and-no-byte-goes-out-before-it-did) | A format inspects a fetched artifact before it is stored, and no byte goes out before it did | Decided by the development agent | (a) An optional interface `FillInspector` of the remote adapter, read at `Register`; for a path it declares, the engine does not stream to the leader and runs the hook between the digest check and the commit | [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1), [ADR-322](#adr-322--a-format-may-let-the-bytes-of-a-fill-it-inspects-stream-to-the-first-client) |
 | [Q-ARCH-268](spec/architecture.md#q-arch-268--upstream-addressing-follows-a-discovery-document-the-engine-resolves-and-the-url-map-holds-metadata-paths) | Upstream addressing follows a discovery document the engine resolves, and the URL map holds metadata paths | Decided by the development agent | (a) An optional interface `Discoverer`; the engine resolves the named document as a metadata entry before the fetch takes its slot, the adapter parses it, and the result reaches every call of the fetch as `RemoteContext.Discovery`; the URL map applies to metadata paths | [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1) |
 | [Q-ARCH-269](spec/architecture.md#q-arch-269--a-format-can-declare-that-checksumpolicy-require-is-unsupported) | A format can declare that `checksumPolicy: require` is unsupported | Decided by the development agent | (a) A catalog fact `ChecksumRequireUnsupported`; the repository validation answers 422 `not_applicable` at the member | [ADR-160](#adr-160--the-catalog-says-which-formats-always-verify-the-announced-digest) |
 | [Q-ARCH-270](spec/architecture.md#q-arch-270--a-pass-through-answer-is-cached-by-the-engine-per-replica-in-a-registered-cache-the-format-only-sizes-by-period) | A pass-through answer is cached by the engine, per replica, in a registered cache the format only sizes by period | Decided by the development agent | (a), with these rules. | [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1) |

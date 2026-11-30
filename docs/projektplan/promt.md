@@ -590,6 +590,49 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **The gate that closes the run is the pipeline's run of the last push** (every integration area in its four shards, the layout
   checks, the e2e legs of a shared change), read in the window from 22:00, instead of a second run of seventy areas on the
   development machine. Then the three dispatches on that commit.
+- **Night mode from 21:45** (the owner: "Mach weiter im Nachtmodus"). **`main` green again in every job at 22:15** (`Test and
+  Release` 46505733776 on `e0563eeaa`, all four shards): the three areas today's repairs had turned red are green in CI, each in
+  the run after its repair (`signatures` in 46497384893, `npm` in 46503982533, `bastion` in 46505733776).
+- **22:35, the closing commit is `6d3425e68`:** `Test and Release` 46505959929 on it green in every job (every integration area,
+  the layout checks, the e2e legs), and the release cut from it is published. **The owner's installation, read at 22:37:** both
+  charts on that release, the seven Deployments ready on its image, every certificate ready, `302` through the ingress, no error
+  line of `api` in thirty minutes.
+- **22:35, dispatched on the closing commit: `Test and Release` with `closing=true`, run 46518356931.** The nightly with every leg
+  and `upgrade-release` follow when it has ended, one after the other, so that the load legs do not stand beside each other. The
+  plan's commit waits until the nightly is dispatched, so that every run names `6d3425e68`.
+- **23:30, the closing run 46518356931 read: 60 jobs green (the eleven fuzz legs of 30 minutes, `nuget-closing` with the run against
+  the public registry, `deb-closing`, `ansible-closing`, `npm-closing` among them), two red, two still running (`npm-ha-closing`,
+  `npm`).** Both red jobs have a builder since 23:40; the nightly is dispatched after their repairs have landed (night mode: land
+  before dispatching), so the closing commit moves once more.
+  - `integration (shard d)`, area `debvirtual`, green on the same commit two hours before: two subtests of `TestR_CUR_003_…` got
+    `404` "the version of this file is not known" where they expect the block's `403`. It is the window today's repair of the
+    epoch opened (a file is decided by the version its parsed index lists), met by a test that does not wait for the parse, and
+    for a file that is *stored*, whose own control data says its version. The builder decides whether a stored file can ever
+    have an unknown version, and makes the test wait for what it depends on.
+  - `e2e (oci-closing)`: `TestOCIClosing`, six concurrent pulls through a remote on three replicas with Valkey stopped: the
+    upstream delivered one blob four times, want at most three (one per replica). As far as the run history shows this is the
+    leg's first run in the pipeline (the only closing dispatch before it was on 2026-10-31, before the format existed). Its
+    builder may use the kind cluster for the set.
+- **Both red jobs of the closing run are read at their cause and repaired, landed on 2026-12-01 at 00:10 (two commits, and the
+  decision record of the landing).**
+  - **`oci-closing`: the product is right, the test's bound was not.** The pods' logs of the run show each `packages` replica
+    asking the upstream for the layer exactly once, the second pull on each joining that fill; the fourth delivery went to a
+    worker, which downloads a probed image in the background (R-REPO-065, landed on 2026-11-20, after the test's bound of
+    2026-11-09 was written) and collapses only its own fills while Valkey is stopped. The leg had never run between the two. The
+    bound is one per `packages` replica plus one per run of the probe's download, read after the worker has finished. Not shown:
+    the race on the builder's cluster (arm64, where it did not happen); the next closing run on the runners shows the repair.
+  - **`debvirtual`: the product had a window it did not need.** A stored package file got its version row only from the remote's
+    parsed index, and only if an index listed its path when it was stored; fetched before the parse job ran, it had none and
+    answered "version not known" under a version rule. **A stored file is now held to the version its own control data declares**
+    (read on the fill with the upload's reader and bounds); an index row that lists the file's digest under another package or
+    version refuses the fill (502 `upstream_package_mismatch`); the 404 remains only for a file Quader does not hold and no parsed
+    index lists. So that a large package file is not held back from its first client while it is inspected, **the format contract
+    gains `formats.FillStreamer`** (the body streams, its last 64 KiB are withheld until the check has run): ADR-322, written by
+    the landing. `TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares` (unit, with the epoch case); the areas
+    `debvirtual`, `debremote`, `files` green. **Not verified:** a mismatch cutting a streamed download with a client; the kind leg
+    `deb`; an archive whose control data the reader refuses (it falls back to the index row).
+- **00:15, pushed; dispatched on the new closing commit: `Test and Release` with `closing=true` and `upgrade-release`.** The nightly
+  with every leg follows when the closing run's load leg has ended.
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 
