@@ -37,8 +37,8 @@ func rulesAlertCounts(t *testing.T) (all, always int) {
 	return all, always
 }
 
-// TestR_HA_045_TheDocumentsCountTheAlerts holds the numbers of alerts that the README and the chart's developer page state to the
-// rules the chart ships. It reads three files and renders nothing (milliseconds).
+// TestR_HA_045_TheDocumentsCountTheAlerts holds the numbers of alerts that the naming conventions and the chart's developer page state
+// to the rules the chart ships. It reads three files and renders nothing (milliseconds).
 func TestR_HA_045_TheDocumentsCountTheAlerts(t *testing.T) {
 	all, always := rulesAlertCounts(t)
 	if all != len(alertSeverities()) {
@@ -49,8 +49,7 @@ func TestR_HA_045_TheDocumentsCountTheAlerts(t *testing.T) {
 		re         *regexp.Regexp
 		want       []int
 	}{
-		{"the README's chart objects", "README.md", regexp.MustCompile(`with ` + "`metrics.prometheusRule.enabled`" + `[^;]*; (\d+) alerts: (\d+) always`), []int{all, always}},
-		{"the README's values", "README.md", regexp.MustCompile(`# R-HA-045; (\d+) alerts, of which`), []int{all}},
+		{"the naming conventions' chart objects", "docs/developer/naming-conventions.md", regexp.MustCompile(`with ` + "`metrics.prometheusRule.enabled`" + `[^;]*; (\d+) alerts: (\d+) always`), []int{all, always}},
 		{"the chart page's objects", "docs/developer/helm-chart.md", regexp.MustCompile(`PrometheusRule with (\d+) alerts of .*?: (\d+) always`), []int{all, always}},
 		{"the chart page's PrometheusRule", "docs/developer/helm-chart.md", regexp.MustCompile(`the rule holds the (\d+) alerts that render always`), []int{always}},
 		{"the chart page's tests", "docs/developer/helm-chart.md", regexp.MustCompile(`the (\d+) alerts and their severities`), []int{all}},
