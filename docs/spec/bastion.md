@@ -6700,7 +6700,8 @@ Acceptance criteria:
   done (the jobs of the kind `bastion-catalogue`, none running), verifies and names
   neither the main installation's base URL, nor another entry of `server.additional_base_urls`, nor `/api/v1/`, nor the publisher; the
   registration's `catalogue` says `built` with the run's time; a level lowered to private deletes the packages; `gui` off answers `404`
-  at once and the next run deletes the catalogue, and the registration carries no `catalogue` then.
+  at once and the next run deletes the catalogue, and the registration carries no `catalogue` then. Each run the test starts begins
+  after its change: the trigger answers `409` with the job while a run is queued or running (R-OPS-019), and the test asks again.
 - Vitest (`bastions.spec.ts`): the card's line and warnings, see R-UI-240.
 
 ### R-BAS-105 · When the builder runs: triggers, the hourly reconciliation by fingerprints

@@ -168,8 +168,10 @@ func (w *world) documentationFollowsTheWikiAndTheSwitch(docs *atomic.Bool) {
 		}
 	}
 	docs.Store(false)
-	w.mustAPI("POST", "/api/v1/system/tasks/bastion-catalogue/run", 202, nil)
-	testenv.WaitFor(w.t, "no README with docs off", 30*time.Second, func() bool { n, a := w.readmes(); return n == 0 && a == 0 })
+	w.runBuilder()
+	if n, a := w.readmes(); n != 0 || a != 0 {
+		w.t.Fatalf("docs off: %d READMEs, %d versions announce one", n, a)
+	}
 	// docs on again with the npm repositories' wiki internal: a run that started after both builds no README and no version announces
 	// one.
 	docs.Store(true)
@@ -373,10 +375,10 @@ func TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch(t *testing.T) 
 	if a := w.catalogue("GET", iface.PathCatalogue+"?after=0", nil); a.Status != http.StatusNotFound {
 		t.Fatalf("gui off: %d %s", a.Status, a.Body)
 	}
-	w.mustAPI("POST", "/api/v1/system/tasks/bastion-catalogue/run", 202, nil)
-	testenv.WaitFor(t, "the catalogue deleted", 30*time.Second, func() bool {
-		return w.st.Text(`SELECT count(*)::text FROM bastion_catalogue`) == "0" && w.st.Text(`SELECT count(*)::text FROM bastion_catalogue_state`) == "0"
-	})
+	w.runBuilder()
+	if n, s := w.st.Text(`SELECT count(*)::text FROM bastion_catalogue`), w.st.Text(`SELECT count(*)::text FROM bastion_catalogue_state`); n != "0" || s != "0" {
+		t.Fatalf("gui off, after a run: %s documents and %s states of the catalogue", n, s)
+	}
 	if c, ok := w.mustAPI("GET", "/api/v1/bastions/partners", 200, nil).JSON(t)["catalogue"]; ok && c != nil {
 		t.Fatalf("the registration's catalogue after the drop: %v", c)
 	}
@@ -384,10 +386,10 @@ func TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch(t *testing.T) 
 	// Switched on again, the catalogue starts above every number of the one before: the cursor the Bastion kept answers reset
 	// (R-BAS-108), as after a restore, which brings back no catalogue.
 	gui.Store(true)
-	w.mustAPI("POST", "/api/v1/system/tasks/bastion-catalogue/run", 202, nil)
-	testenv.WaitFor(t, "the catalogue built again", 30*time.Second, func() bool {
-		return w.st.Text(`SELECT count(*)::text FROM bastion_catalogue_state WHERE checked_at IS NOT NULL`) == "1"
-	})
+	w.runBuilder()
+	if got := w.st.Text(`SELECT count(*)::text FROM bastion_catalogue_state WHERE checked_at IS NOT NULL`); got != "1" {
+		t.Fatalf("gui on again, after a run: %s built states of the catalogue, want 1", got)
+	}
 	if c := w.changes(cursor); !c.Reset {
 		t.Fatalf("the cursor %d of the dropped catalogue does not answer reset: %+v", cursor, c)
 	}
