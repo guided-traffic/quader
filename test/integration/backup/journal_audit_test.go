@@ -17,7 +17,6 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cache"
-	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
 )
 
@@ -37,44 +36,6 @@ func (e *jenv) declaredServices() (*authz.Service, *principal.Manager) {
 		Principals: principal.NewStore(principal.StoreOptions{DB: e.db, Cache: caches, Gate: principal.Gate{Bound: time.Second, Metrics: pm}, SafetyTTL: time.Second}),
 	})
 	return svc, principal.NewManager(principal.ManagerOptions{DB: e.db, Notifier: e.changes, Recorder: e.rec, BreakGlassName: "breakglass"})
-}
-
-// TestR_AUTHZ_010_MarksCoverABindingAddedAndRemovedAfterTheRestorePoint: a declared binding that was bound and unbound after
-// the restore point is absent from the snapshot, so the replay's delete finds nothing; the mark is written all the same, and
-// quader migrate does not bind it (audit finding M4).
-func TestR_AUTHZ_010_MarksCoverABindingAddedAndRemovedAfterTheRestorePoint(t *testing.T) {
-	e := newJEnv(t)
-	e.stack.User("m", "newcomers")
-	gid := e.principalID("group", "newcomers")
-	svc, groups := e.declaredServices()
-	_, out := e.replayEvents(ev{"authz.role.unbound", fmt.Sprintf(`{"role":"admin","principalId":%q,"principal":"group:newcomers"}`, gid)})
-	e.want(out, journal.AlreadyInEffect)
-	res, err := svc.ApplyDeclared(t.Context(), []config.AuthzRoleBinding{{Role: "admin", Group: "newcomers"}}, groups)
-	if err != nil || len(res.Suppressed) != 1 {
-		t.Fatalf("ApplyDeclared = %+v, %v; want the binding suppressed", res, err)
-	}
-	if n := e.count("SELECT count(*)::text FROM authz_role_binding WHERE principal_id = $1::uuid", gid); n != "0" {
-		t.Error("quader migrate bound a principal whose unbinding the journal recorded")
-	}
-}
-
-// TestR_AUTHZ_010_MarksSurviveTheDeletionOfADeclaredGroup: the replay of group.deleted deletes the group and its binding;
-// quader migrate creates the declared group again under a new ID and must not bind the role to it (audit finding M4).
-func TestR_AUTHZ_010_MarksSurviveTheDeletionOfADeclaredGroup(t *testing.T) {
-	e := newJEnv(t)
-	e.stack.User("m", "platform-admins")
-	gid := e.principalID("group", "platform-admins")
-	e.stack.Exec("INSERT INTO authz_role_binding (role, principal_id, source) VALUES ('admin', $1::uuid, 'configuration')", gid)
-	svc, groups := e.declaredServices()
-	_, out := e.replayEvents(ev{"group.deleted", fmt.Sprintf(`{"principalId":%q,"name":"platform-admins"}`, gid)})
-	e.want(out, journal.Applied)
-	res, err := svc.ApplyDeclared(t.Context(), []config.AuthzRoleBinding{{Role: "admin", Group: "platform-admins"}}, groups)
-	if err != nil || len(res.Suppressed) != 1 {
-		t.Fatalf("ApplyDeclared = %+v, %v; want the binding suppressed", res, err)
-	}
-	if n := e.count("SELECT count(*)::text FROM authz_role_binding b JOIN principal p ON p.id = b.principal_id WHERE p.name = 'platform-admins'"); n != "0" {
-		t.Error("the role was bound to the group created again under a new ID")
-	}
 }
 
 // TestR_AUTHZ_031_AnUnorderedSettingSuspendsInsteadOfPanicking: a setting the replay has no order for cannot be proven

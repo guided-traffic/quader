@@ -107,6 +107,36 @@ describe('Groups (R-UI-025)', () => {
     expect(text(root)).toContain('Permission policies naming this group');
   });
 
+  it('R-UI-270 R-AUTHZ-010 a group the Helm configuration binds: its role carries the mark, the name and Delete group are unavailable with the key', async () => {
+    const { fixture, root, get } = await renderScreen(GroupDetail, {
+      inputs: { name: 'platform' },
+      setup: (get) => {
+        const api = get(IdentityApi) as FakeIdentityApi;
+        api.groupList = api.groupList.map((g) => (g.name === 'platform' ? { ...g, declaredRoles: ['repository-admin'] } : g));
+      },
+    });
+    const reason = (el: Element): string | undefined => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? undefined;
+    expect(text(root.querySelector('[data-testid="group-role-declared"]')!)).toContain('Helm configuration');
+    const name = root.querySelector<HTMLInputElement>('input[name="name"]')!;
+    expect(name.getAttribute('aria-disabled')).toBe('true');
+    expect(name.readOnly).toBe(true);
+    expect(reason(name)).toBe('Its name is declared in config.authz.role_bindings of the Helm configuration: change it there.');
+    const remove = buttonByText(root, 'Delete group');
+    expect(remove.getAttribute('aria-disabled')).toBe('true');
+    expect(reason(remove)).toBe('Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.');
+    remove.click();
+    await settle(fixture);
+    expect((get(IdentityApi) as FakeIdentityApi).calls.filter((c) => c.startsWith('deleteGroup'))).toEqual([]);
+    expect(document.querySelector('.cdk-overlay-container quader-confirm-dialog')).toBeNull();
+  });
+
+  it('R-UI-270 a group no role of the Helm configuration binds keeps its name field and Delete group as they are', async () => {
+    const { root } = await renderScreen(GroupDetail, { inputs: { name: 'platform' } });
+    expect(root.querySelector('[data-testid="group-role-declared"]')).toBeNull();
+    expect(root.querySelector('input[name="name"]')!.getAttribute('aria-disabled')).toBeNull();
+    expect(buttonByText(root, 'Delete group').getAttribute('aria-disabled')).toBeNull();
+  });
+
   it('R-UI-216 a failed read of the policies naming the group says so in their place and reads them again, not hidden as none', async () => {
     const { root, fixture } = await renderScreen(GroupDetail, {
       inputs: { name: 'platform' },

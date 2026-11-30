@@ -497,7 +497,7 @@ func (m *Manager) deleteAccount(ctx context.Context, c Caller, load accountLoade
 		if err := guardRoleHolder(ctx, qs, c, id); err != nil {
 			return err
 		}
-		if err := guardDeclaredBinding(ctx, qs, id); err != nil {
+		if err := guardDeclaredBinding(ctx, qs, id, "deleting"); err != nil {
 			return err
 		}
 		var last LastAdminGuard

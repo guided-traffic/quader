@@ -17,13 +17,16 @@ import (
 // of R-AUTH-020 (below).
 
 func toGroup(g principal.Group) gen.Group {
-	roles := g.Roles
+	roles, declared := g.Roles, g.DeclaredRoles
 	if roles == nil {
 		roles = []string{}
 	}
+	if declared == nil {
+		declared = []string{}
+	}
 	return gen.Group{
 		Id: uuidOf(g.ID), Name: g.Name, Description: g.Description, AutoJoin: g.AutoJoin, MembersExternal: g.MembersExternal, Origin: gen.GroupOrigin(g.Origin),
-		SyncDetached: g.SyncDetached, MemberCount: g.MemberCount, Roles: roles, CreatedAt: utc(g.CreatedAt),
+		SyncDetached: g.SyncDetached, MemberCount: g.MemberCount, Roles: roles, DeclaredRoles: declared, CreatedAt: utc(g.CreatedAt),
 	}
 }
 

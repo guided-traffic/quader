@@ -1678,6 +1678,10 @@ be weaker than a PITR restore.
   `--skip-revocation-journal`, or with entries a lifecycle rule removed, they stay, and the output says to run
   `quader admin storage keys destroy` again.
 - Replay is idempotent (R-HA-054), so a resumed restore may replay again.
+- **What the values file declares wins.** The replay revokes declared objects as it revokes others, and the upgrade that turns
+  `restore.enabled` off runs `quader migrate`, which writes every declaration again over what the replay left; no mark holds one back
+  ([Q-AUTHZ-235](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)).
+  A restore runs with the values in force; an older values file brings back what it declares.
 - **Journal unavailable.** R-BAK-020 check 8 refuses the restore. `--skip-revocation-journal`
   (chart value `restore.skipRevocationJournal`) is for the disaster in which the source bucket is
   gone. The restore then prints H-37's warning and the manual procedure, together with the warning

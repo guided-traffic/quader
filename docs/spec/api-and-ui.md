@@ -12086,6 +12086,7 @@ zurückgeholt, ausgegraut und mit diesem Tooltip versehen. Ich weiß nicht wie d
   |---|---|---|
   | **System roles**, a binding of the Helm configuration | **Unbind** | "Declared in config.authz.role_bindings of the Helm configuration: remove it there." |
   | **System roles**, the last administrator's binding | **Unbind** | "The last administrator binding cannot be removed." |
+  | A **group** a binding of the Helm configuration names ([Q-AUTHZ-235](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)); its role carries the mark **Helm configuration** | the name, **Delete group** | "Its name is declared in config.authz.role_bindings of the Helm configuration: change it there."; "Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here." |
   | A **CI issuer** of the Helm configuration, **Settings › Advanced** | **Delete issuer** | "Declared in config.ci.issuers of the Helm configuration: remove it there first, then delete it here." |
   | An **upstream registry**'s account of the Helm configuration | **Remove account** | "Set in secrets.upstreamAccounts of the Helm configuration: change or remove it there." |
   | **Settings › Signatures**, the signing identity the Helm configuration names | **Replace**, **Remove**; **Create signing key** while no pair of its files passed | "Set in signing.identity of the Helm configuration: change or remove it there." |

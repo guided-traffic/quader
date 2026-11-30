@@ -1,9 +1,10 @@
 import { Page, expect } from '@playwright/test';
-import { ciIssuer } from './seed';
+import { ciIssuer, group } from './seed';
 
 /**
  * The controls the Helm configuration fixes, offered unavailable with their reason as the tooltip (api-and-ui.md R-UI-270), where the
- * profile declares nothing: a role binding of `config.authz.role_bindings` and a CI issuer of `config.ci.issuers`, each the server's
+ * profile declares nothing: a role binding of `config.authz.role_bindings` (on **System roles** and on the group it names) and a CI issuer
+ * of `config.ci.issuers`, each the server's
  * real answer changed in the browser. Nothing is written. The controls are found by their markup, never by a word, so the German pass
  * walks them too.
  */
@@ -60,6 +61,33 @@ export async function* helmRoleBinding(page: Page): AsyncGenerator<string> {
 export async function* helmIssuer(page: Page): AsyncGenerator<string> {
   await answerWith(page, `/api/v1/ci/issuers/${ciIssuer}`, (body) => ({ ...body, source: 'configuration', removedFromConfiguration: false }));
   await expect(page.locator('main [data-testid="ci-issuer-declared"]')).toBeVisible();
+  yield '';
+  const advanced = page.locator('main quader-disclosure button[aria-expanded]').last();
+  await advanced.click();
+  await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await tapped(page, page.locator('main button.btn-danger'));
+  yield 'delete';
+  await page.keyboard.press('Escape');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/**
+ * The seed's group as one a binding of the Helm configuration names (Q-AUTHZ-235): its role with the mark **Helm configuration**, its
+ * name unavailable; then **Advanced** opened and **Delete group** tapped, its reason pinned.
+ */
+export async function* helmGroup(page: Page): AsyncGenerator<string> {
+  await answerWith(page, `/api/v1/groups/${group}`, (body) => ({
+    ...body,
+    roles: [...new Set([...((body['roles'] as string[]) ?? []), 'admin'])],
+    declaredRoles: ['admin'],
+  }));
+  await expect(page.locator('main input[name="name"]')).toHaveAttribute('aria-disabled', 'true');
+  // The roles' section opened, so the mark is in the picture.
+  const roles = page.locator('main quader-disclosure', { has: page.locator('[data-testid="group-role-declared"]') });
+  const toggle = roles.locator('button[aria-expanded]').first();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(roles.locator('[data-testid="group-role-declared"]')).toBeVisible();
   yield '';
   const advanced = page.locator('main quader-disclosure button[aria-expanded]').last();
   await advanced.click();

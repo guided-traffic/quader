@@ -96,7 +96,7 @@ import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, fac
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
 import { bareRole, blockedRole, pipRole } from './roles';
 import { accountOfferWalk, registryAccountWalk } from './upstream-accounts';
-import { helmIssuer, helmRoleBinding } from './helm-fixed';
+import { helmGroup, helmIssuer, helmRoleBinding } from './helm-fixed';
 import {
   ansibleFind,
   deepImagePath,
@@ -4064,6 +4064,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-group', path: `/ui/admin/groups/${group}`, kinds: admins, walk: principalSearch('Add a member', 'ad') },
   // A group that marks its members external (R-AUTH-044): the switch on; its member's page names it under the box.
   { id: 'admin-group-external', path: `/ui/admin/groups/${externalGroup}`, kinds: admins },
+  // A group a binding of the Helm configuration names: the mark at its role, the name and Delete group unavailable (Q-AUTHZ-235, R-UI-270).
+  { id: 'admin-group-helm', path: `/ui/admin/groups/${group}`, kinds: ['admin'], walk: helmGroup, de: true, states: overlays('delete') },
   { id: 'admin-user-external', path: `/ui/admin/users/${externalUser}`, kinds: admins },
   { id: 'admin-service-accounts', path: '/ui/admin/service-accounts', kinds: admins, walk: searched('release') },
   { id: 'admin-service-account', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: admins, walk: technicalTokens },

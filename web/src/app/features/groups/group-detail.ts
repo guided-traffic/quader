@@ -23,6 +23,8 @@ import { QuaderAvatar } from '../../shared/ui/avatar';
 import { PrincipalField, choiceFromRef, refOf } from '../../shared/ui/principal-field';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
+import { Help } from '../../shared/ui/help';
+import { Unavailable } from '../../shared/ui/unavailable';
 
 /**
  * One group (R-UI-025): name, description and auto-join; the switch that marks the members external with its own save, on a group of
@@ -30,11 +32,13 @@ import { Loading } from '../../shared/ui/loading';
  * manual members change; the system roles bound to the group (read only, linked to the roles
  * screen); the policies that name the group (read only links). A group managed by SCIM is
  * read-only and says why. A group a restore detached from group synchronization says so and
- * offers to attach it again (`syncDetached: false`, the only value the API takes).
+ * offers to attach it again (`syncDetached: false`, the only value the API takes). A role the Helm configuration binds carries the
+ * mark **Helm configuration**, and while one does, the name and **Delete group** are offered unavailable with the key as their reason
+ * (R-UI-270, Q-AUTHZ-235): the values file rules what it declares.
  */
 @Component({
   selector: 'quader-group-detail',
-  imports: [Loading, Busy, PageHeader, TimePipe, Checkbox, RouterLink, ErrorNotice, Needs, PrincipalField, QuaderAvatar, SelectField, Disclosure, TextField],
+  imports: [Loading, Busy, Help, Unavailable, PageHeader, TimePipe, Checkbox, RouterLink, ErrorNotice, Needs, PrincipalField, QuaderAvatar, SelectField, Disclosure, TextField],
   templateUrl: './group-detail.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -68,6 +72,18 @@ import { Loading } from '../../shared/ui/loading';
     .secondary {
       color: var(--quader-text-muted);
       font: var(--quader-type-body-small);
+    }
+    /* The mark of a role the Helm configuration binds, muted as the issuer's and the Bastion's (Q-UI-1629). */
+    .source {
+      display: inline-flex;
+      align-items: center;
+      margin-inline-start: var(--quader-space-2);
+      vertical-align: middle;
+      color: var(--quader-text-muted);
+      font-size: var(--quader-text-muted-size);
+    }
+    .source > .material-icons.inline {
+      margin-block: 0;
     }
   `,
 })
@@ -120,6 +136,20 @@ export class GroupDetail {
 
   protected readonly canWrite = computed(() => this.session.has('identities:write'));
   protected readonly readOnly = computed(() => this.group()?.origin === 'scim');
+  /** A role of authz.role_bindings is bound to the group: its name and its deletion are the Helm configuration's (Q-AUTHZ-235). */
+  protected readonly declared = computed(() => (this.group()?.declaredRoles.length ?? 0) > 0);
+  protected readonly nameReason = computed(() =>
+    this.declared() && this.canWrite() && !this.readOnly()
+      ? $localize`:@@group.name.helm:Its name is declared in config.authz.role_bindings of the Helm configuration: change it there.`
+      : '',
+  );
+  protected readonly deleteReason = computed(() =>
+    this.declared()
+      ? $localize`:@@group.delete.helm:Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.`
+      : '',
+  );
+  protected readonly helmName = $localize`:@@group.role.helm:Helm configuration`;
+  protected readonly helmHelp = $localize`:@@group.role.helm-help:This role is bound to the group in config.authz.role_bindings of the Helm configuration and changed there.`;
   /** Name, description or auto-join differ from the stored group: Save changes waits for it (Q-UI-222). */
   protected readonly dirty = computed(() => {
     const g = this.group();

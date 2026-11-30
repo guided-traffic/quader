@@ -1322,9 +1322,13 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
     made before is taken over (its `source` turns to `configuration`, audited with `previousSource: "api"`); a declared
     auto-join group stops `quader migrate` (`auto_join_admin_conflict`); and a removal that would leave no active user or
     service account holding `admin` while the break-glass administrator is disabled stops it (`last_admin`), naming the
-    binding. Deleting a principal that a configuration binding names answers 409 `role_binding_managed_by_configuration`
-    through the API and the commands alike (`guardDeclaredBinding`), so the binding never goes with the principal's row;
-    the entry is removed from the configuration first.
+    binding. Deleting a principal that a configuration binding names, and renaming such a group, answers 409
+    `role_binding_managed_by_configuration` through the API and the commands alike (`guardDeclaredBinding`), so the binding
+    never goes with the principal's row or its name; the entry is removed from the configuration first. A group reads its
+    configuration roles as `declaredRoles`, and its screen offers the name and **Delete group** unavailable (R-UI-270).
+  - The values file wins at every run ([Q-AUTHZ-235](#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)):
+    a declared binding a journal replay removed after a restore, by an unbinding or with its group, is bound again (the group
+    created again) by the next `quader migrate`.
   - Whoever can change membership of the declared IdP group administers Quader: with a GitHub team behind Dex, the team's
     maintainers decide who is an administrator.
 - A UI session exercises every role of its user. A token exercises roles only as its scope allows
@@ -6217,32 +6221,43 @@ Status: Decided by the development agent — selected from the options below; th
 **Rationale:** R-AUTHZ-031 says suspension "writes its audit event as any policy change does"; that event carries a required journal entry, which would ship an object for every replayed change. The replay lines and the single summary event are the record. Revisit when audit events may be written without an entry.
 **Applied:** R-AUTHZ-031 comparators in `internal/authz/journal_replay.go`, `internal/project/journal_replay.go`, `internal/auth/token/journal_replay.go`; the identity entries of `group.members.changed` and `user.groups.synced` carry IDs now (`internal/auth/principal`).
 
-### Q-AUTHZ-235 · A binding that a replay removed is not re-created by `quader migrate`
+### Q-AUTHZ-235 · The values file rules what it declares: `quader migrate` applies it over whatever a restore left
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the owner on 2026-11-30** — option (a), replacing the development agent's hold for role bindings: "Die Values Datei
+gewinnt immer! Was in der Values Datei steht, kann in der UI und im Backend nicht verändert werden. Values Datei rules them all!"
 
-| Option | Behaviour | Cost |
-|---|---|---|
-| (a) The replay marks the removed binding in `system_state`; `ApplyDeclared` skips a marked binding that does not exist, logs it and reports it, and an API bind clears the mark | Fail-closed, no new table, no new command; a restore with an older configuration cannot bring the access back | A binding the configuration declares again on purpose stays unapplied until it is bound through the API |
-| (b) `quader migrate` fails when the configuration declares what the journal removed | Loud | Blocks the final `helm upgrade` of a restore |
-| (c) Record it as a gap only | No code | The owner's rule: a restore never brings back removed access |
-
-**Choice:** (a). Only the declared role bindings and the CI issuers are written by `quader migrate`; the issuers stay with H-565.
-**Rationale:** the mark is written in the transaction of the replayed removal and read in the transaction of `ApplyDeclared`, both as the owner. Revisit when the CI issuers get the same mark.
-**Applied:** `internal/authz/declared.go`, `bindings.go`, `journal_replay.go`, `internal/app/migrate_declared.go`, `queries/journal.sql`.
-
-### Q-AUTHZ-236 · The suppression mark of a declared binding is keyed by role and name and written for every replayed unbinding
-
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+The development agent had decided that a role binding a journal replay removed is not bound again by `quader migrate` until an
+administrator binds it through the API; it cited "a restore never brings back removed access" as the owner's rule, which his recorded
+words do not hold. Asked (D7) whether an older values file may switch back on what a replayed revocation switched off, the owner chose:
 
 | Option | Behaviour | Cost |
 |---|---|---|
-| (a) Mark `<role>|<kind>:<name>` for every replayed `authz.role.unbound`, whatever the row count, and for every role of a group that `group.deleted` removes (all roles when the group is not in the database) | Covers a binding added and removed after the restore point and a declared group that `ApplyDeclared` creates again under a new ID | A forged unbind entry suppresses a declared binding until an administrator binds it (fail-closed) |
-| (b) Keep the mark by principal ID and only on a deleted row (Q-AUTHZ-235 as first built) | Smaller | A binding absent from the snapshot, and a recreated group, escape (audit finding M4) |
+| (a) The values win (chosen) | `quader migrate` writes every declared object as the values file declares it, whatever the database or a replay left; the API and the screens change nothing the values file declares | A restore with an older values file brings back what that file declares |
+| (b) A hold released by a command | The replay marks what it revokes; `quader migrate` leaves it; a command releases it | A release outside Git for objects changed in Git only |
+| (c) A hold released in Git | The same marks; a declaration equal to the journal's last state clears one | Two rollouts for a deliberate re-enable |
+| (d) The migration fails | Loud | The installation stays down until the values are fixed |
 
-**Choice:** (a). `ApplyDeclared` and the API bind use the same key (`suppressionKey` in `internal/authz/declared.go`).
-**Rationale:** The restore never brings back removed access; the cost lands on the rare case that the configuration declares a binding the journal removed, and the way out is one API bind.
-**Applied:** `internal/authz/journal_replay.go`, `internal/auth/principal/journal_replay.go`, `internal/authz/declared.go`, `bindings.go`.
+**Choice:** (a), for every declared object, not only role bindings: the role bindings of `authz.role_bindings` (and the group a binding
+names), the CI issuers of `ci.issuers`, the trust anchors of `signatures.anchors`, the registrations of `bastions.declared` (their
+description, networks and token), the accounts of `repositories.upstream_accounts` and the signing identity of `signing.identity`. No
+setting, no hold, no confirming command and no mark overrides a declaration. The journal replay still acts between a restore and the
+next migration; the migration then restores the values' state. A restore runs with the values in force, so a revocation made in the
+values after the restore point holds; something revoked in a hurry (a compromised GitLab, a leaked key) is taken out of the values
+file too. One exception stays, built before and kept by the same rule's reading: a Bastion token value that was revoked stops the
+migration (R-BAS-127, Q-BAS-468), because the value lives in a Secret, not in the values file, and a revoked value never becomes valid
+again.
+**Applied:** `ApplyDeclared` of [declared.go](../../internal/authz/declared.go) consults no mark; the replay of `authz.role.unbound`
+and `group.deleted` writes none; a group that a declared binding names is neither renamed nor deleted through the API (`409
+role_binding_managed_by_configuration`, [guards.go](../../internal/auth/principal/guards.go)) and the group screen offers its name and
+**Delete group** unavailable with the key (R-UI-270). Tests: `TestR_AUTHZ_010_TheValuesBindAgainWhatAReplayRemoved` (area `backup`),
+the replayed cases of `TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration` (`ci`),
+`TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase` (`bastionreg`) and
+`TestR_SIG_018_TheConfigurationsAnchorsAreAppliedByTheMigration` (`signatures`).
+
+### Q-AUTHZ-236 · The suppression mark of a declared binding
+
+Status: **Withdrawn by the owner on 2026-11-30** — [Q-AUTHZ-235](#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)
+removed the mark this decision keyed (`system_state.journal_suppressed_bindings`, by role and name); nothing is marked any more.
 
 ### Q-AUTHZ-237 · A repository setting without an order is suspended around, not skipped by a panic
 

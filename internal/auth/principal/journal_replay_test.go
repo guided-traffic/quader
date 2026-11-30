@@ -144,21 +144,6 @@ func TestR_AUTH_041_UserUpdatedEntriesAreReadStrictly(t *testing.T) {
 	}
 }
 
-// TestR_AUTH_041_AGroupDeletedEntryNamesAGroup: the name of a group.deleted entry is written into the suppression of a role
-// binding; a name that is no group name makes the entry malformed before any statement runs.
-func TestR_AUTH_041_AGroupDeletedEntryNamesAGroup(t *testing.T) {
-	for _, name := range []string{"Bad Name", "a\u0000b", "x\ny", strings.Repeat("a", 129)} {
-		raw, err := json.Marshal(map[string]string{"principalId": gid, "name": name})
-		if err != nil {
-			t.Fatal(err)
-		}
-		o := journal.Object{Event: audit.EventGroupDeleted, Entry: raw}
-		if r, err := replayPrincipal(context.Background(), nil, journal.Env{}, o); err != nil || r.Outcome != journal.Skipped {
-			t.Errorf("%q: %+v, %v; want skipped as malformed", name, r, err)
-		}
-	}
-}
-
 // TestR_HA_054_EveryIdentityEventIsRegisteredWithItsHandler: the identity handler of this package takes every identity event
 // the registry flags as journaled, user.updated included.
 func TestR_HA_054_EveryIdentityEventIsRegisteredWithItsHandler(t *testing.T) {

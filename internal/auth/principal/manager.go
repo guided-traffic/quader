@@ -858,7 +858,7 @@ func (m *Manager) DeleteUser(ctx context.Context, c Caller, name string) error {
 		if err := guardRoleHolder(ctx, qs, c, id); err != nil {
 			return err
 		}
-		if err := guardDeclaredBinding(ctx, qs, id); err != nil {
+		if err := guardDeclaredBinding(ctx, qs, id, "deleting"); err != nil {
 			return err
 		}
 		var last LastAdminGuard

@@ -25,7 +25,12 @@ or its TLS, can sign for it; the specification keeps that case as
 
 An issuer with source `configuration` cannot be changed or deleted through the API (409 `issuer_managed_by_configuration`) and is
 deleted only after it was removed from the configuration. That keeps a GitOps repository the one author of such an issuer; no replica
-writes it, so replicas of two releases never overwrite each other. A declared name keeps its issuer URL and its kind: `quader migrate`
+writes it, so replicas of two releases never overwrite each other. The values file is its source of truth also after a restore (the
+owner, 2026-11-30: "Values Datei rules them all!",
+[Q-AUTHZ-235](../spec/authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)):
+a declared issuer is revoked in the values (removed, or `enabled: false`), a restore runs with the values in force, and an older values
+file brings back what it declares; the journal's replayed disable holds only until the next `quader migrate`
+(`TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration`). A declared name keeps its issuer URL and its kind: `quader migrate`
 stops on an entry that changes either, naming both values, so the pins, the package owners and the mappings of the name never move to
 another GitLab instance under the same issuer ID ([Q-CI-48](../spec/gitlab-ci-oidc.md#q-ci-48--a-declared-issuers-issuer-url-and-kind-never-change-under-its-name)).
 
@@ -424,35 +429,3 @@ replica of the release before or after it, during the rolling update between the
 a reader of version 2 would ignore the grant version and keep a narrowed project mapping's share, and this release would read group
 names as IDs. Live during an update that moves the version, dormant afterwards. What makes it real: a job whose exchange and whose
 package requests reach replicas of different releases while the update rolls; it fails and runs again.
-### H-565 · A replayed disable of a configuration-declared CI issuer is undone by `quader migrate` when the restore runs with an older configuration
-
-Stage: the apply of `ci.issuers` in `quader migrate` (R-CI-001, Q-CI-16; `ApplyDeclared` in
-[issuers_declared.go](../../internal/ci/issuers_declared.go)), which the chart's migration Job runs at every `helm install` and
-`helm upgrade`, so also at the final `helm upgrade` of the restore sequence that starts the replicas again
-([ha-and-helm.md](../spec/ha-and-helm.md) R-HA-060), with the values file given there. It runs after the journal replay of
-`quader backup restore` (R-BAK-024) or `quader admin post-restore` (R-HA-025), which disables the issuer
-([journal_replay.go](../../internal/ci/journal_replay.go)).
-
-Subject, case by case:
-
-- **A declared issuer disabled after the restore point.** The API refuses to write an issuer with source `configuration`, so such a
-  disable came from the configuration itself. The replay disables the restored row and revokes its unexpired tokens. A configuration
-  that still declares the issuer enabled, or omits `enabled` (the default is `true`), makes the next `quader migrate` write the
-  declaration over the row: the issuer is enabled again (`ci.issuer.enabled`, actor `system:configuration`) and its jobs obtain CI
-  tokens again. The tokens the replay revoked stay revoked.
-- **A declared issuer that the replay suspended** because it could not prove a `ci.issuer.updated` entry a narrowing. `quader migrate`
-  writes the declared settings over the suspension, whatever they are: the after-state of the narrowing when the configuration is the
-  one in force at the restore, the wider settings of an older one.
-- **A declared issuer the configuration no longer lists** is disabled again by the same step (`removeOne`), so the replay's disable
-  holds.
-
-Confirmed in the code, not run as this case: `applyOne` builds the issuer from the declaration and, when the stored settings differ
-(`sameSettings`), writes it with `writeUpdate`, which enables a disabled row. `TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration`
-shows the same path enabling a declared issuer that was disabled, through a removal and a declaration again; no test runs a restore
-followed by `quader migrate`.
-
-Live or dormant: dormant while the restored installation is deployed with the configuration in force when the issuer was disabled,
-because that configuration declares it disabled or not at all. Live when the restore is deployed with the values of the backup's time
-or earlier: a disaster recovery into a new cluster from values kept with the backup, or a GitOps revert of the values to the restore
-point. What makes it real: the reason for the disable still holding, a compromised GitLab instance or a leaked signing key, together
-with such a configuration. The migration Job's audit trail records the enable as `ci.issuer.enabled` by `system:configuration`.

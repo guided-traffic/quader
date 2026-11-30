@@ -33,7 +33,7 @@
     }
     <form (submit)="save($event)" novalidate>
       <div class="row">
-        <quader-text-field width="name" i18n-label="@@group.name" label="Name" name="name" [(value)]="newName" [readonly]="readOnly() || !canWrite()" [error]="fieldError('/name')" />
+        <quader-text-field width="name" i18n-label="@@group.name" label="Name" name="name" [(value)]="newName" [readonly]="readOnly() || !canWrite()" [unavailable]="nameReason()" [error]="fieldError('/name')" />
         <quader-text-field width="name" i18n-label="@@group.origin" label="Origin" name="origin" [value]="originLabel(g.origin)" [readonly]="true" />
       </div>
       <quader-text-field width="name" i18n-label="@@group.created" label="Created" name="created" [value]="(g.createdAt | time) ?? ''" [readonly]="true" />
@@ -171,7 +171,16 @@
     } @else {
       <ul>
         @for (r of g.roles; track r) {
-          <li translate="no">{{ r }}</li>
+          <li>
+            <span translate="no">{{ r }}</span>
+            @if (g.declaredRoles.includes(r)) {
+              <!-- A binding of the Helm configuration: a lock and two words, what they mean behind the sign (Q-UI-1629). -->
+              <span class="source" data-testid="group-role-declared"
+                ><span class="material-icons inline" aria-hidden="true">lock</span><span class="help-anchor">{{ helmName }}</span
+                ><quader-help [text]="helmHelp" [about]="helmName"
+              /></span>
+            }
+          </li>
         }
       </ul>
     }
@@ -209,7 +218,7 @@
       hint="Delete this group."
     >
       <p class="muted" i18n="@@group.delete-note">Deleting the group removes its memberships and the role bindings of the group. Policies that name it stop granting to its members.</p>
-      <button class="btn btn-danger" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="remove()" i18n="@@group.delete">Delete group</button>
+      <button class="btn btn-danger" type="button" [disabled]="busy()" [quaderBusy]="busy()" [quaderUnavailable]="deleteReason()" (click)="remove()" i18n="@@group.delete">Delete group</button>
     </quader-disclosure>
   }
   </div>

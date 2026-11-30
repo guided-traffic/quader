@@ -136,11 +136,14 @@ fresh database:
   deletion answer `409 managed_by_config`: the Secret is the one source of the Bastion's credential. An administrator keeps the switches,
   the limits and the disable, and may revoke the declared token as the last resort against a leak (R-BAS-133): the next rollout then stops
   at its migration until the Secret holds a new value, so the revoked value does not come back.
+- **The values win after a restore** ([Q-AUTHZ-235](../spec/authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)).
+  A network the journal's replay removes from a declared registration is declared again by the next `quader migrate`: the networks are
+  narrowed in the values file, and an older values file brings back the networks it lists.
 - **What it does not loosen.** A revoked, expired or another registration's value stops the run: a token revoked because it leaked does not
   come back by configuration. The value must be a Bastion token in the issued format, so the routing by prefix (R-BAS-005), the Bastion's
   own check and the log redaction hold for it as for every Bastion token.
 - **It does not expire** ([H-2366](#h-2366--a-declared-bastion-token-does-not-expire)), and a restore can leave the Bastion refused until the
-  next migration ([H-2367](#h-2367--after-a-restore-the-declared-token-is-the-restore-points-until-the-next-migration)).
+  next migration when `migrations.mode` is `disabled` ([H-2367](#h-2367--with-migrationsmode-disabled-a-restored-installation-holds-the-restore-points-declared-token-until-quader-migrate-runs)).
 
 ## The main installation's side of the interface
 
@@ -1568,16 +1571,18 @@ changes the Secret. What it can do is still only what a Bastion token can (R-BAS
 anything a caller's address decides (R-BAS-017). Rotating the Secret on a schedule of the operator's closes it for each rotation; the card's
 **Last used** shows whether a copy is used beside the Bastion.
 
-### H-2367 · After a restore the declared token is the restore point's until the next migration
+### H-2367 · With `migrations.mode: disabled` a restored installation holds the restore point's declared token until `quader migrate` runs
 
 Stage: R-BAS-127, R-HA-054, [backup-and-restore.md](../spec/backup-and-restore.md). Subject: a registration the configuration declares, after
-a restore. Live after every restore. The restore Job applies no declaration: the registration, its mark and its declared token are those of
-the restore point, and the journal's replay revokes a declared token that a rotation revoked after it. A value stored after the point is not
-known until the next `quader migrate`, the upgrade that turns `restore.enabled` off: until then the Bastion holding the current value is
-refused (its callers are served from its cache within the grace period, then refused), and a value the Secret held at the restore point
-but replaced since is accepted again until that run revokes it. What makes it real: a rotation between the restore point and the restore,
-which is the case where the old value was rotated because it may have leaked. The upgrade that turns `restore.enabled` off closes it: its
-migration Job is a pre-upgrade hook and runs before the roles' new replicas start.
+a restore. The restore Job applies no declaration: the registration, its mark and its declared token are the restore point's, and the
+journal's replay revokes a declared token a rotation revoked after that point. Only `quader migrate` stores the Secret's current value
+([declared.go](../../internal/bastionmain/declared.go)), and a value that was revoked stops it, naming the entry (Q-BAS-468). Dormant under
+`migrations.mode: hook`, the default: the migration Job is a `pre-install,pre-upgrade` hook, and the chart refuses every replica while
+`restore.enabled` or the post-restore is set, so after either kind of restore the migration runs with the values in force before a replica
+serves. Live with `migrations.mode: disabled` (R-HA-019) between the replicas' start and the operator's `quader migrate up`: a restore of the
+same release needs no schema step, so the pods are ready at once; until the run the Bastion holding the current value is refused, and a
+value the Secret held at the restore point but replaced since is accepted unless its rotation's revocation reached the journal (H-37). What
+closes it: running `quader migrate up` before the replicas, as the hook does.
 
 ### H-2445 · A repository's readers learn the names and addresses of the Bastions that distribute it
 

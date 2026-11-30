@@ -34,6 +34,9 @@ type Group struct {
 	// Roles are the system roles bound to the group, read only (R-AUTH-018);
 	// filled by GetGroup.
 	Roles []string
+	// DeclaredRoles are those of Roles that authz.role_bindings of the values file binds (R-AUTHZ-010): while one is
+	// there, the group is neither renamed nor deleted through the API (Q-AUTHZ-235); filled by GetGroup.
+	DeclaredRoles []string
 }
 
 // NewGroup is the request of CreateGroup.
@@ -176,6 +179,11 @@ func loadGroup(ctx context.Context, qs *q.Queries, name string) (Group, error) {
 		return Group{}, err
 	}
 	g.Roles = orEmpty(roles)
+	declared, err := qs.IdentityDeclaredRoles(ctx, r.ID)
+	if err != nil {
+		return Group{}, err
+	}
+	g.DeclaredRoles = orEmpty(declared)
 	return g, nil
 }
 
@@ -293,6 +301,9 @@ func (m *Manager) UpdateGroup(ctx context.Context, c Caller, name string, p Grou
 		if p.Name != nil && *p.Name != name {
 			if !ValidGroupName(*p.Name) {
 				return errs.E(errs.Invalid, errs.CodeValidation, "The group name does not match ^[a-z0-9][a-z0-9._-]{0,127}$.")
+			}
+			if err := guardDeclaredBinding(ctx, qs, g.ID, "renaming"); err != nil {
+				return err
 			}
 			renamed, err := qs.IdentityRenamePrincipal(ctx, q.IdentityRenamePrincipalParams{ID: g.ID, Name: *p.Name})
 			if err != nil {
@@ -427,7 +438,7 @@ func (m *Manager) DeleteGroup(ctx context.Context, c Caller, name string) error 
 		if err := guardRoleHolder(ctx, qs, c, g.ID); err != nil {
 			return err
 		}
-		if err := guardDeclaredBinding(ctx, qs, g.ID); err != nil {
+		if err := guardDeclaredBinding(ctx, qs, g.ID, "deleting"); err != nil {
 			return err
 		}
 		var last LastAdminGuard

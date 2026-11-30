@@ -222,6 +222,7 @@ export class FakeIdentityApi extends IdentityApi {
       origin: 'admin',
       memberCount: 1,
       roles: ['repository-admin'],
+      declaredRoles: [],
       createdAt: '2026-09-01T08:00:00Z',
     },
     {
@@ -234,6 +235,7 @@ export class FakeIdentityApi extends IdentityApi {
       origin: 'oidc',
       memberCount: 2,
       roles: [],
+      declaredRoles: [],
       createdAt: '2026-09-01T08:00:00Z',
     },
     {
@@ -246,6 +248,7 @@ export class FakeIdentityApi extends IdentityApi {
       origin: 'scim',
       memberCount: 0,
       roles: [],
+      declaredRoles: [],
       createdAt: '2026-09-01T08:00:00Z',
     },
   ];
@@ -477,6 +480,7 @@ export class FakeIdentityApi extends IdentityApi {
       origin: 'admin',
       memberCount: 0,
       roles: [],
+      declaredRoles: [],
       createdAt: '2026-10-29T10:00:00Z',
     };
     this.groupList = [...this.groupList, created];

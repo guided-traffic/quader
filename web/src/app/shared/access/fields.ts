@@ -1,6 +1,7 @@
 import { Component, DestroyRef, ElementRef, Signal, afterNextRender, computed, inject, input, model, signal } from '@angular/core';
 import { Help } from '../ui/help';
 import { Spinner } from '../ui/spinner';
+import { Unavailable } from '../ui/unavailable';
 
 let nextFieldId = 1;
 
@@ -50,7 +51,7 @@ function revealRule(): { readonly touched: () => void; readonly reveal: Signal<b
  */
 @Component({
   selector: 'quader-text-field',
-  imports: [Help],
+  imports: [Help, Unavailable],
   template: `
     <div class="field">
       @if (help()) {
@@ -69,8 +70,9 @@ function revealRule(): { readonly touched: () => void; readonly reveal: Signal<b
           [id]="id"
           [name]="name()"
           [value]="value()"
-          [readonly]="readonly()"
+          [readonly]="readonly() || unavailable() !== ''"
           [required]="required()"
+          [quaderUnavailable]="unavailable()"
           [attr.aria-invalid]="shownError() ? 'true' : null"
           [attr.aria-describedby]="describedBy()"
           (input)="value.set($any($event.target).value)"
@@ -84,8 +86,9 @@ function revealRule(): { readonly touched: () => void; readonly reveal: Signal<b
           [type]="type()"
           [name]="name()"
           [value]="value()"
-          [readonly]="readonly()"
+          [readonly]="readonly() || unavailable() !== ''"
           [required]="required()"
+          [quaderUnavailable]="unavailable()"
           [attr.autocomplete]="autocomplete()"
           [attr.spellcheck]="secret() || type() === 'password' ? 'false' : null"
           [attr.aria-invalid]="shownError() ? 'true' : null"
@@ -147,6 +150,11 @@ export class TextField {
   readonly error = input<string | null>(null);
   readonly required = input(false);
   readonly readonly = input(false);
+  /**
+   * The reason a value fixed elsewhere cannot be changed here (R-UI-270): the field is read-only and unavailable, the reason its
+   * tooltip and its accessible description; empty leaves the field as it is.
+   */
+  readonly unavailable = input('');
   /** A secret value: no spellcheck, no autocomplete (R-UI-043). */
   readonly secret = input(false);
   readonly autocomplete = input<string | null>('off');

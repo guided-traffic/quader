@@ -5,6 +5,7 @@ package authz
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -114,9 +115,15 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 		manager := principal.NewManager(principal.ManagerOptions{
 			DB: f.a.DB, Notifier: f.a.Changes, Recorder: f.a.Audit, Authz: authz.NewPrincipalHook(f.a.Changes),
 		})
+		renamed := "gh-ops-2"
 		for name, del := range map[string]func() error{
 			"group gh-ops": func() error { return manager.DeleteGroup(ctx, principal.Caller{}, "gh-ops") },
 			"user bob":     func() error { return manager.DeleteUser(ctx, principal.Caller{}, "bob") },
+			// Q-AUTHZ-235: the name is what the values file declares, so a rename is refused as a delete is.
+			"rename of group gh-ops": func() error {
+				_, err := manager.UpdateGroup(ctx, principal.Caller{}, "gh-ops", principal.GroupPatch{Name: &renamed, Expected: errs.AnyRevision})
+				return err
+			},
 		} {
 			if e, ok := errs.As(del()); !ok || e.Code != errs.CodeRoleBindingManagedByConfiguration || e.Status() != 409 {
 				t.Errorf("deleting %s: %v", name, del())
@@ -124,6 +131,9 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 		}
 		if got := bindingsBy(t, f); got["admin/group:gh-ops"] != "configuration" || got["auditor/user:bob"] != "configuration" {
 			t.Fatalf("bindings %v", got)
+		}
+		if g, err := manager.GetGroup(ctx, "gh-ops"); err != nil || fmt.Sprint(g.DeclaredRoles) != "[admin]" {
+			t.Errorf("the group's declared roles = %v, %v", g.DeclaredRoles, err)
 		}
 	})
 

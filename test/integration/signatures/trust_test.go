@@ -17,8 +17,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -367,7 +369,24 @@ func TestR_SIG_018_TheConfigurationsAnchorsAreAppliedByTheMigration(t *testing.T
 	if err := json.Unmarshal(l.Body, &list); err != nil || len(list.Items) != 1 || list.Items[0].Key != "company-ca" {
 		t.Fatalf("configuration anchors %s: %v", l.Body, err)
 	}
-	e.call("DELETE", "/api/v1/signatures/anchors/"+strconv.FormatInt(list.Items[0].ID, 10), e.tokRita, nil, http.StatusConflict)
+	cfgAnchor := "/api/v1/signatures/anchors/" + strconv.FormatInt(list.Items[0].ID, 10)
+	e.call("DELETE", cfgAnchor, e.tokRita, nil, http.StatusConflict)
+	cur := e.call("GET", cfgAnchor, e.tokRita, nil, http.StatusOK)
+	e.call("PATCH", cfgAnchor, e.tokRita, map[string]bool{"enabled": false}, http.StatusConflict, "If-Match", cur.Header.Get("ETag"))
+
+	// A removal the journal replays after a restore is undone by the next migration: the values win (R-HA-054).
+	removed := `{"id":` + strconv.FormatInt(list.Items[0].ID, 10) + `,"scope":"configuration","key":"company-ca","fingerprints":[]}`
+	if res := e.st.Replay(audit.EventSignatureAnchorRemoved, removed); res.Outcome != journal.Applied {
+		t.Fatalf("replay = %+v", res)
+	}
+	if err := declare(map[string]config.SignatureAnchor{
+		"company-ca": {Title: "Company CA", Kind: "ca", CA: &config.SignatureAnchorCA{Certificates: ca}},
+	}); err != nil {
+		t.Fatalf("declare after the replay: %v", err)
+	}
+	if got := e.st.Text(`SELECT enabled::text FROM signature_anchors WHERE scope = 'configuration' AND key = 'company-ca'`); got != "true" {
+		t.Fatalf("the declared anchor after migrate: %q, want it back and on", got)
+	}
 
 	shipped := e.st.Text(`SELECT id::text FROM signature_anchors WHERE scope = 'shipped' AND key = 'sigstore-public'`)
 	one := e.call("GET", "/api/v1/signatures/anchors/"+shipped, e.tokRita, nil, http.StatusOK)

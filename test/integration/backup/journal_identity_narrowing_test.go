@@ -301,8 +301,9 @@ func TestR_AUTH_018_AGroupRenamedAfterTheRestorePointIsDetached(t *testing.T) {
 		if d, o, _, b := state("admins"); !d || o != 0 || b != 1 {
 			t.Errorf("admins: detached %v, oidc %d, bindings %d; want detached, no oidc member, the binding kept", d, o, b)
 		}
-		if fs.Counts[journal.SubjectUnknown] != 1 || fs.Counts[journal.Skipped] != 2 {
-			t.Errorf("counts %v, want one subject unknown and two skipped (a malformed name, a NUL in the name of a deleted group)", fs.Counts)
+		// The name of a deleted group is read for nothing since no mark is written (Q-AUTHZ-235): the entry names an unknown group.
+		if fs.Counts[journal.SubjectUnknown] != 2 || fs.Counts[journal.Skipped] != 1 {
+			t.Errorf("counts %v, want two subject unknown (a ghost renamed, a ghost deleted) and one skipped (a malformed name)", fs.Counts)
 		}
 		// The recovery of the lockout: the break-glass sign-in attaches the group again.
 		if _, err := newIdentity(t, rst).manager.UpdateGroup(ctx, producerAdmin, "admins", principal.GroupPatch{SyncDetached: new(bool), Expected: errs.AnyRevision}); err != nil {

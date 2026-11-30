@@ -52,10 +52,18 @@ export class Unavailable {
       el.removeEventListener('keydown', key, true);
       el.removeEventListener('mousedown', press, true);
     });
-    // A field keeps its focus and its value, selectable and copyable, and takes no typing.
+    // A field keeps its focus and its value, selectable and copyable, and takes no typing. An empty reason leaves its read-only state
+    // as the field's own binding sets it (a field that is read-only for another reason stays so), and gives it back when the reason goes.
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      let own: boolean | null = null;
       effect(() => {
-        el.readOnly = this.unavailable();
+        if (this.unavailable()) {
+          own ??= el.readOnly;
+          el.readOnly = true;
+        } else if (own !== null) {
+          el.readOnly = own;
+          own = null;
+        }
       });
     }
   }

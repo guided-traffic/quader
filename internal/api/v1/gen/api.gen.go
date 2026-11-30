@@ -13683,13 +13683,16 @@ type FormatSignatureKind struct {
 	Role SignatureRole `json:"role"`
 }
 
-// Group A group (R-AUTH-018). `roles`, `memberCount` and `syncDetached` are read only here; `syncDetached` is cleared with `PATCH`.
+// Group A group (R-AUTH-018). `roles`, `declaredRoles`, `memberCount` and `syncDetached` are read only here; `syncDetached` is cleared with `PATCH`.
 type Group struct {
-	AutoJoin    bool               `json:"autoJoin"`
-	CreatedAt   time.Time          `json:"createdAt"`
-	Description string             `json:"description"`
-	Id          openapi_types.UUID `json:"id"`
-	MemberCount int                `json:"memberCount"`
+	AutoJoin  bool      `json:"autoJoin"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DeclaredRoles Those of `roles` that `authz.role_bindings` of the Helm configuration binds (R-AUTHZ-010); empty on the list. While one is listed, a rename and the deletion of the group answer `409 role_binding_managed_by_configuration`: what the values file declares is changed there (Q-AUTHZ-235).
+	DeclaredRoles []string           `json:"declaredRoles"`
+	Description   string             `json:"description"`
+	Id            openapi_types.UUID `json:"id"`
+	MemberCount   int                `json:"memberCount"`
 
 	// MembersExternal Every member of the group is external (R-AUTH-044): a user is external when its own flag is set or it is a member of
 	// at least one group with this switch on.

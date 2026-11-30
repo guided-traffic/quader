@@ -1205,7 +1205,8 @@ export interface paths {
          *     every group, also one owned by the identity provider. A change of `name` or `description` of a group owned by the
          *     identity provider's SCIM client answers `409 managed_by_scim`; auto-join on a group with an administration role binding answers
          *     `409 auto_join_admin_conflict` (R-AUTH-018, R-AUTH-019); auto-join on a group that is a member of a project answers
-         *     `409 auto_join_member_conflict` and names the projects (R-AUTHZ-026). JSON merge patch; read-only members are ignored.
+         *     `409 auto_join_member_conflict` and names the projects (R-AUTHZ-026); a rename of a group that `authz.role_bindings` binds to a
+         *     role (`declaredRoles`) answers `409 role_binding_managed_by_configuration` (Q-AUTHZ-235). JSON merge patch; read-only members are ignored.
          */
         patch: operations["updateGroup"];
         trace?: never;
@@ -11150,7 +11151,7 @@ export interface components {
             groups: components["schemas"]["UserGroupMembership"][];
         };
         /**
-         * @description A group (R-AUTH-018). `roles`, `memberCount` and `syncDetached` are read only here; `syncDetached` is cleared with `PATCH`.
+         * @description A group (R-AUTH-018). `roles`, `declaredRoles`, `memberCount` and `syncDetached` are read only here; `syncDetached` is cleared with `PATCH`.
          * @example {
          *       "id": "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11",
          *       "name": "team-web",
@@ -11161,6 +11162,7 @@ export interface components {
          *       "origin": "admin",
          *       "memberCount": 3,
          *       "roles": [],
+         *       "declaredRoles": [],
          *       "createdAt": "2026-09-01T08:00:00Z"
          *     }
          */
@@ -11185,6 +11187,8 @@ export interface components {
             memberCount: number;
             /** @description The system roles bound to the group; empty on the list. */
             roles: string[];
+            /** @description Those of `roles` that `authz.role_bindings` of the Helm configuration binds (R-AUTHZ-010); empty on the list. While one is listed, a rename and the deletion of the group answer `409 role_binding_managed_by_configuration`: what the values file declares is changed there (Q-AUTHZ-235). */
+            declaredRoles: string[];
             /** Format: date-time */
             createdAt: string;
         };

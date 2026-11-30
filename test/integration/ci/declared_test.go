@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/app"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/oidcstub"
@@ -106,6 +107,25 @@ func TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration(t *testing
 		pollAll(t, a)
 		if got := e.do(a, "GET", issuersPath+"/gitlab-main", nil).JSON(t)["description"]; got != "the main instance" {
 			t.Errorf("the replica reads the description %q after its change-log poll", got)
+		}
+	})
+
+	t.Run("R-CI-001 R-HA-054 a disable the journal replays after a restore is undone by the next migrate: the values win", func(t *testing.T) {
+		id := e.text("SELECT id::text FROM ci_issuers WHERE name = 'gitlab-main'")
+		if res := e.stack.Replay("ci.issuer.disabled", `{"issuerId":"`+id+`","name":"gitlab-main"}`); res.Outcome != journal.Applied {
+			t.Fatalf("replay = %+v", res)
+		}
+		if got := e.text("SELECT enabled::text FROM ci_issuers WHERE id = $1::uuid", id); got != "false" {
+			t.Fatalf("the replay left enabled = %s", got)
+		}
+		again := declared(d, "gitlab-main")
+		again.Description = "the main instance"
+		if err := e.declare(again); err != nil {
+			t.Fatal(err)
+		}
+		pollAll(t, a)
+		if g := e.do(a, "GET", issuersPath+"/gitlab-main", nil).JSON(t); g["enabled"] != true || g["removedFromConfiguration"] != false {
+			t.Errorf("issuer after migrate = %v", g)
 		}
 	})
 

@@ -8357,7 +8357,9 @@ The chart renders the map from `bastions.declared` of its values, a list of `{na
 - **A restore** ([backup-and-restore.md](backup-and-restore.md)) brings the registration back as it was at the restore point, mark and
   declared token included; the journal's replay revokes a declared token that a rotation revoked after that point. The restore Job applies
   no declaration: a value stored after the point is missing, and the Bastion is refused, until the next `quader migrate` (the upgrade that
-  turns `restore.enabled` off) stores it again.
+  turns `restore.enabled` off) stores it again. That run also sets the declared networks again over a removal the replay made: the values
+  win ([authorization.md](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)
+  Q-AUTHZ-235).
 
 *Built on 2026-11-26:* [config/bastions.go](../../internal/config/bastions.go),
 [00148_bastion_declared.sql](../../internal/meta/postgres/migrations/00148_bastion_declared.sql),

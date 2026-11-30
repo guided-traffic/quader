@@ -13169,7 +13169,7 @@
     <unit id="group.name">
       <notes>
         <note category="location">src/app/features/groups/group-detail.html:36</note>
-        <note category="location">src/app/features/groups/group-detail.ts:258</note>
+        <note category="location">src/app/features/groups/group-detail.ts:276</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -13194,7 +13194,7 @@
     <unit id="group.description">
       <notes>
         <note category="location">src/app/features/groups/group-detail.html:40</note>
-        <note category="location">src/app/features/groups/group-detail.ts:259</note>
+        <note category="location">src/app/features/groups/group-detail.ts:277</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -13203,7 +13203,7 @@
     <unit id="group.auto-join">
       <notes>
         <note category="location">src/app/features/groups/group-detail.html:42,43</note>
-        <note category="location">src/app/features/groups/group-detail.ts:260</note>
+        <note category="location">src/app/features/groups/group-detail.ts:278</note>
       </notes>
       <segment>
         <source>Every user joins this group automatically</source>
@@ -13221,7 +13221,7 @@
     <unit id="group.members-external">
       <notes>
         <note category="location">src/app/features/groups/group-detail.html:62,63</note>
-        <note category="location">src/app/features/groups/group-detail.ts:108</note>
+        <note category="location">src/app/features/groups/group-detail.ts:112</note>
       </notes>
       <segment>
         <source>Members are external</source>
@@ -13381,7 +13381,7 @@
     </unit>
     <unit id="group.roles-link">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:179,181</note>
+        <note category="location">src/app/features/groups/group-detail.html:188,190</note>
       </notes>
       <segment>
         <source>Manage role bindings</source>
@@ -13389,7 +13389,7 @@
     </unit>
     <unit id="group.policies">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:186,187</note>
+        <note category="location">src/app/features/groups/group-detail.html:195,196</note>
       </notes>
       <segment>
         <source>Permission policies naming this group</source>
@@ -13397,7 +13397,7 @@
     </unit>
     <unit id="group.policies-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:188,190</note>
+        <note category="location">src/app/features/groups/group-detail.html:197,199</note>
       </notes>
       <segment>
         <source>Read only: the policies that grant to this group.</source>
@@ -13405,7 +13405,7 @@
     </unit>
     <unit id="group.no-policies">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:191,193</note>
+        <note category="location">src/app/features/groups/group-detail.html:200,202</note>
       </notes>
       <segment>
         <source>No policy names this group.</source>
@@ -13413,7 +13413,7 @@
     </unit>
     <unit id="group.advanced">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:207,208</note>
+        <note category="location">src/app/features/groups/group-detail.html:216,217</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -13421,7 +13421,7 @@
     </unit>
     <unit id="group.advanced-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:209,211</note>
+        <note category="location">src/app/features/groups/group-detail.html:218,220</note>
       </notes>
       <segment>
         <source>Delete this group.</source>
@@ -13429,7 +13429,7 @@
     </unit>
     <unit id="group.delete-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:211,212</note>
+        <note category="location">src/app/features/groups/group-detail.html:220,221</note>
       </notes>
       <segment>
         <source>Deleting the group removes its memberships and the role bindings of the group. Policies that name it stop granting to its members.</source>
@@ -13437,7 +13437,7 @@
     </unit>
     <unit id="group.delete">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:212,213</note>
+        <note category="location">src/app/features/groups/group-detail.html:221,222</note>
       </notes>
       <segment>
         <source>Delete group</source>
@@ -13445,7 +13445,7 @@
     </unit>
     <unit id="group.loading">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:217,219</note>
+        <note category="location">src/app/features/groups/group-detail.html:226,228</note>
       </notes>
       <segment>
         <source>Loading the group.</source>
@@ -13453,15 +13453,47 @@
     </unit>
     <unit id="group.members-external-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:109</note>
+        <note category="location">src/app/features/groups/group-detail.ts:113</note>
       </notes>
       <segment>
         <source>Every member is an external user: sees only the projects it is a member of, what a policy grants it, and what is public. A user is external if any of its groups says so or its own flag is set.</source>
       </segment>
     </unit>
+    <unit id="group.name.helm">
+      <notes>
+        <note category="location">src/app/features/groups/group-detail.ts:131</note>
+      </notes>
+      <segment>
+        <source>Its name is declared in config.authz.role_bindings of the Helm configuration: change it there.</source>
+      </segment>
+    </unit>
+    <unit id="group.delete.helm">
+      <notes>
+        <note category="location">src/app/features/groups/group-detail.ts:136</note>
+      </notes>
+      <segment>
+        <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.</source>
+      </segment>
+    </unit>
+    <unit id="group.role.helm">
+      <notes>
+        <note category="location">src/app/features/groups/group-detail.ts:139</note>
+      </notes>
+      <segment>
+        <source>Helm configuration</source>
+      </segment>
+    </unit>
+    <unit id="group.role.helm-help">
+      <notes>
+        <note category="location">src/app/features/groups/group-detail.ts:140</note>
+      </notes>
+      <segment>
+        <source>This role is bound to the group in config.authz.role_bindings of the Helm configuration and changed there.</source>
+      </segment>
+    </unit>
     <unit id="group.source.all">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:132</note>
+        <note category="location">src/app/features/groups/group-detail.ts:150</note>
       </notes>
       <segment>
         <source>All sources</source>
@@ -13469,7 +13501,7 @@
     </unit>
     <unit id="group.source.manual">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:133</note>
+        <note category="location">src/app/features/groups/group-detail.ts:151</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -13477,7 +13509,7 @@
     </unit>
     <unit id="group.source.auto">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:134</note>
+        <note category="location">src/app/features/groups/group-detail.ts:152</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -13485,8 +13517,8 @@
     </unit>
     <unit id="group.saved">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:242</note>
-        <note category="location">src/app/features/groups/group-detail.ts:270</note>
+        <note category="location">src/app/features/groups/group-detail.ts:260</note>
+        <note category="location">src/app/features/groups/group-detail.ts:288</note>
       </notes>
       <segment>
         <source>Group saved.</source>
@@ -13494,7 +13526,7 @@
     </unit>
     <unit id="group.delete-title">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:285</note>
+        <note category="location">src/app/features/groups/group-detail.ts:303</note>
       </notes>
       <segment>
         <source>Delete this group?</source>
@@ -13502,7 +13534,7 @@
     </unit>
     <unit id="group.delete-text">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:286</note>
+        <note category="location">src/app/features/groups/group-detail.ts:304</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="group" disp="this.name()"/> and its memberships are removed. Policies and roles that name it stop applying.</source>
@@ -13510,7 +13542,7 @@
     </unit>
     <unit id="group.delete-confirm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:287</note>
+        <note category="location">src/app/features/groups/group-detail.ts:305</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -13518,7 +13550,7 @@
     </unit>
     <unit id="group.deleted">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:293</note>
+        <note category="location">src/app/features/groups/group-detail.ts:311</note>
       </notes>
       <segment>
         <source>Group deleted.</source>
@@ -13526,7 +13558,7 @@
     </unit>
     <unit id="group.member-added">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:307</note>
+        <note category="location">src/app/features/groups/group-detail.ts:325</note>
       </notes>
       <segment>
         <source>Member added.</source>
@@ -13534,7 +13566,7 @@
     </unit>
     <unit id="group.member-removed">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:313</note>
+        <note category="location">src/app/features/groups/group-detail.ts:331</note>
       </notes>
       <segment>
         <source>Member removed.</source>
@@ -13542,7 +13574,7 @@
     </unit>
     <unit id="group.src.manual">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:342</note>
+        <note category="location">src/app/features/groups/group-detail.ts:360</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -13550,7 +13582,7 @@
     </unit>
     <unit id="group.src.auto">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:343</note>
+        <note category="location">src/app/features/groups/group-detail.ts:361</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -13558,7 +13590,7 @@
     </unit>
     <unit id="group.src.provider">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:345</note>
+        <note category="location">src/app/features/groups/group-detail.ts:363</note>
       </notes>
       <segment>
         <source>Identity provider</source>

@@ -286,12 +286,21 @@ a missing member, an oversized value or a digest that is not the expected shape 
   A failed post-restore leaves the installation not ready until it is run again, on purpose.
 - **A row the shipper cannot encode** is set aside (`system_state.journal_quarantined`, `quader_revocation_journal_quarantined_total`)
   and the rows behind it ship; post-restore prints the count, because the change that row recorded is not in the journal.
-- **Declared bindings.** `quader migrate` applies two kinds of configuration-declared access: `authz.role_bindings` and `ci.issuers`
-  (policies, repository settings and the authz settings are not written by it). A replayed unbinding is recorded (also when the row was
-  already gone, and for every role of a replayed group deletion) by role and name in `system_state.journal_suppressed_bindings`; `ApplyDeclared` ([declared.go](../../internal/authz/declared.go)) then does not
-  re-create the binding from an older configuration, logs it, and lists it in the outcome, until an administrator binds the role
-  again through the API (Q-AUTHZ-235; `TestR_AUTHZ_010_DeclaredBindingRemovedByReplayIsNotBroughtBack`). The CI issuers have no such
-  mark: [H-565](ci-federation.md#h-565--a-replayed-disable-of-a-configuration-declared-ci-issuer-is-undone-by-quader-migrate-when-the-restore-runs-with-an-older-configuration).
+- **What the values file declares wins** (the owner, 2026-11-30: "Values Datei rules them all!",
+  [Q-AUTHZ-235](../spec/authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)).
+  The replay revokes declared objects as it revokes others; the next `quader migrate` writes every declaration again over what the
+  replay left, and no mark holds one back:
+
+  | Declared in | A replay after the restore point | The next `quader migrate` |
+  |---|---|---|
+  | `authz.role_bindings` | unbinds, or deletes the group | binds again, the group created anew |
+  | `ci.issuers` | disables or suspends the issuer, revokes its tokens | writes the declared settings (enabled again); the revoked tokens stay revoked |
+  | `bastions.declared` | removes networks; revokes a rotated token | sets the declared networks; a revoked token value stops the run (Q-BAS-468) |
+  | `signatures.anchors` | removes the anchor, or switches it off | creates it again, switched on |
+
+  So a restore runs with the values in force: a revocation made after the restore point is also made in the values file, and an
+  older values file (one kept with the backup, a GitOps revert) brings back what it declares. Tests:
+  `TestR_AUTHZ_010_TheValuesBindAgainWhatAReplayRemoved` and the replayed cases of the areas `ci`, `bastionreg` and `signatures`.
 - **Credential.** The shipper writes with the runtime credential of each connection without drain, through its guard, and deletes
   nothing. The reader of a restore uses, per connection, its element of the credentials file of
   [open.go](../../internal/journal/replay/open.go) and lists object versions with it; a connection the file does not name is read with
@@ -403,7 +412,6 @@ The mechanisms of this page add:
 - [H-554](../spec/backup-and-restore.md#h-554--a-compromised-backup-pod-can-hold-garbage-collection): a compromised backup pod can hold garbage collection.
 - [H-557](../spec/backup-and-restore.md#h-557--a-replay-writes-no-audit-event-per-changed-object): a replay writes no audit event per changed object.
 - [H-564](../spec/ha-and-helm.md#h-564--the-platform-check-does-not-show-that-a-base-backup-exists-or-a-restore-works): the platform check does not show that a base backup exists or a restore works.
-- [H-565](ci-federation.md#h-565--a-replayed-disable-of-a-configuration-declared-ci-issuer-is-undone-by-quader-migrate-when-the-restore-runs-with-an-older-configuration): a replayed disable of a configuration-declared CI issuer is undone by `quader migrate` when the restore runs with an older configuration.
 - [H-555](../spec/backup-and-restore.md#h-555--the-run-history-is-only-as-trustworthy-as-the-backup-role): the run history is only as trustworthy as the backup role.
 - [H-556](../spec/backup-and-restore.md#h-556--adopting-a-target-and-writing-its-marker-are-not-atomic-on-a-store-without-conditional-writes): adopting a target and writing its marker are not atomic on a store without conditional writes.
 - [H-558](../spec/backup-and-restore.md#h-558--a-server-side-copy-into-the-blob-store-is-checked-by-size-not-by-content): a server-side copy into the blob store is checked by size, not by content.

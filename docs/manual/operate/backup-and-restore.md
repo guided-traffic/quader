@@ -156,7 +156,6 @@ After an exit that is not retried, fix the cause, delete the Job and repeat the 
 - Tokens created after the snapshot answer `401`; packages published after it are gone; everyone signs in again.
 - Read the journal replay's output ([below](#access-removed-after-the-restore-point)). Upstream, storage and format settings of
   repositories come back as at the snapshot ([Known limitations](limitations.md#backup-and-restore)).
-- Bastions declared in the values are applied again by the upgrade that turns `restore.enabled` off.
 - NuGet versions deleted after the snapshot are back as `revived`; a number published after it stays reserved for its bytes.
 
 ## Restore to a point in time
@@ -185,6 +184,7 @@ kubectl -n quader exec deploy/quader-worker -- \
 
 Both restores replay the **revocation journal** (`_journal/revocations/` in the connections' buckets), so revoked tokens, disabled
 accounts, removed memberships, bindings and narrowed policies stay removed. The replay never grants access and deletes nothing.
+The last upgrade applies the Helm values again: restore with them in force.
 
 | Line | Means | Do |
 |---|---|---|

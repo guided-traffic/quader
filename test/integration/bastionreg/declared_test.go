@@ -17,7 +17,9 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // declare runs `quader migrate up` in the test process with bastions.declared set to the entries, the step the command composes
@@ -132,6 +134,23 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 		want(t, same, http.StatusOK, "")
 		if sw := same.json(t)["switches"].(map[string]any); sw["gui"] != true {
 			t.Errorf("the switch an administrator sets is not taken: %v", sw)
+		}
+	})
+
+	t.Run("R-BAS-127 R-HA-054 a network the journal removes after a restore is declared again by the next migrate: the values win", func(t *testing.T) {
+		bid := e.text(`SELECT id::text FROM principal WHERE kind = 'bastion' AND name = 'partners'`)
+		res, err := testenv.ReplayEntry(e.cfg, audit.EventBastionUpdated, `{"principalId":"`+bid+`","name":"partners","removed":["10.252.0.0/16"]}`)
+		if err != nil || res.Outcome != journal.Applied {
+			t.Fatalf("replay = %+v, %v", res, err)
+		}
+		if got := e.text(`SELECT egress::text FROM bastion WHERE principal_id = $1::uuid`, bid); got != "{}" {
+			t.Fatalf("the list after the replay: %s", got)
+		}
+		if err := e.declare(map[string]config.DeclaredBastion{"partners": entry}); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.text(`SELECT egress::text FROM bastion WHERE principal_id = $1::uuid`, bid); got != "{10.252.0.0/16}" {
+			t.Errorf("the list after migrate: %s, want the declared network", got)
 		}
 	})
 

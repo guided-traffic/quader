@@ -83,19 +83,12 @@ func replayUnbound(ctx context.Context, qs *q.Queries, env journal.Env, tx meta.
 	var e struct {
 		Role        string `json:"role"`
 		PrincipalID string `json:"principalId"`
-		Principal   string `json:"principal"`
 	}
 	if !o.Into(&e) || !journal.IsUUID(e.PrincipalID) || !bindableRole(e.Role) {
 		return o.Malformed("role or principalId is invalid"), nil
 	}
 	subject := e.Role + "/" + e.PrincipalID
-	// Whatever the restored database holds, the configuration of the restore must not bind this principal again: mark it
-	// before the row count is known. A declared binding that was added and removed after the restore point is absent from
-	// the snapshot and a delete finds nothing, but quader migrate would still bind it (Q-AUTHZ-236). The mark is by name,
-	// from the entry and from the principal the ID names in this database.
-	if err := suppress(ctx, qs, e.Role, e.PrincipalID, e.Principal); err != nil {
-		return journal.Result{}, err
-	}
+	// A binding the values file still declares is bound again by the next quader migrate: the values win (Q-AUTHZ-235).
 	n, err := qs.AuthzDeleteBinding(ctx, q.AuthzDeleteBindingParams{Role: e.Role, PrincipalID: e.PrincipalID})
 	if err != nil {
 		return journal.Result{}, err
@@ -111,30 +104,6 @@ func replayUnbound(ctx context.Context, qs *q.Queries, env journal.Env, tx meta.
 		return o.Result(journal.SubjectUnknown, subject), nil
 	}
 	return o.Result(journal.AlreadyInEffect, subject), nil
-}
-
-// suppress marks the principal of an unbinding, by every name it has: the one the entry gives and the one the database gives
-// for the ID.
-func suppress(ctx context.Context, qs *q.Queries, role, principalID, entryRef string) error {
-	refs := map[string]bool{}
-	if r, err := ParseRef(entryRef); err == nil && r.Kind != "" && r.Name != "" {
-		refs[r.String()] = true
-	}
-	rows, err := qs.IdentityPrincipalByID(ctx, principalID)
-	if err != nil {
-		return err
-	}
-	if len(rows) > 0 {
-		if r, err := ParseRef(refOfRow(rows[0].Kind, rows[0].Name)); err == nil {
-			refs[r.String()] = true
-		}
-	}
-	for ref := range refs {
-		if err := qs.JournalSuppressBinding(ctx, role+"|"+ref); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func replayPolicyDeleted(ctx context.Context, qs *q.Queries, env journal.Env, tx meta.Tx, o journal.Object) (journal.Result, error) {

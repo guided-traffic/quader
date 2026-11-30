@@ -3782,7 +3782,9 @@ keyspace.
    credential deliberately lacks these permissions (R-HA-023). A run that removed markers writes the audit event
    `system.storage.versions_restored`.
 6. **Start.** `helm upgrade` with the normal values, which also resumes the backup CronJob. The
-   migration Job brings an older restored schema forward.
+   migration Job brings an older restored schema forward and writes everything the values declare over what the replay left (the
+   role bindings, CI issuers, trust anchors, Bastion registrations and upstream accounts): the values in force, never older ones,
+   since an older values file brings back what it declares ([Q-AUTHZ-235](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)).
 7. **Resume deletions** after verification: `quader admin maintenance resume-deletions`. It clears the pause, prints when and why
    it had been set, and writes the audit event `system.deletions_resumed`; a repeat says that nothing changed and exits 0.
 
