@@ -569,6 +569,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   Every format's catalogue search runs through that one engine; no other format's area holds the case. The owner's installation
   (configuration read): its Bastion's registration lists the pod network as egress, so the intake's new network rule should not
   touch it; not shown by an audit event.
+- **The `bastion` area's five red tests were the tests' fixture, landed at 21:24 (one commit).** The fixture registered its Bastion
+  without the network it calls from, and since today a report from outside a registration's networks speaks for no caller's
+  address; an empty list naming no caller is what the spec says (Q-BAS-430 (a), R-BAS-017, H-2291). The fixture registers the
+  stack's address as an installation's operator does; the rule keeps its two unit tests. The areas `bastion`, `bastionreg`,
+  `bastioniface`, `limits` green. **In the field:** a Bastion registered without networks records its download events under the
+  Bastion's address since today's release, by design (the alert `QuaderBastionCallersPooled` says so). The owner's registration
+  lists the pod network; that its Bastion reaches the main installation from it is not shown (no request line with the field in
+  six hours of logs).
+- **The leftovers landed at 21:30 (four commits, and two rows by the landing).** The gap index of `docs/security/README.md` is
+  generated from the pages' own headings and held by the coverage check (**ten rows were stale by 44 gaps between them**, one
+  page had no row); E2.9 is held by the extended subtest "R-REPO-026 R-REPO-049 R-ARCH-024 a holder that is drained and cancelled
+  mid-body …" (area `proxy`: both clients of the stopped replica got `503` with `Retry-After`, the waiter on the other replica the
+  whole body, no entry for the partial body); R-LIM-006's two cases have unit tests and the code does what the requirement says.
+  The perspectives table got its rows for `ansible-remote.md` and `malware-scanning.md`. **Noted by its builder:** `make
+  generate-check` does not run the coverage tool; a stale index is caught by the pipeline's `coverage -check`, as the decision
+  index is.
+- **The owner's installation, read at 21:24:** on the release of the 20:07 landing, the seven Deployments ready, the migration Job
+  complete in 13 s (migration 00169 on his declared bindings; `quader migrate` did not stop with `declaration_moved`).
+- **The gate that closes the run is the pipeline's run of the last push** (every integration area in its four shards, the layout
+  checks, the e2e legs of a shared change), read in the window from 22:00, instead of a second run of seventy areas on the
+  development machine. Then the three dispatches on that commit.
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 

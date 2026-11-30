@@ -1187,8 +1187,8 @@ no test shows is written down as not verified. The owner's walk of the screens g
   - 🟡 The closing run on the commit that closes this plan: `Test and Release` with `closing=true` (the runs against the public registries,
     with Valkey stopped, and the fuzz legs of E2.1, E2.2, E2.6, E3.1, E3.2, E3.6, which last ran on 2026-10-31), `HA and Performance
     (nightly)` with every leg, and `upgrade-release` for E5.4. Dispatched in the night of 2026-11-30; the runs are noted here
-  - Without a test, written down as such: the fifteen minutes of E0.3, a drain during a cold install (E2.9), the backup CronJob firing by
-    its own schedule, and the detached fetch and the stream to the leader of R-LIM-006
+  - Without a test, written down as such: the fifteen minutes of E0.3 and the backup CronJob firing by its own schedule. A drain during a
+    cold install (E2.9) and the two open cases of R-LIM-006 got their tests on 2026-11-30
 - 🟢 Beta documentation: installation guide, configuration reference, known limitations. The [manual](../manual/README.md) was rewritten
   on 2026-11-29 (55 pages, 61,100 words, 19 diagrams, 45 screenshots held fresh by a check), is served by the `api` role under `/docs` and as a
   container of its own (R-API-054, R-ARCH-039); the references of every configuration key, Helm value, API operation, error code and audit
