@@ -386,8 +386,7 @@ is composited over the surface beneath it in sRGB, as a browser paints it), for 
 The browser tier's axe `color-contrast` confirmed the green palette of Q-UI-88 on 2026-11-01 (a local Quader process, the
 break-glass administrator, 108 checks: 28 routes with the manual's pages, the new-group dialog, the new-token form
 unfocused, focused and invalid, a form field touched while empty, the help opened by "Documentation", and the list, detail and
-audit screens with data, light in English and dark in German; no violation and no "incomplete" result). The palettes of
-Q-UI-96 and Q-UI-128 are computed only: the browser tier has not run against them yet.
+audit screens with data, light in English and dark in German; no violation and no "incomplete" result).
 
 | Pair | Light | Dark |
 |---|---|---|
@@ -479,6 +478,17 @@ Q-UI-96 and Q-UI-128 are computed only: the browser tier has not run against the
 | `--quader-badge-info-icon` | info badge | 3:1 | `#1f75cb` on `#cbe2f9`: 3.5:1 | `#1d283e` on `#63a6e9`: 5.7:1 | icon of an info badge (non-text) |
 </details>
 
+Both tiers run in CI on the current palette (Q-UI-128):
+
+| Tier | What it checks | Where |
+|---|---|---|
+| Unit | every pair above, both schemes, from the tokens | `palette.spec.ts`, job `web`, which gates the release |
+| Browser | axe-core with every rule, `color-contrast` among them, failing on a serious or critical violation (`expectAccessible` of [support.ts](../../web/e2e/support.ts)) | the journeys of `TestE1_11Journeys`, leg `e2e (access-long)`, every push that is not documentation only; the vulnerability and Bastion journeys in their legs |
+
+Not checked: the screens and states only the render set reaches (most dialogs, error states, menus, hover), since the render set
+checks layout only; most journey screens in the dark scheme (`07-german-dark` and the light and dark loops of some journeys run it);
+and the results axe marks as incomplete (text over an image or a gradient), which `expectAccessible` does not read.
+
 <details>
 <summary>Candidates measured and not taken</summary>
 
@@ -531,6 +541,5 @@ on it today.
 - The dialogs, tabs, checkboxes, menus and tooltips are Quader's own since Q-UI-126 was finished; their measures follow the
   reference's modal and tab strip as far as the development agent measured them, and no screen of the owner has confirmed
   their look yet (the walkthrough does).
-- The blue palette of Q-UI-96 has not been through the browser tier's axe run. axe checks text against the background it
-  is rendered on; the computed pairs cover every surface the accent, the link and the containers sit on in the screens
-  named above, but a component's own fill that is not in the list is covered only once the browser journeys run again.
+- A component's own fill that is not among the computed pairs is checked by axe only on the journey screens that show it
+  ([Contrast of the text tones](#contrast-of-the-text-tones-on-the-surfaces-they-sit-on)).
