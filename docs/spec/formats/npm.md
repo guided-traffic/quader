@@ -1,6 +1,6 @@
 # npm registry
 
-Status: built, except R-NPM-018 (deprecate), R-NPM-020 and R-NPM-021 (web login, legacy login and logout), R-NPM-022 (trusted
+Status: built, except R-NPM-020 and R-NPM-021 (web login, legacy login and logout), R-NPM-022 (trusted
 publishing), R-NPM-034 (the external dependency rewrite), R-NPM-035 (the recalculation of npm metadata), R-NPM-036 (a deploy of a
 tarball without the npm client), R-NPM-037 (search), R-NPM-039 (the build-tool lookup) and R-NPM-049 (the upstream catalogue and the
 delivery rules of a remote, in work)

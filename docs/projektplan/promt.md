@@ -414,6 +414,46 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   failure, one line in its report and not chased; heavy gates one at a time; the blockers' commits are reported to the landing as
   soon as their package's unit tests are green. No further builder is started until the count is back at four. **For the next
   run:** a blocker found while four builders run takes the place of one that is stopped or waits, it is not added on top.
+- **Landed at 19:05, eleven commits, pushed (`d0517ea69`):** the two blockers that were ready ahead of their packages, and the
+  packages B and C whole.
+  - **The signature gate (S5 F1, `94d8fcf3a`):** an attachment is recognised by what it holds (every layer of a type of R-SIG-063's
+    list, a fitting config and artifact type), never by a missing image layer type (Q-SIG-82); migration 00168 adds
+    `oci_manifests.image`, recomputed for the stored rows, as the image scan's selection, so a subject, an artifact type or a
+    `.sig` name takes no runnable image out of the scan. Its builder's gates on it: build, the touched packages' unit tests, the
+    areas `vulnimage`, `ocilocal`, `ociremote`, `signing`, `signatures`; its lint stood in the queue at the landing.
+  - **The Debian remote (S2 B1, `a52b55ce1`):** a release is looked for only in the directories a Debian archive's layout allows:
+    at most 8 below `dists/` and 2 in a flat repository, where a path 64 deep had asked the upstream 132 times
+    (`TestR_DEB_021_AnIndexPathAsksOnlyTheReleaseDirectoriesTheLayoutAllows`; the area `debremote` green). Lint as above.
+  - **Package B (five commits):** the German render pass compared the manual's English screenshots (17 shots affected; the German
+    pass compares none now); a CI issuance's detail names its groups (`CiIssuance.groups`, a deleted group is said to be deleted);
+    a Bastion card's "No recent contact" beside "Connected" is gone (the card counts a replica as heard by the server's rule, the
+    later of contact and status report); a technical token's name stays whole and is cut with its full name on hover (the
+    service-account pages and the admin area's Tokens); the walk `admin-bastions-states` waits for the section's opening before its
+    forced tap (cause inferred from the run's artifact, not shown). Its gates all green, each heavy one alone. Looked at by the
+    development agent: the service account at 390 px, the issuance detail at 1,440 px. **Left by it:** a 63-character token name
+    is cut at 24 characters also where the column has room; the card judges times by the browser's clock.
+  - **Package C (three commits), E5.6:** 19 of the 20 requirements are named by a test now (eleven tests added, the rest named
+    where a test asserted them under another name); the layout fixtures and dialog states write a report the evidence job reads
+    (R-UI-170, R-UI-176). **A defect found by the new test and repaired:** deleting a download limit profile that a rule uses
+    answered 500 (the store read SQLSTATE 23503, PostgreSQL raises 23001 for `ON DELETE RESTRICT`); it answers 409
+    `profile_in_use`. **Not met: R-HA-049**, "Partly built" in its status line now: the platform matrix runs no smoke subset
+    (H-805). Still without a test: R-LIM-006's detached fetch and stream-to-leader cases, E2.9's drain during a cold install, the
+    backup CronJob firing by its schedule, E0.3's fifteen minutes. CI gains about 12 s in `integration (shard b)`.
+  - The landing's own checks on the stack: build, vet and the unit tests of the packages more than one builder touched,
+    `generate-check`, the coverage check and links, the scans. Not run by the landing: the full unit run and lint (the host), which
+    the push's run shows.
+- **Package 2 landed at 19:20 (the rest of the signatures, four commits; its blocker landed at 19:05).** F4: a gated generic
+  repository passes a signature file only when the verifier read it as a signature of a file the repository holds (`valid` or
+  `no_key`; an `invalid` one does not pass), and the detector takes the scheme from the content alone. F3: the key IDs a trust step
+  learns are stored where the gate reads them, in the verdict's transaction, so a block refuses at once as the page said. F2: a
+  project's anchor acts in its own project's trust step only, the integrity check gets the public root and the installation's
+  anchors; a trust root whose log IDs its keys do not produce is refused at save; a changed or removed installation anchor makes
+  the invalid verdicts it could have decided due again. Its gates on its final commit: the thirteen with lint, the areas
+  `vulnimage`, `ocilocal`, `ociremote`, `signing`, `npm`, `signatures`. **Not verified:** a container runtime against a posing
+  image; migration 00168's recomputation on a database with old rows (the owner's installation is the first); a project root
+  claiming the public log's ID at the level of the verifier. Also in this landing: `npm.md`'s status line no longer lists
+  deprecate as not built. Not changed: the description of the input `closing`, which is right (the closing leg `npm-ha-closing`
+  still runs the 5-minute Valkey outage).
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 

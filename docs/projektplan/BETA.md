@@ -1151,10 +1151,10 @@ no test shows is written down as not verified. The owner's walk of the screens g
   - 🟢 The frontend, screen by screen as the plain user, the power user and the administrator: the owner walks it continuously since
     2026-11-18 and does not repeat it as a walkthrough; his objections are W-1 and following in
     [promt.md](promt.md#owner-walk-of-2026-11-18-the-frontend), W-1 to W-41 built. The walk goes on after the beta and is no gate of it
-- 🟡 Objections worked off: the owner's objections of his walk (W-1 to W-41) are built; the four below came before it. Of the run's own
-  open findings (the inventory of 2026-11-30: 101 rows, none of them wrong behaviour on a format's plain path) the eleven small ones are in
-  work in two packages, 27 are known limitations for the manual's page, 13 wait for something only the owner has (a credential, a decision,
-  a fact of his cluster) and are no gate
+- 🟢 Objections worked off: the owner's objections of his walk (W-1 to W-41) are built; the four below came before it. Of the run's own
+  open findings (the inventory of 2026-11-30: 101 rows, none of them wrong behaviour on a format's plain path) the eleven small ones were
+  closed on that day in two packages, 27 are known limitations on the manual's page, 13 wait for something only the owner has (a
+  credential, a decision, a fact of his cluster) and are no gate
   - 🟢 Every repository belongs to exactly one project and none is shared (owner, 2026-11-06,
     [Q-AUTHZ-206](../spec/authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project)); a
     repository is addressed inside its project, `/api/<format>/<projectKey>/<repoKey>/…`
