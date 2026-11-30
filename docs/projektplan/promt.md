@@ -585,6 +585,13 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   Added to the same package: a state that is the whole screen uses `quader-loading size="page"` (48 px, centred), the sentence says
   plainly where it leads ("Sie werden zur Anmeldung weitergeleitet.", with the provider's name where the page has it); every other
   screen whose only content is a line-size spinner fixed the same way.
+- **The owner, 09:xx: "Bereite die nächsten 3 Entscheidungen vor."** — the decision series resumed. D5 to D7 re-checked against
+  `f47b19b5a` by a researcher (`.dev/decisions-d5-d7.md`): D5's recommendation kept (c), 3–4 days, two corrections; D6 changed to a new
+  (d), the wording of the "Public issuer" switch, no setting (the queue's (b) would have added `options.allowUnpinnedReads`); D7 changed
+  to a smaller (c), the owner confirms a re-enable in Git; H-2367 found closed under the default hook mode; the owner's installation
+  dormant for all three as far as checked. **D5 presented; his answer: "Option C".** Building (`.dev/briefs/d5-ci-tokens-follow.md`):
+  groups by ID, a narrowing ends the old grant as a disable does (a grant version in the token for project mappings' shares), a widening
+  refused at the policy or group write naming the mapping (never a system mapping to a project's Owner), no new setting.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
