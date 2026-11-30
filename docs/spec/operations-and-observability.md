@@ -1844,7 +1844,7 @@ and the rolling restarts with a Prometheus that scrapes through the ServiceMonit
 `QuaderValkeyUnavailable`, `QuaderValkeyUnavailableSingleReplica`, `QuaderValkeyFailoverFlapping`, `QuaderDatabaseUnreachable`, `QuaderReplicasNotReady`,
 `QuaderBackupFailed` and `QuaderBackupStale`. The failed backup is a run killed with kill -9, not one that exits `1`, and the interval is a minute, not an
 hour ([Q-OPS-196](#q-ops-196--the-failed-backup-scenario-kills-the-runs-process-with-kill--9-the-run-is-left-abandoned-which-the-gauge-counts-as-a-failure)).
-`QuaderValkeyPrimaryDisagreement` and `QuaderControlConnectionWaits` are tested by their rule tests only, and drain variant D (the pooler) is not part of the quiet scenario ([H-798](ha-and-helm.md#h-798--a-drained-api-or-packages-pod-can-run-its-whole-grace-period-before-it-is-killed)).
+`QuaderValkeyPrimaryDisagreement` and `QuaderControlConnectionWaits` are tested by their rule tests only, and drain variant D (the pooler) is not part of the quiet scenario: whether a drain of a pooler instance fires an alert is not shown ([Q-HA-509](ha-and-helm.md#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers)).
 
 ## Logs
 

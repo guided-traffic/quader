@@ -265,7 +265,7 @@ func TestAlerts_R_OPS_046_MaintenanceStaysQuiet(t *testing.T) {
 			d := prepareVariantDrain(t, v)
 			d.Run(t)
 			// The variant's own conditions (no SIGKILL, nothing Pending, the time of the drain) are the subject of the drain tests, which run
-			// the variants under load; here the drain has to have happened, and the alerts are read afterwards (H-798).
+			// the variants under load; here the drain has to have happened, and the alerts are read afterwards (Q-HA-264).
 			if d.runErr != nil {
 				t.Errorf("variant %s: drain.sh failed: %v\n%s", v, d.runErr, tail(d.runOut, 2000))
 			}

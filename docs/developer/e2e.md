@@ -403,7 +403,7 @@ opens go on the format's list.
 Every set, green or red, leaves `evidence/` in its artifact (`.out/e2e/evidence/`, uploaded with the rest of `.out/e2e/` as `e2e-artifacts-<set>`). `e2e.sh`
 starts [e2e-evidence.sh](../../deploy/dev/e2e-evidence.sh) before the first step of a set and stops it from its `EXIT` trap, so the stub builds, the image
 loads and the client pods are inside the window; the sets whose name ends in `-down` record nothing. A green run is the baseline to hold a red one against.
-It exists because five findings (H-795, F-119, F-124, F-127 and the stall of the set `push`) ended in "we do not know what starved the nodes"
+It exists because five findings (the `502` bursts of the first failure-suite runs, F-119, F-124, F-127 and the stall of the set `push`) ended in "we do not know what starved the nodes"
 ([Q-HA-300](../spec/ha-and-helm.md#q-ha-300--every-e2e-set-records-what-starved-the-kind-nodes-inside-the-nodes-whether-it-passes-or-fails)),
 and since [Q-HA-305](../spec/ha-and-helm.md#q-ha-305--a-stall-of-the-kind-nodes-is-told-apart-from-a-neighbours-load-and-a-fault-test-does-not-start-on-a-sick-cluster)
 it also records who used the CPU: the leg's own nodes, the runner's other pods or another leg's kind nodes.
@@ -1946,10 +1946,13 @@ names carry R-HA-007 and R-HA-052.
 **Not built.** An e2e run of the object store that rejects the credential (R-HA-007; unit tests prove the circuit and the log line, [H-793](../spec/ha-and-helm.md#h-793--a-changed-object-store-secret-was-not-shown-to-reach-the-pods)). The firing of `QuaderValkeySentinelsDegraded`: the profile `alerts` runs a Prometheus and waits for `QuaderValkeyUnavailable` and the other alerts of its scenarios to fire, for this one only to resolve, so it is proven by `promtool test rules` ([Q-HA-256](../spec/ha-and-helm.md#q-ha-256--the-alerts-of-the-valkey-scenarios-are-proven-by-the-rule-tests-not-by-a-prometheus-in-the-e2e-run),
 H-791). A backup or restore pod cut off from the network (H-792). R-HA-058's other criteria in the pooler profile (the growth criterion of R-HA-016, the saturation run) are not part of `ha-pooler`.
 
-**First runs** (nightly dispatches 42587147342, 42595613488 and 42601429868 of the branch, 2026-11-09, on the large class beside other legs). Passed: `TestHAFaults_ValkeySentinelQuorumLoss` (the gauge followed the loss to 1 after 0.16 s and to 0 after 1.9 s, bound 6 s; back at 3 after 70 ms; 24 publishes installed),
-`TestHAFaults_ValkeyFlushAll` (two upstream requests for each of the three documents, every request 200), `TestHAFaults_ValkeyCredentialMismatch` (degraded on every serving replica 9 s after the change, the replacement ready 7 s after the fix, degraded cleared 4 s after it), the graceful stops of both poolers and the forced stop of
-the control pooler. `TestHAFaults_ValkeyPlannedFailover`: every replica followed the new primary in 7.4 to 8.0 s, bound 10 s. Red: `TestHAFaults_PostgresOutage` (every pod ready 0.8 to 2.3 s after the cluster was healthy again, all failures `503` but 1,654 to 2,006 of them requests that timed out at k6's 45 s: the wait for a pooled connection was not bounded by the retry budget, fixed in [Q-HA-259](../spec/ha-and-helm.md#q-ha-259--the-retry-budget-bounds-the-wait-for-a-pooled-connection) and not yet re-run), and every test whose k6 saw `502`s of 11 to 15 s at times unrelated to the fault ([H-795](../spec/ha-and-helm.md#h-795--the-e2e-legs-of-e510-are-not-yet-shown-green-on-a-runner)).
-The first run of the forced stop of the request pooler found a product defect: `FATAL: server shutting down (SQLSTATE 08P01)` from the stopping PgBouncer was not retried and answered `500` ([Q-HA-258](../spec/ha-and-helm.md#q-ha-258--a-lost-pooler-instance-is-deleted-gracefully-and-forced-for-both-poolers-under-the-full-npm-load)); fixed in `classify`; the leg `ha-pooler` of dispatch 42601429868 passed all four runs (graceful and forced, both poolers).
+**Evidence.** Every test of `ha-faults` and `ha-pooler` passed in the nightlies 46134820500, 46251758976 and 46340142915. The slow Valkey's p99 in
+46340142915: 753 ms against a bound of 1.483 s (baseline 483 ms); the bound is relative to the run's own baseline, so a starved run passes it too
+(46134820500: baseline 6.432 s). The first runs (2026-11-09) found two product defects, the wait for a pooled connection that the retry budget did not bound
+([Q-HA-259](../spec/ha-and-helm.md#q-ha-259--the-retry-budget-bounds-the-wait-for-a-pooled-connection)) and the stopping PgBouncer's `FATAL: server shutting down`
+answered `500` ([Q-HA-258](../spec/ha-and-helm.md#q-ha-258--a-lost-pooler-instance-is-deleted-gracefully-and-forced-for-both-poolers-under-the-full-npm-load)),
+and saw in every test bursts of `502`s that the edge answered after 11 to 15 s at times unrelated to the fault. The bursts did not come back in the three nightlies; their cause
+was never shown.
 
 **Dev scripts.** [pg-stop.sh](../../deploy/dev/pg-stop.sh) fences every instance (an `EXIT` trap removes the fence on any failure);
 [sentinel-scale.sh](../../deploy/dev/sentinel-scale.sh) stops the Valkey operator and scales the Sentinel StatefulSet (`valkey-start.sh` ends the fault);
@@ -4410,7 +4413,7 @@ request-received timeout and an idle timeout of one hour), the HTTPRoute's `time
 Measured on the dev cluster (arm64 laptop, 2026-11-09, both edges): the upload of 6144 MiB took 1m16s and the download 46s through each, the push of the 1 GiB
 package 14s, the publish of 200 MB 11 to 12 s, and the two reads of 2 GiB at 2 MiB/s 17m7s each; the set took 25 minutes. The first full-size runs failed on the dev
 stack, not on an edge: the SeaweedFS of the dev profile allowed 100 volumes of 128 MB (`-volume.max`), which the data of earlier suites and a 6 GiB object (48 volumes) exceed, and
-the store answered the upload with `503` after a minute; it allows 400 now ([s3.yaml](../../deploy/dev/s3.yaml)). In CI the leg `e2e-edge` on the shared self-hosted runner ended with a lost runner in four dispatches ([H-799](../spec/ha-and-helm.md#h-799--the-set-edge-has-ended-the-self-hosted-large-runner-four-times-its-full-size-result-exists-on-the-laptop-only)); run it alone on the machine.
+the store answered the upload with `503` after a minute; it allows 400 now ([s3.yaml](../../deploy/dev/s3.yaml)). In CI the leg `e2e-edge` runs at full size on a `large` runner and has passed in every full nightly since 2026-11-19 (27 to 31 minutes).
 
 ### The alerts set
 
@@ -4431,7 +4434,8 @@ in the database, `QuaderVulnerabilityClaimedNameMalicious`): "Maintenance stays 
 | `TestAlerts_R_OPS_046_BackupFailedAndStale` | the process of a backup run killed with kill -9 from the node; then the interval lowered to a minute with the CronJob suspended | `QuaderBackupFailed` fires and a successful run resolves it; `QuaderBackupStale` fires and resolves ([Q-OPS-196](../spec/operations-and-observability.md)) |
 
 Not covered: `QuaderObjectStoreUnreachable`, `QuaderValkeyPrimaryDisagreement` and `QuaderControlConnectionWaits` are tested by their rule tests only (the scenarios
-need a blocked Sentinel path and a test build that holds the control connection); the faults run without client load ([Q-HA-264](../spec/ha-and-helm.md)).
+need a blocked Sentinel path and a test build that holds the control connection); the faults run without client load ([Q-HA-264](../spec/ha-and-helm.md)); drain variant D
+is not in the set, so no Prometheus watches a drain of a pooler instance ([Q-HA-509](../spec/ha-and-helm.md#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers)).
 
 ### Running it
 

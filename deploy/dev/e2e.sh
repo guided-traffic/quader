@@ -313,8 +313,8 @@ case "$set_name" in
   # A long leg: nightly (job e2e-edge), on dispatch, locally (a red long leg is a finding, not a blocker, owner 2026-11-01).
   edge) run='^TestEdge_'; NPM_CLIENTS=1; NPM_CLIENTS_DEFAULT_PODS=1; NUGET_CLIENTS=1; NUGET_CLIENTS_DEFAULT_PODS=1; export QUADER_E2E_TIMEOUT="${QUADER_E2E_TIMEOUT:-160m}" ;;
   # The alerts of R-HA-045 in their R-HA-052 scenarios (R-OPS-045, R-OPS-046): the profile `alerts` (kube-prometheus-stack in the namespace monitoring,
-  # the ServiceMonitor and the PrometheusRule rendered) on the cluster without the poolers (drain variant D is not part of
-  # "Maintenance stays quiet": H-798), no client pods.
+  # the ServiceMonitor and the PrometheusRule rendered) on the cluster without the poolers, as the chart installs by default (drain variant D
+  # is not part of "Maintenance stays quiet", Q-HA-509), no client pods.
   alerts) run='^TestAlerts_'; export QUADER_E2E_TIMEOUT="${QUADER_E2E_TIMEOUT:-190m}" ;;
   # <<< M5 edge
   *) run="$set_name" ;;
