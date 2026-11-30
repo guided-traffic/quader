@@ -249,8 +249,10 @@ func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T)
 		e.put(e.tokRita, "web/files-internal/tools/b.bin", []byte("b"))
 		e.put(e.tokRita, "web/files-internal/tools/b.bin.asc", k.sign(t, []byte("b")))
 		e.waitFor("the second signature", installationTrust, "internal", "files-internal", "tools/b.bin")
-		// An invalid verdict a key of an anchor may have decided is computed again once the anchor goes (R-SIG-012): the replaced file's
-		// signature stands for one here.
+		// An invalid verdict a key of an anchor may have decided is computed again once the anchor goes (R-SIG-016): the replaced file's
+		// signature stands for one here. The uploads' wake-ups of the check are spent first, so that only the removal's own wake can
+		// compute the verdict again.
+		e.waitFor("the uploads' checks done", `SELECT count(*) FROM job WHERE kind = 'signature-verify' AND state IN ('queued', 'running')`, "0")
 		e.st.Exec(`UPDATE signatures SET reason = 'signature_mismatch', due = false WHERE state = 'invalid'`)
 		e.call("DELETE", "/api/v1/signatures/anchors/"+strconv.FormatInt(anchor.ID, 10), e.tokRita, nil, http.StatusNoContent)
 		e.waitFor("the trust without the anchor", installationTrust, "untrusted", "files-internal", "tools/b.bin")

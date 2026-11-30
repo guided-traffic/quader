@@ -112,7 +112,7 @@ func (s *Store) changedNarrowing(ctx context.Context, qs *q.Queries, tx meta.Tx,
 			return err
 		}
 	}
-	return recheckInvalid(ctx, qs)
+	return s.recheckInvalid(ctx, qs, tx)
 }
 
 // sameMaterial compares two stored forms of material, whatever spelling PostgreSQL's jsonb gave the stored one.

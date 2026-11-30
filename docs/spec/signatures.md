@@ -762,8 +762,9 @@ Priority: **P1** · Covers: quader-only
   such a signature becomes `untrusted`, or stays trusted when another anchor knows it. A `valid` verdict stays (the bytes matched).
   When an anchor of the installation's scopes goes, is switched off or changes its material, every `invalid` verdict such material can
   have decided (`signature_mismatch`, `log_entry_invalid`, `timestamp_invalid`) is due for its check again in the same transaction
-  (`SignatureRecheckInvalid`): it stays `invalid` until the check writes its verdict, and a check that finds the same records no new
-  event. A project anchor decides no integrity verdict, so its writes need none.
+  (`SignatureRecheckInvalid`), which wakes the job `signature-verify` when it made any due (only that job takes a due row; without the
+  wake the verdict waited for the task's next run, up to five minutes): it stays `invalid` until the check writes its verdict, and a check
+  that finds the same records no new event. A project anchor decides no integrity verdict, so its writes need none.
 
 Acceptance criteria: those of R-SIG-012 and R-SIG-019; this one adds the unit test of the precedence table (`internal/signatures/trust`,
 milliseconds), and:
@@ -772,8 +773,10 @@ milliseconds), and:
   a project's refuting key leaves the verdict alone and its row `untrusted`, an installation anchor's makes it `invalid`.
 - Unit (`internal/signatures/anchors`, milliseconds): an own root that claims a log ID its key does not make is refused; every log of the
   shipped public root (Rekor v1 and v2, the CT logs) passes the same rule.
-- Integration (area `signatures`, `TestR_SIG_012_…`, a second more): removing an administrator's anchor makes an anchor-decidable
-  `invalid` verdict due, its check computes it again and records no second `signature.invalid`.
+- Unit (`internal/signatures/store`, `TestR_SIG_016_AnInvalidVerdictMadeDueAgainWakesTheCheck`, milliseconds): a write that made a
+  verdict due wakes the job `signature-verify`, one that made none wakes nothing.
+- Integration (area `signatures`, `TestR_SIG_011_…`, a second more): with the uploads' checks done, removing an administrator's anchor
+  makes an anchor-decidable `invalid` verdict due, its check computes it again and records no second `signature.invalid`.
 
 ### R-SIG-017 · Shipped anchors: what, how they are packaged and how they stay current
 Priority: **P1** · Covers: quader-only

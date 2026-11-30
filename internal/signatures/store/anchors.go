@@ -231,7 +231,7 @@ func (s *Store) UpdateAnchor(ctx context.Context, actor audit.Actor, id int64, p
 			return err
 		}
 		if cur.Scope != anchors.ScopeProject && narrowsForGate(cur.Enabled, next.Enabled, cur.Material, next.Material) {
-			return recheckInvalid(ctx, qs)
+			return s.recheckInvalid(ctx, qs, tx)
 		}
 		return nil
 	})
@@ -256,12 +256,21 @@ func narrowsForGate(wasOn, isOn bool, before, after json.RawMessage) bool {
 	return wasOn && (!isOn || string(before) != string(after))
 }
 
+// invalidRechecker is the statement recheckInvalid runs; *q.Queries implements it.
+type invalidRechecker interface {
+	SignatureRecheckInvalid(ctx context.Context) (int64, error)
+}
+
 // recheckInvalid makes due again the invalid verdicts an anchor's material of the installation may have decided, in the transaction of a
-// write that took such material away (R-SIG-012): a verdict computed under an anchor that no longer exists is computed again. A project's
-// anchor never takes part in the integrity check, so its writes need none.
-func recheckInvalid(ctx context.Context, qs *q.Queries) error {
-	_, err := qs.SignatureRecheckInvalid(ctx)
-	return err
+// write that took such material away (R-SIG-016), and wakes the job signature-verify in it when it made any due: only that job takes a
+// due row, and without the wake the verdict waited for the task's next scheduled run. A project's anchor never takes part in the
+// integrity check, so its writes need none.
+func (s *Store) recheckInvalid(ctx context.Context, qs invalidRechecker, tx meta.Tx) error {
+	n, err := qs.SignatureRecheckInvalid(ctx)
+	if err != nil || n == 0 || s.o.Wake == nil {
+		return err
+	}
+	return s.o.Wake(ctx, tx)
 }
 
 // anchorRow is an anchor as a change reads it.
@@ -405,7 +414,7 @@ func (s *Store) DeleteAnchor(ctx context.Context, actor audit.Actor, id int64) e
 		if _, err = s.changed(ctx, qs, tx); err != nil || cur.Scope == anchors.ScopeProject {
 			return err
 		}
-		return recheckInvalid(ctx, qs)
+		return s.recheckInvalid(ctx, qs, tx)
 	})
 }
 

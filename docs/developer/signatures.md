@@ -128,8 +128,8 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
 1. A commit or a fill records candidates (package 1) and wakes `signature-verify` in its transaction.
 2. The job (queue `signatures`, one at a time in the installation) runs discovery from its cursor, removes orphans, makes `failed` rows due
    once a day, then checks the due rows by priority and time with `signatures.concurrency` in flight: a row whose subject is not stored waits
-   `subject_missing`; otherwise the store hands the object, the subject's SHA-512 and size, the content blob, the keys of every enabled
-   anchor and the upstream keys of the repositories that attach it (a Debian remote's `deb.upstreamKeys`, an npm remote's stored
+   `subject_missing`; otherwise the store hands the object, the subject's SHA-512 and size, the content blob, the keys of the installation's
+   enabled anchors and the upstream keys of the repositories that attach it (a Debian remote's `deb.upstreamKeys`, an npm remote's stored
    `-/npm/v1/keys`), and the trust roots; `all.Check` runs the scheme's verifier under the deadline. A transient error spends an attempt with a
    doubling back-off from a minute; a result is written with its evidence, the parts a detector could not name are added (`AddParts`), and the
    signature's trust rows are judged at once under the current epoch; a state that turned `invalid` records `signature.invalid` once.
@@ -137,7 +137,9 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    `signature_anchors` and wakes `signature-trust`, which judges every `valid` or `no_key` signature whose rows are older than the epoch
    (`signature_trust.anchor_epoch`, the epoch a row was computed under), in batches of 10,000, from the stored fields alone: the
    installation's scope and every project's with anchors of its own (switch on) that reaches the signature. An anchor key that decides a
-   `no_key` signature rewrites its integrity state.
+   `no_key` signature rewrites its integrity state. A write that takes an installation anchor's material away (removed, switched off,
+   material changed; through the API or `quader migrate`) also makes the `invalid` verdicts such material can decide due again and wakes
+   `signature-verify` (`recheckInvalid`, R-SIG-016).
 4. The task `signature-trust-root` (daily) refreshes the public Sigstore root and npm's keys through TUF; a snapshot whose version is above
    the stored `signature_trust_roots.tuf_version_number` and the release's is stored and raises the epoch.
 5. `quader migrate` applies the release's shipped anchors (an administrator's `enabled` kept) and the anchors of `signatures.anchors`.
