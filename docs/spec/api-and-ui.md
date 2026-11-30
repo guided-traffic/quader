@@ -2044,7 +2044,7 @@ a row is true ([Q-API-343](#q-api-343--a-remote-lists-a-version-once-a-client-fe
   | npm | its tarball is stored (a client's download, a background download or a pass) | the packument |
   | NuGet | its `.nupkg` is stored | the registration and flat-container documents |
   | Ansible Galaxy | its collection archive is stored | the collection and version documents |
-  | Debian | a package file of it is stored; the version is named by the parsed index row of the file's path (Q-REPO-330) | `Release` and the indexes |
+  | Debian | a package file of it is stored; the version is the one the file's control data declares, else the parsed index row of its path names (Q-REPO-330) | `Release` and the indexes |
   | OCI | its tag's manifest was downloaded by a client (R-API-079), a background download stored the whole content of the tag's document (`remote_cache_entries.background_sha256`, migration 00083), or the repository is in mirror mode and holds the tag | a `HEAD` of the tag, which stores its document and downloads nothing until its background download ended |
   | generic | (the files view: every cached file) | |
 

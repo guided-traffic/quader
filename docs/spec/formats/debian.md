@@ -1082,6 +1082,9 @@ Priority: **P2** · Covers: PKG-DEB-021
   path no parsed index lists, `checksumPolicy: verify-if-available` stores it unverified, counted in
   `quader_deb_unverified_fills_total`, and `require` refuses it with 502 `upstream_digest_missing`
   ([H-625](#h-625--pool-files-no-parsed-index-names-are-stored-unverified)).
+- **The file's own identity.** A binary package file (`.deb`, `.udeb`, `.ddeb`) is read for its control data after the digest check
+  and before the commit, while it streams to the client that leads the fetch; its package and version name the file's version row, and
+  one that disagrees with the index row of its digest is refused (R-DEB-036).
 - When two parsed indexes list different digests for one path, the newest parsed index decides; a stored file is never replaced
   (R-REPO-041, `proxy.upstream_digest_changed`).
 - Patterns and claims apply to the package of the file name (R-DEB-003).
@@ -1987,13 +1990,19 @@ answers what `apt search` answers.
   Provides, the short description and the `Description-md5`, and the search matches the name, Provides and the short description; the
   parse of `Translation-en` and **Read the index** are not built ([Q-CUR-62](../remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait)).
 - **The rules** see a binary package's name (`Package`) and its version; a source package's name is no subject of a rule.
-- **A pool file is decided by the version its index lists, with the epoch.** Its name has none (`hello_2.0_amd64.deb` is the file of
-  `1:2.0`), so the version a rule is held against is the one the newest parsed index lists for the path, or for a stored file the one
-  its version row holds, both read in the statements a fetch and a download make anyway (the gate's `EntryDigest`, the item lookup's
-  facts `deb_remote`). Before the fetch the package's decision alone is asked; the version's after the gate read it, before the
-  upstream is asked. A file no parsed index lists whose package the rules decide by version (a version rule, a range) answers 404
-  with `Cache-Control: no-store` until the index that lists it is read; one whose package they decide whole is decided so. A discard,
-  a decline and the retention take a version's files by the same spelling.
+- **A pool file is decided by its version with the epoch.** Its name has none (`hello_2.0_amd64.deb` is the file of `1:2.0`).
+  A stored file is held to the version its own control data declares, the one dpkg installs: the fill reads it from the spooled file
+  (the remote adapter's `FillInspector`, which streams, `FillStreamer`) and the commit writes it as the file's version row, so it is
+  known from the moment the file is stored, whether or not an index of it was parsed. A file not stored is held to the version the
+  newest parsed index lists for its path. Both are read in the statements a download and a fetch make anyway (the item lookup's facts
+  `deb_remote`, the gate's `EntryDigest`). Before the fetch the package's decision alone is asked; the version's after the gate read
+  it, before the upstream is asked. A file not stored that no parsed index lists, whose package the rules decide by version (a version
+  rule, a range), answers 404 with `Cache-Control: no-store` until the index that lists it is read; one whose package they decide
+  whole is decided so. A discard, a decline and the retention take a version's files by the same spelling.
+- **The index and the file agree.** An honest archive's index copies `Package` and `Version` from the file's control data. A file whose
+  control data names another package or version than the parsed index row that lists its digest is not the file the signed index
+  describes: the fill answers 502 `upstream_package_mismatch` and stores nothing (a leader whose transfer streamed is cut before its
+  last bytes). A file whose control data Quader's reader refuses is stored as it came, under its index row's version.
 - **Documents** (Q-CUR-9): a Debian remote passes its upstream's `InRelease`, `Release` and indexes through byte for byte (R-DEB-019), so
   a client that uses it directly lists every package and is refused the files the rules refuse, with the status line `403 Forbidden`
   only (apt shows no body). The filtered view is a virtual repository over the remote: its merge (R-DEB-025) leaves out the rows that its
@@ -2009,6 +2018,10 @@ Acceptance criteria:
   its row ends `done`.
 - Integration (the same case): the remote's `InRelease` is the stub's byte for byte; a refused `.deb` answers `403`; the virtual
   repository's `Packages` lacks its row after the merge.
+- Unit (`TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares`): a fetched package file is listed under the version its
+  control data declares, with the epoch, whether or not a parsed index lists it; one whose index row lists its digest under another
+  version answers 502 `upstream_package_mismatch` and gets no row. Integration (area `debvirtual`): the stored file has its version row
+  as soon as its first download answered, before the remote parsed its index, and a version block refuses it with `403`.
 - End-to-end (the leg `deb`, about 10 s): `apt-get install` through the virtual repository of a refused package answers apt's "Unable to
   locate package", an allowed one installs.
 
@@ -3613,7 +3626,9 @@ what was fetched through it as every format's remote does (R-API-081); it still 
 coordinates, the suites), and a file no parsed index lists gets no row. **Revised again on 2026-11-25** (R-DEB-037,
 [Q-DEB-135](#q-deb-135--a-package-file-a-remote-cached-is-described-by-a-job-that-reads-its-control-archive)): a cached file has its row of
 `deb_binaries`, written by the job the fill queues, so that its version is described as a local one; it still has no coordinates and no
-suite, and nothing builds an index of a remote.
+suite, and nothing builds an index of a remote. **Revised on 2026-11-30** (R-DEB-036): the rows are named by the file's own control
+data, which the fill reads, so a file no parsed index lists has them too; only a file whose control data Quader refuses is named by its
+index row, and has none without one.
 
 **Rationale:** The hook ran for fills before this class existed and answered 409 to a raw deploy; the fill is not a deploy.
 
@@ -4315,7 +4330,7 @@ Under `checksumPolicy: verify-if-available`, a remote stores a package file with
 its path yet (R-DEB-022): between the storing of a new release and the end of the parse it enqueues (Q-DEB-36), or before the
 first parse of an index. Rows follow the release, not the clients, so pdiffs do not keep them stale; the window is the parse's
 duration. The client verifies the file against the index it read, so a wrong file fails at the client, and stays in the cache until
-an operator deletes it. `require` closes the gap at the cost of 502 answers in that window. Live once the remote class is built;
+an operator deletes it; the delivery rules hold it to the version its own control data declares (R-DEB-036). `require` closes the gap at the cost of 502 answers in that window. Live once the remote class is built;
 real for upstreams that serve wrong pool files.
 
 ### H-626 · A verified remote fails closed when its upstream signs with a new key

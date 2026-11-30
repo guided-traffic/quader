@@ -59,8 +59,9 @@ type NPMRemoteFacts struct {
 
 // DebRemoteFacts are the columns of the Debian remote kind: whether a parsed index lists the path and, when it does, the digest and
 // size the newest parsed index gives it. The remote adapter's [formats.FactsGate] decides on them (R-DEB-022). Version is the version
-// with its epoch that the index lists for the path, else the one of the version row the stored file belongs to, "" when neither is
-// known: the delivery rules decide the file by it, never by its file name, which has no epoch (R-DEB-036).
+// with its epoch: for a stored file the one of its version row, which the fill took from the file's own control data, else the one the
+// newest parsed index lists for the path, "" when neither is known: the delivery rules decide the file by it, never by its file name,
+// which has no epoch (R-DEB-036).
 type DebRemoteFacts struct {
 	Known   bool
 	SHA256  [32]byte
@@ -119,8 +120,8 @@ func FileVersion(key Key, classified string, f Facts) (version string, known, re
 }
 
 // DeliveryVersion is the version the facts name for the file, for a kind whose files the rules decide by it (VersionInFacts): the
-// version with its epoch that the newest parsed index lists for the path, else the one of the stored file's version row. known is false
-// when the facts were read for such a kind and name none.
+// version with its epoch of the stored file's version row, else the one the newest parsed index lists for the path. known is false when
+// the facts were read for such a kind and name none.
 func (f Facts) DeliveryVersion() (version string, known bool) {
 	if f.Key.Kind == DebRemote && f.DebRemote.Version != "" {
 		return f.DebRemote.Version, true

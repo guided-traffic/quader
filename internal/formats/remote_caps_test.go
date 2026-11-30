@@ -49,6 +49,9 @@ func TestR_ARCH_008_RegisterReadsTheOptionalInterfacesOfARemoteAdapter(t *testin
 	if !got.Fill.InspectsFill(Path{Path: "a.pkg"}) || got.Fill.InspectsFill(Path{Path: "a.nuspec"}) {
 		t.Error("InspectsFill does not follow the path")
 	}
+	if got.FillStreams != nil {
+		t.Error("a fill hook without StreamsFill streams")
+	}
 	for _, id := range []ID{"probe-nocaps", "probe-local", "probe-unregistered"} {
 		if c := RemoteCapabilities(id); c.Discovery != nil || c.Fill != nil {
 			t.Errorf("%s: capabilities = %+v, want none", id, c)

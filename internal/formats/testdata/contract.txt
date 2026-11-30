@@ -181,6 +181,7 @@ formats.FillEvent: field StoredDigest [32]byte
 formats.FillEvent: field Variant string
 formats.FillInspector: method InspectFill(context.Context, RemoteContext, Path, Spooled) (*Inspection, error)
 formats.FillInspector: method InspectsFill(Path) bool
+formats.FillStreamer: method StreamsFill(Path) bool
 formats.Format: method Classify(Path) PathInfo
 formats.Format: method Descriptor() Descriptor
 formats.Format: method Exposure() ExposureAdapter
@@ -417,6 +418,7 @@ formats.RemoteCaps: field Digests DigestAddressed
 formats.RemoteCaps: field Discovery Discoverer
 formats.RemoteCaps: field Exchange CredentialExchanger
 formats.RemoteCaps: field Fill FillInspector
+formats.RemoteCaps: field FillStreams FillStreamer
 formats.RemoteCaps: field Gate FactsGate
 formats.RemoteCaps: field Mirror MirrorLister
 formats.RemoteCaps: field Names NameServer

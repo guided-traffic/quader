@@ -394,6 +394,9 @@ func CapabilitiesOf(f Format) Capabilities {
 	if ra := f.Remote(); ra != nil {
 		c.Remote.Discovery, _ = ra.(Discoverer)
 		c.Remote.Fill, _ = ra.(FillInspector)
+		if c.Remote.Fill != nil {
+			c.Remote.FillStreams, _ = ra.(FillStreamer)
+		}
 		c.Remote.Mirror, _ = ra.(MirrorLister)
 		c.Remote.Gate, _ = ra.(FactsGate)
 		c.Remote.Digests, _ = ra.(DigestAddressed)

@@ -497,7 +497,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 // once it is committed, as every request that waited is.
 //
 // An artifact that the format inspects before it is stored (the fill hook) reaches no client before the hook ran, so a refusal answers
-// 502 to all of them (WP3.0a).
+// 502 to all of them (WP3.0a), unless the adapter streams it (StreamedFill): the hook then runs before the withheld tail goes out.
 //
 // Nor does a body that fits in the withheld tail: no byte of it would leave before the commit, so streaming it gains nothing, and the
 // stored entry answers it with every header of a stored answer, the validators included (Q-NUGET-86).
@@ -505,7 +505,16 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 // Nor does a fill the host holds because the malware gate is strict: the stored item is scanned before its first byte leaves, through the
 // gate of the host's Serve (R-MAL-015).
 func fillHeld(rq Request, contentLength int64) bool {
-	return rq.Adapter.InspectsFill(rq.Path) || contentLength <= withheldTail || rq.HoldFill
+	return inspectedHeld(rq) || contentLength <= withheldTail || rq.HoldFill
+}
+
+// inspectedHeld says that the format's fill hook holds the artifact back from the leader's client until it ran.
+func inspectedHeld(rq Request) bool {
+	if !rq.Adapter.InspectsFill(rq.Path) {
+		return false
+	}
+	s, ok := rq.Adapter.(StreamedFill)
+	return !ok || !s.StreamsFill(rq.Path)
 }
 
 // fillRefused ends a fetch whose fill hook refused the artifact: nothing is stored, no

@@ -224,6 +224,14 @@ type FillInspector interface {
 	InspectFill(ctx context.Context, rc RemoteContext, p Path, sp Spooled) (*Inspection, error)
 }
 
+// FillStreamer is an optional interface of a [FillInspector] whose artifacts may be large (a Debian package file): the artifact at p
+// streams to the client that leads the fetch while it arrives, as one without the hook does, and the hook runs before the last bytes
+// go out. A refusal of the hook then aborts that client's response, as a digest mismatch does, and answers 502 to every request that
+// waited; nothing is stored.
+type FillStreamer interface {
+	StreamsFill(p Path) bool
+}
+
 // MirrorLister is an optional interface of a [RemoteAdapter]: the packages of the format's upstream can be discovered,
 // so a remote repository of the format can run in mode mirror (repositories-and-proxy.md R-REPO-050 to R-REPO-055,
 // ADR-152). Register reads it off the adapter once ([RemoteCapabilities]) and records the catalog fact Mirror.
@@ -327,6 +335,8 @@ type NameQuery struct {
 type RemoteCaps struct {
 	Discovery Discoverer
 	Fill      FillInspector
+	// FillStreams names the hooked artifacts that stream to the leader's client while they arrive; nil holds every one back.
+	FillStreams FillStreamer
 	// Mirror is the adapter's discovery of upstream packages; nil for a format whose remote repositories cannot be
 	// mirrors (R-REPO-050).
 	Mirror MirrorLister

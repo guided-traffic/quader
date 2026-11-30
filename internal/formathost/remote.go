@@ -545,7 +545,10 @@ func (a *adapter) ExpectsType(path, mediaType string) bool {
 	return a.ra.ExpectsType(formats.Path{Path: path}, mediaType)
 }
 
-var _ proxy.ExpectedTypes = (*adapter)(nil)
+var (
+	_ proxy.ExpectedTypes = (*adapter)(nil)
+	_ proxy.StreamedFill  = (*adapter)(nil)
+)
 
 func (a *adapter) PackageDocumentPath(name string) (string, bool) {
 	p, ok := a.f.PackageDocumentPath(name)
@@ -584,6 +587,11 @@ func (a *adapter) Discover(ctx context.Context, doc []byte) (proxy.Adapter, erro
 // InspectsFill implements [proxy.Adapter] over the format's [formats.FillInspector].
 func (a *adapter) InspectsFill(path string) bool {
 	return a.caps.Fill != nil && a.caps.Fill.InspectsFill(formats.Path{Path: path})
+}
+
+// StreamsFill implements [proxy.StreamedFill] over the format's [formats.FillStreamer].
+func (a *adapter) StreamsFill(path string) bool {
+	return a.caps.FillStreams != nil && a.caps.FillStreams.StreamsFill(formats.Path{Path: path})
 }
 
 // InspectFill implements [proxy.Adapter]: the format reads the spooled artifact and its

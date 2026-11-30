@@ -1779,6 +1779,13 @@ type FillInspector interface {
 	InspectFill(ctx context.Context, rc RemoteContext, p Path, sp Spooled) (*Inspection, error)
 }
 
+// FillStreamer: a FillInspector whose artifacts may be large (a Debian package file, R-DEB-036) lets the artifact at p
+// stream to the client that leads the fetch while it arrives; the hook runs before the withheld tail goes out, and its
+// refusal aborts that client's response, as a digest mismatch does, and answers every request that waited.
+type FillStreamer interface {
+	StreamsFill(p Path) bool
+}
+
 // MirrorLister: the packages of the format's upstream can be discovered, so a remote repository of the format can run in
 // mode mirror (repositories-and-proxy.md R-REPO-050 to R-REPO-055, ADR-152). It is the leaf internal/mirror/discover's
 // Lister, which the mirror engine, below the contract, takes by its type: MirrorMethods (what the upstream offers),
@@ -1870,6 +1877,7 @@ type NameQuery struct {
 type RemoteCaps struct {
 	Discovery Discoverer
 	Fill      FillInspector
+	FillStreams FillStreamer // the hooked artifacts that stream to the leader's client; nil holds every one back
 	Mirror    MirrorLister
 	Gate      FactsGate
 	Digests   DigestAddressed // the paths whose announced digests bind whatever the checksum policy says; nil for none
@@ -2658,8 +2666,8 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`); the core never asks the format value (the architecture test allows
-that assertion in `CapabilitiesOf` alone). Today there are sixteen: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
-`FillInspector`, `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
+that assertion in `CapabilitiesOf` alone). Today there are seventeen: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
+`FillInspector` with `FillStreamer` (`RemoteCaps.FillStreams`, Q-ARCH-267), `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
 [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
 [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions)), and
 `VulnerabilityAdapter` on the format (`Capabilities.Vulnerability`, R-VULN-009,
@@ -3414,7 +3422,9 @@ The order on a miss:
    (`FillInspector`, R-NUGET-015): for such an artifact no byte goes to any client, the leader's included, until
    `InspectFill` has accepted the spooled body after the digest check and before the commit. The leader is then
    served from the stored entry like a waiter, so a refusal answers all of them with 502 and leaves no blob, no item,
-   no entry and no negative entry; the inspection becomes `CommitEvent.Inspection` (Q-ARCH-267).
+   no entry and no negative entry; the inspection becomes `CommitEvent.Inspection` (Q-ARCH-267). A hook that also
+   streams (`FillStreamer`, a Debian package file) lets the leader's bytes flow as without a hook and runs before the
+   withheld tail; its refusal aborts the leader's response and answers the waiters with 502.
 5. One short transaction stores the blob reference and the cache entry.
 6. The lock is released and the fill outcome is published on the flight's channel (R-ARCH-033).
    No database transaction is open, and no PostgreSQL connection is held, while bytes are
@@ -9205,6 +9215,11 @@ Context: NuGet parses every cached `.nupkg` like an upload and refuses one whose
 **Choice:** (a). The interface is `formats.FillInspector`; `Register` reads it off the adapter once into `formats.RemoteCaps`, and `formathost` reads `formats.RemoteCapabilities(id)`, so the rule of Q-ARCH-254 (no assertion to a contract interface outside `Register`) holds. The engine asks `proxy.Adapter.InspectsFill(path)` after `AcceptResponse`; when true it starts no stream for the leader, runs `InspectFill` on the spooled artifact (outside any transaction, after the digest check) and puts the result into `CommitSpec.Payload`, which `formathost` wraps like an upload's inspection so that `OnCommit` sees it as `CommitEvent.Inspection`. A refusal returns `flightResult{err}`: no blob, item, entry or negative entry, no circuit failure (the upstream answered), the same 502 for the leader and every waiter of the flight. A refused package is logged by the engine; the format counts its own refusals (R-NUGET-028). With the object store unavailable, the verified and inspected body is replayed to the leader's client from the spool (the pass-through of R-REPO-025), so the hook costs no availability. Across replicas the protocol of R-REPO-026 step 4 stands: the holder of the flight failed, so a replica that waited fetches for itself, and a deterministic refusal costs one upstream request per replica at most.
 
 **Rationale:** the hook is the only way to keep both "no unverified byte" (R-REPO-041) and "a refusal answers 502". Latency is the price: the leader of a `.nupkg` now waits for the transfer like its waiters do. The development agent revisits this when a second format needs the hook for large artifacts where that wait matters, then with an incremental inspection that can refuse early.
+
+**Revisited (Debian, 2026-11-30):** a Debian package file is read by the hook for its own control data, the version its stored copy is
+held to (R-DEB-036), and may be hundreds of megabytes, so the leader's wait mattered. A hook whose adapter also implements
+`FillStreamer` (`RemoteCaps.FillStreams`) streams as option (c) does: the hook runs before the withheld tail, and its refusal aborts
+the leader's response as a digest mismatch does while every waiter gets the 502. NuGet keeps (a): its identity check is its only one.
 
 **Applied in the spec:** R-ARCH-008 (the `FillInspector` and `RemoteCaps` block), R-ARCH-013 (step 4), R-NUGET-015. Code: `internal/formats/remote.go`, `internal/formats/formats.go` (`Register`), `internal/formathost/remote.go`, `internal/proxy/artifact.go`, `internal/proxy/types.go`, `internal/proxy/proxytest/adapter.go`. Tests: `TestFillHook` (`test/integration/proxy`), `TestR_ARCH_008_RegisterReadsTheOptionalInterfacesOfARemoteAdapter`, `TestR_NUGET_015_AdapterRunsTheFillHook`.
 

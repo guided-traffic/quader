@@ -34,11 +34,18 @@ func TestR_CUR_003_ADebianRemotePassesItsSignedIndexesAndItsVirtualRepositoryDro
 	if !ok {
 		t.Fatalf("the Filename of quader-hello is %q, want one below members/%s/", hello.Value("Filename"), rRemote)
 	}
-	t.Run("R-DEB-036 a version block refuses the stored file by the version its index lists", func(t *testing.T) {
+	t.Run("R-DEB-036 a version block refuses the stored file by the version it declares", func(t *testing.T) {
 		if a := e.get(rRemote, file, e.alice); a.Status != http.StatusOK {
 			t.Fatalf("%s before the rule: %d %s", file, a.Status, a.Body)
 		}
 		version := hello.Value("Version")
+		// The fill read the file's own control data and wrote its version row before the answer completed, so the rules know the
+		// stored file's version whether or not the remote has parsed its index yet: the virtual build reads the member's index
+		// itself and does not wait for that parse (R-DEB-023).
+		if n := e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id JOIN package_versions v ON v.id = i.version_id
+			WHERE r.key = $1 AND i.path = $2 AND v.version = $3`, rRemote, file, version); n != 1 {
+			t.Fatalf("the stored %s has %d version rows of %s, want 1 at once", file, n, version)
+		}
 		e.st.MustPutDeliveryRule(e.r, e.admin, rRemote, testenv.VersionRule("quader-hello", version, "block"))
 		e.st.WaitDelivered(t, e.r, e.admin, rRemote, "quader-hello", version, false)
 		if a := e.get(rRemote, file, e.alice); a.Status != http.StatusForbidden || codeOf(a) != "not_allowed_in_repository" {

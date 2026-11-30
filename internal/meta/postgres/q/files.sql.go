@@ -241,7 +241,7 @@ SELECT i.id, i.repo_id, i.path, i.parent_path, i.kind, i.blob_sha256, i.size, i.
        (dbr.size IS NOT NULL)::boolean AS fact_deb_remote_known,
        COALESCE(dbr.sha256, ''::bytea)::bytea AS fact_deb_remote_sha256,
        COALESCE(dbr.size, 0)::bigint AS fact_deb_remote_size,
-       COALESCE(dbr.version, dpv.version, '')::text AS fact_deb_remote_version,
+       COALESCE(dpv.version, dbr.version, '')::text AS fact_deb_remote_version,
        (ngv.listed IS NOT NULL)::boolean AS fact_nuget_stored,
        COALESCE(ngv.listed, false)::boolean AS fact_nuget_listed,
        COALESCE(nf.known, false)::boolean AS fact_npm_known,
@@ -453,9 +453,10 @@ type GetLiveItemRow struct {
 // itself when the facts were not read for its key. For an OCI repository (oci_local) the tombstone and the manifest row are those of
 // the image name facts_package and of the digest the item's blob is. entry_probe asks whether the cache entry of a remote repository's artifact
 // exists at the item's path (variant entry_variant) and is not marked gone: the remote hit is the item and its entry. For a Debian
-// repository deb_local reads the withheld mark of the item's path (deb_tombstones, R-DEB-032) and deb_remote the SHA-256, size and
-// version that the newest parsed index lists for the item's path (deb_remote_entries, R-DEB-022), the version of the item's version row
-// when no index lists it: the version with its epoch, which the delivery rules decide the file by (R-DEB-036); both ignore facts_package.
+// repository deb_local reads the withheld mark of the item's path (deb_tombstones, R-DEB-032) and deb_remote the SHA-256 and size that
+// the newest parsed index lists for the item's path (deb_remote_entries, R-DEB-022) and the version the delivery rules decide the file
+// by, with its epoch (R-DEB-036): the one of the item's version row, which the fill took from the file's own control data, else the
+// one the newest parsed index lists; both ignore facts_package.
 //
 // The verdict of the malware scanning (malware-scanning.md R-MAL-013, Q-MAL-23) is read here as well: the row of malware_scan and
 // the release of the item's blob, both keyed by the digest, so the gate costs no statement more. A blob without a row is pending.

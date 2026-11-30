@@ -9631,7 +9631,10 @@ npm, NuGet and Ansible Galaxy write the generic package and version rows in the 
 | (b) Inspect the fetched `.deb` (a fill hook) | The control paragraph | Independent of the index | The fill waits for the whole file before a byte reaches apt; the index row says the same and was checked against the file's digest |
 | (c) Leave the Debian remote unlisted and say so | No change | — | A remote that lists nothing whatever was fetched: the rule the owner set for every format |
 
-**Choice:** (a). A file no parsed index lists, a source package's file and every file under `dists/` get no row. **Applied in the spec:**
+**Choice:** (a). A file no parsed index lists, a source package's file and every file under `dists/` get no row. **Revised on 2026-11-30**
+([formats/debian.md](formats/debian.md) R-DEB-036): (b), with a hook that streams (Q-ARCH-267), so apt waits for nothing: the file's control
+data names the rows, also of a file no parsed index lists, and the index row of the file's digest must agree; (a) stays for a file Quader's
+reader refuses. **Applied in the spec:**
 [api-and-ui.md](api-and-ui.md) R-API-081. Code: `commitFill` and `removeCached` in [hooks.go](../../internal/formats/deb/hooks.go). Tests:
 `TestR_API_081_ARemoteListsThePackageFilesClientsFetchedThroughIt` in [test/integration/debremote](../../test/integration/debremote).
 

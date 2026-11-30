@@ -413,7 +413,8 @@ type Adapter interface {
 	// parsed data. An error answers the fetch with 502.
 	Discover(ctx context.Context, doc []byte) (Adapter, error)
 	// InspectsFill says that the format has a hook for the artifact at path: the engine
-	// then holds back every byte of it until [Adapter.InspectFill] has run.
+	// then holds back every byte of it until [Adapter.InspectFill] has run, unless the
+	// adapter streams the path ([StreamedFill]).
 	InspectsFill(path string) bool
 	// InspectFill is the hook: it receives the spooled artifact after the digest check and
 	// before the item commit, outside any transaction. The payload it returns reaches the
@@ -428,6 +429,15 @@ type Adapter interface {
 // PyPI simple API).
 type ExpectedTypes interface {
 	ExpectsType(path, mediaType string) bool
+}
+
+// StreamedFill is an optional interface of an [Adapter] whose fill hook reads an artifact
+// that may be large (a Debian package file): the artifact at path streams to the leader's
+// client while it arrives, as one without a hook does, and [Adapter.InspectFill] runs
+// before the withheld tail is released. A refusal of the hook then aborts the leader's
+// response, as a digest mismatch does, and answers every request that waited.
+type StreamedFill interface {
+	StreamsFill(path string) bool
 }
 
 // DocumentHook is the optional interface of an [Adapter] that learns of each metadata document a fill stored, in the fill's

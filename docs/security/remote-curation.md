@@ -123,9 +123,10 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - At the serve point it is the fourth check of the one decision, after what was found in the content; through a virtual repository the
   walk goes on to the next member; through a Bastion the main installation decides, and a narrowing reaches a Bastion's cache as a
   `content` entry of `repository.narrowed` (R-CUR-004).
-- A file is held against the version the rules hold, never a spelling of it: a Debian pool file's name has no epoch, so it is decided
-  by the version with epoch its parsed index or its version row names, and refused with a 404 while neither does and its package's
-  decision depends on the version (R-DEB-036). A pool file whose name does not parse as a package's has no package, and no rule decides
+- A file is held against the version the rules hold, never a spelling of it: a Debian pool file's name has no epoch, so a stored one is
+  decided by the version with epoch its own control data declares, which its fill wrote as its version row, and one not stored by the
+  version its parsed index lists; one not stored that no parsed index lists is refused with a 404 while its package's decision depends
+  on the version (R-DEB-036). A file whose control data and the index row of its digest disagree is not stored. A pool file whose name does not parse as a package's has no package, and no rule decides
   it ([H-2468](#h-2468--a-debian-pool-file-whose-name-does-not-parse-is-decided-by-no-rule)).
 - A rule is no security check: it says what a repository delivers, not that delivered content is safe. The malware gate, the
   vulnerability block and the signature gate judge a delivered version as before, and an allow lifts none of them (R-CUR-014).

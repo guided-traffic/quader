@@ -23,6 +23,7 @@ Two capabilities only some formats have are optional interfaces of the adapter, 
 |---|---|---|
 | `formats.Discoverer` | `DiscoveryDocument()` names a metadata document (NuGet's service index); `ParseDiscovery` parses it | `fetcher.discover` resolves it with `Engine.Metadata` before the fetch takes its slot (also for a `HEAD` and a probe), `Adapter.Discover` returns the adapter bound to the parsed data, and every call of the fetch gets it as `RemoteContext.Discovery`; the request for the document itself has none |
 | `formats.FillInspector` | `InspectsFill(p)` declares the hook for a path; `InspectFill` reads the spooled artifact | no stream for the leader's client; the hook runs after the digest check and before the commit; its result is `CommitSpec.Payload`, which `formathost` turns into `CommitEvent.Inspection`; its error is the answer of every request of the flight, 502, and nothing is stored |
+| `formats.FillStreamer` | `StreamsFill(p)`: the hooked artifact may be large (a Debian package file) | the leader's client is streamed to as without a hook (`proxy.StreamedFill`, `inspectedHeld` in [artifact.go](../../internal/proxy/artifact.go)); the hook runs before the withheld tail goes out, and its refusal aborts that client's response as a digest mismatch does |
 
 The URL map (`remote_url_map`) addresses a metadata path as it does an artifact (the non-inlined page of a listing), under the same foreign-host rule.
 `Request.MaxBytes` (a format's `MaxDocumentBytes`) bounds a metadata document only.
@@ -583,7 +584,7 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   A file whose facts key's kind carries the version the rules compare (`servefacts.Kind.VersionInFacts`: a Debian pool file, whose name
   has no epoch) is decided by `undeliveredFile` ([delivery_file.go](../../internal/formathost/delivery_file.go)): by its package before
   the fill, by the version the gate's facts name after the gate and before the upstream is asked (`fileUndelivered`), and at the serve
-  point by the version the item lookup's facts name (R-DEB-036).
+  point by the version the item lookup's facts name: the stored file's version row, which its fill took from its control data (R-DEB-036).
 
 ### Wiring
 

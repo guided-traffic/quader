@@ -66,10 +66,11 @@ func byHashFilled(ctx context.Context, tx formats.Tx, c formats.CommitEvent) err
 // commitFill records the package file a remote repository cached as a version of its package, so that the repository lists what was
 // fetched through it as every other format does (R-API-081, Q-REPO-330): the package and version rows, with the file linked to the
 // version, the first file of a version as its lead and the file of another architecture beside it. Which package and version a file
-// is comes from the remote's parsed index rows (R-DEB-022), which the fill was checked against; a file no parsed index lists, a source
-// package's file and every file under dists/ get no row. The row of deb_binaries the screens read, with the file's control paragraph,
-// is written by the job the commit queues, which reads the stored file's control archive (R-DEB-037): the commit reads no blob. A
-// cached file gets no row of deb_coordinates and no raise of a suite: nothing builds an index of a remote.
+// is comes from its own control data, which the fill read (InspectFill), else from the remote's parsed index rows (R-DEB-022): the
+// version row is the version the delivery rules hold the stored file to (R-DEB-036). A file neither names, a source package's file and
+// every file under dists/ get no row. The row of deb_binaries the screens read, with the file's control paragraph, is written by the
+// job the commit queues (R-DEB-037). A cached file gets no row of deb_coordinates and no raise of a suite: nothing builds an index of a
+// remote.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if analyzeRemote(c.Path.Path).kind != rkContent {
 		return nil
@@ -79,10 +80,14 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	e, found, err := st.EntryDigest(ctx, c.Repo.ID, c.Path.Path)
-	if err != nil || !found || e.Architecture == "source" || e.Package == "" || e.Version == "" {
+	if err != nil {
 		return err
 	}
-	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, e.Package, e.Package)
+	name, version, ok, err := fillIdentity(c, e, found)
+	if err != nil || !ok {
+		return err
+	}
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
 	if err != nil {
 		return err
 	}
@@ -92,7 +97,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	linked := false
 	for _, v := range live {
-		if v.Version == e.Version {
+		if v.Version == version {
 			if err := c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0); err != nil {
 				return err
 			}
@@ -101,14 +106,14 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		}
 	}
 	if !linked {
-		if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: e.Version, DisplayVersion: e.Version, LeadItem: &c.Item}); err != nil {
+		if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: version, DisplayVersion: version, LeadItem: &c.Item}); err != nil {
 			return err
 		}
 	}
 	if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {
 		return err
 	}
-	return st.QueueDescribe(ctx, tx, c.Repo.ID, e.Package)
+	return st.QueueDescribe(ctx, tx, c.Repo.ID, name)
 }
 
 // removeCached takes the version of a cached package file out with the file that was its lead (R-API-081): a remote repository lists
