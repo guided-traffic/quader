@@ -18,7 +18,9 @@
 // A request that never got a response has status 0 and k6's error code and text (<code>:<text>, spaces as _) in the replica column.
 // k6's own summary (handleSummary) goes to /out/summary.json as a cross-check.
 //
-// The token of a holder of settings:read is the file /out/token: GET /api/v1/system/replicas needs it.
+// GET /api/v1/system/replicas needs settings:read: the file /out/token holds tokens of a holder of it, one per line, and the
+// requests take them in turn, so each token carries its share of RATE and stays below the read class's budget of one token
+// (R-API-016: 50/s, burst 200).
 //
 // Environment: TARGET (base URL, default http://quader-control-plane:30080, the edge's NodePort on the
 // kind Docker network; https:// for a TLS edge, whose CA the container gets in SSL_CERT_FILE), HOST (the
@@ -32,7 +34,7 @@ import exec from 'k6/execution';
 const TARGET = __ENV.TARGET || 'http://quader-control-plane:30080';
 const HOST = __ENV.HOST || 'localhost';
 const PATHS = ['/api/v1/system/ping', '/api/v1/system/replicas'];
-const TOKEN = open('/out/token').trim();
+const TOKENS = open('/out/token').split('\n').map((s) => s.trim()).filter((s) => s);
 
 const RATE = Number(__ENV.RATE || 100);
 const CLOSED = (__ENV.LOOP || 'open') === 'closed';
@@ -76,9 +78,11 @@ export default function () {
 }
 
 function request(vu) {
-  const path = PATHS[exec.scenario.iterationInTest % PATHS.length];
+  const n = exec.scenario.iterationInTest;
+  const path = PATHS[n % PATHS.length];
+  const token = TOKENS[n % TOKENS.length];
   const t0 = Date.now();
-  const res = http.get(TARGET + path, { headers: { Host: HOST, Authorization: `Bearer ${TOKEN}` }, timeout: __ENV.TIMEOUT || '15s', tags: { name: path } });
+  const res = http.get(TARGET + path, { headers: { Host: HOST, Authorization: `Bearer ${token}` }, timeout: __ENV.TIMEOUT || '15s', tags: { name: path } });
   // A request without a response carries k6's error code and text in the replica column: <code>:<text>.
   const replica = res.status === 0 ? `${res.error_code || 0}:${res.error || 'error'}` : (res.headers['X-Quader-Replica'] || '-');
   console.log(`R ${t0} ${res.status} ${String(replica).replace(/\s+/g, '_')} ${Date.now() - t0} ${path}${vu === undefined ? '' : ' ' + vu}`);

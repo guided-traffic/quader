@@ -24,6 +24,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -499,13 +500,46 @@ type k6result struct {
 // k6Clients is the number of clients of the closed loop.
 const k6Clients = 100
 
+// k6LoadTokens is the number of tokens load.js takes in turn: its 100 requests a second are 12.5 a second per token, a quarter of
+// the read class's default of one token (R-API-016: 50/s, burst 200 per 4 s window), so the load runs on the defaults that
+// TestE1_08RateLimits tests and a stall of 12 s that the open loop releases at once still fits one token's burst. The account's
+// limit of active tokens (auth.tokens.max_active_per_principal.sat, 20) holds them beside admin-cli and the few other tokens of
+// e2e-admin a run mints.
+const k6LoadTokens = 8
+
+var (
+	loadTokensMu  sync.Mutex
+	loadTokensFor string // the administrator's token they were minted with: a reset installation (bootstrapAdmin) has a new one
+	loadTokensVal string
+)
+
+// loadTokens are the tokens of load.js, one per line: technical tokens of e2e-admin with the administrator's scope (the replica
+// list needs settings:read), minted once per process and administrator. adminToken revokes them in the next process. The
+// harness's own reads keep the administrator's token to themselves, so the load never spends their budget.
+func loadTokens(t testing.TB) string {
+	t.Helper()
+	admTok := adminToken(t)
+	loadTokensMu.Lock()
+	defer loadTokensMu.Unlock()
+	if loadTokensFor == admTok {
+		return loadTokensVal
+	}
+	adm := newAPI(t).withToken(admTok).withPacedWrites()
+	toks := make([]string, 0, k6LoadTokens)
+	for range k6LoadTokens {
+		toks = append(toks, newSAToken(t, adm, "e2e-admin", 6*3600, map[string]any{"inherit": true, "admin": true}).Token)
+	}
+	loadTokensFor, loadTokensVal = admTok, strings.Join(toks, "\n")
+	return loadTokensVal
+}
+
 // startK6 runs the load of test/e2e/k6/load.js in a container on the kind Docker network, at
 // 100 requests/s through the Ingress, and returns once the first responses are in. The requests start on a
 // clock (an open loop): a request that the server holds does not slow the others down. The replica list needs
-// settings:read, so the script gets the administrator's token.
+// settings:read, so the script gets administrator tokens (loadTokens).
 func startK6(t testing.TB, name string, d time.Duration) *k6run {
 	t.Helper()
-	return startK6Script(t, name, "load.js", d, k6Opts{rate: 100, prefix: "R ", token: adminToken(t)})
+	return startK6Script(t, name, "load.js", d, k6Opts{rate: 100, prefix: "R ", token: loadTokens(t)})
 }
 
 // startK6Closed runs load.js with 100 clients that each start their next request a second after the last one
@@ -514,7 +548,7 @@ func startK6(t testing.TB, name string, d time.Duration) *k6run {
 // does not hold requests on purpose.
 func startK6Closed(t testing.TB, name string, d time.Duration) *k6run {
 	t.Helper()
-	return startK6Script(t, name, "load.js", d, k6Opts{rate: k6Clients, prefix: "R ", closed: true, token: adminToken(t)})
+	return startK6Script(t, name, "load.js", d, k6Opts{rate: k6Clients, prefix: "R ", closed: true, token: loadTokens(t)})
 }
 
 // k6Opts parameterizes startK6Script: the iterations per second, the console lines that show the load runs

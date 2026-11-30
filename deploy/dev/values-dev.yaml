@@ -77,14 +77,11 @@ config:
     level: debug
   api:
     rate_limits:
-      # The load scripts and probes of the e2e suite (k6, E0.4 to E0.16) poll /api/v1/system/ping and /system/replicas from one
-      # address at 100/s, the probes anonymously and k6 with one administrator's token (the replica list needs settings:read), far
-      # above the default classes of R-API-016 (anonymous 5/s, burst 20; read 50/s, burst 200). The limiter stays on with budgets
-      # the load never reaches; the defaults themselves are covered by test/integration/api.
+      # The probes of the e2e suite poll /api/v1/system/ping anonymously from one address, far above the default anonymous class of
+      # R-API-016 (5/s, burst 20). The limiter stays on with a budget they never reach; the default itself is covered by
+      # test/integration/api. The read class keeps its default (50/s, burst 200), which TestE1_08RateLimits tests: the k6 load
+      # (100/s) spreads its reads over eight tokens, each below one token's budget (loadTokens, test/e2e/env_test.go).
       anonymous:
-        requests_per_second: 1000
-        burst: 10000
-      read:
         requests_per_second: 1000
         burst: 10000
   # No test cluster reaches the public advisory hosts: the scanning's sources are off in every profile but `vuln` (values-vuln.yaml, which
