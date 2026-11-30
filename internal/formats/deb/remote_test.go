@@ -55,9 +55,16 @@ func TestDirCandidatesAreTheDirectoriesAbovePathTheShortestFirst(t *testing.T) {
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("dists = %v", got)
 	}
+	got = dirCandidates("dists/a/b/c/d/e/f/Packages")
+	if strings.Join(got, "|") != "dists/a|dists/a/b|dists/a/b/c|dists/a/b/c/d" {
+		t.Errorf("dists beyond a suite = %v", got)
+	}
 	got = dirCandidates("a/b/Packages.gz")
-	if strings.Join(got, "|") != "|a|a/b" {
+	if strings.Join(got, "|") != "a/b" {
 		t.Errorf("flat = %q", got)
+	}
+	if got := dirCandidates("a/b/Packages.diff/Index"); len(got) != 1 || got[0] != "a/b" {
+		t.Errorf("flat pdiff = %q", got)
 	}
 	if got := dirCandidates("Packages.gz"); len(got) != 1 || got[0] != "" {
 		t.Errorf("flat root = %q", got)

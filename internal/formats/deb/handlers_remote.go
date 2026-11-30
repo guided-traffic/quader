@@ -67,6 +67,9 @@ func (f *Format) handleRemote(ctx context.Context, rq *formats.Request, w http.R
 			return err
 		}
 		if rp.kind == rkRelease {
+			if beyondSuite(rp.dir) {
+				return errNoSuchFile()
+			}
 			return f.serveRelease(ctx, rq, w, st, rp)
 		}
 		return f.serveIndex(ctx, rq, w, st)
@@ -361,7 +364,8 @@ func (f *Format) exchangeIndex(ctx context.Context, rq *formats.Request, p strin
 }
 
 // discoverRelease finds the release directory of a path no directory has a stored release for: it asks for the release of each
-// directory above the path, the shortest first, and takes the first the upstream has.
+// directory the layout allows (dirCandidates, at most four), the shortest first, and takes the first the upstream has. A miss is a
+// negative entry of the engine, so the same path asks nothing again while it counts (R-DEB-021, R-REPO-028).
 func (f *Format) discoverRelease(ctx context.Context, rq *formats.Request, st RemoteStore, p string, set Settings) (dir, rel string, ok bool, err error) {
 	for _, cand := range dirCandidates(p) {
 		found, err := f.ensureRelease(ctx, rq, st, cand, set)

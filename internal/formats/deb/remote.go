@@ -405,23 +405,34 @@ func releaseDirOf(ctx context.Context, st RemoteStore, repoID int64, p string) (
 	return dir, strings.TrimPrefix(p, dir+"/"), true, nil
 }
 
-// dirCandidates lists the directories above a path that can be its release directory, the shortest first: below dists/ the suite and
-// every directory deeper (a suite may hold slashes, "stable/updates"), in a flat repository the root and every directory above the
-// file.
+// maxSuiteSegments bounds the name of a suite below dists/: "stable/updates" has two, and two more leave room for the layouts of
+// third-party archives. It bounds what one request for an index of a directory without a stored release asks the upstream for, which
+// otherwise grows with the depth of a path the caller chooses (R-DEB-021).
+const maxSuiteSegments = 4
+
+// dirCandidates lists the directories that can be the release directory of a path, the shortest first, as an archive's layout allows
+// them (R-DEB-021): below dists/ the suite and every directory deeper, down to a suite of maxSuiteSegments segments (a suite may hold
+// slashes, "stable/updates"); in a flat repository the directory of the file, which holds its release beside its indexes, and for the
+// Index of a *.diff directory the directory above it. Never more than maxSuiteSegments, whatever the depth of the path.
 func dirCandidates(p string) []string {
 	segs := strings.Split(p, "/")
-	var out []string
 	if segs[0] == dirDists {
-		for i := 2; i < len(segs); i++ {
+		var out []string
+		for i := 2; i < len(segs) && i <= 1+maxSuiteSegments; i++ {
 			out = append(out, strings.Join(segs[:i], "/"))
 		}
 		return out
 	}
-	out = append(out, "")
-	for i := 1; i < len(segs); i++ {
-		out = append(out, strings.Join(segs[:i], "/"))
+	n := len(segs) - 1
+	if n >= 1 && strings.HasSuffix(segs[n-1], ".diff") {
+		n--
 	}
-	return out
+	return []string{strings.Join(segs[:n], "/")}
+}
+
+// beyondSuite says whether a release directory lies below dists/ deeper than a suite can be: no archive holds a release there.
+func beyondSuite(dir string) bool {
+	return strings.HasPrefix(dir, dirDists+"/") && strings.Count(suiteOf(dir), "/") >= maxSuiteSegments
 }
 
 // Rewrite is the identity: the upstream's documents are passed through byte for byte, because quader never signs a remote's files and

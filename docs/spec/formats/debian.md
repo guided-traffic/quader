@@ -1031,7 +1031,13 @@ Every index file a client fetches after a release document must be the file that
 - A path below `dists/<suite>/` (or an index name in a flat directory) that the stored release does not list answers 404
   `deb_not_in_release` without an upstream request; files below a `*.diff/` directory (pdiff patches, which the release lists
   only through their `Index`) are passed through as content.
-- An index path of a directory without a stored release fetches the release first (`InRelease`, else `Release`).
+- An index path of a directory without a stored release fetches the release first (`InRelease`, else `Release`), of the directories
+  the layout allows, the shortest first: below `dists/` a suite of at most four segments (`stable/updates` has two), in a flat
+  repository the directory of the file (for a pdiff's `Index` the directory above the `*.diff/`), which holds the release beside its
+  indexes. One request asks at most four directories below `dists/` and one in a flat repository, two release documents each (and the
+  `Release.gpg` of a `Release` it finds), whatever the depth of its path; a miss is a negative entry (R-REPO-028), so the same path
+  asks none again. A release document of a directory below
+  `dists/` deeper than four segments answers 404 without an upstream request.
 - **Across replicas.** Release documents and index files are single copies in PostgreSQL and the object store, so every replica
   serves the same release and the same bytes for a hash. The one window is an archive without by-hash: a client that read an
   older release than Quader's current one gets a plain file of the newer release and reports a hash mismatch until its next
