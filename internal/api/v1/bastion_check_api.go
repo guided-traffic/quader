@@ -62,11 +62,10 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 		httpserver.Problem(w, r, err)
 		return
 	}
-	if rec, _ := bastionmain.RecognitionFrom(ctx); !rec.FromEgress {
-		// The caller's address a Bastion names counts only from one of its registration's networks (R-BAS-017, Q-BAS-432): from
-		// any other address the check is decided, throttled and logged as a request from the address the Bastion came from.
-		addr = httpserver.InfoFrom(ctx).Client
-	}
+	// The caller's address a Bastion names counts only from one of its registration's networks (R-BAS-017, Q-BAS-432): from any
+	// other address the check is decided, throttled and logged as a request from the address the Bastion came from.
+	rec, _ := bastionmain.RecognitionFrom(ctx)
+	addr = rec.Caller(addr)
 
 	subject, p, err := s.checkSubject(r, req, addr)
 	if err != nil {
@@ -81,7 +80,6 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 	}
 	// The caller of a check is decided as a caller of a forward is: as the same caller at the main installation's own door
 	// (R-BAS-011, R-AUTHZ-030), within what the Bastion distributes (R-AUTHZ-043).
-	rec, _ := bastionmain.RecognitionFrom(ctx)
 	cctx := httpserver.WithBastion(httpserver.WithPrincipal(ctx, p), rec.BastionID)
 	names := make([]qname.Repo, len(req.Repositories))
 	for i, text := range req.Repositories {

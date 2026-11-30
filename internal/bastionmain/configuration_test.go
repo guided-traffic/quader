@@ -176,7 +176,7 @@ func TestR_LIM_045_ABatchsUsageGoesToTheBuffer(t *testing.T) {
 		Events: func(context.Context, string, int) (bool, time.Duration) { return !refuse, time.Second },
 		Usage:  UsageOptions{Sink: &sink, RuleFigures: func(string, string) (limits.Figures, bool) { return limits.Figures{limits.RequestsPerHour: 9}, true }},
 	})
-	rec := Recognition{Bastion: "partners", BastionID: "b-1", Replica: "r-1"}
+	rec := Recognition{Bastion: "partners", BastionID: "b-1", Replica: "r-1", FromEgress: true} // from its networks: the rows count as named
 	bucket := now.Truncate(5 * time.Minute)
 	req := iface.DownloadsRequest{Usage: iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{
 		{BucketStart: bucket, Subject: "user:u-1", Credential: "tok-1", Repository: "web/npm", Rule: "r-1", Requests: 5, Limited: map[string]int64{"cachedBytesPerHour": 1}},

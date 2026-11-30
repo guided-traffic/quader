@@ -168,8 +168,8 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 			rec := Recognition{
 				Bastion: tok.Name, BastionID: tok.BastionID, TokenID: tok.TokenID, TokenExpiresAt: tok.ExpiresAt,
 				Interface: iface.InterfaceVersion, Replica: clip(r.Header.Get(iface.HeaderReplica), maxReplicaName), Route: route,
-				FromEgress: o.fromEgress(tok.BastionID, req.ClientAddr),
 			}
+			rec.From, rec.FromEgress = o.fromEgress(tok.BastionID, req.ClientAddr)
 			if !route && r.Method == http.MethodGet {
 				// The offer of a handover per blob (R-BAS-072): a value the interface refuses, or more than one, is no offer.
 				rec.Offer, rec.Offered, _ = iface.HandoverOfferFrom(r.Header)
@@ -306,14 +306,14 @@ func (o RecognizeOptions) serves(path string) bool {
 	return o.Serves == nil || o.Serves(path)
 }
 
-// fromEgress reports whether the address the request came from, as Source named it, lies in the networks of the registration
-// bastionID (Q-BAS-430).
-func (o RecognizeOptions) fromEgress(bastionID, source string) bool {
-	if o.Egress == nil {
-		return false
-	}
+// fromEgress reads the address the request came from, as Source named it, and reports whether it lies in the networks of the
+// registration bastionID (Q-BAS-430).
+func (o RecognizeOptions) fromEgress(bastionID, source string) (netip.Addr, bool) {
 	a, err := netip.ParseAddr(source)
-	return err == nil && InEgress(a, o.Egress(bastionID))
+	if err != nil {
+		return netip.Addr{}, false
+	}
+	return a, o.Egress != nil && InEgress(a, o.Egress(bastionID))
 }
 
 func (o RecognizeOptions) problem(w http.ResponseWriter, r *http.Request, err error) {

@@ -129,7 +129,7 @@ func newCheckSetupWith(t *testing.T, authn func(*http.Request) (httpserver.Princ
 	cs.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(bastionmain.WithRecognition(r.Context(), bastionmain.Recognition{
 			Bastion: "partners", BastionID: "0192f1c4-0000-7000-8000-0000000000b1", TokenID: bastionTokenID, Route: true, Interface: iface.InterfaceVersion,
-			FromEgress: !cs.elsewhere,
+			FromEgress: !cs.elsewhere, From: httpserver.InfoFrom(r.Context()).Client, // as the recognition stage sets them
 		}))
 		h.ServeHTTP(w, r)
 	})

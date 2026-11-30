@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -51,7 +54,11 @@ func details(t *testing.T, ev audit.Event) map[string]any {
 
 var (
 	now = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
-	recogn   = Recognition{Bastion: "partners", BastionID: "0192f1c4-0000-7000-8000-0000000000b1", TokenID: "0192f1c4-0000-7000-8000-000000000001", Replica: "bastion-0", Interface: 1, Route: true}
+	// recogn is a batch from one of the registration's networks (R-BAS-017), so the callers' addresses it names count.
+	recogn = Recognition{
+		Bastion: "partners", BastionID: "0192f1c4-0000-7000-8000-0000000000b1", TokenID: "0192f1c4-0000-7000-8000-000000000001",
+		Replica: "bastion-0", Interface: 1, Route: true, FromEgress: true, From: netip.MustParseAddr("198.51.100.20"),
+	}
 	digest   = strings.Repeat("9f", 32)
 	oneEvent = func(at time.Time) iface.DownloadEvent {
 		return iface.DownloadEvent{
@@ -182,6 +189,55 @@ func TestR_BAS_016_ABatchAboveMaxBatchIsRefusedAsAWhole(t *testing.T) {
 	}
 	if _, err := intake(c, true).Accept(context.Background(), recogn, iface.DownloadsRequest{Dropped: -1}); err == nil {
 		t.Error("a negative count was accepted")
+	}
+}
+
+// TestR_BAS_017_AReportFromOutsideItsNetworksSpeaksForNoCallersAddress (Q-BAS-430, Q-BAS-432): a batch whose Bastion token came from
+// an address its registration does not list names no caller's address; its events are recorded for the address the batch came from,
+// and its anonymous usage rows are the usage of that address. From the registration's networks both count as the Bastion names them.
+// Milliseconds, no database.
+func TestR_BAS_017_AReportFromOutsideItsNetworksSpeaksForNoCallersAddress(t *testing.T) {
+	bucket := now.Truncate(5 * time.Minute)
+	req := iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(now)}, Usage: iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{
+		{BucketStart: bucket, Subject: "anonymous:203.0.113.7", Repository: "web/npm-all", Requests: 2},
+		{BucketStart: bucket, Subject: "anonymous:2001:db8:7::/64", Repository: "web/npm-all", Requests: 3},
+		{BucketStart: bucket, Subject: "user:u-1", Credential: "tok-1", Repository: "web/npm-all", Requests: 5},
+	}}}
+	for _, tc := range []struct {
+		name       string
+		fromEgress bool
+		event      string
+		anonymous  []string
+	}{
+		{"outside", false, "198.51.100.20", []string{"198.51.100.20", "198.51.100.20"}},
+		{"inside", true, "203.0.113.7", []string{"203.0.113.7", "2001:db8:7::/64"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, sink := &capture{}, &deltas{}
+			rec := recogn
+			rec.FromEgress = tc.fromEgress
+			in := NewIntake(IntakeOptions{Audit: c, MaxBatch: 3, MaxAge: 24 * time.Hour, Record: true, Now: func() time.Time { return now }, Usage: UsageOptions{Sink: sink}})
+			if _, err := in.Accept(context.Background(), rec, req); err != nil {
+				t.Fatal(err)
+			}
+			if evs := c.named(audit.EventArtifactDownloaded); len(evs) != 1 || evs[0].Source.ClientAddr != tc.event || evs[0].Actor.ID != oneEvent(now).PrincipalID {
+				t.Fatalf("events %+v, want the client address %s", evs, tc.event)
+			}
+			var anonymous []string
+			for _, d := range *sink {
+				switch d.Subject.Kind {
+				case limits.KindAnonymous:
+					anonymous = append(anonymous, d.Subject.Ref)
+				case limits.KindUser:
+					if d.Subject.Ref != "u-1" {
+						t.Errorf("the user's row became %+v", d.Subject)
+					}
+				}
+			}
+			if !slices.Equal(anonymous, tc.anonymous) {
+				t.Fatalf("anonymous rows of %v, want %v", anonymous, tc.anonymous)
+			}
+		})
 	}
 }
 

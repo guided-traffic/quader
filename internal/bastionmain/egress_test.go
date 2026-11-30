@@ -115,7 +115,7 @@ func TestR_BAS_017_ARequestCountsAsComingFromItsBastionOnlyFromItsOwnRegistratio
 				t.Fatalf("status %d", w.Code)
 			}
 			rec, ok := RecognitionFrom(seen.Context())
-			if !ok || rec.Bastion != c.bastion || rec.FromEgress != c.from {
+			if !ok || rec.Bastion != c.bastion || rec.FromEgress != c.from || rec.From != netip.MustParseAddr(c.source) {
 				t.Fatalf("recognition %+v, want %s from its networks %v", rec, c.bastion, c.from)
 			}
 		})

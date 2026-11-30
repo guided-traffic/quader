@@ -208,7 +208,7 @@ Two proofs, held apart (built with package E13 on 2026-11-26,
 | Who | May |
 |---|---|
 | A holder of X's token, from anywhere | be X: its interface routes, its marked forwards, its handshake (the contact records the address it came from) |
-| A holder of X's token, from a network X's registration lists | also speak for X's callers: their address for the limits, the throttle, the blocks and the audit , and the host documents are rendered for |
+| A holder of X's token, from a network X's registration lists | also speak for X's callers: their address for the limits, the throttle, the blocks and the audit (the forward's headers, the check's `clientAddress`, a download event's `clientAddress` and an anonymous usage row's address, decided by `Recognition.Caller`), and the host documents are rendered for |
 | Anyone else at a Bastion's address | nothing of the above; a request without the token is an ordinary request from that address |
 | A holder of `endpoints:write` | change X's networks on its card or by `PATCH` (`bastion.updated` records the lists before and after, and journals what it removed) |
 

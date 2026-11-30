@@ -2,9 +2,11 @@ package bastionmain
 
 import (
 	"context"
+	"net/netip"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/limits"
 )
 
 // Recognition is the result of recognizing a request of a Bastion (R-BAS-008, Q-BAS-25): the request carried a
@@ -49,6 +51,41 @@ type Recognition struct {
 	// the Bastion forwards counts. Only then do the caller's address and host a forward carries count, and the client address of a
 	// check (Q-BAS-430, Q-BAS-432); otherwise the request is the Bastion's own, from the address it came from.
 	FromEgress bool
+	// From is the address the request came from, the one FromEgress was decided on: stage 5's, before anything the Bastion
+	// forwards counts.
+	From netip.Addr
+}
+
+// Caller is the address a Bastion's word about one of its callers counts for (R-BAS-017, Q-BAS-430, Q-BAS-432): named, the address
+// the Bastion reports, when the request came from its registration's networks, and the address the request came from otherwise. The
+// check's client address (Caller), the download events' client address (CallerAddress) and the address of an anonymous usage row
+// (CallerPrefix) are decided here and nowhere else.
+func (r Recognition) Caller(named netip.Addr) netip.Addr {
+	if r.FromEgress {
+		return named
+	}
+	return r.From
+}
+
+// CallerAddress is [Recognition.Caller] for the address in text form a download event names (R-BAS-016): the text as the Bastion
+// wrote it, or the address the request came from ("" when it has none).
+func (r Recognition) CallerAddress(named string) string {
+	switch {
+	case r.FromEgress:
+		return named
+	case r.From.IsValid():
+		return r.From.String()
+	}
+	return ""
+}
+
+// CallerPrefix is [Recognition.Caller] for the address of an anonymous usage row, its subject anonymous:<prefix> (R-BAS-096): the
+// prefix as the Bastion wrote it, or the prefix of the address the request came from (limits.AddressPrefix).
+func (r Recognition) CallerPrefix(named string) string {
+	if r.FromEgress {
+		return named
+	}
+	return limits.AddressPrefix(r.From)
 }
 
 type recognitionKey struct{}

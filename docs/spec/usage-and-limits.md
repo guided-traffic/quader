@@ -1726,6 +1726,9 @@ a Bastion reports its usage and its state on the channel of its download events.
   requests, refusals, upstream requests, limit events or subjects and 2^44 bytes (14 million requests and about 470 Gbit/s for five
   minutes), refuses the batch whole, `422` `too_large` at the member, and nothing of it is stored
   (`TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch`).
+- **Whose address** (*added on 2026-11-30*, the security pass's D2): an anonymous row's address counts only when the batch came from
+  the registration's networks; from any other address every anonymous row is the usage of the address the batch came from, as the
+  check's client address is ([bastion.md](bastion.md) R-BAS-017, Q-BAS-432).
 - **What the main installation writes**: the usage rows into `usage_bucket` and `usage_limit_event` (R-LIM-027) at the place
   `bastion:<bastion ID>`, the five-minute row as reported and the hourly row it falls in, through the replica's usage buffer (R-LIM-028);
   the subject from the key, the repository by its qualified name (a name that no longer exists is recorded without a repository), the

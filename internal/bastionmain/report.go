@@ -152,6 +152,10 @@ func (in *Intake) acceptUsage(ctx context.Context, rec Recognition, u iface.Usag
 	}
 	for _, row := range u.Rows {
 		s, ok := usageSubject(row.Subject, row.Credential)
+		if s.Kind == limits.KindAnonymous {
+			// From outside the registration's networks the Bastion speaks for no caller's address (R-BAS-017).
+			s.Ref = rec.CallerPrefix(s.Ref)
+		}
 		repo, okRepo := repoOf(row.Repository)
 		t, okAt := at(row.BucketStart)
 		if !ok || !okRepo || !okAt || len(row.Credential) > maxUsageCredentialBytes || (row.Rule != "" && !iface.ValidRuleID(row.Rule)) {

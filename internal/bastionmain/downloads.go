@@ -187,7 +187,7 @@ func (in *Intake) record(ctx context.Context, rec Recognition, req iface.Downloa
 		ev := audit.Event{
 			Type: audit.EventArtifactDownloaded, Outcome: audit.Success, At: at,
 			Actor:      downloadActor(e, kinds),
-			Source:     audit.Source{ClientAddr: e.ClientAddress, UserAgent: e.UserAgent},
+			Source:     audit.Source{ClientAddr: rec.CallerAddress(e.ClientAddress), UserAgent: e.UserAgent},
 			Repository: e.Repository, Path: e.Path,
 			Details: in.details(ctx, e, rec),
 		}

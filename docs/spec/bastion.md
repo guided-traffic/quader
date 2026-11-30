@@ -1066,6 +1066,11 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
   An event that breaks its contract (no time, repository or path, a SHA-256 that is no digest) is dropped like one older than `max_age`;
   both are added to the count of `bastion.downloads.dropped`, which also names the parts (`reported`, `expired`, `invalid`). A batch above
   `max_batch` is refused `422`.
+- **Whose address** (*added on 2026-11-30*, the security pass's D2; [Q-BAS-432](#q-bas-432--the-callers-address-a-check-names-counts-only-from-the-bastions-own-networks-too)).
+  An event's `clientAddress` counts only when the batch came from the registration's networks (R-BAS-017); from any other address
+  every event is recorded with the address the batch came from as `source_ip`, and every anonymous usage row is the usage of that
+  address ([usage-and-limits.md](usage-and-limits.md) R-LIM-045). The principal, token and path stay the Bastion's word (H-386)
+  (`TestR_BAS_017_AReportFromOutsideItsNetworksSpeaksForNoCallersAddress`).
 - **Budget** ([Q-BAS-117](#q-bas-117--download-events-are-charged-to-their-registration-by-their-count)). Every batch is charged to its registration by its events, in units of 100 rounded up, on a cluster limiter of R-ARCH-034
   (`bastion.download_events`, bucket the registration). A batch the budget does not hold answers `429 rate_limited` with `Retry-After`
   and records nothing; the Bastion keeps it and sends it again (Q-BAS-78), and what its bounded buffer cannot hold meanwhile is counted
@@ -15348,9 +15353,11 @@ it as for the forwarded headers.
 | (a) `clientAddress` counts only when the check came from the registration's networks; otherwise the check runs for the address it came from (chosen) | One rule for everything a Bastion reports about its callers' addresses | A stolen token cannot rotate the address past the throttle by the check | With an empty list one throttle for all of a Bastion's callers (H-2291) |
 | (b) `clientAddress` always counts | As before | | The gap Q-BAS-334 closes, open on the check |
 
-**Choice:** (a). The download events of R-BAS-016 keep the address the Bastion reports: they record what it served, and their trust is
-the Bastion's word ([security/bastion.md](../security/bastion.md) H-2282). **Applied in the spec:** R-BAS-011; code: `BastionCheck`
-([bastion_check_api.go](../../internal/api/v1/bastion_check_api.go)).
+**Choice:** (a). *Revised on 2026-11-30 (the security pass's D2):* the download events and the usage rows of R-BAS-016 follow the same
+rule, which until then kept the address the Bastion reports from any address; one method decides it for all three,
+`Recognition.Caller` ([recognition.go](../../internal/bastionmain/recognition.go)). **Applied in the spec:** R-BAS-011, R-BAS-016;
+code: `BastionCheck` ([bastion_check_api.go](../../internal/api/v1/bastion_check_api.go)), the intake
+([downloads.go](../../internal/bastionmain/downloads.go), [report.go](../../internal/bastionmain/report.go)).
 
 ### Q-BAS-433 · The networks live in the replica's snapshot of the registrations, with a change area of their own
 
@@ -17130,7 +17137,8 @@ throttle, its audit trail, and the token and principal IDs of the feed.
 
 Dormant until phase 5b; then live wherever a Bastion token exists. The token is a bearer secret in a Secret of the Bastion's
 namespace, accepted from any address. Its holder can ask the check about any credential with a client address of its choice, so
-the main installation's throttle and its `token.rejected` events count against that address; add `artifact.downloaded` events
+the main installation's throttle and its `token.rejected` events count against that address (since E13 and 2026-11-30 an address it names
+counts only from its registration's networks, in the check and in the download intake, Q-BAS-432); add `artifact.downloaded` events
 for any principal and path, at most `bastions.downloads.events_per_second` a second (Q-BAS-117; always marked with the registration's
 name, so attributable to the Bastion, not to the principal);
 and read the token and principal IDs of the feed. It cannot read a package, write content or issue a token. Since interface version 8
