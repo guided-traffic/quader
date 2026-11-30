@@ -38,6 +38,12 @@ UPDATE signature_settings SET anchor_epoch = anchor_epoch + 1 WHERE id RETURNING
 -- The anchor epoch and the switch, as a run of the job reads them once.
 SELECT anchor_epoch, project_anchors FROM signature_settings WHERE id;
 
+-- name: SignatureHoldEpoch :one
+-- The anchor epoch, held until the transaction ends (R-SIG-012): a write that raises it waits for the transaction, and the transaction
+-- reads the epoch a write committed before it. The job's last statement of a transaction that wrote verdicts: one decided under the
+-- anchors of an older epoch is rolled back.
+SELECT anchor_epoch FROM signature_settings WHERE id FOR SHARE;
+
 -- name: SignatureAnchors :many
 -- Anchors by id (0: any), by scope ('': every scope but project; 'project': every project's; else that scope) and by project ('': any),
 -- in scope order and then by title, with the project's key, the creator's name and the number of signatures the anchor knows: in the

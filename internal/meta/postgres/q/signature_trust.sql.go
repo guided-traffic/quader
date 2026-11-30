@@ -900,6 +900,20 @@ func (q *Queries) SignatureFindings(ctx context.Context, arg SignatureFindingsPa
 	return items, nil
 }
 
+const signatureHoldEpoch = `-- name: SignatureHoldEpoch :one
+SELECT anchor_epoch FROM signature_settings WHERE id FOR SHARE
+`
+
+// The anchor epoch, held until the transaction ends (R-SIG-012): a write that raises it waits for the transaction, and the transaction
+// reads the epoch a write committed before it. The job's last statement of a transaction that wrote verdicts: one decided under the
+// anchors of an older epoch is rolled back.
+func (q *Queries) SignatureHoldEpoch(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, signatureHoldEpoch)
+	var anchor_epoch int64
+	err := row.Scan(&anchor_epoch)
+	return anchor_epoch, err
+}
+
 const signatureInvalidDetails = `-- name: SignatureInvalidDetails :one
 SELECT s.object_sha256, s.subject_sha256, COALESCE(s.subject_name, '')::text AS subject_name, o.scheme, s.role,
        COALESCE(s.reason, '')::text AS reason, s.signer,

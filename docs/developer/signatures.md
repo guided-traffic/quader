@@ -139,7 +139,9 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    installation's scope and every project's with anchors of its own (switch on) that reaches the signature. An anchor key that decides a
    `no_key` signature rewrites its integrity state. A write that takes an installation anchor's material away (removed, switched off,
    material changed; through the API or `quader migrate`) also makes the `invalid` verdicts such material can decide due again and wakes
-   `signature-verify` (`recheckInvalid`, R-SIG-016).
+   `signature-verify` (`recheckInvalid`, R-SIG-016). Both jobs end a transaction that wrote verdicts by holding the epoch (`holdEpoch`,
+   `SignatureHoldEpoch ... FOR SHARE`) and roll it back when a write raised it since the run built its scopes; the run then continues
+   in a new one.
 4. The task `signature-trust-root` (daily) refreshes the public Sigstore root and npm's keys through TUF; a snapshot whose version is above
    the stored `signature_trust_roots.tuf_version_number` and the release's is stored and raises the epoch.
 5. `quader migrate` applies the release's shipped anchors (an administrator's `enabled` kept) and the anchors of `signatures.anchors`.

@@ -600,6 +600,11 @@ artifact is read again.
   anchor's key that verified it (an OpenPGP primary key's fingerprint, a public key's SHA-256 and keyid) join its `key_ids` in the same
   write, so that the gate's subtraction (R-SIG-066) matches a later block of that key as one the check read. It reads no blob, no item and
   no upstream.
+- **No verdict of older anchors is kept.** A transaction of `signature-verify` that writes a check's verdict, and each batch of
+  `signature-trust`, ends by holding the epoch (`SignatureHoldEpoch`, `FOR SHARE`, the last statement, so that it waits on nothing a write
+  of anchors waits for) and is rolled back when the epoch moved since the run built its scopes; the row stays due and the run continues in
+  a new one that reads the anchors again. Otherwise a check in flight while an anchor went wrote its verdict after the removal's recheck
+  (R-SIG-016) had passed the row, still due, and a verdict of the removed material stood.
 - **Until a run reaches a row** the screens show the row computed under the older epoch, and an answer of the API says
   `"stale": true` for it ([H-1175](../security/artifact-signatures.md#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)).
 - **Cost:** measured once on the development machine, a CA anchor's judgement with a chain of three certificates takes about 0.19 ms, an
@@ -611,6 +616,8 @@ artifact is read again.
 
 Acceptance criteria:
 
+- Unit (`internal/signatures/job`, `TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten`, milliseconds): a check whose epoch moved
+  while it ran is rolled back and stays due, the next run writes it; a trust batch decided under an older epoch is rolled back and continued.
 - Integration (area `signatures`, `TestR_SIG_012_…`, about 3 s): with ten signatures stored, adding a CA anchor makes the company CA's
   signatures `internal` within one run while the object store is stopped (no read happens); removing it makes them `untrusted`; a block
   of the release key's fingerprint makes its signatures `blocked` within one run.

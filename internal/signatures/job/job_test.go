@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
@@ -63,6 +64,11 @@ type fakeStore struct {
 	reach     map[int64][]string
 	failed    []string
 	stored    []shipped.Refreshed
+	// epoch is the anchor epoch a write holds (HoldEpoch); a test raises it to stand for a change of anchors during a run.
+	epoch int64
+	// material is what TrustMaterial answers; batches counts the reads of TrustBatch.
+	material store.TrustMaterial
+	batches  int
 }
 
 func newFake() *fakeStore {
@@ -181,6 +187,51 @@ func (f *fakeStore) StoreTrustRoot(_ context.Context, r shipped.Refreshed) (bool
 }
 
 func (f *fakeStore) Stats(context.Context) (store.Stats, error) { return store.Stats{}, nil }
+
+func (f *fakeStore) HoldEpoch(context.Context, meta.Tx) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.epoch, nil
+}
+
+func (f *fakeStore) TrustMaterial(context.Context) (store.TrustMaterial, error) {
+	return f.material, nil
+}
+
+func (f *fakeStore) DropOtherTrust(context.Context, int) (int64, error) { return 0, nil }
+
+// TrustBatch answers the signatures of sigs after afterID, in id order.
+func (f *fakeStore) TrustBatch(_ context.Context, _ meta.Tx, afterID, _ int64, _ int) ([]trust.Signature, error) {
+	f.batches++
+	var out []trust.Signature
+	for _, s := range f.sigs {
+		if s.ID > afterID {
+			out = append(out, s)
+		}
+	}
+	slices.SortFunc(out, func(a, b trust.Signature) int { return int(a.ID - b.ID) })
+	return out, nil
+}
+
+// rollback runs a transaction function as the database does: what it wrote to the fake store is undone when it fails. One transaction
+// at a time (the tests that use it run one check in flight).
+type rollback struct{ f *fakeStore }
+
+func (r rollback) InTx(_ context.Context, fn func(tx meta.Tx) error) error {
+	f := r.f
+	f.mu.Lock()
+	results, queue, invalids, rows, deleted := maps.Clone(f.results), slices.Clone(f.queue), slices.Clone(f.invalids),
+		slices.Clone(f.trustRows), slices.Clone(f.deleted)
+	integrity := maps.Clone(f.integrity)
+	f.mu.Unlock()
+	err := fn(nil)
+	if err != nil {
+		f.mu.Lock()
+		f.results, f.queue, f.invalids, f.trustRows, f.deleted, f.integrity = results, queue, invalids, rows, deleted, integrity
+		f.mu.Unlock()
+	}
+	return err
+}
 
 type nopRun struct{ result any }
 
@@ -309,6 +360,7 @@ func TestR_SIG_011_TheDecisionsOfOneRow(t *testing.T) {
 	checked := 0
 	setup := func(state signatures.State, parts int) (*fakeStore, *work) {
 		f := newFake()
+		f.epoch = 3
 		j := newJob(t, f, Options{})
 		j.check = func(_ context.Context, in scheme.Input, _ time.Duration) (scheme.Output, error) {
 			checked++
@@ -526,6 +578,52 @@ func TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce(t *testing.T) {
 	if state, _ := snap.Subtract(row); state != gate.TrustInternal {
 		t.Errorf("the row without the learnt key reads %s; the test no longer shows what the stored key IDs change", state)
 	}
+}
+
+// TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten: a check in flight when a write of anchors commits was decided with the keys
+// and roots its run read before; the write's own recheck skips the row while it is due, so the check writes nothing, the row stays due and
+// the run hands the rest to a run that reads the anchors again, which writes it. The trust step does the same per batch: a no_key verdict
+// it decides is as much a verdict of the anchors. Without the hold a verdict of a removed anchor's key stood for good (R-SIG-016). Unit,
+// milliseconds.
+func TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten(t *testing.T) {
+	t.Run("the verify job", func(t *testing.T) {
+		f := newFake()
+		f.queue = []store.Check{due(1, 1, t0), due(2, 1, t0)}
+		j := newJob(t, f, Options{Concurrency: 1})
+		j.o.DB = rollback{f}
+		j.check = func(_ context.Context, in scheme.Input, _ time.Duration) (scheme.Output, error) {
+			f.mu.Lock()
+			f.epoch = 1 // an anchor removed while the check ran
+			f.mu.Unlock()
+			return scheme.Output{Result: signatures.Result{State: signatures.StateInvalid, Reason: signatures.ReasonSignatureMismatch, Role: in.Role}}, nil
+		}
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}
+		n, more, err := w.loop(context.Background(), time.Time{})
+		if err != nil || !more || n != 0 || len(f.results) != 0 || len(f.invalids) != 0 || len(f.queue) != 2 {
+			t.Fatalf("under the older epoch: %d written, more %v, %v; results %v, events %v, due %d", n, more, err, f.results, f.invalids, len(f.queue))
+		}
+		w = &work{j: j, sc: buildScopes(store.TrustMaterial{Epoch: 1}, j.o.Log)}
+		if n, more, err := w.loop(context.Background(), time.Time{}); err != nil || more || n != 2 || len(f.queue) != 0 {
+			t.Fatalf("the next run: %d written, more %v, %v, %d due", n, more, err, len(f.queue))
+		}
+	})
+	t.Run("the trust job", func(t *testing.T) {
+		key, anchor := ecdsaAnchor(t, 21, anchors.ScopeInstallation)
+		f := newFake()
+		f.material, f.epoch = store.TrustMaterial{Epoch: 4, Anchors: []store.ScopedAnchor{{Anchor: anchor}}}, 5
+		f.sigs[7] = noKey(t, 7, key, "m") // the anchor's key, which the signature names, refutes it: invalid under epoch 4
+		enqueued := 0
+		j := newJob(t, f, Options{EnqueueTrust: func(context.Context, meta.Tx) error { enqueued++; return nil }})
+		j.o.DB = rollback{f}
+		r := &nopRun{}
+		if err := j.RunTrust(context.Background(), r); err != nil || len(f.integrity) != 0 || len(f.invalids) != 0 || enqueued != 1 {
+			t.Fatalf("under the older epoch: %v, integrity %v, events %v, %d continuations", err, f.integrity, f.invalids, enqueued)
+		}
+		f.epoch = 4
+		if err := j.RunTrust(context.Background(), r); err != nil || f.integrity[7] != signatures.StateInvalid || enqueued != 1 {
+			t.Fatalf("under the epoch of the run: %v, integrity %v, %d continuations", err, f.integrity, enqueued)
+		}
+	})
 }
 
 // TestR_SIG_017_TheTrustRootTask: the task is skipped while refresh is off; a failure is kept and the run ends without an error; a

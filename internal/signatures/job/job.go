@@ -44,6 +44,26 @@ const (
 	maxEvidence = 512 << 10
 )
 
+// errEpochMoved rolls back a write whose verdict was decided under the anchors of an older epoch: the anchors, the blocks or the switch
+// changed while the run worked (R-SIG-012). The row stays due for a run that reads the anchors again.
+var errEpochMoved = errors.New("the anchor epoch moved during the run")
+
+// holdEpoch ends a transaction that wrote verdicts decided under the scopes of epoch (R-SIG-012): it holds the anchor epoch until the
+// transaction ends and answers errEpochMoved, which rolls the writes back, when a write of anchors, blocks or the switch committed since
+// the run built its scopes. Without it, a check in flight when an anchor went wrote its verdict after the removal's recheck had passed
+// the row (still due), and a verdict of the removed material stood for good (R-SIG-016). It is the last statement of the transaction, so
+// that it waits on nothing the run holds while such a write waits on it.
+func holdEpoch(ctx context.Context, tx meta.Tx, st Store, epoch int64) error {
+	now, err := st.HoldEpoch(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if now != epoch {
+		return errEpochMoved
+	}
+	return nil
+}
+
 // Run is the part of a job's run handle the jobs use. *jobs.Run implements it.
 type Run interface {
 	SetResult(v any) error
@@ -73,6 +93,7 @@ type Store interface {
 	Stats(ctx context.Context) (store.Stats, error)
 
 	TrustMaterial(ctx context.Context) (store.TrustMaterial, error)
+	HoldEpoch(ctx context.Context, tx meta.Tx) (int64, error)
 	TrustBatch(ctx context.Context, tx meta.Tx, afterID, epoch int64, limit int) ([]trust.Signature, error)
 	TrustOf(ctx context.Context, tx meta.Tx, ids []int64) ([]trust.Signature, error)
 	ReachingProjects(ctx context.Context, tx meta.Tx, signatureIDs []int64, projects []string) (map[int64][]string, error)
@@ -331,17 +352,17 @@ type finished struct {
 	err error
 }
 
-// loop keeps up to signatures.concurrency checks in flight until nothing is due or the slice ended. It returns the checks it ran and
-// whether work is left.
+// loop keeps up to signatures.concurrency checks in flight until nothing is due, the slice ended or the anchor epoch moved under a check.
+// It returns the checks it wrote and whether work is left.
 func (w *work) loop(ctx context.Context, deadline time.Time) (int64, bool, error) {
 	j := w.j
 	inFlight := map[int64]bool{}
 	results := make(chan finished, j.o.Concurrency)
 	var done int64
 	var firstErr error
-	more := false
+	more, moved := false, false
 	for {
-		taking := firstErr == nil && ctx.Err() == nil && !j.past(deadline)
+		taking := firstErr == nil && !moved && ctx.Err() == nil && !j.past(deadline)
 		launched := 0
 		if taking && len(inFlight) < j.o.Concurrency {
 			ids := make([]int64, 0, len(inFlight))
@@ -363,7 +384,7 @@ func (w *work) loop(ctx context.Context, deadline time.Time) (int64, bool, error
 				go func() { results <- finished{id: c.Signature.ID, err: w.one(ctx, c)} }()
 			}
 		}
-		if !taking && j.past(deadline) {
+		if !taking && (moved || j.past(deadline)) {
 			more = true
 		}
 		if len(inFlight) == 0 && (launched == 0 || !taking) {
@@ -372,6 +393,10 @@ func (w *work) loop(ctx context.Context, deadline time.Time) (int64, bool, error
 		select {
 		case f := <-results:
 			delete(inFlight, f.id)
+			if errors.Is(f.err, errEpochMoved) {
+				moved = true // the rest goes to a run that builds its scopes from the anchors of now
+				continue
+			}
 			done++
 			if f.err != nil && firstErr == nil {
 				firstErr = f.err
@@ -428,7 +453,12 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 		return w.transient(ctx, c, err)
 	}
 	j.o.Metrics.check(c.Object.Scheme, string(out.Result.State), j.o.Now().Sub(started))
-	if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error { return w.write(ctx, tx, c, in.ReceivedAt, out) }); err != nil {
+	if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		if err := w.write(ctx, tx, c, in.ReceivedAt, out); err != nil {
+			return err
+		}
+		return holdEpoch(ctx, tx, j.o.Store, w.sc.epoch)
+	}); err != nil {
 		return err
 	}
 	j.signal(c.Signature.Subject)

@@ -2,6 +2,7 @@ package job
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -200,8 +201,8 @@ func applyTrust(ctx context.Context, tx meta.Tx, st Store, sc *scopes, ids []int
 
 // RunTrust is the handler of signature-trust (R-SIG-012): it builds the scopes once, drops the trust rows of signatures in a state
 // without a trust step, then works the valid and no_key signatures whose installation row was computed under an older epoch or is
-// missing, in batches of 10,000 in id order, one transaction each. It reads no blob, no item and no upstream. After the slice it
-// enqueues the rest.
+// missing, in batches of 10,000 in id order, one transaction each. It reads no blob, no item and no upstream. After the slice, or when
+// the anchor epoch moved since it built its scopes (the batch is then rolled back, holdEpoch), it enqueues the rest.
 func (j *Job) RunTrust(ctx context.Context, run Run) error {
 	deadline := j.deadline()
 	sc, err := j.scopes(ctx)
@@ -231,14 +232,22 @@ func (j *Job) RunTrust(ctx context.Context, run Run) error {
 			break
 		}
 		var n int
-		if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		err := j.o.DB.InTx(ctx, func(tx meta.Tx) error {
 			sigs, err := j.o.Store.TrustBatch(ctx, tx, after, sc.epoch, batch)
 			if err != nil || len(sigs) == 0 {
 				return err
 			}
 			n, after = len(sigs), sigs[len(sigs)-1].ID
-			return applyTrust(ctx, tx, j.o.Store, sc, nil, sigs)
-		}); err != nil {
+			if err := applyTrust(ctx, tx, j.o.Store, sc, nil, sigs); err != nil {
+				return err
+			}
+			return holdEpoch(ctx, tx, j.o.Store, sc.epoch)
+		})
+		if errors.Is(err, errEpochMoved) {
+			more = true // the rest goes to a run that builds its scopes from the anchors of now
+			break
+		}
+		if err != nil {
 			return fmt.Errorf("the trust step: %w", err)
 		}
 		if n > 0 && j.o.SignalAll != nil {

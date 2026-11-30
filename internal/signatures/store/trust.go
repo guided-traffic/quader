@@ -38,6 +38,17 @@ type TrustMaterial struct {
 	PublicRoot     []byte
 }
 
+// HoldEpoch answers the anchor epoch in tx and holds it until tx ends (R-SIG-012): a write of anchors, blocks or the switch waits for tx,
+// and tx reads the epoch a write committed before it. The job keeps a transaction's verdicts only when the epoch is still the one it built
+// its scopes under, so that no verdict decided under removed material outlives the write that made such verdicts due again.
+func (s *Store) HoldEpoch(ctx context.Context, tx meta.Tx) (int64, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return 0, err
+	}
+	return qs.SignatureHoldEpoch(ctx)
+}
+
 // TrustMaterial reads the material of the scopes in one transaction. The shipped anchor npmjs takes its keys from the stored
 // registry.npmjs.org/keys.json when the task stored one newer than the release's snapshot (R-SIG-017).
 func (s *Store) TrustMaterial(ctx context.Context) (TrustMaterial, error) {
