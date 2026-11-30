@@ -359,8 +359,8 @@ These are properties of [internal/bastion/engine](../../internal/bastion/engine)
 
 Artifacts are stored under their SHA-256, verified when they are filled (the withheld tail of R-REPO-041) and again while they are
 served (R-STOR-013's verifying reader): a replaced object aborts the transfer and is removed (R-BAS-032). Entries, negative entries
-and answers in the bucket and in Valkey are signed with HMAC-SHA-256; write access to either without the key only deletes. With the
-key, it forges (H-387).
+and answers in the bucket and in Valkey are signed with HMAC-SHA-256; write access to either without the key deletes, or puts back a
+record signed earlier (shown for the stored configuration on 2026-11-30), and forges nothing. With the key, it forges (H-387).
 
 What each layer of the cache holds, and what protects it, without a cache key (the default; with one, [below](#with-a-cache-key)):
 
@@ -500,11 +500,8 @@ request per manifest and blob; measured on 2026-11-23, a warm pull of ten layers
 
 The owner's decisions of 2026-11-26 (W-34; [spec/bastion.md](../spec/bastion.md#limits-configuration-and-throughput-from-the-main-installation)
 R-BAS-093 to R-BAS-099, [ADR-300](../decisions.md#adr-300--a-bastion-is-a-place-of-the-download-limits-configured-from-the-main-installation-and-names-nothing-of-it)),
-**specified and not built**, except the rows of R-BAS-099 that package E16 built on 2026-11-26 (the texts, the problem type, the
-policy names, the header allowlist, the check of `Location`, the forward's problems at the main installation and the replays' scan) and
-the anonymous token and anonymous documents of R-BAS-094 that package E14a built the same day, and the refusal of writes at the Bastion
-that package E15 built the same day (R-BAS-095); the build plan is [developer/bastion-limits.md](../developer/bastion-limits.md). What they change in the trust boundary once their packages
-have landed:
+built by the packages each row names (the spec's R-BAS-093 to R-BAS-099 say what of each is built; the build plan is
+[developer/bastion-limits.md](../developer/bastion-limits.md)). What they change in the trust boundary:
 
 | Change | What it means for trust | Held by |
 |---|---|---|
@@ -737,8 +734,8 @@ own Valkey costs it the sharing, never its service ([Q-BAS-535](../spec/bastion.
 
 The gaps of the Bastion's mechanisms are recorded on the spec page, where the mechanisms are, and only linked here. The one gap
 that no mechanism of the Bastion holds, because the chart leaves it to the cluster operator, is recorded on this page:
-[H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods). The gaps of the owner's decisions of 2026-11-26 (W-34), specified and
-not built, are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
+[H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods). The gaps of the owner's decisions of 2026-11-26 (W-34)
+are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
 H-2349 to H-2351, H-2354, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283, H-2354 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
 H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
 (E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2374 (E18), H-2370 (E19);
