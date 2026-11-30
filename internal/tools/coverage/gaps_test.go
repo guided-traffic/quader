@@ -138,8 +138,10 @@ func TestGapsCheck(t *testing.T) {
 	cases := []struct{ name, committed, want string }{
 		{"E0.8 -check names a page without a row", missing, "docs/security/README.md: docs/security/empty.md has no row in the index of gaps"},
 		{"E0.8 -check names a row without a page", extra, "docs/security/README.md: the index of gaps has a row for gone.md, which is no page"},
-		{"E0.8 -check names a row that misses a heading of its page", short,
-			"docs/security/README.md: the row of widgets.md no longer names the page's gap headings (docs/security/widgets.md)"},
+		{
+			"E0.8 -check names a row that misses a heading of its page", short,
+			"docs/security/README.md: the row of widgets.md no longer names the page's gap headings (docs/security/widgets.md)",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

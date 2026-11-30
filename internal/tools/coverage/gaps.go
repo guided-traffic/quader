@@ -109,7 +109,7 @@ func gapRow(p gapPage) string {
 func generateGaps(path string) (string, []string, error) {
 	text, err := os.ReadFile(path) //nolint:gosec // G304: fixed path below the repository root given on the command line
 	if err != nil {
-		return "", []string{gapsReadme + " does not exist; it holds the prose around the generated index of gaps"}, nil
+		return "", nil, fmt.Errorf("%s holds the prose around the generated index of gaps: %w", gapsReadme, err)
 	}
 	pages, errs, err := loadGapPages(filepath.Dir(path))
 	if err != nil || len(errs) > 0 {
