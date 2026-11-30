@@ -3,13 +3,55 @@ package repository
 import (
 	"log/slog"
 	"testing"
+
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
 // keeps asks keepsAway on the fixture's claims, with the remote refusal on or off.
 func (f *routeFixture) keeps(via *Repository, member Repository, term string, refusal bool) bool {
 	f.t.Helper()
+	return f.ask(via, member, term, refusal, true)
+}
+
+// ask is keeps with the allow list of mode onlyAllowed asked or left out (Protects).
+func (f *routeFixture) ask(via *Repository, member Repository, term string, refusal, allowList bool) bool {
+	f.t.Helper()
 	rt := &Routing{cat: f.cat, refusal: func() bool { return refusal }}
-	return keepsAway(rt, buildClaimIndex(f.rows, slog.New(slog.DiscardHandler)), via, member, term)
+	return keepsAway(rt, buildClaimIndex(f.rows, slog.New(slog.DiscardHandler)), via, member, term, allowList)
+}
+
+// TestR_CUR_008_TheCatalogueSearchIsGuardedByWhatProtectsANameNotByTheAllowList: in mode onlyAllowed a forwarded search keeps away
+// every term no allow covers (KeepsAway, R-CUR-002), while the catalogue's search (Protects) keeps away only what a block, an exclude
+// pattern, their stems or a global claim protects, so a decider and a reader of the tab Upstream find what no rule allows yet (R-CUR-009).
+// The fixture's in-memory snapshot; microseconds, no data.
+func TestR_CUR_008_TheCatalogueSearchIsGuardedByWhatProtectsANameNotByTheAllowList(t *testing.T) {
+	f := newRouteFixture(t)
+	f.claim(f.repo("other", Local, "npmlike").ID, "shared", ScopeGlobal)
+	remote, err := WithRules(f.repo("remote", Remote, "npmlike"), rc.OnlyAllowed, []rules.Rule{
+		{Kind: rc.KindPackage, Name: "left-pad", Effect: rc.Allow},
+		{Kind: rc.KindSection, Pattern: "acme-*", Effect: rc.Block},
+	}, DeliveryCanon(f.cat, "npmlike"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		term               string
+		forwarded, catalog bool
+	}{
+		{"left-pad", false, false},
+		{"right-pad", true, false},
+		{"acme-sdk", true, true},
+		{"acme", true, true},
+		{"shared", true, true},
+	} {
+		if got := f.ask(nil, remote, c.term, true, true); got != c.forwarded {
+			t.Errorf("a forwarded search of %q is kept away: %v, want %v", c.term, got, c.forwarded)
+		}
+		if got := f.ask(nil, remote, c.term, true, false); got != c.catalog {
+			t.Errorf("the catalogue's search of %q is kept away: %v, want %v", c.term, got, c.catalog)
+		}
+	}
 }
 
 func TestR_REPO_023_KeepsAwayAWithheldTerm(t *testing.T) {

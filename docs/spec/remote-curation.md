@@ -174,7 +174,8 @@ Priority: **P1** · Covers: quader-only
   client. The refusal of a name that a global claim covers stays as R-REPO-023 has it, a missing resource, before the rules.
 - **The search guard** (`KeepsAway`, R-REPO-023, R-NUGET-016) withholds a forwarded search term that a `section` or `package` rule
   with `block` matches, as it withheld one an exclude pattern matched, and, in mode `onlyAllowed`, every term that no `allow` rule's
-  pattern or name covers.
+  pattern or name covers. The catalogue's search asks only the first half (`Protects`, R-CUR-008): it is where a person finds what no
+  rule allows yet (R-CUR-009), and its lookup by exact name sends any name.
 - **The mirror's scope** is `remote.mirror.include` (R-CUR-017), no longer the include patterns.
 
 Acceptance criteria:
@@ -622,10 +623,11 @@ Priority: **P1** · Covers: ART-044
   100 versions; a text from the upstream (a description) is cut at 1,000 characters and shown as text, never as markup. Above a bound the
   call answers `502 catalogue_answer_too_large` with the bound in the detail, and the screen says it (R-CUR-018).
 - **What a search tells the upstream:** the query, from Quader's address, with the repository's credential where the upstream receives
-  it ([../security/remote-curation.md](../security/remote-curation.md)). The search guard of R-CUR-002 withholds a term a block covers:
-  the engine asks it (`Routing.KeepsAway`, the decision of a forwarded search) of the whole query and of each word before an upstream
-  that answers searches itself is asked, and a withheld search answers an empty page with the note "The search was not sent to the
-  upstream: …", counted with the outcome `withheld`. A search over an index Quader holds (Debian's) leaves nothing for the upstream.
+  it ([../security/remote-curation.md](../security/remote-curation.md)). The search guard of R-CUR-002 withholds a term a block, an
+  exclude pattern, their stems or a global claim protects, not one only the allow list of mode `onlyAllowed` leaves out
+  (`Routing.Protects`): the engine asks it of the whole query and of each word before an upstream that answers searches itself is
+  asked, and a withheld search answers an empty page with the note "The search was not sent to the upstream: …", counted with the
+  outcome `withheld`. A search over an index Quader holds (Debian's) leaves nothing for the upstream.
 
 Acceptance criteria:
 
@@ -635,6 +637,9 @@ Acceptance criteria:
   `foreign_host_denied`; a shape failure of the declared undocumented search turns the capability off for the period; a not-found the
   upstream answered is kept for the period, while a format that answers from its own rows finds within the period what its index's
   parse added (lookup, search and level), and its pages that found something are kept.
+- Unit (`internal/repository`, `TestR_CUR_008_TheCatalogueSearchIsGuardedByWhatProtectsANameNotByTheAllowList`, microseconds): in mode
+  `onlyAllowed` a term no allow covers is kept from a forwarded search, not from the catalogue's; a blocked term, its stem and a
+  globally claimed name are kept from both.
 - Integration (area `npm`, `TestR_CUR_008_…`, about 2 s, the counting npm stub with a search route added): a search through the API
   reaches the stub once for two identical calls; the packument of a package no client fetched is read and not stored
   (`remote_cache_entries` unchanged).

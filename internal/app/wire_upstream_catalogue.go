@@ -67,14 +67,15 @@ func (a *App) buildCatalogue() (*catalogue.Engine, error) {
 		o.PersonBudget = limiterBudget{ls.NewLimiter(LimiterCataloguePerson, cluster.ScopeCluster, float64(c.RequestsPerMinutePerPerson)/60, c.RequestsPerMinutePerPerson)}
 	}
 	if routing := part[virtualArea](a.parts).routing; routing != nil {
-		// The search guard: the decision a forwarded search of a virtual repository and NuGet's remote search ask too (R-CUR-002).
+		// The search guard (R-CUR-002, R-CUR-008): what protects a name keeps it from the upstream; the allow list of mode onlyAllowed
+		// does not, since the catalogue is where a person finds what no rule allows yet (R-CUR-009).
 		repos := a.Repositories()
 		o.Withheld = func(ctx context.Context, repoID int64, term string) (bool, error) {
 			repo, err := repos.ByID(ctx, repoID)
 			if err != nil {
 				return false, err
 			}
-			return routing.KeepsAway(ctx, nil, repo, term)
+			return routing.Protects(ctx, repo, term)
 		}
 	}
 	if a.tele != nil {

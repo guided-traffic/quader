@@ -37,10 +37,23 @@ func (rt *Routing) KeepsAway(ctx context.Context, via *Repository, member Reposi
 	if err != nil {
 		return false, err
 	}
-	return keepsAway(rt, idx, via, member, term), nil
+	return keepsAway(rt, idx, via, member, term, true), nil
 }
 
-func keepsAway(rt *Routing, idx *claimIndex, via *Repository, member Repository, term string) bool {
+// Protects reports whether the configuration in effect protects a search term from a remote's upstream: the decision of KeepsAway on
+// the repository addressed directly, without the allow list of mode onlyAllowed. The upstream catalogue's search asks it
+// (remote-curation.md R-CUR-008): the catalogue is where a person finds what no rule allows yet, and its lookup by exact name sends any
+// name, so an allow list protects no name there; an exclude pattern, a blocking rule, their stems and a global claim do.
+func (rt *Routing) Protects(ctx context.Context, member Repository, term string) (bool, error) {
+	idx, err := rt.index(ctx)
+	if err != nil {
+		return false, err
+	}
+	return keepsAway(rt, idx, nil, member, term, false), nil
+}
+
+// keepsAway is KeepsAway; the allow list of mode onlyAllowed keeps a term away only when allowList is set (Protects leaves it out).
+func keepsAway(rt *Routing, idx *claimIndex, via *Repository, member Repository, term string, allowList bool) bool {
 	name, ok := rt.cat.NormalizeName(member.Format, term)
 	if !ok || name == "" {
 		return false
@@ -54,9 +67,9 @@ func keepsAway(rt *Routing, idx *claimIndex, via *Repository, member Repository,
 		return true
 	}
 	// A remote's delivery rules (remote-curation.md R-CUR-002 "The search guard"): a term a blocking rule matches, or the stem of a
-	// blocked prefix, and in mode onlyAllowed a term no allowing rule covers, is not sent to its upstream.
+	// blocked prefix, and in mode onlyAllowed a term no allowing rule covers (the allow list), is not sent to its upstream.
 	if set := member.delivery; set != nil {
-		if set.KeepsAway(name) || slices.ContainsFunc(stems[1:], set.Blocks) {
+		if slices.ContainsFunc(stems, set.Blocks) || allowList && set.KeepsAway(name) {
 			return true
 		}
 	}

@@ -107,8 +107,9 @@ type Options struct {
 	// RepoBudget and PersonBudget take the budget's units; nil takes a window of this process at the settings' values (the share of a
 	// replica without Valkey is the limiter's, R-CUR-008).
 	RepoBudget, PersonBudget Budget
-	// Withheld is the search guard (R-CUR-002, R-CUR-008): whether the configuration in effect keeps a search term away from the
-	// repository's upstream, the one decision a forwarded search asks too (repository.Routing.KeepsAway); nil withholds nothing.
+	// Withheld is the search guard (R-CUR-002, R-CUR-008): whether the configuration in effect protects a search term from the
+	// repository's upstream (repository.Routing.Protects: a block, an exclude pattern, their stems, a global claim; not the allow list of
+	// mode onlyAllowed, R-CUR-009); nil withholds nothing.
 	Withheld func(ctx context.Context, repoID int64, term string) (bool, error)
 	Metrics  *Metrics
 	Now      func() time.Time
@@ -226,8 +227,9 @@ const WithheldNote = "The search was not sent to the upstream: a word of it name
 	"Look the package up by its exact name."
 
 // withheld asks the search guard about the query as a whole and about each of its words, before anything of it leaves for an upstream
-// that answers searches itself (R-CUR-002, R-CUR-008): a term a blocking rule or an exclude pattern covers, and in mode onlyAllowed a
-// term no allowing rule covers, is not sent. An index the format holds itself (Debian's) is no upstream and needs no guard.
+// that answers searches itself (R-CUR-002, R-CUR-008): a term a blocking rule or an exclude pattern covers is not sent; a term only
+// the allow list of mode onlyAllowed leaves out is, as a lookup by its exact name would send it (R-CUR-009). An index the format holds
+// itself (Debian's) is no upstream and needs no guard.
 func (e *Engine) withheld(ctx context.Context, t Target, text string) (bool, error) {
 	if e.o.Withheld == nil {
 		return false, nil

@@ -34,11 +34,12 @@ who can make Quader download how much, and what is kept of content that no clien
   where the upstream receives it (the upstream origin and `extraHosts` entries with `sendCredentials`); a catalogue host of a preset
   receives no credential unless its preset says so, and none of the five formats' presets does (R-CUR-008, R-OCI-038). The upstream's
   operator therefore learns what the installation's people look for, under the installation's account ([H-1720](#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for)).
-- The search guard withholds a term that a blocking rule covers, and in mode `onlyAllowed` every term no allowing rule covers, so an
-  internal name that a block protects is not sent upstream by a search (R-CUR-002, as R-NUGET-016 withholds a term an exclude pattern
-  covered). The catalogue's search asks it of the whole query and of each word before the upstream is asked, and a withheld search
-  answers an empty page with a note; the same decision guards a virtual repository's forwarded search and NuGet's remote search
-  (`Routing.KeepsAway`). A lookup by exact name sends the name; so does the listing of a level, unguarded
+- The search guard withholds a term that a blocking rule covers, so an internal name that a block protects is not sent upstream by a
+  search (R-CUR-002, as R-NUGET-016 withholds a term an exclude pattern covered). The catalogue's search asks it of the whole query and
+  of each word before the upstream is asked, and a withheld search answers an empty page with a note (`Routing.Protects`). A virtual
+  repository's forwarded search and NuGet's remote search also withhold, in mode `onlyAllowed`, every term no allowing rule covers
+  (`Routing.KeepsAway`); the catalogue does not, since a reader finds there what is not allowed yet and asks for it (R-CUR-009). A lookup
+  by exact name sends the name; so does the listing of a level, unguarded
   ([H-2469](#h-2469--the-listing-of-a-level-sends-the-level-a-person-chooses-to-the-upstream-unguarded)), and a block of a namespace's names
   does not withhold the namespace alone ([H-2470](#h-2470--a-block-of-a-namespaces-names-does-not-withhold-a-search-for-the-namespace)).
 - With an upstream credential the catalogue shows what that credential sees: a private registry's packages to every signed-in reader of

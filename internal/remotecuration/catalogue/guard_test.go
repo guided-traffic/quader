@@ -9,7 +9,7 @@ import (
 )
 
 // TestR_CUR_008_TheSearchGuardKeepsABlockedTermFromTheUpstream: a search of the upstream catalogue whose text, or any word of it, the
-// search guard keeps away (a blocking rule, an exclude pattern, onlyAllowed without an allow) is not sent: it answers an empty page with
+// search guard keeps away (a blocking rule, an exclude pattern; repository.Routing.Protects) is not sent: it answers an empty page with
 // the note and the upstream receives nothing; a search the guard passes reaches the upstream once (R-CUR-002, R-CUR-008). A fake format
 // and a fake upstream in process; milliseconds, no data.
 func TestR_CUR_008_TheSearchGuardKeepsABlockedTermFromTheUpstream(t *testing.T) {
