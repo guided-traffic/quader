@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { MAX_SHOT_HEIGHT, SHOT_WIDTH, ariaOf, docsShots, shootRegion, shotDir } from './docs-shots';
+import { MAX_SHOT_HEIGHT, SHOT_LOCALE, SHOT_WIDTH, ariaOf, docsShots, shootRegion, shotDir } from './docs-shots';
+import { locale } from './paths';
 import { trackRequests } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
 import { KEEP_OPEN, screens } from './screens';
@@ -15,6 +16,7 @@ import { settle } from './settle';
  */
 for (const shot of docsShots) {
   test(`docs shot ${shot.id}`, { tag: `@${shot.kind}` }, async ({ page }) => {
+    expect(locale, 'a docs shot is taken in the manual language only').toBe(SHOT_LOCALE);
     const screen = screens.find((s) => s.id === shot.screen);
     expect(screen, `the screen ${shot.screen} of the docs shot ${shot.id}`).toBeTruthy();
     expect(screen!.kinds, `the kinds of the screen ${shot.screen}`).toContain(shot.kind);

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Locator, Page, expect } from '@playwright/test';
-import { root } from './paths';
+import { locale, root } from './paths';
 import { settle } from './settle';
 import { Kind } from './seed';
 
@@ -45,6 +45,9 @@ export const MAX_SHOT_HEIGHT = 560;
 
 /** The width of every shot: the narrowest window with the pinned sidebar, as the reader of the documentation mostly has it. */
 export const SHOT_WIDTH = 1024;
+
+/** The language of every shot: the manual's. The German pass of the renders shows the same screens in German, so it compares none. */
+export const SHOT_LOCALE = 'en';
 
 export const docsShots: readonly DocsShot[] = [
   // Curating a remote repository (docs/manual/security/remote-curation.md): an npm remote's tab Upstream with a package opened.
@@ -202,10 +205,11 @@ export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers
 
 /**
  * The shots of the documentation whose screen, kind and state the renders show now and whose committed snapshot no longer matches
- * the region: one failure line each, which names the command that takes it again. A shot of another width is not compared.
+ * the region: one failure line each, which names the command that takes it again. A shot of another width or language is not
+ * compared: a German screen's snapshot never matches the English one (the German pass called every shot of a screen marked `de` stale).
  */
 export async function staleDocsShots(page: Page, screen: string, kind: Kind, state: string, width: number): Promise<string[]> {
-  if (width !== SHOT_WIDTH) return [];
+  if (width !== SHOT_WIDTH || locale !== SHOT_LOCALE) return [];
   const out: string[] = [];
   for (const shot of docsShots.filter((s) => s.screen === screen && s.kind === kind && s.state === state)) {
     const file = join(shotDir, `${shot.id}.aria`);

@@ -42,6 +42,10 @@ fi
 # UI_DOCS_SHOTS=1 (make docs-shots) takes the documentation's screenshots instead of the renders (R-UI-276): no layout checks, no
 # picture of .out/ui-renders removed.
 docs_shots="${UI_DOCS_SHOTS:-}"
+if [ "$docs_shots" = 1 ] && [ "$locale" != en ]; then
+  echo "make docs-shots takes the shots in English, the manual's language: unset UI_RENDERS_LOCALE" >&2
+  exit 1
+fi
 if [ -z "$shard" ] && [ "$docs_shots" != 1 ]; then
   (cd web && npx playwright test -c e2e/playwright.layout.config.ts --project "$engine")
 fi
