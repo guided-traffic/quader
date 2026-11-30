@@ -644,18 +644,25 @@ decided that no fixed version number is expected for the beta.
 **Decision.** Quader releases stay on major version 0 until the owner says otherwise. Semantic Release
 cuts every release from the conventional commits on `main`
 ([ADR-130](#adr-130--the-organisations-ci-and-release-standard)); no project phase, milestone or the
-beta has a version number expected beforehand. A phase of [docs/projektplan/](projektplan/BETA.md)
-closes with the release cut from the commits that close it, and BETA.md's Version column records that
-release once it is published. The beta release is the release cut from the commits that close phase 8.
+beta has a version number expected beforehand. The plans track what is built, not release numbers
+(the owner, 2026-11-02), so no plan records the release that closed a phase. The beta release is the
+newest release when phase 8 of [BETA.md](projektplan/BETA.md) closes; a docs-only commit cuts none.
 The Helm chart follows the same numbering.
 
-**Consequences.** Semantic Versioning would allow any change within 0.x; Quader does not use that
-latitude. The promises of [R-ARCH-025](spec/architecture.md#r-arch-025--versioning-and-compatibility-policy)
-apply between 0.x minors as they would within a major: direct upgrade to any later minor, rolling
-upgrade without downtime from N-1 to N, deprecated configuration aliases for at least two minors. A
-breaking change in 0.x is announced in the release notes together with its migration path. The
-roadmap and the project plans name releases by the phase or milestone they close, never by an
-expected number.
+**Consequences.** Until the first stable release Quader keeps no backward compatibility
+([Q-ARCH-340](spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release),
+the owner, 2026-11-06): a change does what is technically best, with no deprecated alias and no
+migration path, and no change makes a major release (the `releaseRules` of
+[.releaserc.json](../.releaserc.json)). The promises of
+[R-ARCH-025](spec/architecture.md#r-arch-025--versioning-and-compatibility-policy) (direct upgrade to any
+later minor, rolling upgrade from N-1 to N, deprecated configuration aliases for two minors) hold from
+the first stable release. The roadmap and the project plans name releases by the phase or milestone
+they close, never by a number.
+
+**Corrected on 2026-11-30.** This entry said that BETA.md's Version column records the release that
+closes a phase, a column BETA.md does not have (the owner's rule of 2026-11-02), and that the promises of
+R-ARCH-025 hold between 0.x minors with breaking changes announced with a migration path, which
+Q-ARCH-340 set aside until the first stable release.
 
 **Changed on 2026-10-31.** The owner decided that no fixed version number is expected for the beta.
 Until then this entry said that every completed phase is released as the next minor version, with
@@ -10423,7 +10430,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-330](spec/architecture.md#q-arch-330--the-charge-of-a-request-is-the-overhead-and-the-readers-it-has-open-now) | The charge of a request is the overhead and the readers it has open now | Decided by the development agent | (a) `Settle` returns an undo that the reader's `Close` calls; the charge is the overhead plus the costs of the readers open now, a ranged read costs its length, a released ticket and a flight's context settle nothing | — |
 | [Q-ARCH-331](spec/architecture.md#q-arch-331--the-quiesce-of-the-shutdown-is-stopped-when-the-server-phase-ends-or-waited-for) | The quiesce of the shutdown is stopped when the server phase ends, or waited for | Decided by the development agent | (a) Stop the timer when the server phase ends; if its callback has started, wait for it up to the close deadline | — |
 | [Q-ARCH-332](spec/architecture.md#q-arch-332--where-the-shared-asset-store-of-the-ui-sits-in-the-code) | Where the shared asset store of the UI sits in the code | Decided by the development agent | (a) An area `ui-assets` and a package `internal/webui/shared` | — |
-| [Q-ARCH-340](spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release) | No backward compatibility until the first stable release | Decided by the owner on 2026-11-06 | (a), the owner's decision: the checks come back at the first stable release, so they are switched off, not dismantled. | [ADR-139](#adr-139--compatibility-is-checked-against-the-latest-release-in-ci), [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1), [ADR-148](#adr-148--migrations-on-main-are-immutable-and-a-defect-is-fixed-forward), [ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project), [ADR-199](#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark), [ADR-203](#adr-203--browse-goes-a-repositorys-files-live-on-its-page) |
+| [Q-ARCH-340](spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release) | No backward compatibility until the first stable release | Decided by the owner on 2026-11-06 | (a), the owner's decision: the checks come back at the first stable release, so they are switched off, not dismantled. | [ADR-124](#adr-124--releases-stay-on-major-version-0), [ADR-139](#adr-139--compatibility-is-checked-against-the-latest-release-in-ci), [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1), [ADR-148](#adr-148--migrations-on-main-are-immutable-and-a-defect-is-fixed-forward), [ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project), [ADR-199](#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark), [ADR-203](#adr-203--browse-goes-a-repositorys-files-live-on-its-page) |
 | [Q-ARCH-341](spec/architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays) | Code shaped only by the compatibility rules is cleaned up, the cluster minimum version stays | Decided by the owner on 2026-11-06 | (a), the owner's. | [ADR-084](#adr-084--uniform-api-conventions-problem-details-cursors-merge-patch-etags-idempotency-keys) |
 | [Q-ARCH-342](spec/architecture.md#q-arch-342--backup-is-a-command-journal-is-a-domain-package-and-the-lanes-registries-are-listed-as-frozen-state) | `backup` is a command, `journal` is a domain package, and the lane's registries are listed as frozen state | Decided by the development agent | (b) A command of the one binary; `internal/journal` joins the domain layer; `internal/backup/fixup` and `internal/journal` are listed with the registries that are filled at start-up | [ADR-157](#adr-157--the-backup-lane-is-cut-into-ports-formats-and-registries-that-its-work-packages-fill-in-files-of-their-own) |
 | [Q-ARCH-343](spec/architecture.md#q-arch-343--ports-of-the-backup-lane-that-need-the-driver-are-adapted-in-internalbackup-and-two-files-are-named-exceptions-of-the-sql-rules) | Ports of the backup lane that need the driver are adapted in `internal/backup`, and two files are named exceptions of the SQL rules | Decided by the development agent | (b) Plain types in the infrastructure file; adapters (`PGSnapshotter`, `PGFacts`, `StoreSource`) in `internal/backup`, and `backup_snapshot.go` listed beside `blobrefs.go` as a file that assembles SQL from catalog names and as an exempt tree of the REPEATABLE READ rule | — |
