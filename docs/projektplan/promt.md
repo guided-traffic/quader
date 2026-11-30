@@ -537,6 +537,19 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   `e2e (drain-load-e)` R-HA-059 rule 4 "no drained pod showed requests after its readiness flip" — the same as tonight's push
   `TestE14Drain`, so it recurs; `e2e (drain-load-c)` 403 `projects:write` creating the project `e2e`. Started 02:0x, a package for the
   three (`.dev/briefs/nightly-1129-red.md`); the nightly is dispatched again after it lands.
+- **Landed 02:4x, the nightly's red legs (4 commits, tests, the e2e profile and docs only):** (1) since `d6f1e303a` the k6 load read with
+  the harness's administrator token at 100/s against one token's 50/s (rotation and scatter saw about half 429 before `1ce0f8c60`); the
+  load now reads with eight technical tokens of `e2e-admin` in turn (12.5/s each), the profile is back to the default `read` class, so
+  `TestE1_08RateLimits` tests the defaults again. (3) `drain-load-c`'s 403: `adminToken` waited for three replicas with the binding while
+  the edge still sent to a fourth, new pod without it (HAProxy log of the artifact); the wait now needs every ready api pod and checks
+  `projects:write`. (2) R-HA-059 rule 4 "measured nothing": HAProxy Ingress takes a pod out on its deletion, 206 ms after it here, while
+  the kubelet's SIGTERM came 321 ms after it, so a drained pod's flow stops before its readiness flip (118 ms in the push of
+  `37f452012`, 29 ms in the nightly) and Q-HA-113 failed on no sample. **Decided by the development lead, not an owner decision:** a pod
+  whose flow was steady up to the flip (a request in each of four 500 ms windows) and whose last request came at most 1 s before it is a
+  negative sample; any other pod gives none, and no sample at all still fails. Q-HA-113 revised in place, R-HA-059 rule 4 one sentence,
+  `docs/developer/e2e.md`; the rule in `test/e2e/drainsample` with three unit tests on the CI artifacts' real log lines (92 KB, ms).
+  Gates: the thirteen, chart-lint, chart-test, archtest, `go vet -tags e2e`. Not verified on a cluster: the push's e2e leg and the
+  nightly show it.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
