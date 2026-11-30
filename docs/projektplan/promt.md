@@ -335,6 +335,50 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     the owner objects" (his rule of 2026-11-22).
   - The beta is a state of the plan: no version carries the word, and "pre-alpha, no backward compatibility until the first stable
     release" stays in `CLAUDE.md` and the README as the owner wrote it.
+- **18:12, the release of the repair is cut** (the gating jobs of `Test and Release` 46466641778 green; its integration, layout and
+  e2e legs still ran then). The plan's commit `40b985cd6` and the roadmap's two commits (`9eb80a6f9`, `e68d302c2`) pushed after it.
+- **The roadmap made true, landed 18:14** (documents only, two commits): the status line, the walkthrough's section as the tests
+  that show each item and the seven things not verified, "Where the criteria run" with the closing run's legs under today's names,
+  "Built beyond the milestones" (the formats and mechanisms the page never listed; no exit criteria invented for them), roles and
+  project keys in the criteria, E5.3 and E5.4 as replaced, Q-NUGET-72 and R-NUGET-027 with the Windows row not verified, ADR-124
+  without the Version column and without a promise of compatibility. Its writer confirmed in the tree that the binary does not
+  build for Windows (`internal/vuln/imagescan`). **Left by it:** `docs/spec/formats/npm.md` still lists R-NPM-018 (deprecate) as
+  not built; the description of the input `closing` in `release.yml` still names the 5-minute Valkey outage, which runs in the
+  nightly.
+- **The security pass, five of six reports in by 18:14** (`.dev/research/beta-close/s1.md`, `s2.md`, `s4.md`, `s5.md`, `s6.md`; each
+  reader read a third to a half of its package's lines and says what it did not read). **Two blockers, eleven defects, fifteen
+  hardening points; none of it was named on a security page as it is.**
+  - **Blockers, in repair at once:** S5 F1, a runnable image passes an OCI signature gate by posing as a signature (`IsAttachment`
+    recognises an attachment by the absence of a known image layer type; confirmed on Quader's side by a probe, the container
+    runtime's side not); S2 B1, one request for a deep path makes a Debian remote ask its upstream about 4,000 times (any reader of
+    the remote, anonymous on a public one; confirmed with a fake upstream).
+  - **Defects:** S4-1 a declared user's role moves to whoever holds the name next (not confirmed, needs PostgreSQL); S4-2 a
+    download through the screens is charged to no download limit (confirmed); S1 D-1 a mount or a push through a virtual
+    repository takes in what the source's delivery rules and signature gate refuse (confirmed); S1 D-2 a tag named `_taglist` is
+    placed in no package (confirmed); S5 F2 a project's trust anchor can make signatures read invalid in every project
+    (confirmed); S5 F3 a block of a key learnt in the trust step reaches the gate only with the next recomputation (confirmed); S5
+    F4 a gated generic repository passes almost any small file as a "signature file" (confirmed at the detector); S2 D1 a key
+    import with an Argon2-protected key can end an `api` replica (confirmed: 256 MiB allocated at exponent 18); S2 D2 Debian pool
+    files are judged by their version without the epoch (confirmed); S2 D3 the upstream catalogue search sends blocked terms
+    upstream (read only); S2 D4 `exchangeIndex` reads indexes for callers who may not populate (read only); S6 D1 a Bastion's usage
+    report with overflowing counts stops the main installation's usage records (the wrap confirmed, the database's part read
+    only); S6 D2 the usage intake ignores the registration's networks (read only).
+  - **The reading of the penetration test's F2 is confirmed by running it** (S6): a registry token forged with the anonymous claim
+    is treated in every respect as a request without a credential.
+  - **Packages** (`.dev/briefs/beta-security-fix-1.md` to `-4.md`): 1 (S4-1, S4-2, S1 D-1, D-2) started 18:13; 2 (signatures: F1
+    first, then F4, F3, F2) started 18:14; 3 (Debian and fetches: B1 first, then D1 to D4, and the same shape looked for in every
+    other format's remote) started 18:15; 4 (the Bastion's intake: S6 D1, D2 and the token case as a test) waits for a slot. **Six
+    builders run for the two blockers' sake, against rule 10's four** (load 28 on 20 cores at 18:13); each was told to run only its
+    packages' unit tests until its final commit. The hardening points become gaps on their pages when the packages have landed.
+- **The sixth report, 18:17 (`.dev/research/beta-close/s3.md`, everything rendered for a reader): two more blockers, one defect, two
+  hardening points.** B1: a README or docs rendering keeps running after its 2 s limit (the limit ends the wait, not the work) and
+  three short Markdown patterns cost quadratic time (measured at the default 512 KiB: 2 min 15 s, 50.8 s, over 4 min); an author
+  at a public upstream reaches it through one fill, then every anonymous request for that docs file renders again. B2: one publish
+  of a collection can hold about 2 GiB of heap in the documentation generator (measured 312 MiB for a 12.3 MiB archive; the stated
+  budget is 256 MiB; the kill itself was not run). D1: a collection's documentation is rendered on every request. **Package 5**
+  (`.dev/briefs/beta-security-fix-5.md`) started at 18:18: a rendering bounded in work, rendered once, a byte budget for what the
+  generator keeps, and the same look at every other format's ingest. **The pass in sum: four blockers, twelve defects, seventeen
+  hardening points.** Seven builders run; `make lint` is serial across the worktrees and is what two of them wait for.
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 
