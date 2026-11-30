@@ -1798,21 +1798,7 @@ jobs:
 
       - name: Cluster state (failure only)
         if: failure()
-        run: |
-          set -u
-          ctx="kind-${QUADER_DEV_CLUSTER}"
-          mkdir -p .out/cluster-state
-          kubectl config get-contexts || true
-          for ns in quader ingress-controller cert-manager valkey-operator-system internal-secrets-operator-system cnpg-system kube-system; do
-            kubectl --context "$ctx" -n "$ns" get pods -o wide > ".out/cluster-state/pods-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" describe pods > ".out/cluster-state/describe-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" get events --sort-by=.lastTimestamp > ".out/cluster-state/events-$ns.txt" 2>&1 || true
-          done
-          deploy/dev/cluster-logs.sh .out/cluster-state
-          kubectl --context "$ctx" get nodes -o wide > .out/cluster-state/nodes.txt 2>&1 || true
-          helm --kube-context "$ctx" -n quader status quader > .out/cluster-state/helm-status.txt 2>&1 || true
-          docker ps -a > .out/cluster-state/docker-ps.txt 2>&1 || true
-          cp -r .dev/logs .out/cluster-state/dev-logs 2>/dev/null || true
+        run: deploy/dev/cluster-state.sh .out/cluster-state
 
       - name: Upload the cluster state (failure only)
         if: failure()
@@ -1979,20 +1965,7 @@ jobs:
 
       - name: Cluster state (failure only)
         if: failure()
-        run: |
-          set -u
-          ctx="kind-${QUADER_DEV_CLUSTER}"
-          mkdir -p .out/cluster-state
-          for ns in quader ingress-controller cert-manager valkey-operator-system internal-secrets-operator-system cnpg-system kube-system; do
-            kubectl --context "$ctx" -n "$ns" get pods -o wide > ".out/cluster-state/pods-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" describe pods > ".out/cluster-state/describe-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" get events --sort-by=.lastTimestamp > ".out/cluster-state/events-$ns.txt" 2>&1 || true
-          done
-          deploy/dev/cluster-logs.sh .out/cluster-state
-          kubectl --context "$ctx" get nodes -o wide > .out/cluster-state/nodes.txt 2>&1 || true
-          helm --kube-context "$ctx" -n quader status quader > .out/cluster-state/helm-status.txt 2>&1 || true
-          docker ps -a > .out/cluster-state/docker-ps.txt 2>&1 || true
-          cp -r .dev/logs .out/cluster-state/dev-logs 2>/dev/null || true
+        run: deploy/dev/cluster-state.sh .out/cluster-state
 
       - name: Upload the cluster state (failure only)
         if: failure()
@@ -2158,20 +2131,7 @@ jobs:
 
       - name: Cluster state (failure only)
         if: failure()
-        run: |
-          set -u
-          ctx="kind-${QUADER_DEV_CLUSTER}"
-          mkdir -p .out/cluster-state
-          for ns in quader ingress-controller cert-manager valkey-operator-system internal-secrets-operator-system cnpg-system kube-system; do
-            kubectl --context "$ctx" -n "$ns" get pods -o wide > ".out/cluster-state/pods-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" describe pods > ".out/cluster-state/describe-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" get events --sort-by=.lastTimestamp > ".out/cluster-state/events-$ns.txt" 2>&1 || true
-          done
-          deploy/dev/cluster-logs.sh .out/cluster-state
-          kubectl --context "$ctx" get nodes -o wide > .out/cluster-state/nodes.txt 2>&1 || true
-          helm --kube-context "$ctx" -n quader status quader > .out/cluster-state/helm-status.txt 2>&1 || true
-          docker ps -a > .out/cluster-state/docker-ps.txt 2>&1 || true
-          cp -r .dev/logs .out/cluster-state/dev-logs 2>/dev/null || true
+        run: deploy/dev/cluster-state.sh .out/cluster-state
 
       - name: Upload the cluster state (failure only)
         if: failure()
@@ -2331,20 +2291,7 @@ jobs:
 
       - name: Cluster state (failure only)
         if: failure()
-        run: |
-          set -u
-          ctx="kind-${QUADER_DEV_CLUSTER}"
-          mkdir -p .out/cluster-state
-          for ns in quader ingress-controller cert-manager valkey-operator-system internal-secrets-operator-system cnpg-system kube-system; do
-            kubectl --context "$ctx" -n "$ns" get pods -o wide > ".out/cluster-state/pods-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" describe pods > ".out/cluster-state/describe-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" get events --sort-by=.lastTimestamp > ".out/cluster-state/events-$ns.txt" 2>&1 || true
-          done
-          deploy/dev/cluster-logs.sh .out/cluster-state
-          kubectl --context "$ctx" get nodes -o wide > .out/cluster-state/nodes.txt 2>&1 || true
-          helm --kube-context "$ctx" -n quader status quader > .out/cluster-state/helm-status.txt 2>&1 || true
-          docker ps -a > .out/cluster-state/docker-ps.txt 2>&1 || true
-          cp -r .dev/logs .out/cluster-state/dev-logs 2>/dev/null || true
+        run: deploy/dev/cluster-state.sh .out/cluster-state
 
       - name: Upload the cluster state (failure only)
         if: failure()
@@ -2506,20 +2453,7 @@ jobs:
 
       - name: Cluster state (failure only)
         if: failure()
-        run: |
-          set -u
-          ctx="kind-${QUADER_DEV_CLUSTER}"
-          mkdir -p .out/cluster-state
-          for ns in quader ingress-controller cert-manager valkey-operator-system internal-secrets-operator-system cnpg-system kube-system; do
-            kubectl --context "$ctx" -n "$ns" get pods -o wide > ".out/cluster-state/pods-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" describe pods > ".out/cluster-state/describe-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" get events --sort-by=.lastTimestamp > ".out/cluster-state/events-$ns.txt" 2>&1 || true
-          done
-          deploy/dev/cluster-logs.sh .out/cluster-state
-          kubectl --context "$ctx" get nodes -o wide > .out/cluster-state/nodes.txt 2>&1 || true
-          helm --kube-context "$ctx" -n quader status quader > .out/cluster-state/helm-status.txt 2>&1 || true
-          docker ps -a > .out/cluster-state/docker-ps.txt 2>&1 || true
-          cp -r .dev/logs .out/cluster-state/dev-logs 2>/dev/null || true
+        run: deploy/dev/cluster-state.sh .out/cluster-state
 
       - name: Upload the cluster state (failure only)
         if: failure()
@@ -2697,20 +2631,7 @@ jobs:
 
       - name: Cluster state (failure only)
         if: failure()
-        run: |
-          set -u
-          ctx="kind-${QUADER_DEV_CLUSTER}"
-          mkdir -p .out/cluster-state
-          for ns in quader ingress-controller cert-manager valkey-operator-system internal-secrets-operator-system cnpg-system kube-system; do
-            kubectl --context "$ctx" -n "$ns" get pods -o wide > ".out/cluster-state/pods-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" describe pods > ".out/cluster-state/describe-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" get events --sort-by=.lastTimestamp > ".out/cluster-state/events-$ns.txt" 2>&1 || true
-          done
-          deploy/dev/cluster-logs.sh .out/cluster-state
-          kubectl --context "$ctx" get nodes -o wide > .out/cluster-state/nodes.txt 2>&1 || true
-          helm --kube-context "$ctx" -n quader status quader > .out/cluster-state/helm-status.txt 2>&1 || true
-          docker ps -a > .out/cluster-state/docker-ps.txt 2>&1 || true
-          cp -r .dev/logs .out/cluster-state/dev-logs 2>/dev/null || true
+        run: deploy/dev/cluster-state.sh .out/cluster-state
 
       - name: Upload the cluster state (failure only)
         if: failure()
@@ -2884,20 +2805,7 @@ jobs:
 
       - name: Cluster state (failure only)
         if: failure()
-        run: |
-          set -u
-          ctx="kind-${QUADER_DEV_CLUSTER}"
-          mkdir -p .out/cluster-state
-          for ns in quader ingress-controller cert-manager valkey-operator-system internal-secrets-operator-system cnpg-system kube-system; do
-            kubectl --context "$ctx" -n "$ns" get pods -o wide > ".out/cluster-state/pods-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" describe pods > ".out/cluster-state/describe-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" get events --sort-by=.lastTimestamp > ".out/cluster-state/events-$ns.txt" 2>&1 || true
-          done
-          deploy/dev/cluster-logs.sh .out/cluster-state
-          kubectl --context "$ctx" get nodes -o wide > .out/cluster-state/nodes.txt 2>&1 || true
-          helm --kube-context "$ctx" -n quader status quader > .out/cluster-state/helm-status.txt 2>&1 || true
-          docker ps -a > .out/cluster-state/docker-ps.txt 2>&1 || true
-          cp -r .dev/logs .out/cluster-state/dev-logs 2>/dev/null || true
+        run: deploy/dev/cluster-state.sh .out/cluster-state
 
       - name: Upload the cluster state (failure only)
         if: failure()
@@ -3098,20 +3006,7 @@ jobs:
 
       - name: Cluster state (failure only)
         if: failure()
-        run: |
-          set -u
-          ctx="kind-${QUADER_DEV_CLUSTER}"
-          mkdir -p .out/cluster-state
-          for ns in quader quader-bastion ingress-controller cert-manager valkey-operator-system internal-secrets-operator-system cnpg-system kube-system; do
-            kubectl --context "$ctx" -n "$ns" get pods -o wide > ".out/cluster-state/pods-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" describe pods > ".out/cluster-state/describe-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" get events --sort-by=.lastTimestamp > ".out/cluster-state/events-$ns.txt" 2>&1 || true
-          done
-          deploy/dev/cluster-logs.sh .out/cluster-state
-          kubectl --context "$ctx" get nodes -o wide > .out/cluster-state/nodes.txt 2>&1 || true
-          helm --kube-context "$ctx" -n quader status quader > .out/cluster-state/helm-status.txt 2>&1 || true
-          docker ps -a > .out/cluster-state/docker-ps.txt 2>&1 || true
-          cp -r .dev/logs .out/cluster-state/dev-logs 2>/dev/null || true
+        run: deploy/dev/cluster-state.sh .out/cluster-state
 
       - name: Upload the cluster state (failure only)
         if: failure()
@@ -3311,20 +3206,7 @@ jobs:
 
       - name: Cluster state (failure only)
         if: failure()
-        run: |
-          set -u
-          ctx="kind-${QUADER_DEV_CLUSTER}"
-          mkdir -p .out/cluster-state
-          for ns in quader ingress-controller cert-manager valkey-operator-system internal-secrets-operator-system cnpg-system kube-system; do
-            kubectl --context "$ctx" -n "$ns" get pods -o wide > ".out/cluster-state/pods-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" describe pods > ".out/cluster-state/describe-$ns.txt" 2>&1 || true
-            kubectl --context "$ctx" -n "$ns" get events --sort-by=.lastTimestamp > ".out/cluster-state/events-$ns.txt" 2>&1 || true
-          done
-          deploy/dev/cluster-logs.sh .out/cluster-state
-          kubectl --context "$ctx" get nodes -o wide > .out/cluster-state/nodes.txt 2>&1 || true
-          helm --kube-context "$ctx" -n quader status quader > .out/cluster-state/helm-status.txt 2>&1 || true
-          docker ps -a > .out/cluster-state/docker-ps.txt 2>&1 || true
-          cp -r .dev/logs .out/cluster-state/dev-logs 2>/dev/null || true
+        run: deploy/dev/cluster-state.sh .out/cluster-state
 
       - name: Upload the cluster state (failure only)
         if: failure()

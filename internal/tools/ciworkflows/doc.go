@@ -17,6 +17,9 @@
 // of every shard of the matrix, each package runs in exactly one, no shard is empty, a letter past the matrix is refused, and the
 // coverage evidence requires the report of every shard (docs/developer/build-and-test.md).
 //
+// A failed kind leg collects its cluster state with deploy/dev/cluster-state.sh alone, so the namespaces it reads are named in
+// the scripts and never in a copy of a workflow step (docs/developer/releasing.md).
+//
 // The release image's build context keeps every committed file a stage of the Containerfile reads: .dockerignore is applied with
 // Docker's own matcher to git ls-files (R-ARCH-003, docs/developer/releasing.md).
 package ciworkflows
