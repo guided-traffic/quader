@@ -18,7 +18,6 @@ export interface HeadWarning {
     | 'edge'
     | 'egress-unlisted'
     | 'egress-empty'
-    | 'silent'
     | 'versions'
     | 'deployment'
     | 'valkey-unavailable'
@@ -31,11 +30,11 @@ export interface HeadWarning {
 /**
  * The warnings of a Bastion's card beyond its state (R-UI-240, Q-UI-1665), in the order the card shows their lines: the web interface
  * that builds nothing, a connection whose files still come through the main installation, the edge's figure below the flood figures, an
- * address the Bastion connects from that is not listed (or none listed after a contact), the replicas (none heard while the badge does not
- * say **Contact lost**, different versions, a deployment silent beside another, a Valkey unreachable or refused as the main installation's,
- * Q-UI-1667) and a token expired or about to expire. The same rules as
- * the lines themselves. The state **Contact lost** or **Disable not confirmed** is the badge's and not repeated; a standing fact of the
- * deployment (a catalogue a restart loses) is no warning (Q-UI-1661).
+ * address the Bastion connects from that is not listed (or none listed after a contact), the replicas (different versions, a deployment
+ * silent beside another, a Valkey unreachable or refused as the main installation's, Q-UI-1667) and a token expired or about to expire.
+ * The same rules as the lines themselves. The state **Contact lost** or **Disable not confirmed** is the badge's and not repeated: no
+ * replica heard while the registration is not disabled is **Contact lost** by the same rule (`contactHealth`), so the head never says it
+ * beside **Connected**; a standing fact of the deployment (a catalogue a restart loses) is no warning (Q-UI-1661).
  */
 export function headWarnings(b: Bastion, now: number, connections: readonly DownloadLinkConnection[] | null): HeadWarning[] {
   const out: HeadWarning[] = [];
@@ -55,9 +54,6 @@ export function headWarnings(b: Bastion, now: number, connections: readonly Down
     out.push({ kind: 'egress-empty', text: $localize`:@@bastion.head-warning.egress-empty:No address listed` });
   }
   const contacts = contactHealth(b, now);
-  if (contacts.kind === 'silent' && contacts.warn && b.state !== 'contactLost') {
-    out.push({ kind: 'silent', text: $localize`:@@bastion.head-warning.silent:No recent contact` });
-  }
   if (contacts.kind === 'current' && contacts.releases.length > 1) {
     out.push({ kind: 'versions', text: $localize`:@@bastion.head-warning.versions:Different versions` });
   }

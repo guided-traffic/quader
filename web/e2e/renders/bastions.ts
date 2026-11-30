@@ -580,8 +580,8 @@ function bucketReport(replica: string, bytesPerSecond: number, operation: Json =
  * behind pkgs-eu.example.com, one behind pkgs-us.example.com, each with its bucket: the card adds the two, 7.0 of 10.0 GB); `dmz-bonn`,
  * disabled softly three minutes ago and not confirmed (its replicas silent since before), a warning its badge says; `dmz-cologne`, disabled
  * hard two hours ago and confirmed; `dmz-leipzig`, disabling softly with three downloads still running; `partners`, declared in the Helm
- * configuration, healthy: **Delete** unavailable with its reason; `dmz-dresden`, connected, whose one warning is inside: a token that
- * expires in 12 days (Q-UI-1665).
+ * configuration, healthy: **Delete** unavailable with its reason; `dmz-dresden`, connected by its status reports beside a handshake 20
+ * minutes old, whose one warning is inside: a token that expires in 12 days (Q-UI-1665).
  */
 function stateRegistrations(): { items: Json[] } {
   const soft = (minutes: number): Json => ({ mode: 'soft', at: at(-minutes / 1440) });
@@ -628,8 +628,10 @@ function stateRegistrations(): { items: Json[] } {
         declared: { since: at(-2), secretName: 'quader-bastion-token' },
         tokens: [{ ...token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e64', '', 'qdr_bst_Lm4c', 2, 0), expiresAt: null, declared: true }],
       }),
-      // Connected, its one warning inside (Q-UI-1665): its token expires in 12 days, which the folded head names after the badge.
-      healthy('dmz-dresden', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a66', [contact('quader-bastion-2a4b6c8d7-d5r9t', '192.0.2.76', 'https://packages.dmz-dresden.example.com', 1)], {
+      // Connected, its one warning inside (Q-UI-1665): its token expires in 12 days, which the folded head names after the badge. Its
+      // replica's handshake is 20 minutes old and its status a minute: heard, as the badge says (R-BAS-133), so no line warns of silence.
+      healthy('dmz-dresden', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a66', [contact('quader-bastion-2a4b6c8d7-d5r9t', '192.0.2.76', 'https://packages.dmz-dresden.example.com', 20)], {
+        status: [bucketReport('quader-bastion-2a4b6c8d7-d5r9t', 6_000_000, { disabled: null, running: 0 }, { state: 'shared', replicas: 1 })],
         tokens: [token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e66', 'dresden 2026', 'qdr_bst_D7nq', 353, 12)],
       }),
     ],

@@ -1654,10 +1654,11 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
     const now = Date.now();
     const kinds = (b: Bastion, connections: readonly DownloadLinkConnection[] | null = null): string[] => headWarnings(b, now, connections).map((w) => w.kind);
     expect(kinds(sampleBastion())).toEqual([]);
-    // The state is the badge's: Contact lost and Disable not confirmed are not repeated.
+    // The state is the badge's: Contact lost and Disable not confirmed are not repeated, and a replica that reports beside a contact an
+    // hour old is heard, as the badge Connected says (R-BAS-133): no line beside it says otherwise.
     const silent = [sampleBastionContact({ contactAt: inDays(-1 / 24) })];
     expect(kinds(sampleBastion({ state: 'contactLost', contacts: silent }))).toEqual([]);
-    expect(kinds(sampleBastion({ state: 'connected', contacts: silent }))).toEqual(['silent']);
+    expect(kinds(sampleBastion({ state: 'connected', contacts: silent, status: [sharedReport(silent[0]!.replica, 'shared', 1)] }))).toEqual([]);
     expect(kinds(sampleBastion({ state: 'disableUnconfirmed', disabled: { mode: 'soft', at: inDays(-1) }, contacts: [], tokens: [] }))).toEqual([]);
     expect(kinds(sampleBastion({ switches: { handover: false, gui: true, docs: false, hideRepositories: false }, catalogue: { outcome: 'stopped', reason: 'anonymous_requests_refused', checkedAt: inDays(0), builtAt: null } }))).toEqual(['catalogue']);
     expect(kinds(sampleBastion({ switches: handoverSwitches(true) }), [linkConnection({ name: 'archive', handoverUsable: false, handoverReasons: [{ code: 'not_https', detail: null }] })])).toEqual(['handover']);
@@ -1726,7 +1727,7 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
   const toggleOf = (el: HTMLElement): HTMLButtonElement => el.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
 
   it('R-UI-240 W-41 the replicas: none, current with the newest version, silent while enabled and disabled, two versions, a pair of deployments', () => {
-    const enabled = { disabled: null };
+    const enabled = { disabled: null, status: [] };
     expect(contactHealth({ ...enabled, contacts: [] }, now)).toEqual({ kind: 'none' });
     expect(contactHealth({ ...enabled, contacts: [contact('a', 1, { release: '0.42.0' }), contact('b', 2, { release: '0.42.0' })] }, now)).toEqual({
       kind: 'current',
@@ -1743,7 +1744,20 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     const rollout = contactHealth({ ...enabled, contacts: [contact('new', 1, { release: '0.42.0' }), contact('old', 26 * 60, { release: '0.41.3', baseUrl: 'https://old.example.com' })] }, now);
     expect(rollout).toMatchObject({ kind: 'current', count: 1, releases: ['0.42.0'], deployments: 1, silentDeployments: [] });
     expect(contactHealth({ ...enabled, contacts: [contact('a', 20), contact('b', 30)] }, now)).toEqual({ kind: 'silent', since: minutesAgo(20), warn: true });
-    expect(contactHealth({ disabled: { mode: 'soft', at: minutesAgo(1) }, contacts: [contact('a', 20)] }, now)).toEqual({ kind: 'silent', since: minutesAgo(20), warn: false });
+    expect(contactHealth({ disabled: { mode: 'soft', at: minutesAgo(1) }, status: [], contacts: [contact('a', 20)] }, now)).toEqual({ kind: 'silent', since: minutesAgo(20), warn: false });
+    // A replica is heard at its last contact or its last status report, whichever is later, the rule of the badge (R-BAS-133): one that
+    // reported a minute ago is current, and a deployment whose replica reports is not silent; a report older than its contact changes
+    // nothing.
+    const reporting = { disabled: null, status: [sharedReport('a', 'shared', 2, minutesAgo(1)), sharedReport('us', 'shared', 2, minutesAgo(2))] };
+    expect(contactHealth({ ...reporting, contacts: [contact('a', 20)] }, now)).toMatchObject({ kind: 'current', count: 1, last: minutesAgo(1) });
+    expect(
+      contactHealth({ ...reporting, contacts: [contact('a', 1), contact('us', 12, { baseUrl: 'https://pkgs-us.example.com' })] }, now),
+    ).toMatchObject({ count: 2, silentDeployments: [] });
+    expect(contactHealth({ disabled: null, status: [sharedReport('a', 'shared', 2, minutesAgo(30))], contacts: [contact('a', 20)] }, now)).toEqual({
+      kind: 'silent',
+      since: minutesAgo(20),
+      warn: true,
+    });
     expect(contactHealth({ ...enabled, contacts: [contact('a', 1, { release: '0.42.0' }), contact('b', 2, { release: '0.41.3' })] }, now)).toMatchObject({
       releases: ['0.42.0', '0.41.3'],
     });

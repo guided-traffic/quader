@@ -10610,9 +10610,9 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   the badge says the state (**Contact lost**, **Disable not confirmed**); where a folded card warns about something the badge does not say,
   its head names it in the line after the badge, in the warning's colour with its sign: the first warning in the card's order and "+1",
   "+2" for more, the tooltip naming each ("Address not listed · Token expires soon"). The words: "Web interface not built", "Files through
-  the main installation", "Ingress below the flood figures", "Address not listed", "No address listed", "No recent contact" (none heard
-  while the badge says otherwise), "Different versions", "Deployment without contact", "Valkey unreachable", "Valkey of the main
-  installation" (Q-UI-1667), "Token expired", "Token expires soon". A healthy
+  the main installation", "Ingress below the flood figures", "Address not listed", "No address listed", "Different versions",
+  "Deployment without contact", "Valkey unreachable", "Valkey of the main installation" (Q-UI-1667), "Token expired", "Token expires
+  soon". A healthy
   card's head has none, and an open card shows the lines themselves instead. Inside an open card, **Replicas** and **Tokens** still open
   by themselves on a warning.
 - **Head** ([Q-UI-1641](#q-ui-1641--a-bastions-head-names-its-host-in-grey-one-state-badge-and-its-own-acts-at-the-right)): the fold's
@@ -10679,12 +10679,13 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   [Q-UI-1643](#q-ui-1643--a-pair-of-deployments-under-one-registration-is-legitimate-on-the-card)), a closed section with the count of
   the replicas the server keeps and one line: "Last contact 1 minute ago · version 0.42.0", for a pair of deployments "2 addresses · last
   contact 1 minute ago · version 0.42.0", or a warning, which opens the section by itself: "No replica has made contact for 20 minutes."
-  (no replica heard in the last 5 minutes while the registration is not disabled; a disabled one says "Last contact …" muted), "The
+  (no replica heard in the last 5 minutes while the registration is not disabled, heard being a contact or a status report as for the
+  badge, R-BAS-133, so the warning stands exactly beside **Contact lost**; a disabled one says "Last contact …" muted), "The
   replicas run different versions: 0.42.0, 0.41.3.", "pkgs-us.example.com: no contact for 12 minutes." (a deployment heard within 24
   hours but not in the last 5 minutes beside a current one). Different base URLs are no warning: they are a pair of deployments. Inside,
-  the table **Replica** (the address it connected from and "Version 0.42.0" under its name) and **Last contact**, its rows grouped by
-  deployment under a row "pkgs-eu.example.com · 2 replicas" where there are several. Without a contact, "No replica has made contact yet."
-  in the section's place. *Amended on 2026-11-28 ([bastion.md](bastion.md) R-BAS-137,
+  the table **Replica** (the address it connected from and "Version 0.42.0" under its name) and **Last contact** (when it was last heard),
+  its rows grouped by deployment under a row "pkgs-eu.example.com · 2 replicas" where there are several. Without a contact, "No replica
+  has made contact yet." in the section's place. *Amended on 2026-11-28 ([bastion.md](bastion.md) R-BAS-137,
   [Q-UI-1667](#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused)):*
   the healthy line ends with how the replicas count their limits, "· limits shared through Valkey" or "· limits per replica" (nothing for
   one replica without Valkey), its meaning behind the sign after **Replicas**; its two warnings are "Valkey unreachable: the replicas count
@@ -34146,8 +34147,8 @@ only inside the card.
 **Choice:** (a). The warnings are `headWarnings` of [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts), the rules of
 the lines themselves less the state's: the web interface that builds nothing ("Web interface not built"), a connection whose files still
 come through the main installation ("Files through the main installation"), the edge's figure below the flood figures ("Ingress below the
-flood figures"), a contact's address not listed ("Address not listed") or none listed after a contact ("No address listed"), no replica
-heard while the badge does not say **Contact lost** ("No recent contact"), replicas of different versions ("Different versions"), a
+flood figures"), a contact's address not listed ("Address not listed") or none listed after a contact ("No address listed"), replicas of
+different versions ("Different versions"), a
 deployment silent beside another ("Deployment without contact"), a token expired ("Token expired") or about to ("Token expires soon"). The
 mark is drawn as a section's warning note (the warning's colour at the muted size, its sign before it), not as a badge and not `.warn`,
 which is a status badge; it is focusable only while it has a tooltip, that is with more than one warning. An open card shows the lines
@@ -34157,6 +34158,11 @@ a live read and a change into a warning change nothing, and a Bastion just creat
 Q-UI-1640; code: [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts),
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts);
 the manual: [What a Bastion is](../manual/bastion/what-a-bastion-is.md).
+
+*Amended on 2026-11-30:* the head's "No recent contact" is gone. It stood beside **Connected** because **Replicas** counted handshakes
+only while the badge counts status reports too; both now count a replica as heard at the later of the two (`contactHealth` of
+[bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts), `StateOf` of
+[state.go](../../internal/bastionmain/state.go)), so no replica heard while not disabled is the badge's **Contact lost**.
 
 ### Q-UI-1666 · A repository's image and package list is a table at 1,440 px in both languages; a header longer than its values may wrap, and the name takes 10 rem at least
 

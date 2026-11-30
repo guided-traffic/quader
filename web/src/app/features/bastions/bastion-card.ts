@@ -26,7 +26,7 @@ import { BastionHandover } from './bastion-handover';
 import { BastionLimits } from './bastion-limits';
 import { BastionProjects, CARD_PROJECTS } from './bastion-projects';
 import { BastionSwitches } from './bastion-switches';
-import { ContactHealth, Deployment, Sharing, TokenHealth, contactHealth, deployments, headHosts, newestContact, sharing, sharingWarns, tokenExpiry, tokenHealth } from './bastion-state';
+import { ContactHealth, Deployment, Sharing, TokenHealth, contactHealth, deployments, headHosts, heardAt, newestContact, sharing, sharingWarns, tokenExpiry, tokenHealth } from './bastion-state';
 import { ADDRESS_MARKS, PartsText } from '../../shared/break-parts';
 import { Busy } from '../../shared/ui/busy';
 
@@ -252,7 +252,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
                           ></span
                         >
                       </th>
-                      <td><quader-time-ago [at]="c.contactAt" absolute="title" /></td>
+                      <td><quader-time-ago [at]="heard()(c).at" absolute="title" /></td>
                     </tr>
                   }
                 }
@@ -706,6 +706,8 @@ export class BastionCard {
   });
 
   protected readonly contacts = computed<ContactHealth>(() => contactHealth(this.bastion(), this.now()));
+  /** When each replica was last heard, by a contact or a status report (R-BAS-133): the column **Last contact**. */
+  protected readonly heard = computed(() => heardAt(this.bastion()));
   protected readonly tokens = computed<TokenHealth>(() => tokenHealth(this.bastion(), this.now()));
   /** How the replicas count their limits (R-BAS-137, Q-UI-1667): a word of the healthy line, or a warning about the Valkey. */
   protected readonly shared = computed<Sharing | null>(() => sharing(this.bastion(), this.now()));

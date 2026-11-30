@@ -324,13 +324,33 @@ export function headHosts(bastion: Pick<Bastion, 'contacts'>, now: number): stri
 }
 
 /**
- * What the section **Replicas** says (R-UI-240, Q-UI-1622, Q-UI-1643): `none` before a contact; `silent` when no replica made contact in
- * the last five minutes (`REPORT_FRESH_MS`), since the newest contact, a warning only while the registration is not disabled; otherwise
- * `current` with the replicas heard in the last five minutes, the newest contact and its version, the versions those replicas run (newest
- * contact's first, each once), the number of deployments they report, the deployments that divide the registration's figures (`sharing`,
- * those heard within `DEPLOYMENT_WINDOW_MS`, as the main installation counts them, Q-UI-1668), and the deployments heard within 24 hours
- * but not in the last five minutes beside a current one (`silentDeployments`, each a warning). A replica not heard beside current ones of its deployment is no
- * warning: every rollout leaves its old pods' contacts for 30 days. Different base URLs are no warning: they are a pair of deployments.
+ * When each replica was last heard: the later of its last contact (a handshake) and its last status report, the rule of the state the
+ * main installation computes (`StateOf` of internal/bastionmain/state.go, R-BAS-133). A replica that reports but has not handshaken for
+ * five minutes is heard, as the badge **Connected** says; the column **Last contact** of **Replicas** shows this time.
+ */
+export function heardAt(bastion: Pick<Bastion, 'contacts' | 'status'>): (c: BastionContact) => { readonly ms: number; readonly at: string } {
+  const reported = new Map<string, string>();
+  for (const s of bastion.status) {
+    const was = reported.get(s.replica);
+    if (!was || Date.parse(s.reportedAt) > Date.parse(was)) reported.set(s.replica, s.reportedAt);
+  }
+  return (c) => {
+    const r = reported.get(c.replica);
+    const at = r && Date.parse(r) > Date.parse(c.contactAt) ? r : c.contactAt;
+    return { ms: Date.parse(at), at };
+  };
+}
+
+/**
+ * What the section **Replicas** says (R-UI-240, Q-UI-1622, Q-UI-1643): `none` before a contact; `silent` when no replica was heard (a
+ * contact or a status report, `heardAt`) in the last five minutes (`REPORT_FRESH_MS`), since the newest, a warning only while the
+ * registration is not disabled, which is exactly when the badge says **Contact lost**; otherwise `current` with the replicas heard in the
+ * last five minutes, when the newest was heard and the newest contact's version, the versions those replicas run (newest first, each
+ * once), the number of deployments they report, the deployments that divide the registration's figures (`sharing`, those whose contact
+ * lies within `DEPLOYMENT_WINDOW_MS`, as the main installation counts them, Q-UI-1668), and the deployments heard within 24 hours but not
+ * in the last five minutes beside a current one (`silentDeployments`, each a warning). A replica not heard beside current ones of its
+ * deployment is no warning: every rollout leaves its old pods' contacts for 30 days. Different base URLs are no warning: they are a pair
+ * of deployments.
  */
 export type ContactHealth =
   | { readonly kind: 'none' }
@@ -346,21 +366,22 @@ export type ContactHealth =
       readonly silentDeployments: readonly { readonly host: string; readonly since: string }[];
     };
 
-export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled'>, now: number): ContactHealth {
+export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | 'status'>, now: number): ContactHealth {
   const newest = newestContact(bastion.contacts);
   if (!newest) return { kind: 'none' };
-  const current = bastion.contacts
-    .filter((c) => now - Date.parse(c.contactAt) <= REPORT_FRESH_MS)
-    .sort((a, b) => Date.parse(b.contactAt) - Date.parse(a.contactAt));
-  if (current.length === 0) return { kind: 'silent', since: newest.contactAt, warn: !bastion.disabled };
+  const heard = heardAt(bastion);
+  const latest = (cs: readonly BastionContact[]): string =>
+    cs.map(heard).reduce((a, b) => (b.ms > a.ms ? b : a)).at;
+  const current = bastion.contacts.filter((c) => now - heard(c).ms <= REPORT_FRESH_MS).sort((a, b) => heard(b).ms - heard(a).ms);
+  if (current.length === 0) return { kind: 'silent', since: latest(bastion.contacts), warn: !bastion.disabled };
   const releases = [...new Set(current.map((c) => c.release))];
   const silentDeployments = deployments(bastion)
     .filter((d) => d.host !== '')
+    .map((d) => ({ host: d.host, since: latest(d.contacts) }))
     .filter((d) => {
-      const age = now - Date.parse(d.last);
+      const age = now - Date.parse(d.since);
       return age > REPORT_FRESH_MS && age <= DEPLOYMENT_HEARD_MS;
-    })
-    .map((d) => ({ host: d.host, since: d.last }));
+    });
   const live = new Set(current.map((c) => c.baseUrl).filter((u) => u !== '')).size;
   const sharing = new Set(
     current.filter((c) => c.baseUrl !== '' && now - Date.parse(c.contactAt) <= DEPLOYMENT_WINDOW_MS).map((c) => c.baseUrl),
@@ -368,7 +389,7 @@ export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled'>, n
   return {
     kind: 'current',
     count: current.length,
-    last: newest.contactAt,
+    last: latest(current),
     release: newest.release,
     releases,
     deployments: live,

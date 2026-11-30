@@ -14,7 +14,7 @@ in the warning colour, with "+1" where there are more; open the card for the lin
 |---|---|---|
 | **Connected** | A replica made contact within five minutes | Nothing |
 | **No contact yet** | No replica has completed a handshake | Read the replica's log and the metrics below |
-| **Contact lost**, "No recent contact" | No replica for five minutes, while not disabled | As for `QuaderBastionMainUnreachable` |
+| **Contact lost** | No replica heard for five minutes, while not disabled | As for `QuaderBastionMainUnreachable` |
 | "Different versions" | The replicas run different releases | Wait for the rollout to end |
 | "Deployment without contact" | One deployment silent beside another | Look at that deployment |
 | "Address not listed", "No address listed" | Its callers count as one address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
