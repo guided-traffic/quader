@@ -595,6 +595,12 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   **D6 presented; his answer: "Option D".** Building (`.dev/briefs/d6-public-issuer-wording.md`): the pin rule kept, the criterion of
   the "Public issuer" switch corrected (who can create groups and projects or take a freed path, not open sign-up) in the form's hover,
   the configuration's description, R-CI-005, H-30 (dormant under the default) and the manual; no setting, no behaviour change.
+  **D7 presented (after a restore, may an older values file switch back on what a replayed revocation switched off); his answer, a rule
+  for every declared object:** "Die Values Datei gewinnt immer! Was in der Values Datei steht, kann in der UI und im Backend nicht
+  verändert werden. Values Datei rules them all!" Building (`.dev/briefs/values-rule-them-all.md`): every declared kind listed; `quader
+  migrate` applies the values every time, the development agent's hold for role bindings (Q-AUTHZ-235) removed; every declared object
+  read-only in UI and API, marked as from the values file; H-565 is no gap by his rule (a revocation of a declared object is made in the
+  values, a restore runs with the values in force), H-2367 corrected; no setting, no hold, no command.
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
