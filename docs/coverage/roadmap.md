@@ -701,6 +701,10 @@ contract (Q-ARCH-235) that kit check 8 enforces.
   one `GET` per replica; a lock lost in a forced Sentinel failover costs at most one duplicate
   fetch and leaves one cache entry. R-REPO-049's npm criteria pass in the `scatter` profile,
   including a drain during a cold-cache `npm ci` with no entry for a partial body.
+  *Where shown:* the drain at the engine, in process on the stack: `TestCollapse`, "R-REPO-026 R-REPO-049 R-ARCH-024 a holder that is
+  drained and cancelled mid-body …" ([test/integration/proxy/collapse_test.go](../../test/integration/proxy/collapse_test.go)): the
+  replica that leads a fill of a 400 kB body is drained and cancelled while the body streams; its own client and a follower get `503`
+  with `Retry-After`, the waiter on the other replica takes over and gets the whole body, and no entry exists for the partial body.
 - **E2.10** R-NPM-046's criteria pass, among them `FLUSHALL` and a forced Sentinel failover during
   the scenario list without a failed client operation, conditional requests answered `304` by
   every replica, and an `npm unpublish` whose answer the edge drops. A cache invalidation sent

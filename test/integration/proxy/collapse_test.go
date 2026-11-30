@@ -244,7 +244,9 @@ func TestCollapse(t *testing.T) {
 		t.Logf("waiter served %s after the take, a cold fetch %s", took, cold)
 	})
 
-	t.Run("R-REPO-026 R-ARCH-024 a holder that is cancelled releases with failed and the waiter takes over at once", func(t *testing.T) {
+	// The graceful stop of a replica that leads a fill while the body streams (R-REPO-049's drain during a cold install, at the
+	// engine): the drain, then the cancellation 5 s before the deadline (R-ARCH-024 steps 1 and 4).
+	t.Run("R-REPO-026 R-REPO-049 R-ARCH-024 a holder that is drained and cancelled mid-body releases with failed, the waiter takes over at once and no partial body is stored", func(t *testing.T) {
 		e := newEnv(t)
 		up := e.upstream()
 		up.Set("/"+path, proxytest.Route{Body: tarball, Type: "application/octet-stream", Chunk: 20_000, ChunkDelay: 300 * time.Millisecond})
@@ -253,13 +255,37 @@ func TestCollapse(t *testing.T) {
 		first := make(chan served, 1)
 		go func() { first <- a.artifact(rem, path) }()
 		waitFor(t, "the first fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
+		follower := make(chan served, 1)
+		go func() { follower <- a.artifact(rem, path) }()
 		second := make(chan served, 1)
 		go func() { second <- b.artifact(rem, path) }()
-		time.Sleep(500 * time.Millisecond) // the second request waits on a's flight
+		time.Sleep(500 * time.Millisecond) // the follower joined a's flight, the second request waits on it from b
 		start := time.Now()
+		a.engine.Drain(context.Background())
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		a.engine.Quiesce(ctx)
 		cancel()
+		// b fetches the whole body anew (20 chunks of 300 ms), so nothing it stores can be here yet: a row now is a's partial body.
+		if n := e.number("SELECT count(*) FROM remote_cache_entries"); n != 0 {
+			t.Fatalf("%d entries right after the cancelled fill, want none for its partial body", n)
+		}
+		// A client of the stopped replica gets the whole body or an answer it retries: the shutdown's 503 with Retry-After, or a
+		// cut transfer whose tail was withheld (R-REPO-041).
+		for name, ch := range map[string]chan served{"the leader's own client": first, "the follower on the drained replica": follower} {
+			s := <-ch
+			t.Logf("%s got %d, aborted %v, Retry-After %q", name, s.status, s.aborted, s.header.Get("Retry-After"))
+			switch {
+			case s.status == http.StatusOK && bytes.Equal(s.body, tarball):
+				if name == "the leader's own client" {
+					t.Fatal("the cancelled fetch's own client completed its download")
+				}
+			case s.aborted:
+			case s.status == http.StatusServiceUnavailable && s.header.Get("Retry-After") != "":
+			default:
+				t.Fatalf("%s got %d (aborted %v, Retry-After %q, %v), want the whole body or a retryable answer",
+					name, s.status, s.aborted, s.header.Get("Retry-After"), s.err)
+			}
+		}
 		select {
 		case s := <-second:
 			if s.status != 200 || !bytes.Equal(s.body, tarball) {
@@ -273,11 +299,12 @@ func TestCollapse(t *testing.T) {
 		if took := time.Since(start); took > 10*time.Second {
 			t.Fatalf("took %s", took)
 		}
-		if s := <-first; s.status == 200 && bytes.Equal(s.body, tarball) {
-			t.Fatal("the cancelled fetch's own client completed its download")
-		}
 		if n := up.Count("GET", "/"+path); n != 2 {
 			t.Fatalf("the upstream saw %d GETs, want the cancelled one and the takeover", n)
+		}
+		if n := e.number("SELECT count(*) FROM remote_cache_entries WHERE blob_sha256 = $1", proxytest.SHA256(tarball)); n != 1 ||
+			e.number("SELECT count(*) FROM remote_cache_entries") != 1 {
+			t.Fatalf("%d entries of the whole body, want exactly one entry and it the whole body", n)
 		}
 	})
 
