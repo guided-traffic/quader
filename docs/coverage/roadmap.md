@@ -1645,7 +1645,7 @@ choice stands until the owner objects to it (his rule of 2026-11-22); no walkthr
 
 ### Q-ROAD-1 · Generic local repositories in M1
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The generic format is P1 in the catalog. Even so, sixteen MVP requirements and the load of
 R-HA-052 test against a generic local repository (see [Starting point](#starting-point)). npm and
@@ -1680,7 +1680,7 @@ the sixteen criteria use and leave the rest to F1.
 
 ### Q-ROAD-2 · Backup and restore in the beta
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entries in the decision log: [ADR-078](../decisions.md#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination), [ADR-094](../decisions.md#adr-094--a-configurable-backup-job-writes-consistent-backups-to-s3).
 
@@ -1746,7 +1746,7 @@ named. The ADR log's index row for this question follows the choice above.
 
 ### Q-ROAD-3 · Ecosystems the owner's teams use after npm and NuGet
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-29 after the owner named Ansible Galaxy as a system in use that Quader replaces
 after the beta: that is measured demand, so Ansible Galaxy becomes F0 (P1) ahead of F1, and its 13
@@ -1781,7 +1781,7 @@ The order then follows (b). For Maven, the move is already written down below th
 
 ### Q-ROAD-4 · How the coverage generator learns implementation status
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1813,7 +1813,7 @@ the rule.
 
 ### Q-ROAD-5 · Evidence rules of the coverage generator
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1844,7 +1844,7 @@ as Q-ROAD-5.
 
 ### Q-ROAD-6 · How the end-to-end driver reads and drives the cluster
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The end-to-end tests of E0.13 and E0.14 must measure change propagation and job pick-up from a process that is not a `web` or
 `worker` replica, and the test must not add a second write path to the product before the job API exists (M1).
@@ -1866,7 +1866,7 @@ spec page does not describe it as a feature.
 
 ### Q-ROAD-7 · Which end-to-end jobs run on each push and which nightly
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1893,7 +1893,7 @@ in that respect. (Owner, 2026-11-01: the long legs run nightly and on dispatch, 
 
 ### Q-ROAD-8 · Where vulnerability scanning goes in the beta
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner decided on 2026-10-31 that Quader's own vulnerability scanning and dashboard are part of the beta. M5's
 numbers and its anchors are cited on many pages.
@@ -1915,7 +1915,7 @@ walkthrough, M12, Later), [BETA.md](../projektplan/BETA.md) phase 6, [FULL.md](.
 
 ### Q-ROAD-9 · What WP2.8 builds of R-ARCH-027's load scripts, and where they run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: WP2.8 starts "the load scripts of R-ARCH-027 with k6, running against npm". R-ARCH-027 measures at the replica, with the load
 generator inside the cluster, on a reference environment that does not exist yet; E5.3 gates P-1 to P-17 there. The dev profile is a
@@ -1939,7 +1939,7 @@ unanswered request is when the replica sheds load: Q-ROAD-10.
 
 ### Q-ROAD-10 · What TestNPMPerf fails on when the replica sheds load
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: on a CI runner the CPU of the dev profile's `web` pod (request 250m, `GOMAXPROCS` 1) cannot serve P-8's 1,000
 requests/s of a 50 KiB tarball; on a laptop it serves them at a p99 of 10.7 ms. Before
@@ -1969,7 +1969,7 @@ with Q-ROAD-9, when the reference environment exists.
 
 ### Q-ROAD-11 · The evidence record reads the reports of every test tier
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: exit criterion E5.6 asks for a passing test that names every MVP requirement. On 2026-11-09, 73 of the 545 MVP requirements were
 not in `implemented.txt`, and for many of them the tests that name them were never read: the `coverage-evidence` job read the unit, chart and
@@ -2004,7 +2004,7 @@ the `coverage-evidence` job of [release.yml](../../.github/workflows/release.yml
 
 ### Q-ROAD-12 · A failing test in the report of an earlier run withdraws the requirement and does not fail the evidence job
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: with Q-ROAD-11 the veto of Q-ROAD-5 reaches reports of earlier runs, among them the long nightly legs. The owner's rule of 2026-11-01 is
 that a red long leg is a finding and does not hold the release. `-claims` fails (exit 3) when the committed record claims a requirement that
@@ -2031,7 +2031,7 @@ evidence job.
 
 ### Q-ROAD-13 · The Angular reports are evidence
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: about 500 Vitest specs of `web/src` carry R-UI requirement IDs in their titles (`it('R-UI-002 renders header …')`), and no report of
 them reached the evidence job. R-UI-046 asks that the lint configuration contains four rules and that CI fails on a violation, which no test
@@ -2051,7 +2051,7 @@ noticeable.
 
 ### Q-ROAD-14 · E5.3 closes the beta on the nightly measurements, and the gate on the reference environment stays open
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E5.3 asks that P-1 to P-17 of R-ARCH-027 are met "on the reference environment" in the run that closes M5. That environment
 does not exist ([Q-ROAD-9](#q-road-9--what-wp28-builds-of-r-arch-027s-load-scripts-and-where-they-run), H-491). What runs is the nightly:

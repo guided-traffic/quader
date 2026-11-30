@@ -7039,11 +7039,11 @@ connections; each message names the keys.
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-STOR-1 · Readiness tied to object-storage reachability (INV-12)
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice stays (d). The rationale now covers a node drain during an object-store outage and states that Valkey plays no part in this rule; no requirement text changed.
 
@@ -7103,7 +7103,7 @@ no requirement text.
 
 ### Q-STOR-2 · SHA-512 for every blob or only on demand
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 INV-4 says SHA-512 "where a format needs it".
 
@@ -7129,7 +7129,7 @@ it; the alignment of INV-4's wording is listed as a cross-page consequence.
 
 ### Q-STOR-3 · Owner of build records
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 RET-023 and RET-037 (P1) need build records (catalog `BLD`), but no spec page owns them.
 
@@ -7159,7 +7159,7 @@ consequence.
 
 ### Q-STOR-4 · Cron dialect shared by all schedules
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Storage tasks, retention policies and the maintenance tasks of
 [operations-and-observability.md](operations-and-observability.md) all take schedules. The
@@ -7192,7 +7192,7 @@ day of week 0–6 with Sunday = 0, and the 6-hour minimum checked over four year
 
 ### Q-STOR-5 · Does overwriting a file send the previous content to the trash can?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7216,7 +7216,7 @@ trash can.
 
 ### Q-STOR-6 · Download verification on by default
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7539,7 +7539,7 @@ alone, and that check 20 is not skipped while a route declares. **Applied in the
 
 ### Q-STOR-7 · Status code for an exceeded quota
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7574,7 +7574,7 @@ cross-page consequences.
 
 ### Q-STOR-8 · Copy and move target semantics
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7599,7 +7599,7 @@ copy.
 
 ### Q-STOR-9 · One pattern syntax across retention and permissions
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Retention scopes (R-STOR-038) and permission policies ([authorization.md](authorization.md))
 both match repository keys, paths and package names.
@@ -7635,7 +7635,7 @@ consequence.
 
 ### Q-STOR-10 · Storage maintenance jobs and the storage summary: one task framework, one path
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 This page specified its own run API for storage jobs: `/api/v1/maintenance/gc-runs`,
 `…/orphan-sweeps`, `…/scrub-runs`, a `maintenance_runs` table, `storage.*.schedule` keys and
@@ -7692,7 +7692,7 @@ updated. The matching edits on the operations, API and HA pages are cross-page c
 
 ### Q-STOR-11 · Multi-request uploads across replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Superseded in part by [Q-STOR-174](#q-stor-174--the-tail-is-a-list-of-segments-that-are-read-once-and-the-multipart-upload-is-created-with-the-first-part) (the tail is a list of segments, read once, and the multipart upload is created with the first part) and [Q-STOR-175](#q-stor-175--a-part-upload-is-sent-under-a-freshly-renewed-claim-and-ends-before-its-lease-does) (the part identity is guarded by the claim, the deadline and the store's rule, not by the ETag check alone): where the text below says that small chunks rewrite the tail or that `CompleteMultipartUpload` alone turns a stale part into a failed session, those two decisions apply.
 
@@ -7748,7 +7748,7 @@ its recorded parts and releases its claim).
 
 ### Q-STOR-12 · Counters that several replicas update: usage, quotas and download statistics
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The load exceeds one replica (INV-12), so uploads, deletes and downloads of one repository arrive
 on many replicas at once. Usage counters feed quotas (R-STOR-029) and the storage summary
@@ -7796,7 +7796,7 @@ primary-key read per limit), R-STOR-046, R-STOR-047, and the configuration refer
 
 ### Q-STOR-13 · Exclusion of storage maintenance runs: job key, fenced lease or Valkey lock
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 [ha-and-helm.md](ha-and-helm.md) R-HA-006 lists garbage collection, the orphan sweep and retention
 runs as singleton work under a fenced advisory-lock lease, with every write on the lease's session.
@@ -7846,7 +7846,7 @@ garbage-collection decisions as what the lease fence protects).
 
 ### Q-STOR-14 · Object-store settings the outbound layer does not yet support, and plaintext endpoints
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7877,7 +7877,7 @@ except R-STOR-030, which now states that `ca_file` is supported.
 
 ### Q-STOR-15 · Object-store endpoint without a scheme
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7896,7 +7896,7 @@ development agent would revisit this if a provisioner appears whose host values 
 
 ### Q-STOR-16 · What the spool may delete at start
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The spool directory is scratch space of one pod. Its files are removed at start, and the directory may be a volume that
 holds more than the spool wrote.
@@ -7919,7 +7919,7 @@ the spool, the bullet after the restart rule); the implementation is `NewSpool` 
 
 ### Q-STOR-17 · Replacing a file without overwrite answers 403
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The error row of R-STOR-007 lists 409 for "an existing item and no `overwrite` permission"; R-AUTHZ-006, R-AUTHZ-016 and R-GENERIC-004 say 403.
 
@@ -7936,7 +7936,7 @@ The error row of R-STOR-007 lists 409 for "an existing item and no `overwrite` p
 
 ### Q-STOR-18 · Implicit folders are rows that go with their last child, serialised by row locks
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-STOR-003 says implicit folders are created as parents of a file and removed when their last child goes; a deploy and a delete of the last child can overlap.
 
@@ -7953,7 +7953,7 @@ R-STOR-003 says implicit folders are created as parents of a file and removed wh
 
 ### Q-STOR-19 · A delete is permanent in M1, one event per file, a large subtree by the job items-delete
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-STOR-190](#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then)**: the job decides every batch again, on what the caller holds then (option (a), with the subject the job carries).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-STOR-190](#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then)**: the job decides every batch again, on what the caller holds then (option (a), with the subject the job carries).
 
 R-STOR-018 deletes into the trash can where it is enabled (P1, R-STOR-022), writes the format hook in the same transaction, and removes a subtree above `storage.delete.max_sync_items` by a background job after the permission check.
 
@@ -7970,7 +7970,7 @@ R-STOR-018 deletes into the trash can where it is enabled (P1, R-STOR-022), writ
 
 ### Q-STOR-20 · A listing scans a bounded number of rows and its cursor is the last row scanned
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-STOR-017 omits the entries the caller may not read and pages with a cursor; a caller who may read little of a huge folder would otherwise make one request scan it all.
 
@@ -7987,7 +7987,7 @@ R-STOR-017 omits the entries the caller may not read and pages with a cursor; a 
 
 ### Q-STOR-21 · A folder addressed without its trailing slash is redirected, a download counts after its body was sent
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-STOR-012 says a GET on a folder returns the directory index, whose links are relative to the folder; R-STOR-015 counts a download when Quader answers 200, or 206 from byte 0.
 
@@ -8004,7 +8004,7 @@ R-STOR-012 says a GET on a folder returns the directory index, whose links are r
 
 ### Q-STOR-62 · A listing that ends on a hidden row: its cursor and its cost
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Under Q-STOR-20 a page that reached the scan limit returned the path of the last row it scanned as its cursor. That row may be
 one the caller may not read, and a cursor is base64 JSON, so the client could decode a hidden name (R-AUTHZ-016). A query read
@@ -8034,7 +8034,7 @@ item sorts.
 
 ### Q-STOR-143 · The delete job removes only the items its permission check saw
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-STOR-190](#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then)**: the bound by the highest id stays, and every batch is decided again on what the caller holds then, so the insert in flight is decided too and H-154 is closed.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-STOR-190](#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then)**: the bound by the highest id stays, and every batch is decided again on what the caller holds then, so the insert in flight is decided too and H-154 is closed.
 
 R-STOR-018 decides `delete` for every item of a subtree larger than `storage.delete.max_sync_items` at the request and removes in a
 job. The job listed what it found, so a file that a holder of `deploy` added below the folder between the check and the batch that
@@ -8057,7 +8057,7 @@ horizon stored with the job).
 
 ### Q-STOR-144 · A deploy locks the whole ancestor chain, and `overwrite` is settled before the commit transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Two defects of the link step of a deploy (R-STOR-005, R-STOR-007, R-STOR-017). It held the parent folder `FOR SHARE` and checked that
 the ancestors are folders, not that they exist, so a delete of the subtree that removes the emptied ancestors while the deploy runs
@@ -8083,7 +8083,7 @@ non-auditing form.
 
 ### Q-STOR-145 · A repository's `maxUploadSize` is a validated integer and fails closed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `config.storage.maxUploadSize` (R-STOR-004) was read into an `int64` at deploy time, and the document check only required `storage` to
 be an object. `1e9` was accepted and decoded to zero, which is "no limit"; the limit failed open.
@@ -8102,7 +8102,7 @@ management API gains a migration that rewrites such documents.
 
 ### Q-STOR-146 · A remote fill is an item with its upstream URL and no `artifact.deployed` event
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the proxy stores the artifact of a remote repository as an item of that repository (R-REPO-025) through the item store's one commit
 (Q-ARCH-207). `artifact.deployed` is specified as "a file was stored in a local repository by any upload path" (R-OPS-014), and the cache event
@@ -8123,7 +8123,7 @@ fills appears.
 
 ### Q-STOR-147 · The dev profile's object store keeps its objects over an outage
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the object-store row of R-HA-052 and the acceptance criteria of R-HA-010 stop the store of the local profile by scaling it to 0. The store
 was one pod on an `emptyDir`, so a scale to 0 deleted every object while the metadata kept naming them: after the return every download of content
@@ -8145,7 +8145,7 @@ the local profile moves to a store that cannot use a volume.
 
 ### Q-STOR-148 · What the npm loops may see of an object-store outage
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-HA-052 states the pass condition of the object-store row for the service ("metadata, UI and API succeed throughout; blob transfers answer `503`
 with `Retry-After`") and not for the clients of the load. An `npm ci` with Quader's cache warm still reads every tarball of its lockfile, which are
@@ -8167,7 +8167,7 @@ are back". The development agent would revisit it if npm learns to honour `Retry
 
 ### Q-STOR-149 · An upload that waits for 100 Continue is refused before its body while the circuit is open
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-HA-010 requires that "an upload rejected because the circuit is open [...] be rejected before the body is read (`503` with `Retry-After`), so clients
 that send `Expect: 100-continue` (`dotnet nuget push`, `curl -T`) do not transfer the body at all". R-STOR-036 requires that an upload of content that is already
@@ -8196,7 +8196,7 @@ The development agent would revisit it if a client without `Expect` shows up tha
 
 ### Q-STOR-150 · How long the outage test keeps the store stopped, and what a k6 failure inside it is
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the nightly run 42177273488 failed the 30 s case of `TestHASuite_ObjectStoreOutage` twice. (1) `s3-stop.sh` takes 26 s on a CI runner (the store's pod terminates slowly) and the
 test counted the 30 s from before it, so the store was stopped for 4 s after the script returned: the upload prober, which starts then, made one probe where the test requires at least three
@@ -8217,7 +8217,7 @@ leaving pod) was counted as outside the outage because the k6 line carries the r
 
 ### Q-STOR-151 · A read that finds no object marks the blob missing, and looks once more after the mark
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: finding F-62 ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-202). [ha-and-helm.md](ha-and-helm.md) R-HA-024 says that a read
 of a missing object counts `quader_storage_blobs_damaged_total{status="missing"}` and marks the blob `content_status = 'missing'`; `blob.Store.Open`
@@ -8263,7 +8263,7 @@ outlived its loss was found in review (amended 2026-11-06): Q-STOR-153 makes it 
 
 ### Q-STOR-152 · The chart renders QuaderBlobMissing, severity critical
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: [ha-and-helm.md](ha-and-helm.md) R-HA-045 lists `QuaderBlobMissing` (`increase(quader_storage_blobs_damaged_total{status="missing"}[1h]) > 0`,
 for 0m) among the alerts the chart does not render yet. Until Q-STOR-151 nothing produced the counter outside a test. F-62 was an object store that
@@ -8286,7 +8286,7 @@ severity if remote caches are seen to page operators for losses that healed them
 
 ### Q-STOR-153 · A missing mark heals by itself: a read asks the store again, once per blob and 30 s
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: review of Q-STOR-151. A store that answers 404 for objects that exist, for example a wrong `storage.s3.prefix` that an operator corrects an
 hour later, marks every blob read in that hour `missing`; R-STOR-012 then answers every read of them from PostgreSQL, and before this decision only an
@@ -8370,7 +8370,7 @@ removed.
 
 ### Q-STOR-158 · A project's figure is the sum of its repositories' folded counters, and reports only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-STOR-155 decides that a project shows and is charged the logical size of the files it holds, and says the figure is the base of later
 quotas. The folded counters of R-STOR-003 exist per repository only, count untrashed rows, and R-STOR-029 enforces a repository quota on them.
@@ -8395,7 +8395,7 @@ reads one row, together with the quota's setting and error shape.
 
 ### Q-STOR-162 · The usage recount is a SQL function, and the collector's hold check is a generated query
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8410,7 +8410,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-STOR-166 · The avatar image is a blob of the object store, not a column
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the owner chose "als Blob gespeichert" for the uploaded avatar (R-API-055) and left to the development agent whether that means the content-addressed blob store (INV-4) or a `bytea` column in PostgreSQL. The image is a PNG of 256 x 256 pixels, a few KiB for a drawing and up to about 100 KiB for a photograph.
 
@@ -8428,7 +8428,7 @@ Context: the owner chose "als Blob gespeichert" for the uploaded avatar (R-API-0
 
 ### Q-STOR-167 · A row names the avatar, the blob reference rules keep and collect it
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: a blob that a row references must not be collected (R-STOR-003), and one that no row references must be (R-STOR-024). An avatar's blob is referenced by one or more `user_avatars` rows (identical images deduplicate); it is replaced by an upload, dropped by a removal and by the deletion of the user (`ON DELETE CASCADE`).
 
@@ -8446,7 +8446,7 @@ Context: a blob that a row references must not be collected (R-STOR-003), and on
 
 ### Q-STOR-165 · R-STOR-030 to R-STOR-033 hold for the backup target's client as they do for the blob store's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8463,7 +8463,7 @@ The runtime credential is never read: the target's credential comes from `backup
 
 ### Q-STOR-164 · The blob sink of a restore verifies by hash when it streams and by size when the store copies
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8476,7 +8476,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-STOR-163 · The collector's hold check is part of its claim transaction, and a valid global hold ends a run before its candidates
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8491,7 +8491,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-STOR-168 · The requests whose answer comes when the store has finished the work have no response-header timeout and no byte-idle watchdog, and the idle watchdog of a download measures the network only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8506,7 +8506,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-STOR-170 · The collection run aborts a live session for its idle time and an open one for its age
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8521,7 +8521,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-STOR-171 · A session ends in the transaction that links the item
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8538,7 +8538,7 @@ The session also records the item it committed (`item_id`, from the commit's `Ex
 
 ### Q-STOR-172 · The full collection sweep removes what no session stands for until the orphan sweep is a task of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8558,7 +8558,7 @@ before every batch, and stop at a batch in which nothing moved; a backlog is the
 
 ### Q-STOR-173 · The sessions are counted by `quader_storage_upload_sessions_total`, not by an OCI metric
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-162](../decisions.md#adr-162--the-upload-session-service-is-a-domain-package-under-the-host-and-a-staged-blob-commits-through-the-commit-protocol-with-a-server-side-copy).
 
@@ -8576,7 +8576,7 @@ Its entry in the decision log: [ADR-162](../decisions.md#adr-162--the-upload-ses
 
 ### Q-STOR-174 · The tail is a list of segments that are read once, and the multipart upload is created with the first part
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-162](../decisions.md#adr-162--the-upload-session-service-is-a-domain-package-under-the-host-and-a-staged-blob-commits-through-the-commit-protocol-with-a-server-side-copy).
 
@@ -8594,7 +8594,7 @@ Its entry in the decision log: [ADR-162](../decisions.md#adr-162--the-upload-ses
 
 ### Q-STOR-175 · A part upload is sent under a freshly renewed claim and ends before its lease does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-162](../decisions.md#adr-162--the-upload-session-service-is-a-domain-package-under-the-host-and-a-staged-blob-commits-through-the-commit-protocol-with-a-server-side-copy).
 
@@ -8612,7 +8612,7 @@ Its entry in the decision log: [ADR-162](../decisions.md#adr-162--the-upload-ses
 
 ### Q-STOR-176 · The open sessions of a principal on a repository are capped, an ended session leaves no row, and the session step has a time budget
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8628,7 +8628,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-STOR-180 · A virtual repository of a format with a job-built index holds the generated items of its indexes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the Debian format builds the indexes of a local and of a virtual repository by a job, as signed snapshots served by hash
 (ADR-170). A virtual repository merges its members' indexes into one for every caller and signs it with its own key (R-DEB-025), so
@@ -8649,7 +8649,7 @@ development agent would revisit it if a second format needed a stored merged doc
 
 ### Q-STOR-182 · Generated items are published through one port: blobs first, then one transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a generation of an index is several files (the release documents, the indexes, their by-hash copies) that a client must see
 together or not at all, and the same job writes rows beside them (the generation record, the suite's published numbers).
@@ -8670,7 +8670,7 @@ The development agent would revisit it if a second job-built format wanted a dif
 
 ### Q-STOR-190 · The delete job decides every batch again, on what the subject that asked holds then
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-STOR-018 decides `delete` on every item of a subtree at the request and finishes a subtree above `storage.delete.max_sync_items`
 in the job `items-delete`. The job carried the subject of the request in full and decided only what a storage hook cascades to
@@ -8720,7 +8720,7 @@ H-659). Code: `internal/items/delete.go` (`JobGuard`, `BatchGuard`, `batchGuard`
 
 ### Q-STOR-191 · The delete job finds its repository by ID, and a repository that is gone ends it as done
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The guard of Q-STOR-190 looked the job's repository up by the name the job carries, while the job removes by the repository's ID
 ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-060: a running job holds its repository by the ID, which a move does
@@ -8752,7 +8752,7 @@ holds the name now. The development agent would revisit (c) if a move ever has t
 
 ### Q-STOR-192 · A delete job always carries its bound and its subject, and an empty subtree queues none
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `DeleteArgs.MaxID` zero meant "no bound", a reading kept for jobs queued before the field existed; a subtree that emptied between the
 count and the check queued a job with that zero, which then removed whatever a deploy had put below the folder since, undecided. A
@@ -8774,7 +8774,7 @@ nobody decided. The development agent would revisit it only if a job ever has to
 
 ### Q-STOR-193 · A stopped delete job records why, and a job's error never carries a database's text
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A job its guard stopped left its reason in the job's row only, which the job retention prunes, and no audit trail named the subject
 whose withdrawal stopped it. The job's error is read through `GET /api/v1/system/jobs/{id}` by the job's creator and by every
@@ -8804,7 +8804,7 @@ event table (`artifact.delete_stopped`) and R-OPS-019 (the `detail` of a job's e
 
 ### Q-STOR-194 · A credential whose row is gone stops the job with a reason of its own, and that is the bound of an expired credential
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A token or a session that ended by time does not stop its job (Q-AUTHZ-261). Its row is purged later: a token
 `auth.tokens.retention_after_end` after its expiry or revocation (default 2160 h, at least 1 h), a session 30 days after its end
@@ -8828,7 +8828,7 @@ would revisit (b) if jobs that wait longer than a token's retention become commo
 
 ### Q-STOR-210 · The publication port reuses the blob commit protocol, writes no event and no hook, and a client cannot touch what it wrote
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `items.Publisher.Publish` (Q-STOR-182) is the one writer of generated items. Three questions remained: how the blobs reach the
 store, what a publication records, and how R-STOR-018 keeps a client from deleting or overwriting the result.
@@ -8854,7 +8854,7 @@ publications.
 
 ### Q-STOR-215 · The storage summary counts the generated items of a virtual repository and lists the repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the virtual class of the Debian format (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class of the Debian format (T-17 WP8).
 
 Context: a Debian virtual repository holds the generated items of its merged indexes (Q-STOR-180). R-STOR-028 said that virtual repositories hold no items
 and are not listed.
@@ -8876,7 +8876,7 @@ long for installations with many virtual repositories.
 
 ### Q-STOR-200 · `quader admin storage verify` reads the live blob rows, reports their items, changes nothing, and `--since` selects rows by their creation or state change
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-HA-024 and R-HA-025 name `quader admin storage verify --since <t − storage.gc.grace_period>` and say it prints the number of referenced blobs whose objects are missing; R-HA-052's pod-crash row and exit criterion E5.2 need "no item without its object". The spec did not say what the command reads, what it writes, which credential it holds, how it stays within memory on a large table or what `--since` selects. Verified in this repository: `blobs` has no column for the time a row's object was last needed; its time columns are `created_at`, `state_changed_at`, `checked_at` and `deep_checked_at`; only `items`, `remote_cache_entries`, `ui_assets` and `user_avatars` reference `blobs`.
 
@@ -8894,7 +8894,7 @@ Context: R-HA-024 and R-HA-025 name `quader admin storage verify --since <t − 
 **Applied in the spec:** R-STOR-027 (the operator check and its acceptance criterion), R-HA-052's pod-crash row. Code and tests: [verify.go](../../internal/blob/verify/verify.go), [admin_storage.go](../../cmd/quader/admin_storage.go), `test/integration/storageverify`.
 ### Q-STOR-211 · R-STOR-046's drain criterion runs a real full collection run on the evicted worker and judges the retention half on the probe jobs until retention runs exist
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the criterion has one `worker` run `gc-full` and another a retention run during the drain test of R-HA-059; both finish on the
 remaining workers. Two things stand in the way. A full run on an installation of a few thousand blobs ends in seconds, and a drain that
@@ -8918,7 +8918,7 @@ from the start of the run to the eviction (the test then fails with the finish t
 
 ### Q-STOR-216 · The settle wait of a collection run ends with a pass that started after its deadline
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `TestGarbageCollection` ("the full sweep finds an unreferenced blob...") failed in Test and Release 42818570044 (`gc_test.go:170`): a blob's object was gone and its row stood in state `deleting` after the run that deleted it ended, 1.35 s into a subtest whose settle is 150 ms. The settle wait (step 5 of R-STOR-024) runs a pass over the settled rows, counts the rows still to settle, and left when the deadline (`delete_settle` plus two polls, 180 ms in the tests) had passed. Verified by a test that holds the run for longer than the deadline between the pass and the check: the run ended with its row in `deleting`. A pass is a few statements, so a runner that stalls for 200 ms between two of them is enough. Production meets it only as a delay: the row is dropped by the next run, and an upload that waits for that row (R-STOR-005) waits for it. Nothing is lost and no object is left behind. Not verified: that the failed run was stalled in that place (the log keeps no timing of the passes).
 
@@ -8936,7 +8936,7 @@ Context: `TestGarbageCollection` ("the full sweep finds an unreferenced blob..."
 
 ### Q-STOR-217 · A collection run in its settle wait hands the wait over when its replica begins to stop
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-137 ([architecture.md](architecture.md) Q-ARCH-501): in the nightly 44233617621 the evicted worker's `gc-full` job had deleted
 its objects before the eviction and spent the drain in its settle wait (R-STOR-024 step 5, `delete_settle` 30 s in the drain profile),
@@ -9914,7 +9914,7 @@ connection's checks.
 `verifyExit` ([admin_storage.go](../../cmd/quader/admin_storage.go)).
 ### Q-STOR-270 · A shipper run leaves out a connection that failed and walks on past the rows that wait for it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
@@ -9937,7 +9937,7 @@ recorded failures of a long outage drowned other job failures.
 
 ### Q-STOR-271 · A replay goes on without a connection that cannot be listed, and fails when none can
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
@@ -11383,7 +11383,7 @@ the spec:** R-STOR-098 (the holders' table), R-STOR-099 (the text and `--json`);
 
 ### Q-STOR-486 · A spool file is flushed every 32 MiB while the body arrives, as every large local write is
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found on
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found on
 2026-11-23 beside [vulnerability-scanning.md](vulnerability-scanning.md#q-vuln-225--every-large-write-of-the-scanning-units-is-flushed-every-32-mib-by-the-loaders-mechanism)
 Q-VULN-225: the spool's hashing pass (R-STOR-004) wrote an upload of up to `storage.upload.max_size` (10 GiB by default) with no flush,
 the cause for which the loader of the image scanner's database had been killed for dirty pages (Q-VULN-212). Reproduced by

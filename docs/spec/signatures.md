@@ -3857,7 +3857,7 @@ Acceptance criteria: the coverage generator lists every requirement of stage 3 w
 
 The owner decided Q-SIG-1 to Q-SIG-16 on 2026-11-21 in his working paper, from the options the development agent put to him; the blocks
 keep those options as they were put, translated from the paper's German. Q-SIG-20 onward are the development agent's: each question below
-was decided by the development agent from the listed options, and the owner reviews the choices at the walkthrough. Q-SIG-75 to Q-SIG-95
+was decided by the development agent from the listed options, and the choices stand until the owner objects. Q-SIG-75 to Q-SIG-95
 are stage 3's; Q-SIG-131 to Q-SIG-144 were decided when its first package (the gate) was built, Q-SIG-223 to Q-SIG-232 when its third
 (the screens) was. Q-SIG-233 to Q-SIG-239 were decided when the second half of stage 2's screens was built, Q-SIG-240 when the owner's
 trace of Q-SIG-211 was. The owner confirmed Q-SIG-76, Q-SIG-79 and Q-SIG-80 on 2026-11-22, and decided Q-SIG-211 that day: (a), with a
@@ -4080,7 +4080,7 @@ Status: **Decided by the owner on 2026-11-21** — the development agent's eight
 
 ### Q-SIG-20 · Signatures have a page of their own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4093,7 +4093,7 @@ in the spec:** this page; [README.md](README.md) (the page index).
 
 ### Q-SIG-21 · A signature is stored once per object and subject, reached per repository, and trusted per scope
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-226](../decisions.md#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact).
 
@@ -4109,7 +4109,7 @@ describe. **Applied in the spec:** R-SIG-003, R-SIG-004, R-SIG-008.
 
 ### Q-SIG-22 · The original of a signature that is no item is kept in PostgreSQL, bounded
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It refines INV-4
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It refines INV-4
 ([README.md](README.md#design-invariants)).
 
 Its entry in the decision log: [ADR-226](../decisions.md#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact).
@@ -4126,7 +4126,7 @@ the same kind as OCI's annotations (64 KiB, R-OCI-007), with a bound. **Applied 
 
 ### Q-SIG-23 · A keyless scheme keeps the digest its signature commits to
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an OpenPGP signature, npm's registry signature and a raw key signature carry no key; the signature cannot be matched with the
 content until a key is known, and the owner's decision says an anchor change reads no artifact (Q-SIG-5).
@@ -4141,7 +4141,7 @@ content until a key is known, and the owner's decision says an anchor change rea
 
 ### Q-SIG-24 · A signature without a key, or with a blocked signer, reads "Signed · signer not trusted"
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4155,7 +4155,7 @@ making it trusted. **Applied in the spec:** R-SIG-003, R-SIG-006, R-SIG-008, R-S
 
 ### Q-SIG-25 · An artifact's state is the best of its signatures, and an invalid one alone shows "Invalid"
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4168,7 +4168,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-26 · The scope is the project of the addressed repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-227](../decisions.md#adr-227--trust-anchors-of-four-kinds-in-three-scopes-and-the-administrator-decides-whether-project-owners-add-their-own).
 
@@ -4183,7 +4183,7 @@ Its entry in the decision log: [ADR-227](../decisions.md#adr-227--trust-anchors-
 
 ### Q-SIG-27 · A Sigstore identity carries its trust root
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4195,7 +4195,7 @@ installation holds more than a handful of identities against one own root. **App
 
 ### Q-SIG-28 · The verifiers are four libraries in process
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-226](../decisions.md#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact).
 
@@ -4209,7 +4209,7 @@ Its entry in the decision log: [ADR-226](../decisions.md#adr-226--quader-detects
 
 ### Q-SIG-29 · nuget.org's preset ships the timestamping roots its countersignatures need
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It completes Q-SIG-4
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It completes Q-SIG-4
 without widening it.
 
 Context: nuget.org's repository certificates are of 2018 to 2021, 2021 to 2024 and 2024 to 2027; a package countersigned with an older one
@@ -4231,7 +4231,7 @@ in the spec:** R-SIG-007, R-SIG-017, R-SIG-029.
 
 ### Q-SIG-30 · A CA anchor requires code signing and may restrict the subject
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-227](../decisions.md#adr-227--trust-anchors-of-four-kinds-in-three-scopes-and-the-administrator-decides-whether-project-owners-add-their-own).
 
@@ -4244,7 +4244,7 @@ Its entry in the decision log: [ADR-227](../decisions.md#adr-227--trust-anchors-
 
 ### Q-SIG-31 · Debian's upstream keys stay the remote's condition and are no anchor
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4255,7 +4255,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-32 · An attachment tag is recognised by its name and gets no version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4268,7 +4268,7 @@ spec:** R-SIG-024; [formats/oci.md](formats/oci.md) R-OCI-016.
 
 ### Q-SIG-33 · What the background fetch asks for, when and how much
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-226](../decisions.md#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact).
 
@@ -4282,7 +4282,7 @@ Its entry in the decision log: [ADR-226](../decisions.md#adr-226--quader-detects
 
 ### Q-SIG-34 · The keys of a local, a remote and a virtual npm repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Put to the owner
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Put to the owner
 as a question, because a client's result changes ([H-1176](#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature)).
 
 | Option | What it means | For | Against |
@@ -4295,7 +4295,7 @@ as a question, because a client's result changes ([H-1176](#h-1176--through-a-vi
 
 ### Q-SIG-35 · npm attestations are served below the registry URL, and a local bundle only when npm can verify it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4307,7 +4307,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-36 · NuGet lists no repository signatures resource
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4318,7 +4318,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-37 · Ansible signatures of a local version arrive through the management API
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Supersedes in part
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Supersedes in part
 [Q-ANS-14](formats/ansible.md#q-ans-14--signatures-pass-through-quader-signs-nothing-and-verifies-nothing).
 
 | Option | What it means | For | Against |
@@ -4332,7 +4332,7 @@ R-SIG-031.
 
 ### Q-SIG-38 · A generic sibling's scheme is read from its content
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4343,7 +4343,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-39 · Anchors, blocks and the switch are security settings
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4355,7 +4355,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-40 · The origin of an upload is a snapshot at the item
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-226](../decisions.md#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact).
 
@@ -4372,7 +4372,7 @@ expired.
 
 ### Q-SIG-41 · A time proof counts only from a log or an authority the scope trusts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4383,7 +4383,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-42 · What the journal carries of signatures
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4394,7 +4394,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-43 · The contract gains a signature method every format implements, at version 8
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4405,7 +4405,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-44 · The API and the screens
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4416,7 +4416,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-45 · The bounds and their defaults
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4427,7 +4427,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-46 · The three ways are tested with real signatures made in process
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4439,7 +4439,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-47 · A detector names paths, the core resolves them in the event's repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: R-SIG-022
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: R-SIG-022
 names a `SignatureEvent` and a candidate with a 32-byte subject, but a generic file's signature can be committed before the file, a
 Debian `Release.gpg` before its `Release`, and an npm bundle names its tarball by path; a detector runs no SQL.
 
@@ -4455,7 +4455,7 @@ a moved tag and a refilled document leave no stale attachment (R-SIG-004). **App
 
 ### Q-SIG-48 · An OCI signature's object is its manifest, and signed content has a locator
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: the table
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: the table
 of R-SIG-003 keys an object by its own SHA-256 and allows a locator "a layer index"; a referrers tag's index names a referrer by its
 manifest's digest, not by its layer's; the candidate's `SignedContent` has no column.
 
@@ -4469,7 +4469,7 @@ manifest's digest, not by its layer's; the candidate's `SignedContent` has no co
 
 ### Q-SIG-49 · An object above the bound is recorded and born malformed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: R-SIG-013
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: R-SIG-013
 says an object above `signatures.max_object_size` is `malformed` (`limits_exceeded`), while the table of R-SIG-003 bounded `size` to
 256 KiB, so the row could not exist.
 
@@ -4482,7 +4482,7 @@ says an object above `signatures.max_object_size` is `malformed` (`limits_exceed
 
 ### Q-SIG-50 · npm's registry signature has its message as its subject
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: npm's
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: npm's
 registry signature signs `<name>@<version>:<integrity>`; a remote's document is stored before its tarball, whose SHA-256 is then not
 known (the document names the SHA-512).
 
@@ -4495,7 +4495,7 @@ known (the document names the SHA-512).
 
 ### Q-SIG-51 · A remote's npm attestations are stored at the path of their endpoint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4506,7 +4506,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-52 · The origin is recorded at every file a client sent
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4517,7 +4517,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-53 · The signing key is ECDSA P-256 with a code-signing certificate
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner is asked
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner is asked
 whether his company CA issues ECDSA certificates (the plan's section "With the owner").
 
 Context, verified on 2026-11-21: npm's client accepts registry keys of the type `ecdsa-sha2-nistp256` only (npm's documentation); sigstore-go
@@ -4536,8 +4536,8 @@ development agent would revisit it if the owner's CA issues RSA only. **Applied 
 
 ### Q-SIG-54 · Where the key lives in each way, and the Helm values win
 
-Status: **Decided by the development agent** — selected from the options below, within the owner's reading r8 ("Helm wins"); the owner
-reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below, within the owner's reading r8 ("Helm wins"); it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4549,7 +4549,7 @@ reviews it at the walkthrough.
 
 ### Q-SIG-55 · The upload is a certificate request for a key Quader makes; an import is a detail
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4562,7 +4562,7 @@ Debian's keys are generated by Quader the same way, with an import beside it. **
 
 ### Q-SIG-56 · Only the worker holds the key, and a job signs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It refines Q-SIG-13
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It refines Q-SIG-13
 (a), "the key only in worker pods".
 
 | Option | What it means | For | Against |
@@ -4575,7 +4575,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-57 · A new key is announced before it signs, old npm signatures stay, attestations are made again
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context, verified on 2026-11-21 in pacote: npm compares a version's publish time with its key's `expires`, an expired key aborts the run, and a
 signature whose key the keys answer lacks aborts it too; a registry that offers keys makes every unsigned package "missing".
@@ -4591,7 +4591,7 @@ R-SIG-045, R-SIG-048.
 
 ### Q-SIG-58 · npm: Quader signs the versions of local repositories only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4602,7 +4602,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-59 · npm: signed right after the publish, and what was stored before by a background pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4614,7 +4614,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-60 · npm: Quader's attestations are not served through npm's attestations endpoint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context, verified on 2026-11-21 in pacote 22.0.1 and sigstore-js: npm verifies attestations with sigstore-js's defaults, one transparency-log
 entry and, for a certificate, one certificate-transparency entry, against the public Sigstore trust root fetched from its own TUF mirror only;
@@ -4631,8 +4631,8 @@ handling.
 
 ### Q-SIG-61 · The statement: in-toto v1 with a receipt predicate of Quader's own, without trust states
 
-Status: **Decided by the development agent** — selected from the options below, within the owner's list of Q-SIG-11 (a); the owner reviews it
-at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below, within the owner's list of Q-SIG-11 (a); it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4646,7 +4646,7 @@ the receipt. Revisited at stage 3 and kept: no verification summary
 
 ### Q-SIG-62 · The envelope: a Sigstore bundle with a DSSE envelope and the leaf certificate
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4659,7 +4659,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-63 · No transparency log and no timestamp authority in stage 2
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Put to the owner as a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Put to the owner as a
 question, because his own Sigstore (Q-SIG-15) could provide both.
 
 | Option | What it means | For | Against |
@@ -4672,7 +4672,7 @@ question, because his own Sigstore (Q-SIG-15) could provide both.
 
 ### Q-SIG-64 · An attestation is made after the first verdicts, and made again on a change of malware state or identity
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4684,7 +4684,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-65 · Attestations live in the store of stage 1; OCI as a referrer, every other format through the API
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It widens the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It widens the
 exception of [Q-SIG-22](#q-sig-22--the-original-of-a-signature-that-is-no-item-is-kept-in-postgresql-bounded) to INV-4.
 
 | Option | What it means | For | Against |
@@ -4697,7 +4697,7 @@ exception of [Q-SIG-22](#q-sig-22--the-original-of-a-signature-that-is-no-item-i
 
 ### Q-SIG-66 · Quader's referrer never stands where cosign would stop reading an older signature
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Put to the owner as a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Put to the owner as a
 question, because a client's limit decides it (his rule of 2026-11-19).
 
 Context, verified on 2026-11-21 in the source of cosign 3.1.4 and go-containerregistry 0.22.1: cosign lists every referrer, keeps each
@@ -4719,7 +4719,7 @@ hidden flag `--new-bundle-format=false` restores the older reading, which a veri
 
 ### Q-SIG-67 · The format names what Quader attests, and the contract rises to version 10
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4731,7 +4731,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-68 · Ansible Galaxy: Quader does not sign local collections in stage 2
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Put to the owner as a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Put to the owner as a
 question: by the measure of Q-SIG-10 a check by one command exists (`ansible-galaxy collection verify --keyring`), but he named Debian and npm.
 
 | Option | What it means | For | Against |
@@ -4743,7 +4743,7 @@ question: by the measure of Q-SIG-10 a check by one command exists (`ansible-gal
 
 ### Q-SIG-69 · Debian: the repository keys get no certification by the identity
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4754,7 +4754,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-70 · The signing identity is a section of the Signatures settings page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4766,7 +4766,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-71 · The client setup gains a tab Verify while an identity is current
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4778,7 +4778,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-72 · The trusted root and the chain are public
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4789,7 +4789,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-73 · A hardware or cloud key store is not in scope
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Q-SIG-13 (c), a KMS
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Q-SIG-13 (c), a KMS
 or HSM, was not the owner's choice.
 
 | Option | What it means | For | Against |
@@ -4801,7 +4801,7 @@ or HSM, was not the owner's choice.
 
 ### Q-SIG-74 · A restore keeps the uploaded identity, also in another installation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4813,7 +4813,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-75 · The gate is a setting of the repository alone
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner chose "per repository a detail setting" (Q-SIG-9 (b)) and did not choose "a switch of the installation" (Q-SIG-9 (c),
 against it: "most public packages are not publisher-signed"). The malware gate has an installation switch because the owner asked for one
@@ -4850,7 +4850,7 @@ your own signers." **Applied in the spec:** R-SIG-061, R-SIG-062, R-SIG-074;
 
 ### Q-SIG-77 · Chosen anchors are named by scope and key, and the anchors' own restrictions narrow
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4864,7 +4864,7 @@ again, as its material can be edited in place anyway (R-SIG-034). **Applied in t
 
 ### Q-SIG-78 · Only a publisher's signature or a provenance passes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It follows the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It follows the
 owner's decision Q-SIG-1 ("the icon stands for what proves the publisher's origin; a registry's signature is in the details").
 
 Its entry in the decision log: [ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed).
@@ -4914,7 +4914,7 @@ carries no badge (R-SIG-009), and a Debian remote stores only releases its upstr
 
 ### Q-SIG-81 · The format names what the gate judges, and the contract rises by one
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed).
 
@@ -4928,7 +4928,7 @@ Its entry in the decision log: [ADR-231](../decisions.md#adr-231--a-repository-c
 
 ### Q-SIG-82 · OCI: the gate is on manifests, an index covers its children, and an attachment is known by its content
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a signature covers a manifest's digest; `cosign sign` of a tag signs the index of a multi-platform image and its children only with
 `--recursive` (cosign's `cmd/cosign/cli/sign/sign.go`, read 2026-11-21); a layer belongs to every image that names it.
@@ -4948,7 +4948,7 @@ signature's `artifactType` passed the gate and the image scanning (R-SIG-063's t
 
 ### Q-SIG-83 · A virtual repository: its own gate and the holding member's, each in its own scope
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4960,7 +4960,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-84 · A narrowing reaches the gate at once by subtraction, a widening after the recomputation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the trust rows lag a change of anchors by the recomputation (R-SIG-012), minutes for a million signatures (H-1175); a block is the
 administrator's answer to a stolen key (Q-SIG-7).
@@ -4976,7 +4976,7 @@ administrator's answer to a stolen key (Q-SIG-7).
 
 ### Q-SIG-85 · Pending: priority work and a bounded wait, then 503
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner decided
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner decided
 the same for the malware gate (Q-MAL-3).
 
 | Option | What it means | For | Against |
@@ -4989,7 +4989,7 @@ the same for the malware gate (Q-MAL-3).
 
 ### Q-SIG-86 · One code for a refusal, one for pending, in the shapes that exist
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5001,7 +5001,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-87 · One decision, one wait, in the order of what was found before what is missing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5013,7 +5013,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-88 · A release per repository and artifact, by whoever triages in the security dashboard
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Q-SIG-9 named
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Q-SIG-9 named
 "releases" among what the gate brings; the owner's note at the malware gate placed releases in the security dashboard ("Funde gehen in
 Security-Dashboard", Q-MAL-5).
 
@@ -5028,7 +5028,7 @@ Security-Dashboard", Q-MAL-5).
 
 ### Q-SIG-89 · Metadata documents list what the gate refuses
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5039,7 +5039,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-90 · A preview before switching on, and an impact before a narrowing, both bounded
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5051,7 +5051,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-91 · No report mode: the preview shows what the gate would refuse
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The malware gate has
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The malware gate has
 none either (Q-MAL-36); the catalog entry BEYOND-019 names "off, audit or enforce".
 
 | Option | What it means | For | Against |
@@ -5063,7 +5063,7 @@ none either (Q-MAL-36); the catalog entry BEYOND-019 names "off, audit or enforc
 
 ### Q-SIG-92 · No verification summary of the gate's decision
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It is the revisit
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It is the revisit
 Q-SIG-61 named for stage 3.
 
 | Option | What it means | For | Against |
@@ -5075,7 +5075,7 @@ Q-SIG-61 named for stage 3.
 
 ### Q-SIG-93 · A project anchor counts for the gate of its project's repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The administrator
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The administrator
 decides whether project Owners add anchors (the owner's r4 of Q-SIG-16, default off).
 
 | Option | What it means | For | Against |
@@ -5089,7 +5089,7 @@ decides whether project Owners add anchors (the owner's r4 of Q-SIG-16, default 
 
 ### Q-SIG-94 · The Bastion learns a narrowing as content entries for the gated repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5100,7 +5100,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-95 · No end-to-end case, one measurement by hand
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5111,7 +5111,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-96 · The ClamAV definitions declare no signature: their containers' signature is the import's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Taken when the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Taken when the
 format `clamav` (a system format, [formats/clamav.md](formats/clamav.md)) met the contract's version 8, which asks every format for its
 declaration.
 
@@ -5134,7 +5134,7 @@ second, weaker statement of a fact the import already decided. The development a
 
 ### Q-SIG-97 · The background fetch is a job of the worker with a state row per target
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: R-SIG-026
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: R-SIG-026
 says what is fetched and how much, not where it runs; "per remote and replica" bounds it; a refresh needs the time of the last fetch.
 
 | Option | What it means | For | Against |
@@ -5150,7 +5150,7 @@ the member's schema are the package of R-SIG-040's. **Applied in the spec:** R-S
 
 ### Q-SIG-98 · A HEAD goes through the background upstream, and "no referrers API" is a 404 or a 405
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5161,7 +5161,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-99 · A mirror asks for the signatures of every kept tag in every pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5173,7 +5173,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-100 · A refresh is queued by a client's tag whose revalidation kept the document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5184,7 +5184,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-101 · Evicting a remote's manifest takes the items of its attachments
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: a remote's
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: a remote's
 attachment tags are cache entries (tag documents) with an alias item of their manifest; a referrer is an alias item of its own.
 
 | Option | What it means | For | Against |
@@ -5196,7 +5196,7 @@ attachment tags are cache entries (tag documents) with an alias item of their ma
 
 ### Q-SIG-102 · A posted Ansible signature is checked without a key and recorded for the job
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: R-SIG-031
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: R-SIG-031
 says a posted signature is checked before it is stored; the key of an anchor and the OpenPGP verifier are the trust step's (package 2), and
 an OpenPGP signature cannot be matched with its content without a key.
 
@@ -5211,7 +5211,7 @@ R-SIG-031; [api/openapi.yaml](../../api/openapi.yaml) `addAnsibleVersionSignatur
 
 ### Q-SIG-103 · An npm local document carries no dist.attestations in stage 1
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: R-SIG-028
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: R-SIG-028
 says a local version with a servable bundle carries `dist.attestations`; a local document is rendered once per revision and cached
 (R-NPM-013), and a verdict of the trust step changes no revision.
 
@@ -5224,7 +5224,7 @@ says a local version with a servable bundle carries `dist.attestations`; a local
 
 ### Q-SIG-104 · The image scanning leaves out what is a signature in its repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5240,7 +5240,7 @@ decision meant to leave out are attachments by R-SIG-063.
 
 ### Q-SIG-105 · Debian's coverage is an optional interface of the format over the remote's parsed rows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5251,7 +5251,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-106 · One table of fetch state for both stages, keyed by target, with the subject beside it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: stage 1's
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: stage 1's
 background fetch (R-SIG-026) keeps its state per target; stage 3's gate (R-SIG-067) had specified a table of the same name keyed by the
 subject, with `due`, `asked`, `failed` and `not_before`. Two tables of one fact drift; the gate is specified, not built.
 
@@ -5271,7 +5271,7 @@ spec:** R-SIG-026, R-SIG-067, R-SIG-076.
 
 ### Q-SIG-107 · Posting and removing an Ansible signature are audit events of the format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: the
 operations of R-SIG-031 change what a version document serves and what the signature store holds; R-SIG-039's events are package 2's and
 name no format's write.
 
@@ -5285,7 +5285,7 @@ name no format's write.
 
 ### Q-SIG-108 · The fetch switch waits for the member of R-SIG-040, and the manual promises none
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: the job
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: the job
 reads `signatures.fetch` from the repository document (default `true`); the document refuses an unknown member (R-REPO-008), and the member
 `signatures` with its schema, its validation and its place in the settings is R-SIG-040's, package 2.
 
@@ -5300,7 +5300,7 @@ local or a virtual one, R-SIG-040), and the user manual says again that an admin
 
 ### Q-SIG-109 · The trust step judges the evidence the check stored
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: the
 trust step reads no blob, no item and no upstream (R-SIG-012), but a Sigstore bundle, a Notation envelope and a NuGet `.p7s` live in a
 layer, an item or a package, and the signer columns are bounded to 64 KiB of what the screens show.
 
@@ -5315,7 +5315,7 @@ untrusted). **Applied in the spec:** R-SIG-003, R-SIG-012; migration 00098.
 
 ### Q-SIG-110 · What the store decides of mixed verdicts, epochs and narrowing writes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5326,7 +5326,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-111 · Discovery walks the items by a cursor and starts a new pass once a day
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: "items
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: "items
 that have no attachment yet" are almost every item, because most content carries no signature.
 
 | Option | What it means | For | Against |
@@ -5339,7 +5339,7 @@ that have no attachment yet" are almost every item, because most content carries
 
 ### Q-SIG-112 · The first step of the check that fails decides
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5351,7 +5351,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-113 · cosign's older layout is converted to a bundle of version 0.1
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5362,7 +5362,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-114 · A trust root knows a log by its key ID and an authority by its key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5374,7 +5374,7 @@ R-SIG-007.
 
 ### Q-SIG-115 · What a keyless check can tell without a key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5385,7 +5385,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-116 · Every NuGet part checks the primary signature and the package
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5398,7 +5398,7 @@ receipt; the signature content takes CRLF or LF; a Zip64 package is `unsupported
 
 ### Q-SIG-117 · A CA anchor's leaf carries codeSigning explicitly
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5409,7 +5409,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-118 · The time of a signature in a scope
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5420,7 +5420,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-119 · What a block matches
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5431,7 +5431,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-120 · The shipped anchors' titles, presets and the version a refresh compares
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5442,7 +5442,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-121 · The bounds and checks of anchor material the table leaves open
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5453,7 +5453,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-122 · Anchors of the configuration are a map and their material a mounted file
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5464,7 +5464,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-123 · The API: the project list, the virtual members and the original
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5475,7 +5475,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-124 · A version's details are a tab Signatures, and the badge opens it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context:
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context:
 R-SIG-035 names "a section Signatures of the version page"; the version page is tabs (R-UI-111), and its Details tab holds the format's
 metadata and the repositories.
 
@@ -5490,7 +5490,7 @@ several repositories lists each under its name and class. **Applied in the spec:
 
 ### Q-SIG-125 · The shields of the badge, and each signature's own verdict
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context:
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context:
 R-SIG-035 says "a shield mark"; the icon font is Material Icons Outlined, whose `verified_user` is the malware scan's "No malware found".
 
 | Option | What it means | For | Against |
@@ -5502,7 +5502,7 @@ R-SIG-035 says "a shield mark"; the icon font is Material Icons Outlined, whose 
 
 ### Q-SIG-126 · A file's page carries the badge as a fact and the details in a closed section
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5514,7 +5514,7 @@ names the version's Files tab. **Applied in the spec:** R-SIG-035, R-SIG-032.
 
 ### Q-SIG-127 · The format descriptor names the kinds of signature its format knows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: a
 version without a signature says "Signatures this format knows: Notation, cosign." (R-SIG-009); the API's answers of a version carry no
 such list.
 
@@ -5527,7 +5527,7 @@ such list.
 
 ### Q-SIG-128 · The fetch of a well-known registry's signatures is an administrator's setting
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Context: R-SIG-026
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: R-SIG-026
 advises `signatures.fetch: false` for Docker Hub without an account, and Docker Hub is a well-known repository of the project `upstream`,
 whose members are the product's except the narrowing ones (R-REPO-069), so the setting answered `managed_by_product` there.
 
@@ -5540,7 +5540,7 @@ whose members are the product's except the narrowing ones (R-REPO-069), so the s
 
 ### Q-SIG-129 · The admin page's controls: a table of anchors, a dialog per form, the switch saved on its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5553,7 +5553,7 @@ R-SIG-036.
 
 ### Q-SIG-130 · The security dashboard's view of signatures
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5564,7 +5564,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-131 · The gate reads its rows in a statement of its own where a gate applies
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Taken when package 1
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Taken when package 1
 of stage 3 was built.
 
 Context: R-SIG-064 asked for the counting signatures and their trust rows to be joined into the item lookup's statement, as the malware
@@ -5582,7 +5582,7 @@ not know.
 
 ### Q-SIG-132 · The contract rises to version 9, and SignatureVerdicts gains Refuse
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-063 said the contract rises to 10 after stage 2's 9; stage 2 is not built, and its package that adds the attestation's
 method may land after this one.
@@ -5598,7 +5598,7 @@ R-SIG-063, R-SIG-064; [architecture.md](architecture.md) R-ARCH-008.
 
 ### Q-SIG-133 · Debian refuses only a gate setting that would do something
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5609,7 +5609,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-134 · Anchors stored while the gate is off are no constraint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-061 says `anchors` while `onlyVerified` is false is stored and does nothing; its table of changes does not say what a change of
 the list alone is while the gate is off, nor what a replay takes from such a list.
@@ -5623,7 +5623,7 @@ the list alone is while the gate is off, nor what a replay takes from such a lis
 
 ### Q-SIG-135 · Any change of an anchor's material narrows it for the gate
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5635,7 +5635,7 @@ spec:** R-SIG-066.
 
 ### Q-SIG-136 · One decision, one wait lives in the gate's package
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5646,7 +5646,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-137 · A pending answer is recorded and counted as the malware gate's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5657,7 +5657,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-138 · A well-known repository takes the member from an administrator, a system one keeps it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. One rule with
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. One rule with
 [Q-SIG-128](#q-sig-128--the-fetch-of-a-well-known-registrys-signatures-is-an-administrators-setting), which made `signatures` an
 administrator's member on a well-known repository for its fetch switch; this block extends the same rule to the gate's two fields.
 
@@ -5670,7 +5670,7 @@ administrator's member on a well-known repository for its fetch switch; this blo
 
 ### Q-SIG-139 · The trust step signals every waiting download
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5681,7 +5681,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-140 · An unstored body through a gated remote answers pending
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: during an outage of the object store the remote engine passes a body on unstored (R-STOR-036); the malware gate decides it on its
 digest's row.
@@ -5695,7 +5695,7 @@ digest's row.
 
 ### Q-SIG-141 · The integration area tests the gate through /files/, the rest at the unit tier
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-065 and R-SIG-067 named npm with the company's Sigstore and an OCI stub with a Notation key for their integration tests;
 both need a signing service or a CA chain of the test in the stack.
@@ -5710,7 +5710,7 @@ R-SIG-065, R-SIG-067, R-SIG-078.
 
 ### Q-SIG-142 · Every refusal is written to the list of refused downloads
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5721,7 +5721,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-143 · What a format derives or stores as a document is GateNone
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-063's table names the artifacts of NuGet, npm and Ansible Galaxy and leaves the other items they store unnamed.
 
@@ -5737,7 +5737,7 @@ download of that `.nupkg`, the signature gate among them.
 
 ### Q-SIG-144 · The block's epoch is named anchor_epoch
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-066 first named the column `signature_blocks.epoch`; R-ARCH-009 reserves the names `epoch`, `revision`, `rev_seq` and `*_version`
 for revision columns a client holds, which a restore raises.
@@ -5752,7 +5752,7 @@ current value. **Applied in the spec:** R-SIG-066.
 
 ### Q-SIG-145 · The identity's states move by a table, a retired identity never comes back, a previous one does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Stage 2's first
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Stage 2's first
 package; R-SIG-045 named the states and left the moves between them open.
 
 | Option | What it means | For | Against |
@@ -5766,7 +5766,7 @@ R-SIG-045, R-SIG-046. Code: [states.go](../../internal/signing/states.go), [stor
 
 ### Q-SIG-146 · The API's refusals beyond the three the specification names, and the public answers without an identity
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5778,7 +5778,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-147 · The key request's defaults are the server's too, and its bounds
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5789,7 +5789,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-148 · One row of the signing's state, and the code of the last attempt at the work
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5800,7 +5800,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-149 · Retiring an uploaded identity drops its sealed key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It amends the CHECK
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It amends the CHECK
 of R-SIG-045's table: an upload holds a sealed key while it is not retired.
 
 | Option | What it means | For | Against |
@@ -5812,7 +5812,7 @@ of R-SIG-045's table: an upload holds a sealed key while it is not retired.
 
 ### Q-SIG-150 · The job's frame: kinds the packages register, one discovery step per run, a job that only switches without a kind
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5823,7 +5823,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-151 · The identity's files are read again from every second, as the TLS pairs are
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It changes R-SIG-058's
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It changes R-SIG-058's
 lower bound of `signing.identity.reload_interval` from 10 s to 1 s.
 
 | Option | What it means | For | Against |
@@ -5835,7 +5835,7 @@ lower bound of `signing.identity.reload_interval` from 10 s to 1 s.
 
 ### Q-SIG-152 · The identity's migration adds the column of the issued signatures; the attestations' keys come with the attestations
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5846,7 +5846,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-153 · A worker keeps the key of the files and the one before it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5857,7 +5857,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-154 · A removal and a retirement yield no entry of the Bastion's feed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5868,7 +5868,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-155 · The public material: a PEM chain, both answers cacheable for a minute
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5879,7 +5879,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-156 · The npm format reads Quader's keys and signatures through its data port
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Stage 2's second
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Stage 2's second
 package; R-SIG-050 says what the documents and the keys endpoint serve and leaves open how the format, which runs no SQL (R-ARCH-008),
 learns it.
 
@@ -5894,7 +5894,7 @@ learns it.
 
 ### Q-SIG-157 · One operation signs the due versions of a package together
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-SIG-050 raises a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-SIG-050 raises a
 package's revision "once per package and job run"; the frame of Q-SIG-150 runs one row per operation.
 
 | Option | What it means | For | Against |
@@ -5907,7 +5907,7 @@ package's revision "once per package and job run"; the frame of Q-SIG-150 runs o
 
 ### Q-SIG-158 · A publish writes its work only while signing is on and an identity is current
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5919,7 +5919,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-159 · A document serves a signature by its identity's state, read in the document's statement
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-SIG-045 says
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-SIG-045 says
 which identities' signatures are on the wire; R-SIG-048 raises the revisions when that changes.
 
 | Option | What it means | For | Against |
@@ -5933,7 +5933,7 @@ which identities' signatures are on the wire; R-SIG-048 raises the revisions whe
 
 ### Q-SIG-160 · The job compares what the documents serve in every run and raises the revisions itself
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5946,7 +5946,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-161 · npm's signatures are written through a signature store of their own, whatever signatures.enabled
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Stage 1's store is
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Stage 1's store is
 built only while `signatures.enabled` is true (R-SIG-040).
 
 | Option | What it means | For | Against |
@@ -5958,7 +5958,7 @@ built only while `signatures.enabled` is true (R-SIG-040).
 
 ### Q-SIG-162 · A signature made again after a retirement replaces the retired one's attachment
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5969,7 +5969,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-163 · The client setup's tab Verify comes with the attestations
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-SIG-055 names one
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-SIG-055 names one
 tab for `npm.verify.signatures` and for every client's attestation check.
 
 | Option | What it means | For | Against |
@@ -5982,7 +5982,7 @@ tab for `npm.verify.signatures` and for every client's attestation check.
 
 ### Q-SIG-170 · The section's forms are dialogs; the request stands in the section
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The first half of
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The first half of
 package 4; R-SIG-056 names the controls and leaves their form open.
 
 | Option | What it means | For | Against |
@@ -5996,7 +5996,7 @@ package 4; R-SIG-056 names the controls and leaves their form open.
 
 ### Q-SIG-171 · The key request takes one URI and one e-mail address
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6007,7 +6007,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-172 · Import key and certificate stays behind More options beside an uploaded identity too
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-SIG-056 places it
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-SIG-056 places it
 in the state without an identity and says nothing of the others.
 
 | Option | What it means | For | Against |
@@ -6019,7 +6019,7 @@ in the state without an identity and says nothing of the others.
 
 ### Q-SIG-173 · A refusal of R-SIG-045 reads as its check in plain words, then the server's detail
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6033,7 +6033,7 @@ the UI that say what to do instead. **Applied in the spec:** R-SIG-056. Code: [s
 
 ### Q-SIG-174 · A write that needs a recent sign-in keeps the key request and the certificate as a draft, never the imported key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6044,7 +6044,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-175 · The section's states are rendered from answers changed in the browser
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6056,7 +6056,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-176 · What the section shows beyond the first bullet
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6067,7 +6067,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-180 · The format is asked what it attests when the job signs, for stored items, with the host
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Package 3 of stage 2;
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Package 3 of stage 2;
 R-SIG-044 wrote the method as a pure function of a commit's event.
 
 | Option | What it means | For | Against |
@@ -6079,7 +6079,7 @@ R-SIG-044 wrote the method as a pure function of a commit's event.
 
 ### Q-SIG-181 · An image's manifest is judged when the job signs, and the statement names no tag
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6090,7 +6090,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-182 · The bundle is built from Sigstore's protobuf types, not with sigstore-go's sign package
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-SIG-052 named
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-SIG-052 named
 sigstore-go's `sign.Bundle`.
 
 | Option | What it means | For | Against |
@@ -6102,8 +6102,8 @@ sigstore-go's `sign.Bundle`.
 
 ### Q-SIG-183 · The referrer stands in a local repository only; a remote's and a virtual's images are attested through the API
 
-Status: **Decided by the development agent** — selected from the options below, within option (b) of Q-SIG-66; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent** — selected from the options below, within option (b) of Q-SIG-66; it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6115,7 +6115,7 @@ walkthrough.
 
 ### Q-SIG-184 · The bundle is kept in PostgreSQL for every format; an image's referrer is a copy on the wire
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-SIG-054 named the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-SIG-054 named the
 referrer's layer blob as an image's object.
 
 | Option | What it means | For | Against |
@@ -6127,7 +6127,7 @@ referrer's layer blob as an image's object.
 
 ### Q-SIG-185 · The job keeps an index of what it issued: signing_attestations
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6138,7 +6138,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-186 · Every committed file of a format that attests is work; the format decides when the job signs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6149,7 +6149,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-187 · A new attestation waits without spending an attempt and looks again after a quarter of its item's age
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6160,7 +6160,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-188 · The tab verify is one snippet per client, written by the core
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6171,7 +6171,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-189 · A fill's upstream is the URL the item was fetched from
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6182,7 +6182,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-190 · The vulnerability snapshot is the report's evaluation, read over every repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6193,7 +6193,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-191 · A retired identity's attestation is not served by the route; its referrer stays until the job made it again
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6204,7 +6204,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-192 · cosign reaches the set `oci` alone, as its binary copied onto the control-plane node
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Package 3 of stage 2
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Package 3 of stage 2
 first put cosign into the Docker client image, which the sets `oci`, `oci-closing` and `oci-long` all load into kind; only `oci` runs
 cosign (R-SIG-052, and the pusher's signature in a gated repository of R-SIG-064).
 
@@ -6221,7 +6221,7 @@ cosign (R-SIG-052, and the pusher's signature in a gated repository of R-SIG-064
 
 ### Q-SIG-196 · A release is judged as the gate switched on with the stored anchors
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Taken when package 2
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Taken when package 2
 of stage 3 was built.
 
 Context: R-SIG-070 releases "an artifact the gate refuses" and answers 409 for one that passes; it does not say what a release on a repository
@@ -6236,7 +6236,7 @@ whose gate is off is.
 
 ### Q-SIG-197 · A pending artifact can be released
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6247,7 +6247,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-198 · A release names a stored file of the repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6258,7 +6258,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-199 · The preview always judges the gate switched on and takes only the anchors
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6269,7 +6269,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-200 · The preview reads in the order of the live paths and keeps the newest refused as examples
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6280,7 +6280,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-201 · The purge of a retired repository keeps its releases
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6291,7 +6291,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-202 · The impact is the gate's decision under two snapshots, counted per signed artifact and repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6302,7 +6302,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-203 · The members refused and gate are each repository's own gate
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-073 says "the gate that applies refuses it now in the addressed repository"; through a virtual repository two gates apply (R-SIG-065), and the
 version list names no addressed repository.
@@ -6316,7 +6316,7 @@ version list names no addressed repository.
 
 ### Q-SIG-204 · passedBy names its kind and the signature's id
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6327,7 +6327,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-205 · A release is read only where the signatures do not pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6398,7 +6398,7 @@ header was measured with the pinned SDK, which prints it.
 
 ### Q-SIG-216 · Quader reads NuGet's CMS itself, and a signer named by its key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the measurement of 2026-11-21 ([developer/signatures.md](../developer/signatures.md#defects-found), defect 1). `dotnet nuget sign`
 (SDK 10.0.403) and nuget.org write every `SignerInfo` as version 3, naming the signer by `subjectKeyIdentifier` (RFC 5652, section 5.3);
@@ -6421,7 +6421,7 @@ spec:** R-SIG-014, R-SIG-029, R-SIG-042.
 
 ### Q-SIG-217 · A batch replaces the attachments of its own sources only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the measurement's defect 3. A signature posted for a local Ansible version is attached at the archive's item (so that it goes with
 the version) with the source `upload`; discovery records the detector's batch of that item, which carries nothing, and the statement that
@@ -6442,7 +6442,7 @@ signature was lost shows **No signature** and is posted again. **Applied in the 
 
 ### Q-SIG-218 · A self-signed root's own signature is not judged
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: with defect 1 repaired, nuget.org's repository countersignature of 2023 read `unsupported` (`weak_algorithm`): its chain ends at
 DigiCert Assured ID Root CA, self-signed with SHA-1 in 2006, and every certificate of a chain was refused for a weak signature algorithm.
@@ -6458,7 +6458,7 @@ intermediate) stays `weak_algorithm`. **Applied in the spec:** R-SIG-029.
 
 ### Q-SIG-219 · A remote's version reads the document it holds the version as
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the measurement's defect 4. The version's answer takes an OCI tag's subjects from the version's metadata only where the repository
 holds the tag as a file whose blob is that manifest; a remote holds its tags as documents (R-OCI-036), so a remote's version had no subject.
@@ -6475,7 +6475,7 @@ no remote class; a virtual repository shows the union of its members, a remote m
 
 ### Q-SIG-223 · The section reads the preview when it opens and learns from it that the checks are off
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Taken when package 3
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Taken when package 3
 of stage 3 (the screens) was built.
 
 Context: R-SIG-074 shows the stored setting's state "when the section opens" and a sentence "while `signatures.enabled` is false"; the switch is
@@ -6490,7 +6490,7 @@ read with `settings:read`, which a project Owner does not hold, and the preview 
 
 ### Q-SIG-224 · A writer who may not weaken gets the narrowings as controls and the rest read-only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6503,7 +6503,7 @@ the gate and a remote's fetch; a narrowing whose preview refuses anything asks f
 
 ### Q-SIG-225 · The anchors offered are the project's list and, for `settings:read`, the installation's own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `GET /api/v1/projects/{p}/signatures/anchors` answers every member the project's anchors and the installation's applied ones; the
 installation's list with switched-off anchors needs `settings:read`.
@@ -6518,7 +6518,7 @@ Owner who sees only the project's list does not read a switched-off installation
 
 ### Q-SIG-226 · An image's platforms are said to pass through their index where the answer decides it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-074 lists an image's platforms "with their decision"; the member `gate` of R-SIG-073 judges the tag's artifact (the index) and
 names the signature that passed it, not a decision per platform.
@@ -6534,7 +6534,7 @@ spec:** R-SIG-074.
 
 ### Q-SIG-227 · The section Releases lists one repository's releases
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-074 puts a closed section **Releases** in the dashboard's view; R-SIG-073 lists releases per repository, and a release names a
 digest, not a path.
@@ -6549,7 +6549,7 @@ R-SIG-074.
 
 ### Q-SIG-228 · The client setup's line is read from the full repository document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6562,7 +6562,7 @@ refusal tells anyway. **Applied in the spec:** R-SIG-074, [repositories-and-prox
 
 ### Q-SIG-229 · The gate's decision is a block above the signatures, and the banner names the version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6573,7 +6573,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-230 · The impact of a block is a step of its dialog, and an impact that cannot be read asks nothing more
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6584,7 +6584,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-231 · No screen narrows an anchor's material, so none asks its impact
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-074 asks with the impact when an anchor's material is narrowed; the screens of stage 1 add and remove anchors and switch them,
 and edit no material (R-SIG-036).
@@ -6598,7 +6598,7 @@ and edit no material (R-SIG-036).
 
 ### Q-SIG-232 · The dashboard's view shares its repository filter and lists the refused downloads first
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6609,7 +6609,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-233 · servedAs is a word, and the reason a member beside it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The second half of
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The second half of
 package 4 of stage 2; R-SIG-055 names `servedAs` (`referrer` or `api`) and the brief "with the reason for an image where R-SIG-054 gives
 one".
 
@@ -6623,7 +6623,7 @@ one".
 
 ### Q-SIG-234 · The predicate is decoded from the stored bundle when the answer is read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6636,7 +6636,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-235 · No badge beside listed signatures reads "No signature of the publisher"
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. With stage 2 every
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. With stage 2 every
 local npm version carries Quader's registry signature and every artifact a receipt, so the details of an artifact without a badge list them
 under "No signature. No signature found."
 
@@ -6650,7 +6650,7 @@ under "No signature. No signature found."
 
 ### Q-SIG-236 · The job's backlog is one quiet line of the section Signing identity
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-SIG-055 answers
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-SIG-055 answers
 `backlog` per kind; the section's builder left it unshown.
 
 | Option | What it means | For | Against |
@@ -6663,8 +6663,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-237 · Quader's own entries are rendered from the real answers changed in the browser
 
-Status: **Decided by the development agent** — selected from the options below, as Q-SIG-175 for the section; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent** — selected from the options below, as Q-SIG-175 for the section; it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6676,7 +6676,7 @@ walkthrough.
 
 ### Q-SIG-238 · A receipt shows four facts and its download; the rest of its statement is one fold further
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Simple by default
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Simple by default
 ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details-on-demand)).
 
 | Option | What it means | For | Against |
@@ -6689,7 +6689,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-239 · A retired identity's entries say what follows, and a retired receipt offers no download
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The API tells by
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The API tells by
 `issuedBy.state` (R-SIG-055); a retired identity's npm signature is no longer served (R-SIG-048) and its receipt not by the route (Q-SIG-191).
 
 | Option | What it means | For | Against |
@@ -6701,8 +6701,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-240 · A writer's HEAD and GET of one manifest within a minute are one event
 
-Status: **Decided by the development agent** when the owner's trace of Q-SIG-211 was built (2026-11-22); the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent** when the owner's trace of Q-SIG-211 was built (2026-11-22); it stands until the
+owner objects.
 
 Context: the owner kept the writer's read of R-SIG-064 with a trace: an audit event and a metric for each such read. `notation sign` `HEAD`s
 and `cosign sign` `GET`s the manifest, and a tool often does both within seconds, so one signing is two or more served downloads. The refusal's
@@ -6755,7 +6755,7 @@ R-SIG-064, R-SIG-068, R-SIG-078; [formats/nuget.md](formats/nuget.md) R-NUGET-00
 
 ### Q-SIG-422 · A writer's HEAD through the gate is not a read: it is served and neither counted nor written
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It replaces the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It replaces the
 part of [Q-SIG-240](#q-sig-240--a-writers-head-and-get-of-one-manifest-within-a-minute-are-one-event) that counted a `HEAD`. Found by the
 builder of the signatures with the real clients on 2026-11-23: after a few pushes and signings with Docker, cosign and Notation the
 counter stood at 29. Read in the code the same day: the serve point decides the gate for `GET` and `HEAD` alike

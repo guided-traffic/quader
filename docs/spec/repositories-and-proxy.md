@@ -5439,11 +5439,11 @@ MVP and P1 entries of the covered catalog pages that this page does not specify:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-REPO-1 · Who specifies the stored-secret mechanism (IAM-045)?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5476,7 +5476,7 @@ a sealed value copied into another repository's row fails with 502 `upstream_sec
 
 ### Q-REPO-2 · Lower bound of the metadata period
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice stays (a). Cross-replica collapse now runs through a Valkey lock (R-REPO-026), so while Valkey is unavailable a repository set to `0` sends up to one conditional request per replica and flight instead of one per cluster; the per-repository fetch limit became a cluster budget (Q-REPO-8), so the bound on the upstream no longer grows with the replica count. The rationale names both. R-REPO-027's rule that serves collapsed waiters under `0` now compares database values instead of a replica clock.
 
@@ -5512,7 +5512,7 @@ catalog deviation row stays.
 
 ### Q-REPO-3 · Generic default when the upstream removes a cached document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5563,7 +5563,7 @@ that still exists, and renamed accordingly.
 
 ### Q-REPO-4 · Scope of remote refusal for claimed names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5589,7 +5589,7 @@ would not be turned off.
 
 ### Q-REPO-5 · Generic or format-level placement of pins, extra hosts and upstream authentication
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5621,7 +5621,7 @@ through the cross-page consequences.
 
 ### Q-REPO-6 · Local publish of a name that a remote member already serves (H-10)
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice stays (b). Negative entries moved to Valkey (R-REPO-028), and a value read from Valkey may only make Quader refuse, never admit a write ([architecture.md](architecture.md) R-ARCH-030). The serve decision of R-REPO-048 therefore no longer reads negative entries: a name for which a remote holds only a negative entry is probed. "Stored state" in option (e) now means PostgreSQL entries only.
 
@@ -5675,7 +5675,7 @@ let `ci-bot` publish; the security notes say so.
 
 ### Q-REPO-7 · Remote fetches on a replica that is shutting down
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A node drain, a rolling upgrade or a scale-down sends `SIGTERM` to a `web` replica that may hold
 flights other replicas wait for (R-REPO-026). The replica keeps serving for
@@ -5728,7 +5728,7 @@ reasons. Cross-page: [architecture.md](architecture.md) R-ARCH-033 (the reasons 
 
 ### Q-REPO-8 · Upstream fetch limits when the replica count changes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `limits.maxConcurrentFetches` counted per replica (32 by default), so the upstream saw the
 configured value times the number of `web` replicas. Under the new constraints that number grows
@@ -5773,7 +5773,7 @@ replica registry count is read by the proxy as well).
 
 ### Q-REPO-9 · Source address for upstream connections with interchangeable replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 RMT-015 lets a remote repository pick the local address of its upstream connections, for a host
 with several interfaces and a firewall that admits one of them. R-REPO-024 stored that as one
@@ -5814,7 +5814,7 @@ counter). No other spec page names `sourceAddress` (checked on 2026-10-28).
 
 ### Q-REPO-10 · Zoned IPv6 and the NAT64 prefix in the egress rules
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-039](../decisions.md#adr-039--egress-address-checks-after-dns-resolution-for-every-remote-connection).
 
@@ -5841,7 +5841,7 @@ agent would revisit this when a network uses a different NAT64 prefix in a suppo
 
 ### Q-REPO-11 · Repository columns added in M1
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-001 adds six columns and a constraint to `repositories` in one `ALTER TABLE`. Two of them
 belong to requirements outside M1: `claims_version` (the claims ETag, R-REPO-023, M2) and `project_id`
@@ -5860,7 +5860,7 @@ repository outlives its creator. `repositories.config_version` is registered wit
 
 ### Q-REPO-12 · The error code of a 422 with one or several violations
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-002 and R-REPO-009 say "returns 422 `invalid_key`"; R-REPO-008 says every violation comes in one
 response; R-API-009 shows a 422 whose `code` is `validation_failed` and whose `errors[]` carry the details.
@@ -5880,7 +5880,7 @@ one rule for every resource; the repository package then follows it in `validati
 
 ### Q-REPO-13 · Management reads come from PostgreSQL, the list filters in the domain
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5898,7 +5898,7 @@ development agent would revisit this then.
 
 ### Q-REPO-14 · One snapshot entry, flushed by every `repo_config` change
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5915,7 +5915,7 @@ the metrics.
 
 ### Q-REPO-15 · A repository deletion records two events and joins a running job
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5932,7 +5932,7 @@ exclusive per repository id). `detach` is accepted and has nothing to detach unt
 
 ### Q-REPO-16 · The shape of the stored document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-004 lists the members; it leaves open how an omitted setting, a `null`, an unknown member and the
 members owned by other pages are stored.
@@ -5958,7 +5958,7 @@ treatment of `storage` when R-STOR-003's settings are implemented.
 
 ### Q-REPO-17 · The pattern matcher lives in `internal/repository`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-005 requires the matcher of R-AUTHZ-005. Layers (R-ARCH-002) let `authz` import `repository` but not the
 reverse.
@@ -5978,7 +5978,7 @@ retention (R-STOR-043).
 
 ### Q-REPO-18 · The wait for an unknown key is `repositories.lookup_wait`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-ARCH-011 step 2 bounds the wait of a lookup "like a wait for the database (R-HA-009)" and names no key.
 
@@ -5996,7 +5996,7 @@ The development agent would revisit it if R-HA-009 gets a named bound.
 
 ### Q-REPO-19 · A holder of repositories:read-config sees every repository in the list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-012 says the list contains only repositories on which the caller holds `read`, and `view=full` is the catalog of all configurations.
 
@@ -6013,7 +6013,7 @@ R-REPO-012 says the list contains only repositories on which the caller holds `r
 
 ### Q-REPO-20 · The consumer view needs `read`, and the ETag names the view
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-010 gives the consumer view to a caller who holds "any repository action", and R-API-012 says the ETag carries the view where the representation depends on it.
 
@@ -6030,7 +6030,7 @@ R-REPO-010 gives the consumer view to a caller who holds "any repository action"
 
 ### Q-REPO-21 · A misspelt or malformed member of a repository document answers 400 invalid_document with its pointer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-008 says 400 `invalid_document` for malformed JSON and unknown members; R-API-003 says 400 `malformed_request` with the pointer of the member in `errors[0]` for every body.
 
@@ -6047,7 +6047,7 @@ R-REPO-008 says 400 `invalid_document` for malformed JSON and unknown members; R
 
 ### Q-REPO-22 · The list filters: repeated or comma-separated values, and a project that selects nothing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-012 takes `class` and `format` as comma-separated lists, R-API-011 as repeated parameters, and the `project` filter needs projects, which M1 does not have.
 
@@ -6064,7 +6064,7 @@ R-REPO-012 takes `class` and `format` as comma-separated lists, R-API-011 as rep
 
 ### Q-REPO-23 · last_activity_at is flushed once a minute by a constant interval
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-012 asks for a write at most once per minute per repository and replica and a flush at shutdown, and names no configuration key.
 
@@ -6081,7 +6081,7 @@ R-REPO-012 asks for a write at most once per minute per repository and replica a
 
 ### Q-REPO-84 · A violation answers 422 validation_failed, a body error 400 malformed_request
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-009 fixes the top-level code of a 422 as `validation_failed` and of an unreadable or unknown-member body as
 `malformed_request`; the repository page had its own top-level codes for a single violation (Q-REPO-12), for a misspelt member
@@ -6105,7 +6105,7 @@ and R-REPO-011 of this page; Q-REPO-12 and Q-REPO-21 are marked superseded; R-AP
 
 ### Q-REPO-85 · The integer keys of `proxy.*` keep the unit in their name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the configuration framework asks for `time.Duration` and `ByteSize` instead of an integer with a unit in its name ([../developer/configuration.md](../developer/configuration.md#adding-a-key)). This page names `proxy.lock_poll_interval_ms`, `proxy.fetch_wait_timeout_seconds` and `proxy.queue_timeout_seconds` as integers, and its acceptance criteria, the failure-mode analysis (H-49) and [architecture.md](architecture.md) R-ARCH-033 quote the names and the values (`proxy.fetch_wait_timeout_seconds: 5`).
 
@@ -6122,7 +6122,7 @@ Context: the configuration framework asks for `time.Duration` and `ByteSize` ins
 
 ### Q-REPO-86 · `remote_cache_entries` has a surrogate `id` so the blob release trigger applies unchanged
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an entry whose blob is replaced (a refreshed metadata document) must enqueue the replaced blob for collection ([storage.md](storage.md) R-STOR-003). `blob_ref_release_update()` joins the old and the new rows of an `UPDATE` on the column `id`; the primary key of the entry is `(repo_id, path, variant)`.
 
@@ -6140,7 +6140,7 @@ Context: an entry whose blob is replaced (a refreshed metadata document) must en
 
 ### Q-REPO-87 · Invalidation rows record their fold in `folded_at`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-045 keeps a row of scope `negative` or `all` for 86,405 s, and deletes it only "once it is folded and that period has passed". Without a record of the fold the job cannot tell a folded `all` row waiting for its period from one whose fold is still running, and readers must keep applying the unfolded ones.
 
@@ -6158,7 +6158,7 @@ Context: R-REPO-045 keeps a row of scope `negative` or `all` for 86,405 s, and d
 
 ### Q-REPO-88 · A secret field reads {"set": true} and keeps its value in repository_secrets
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-033 stores a secret field's sealed value or reference in `repository_secrets` and says reads show `{"set": true}` for sealed values and the reference itself for references, so that a client re-submitting what it read neither blanks nor leaks the secret. The merge patch of R-REPO-011 is applied to the document that was read, so what the document holds for a secret decides what a patch can express. A new value reads exactly like the old one.
 
@@ -6176,7 +6176,7 @@ Context: R-REPO-033 stores a secret field's sealed value or reference in `reposi
 
 ### Q-REPO-89 · Upstream clients are cached per repository and version; secret files are read at use
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a remote repository's HTTP client owns a connection pool and is built from the settings, the unsealed password and the hop policy. It is per-replica state (R-ARCH-032, R-REPO-049) and needs a row in both tables. R-REPO-033 says a changed `secretRef` file takes effect within 60 s. The plan keyed the client by `(repository id, config_version, secret-file fingerprint)`.
 
@@ -6194,7 +6194,7 @@ Context: a remote repository's HTTP client owns a connection pool and is built f
 
 ### Q-REPO-90 · The upstream test is a probe of the format's resource that answers 200 with a result
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-024 defines two operations and the shape of a result, and leaves open what the probe requests, what counts as "reachable" and "authenticated", how an unreachable upstream is answered, and what the test does for a repository that must not contact its upstream.
 
@@ -6212,7 +6212,7 @@ Context: R-REPO-024 defines two operations and the shape of a result, and leaves
 
 ### Q-REPO-91 · What an omitted remote member takes, and which members are refused until they are built
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-024 lists a default for every member but says formats "propose entries for well-known upstreams" for `extraHosts`, and a URL "required"; three members, the client certificate, the headers and the named proxy, belong to P1 requirements, and two more members (pass-through, unused cleanup) to P1 behavior.
 
@@ -6232,7 +6232,7 @@ Context: R-REPO-024 lists a default for every member but says formats "propose e
 
 ### Q-REPO-92 · The role of an upstream request in the flight is how its request came to send it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-011 and R-REPO-047 name the roles `leader`, `follower` and `waiter` for the upstream log and leave the difference between the last two undefined. A follower or a waiter that is served from the flight's entry sends no upstream request, so a role that only described joining would never appear in a record.
 
@@ -6250,7 +6250,7 @@ Context: R-OPS-011 and R-REPO-047 name the roles `leader`, `follower` and `waite
 
 ### Q-REPO-93 · validated_at is the database clock at the fill statement, fetched_at the database clock when the headers arrive
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-027 compares entries with the invalidations by database time, R-REPO-026 keeps the newer `fetched_at`, and the acceptance criteria need a document fetched for 90 s to be fresh when it arrives.
 
@@ -6268,7 +6268,7 @@ Context: R-REPO-027 compares entries with the invalidations by database time, R-
 
 ### Q-REPO-94 · The leader's client gets the body while it is fetched only when the length is announced; the status line goes out with the first released byte
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-041 lets the leader stream the body to its own client with the last 64 KiB withheld; a failure after the status line can only abort the connection, while R-REPO-040 owes a client a 502 when an item crosses the size limit.
 
@@ -6286,7 +6286,7 @@ Context: R-REPO-041 lets the leader stream the body to its own client with the l
 
 ### Q-REPO-95 · With the object store unavailable an artifact is streamed and not stored, a document is served and not stored
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-025 says so and does not say what the requests that waited for the flight get, or what a ranged request gets.
 
@@ -6304,7 +6304,7 @@ Context: R-REPO-025 says so and does not say what the requests that waited for t
 
 ### Q-REPO-96 · Which stale serving is bounded by maxStaleSeconds
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-029 bounds stale serving by `cache.maxStaleSeconds`; R-REPO-030 serves stored entries regardless of expiry in offline mode, and R-AUTHZ-008 serves what the cache holds to a caller who may not fill it.
 
@@ -6322,7 +6322,7 @@ Context: R-REPO-029 bounds stale serving by `cache.maxStaleSeconds`; R-REPO-030 
 
 ### Q-REPO-97 · Fetch slots: the share is read when a fetch asks, and every upstream request takes one
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-040 divides `limits.maxConcurrentFetches` by the number of live replicas and says a probe, a pass-through and a fetch outside a flight take slots directly.
 
@@ -6340,7 +6340,7 @@ Context: R-REPO-040 divides `limits.maxConcurrentFetches` by the number of live 
 
 ### Q-REPO-98 · The circuit: a probe claims its slot when it sends, every success is one statement, and a replica follows through an asynchronous reload
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-029 says the first request on each replica after `open_until` probes and the others answer as open, that healthy traffic causes no writes, and that `quader_remote_upstream_up` is 0 on every replica within 2 s.
 
@@ -6358,7 +6358,7 @@ Context: R-REPO-029 says the first request on each replica after `open_until` pr
 
 ### Q-REPO-99 · The gone-package gate and the URL map
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-029 and R-REPO-043 leave open how the gone set is keyed when the package document has variants, what the cache view does, and where the foreign-host check happens.
 
@@ -6376,7 +6376,7 @@ Context: R-REPO-029 and R-REPO-043 leave open how the gone set is keyed when the
 
 ### Q-REPO-100 · The prefix of an invalidation is whole segments, validated up front
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-045 defines when a prefix covers a path, and the call takes the prefix from a request body. A prefix such as `/@acme`, `@acme/` or `a//b` can never cover a canonical path, and the prefix travels in the change payload, whose limit is 1 KiB.
 
@@ -6394,7 +6394,7 @@ Context: R-REPO-045 defines when a prefix covers a path, and the call takes the 
 
 ### Q-REPO-101 · The row is stamped inside its transaction, and the count is of metadata entries only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-045 compares the row's time with the `validated_at` of an entry. The column default `now()` is the start of the transaction, and the transaction also counts up to a million entries.
 
@@ -6412,7 +6412,7 @@ Context: R-REPO-045 compares the row's time with the `validated_at` of an entry.
 
 ### Q-REPO-102 · The matcher keeps the newest time per prefix and applies a row from its payload
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: every request for a cached document asks whether an invalidation covers it. The rows are few (bounded by the table and its retention) but the questions are many, and R-OPS-021 forbids a database round trip per request.
 
@@ -6430,7 +6430,7 @@ Context: every request for a cached document asks whether an invalidation covers
 
 ### Q-REPO-103 · The fold never extends an expiry, does not skip locked rows and checks once more before a deletion
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-045 folds a row into the entries validated before it by setting `expires_at` to the invalidation time, and deletes a `metadata` row once it is folded. Two cases are left open. An entry that already expires before the row would get a later expiry from a literal `SET expires_at = <time>`. A fill that was in flight when the row committed can store an entry with a `validated_at` before the row after the fold ran, and the deleted row can no longer invalidate it.
 
@@ -6449,7 +6449,7 @@ Context: R-REPO-045 folds a row into the entries validated before it by setting 
 
 ### Q-REPO-104 · Members, deploy target and pin rules are rows, and the document is rendered from them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-017 and R-REPO-021 define the tables `virtual_members` and `virtual_deploy_targets`, and R-REPO-023 `virtual_pin_rules` and `virtual_pin_members`, with foreign keys that make the detach rule of R-REPO-013 hold in the database. The grant index, as built in M1, read the member list and the deploy target out of the `virtual` section of `repositories.config`. Milestone M1 never stored a virtual section (Q-REPO-16), so nothing has to be migrated.
 
@@ -6467,7 +6467,7 @@ Context: R-REPO-017 and R-REPO-021 define the tables `virtual_members` and `virt
 
 ### Q-REPO-105 · A global claim is changed only with `repositories:write-config`, also when it is narrowed or dropped
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-023 asks for `repositories:write-config` "when the request adds or keeps a `global` claim". A `PUT` replaces the manual claims as a set, so a request can also narrow a global claim to `members` or leave it out, which removes the protection of the name in every virtual repository and at every remote repository without ever containing the word `global`.
 
@@ -6485,7 +6485,7 @@ Context: R-REPO-023 asks for `repositories:write-config` "when the request adds 
 
 ### Q-REPO-106 · Claim and pin-rule patterns are stored folded, a manual claim replaces an automatic one, and the limit spares the deploy
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-023 leaves four details open. (1) A NuGet claim `Acme.*` and `acme.*` are one pattern for the matcher; the table key is the string. (2) A manual claim for a pattern that an automatic claim of the repository already holds hits the primary key `(repo_id, pattern)`. (3) The limit of 1000 claims per repository includes automatic claims, one per name, so a repository of 1,500 unscoped packages reaches it. (4) R-REPO-013 says the delete job removes claims in batches and notifies each batch; a batch-wise removal ends the protection of the names before the repository is gone.
 
@@ -6504,7 +6504,7 @@ Context: R-REPO-023 leaves four details open. (1) A NuGet claim `Acme.*` and `ac
 
 ### Q-REPO-107 · Pin-rule edge cases: one pattern, one rule; an empty rule is a block; and a detach keeps it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: "The most specific pattern over all rules of V selects its rule" has no answer when two rules hold the same pattern. A rule with no members could be read as "no restriction" or as "nothing". A detach (R-REPO-013) can remove the last member of a rule.
 
@@ -6522,7 +6522,7 @@ Context: "The most specific pattern over all rules of V selects its rule" has no
 
 ### Q-REPO-108 · Routing reads the snapshot for members and pins and a cache of its own for claims
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-023 wants the claims and pin rules of all repositories in a prefix trie per format, rebuilt from the change area `claims`. Pin rules are part of the document of a virtual repository and change with `repo_config`; claims change with every first publish.
 
@@ -6540,7 +6540,7 @@ Context: R-REPO-023 wants the claims and pin rules of all repositories in a pref
 
 ### Q-REPO-109 · `pattern_unscoped_only` is decided by the format's name rule
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-005 says the warning applies "on an npm repository", because `*` does not cross `/` and only npm has names that contain one. The model must not name formats (R-ARCH-008), and the catalog has no fact "names can be scoped".
 
@@ -6558,7 +6558,7 @@ Context: R-REPO-005 says the warning applies "on an npm repository", because `*`
 
 ### Q-REPO-110 · The merged-metadata key carries the populate right and the endpoint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-020 keyed a merged document by "the ordered list of members that took part after permission filtering". R-AUTHZ-008 restricts the document of a remote member that the caller may not populate to the versions whose artifacts are cached, and R-EP-019 lets an endpoint switch the right off for every caller. Two callers with the same readable members can therefore be owed different bytes.
 
@@ -6576,7 +6576,7 @@ Context: R-REPO-020 keyed a merged document by "the ordered list of members that
 
 ### Q-REPO-111 · The virtual engine meets its neighbours through interfaces it declares itself
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the virtual engine needs the remote engine (documents, caches, state, probes), the item store and package rows, the routing, the decision point and a format's adapter. The remote engine is built beside it, and the layers forbid a domain package to import a format.
 
@@ -6594,7 +6594,7 @@ Context: the virtual engine needs the remote engine (documents, caches, state, p
 
 ### Q-REPO-112 · A merged entry validates itself on every hit and is never kept when partial
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-020 and R-ARCH-015 want a local publish visible on every replica when its commit has returned, with or without Valkey, a period that never outlives the remote entries, early eviction by `metadata_changed` and the change areas, and no storage of a partial merge.
 
@@ -6612,7 +6612,7 @@ Context: R-REPO-020 and R-ARCH-015 want a local publish visible on every replica
 
 ### Q-REPO-113 · A caller who may not fill a remote member gets only the versions that are cached
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-008 says npm restricts the remote member's document of such a caller to versions whose tarballs are cached, and the format's `Merge` is the only code that can edit a document. The contract's `MemberDocument` had `CachedVersions` and no way to say that the caller may not populate the member.
 
@@ -6630,7 +6630,7 @@ Context: R-AUTHZ-008 says npm restricts the remote member's document of such a c
 
 ### Q-REPO-114 · The explanation names readable members in list order and hides the rest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-019 lists the decisions and says members the caller cannot read appear only as a count unless the caller holds `repositories:read-config`. It does not say in which order the members come, what a member that routing dropped and the caller cannot read looks like, what the claimants of `decidedBy` may show, or what the explanation says when the virtual repository itself refuses.
 
@@ -6648,7 +6648,7 @@ Context: R-REPO-019 lists the decisions and says members the caller cannot read 
 
 ### Q-REPO-115 · The shadowing check fails closed and asks each remote repository once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-048 fixes the outcomes. It leaves open how several virtual repositories that contain one remote repository are probed, what Retry-After is when several circuits are open, what an error of the stored-state read means, what a replica without the remote engine does, when the metric counts, and how a format learns the refusal and the pairs for the audit event.
 
@@ -6666,7 +6666,7 @@ Context: R-REPO-048 fixes the outcomes. It leaves open how several virtual repos
 
 ### Q-REPO-116 · The format signals a refresh, and the engine does not
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the fill transaction of a remote repository attached a `metadata_changed` signal whose payload was the bare repository id, and the npm hook `OnFill` attached the signal with the repository id and the package-name hash. The virtual engine parses the second form; a payload it cannot read drops every merged entry (R-REPO-020), so every fill of every remote repository emptied the merged-metadata cache of every replica and raised its generation, which also discarded the merges being built at that moment.
 
@@ -6684,7 +6684,7 @@ Context: the fill transaction of a remote repository attached a `metadata_change
 
 ### Q-REPO-117 · A stored item the format withholds is a miss of its tier
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a local member can store the item of a version and have it tombstoned (a version withheld by a restore's replay, R-NPM-047). The merged document lists the version from a remote member, because the local document leaves out tombstoned versions. A tarball request found the stored item in tier (a); serving it ended in the format's 404, and the walk did not try the remote tiers, so the document advertised a version whose tarball was 404 through the same virtual repository.
 
@@ -6702,7 +6702,7 @@ Context: a local member can store the item of a version and have it tombstoned (
 
 ### Q-REPO-118 · A first version that the shadowing check skipped is refused at the commit
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the shadowing check of R-REPO-048 asks nothing when the repository holds a live version of the name. An unpublish that removes that version between the check and the commit makes the publish the first version of the name in the commit transaction, which then claimed the name and recorded no shadowing decision, so a remote member's package could be shadowed without the R-REPO-048 decision.
 
@@ -6720,7 +6720,7 @@ Context: the shadowing check of R-REPO-048 asks nothing when the repository hold
 
 ### Q-REPO-119 · The URL map follows the stored document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the fill transaction recorded the URL mappings of the fetched document on every pass, also when the format kept the stored document (a superseded or stale copy) or the upsert kept a newer row. Two concurrent fills could then leave the map of the older document next to the newer stored document.
 
@@ -6737,7 +6737,7 @@ Context: the fill transaction recorded the URL mappings of the fetched document 
 
 ### Q-REPO-120 · The format can tell the upsert to take a document whatever its fetch time
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-026 keeps the entry with the newer `fetched_at`, which is the time the response headers arrived. A format with an order of its own (npm: `time.modified`) can see a document that is newer by that order and was fetched earlier, because a lagging edge answered the older document after the newer one was fetched. The format then wrote the records of the newer document while the upsert kept the older entry, so the served document and its records described two documents (an installable version missing from the document, no URL map row for it).
 
@@ -6755,7 +6755,7 @@ Context: R-REPO-026 keeps the entry with the newer `fetched_at`, which is the ti
 
 ### Q-REPO-122 · The format's settings are a member of the document per format, decoded with the rest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-004 says format settings live under a member named after the format, and the decoder refused one: it reads the document strictly into a struct, so an `npm` member was an unknown member (400), and npm's
 settings could be written only by SQL. The member has to be validated against the format's schema (Q-ARCH-229), stored, read back, and covered by the reflection that finds unknown members of a merge patch.
@@ -6776,7 +6776,7 @@ grows by a line each time without anyone noticing: a generated member list would
 
 ### Q-REPO-123 · A name the format cannot fold fails closed in routing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `catalog.Names.Normalize` folds a name and validates it. The routing used `if n, ok := NormalizeName(...); ok { name = n }` and otherwise looked up the name as written. For npm, where folding is validating and names are
 case-sensitive, that is harmless. For a case-insensitive format the lookup of an unfolded spelling misses a claim or a pin rule on the folded form: a claim on `acme.*` would not cover a name written `ACME.Widgets 1` (that the rule rejects), and the remote member would be
@@ -6798,7 +6798,7 @@ the format accepts anywhere, with a rule that only local repositories apply chec
 
 ### Q-REPO-124 · The OpenAPI member of a format's settings is written by hand and compared with the registered schema
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the generated clients are built from the OpenAPI document, and the create form from the schema the format registers. A setting added to one must reach the other.
 
@@ -6816,7 +6816,7 @@ Context: the generated clients are built from the OpenAPI document, and the crea
 
 ### Q-REPO-125 · The project of a repository is written on create only, and a project administrator reads the whole document of its project
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-REPO-212](#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)**: the project comes from the address of the create request and of every operation, so the document's `project` is read-only and the Owner reads the full document of its project's repositories.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-REPO-212](#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)**: the project comes from the address of the create request and of every operation, so the document's `project` is read-only and the Owner reads the full document of its project's repositories.
 
 Context: R-AUTHZ-026 assigns a repository to a project in the transaction that creates it and makes `project` read-only afterwards. Open: what a replace or a patch that names a project does, and what the list and the read show to a project administrator, who holds no `repositories:read-config`.
 
@@ -6834,7 +6834,7 @@ Context: R-AUTHZ-026 assigns a repository to a project in the transaction that c
 
 ### Q-REPO-126 · A project administrator's create names its project, and the refusals answer with their own code
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-REPO-212](#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared) and [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)**: no key carries a prefix, so `project_prefix_required` and `unknown_project` go; the members and the deploy target are bare keys of the project and an unknown one is `invalid_member` (`invalid_deploy_target`).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-REPO-212](#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared) and [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)**: no key carries a prefix, so `project_prefix_required` and `unknown_project` go; the members and the deploy target are bare keys of the project and an unknown one is `invalid_member` (`invalid_deploy_target`).
 
 Context: Q-AUTHZ-176 and Q-AUTHZ-178 fix the prefix and the virtual rule. Open: how the violations are reported, what a caller that only administers a project must send, and whether the prefix applies to a holder of `repositories:write-config`.
 
@@ -6851,7 +6851,7 @@ Context: Q-AUTHZ-176 and Q-AUTHZ-178 fix the prefix and the virtual rule. Open: 
 
 ### Q-REPO-127 · A project administrator gives an upstream secret as a value, and a stored one stays with its hosts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a project administrator with `manageRepositories` creates and changes the project's remote repositories and tests
 their upstream, saved and unsaved (Q-AUTHZ-173, Q-AUTHZ-184). The security audit of phase 5a found two ways to send a secret
@@ -6887,7 +6887,7 @@ references of the same kind ([H-403](../security/delegated-administration.md#h-4
 
 ### Q-REPO-128 · A project administrator's remote repository takes the installation's outbound path
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `outboundProxy.mode: direct` bypasses the proxy that `default` resolves (`proxy.outbound.proxy_from_environment`, later
 the named default of R-REPO-037), and `sourceNetwork` binds the upstream connections to an address of the pods' interfaces, for
@@ -6912,7 +6912,7 @@ own to choose.
 
 ### Q-REPO-129 · A project administrator's delete leaves virtual repositories outside the project alone
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded by [Q-AUTHZ-206](authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project) and [Q-REPO-212](#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)**: only virtual repositories of the same project can list a repository, so a delete's `detach` never meets one outside the project.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by [Q-AUTHZ-206](authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project) and [Q-REPO-212](#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)**: only virtual repositories of the same project can list a repository, so a delete's `detach` never meets one outside the project.
 
 Context: R-REPO-013's `detach=true` removes the repository from every virtual repository that lists it, and the 409 without it
 names them. For a project administrator that edits virtual repositories outside its project (an administrator of Quader may list
@@ -6934,7 +6934,7 @@ decides. The development agent revisits it with repository sharing between proje
 
 ### Q-REPO-130 · The mirror is a mode of the remote repository, set in its document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's request of 2026-11-02 keeps pull-through as the default of a remote repository and lets a remote be set
 to full mirror. The catalog's pull replication (API-082, API-083) configures it as a document of its own per target.
@@ -6962,7 +6962,7 @@ Code: `internal/repository/remote.go` (`RemoteSettings.Mode`, `RemoteSettings.Mi
 
 ### Q-REPO-131 · Passes follow an interval per repository, enqueued by one dispatch task
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6981,7 +6981,7 @@ against an hourly default. The development agent would revisit it if operators a
 
 ### Q-REPO-132 · A mirror of a format's well-known upstream needs a bound
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a mirror of the public npm registry or of nuget.org without a bound would download terabytes before anyone notices.
 
@@ -7003,7 +7003,7 @@ R-REPO-052 then bounds every mirror) or if installations mirror public registrie
 
 ### Q-REPO-133 · The byte bound counts the repository's logical bytes, and reaching it stops additions, not clients
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7021,7 +7021,7 @@ an outage. The development agent would revisit it if the fold lag lets mirrors o
 
 ### Q-REPO-134 · The versions a mirror stores: the newest n by the format's order, prereleases optional
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7039,7 +7039,7 @@ development agent would revisit (c) if installations need ranges per package.
 
 ### Q-REPO-135 · A pass keeps its discovered names in a pending table and fills them package by package
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7056,7 +7056,7 @@ would revisit it if the pending table ever holds more than the bounded 10,000 ro
 
 ### Q-REPO-136 · A failed pass starts again on its own after a bounded back-off; a failing package waits for the next pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7073,7 +7073,7 @@ development agent would revisit the cap of 6 h if mirrors of flaky upstreams sta
 
 ### Q-REPO-137 · What counts as a rate-limit answer, and how long the mirror waits
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7090,7 +7090,7 @@ development agent would revisit the classification when an upstream in use signa
 
 ### Q-REPO-138 · The mirror's concurrency adapts: slow start, additive increase, halving on a rate limit
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7107,7 +7107,7 @@ capacity. The development agent would revisit (c) if upstreams in use limit by r
 
 ### Q-REPO-139 · The mirror's requests neither move nor reset the circuit, and an open circuit pauses the mirror
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-029's circuit is shared by all replicas; a `429` opens it at once for its `Retry-After`. A mirror that
 provokes rate limits would then turn clients away.
@@ -7128,7 +7128,7 @@ mirrors of upstreams without client traffic need outage detection (the status's 
 
 ### Q-REPO-140 · The background share, and how a client fill pre-empts it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the passes run in whatever process claims the queue `mirror` (R-REPO-053); client fills run in the client-serving
 replicas. The budget `limits.maxConcurrentFetches` is shared among the client-serving replicas without coordination
@@ -7153,7 +7153,7 @@ Q-ARCH-286. Code: `internal/proxy/types.go` (`Priority`, `BackgroundShare`), `in
 
 ### Q-REPO-141 · Pause is a member of the document; a pass on request is an operation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7170,7 +7170,7 @@ development agent would revisit (b) if pausing from scripts without the revision
 
 ### Q-REPO-142 · Who may switch a remote to mirror
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a cache fill needs the populate right of R-AUTHZ-008, and a mirror fills without a client, for every name its
 patterns admit. A project administrator with `manageRepositories` creates and changes the remote repositories of its
@@ -7193,7 +7193,7 @@ the installation's configuration right. The development agent would revisit (c) 
 
 ### Q-REPO-143 · Which pull-replication entries of the catalog the mirror pulls forward
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: API-082 to API-090 describe replication between instances: push from local repositories, pull into remote caches,
 event channels, global blocks and checksum-only transfer, all P2.
@@ -7216,7 +7216,7 @@ API-082 to API-085 in [api-content-operations.md](../features/api-content-operat
 
 ### Q-REPO-144 · The mirror deletes nothing that the upstream removed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7233,7 +7233,7 @@ after a period.
 
 ### Q-REPO-145 · A mirror's fills are audited as cache fills, with the system as actor
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7251,7 +7251,7 @@ large mirrors.
 
 ### Q-REPO-146 · A pass fills through the remote engine with a system caller
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7267,7 +7267,7 @@ it if a pass's statement count dominates PostgreSQL ([architecture.md](architect
 
 ### Q-REPO-147 · The mirror's state survives a restore, except the pass in progress
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7284,7 +7284,7 @@ job (phase 7) cannot apply a per-table rule.
 
 ### Q-REPO-148 · Turning a mirror back to pull-through keeps what it stored
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7300,7 +7300,7 @@ R-STOR-045.
 
 ### Q-REPO-149 · A background request's own outcomes stay with the request that led the flight
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a background request (R-REPO-055) shares the flights of R-REPO-026 with clients: a client that asks for an item a pass is
 fetching joins the pass's flight as a follower, and the result of a flight is what every follower answers with. The outcomes only a
@@ -7326,7 +7326,7 @@ at once, and the pass then waits on the open circuit instead.
 
 ### Q-REPO-150 · An open circuit pauses a pass; a half-open one does not
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-054 says the pass sends nothing while the circuit is open and never probes. R-REPO-029 has a third state: after the
 open period the circuit is half-open, and the next client request is the probe.
@@ -7348,7 +7348,7 @@ back off with the pass's attempts (R-REPO-053).
 
 ### Q-REPO-151 · A discovery request reaches the upstream, the extraHosts entries and the hosts the lister names, and the last never get a credential
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `discover.Upstream.Get` may reach a host that is neither the upstream nor an `extraHosts` entry: npm's replication host of
 the public registry (Q-NPM-72). The credential of a repository goes only where it goes for clients (R-REPO-033), and a host the
@@ -7374,7 +7374,7 @@ was checked, a redirect target would not be.
 
 ### Q-REPO-152 · The body of a discovery request that names no bound is read up to 32 MiB
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `Upstream.Get(ctx, u, accept, max)` has `max` 0 for "the engine's bound for discovery documents" (R-REPO-051). The
 largest page a format reads is an npm key range of 10,000 names or a NuGet search of 1,000 packages with their versions.
@@ -7394,7 +7394,7 @@ make it a key if a real upstream's page passes 32 MiB.
 
 ### Q-REPO-153 · A pre-emption moves the slot at once, and a waiting client keeps the background from starting
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-055 says a client fetch that finds no free slot pre-empts the youngest background fetch and "takes its slot at once",
 and that a background fetch starts only while no client fetch of the repository waits.
@@ -7418,7 +7418,7 @@ connections strictly and the overshoot shows.
 
 ### Q-REPO-154 · A pass's fill is Present when stored, runs the format's gate only when it fetches, and names its job in the upstream log
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `mirror.Host.Fill` stores one artifact of a plan "through the format's artifact gate and the remote engine": the gate
 (`BeforeArtifact`) may revalidate the format's package document, and R-REPO-057 asks for the pass's job in the upstream log.
@@ -7443,7 +7443,7 @@ development agent would revisit (a) if the stored-artifact check proves to be a 
 
 ### Q-REPO-155 · The summary of a pass is written whenever a pass attempt ends it or stops at a decision, and a pause, offline mode and a bound end the attempt differently
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The status of R-REPO-056 names five outcomes of `lastCompletePass` (`complete`, `partial`, `bound_reached`, `offline`, `stopped`), while R-REPO-053 says a pause keeps the pass and a mode change clears it. What the engine writes at each of them is not in either place.
 
@@ -7461,7 +7461,7 @@ The status of R-REPO-056 names five outcomes of `lastCompletePass` (`complete`, 
 
 ### Q-REPO-156 · The kind of a pass is decided before the claim and raised to full once the method is known
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-051 makes a pass full when the method differs from the one of the stored cursor, and R-REPO-053 makes the claim one statement. The method is known only after the upstream was asked, after the claim.
 
@@ -7479,7 +7479,7 @@ R-REPO-051 makes a pass full when the method differs from the one of the stored 
 
 ### Q-REPO-157 · A pass works with as many package workers as its ceiling, and the window counts requests
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-054 defines a window of concurrent fetches and R-REPO-053 fills package by package; a package has a plan request and one fetch per version.
 
@@ -7497,7 +7497,7 @@ R-REPO-054 defines a window of concurrent fetches and R-REPO-053 fills package b
 
 ### Q-REPO-158 · The held package names and the exact include names of a full pass are paged through the pass cursor
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-051 adds both to every full pass; a repository may hold more packages than the pending table takes (10,000, R-REPO-053 step 2), and the engine has no table of its own for the position.
 
@@ -7515,7 +7515,7 @@ R-REPO-051 adds both to every full pass; a repository may hold more packages tha
 
 ### Q-REPO-159 · The byte bound counts the folded counter and the pass's own stores since the counter's last fold, and a bound holds until a pass completes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-052 reads `repository_usage.logical_bytes` and adds what the pass stored since its last fold. The fold loop of R-STOR-003 is not built in this release (nothing writes `repository_usage` yet), and a bound that is cleared at the start of every pass would write `mirror.bound_reached` again whenever the counter sits just below the bound.
 
@@ -7533,7 +7533,7 @@ R-REPO-052 reads `repository_usage.logical_bytes` and adds what the pass stored 
 
 ### Q-REPO-160 · A rate-limit wait is at least a second, only the answer that begins it counts as a wait, and a long wait is written when it begins
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-054 defines the waits, the halving once per wait and the long wait. Three points are open: an upstream that answers `Retry-After: 0`, the counters of an answer of a request that was in flight, and when `rate_limited_until` is written.
 
@@ -7551,7 +7551,7 @@ R-REPO-054 defines the waits, the halving once per wait and the long wait. Three
 
 ### Q-REPO-161 · Offline mode keeps the pass and looks again after at most five minutes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-053 ends a pass offline without a failure but does not say whether the pass stays or when the next one is due.
 
@@ -7569,7 +7569,7 @@ R-REPO-053 ends a pass offline without a failure but does not say whether the pa
 
 ### Q-REPO-162 · The dispatch clears what a mode change left, and a restore clears through one function
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-058 says what a restore does to the state; Q-REPO-148 says a mode change clears the pass in progress. Neither names the process that does it when no pass is running, and phase 7's restore job does not exist.
 
@@ -7587,7 +7587,7 @@ R-REPO-058 says what a restore does to the state; Q-REPO-148 says a mode change 
 
 ### Q-REPO-163 · A request for a pass that the engine has not taken keeps a full flag already asked for
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the run writes `pass_requested_at`, `pass_requested_by` and `pass_requested_full` (R-REPO-053); the engine takes the request when
 a pass starts. A second request can arrive before that, for example after the first one's job ended without a pass starting.
@@ -7608,7 +7608,7 @@ worse error. The development agent would revisit (a) if operators need to withdr
 
 ### Q-REPO-164 · The run and the status read the repository from PostgreSQL, so a PATCH is seen at once on every replica
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the refusals of the run (`mirror_off`, `mirror_paused`, `not_applicable`) depend on `remote.mode` and `remote.mirror.paused`.
 A replica's snapshot of the repositories follows a change through the change log within the epoch poll (R-ARCH-018).
@@ -7627,7 +7627,7 @@ about the next poll. The development agent would revisit (b) if either operation
 
 ### Q-REPO-165 · The status of a mirror that no pass has touched is `scheduled` with nulls, and a read creates no row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the dispatch creates the `mirror_state` row within a minute of the mode being set (R-REPO-053); until then, and for a remote in
 mode `pullThrough` that was never a mirror, there is none.
@@ -7648,7 +7648,7 @@ development agent would revisit it if the UI needs to tell "not yet seen by the 
 
 ### Q-REPO-166 · `errors.lastMessage` is shown as the engine stored it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-056 says the message names hosts, never a URL or a credential (R-REPO-024's rule for the upstream test). The engine stores
 `last_error` (at most 1024 characters, [migration 00040](../../internal/meta/postgres/migrations/00040_mirror.sql)) and writes the
@@ -7670,7 +7670,7 @@ includes a part of an upstream's answer.
 
 ### Q-REPO-167 · A pass revalidates a stored document that was validated before its attempt began
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-051 says the mirror keeps documents current through the ordinary metadata path, "a stored document that is fresh is
 used as it is". The integration suite found what that does to an incremental pass: the feed names `@acme/a` as changed, the plan asks
@@ -7695,7 +7695,7 @@ per package and attempt, which is what R-REPO-051 already says a pass does for a
 
 ### Q-REPO-168 · A wait keeps the window it halved
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-054 halves the window once per wait and its criterion says `quader_mirror_concurrency` is at most half of its value before
 the answer. The successes of the requests that were in flight when the wait began (up to `window − 1` of them) arrived after the
@@ -7716,7 +7716,7 @@ revisit it if the window is seen to recover too slowly after a wait.
 
 ### Q-REPO-169 · A pass writes a populate event per stored document as well as per stored artifact
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the bullet on the audit trail of R-REPO-057 says every artifact and document a pass stores writes the populate event; the
 acceptance criterion counted 20 events for a pass of 20 tarballs. The pass stores the document of each package as well, and writes its
@@ -7736,7 +7736,7 @@ document events of a big mirror proves a burden of the audit store.
 
 ### Q-REPO-170 · The integration suite reaches a stub as the public registry through a dial override
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: npm's `feed` is offered for `https://registry.npmjs.org/` only and reads `replicate.npmjs.com` (Q-NPM-69, Q-NPM-72); a test
 needs a remote with that URL whose connections reach the stub on a loopback port, with the certificate and the Host header of the names.
@@ -7756,7 +7756,7 @@ would revisit it if a second consumer wants the override to be a setting.
 
 ### Q-REPO-171 · "Open connections" in the pre-emption criterion are the tarball fetches the stub is serving
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-055's integration criterion says the stub has at most eight open connections 1 s after the ninth fetch. The outbound
 clients keep connections alive, so a TCP count includes idle ones that carry no fetch.
@@ -7775,7 +7775,7 @@ limits connections rather than requests.
 
 ### Q-REPO-172 · The 60 s after a long wait are observed through the engine's clock
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the criterion for `Retry-After: 3600` says the stub records no request of the mirror in the next 60 s, and a unit test with a
 fake clock shows the next job continuing the pass at that time.
@@ -7794,7 +7794,7 @@ The development agent would revisit it if the wait were moved out of the engine'
 
 ### Q-REPO-179 · A background request takes its slot before it enters a flight
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-REPO-149 left the pass's fetch to lead a flight of R-REPO-026 and to wait for its slot inside it. The leader held the
 cross-replica flight lock while it waited (no timeout, blocked while a client waits for the repository and during the 30 s of the
@@ -7821,7 +7821,7 @@ Test: `TestR_REPO_055_AClientNeverWaitsUnderTheBackgroundRulesOfAFlightItJoined`
 
 ### Q-REPO-180 · A background request that joined a client's flight reads a failure through the circuit and fetches once itself
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a pass's fill that joins a client's flight gets the flight's result, which carries the client classification (R-REPO-029): a
 `429` was an item failure there, with no wait and no halving (R-REPO-054).
@@ -7842,7 +7842,7 @@ request is seen to hit throttled upstreams that the circuit does not cover (`fai
 
 ### Q-REPO-181 · The host maps the permanent refusals of a fill to `*mirror.RefusedError`, and the shutdown to `mirror.ErrShuttingDown`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the seam (`mirror.Host`) names a permanent refusal, which the engine counts and goes on from, and a request cancelled by
 the shutdown, which stops the pass without a failure. The proxy's errors carry codes.
@@ -7866,7 +7866,7 @@ revisit it if a code is found that fits two rows.
 
 ### Q-REPO-182 · The yield windows a replica keeps are purged when they pass and capped at 4096
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the signal `mirror_yield` names a repository by id, and any process that can publish names any id (H-526). A window was
 removed only when a background request of that repository looked at it.
@@ -7886,7 +7886,7 @@ be fixed. The development agent would revisit (b) if the engine gains a snapshot
 
 ### Q-REPO-183 · One reader of Retry-After, and a `503` with an unusable one is a rate limit with no hint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-054 names `503` with a `Retry-After` header as a rate-limit answer, and says that a date in the past or an unreadable
 value counts as absent, that is, as no hint. `RateLimitOf` classified such a `503` as an ordinary failure, and the client
@@ -7909,7 +7909,7 @@ changed), `TestParseRetryAfter`.
 
 ### Q-REPO-184 · A pre-empted discovery request is waited out and sent again, never a failure of the pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-055 lets a client fetch pre-empt a background request. The items of a fill handle it (the package comes back later); the discovery requests (the methods, a page of names, the document of a deleted package) had no rule and a pre-emption there failed the attempt.
 
@@ -7927,7 +7927,7 @@ R-REPO-055 lets a client fetch pre-empt a background request. The items of a fil
 
 ### Q-REPO-185 · A refused artifact is counted and skipped, and a transient failure finishes the other artifacts before the package fails once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The seam names `*RefusedError` for an artifact that a background fill cannot store until something outside the pass changes. The engine treated every error of an item as a failure of the package at once, so one removed version failed the package three times and kept the later versions from being stored.
 
@@ -7945,7 +7945,7 @@ The seam names `*RefusedError` for an artifact that a background fill cannot sto
 
 ### Q-REPO-186 · The end of the held-names phase is recorded in the pass cursor as its own value, and the engine's cursors are told by their structure
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-REPO-158 stores the position of the phase that adds the held names in `pass_cursor`; the end of the phase stored the same NULL as "not begun", so a repository with E exact include names and H held names, E + H between 10,000 and 10,000 + one page, ran the phase again after every fill and never reached the format's pages.
 
@@ -7963,7 +7963,7 @@ Q-REPO-158 stores the position of the phase that adds the held names in `pass_cu
 
 ### Q-REPO-187 · The upstream's wait is stored whatever its length, a job that starts during it is skipped, and the run operation refuses with its end
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Only a wait over 300 s was written (`rate_limited_until`), and the claim cleared it; a job released in the middle of a short wait resumed at once in another process, and a run during a deferral sent requests the upstream had asked the mirror not to send.
 
@@ -7981,7 +7981,7 @@ Only a wait over 300 s was written (`rate_limited_until`), and the claim cleared
 
 ### Q-REPO-188 · The current admission is checked before a name is asked for, and the pending names are dropped when a pass is claimed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A name is admitted when it is discovered. The patterns, the claims and the name rule can change before the pass reaches it, and a pending name was never admitted again: a mirror whose patterns were narrowed fetched what the operator had excluded.
 
@@ -7999,7 +7999,7 @@ A name is admitted when it is discovered. The patterns, the claims and the name 
 
 ### Q-REPO-189 · A request for a pass is consumed by a new pass, not by the takeover of one in progress
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The claim cleared `pass_requested_*` whenever it ran; a request for a full pass that arrived while a pass was in progress was taken by the job that took that pass over, which was not full.
 
@@ -8017,7 +8017,7 @@ The claim cleared `pass_requested_*` whenever it ran; a request for a full pass 
 
 ### Q-REPO-190 · The bound of 10,000 pending names counts every row, and a pass whose table is full of names that failed ends partial
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The count read the rows with fewer than three attempts; a name left after three attempts stays and is given its attempts back at the next claim, so a table of failed names was not bounded by the cap and discovery went on above it.
 
@@ -8035,7 +8035,7 @@ The count read the rows with fewer than three attempts; a name left after three 
 
 ### Q-REPO-191 · A document that does not load is a pause, and a cursor is measured as the column holds it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A remote whose stored document fails to load is loaded disabled with no remote section; the engine took that for a repository that left mode mirror and cleared its pass and pending names. And the cursor check measured the compact JSON while the column's check measures the text PostgreSQL prints (a space after every comma), so a cursor between the two failed the statement as an internal error.
 
@@ -8053,7 +8053,7 @@ A remote whose stored document fails to load is loaded disabled with no remote s
 
 ### Q-REPO-192 · The held names are paged in the default collation, and the unused index of the state is dropped
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The held names were paged with `COLLATE "C"`, which the index of `packages (repo_id, name)` cannot serve, and migration 00040 created an index on `next_pass_at` that no statement filters by (the dispatch reads the table's few rows by `repo_id = ANY`).
 
@@ -8071,7 +8071,7 @@ The held names were paged with `COLLATE "C"`, which the index of `packages (repo
 
 ### Q-REPO-193 · A project administrator keeps the scope of a mirror, not only its settings
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-REPO-142 froze `remote.mode` and `remote.mirror` for a project administrator. The bound of R-REPO-052 is checked on each
 write by itself, so a delegate could change the include list of an administrator's `@acme/*` mirror to some seventy patterns with a
@@ -8101,7 +8101,7 @@ delivery rules widen a mirror only within that scope.
 
 ### Q-REPO-194 · One predicate decides whether a url is a format's well-known upstream
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the bound rule of R-REPO-052 compared the saved `remote.url` with the catalog's default upstream as strings, and the saved url
 keeps a query; npm's lister ignored it and npm's document requests drop it. `https://registry.npmjs.org/?` was therefore saved with a
@@ -8124,7 +8124,7 @@ same predicate covers `https://api.nuget.org/v3/index.json?` there.
 
 ### Q-REPO-195 · A mirror's url carries no query; a pull-through remote keeps what it stored
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8141,7 +8141,7 @@ revisit (b) when the query of a remote's url is dropped by every format.
 
 ### Q-REPO-197 · The install-time bound of clients first is enforced nightly; the open requests and the pre-emptions per change
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-055's e2e criterion asks that `npm ci` through a remote whose pass runs takes at most 120 % of its time without
 the pass, that the upstream never holds more than `maxConcurrentFetches + n − 1 + B` requests open, and that pre-emptions happen.
@@ -8168,7 +8168,7 @@ which then is a finding of its own. Revisited by [Q-REPO-211](#q-repo-211--the-n
 
 ### Q-REPO-173 · The e2e set `mirror` runs in a profile of its own: the worker pool `mirror` of two processes, the three `packages` replicas as the client-serving ones
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-059 asks for three client-serving replicas and two processes that claim the queue `mirror`; R-HA-062 expresses a pool that claims one queue as an entry of `worker.pools`, and the main worker then excludes that queue. The dev profile already has a pool `vuln`; a list in a values file replaces the one before it. The status operation of R-REPO-056 is served by `api` pods, not `packages` pods (the roles of R-ARCH-001).
 
@@ -8186,7 +8186,7 @@ Context: R-REPO-059 asks for three client-serving replicas and two processes tha
 
 ### Q-REPO-174 · The npm mirrors of the e2e set are remotes of the name `registry.npmjs.org`, which a CoreDNS rewrite makes the npm test upstream
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the method `feed` is offered only for the well-known upstream (`https://registry.npmjs.org/`, R-REPO-051), whose replication service is `replicate.npmjs.com`. The method `names` takes the exact include patterns, at most `MaxPatterns` = 100 per list (R-REPO-005), so it cannot list a pass of 300 packages; the include patterns also bound what a client may pull through the remote.
 
@@ -8204,7 +8204,7 @@ Context: the method `feed` is offered only for the well-known upstream (`https:/
 
 ### Q-REPO-175 · "Connections open" at the test upstream are the requests it is serving at once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-055 bounds the upstream's concurrent fetches at `maxConcurrentFetches + n − 1 + B`; its e2e criterion speaks of connections open at the stub.
 
@@ -8221,7 +8221,7 @@ Context: R-REPO-055 bounds the upstream's concurrent fetches at `maxConcurrentFe
 
 ### Q-REPO-176 · The install time without the pass is measured on a second remote of the same settings whose mirror is paused
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `npm ci` through a remote fills the remote's cache; a second `npm ci` through the same remote is warm. "Within 120 % of its time without the pass, measured in the same run" needs two runs that start cold.
 
@@ -8239,7 +8239,7 @@ Context: `npm ci` through a remote fills the remote's cache; a second `npm ci` t
 
 ### Q-REPO-177 · The pass of the load lists every package of the test upstream; the drain's pass is exactly 300
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: include patterns bound a remote for clients as well (R-REPO-005), and a pass lists what they admit. `npm ci` of the reference project needs 707 packages of the corpus; the criterion asks for a pass of 300.
 
@@ -8257,7 +8257,7 @@ Context: include patterns bound a remote for clients as well (R-REPO-005), and a
 
 ### Q-REPO-178 · The drain is the set `mirror-long` (nightly); the rest is the set `mirror` in a job of Test and Release that runs when the change touches the mirror
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's rule of 2026-11-01 puts drains, failovers and soaks into the nightly workflow, on dispatch and local runs, never in the release path; the per-change legs run on `large` runners, and the legs that load the NuGet clients image on GitHub-hosted runners (commit 7e80aee0).
 
@@ -8275,7 +8275,7 @@ Context: the owner's rule of 2026-11-01 puts drains, failovers and soaks into th
 
 ### Q-REPO-198 · The failure suite of the mirror: a remote and a range of names per scenario, the upstream's request log for the waits, the process lost three ways
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: phase 7's failure suite (R-HA-052) is to cover the mirror's pass: its process lost (R-REPO-053 "Crash and failover"), the upstream
 throttling it while it moves (R-REPO-054) and the database and Valkey failing over. The drain of R-REPO-058 is one remote over the 300 extra
@@ -8301,7 +8301,7 @@ margin of the wait check if a fast cluster shows requests inside the tolerance, 
 
 ### Q-REPO-199 · The scenarios of the failure suite do not outlive each other: the remote is removed and gone before the next scenario, and a policy write that meets a moved version is read and written again
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the first nightly run of `mirror-long` (run 42177273488) failed three scenarios at once with one cause, and the scenarios after them with its consequences. The suite's account reads
 the remotes through one policy that lists them. Deleting a remote with content is a job (`202`), and the job's end removes the repository row
@@ -8326,7 +8326,7 @@ revisit the retry count if a deletion job is seen to outlast five reads.
 
 ### Q-REPO-200 · The node lost under a pass is cleared of the operators and the primaries first
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: in the nightly run 42192042297 the node-loss subtest of `TestMirrorLong_R_REPO_053_WorkerLostMidPass` saw the pass progress again 6 min 51 s after the stop
 (bound 5 min) and three of four client installs through the remote answer `503`. The test had moved only the PostgreSQL primary off the node, by a switchover that ended
@@ -8350,7 +8350,7 @@ standby (one cluster detection time) explains.
 
 ### Q-REPO-201 · A throttled answer is not a fetch: the per-name bound of the tarballs counts what the upstream served
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: both subtests of `TestMirrorLong_R_REPO_054_ThrottledUpstreamAcrossAMove` ended `complete`, with no request inside a wait and 3 and 8 throttled answers (limits 6 and 12),
 and failed on `assertFetchedOnce`: the tarball of one name was served 3 times (429 case), two names 4 and 6 times (503 case, `Count: 8`, the first eight tarball requests refused).
@@ -8372,7 +8372,7 @@ throttled answer is ever seen to carry a body the pass stores.
 
 ### Q-REPO-202 · A cached item whose object is lost is a cache miss: filled again from the upstream, or 503 content_unavailable
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: finding F-62. On the dev cluster, after its object store had lost its data, a cached document of a remote repository
 answered `500` and was never fetched again (seen by the failure suite and by the NuGet drain test). The metadata rows outlive
@@ -8430,7 +8430,7 @@ R-HA-024. Code: `internal/proxy/lost.go`, `internal/proxy/artifact.go` (`Artifac
 
 ### Q-REPO-203 · A document found lost when its bytes are read is filled again once and served only with the digest the request read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the engine hands a format a `Document` whose bytes are read later, when the format needs them: `HEAD` and conditional
 requests are answered from the digest alone. The first read of a lost object therefore happens inside `Document.Bytes`, after the
@@ -8459,7 +8459,7 @@ fail installs.
 
 ### Q-REPO-204 · Through a virtual repository a remote member's lost cached copy is a miss of the cache tier; a local member's loss is the answer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the second tier of R-REPO-019 serves a remote member's cached artifact without contacting its upstream. A cached copy whose
 object is gone is found at the read, after the tier chose it.
@@ -8481,7 +8481,7 @@ asks for local members to be backed by remote ones, which is a feature, not a re
 
 ### Q-REPO-205 · A lost item that cannot be filled is a 503 everywhere, and a fill that cannot restore it is not repeated for 5 minutes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an independent review of Q-REPO-202 to Q-REPO-204 found five gaps, each confirmed by a test on the code before this decision.
 (1) Through a virtual repository a caller who may read the remote member and not fill it got `404` for a cached artifact whose object is
@@ -8530,7 +8530,7 @@ revisit (b) with an entry of its own kind if the per-replica bound is seen to lo
 
 ### Q-REPO-206 · A merged document keeps listing a version whose cached artifact is lost
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: for a remote member the caller may not populate, the merged document of a virtual repository lists only the versions whose artifact
 is cached (R-AUTHZ-008, `ProxyCachedArtifacts`), "so that every version a document lists can be downloaded". The statement does not read
@@ -8552,7 +8552,7 @@ Test: `TestR_STOR_027_AVirtualAnswers503ForALostCachedTarballOfAMemberTheCallerM
 
 ### Q-REPO-211 · The nightly install-time ratio of clients first runs on the large class
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the scheduled nightly run 42194413882 failed `TestMirror_R_REPO_055_ClientsFirst/npm` on its ratio (F-63): the median install with a pass took
 161 % of the best install without one (pairs of 14.2/12.2 s, 14.0/22.6 s, 14.0/23.4 s), on the GitHub-hosted runner (4 vCPUs) that Q-REPO-197's gate runs on.
@@ -8625,7 +8625,7 @@ R-EP-012; [bastion.md](bastion.md) R-BAS-018; [README.md](README.md) INV-6; [ADR
 
 ### Q-REPO-217 · A repository moves to another project through an operation of its own, and only while nothing of its project names it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: every repository belongs to exactly one project, and "a move to another project stays and changes the repository's
 address" ([Q-AUTHZ-206](authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project),
@@ -8661,7 +8661,7 @@ event), R-AUTHZ-031 (the journal); [api-and-ui.md](api-and-ui.md) R-API-007, R-A
 
 ### Q-REPO-232 · An Owner's move is refused while a global policy names the repository by key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a key selector of a global policy is stored by the repository's ID and keeps naming the repository when it moves
 ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)),
@@ -8692,7 +8692,7 @@ projects, or if exposure rules start to grant.
 
 ### Q-REPO-233 · A move is recorded in the audit of both projects
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an audit event names one project (`audit_event.project`, the `project` filter of `GET /api/v1/audit/events`,
 [authorization.md](authorization.md) Q-AUTHZ-209). `repository.moved` named the source project only, so the audit of the
@@ -8718,7 +8718,7 @@ event table of R-AUTHZ-029.
 
 ### Q-REPO-234 · A member write locks its repositories in the database, so the move guard sees every order
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-68 asked whether the guard of a move (`AI007`) sees a member write that does not take `LockRepositoriesByKeys …
 FOR SHARE`. Reproduced against PostgreSQL with two connections and raw SQL. A member write in flight makes the move wait:
@@ -8751,7 +8751,7 @@ foreign key has waited.
 
 ### Q-REPO-235 · The repository's share of a fetch slot ends with the upstream exchange, the replica's slot with the fetch
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `TestMirror_R_REPO_055_ClientsFirst/npm` missed its bound on the `large` class (131 % in nightly run 42258656348, F-63), the case
 [Q-REPO-211](#q-repo-211--the-nightly-install-time-ratio-of-clients-first-runs-on-the-large-class) named as its reason to revisit. The pod logs of
@@ -8808,7 +8808,7 @@ Tests: `TestR_REPO_040_TheRepositorysShareIsReturnedWhenTheExchangeEnds`, `TestR
 
 ### Q-REPO-236 · The next reading of clients first records the database's waits, the standby's lag, the runner's pressure, the test's events and the slot wait
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the split of F-63 (Q-REPO-235) names where the extra time of a loaded install went, not why: the last transaction of the cache commit
 stalls for 3 to 4 s on all three `packages` replicas at once, while the read-only transaction and the object write before it do not; it happens
@@ -8862,7 +8862,7 @@ lock, CPU in the database, the machine, or Quader between statements. The develo
 
 ### Q-REPO-253 · The e2e criterion "pre-emptions grew" is proved with forced contention, not by the install of the ratio
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: since the repository's share of a slot ends with the upstream exchange (Q-REPO-235), the clients of `npm ci` rarely find the slots full,
 so they rarely pre-empt: Test and Release run 42445876912 measured the ratio at 99 % (82 %, 97 %, 97 %) with `quader_mirror_preempted_total` at 0 over
@@ -8891,7 +8891,7 @@ the rule that this subtest does not see.
 
 ### Q-REPO-245 · A narrowing update records `repository.narrowed` beside `repository.updated`, with only the parts that narrowed
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: F-72. A repository update that narrows what the repository serves (fewer include patterns, more exclude patterns, a
 virtual member taken out, a stronger `vulnerabilities` member) was recorded as `repository.updated` without a journal entry, so a
@@ -8914,7 +8914,7 @@ narrowing parts that cannot be expressed as a removal.
 
 ### Q-REPO-246 · Patterns, auto claims, virtual members, pin rules and the vulnerabilities member are journaled; upstream, storage and format settings are not
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the repository document has more members that a change can tighten (R-REPO-004, R-REPO-024). R-HA-054 journals what
 bears access and what withdraws a version.
@@ -8944,7 +8944,7 @@ setting starts deciding who may read what, or when a format page asks for its me
 
 ### Q-REPO-247 · A replayed include list keeps the patterns both lists hold, and none left disables the repository
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: an include list admits the union of its patterns, and an empty one admits everything (R-REPO-005). The entry carries the
 list after the update. The restored list can be empty, the before-state, or another list (a pattern added after *t* and not
@@ -8965,7 +8965,7 @@ The writer does not journal an include edit whose old patterns are all covered b
 
 ### Q-REPO-248 · A replayed member removal that would take a `members` claim out of effect beside another member disables the virtual repository
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: a claim of scope `members` is in effect only in the virtual repositories that contain the claiming repository
 (R-REPO-023). Taking a local member out of a virtual repository therefore takes its claims out of effect there, and the claimed
@@ -8987,7 +8987,7 @@ both. The development agent would revisit this if the replay could tell whether 
 
 ### Q-REPO-249 · A replayed pin rule is added only where no claim and no other rule overlaps it
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: a pin rule decides the members consulted for its names and takes precedence over claims; it is the only way a claimed
 name reaches a remote member (R-REPO-023). Adding a rule narrows a name only when its members are among those consulted before,
@@ -9008,7 +9008,7 @@ The development agent would revisit this if the replay evaluated the consulted m
 
 ### Q-REPO-250 · Every claims change carries a journal entry, and a replayed manual claim that overlaps another repository's claim disables its repository
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: a claim keeps a name from falling through to remote members (R-REPO-023). A restore to a point before an auto claim loses
 the version that created it and the claim, so the name reaches a remote member, which is the case dependency confusion uses: the
@@ -9036,7 +9036,7 @@ volume of first publishes became a cost.
 
 ### Q-REPO-251 · The refusal of an untrusted upstream certificate keeps the code `tls_untrusted`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-035 named the download answer `upstream_tls_untrusted`; the code, the result of the upstream test (R-REPO-024), the audit event `proxy.tls_untrusted` and the error registry all say `tls_untrusted` (F-77).
 
@@ -9054,7 +9054,7 @@ Context: R-REPO-035 named the download answer `upstream_tls_untrusted`; the code
 
 ### Q-REPO-252 · A fill that came back with the wrong digest fails its package at once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the mirror pass treated `upstream_integrity_mismatch` like any failure of an item: three attempts, a minute longer apart each, so a pass over a tampered tarball stayed busy for about three minutes and fetched the tampered bytes three times (found by the test of F-76).
 
@@ -9072,7 +9072,7 @@ Context: the mirror pass treated `upstream_integrity_mismatch` like any failure 
 
 ### Q-REPO-255 · A handshake token goes to the upstream origin only, and the realm is asked under the credential rule
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the engine carries out the token handshake of a format (R-OCI-021). The challenge comes from the upstream, so the upstream
 names the realm host, and two credentials are in play: the repository's own (what the realm may need to issue a token for a private
@@ -9097,7 +9097,7 @@ in [hop.go](../../internal/outbound/hop.go), `Engine.token` in [authenticator.go
 
 ### Q-REPO-256 · The quota header is read by its integer before the first semicolon
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Docker Hub answers `RateLimit-Remaining: 0;w=21600`, the integer with the window of its quota as a parameter. The parser of
 R-REPO-054 read the whole value as an integer, so such an answer was not a quota answer and a mirror went on asking.
@@ -9117,7 +9117,7 @@ it for an upstream that sends a list.
 
 ### Q-REPO-285 · The decision of an auto claim takes the auto-claim configuration lock for a virtual member, and the row of the repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `Routing.AutoClaim` read the claims, decided on "another repository's claim covers the name" and on the limit of 1000, and
 inserted, without a lock. Two first publishes of one name into two members of one virtual repository touch different rows, so both
@@ -9152,7 +9152,7 @@ order (F-108; `PutClaims` in [claims.go](../../internal/repository/claims.go), t
 
 ### Q-REPO-270 · A format without a package document answers the shadowing check from its index rows, in the scope of the virtual repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the shadowing check of R-REPO-048 asks whether a remote member already serves a package name, by the stored package document or one
 probe of it. An APT archive has no document per package: its packages are listed in repository-wide indexes, and which of them a client sees
@@ -9175,7 +9175,7 @@ different question.
 
 ### Q-REPO-271 · A format with a job-built index serves one stored merged index per suite, outside the merged-metadata cache
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the virtual class of the Debian format (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class of the Debian format (T-17 WP8).
 
 Context: R-REPO-020 and R-ARCH-015 describe a merge per request, cached per replica, with a `rev_seq` check of every eligible local member. A Debian virtual
 repository's index is one signed snapshot for every caller (Q-DEB-19), tens of megabytes large, signed with the virtual repository's key and served by hash
@@ -9199,7 +9199,7 @@ Code: `virtualAdapter` in [class_virtual.go](../../internal/formats/deb/class_vi
 
 ### Q-REPO-272 · A job run of a remote repository gets an upstream outside a mirror pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the Debian format fetches a remote's release documents and index files from jobs that no client request and no mirror pass runs: the
 parse of a remote's indexes (R-DEB-023) and the build of a virtual repository that merges its members' releases (R-DEB-026). They need the
@@ -9257,7 +9257,7 @@ The status of a mirror from every replica is split per format, because the set o
 
 ### Q-REPO-305 · A run outside a pass has a window of its own and ends on a long wait
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the upstream of a job run outside a pass ([Q-REPO-272](#q-repo-272--a-job-run-of-a-remote-repository-gets-an-upstream-outside-a-mirror-pass))
 sends the same background requests as a pass, which the engine already holds to the slots and the ceiling `B` of R-REPO-055. What a pass adds on
@@ -9283,7 +9283,7 @@ a pass only; a run's answers appear in the upstream log with the job's id.
 
 ### Q-REPO-304 · A format without a package document has no document path to test a mirrored name against
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the Debian mirror (T-17 WP7).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9299,7 +9299,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-300 · A format is told when an update takes fingerprints out of a remote's keys
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9315,7 +9315,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-301 · A remote Debian repository without keys cannot be a member of a virtual repository, and a member keeps its keys
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9331,7 +9331,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-302 · The replay of removed upstream keys is the eighth step and fails closed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9347,7 +9347,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-303 · The upstream of a background run can read a stored document without a request
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9363,7 +9363,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-273 · A format's data port adds rows in the transaction that creates its repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: every Debian local and virtual repository has a signing key from the transaction that creates it (R-DEB-015); a repository without
 one would answer its first request with an unsigned index or fail it. The key is a row of the format's own table.
@@ -9384,7 +9384,7 @@ agent would revisit it if the architecture review prefers (b); the deviation is 
 
 ### Q-REPO-280 · The upstream test reads a Bearer challenge of a handshake format as reachable
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the probe of an OCI remote requests `/v2/`. A registry answers it `401` with `WWW-Authenticate: Bearer realm=…` to every client that holds no
 token, the repository's credential included, because the credential is judged by the realm and not by the registry. R-REPO-024 reads a `401` as
@@ -9409,7 +9409,7 @@ format's `Authenticator`).
 
 ### Q-REPO-281 · The probe of the registry-root format is at the root of the host
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-REPO-280's probe resource for OCI is `/v2/`, and the generic probe appends the probe path to the path of the upstream URL. For a registry the path of
 `remote.url` is a namespace prefix of image names (R-OCI-021), so `https://ghcr.io/acme` probed `/acme/v2/`, a path no registry serves, and the `404` read as
@@ -9429,7 +9429,7 @@ Context: Q-REPO-280's probe resource for OCI is `/v2/`, and the generic probe ap
 
 ### Q-REPO-295 · The version bound counts versions, a format's mirror member is kept from an Owner, and an artifact is filled once per attempt
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the plan of an OCI image has many items per version (R-OCI-026: the tag is the version of its child manifests, configuration and layers), and
 `SelectItems` counted items, so `maxVersionsPerPackage: 2` would have kept two blobs. Two tags of an image share layers, which the engine would have
@@ -9453,7 +9453,7 @@ the defaults, and the path dedupe if a format's plan lists one path in two versi
 
 ### Q-REPO-307 · `requireAuthentication` goes, and the repository document shows its two levels as one member
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -9482,7 +9482,7 @@ download record, not of access.
 
 ### Q-REPO-320 · The presets are a fact of the format, and the API serves them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9498,7 +9498,7 @@ The development agent would revisit it if presets ever need a translation, which
 
 ### Q-REPO-321 · Which registries are presets
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9518,7 +9518,7 @@ a registry passes the rule and an installation asks for it.
 
 ### Q-REPO-322 · A preset's hosts come with its URL
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9534,7 +9534,7 @@ development agent would revisit it if two presets ever shared a URL.
 
 ### Q-REPO-323 · Every preset is a well-known upstream for the mirror bound
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9550,7 +9550,7 @@ is small by nature.
 
 ### Q-REPO-324 · A new repository's defaults come from one operation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9567,7 +9567,7 @@ guessing it. The development agent would revisit it if the edit form ever needs 
 
 ### Q-REPO-325 · The upstream test runs a registry's login for a typed credential
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9586,7 +9586,7 @@ development agent would revisit the scope-less request for a registry whose toke
 
 Status: **Superseded on 2026-11-20 by [Q-REPO-379](#q-repo-379--the-debian-and-ubuntu-well-known-repositories-carry-their-archive-keys)**:
 the presets became repositories the product maintains (R-REPO-066). Decided by the development agent — selected from the options
-below; the owner reviews it at the walkthrough.
+below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9602,7 +9602,7 @@ host already has.
 
 ### Q-REPO-327 · The format list's default upstream members are replaced by the presets
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9617,7 +9617,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-330 · A Debian remote lists the package files it cached as versions, named by the parsed index row of their path
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a remote of every
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a remote of every
 format lists what was fetched through it is the owner's (2026-11-19, W-24, "Alles was wir hier für OCI besprechen gilt auch für alle anderen
 Registries").
 
@@ -9637,7 +9637,7 @@ npm, NuGet and Ansible Galaxy write the generic package and version rows in the 
 
 ### Q-REPO-331 · The first answer of a remote miss, streamed while it is fetched, counts as a download
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the engine streams an artifact larger than the withheld tail (64 KiB) to the client that leads the fetch, while it arrives (R-REPO-025
 step 10); the stored answers after it go through the item store's `Serve`, which counts the download (R-STOR-015). The streamed answer did not, so
@@ -9654,7 +9654,7 @@ the first client of every remote artifact larger than 64 KiB was not counted: a 
 
 ### Q-REPO-360 · A remote repository can turn the background download off
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a probe
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a probe
 starts the download is the owner's (2026-11-19, W-25).
 
 Context: the owner wants a probe to start the download. Some upstreams count every request they answer against an allowance: Docker
@@ -9677,7 +9677,7 @@ default of a Docker Hub preset should be off.
 
 ### Q-REPO-361 · The background download is a job of the worker
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the decision is taken on the probe's request, on the replica that answered it (R-LIM-037). The download itself can take
 minutes for an image of several GiB; the replica that answered may be draining.
@@ -9702,7 +9702,7 @@ keeps its retries and is seen on the repository's tab **Downloads** instead of t
 
 ### Q-REPO-362 · The decision on a probe runs after the answer, on the probe's replica
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the decision reads whether the content is stored (one item lookup per file until the first that is not), asks the queue and
 runs step 9a, a round trip to Valkey. A `docker pull` asks the manifest of a tag first; its answer must not wait for that.
@@ -9720,7 +9720,7 @@ decision is the probe's but not its answer's. Revisit if `busy` is counted under
 
 ### Q-REPO-363 · What bounds one background download
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the
 download limits bound it is the owner's (R-LIM-037).
 
 Context: the caller's budget admits a download while it has room, whatever the size (Q-LIM-8); an anonymous caller with one upstream
@@ -9746,7 +9746,7 @@ a probe beyond the running bound waits instead of being refused `queue_full`. Th
 
 ### Q-REPO-364 · Stored already is read from the files the answer names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a probe answered from a fresh cache whose content is stored already starts nothing. Which files are "the content" is known in
 full only after the manifests of an OCI index were read, which costs an item read per manifest and their bodies.
@@ -9765,7 +9765,7 @@ misses is an interrupted pull, which the client's next pull completes. Recorded 
 
 ### Q-REPO-365 · The include and exclude patterns hold for every background fill
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the repository's patterns were the dispatcher's and `Host.Authorize`'s check of a client's request. A mirror pass checks the
 names it discovers, but a fill of a path the patterns refuse (a blob of an excluded image that a probe or a plan names) went through.
@@ -9784,7 +9784,7 @@ for every background fill.
 
 ### Q-REPO-366 · A background download is audited by its fills and counted by one metric family
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9796,7 +9796,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-367 · A probe through a virtual repository starts the download at the member that serves it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Decided in
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Decided in
 the night of 2026-11-19, while the owner was away; it replaces the gap H-1016, recorded when R-REPO-065 was built.
 
 Context: clients address a virtual repository in the common setup, so a probe that started nothing there left the owner's wish
@@ -9925,7 +9925,7 @@ for it stay adjustable by an administrator, as for every other well-known reposi
 
 ### Q-REPO-374 · The project and its repositories are rows, made by the migration and reconciled by `quader migrate`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the catalog that declares the presets is compiled into the binary; a release adds, changes or drops presets. Who creates
 the rows, and when?
@@ -9950,7 +9950,7 @@ does not declare, which the owner put aside (T-21b).
 
 ### Q-REPO-375 · Off is `disabled`, and a row of `upstream_repository` says why
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's four states of a member (active, switched off by an administrator, never switched on, no longer offered by the
 product) must be told apart, be skipped by resolution, survive a restore as a narrowing, and stay out of the grant index's way.
@@ -9972,7 +9972,7 @@ this if a state needed a behaviour that `disabled` does not have.
 
 ### Q-REPO-376 · A preset the product no longer offers leaves a tombstone without content
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9994,7 +9994,7 @@ became frequent.
 
 ### Q-REPO-377 · A release follows the product's address unless an administrator set one, and drops an account whose hosts it moves
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a release may change a preset's URL or hosts while an administrator's override or account exists; R-REPO-033 keeps a
 stored credential only with the hosts it goes to.
@@ -10067,7 +10067,7 @@ which reverses the premise of Q-DEB-14 (d). The development agent would revisit 
 
 ### Q-REPO-380 · `scanner-trivy` answers no client and is in use while the image scanning reads through it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner fixed it private and only for the scanner, switched on with the image scanning and by nothing else.
 
@@ -10086,7 +10086,7 @@ The development agent would revisit this if the scanner role of H-812 ever needs
 
 ### Q-REPO-381 · A member of `upstream` is named by its qualified name, and no other qualified name is a member
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10103,7 +10103,7 @@ would revisit this if a second built-in project ever appears.
 
 ### Q-REPO-382 · A placeholder says its state in the settings and in the 404 of a name only it would have been asked for
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner wants the reason in the virtual repository's settings and, where the format's error shape carries a detail, in
 the 404 of a name only that member would have had, with the status 404. Every format of the catalog renders the error's message in
@@ -10127,7 +10127,7 @@ is the closest fact routing already computes. The development agent would revisi
 
 ### Q-REPO-383 · Switching off writes `repository.disabled` with the virtual repositories that list it, and no virtual repository records a narrowing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10144,7 +10144,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-384 · Switch all on switches on what is off and makes those internal
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner: one action switches all on; it sets `internal`, never `public`.
 
@@ -10164,7 +10164,7 @@ not reset what an administrator decided. The development agent would revisit thi
 
 ### Q-REPO-385 · Quick setup lists the format's default well-known repository instead of creating a remote
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: quick setup (R-REPO-015, R-UI-023, P1, not built) created a local, a remote of the default preset and a virtual repository
 per format in the project.
@@ -10184,7 +10184,7 @@ revisit this if quick setup is used where no administrator switches the registri
 
 ### Q-REPO-386 · The repository routes refuse what the product manages with `managed_by_product`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10202,7 +10202,7 @@ agent would revisit this when configuration as code (R-OPS-029) is built, whose 
 
 ### Q-REPO-387 · A preset's id is unique across the formats and a valid repository key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: preset ids were unique per format only (`checkPresets`, [catalog.go](../../internal/formats/catalog/catalog.go)); in the
 project `upstream` they are repository keys, unique in the project.
@@ -10256,7 +10256,7 @@ create? The reconcile never writes a level afterwards.
 
 ### Q-REPO-389 · A virtual repository moves with its `upstream` members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10272,7 +10272,7 @@ an `upstream` member is valid in every project. The development agent sees no ca
 
 ### Q-REPO-390 · The reconcile compares the address and a system repository's fixed members; the refusals keep the rest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-067 step 2 wrote "every fixed member" back when it differs. The table of R-REPO-069 makes most members of a well-known
 repository the product's at the format's defaults (cache periods, mode, headers, the size settings), and a release can change a format's
@@ -10294,7 +10294,7 @@ well-known repositories only.
 
 ### Q-REPO-391 · The purge of a retired repository is a function of the schema, held to its foreign keys by a test
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-067 step 5 removes a retired repository's content "as the deletion job of R-REPO-013 does without removing the row". The
 deletion job removes the items and then the row, whose cascading foreign keys take every other row with it; a retirement keeps the row.
@@ -10319,7 +10319,7 @@ needs no list because its last step removes the row. The development agent would
 
 ### Q-REPO-392 · `scanner-trivy` stores its cache period before the cleanup that applies it exists
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-070 fixes `remote.cache.unusedRetentionHours: 48` on `scanner-trivy`. The cleanup of R-REPO-046 (P1) is not built, and the
 validation refuses a value above 0 on every repository with `not_applicable` until it is.
@@ -10340,7 +10340,7 @@ R-REPO-046 is built: the exception goes then.
 
 ### Q-REPO-393 · Where the installation restricts `internal`, a preset repository is created `private`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's `internal` (Q-REPO-388) meets an installation that lets only administrators choose `internal`
 (`restrictedLevels`, R-AUTHZ-037), possibly `private` as well while its default is `public` (Q-AUTHZ-284 admits that). The reconcile
@@ -10362,7 +10362,7 @@ open it for them. The development agent would revisit this if the owner wants th
 
 ### Q-REPO-400 · The 404 of several placeholders counts the others, and an endpoint with exposure rules names none
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-072 gave the sentence of one placeholder and said "with several, the first in list order and the number of the others",
 without the words; and an endpoint with exposure rules names no repository but the addressed one in any answer (R-EP-018), which a sentence
@@ -10386,7 +10386,7 @@ central members of one format and need to know which.
 
 ### Q-REPO-401 · A key of the own project and the same key in `upstream` are not both members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the formats name a member by its key in what they hand to a client: Debian's `members/<key>/<Filename>` paths of a merged index,
 Ansible Galaxy's role IDs of a virtual repository, the members of OCI's merged tags list. With `upstream/<key>` beside the own project's
@@ -10409,8 +10409,8 @@ central one in one virtual repository under the same key.
 ### Q-REPO-410 · `scanner-clamav` is a local generic system repository
 
 Status: **Decided by the owner on 2026-11-20** in its frame ([malware-scanning.md](malware-scanning.md) Q-MAL-8: "a system repository,
-generic, local, private"); the mechanisms decided by the development agent — selected from the options below; the owner reviews them at
-the walkthrough. Superseded by the owner on 2026-11-21: the repository is `clamav` of the format `clamav` ([Q-REPO-413](#q-repo-413--the-definitions-repository-is-clamav-a-system-repository-that-may-serve-clients), R-REPO-075).
+generic, local, private"); the mechanisms decided by the development agent — selected from the options below; they stand until the
+owner objects. Superseded by the owner on 2026-11-21: the repository is `clamav` of the format `clamav` ([Q-REPO-413](#q-repo-413--the-definitions-repository-is-clamav-a-system-repository-that-may-serve-clients), R-REPO-075).
 
 Context: `scanner-trivy` is a remote, because the analyser's database is an OCI artifact a registry serves. ClamAV's database is plain files
 that ClamAV's network serves to `freshclam` and `cvdupdate` only ([malware-scanning.md](malware-scanning.md) R-MAL-010); the generic
@@ -10426,7 +10426,7 @@ format has the local class only ([formats/generic.md](formats/generic.md)).
 
 ### Q-REPO-411 · A declaration names its class
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `wellknown.Declaration` carries no class: every repository of `upstream` was a remote ([wellknown.go](../../internal/wellknown/wellknown.go)).
 
@@ -10439,7 +10439,7 @@ Context: `wellknown.Declaration` carries no class: every repository of `upstream
 
 ### Q-REPO-412 · A local system repository names its address and account as fixed and refuses their operations
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the item of the admin page (`UpstreamRepository`, R-REPO-073) carries an address and an account for every repository and `fixed`
 for what the product holds beyond R-REPO-069; the UI hides a control the item names as fixed. `scanner-clamav` is the first local repository
@@ -10456,7 +10456,7 @@ of the project and has neither.
 
 ### Q-REPO-413 · The definitions repository is `clamav`, a system repository that may serve clients
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It builds the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It builds the
 owner's decision of 2026-11-21 that ClamAV's definitions become a repository of their own in `upstream`.
 
 | Option | What it means | For | Against |
@@ -10470,7 +10470,7 @@ owner's decision of 2026-11-21 that ClamAV's definitions become a repository of 
 
 ### Q-REPO-414 · "ClamAV definition updates" is a switch of its own, off by default, and the level is private while it is off
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-225](../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
@@ -10514,7 +10514,7 @@ updater (R-CLAMAV-006, Q-CLAMAV-14). The measurement of R-CLAMAV-009 runs the to
 
 ### Q-REPO-416 · No one deletes a definition file by hand
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It settles the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It settles the
 finding that a system repository's file page offered **Delete** to an administrator.
 
 | Option | What it means | For | Against |
@@ -10527,7 +10527,7 @@ the layer again. **Applied in the spec:** R-REPO-075; [api-and-ui.md](api-and-ui
 
 ### Q-REPO-417 · A registry preset holds a name, an address and its hosts, and no credential
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a
 preset holds no credential is the owner's (2026-11-20, "Auf jeden Fall b": "each project enters its own"); what else it holds is the
 development agent's.
 
@@ -10544,7 +10544,7 @@ development agent would revisit (c) for the Debian archive keys once a company's
 
 ### Q-REPO-418 · A registry preset is a value put into the form, and nothing follows it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10560,7 +10560,7 @@ installation create many remotes of its presets by URL alone.
 
 ### Q-REPO-419 · The repository administrators write the presets, and a creator reads them with the form's defaults
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That an
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That an
 administrator keeps the list is the owner's.
 
 | Option | What it means | For | Against |
@@ -10576,7 +10576,7 @@ address as information. The development agent would revisit (c) if a screen outs
 
 ### Q-REPO-420 · Switching the clients off is the journal part `clientsOff`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-075 journals the switch-off so that a restore keeps the clients off. `repository.narrowed` carries the parts of a narrowing
 that the replay applies (R-REPO-061); the switch is a column of `upstream_repository`, not a member of the document, and the levels are
@@ -10591,7 +10591,7 @@ columns too.
 
 ### Q-REPO-431 · OCI and Debian record package.published with the guards of a first version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That OCI and
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That OCI and
 Debian record an undetermined shadowing check as the three other formats do was set by the coordinator of the findings run of
 2026-11-23.
 
@@ -10614,7 +10614,7 @@ milliseconds).
 
 ### Q-REPO-481 · The million entries of R-REPO-045's criterion are a measurement; the test holds the invalidation's shape with 2,000
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `TestInvalidationAtScale` (area `repository`) seeded 1,000,000 metadata entries for the first criterion of R-REPO-045 (an
 invalidation with an empty path returns within one second) and then folded all of them. On 2026-11-23 the seeding took 74 s and the fold
@@ -10638,7 +10638,7 @@ shape is what regresses.
 
 ### Q-REPO-482 · A mirror's `bound.usedBytes` is the folded counter, and the replicas are compared once the fold has counted the pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: on 2026-11-24 the integration test of R-REPO-056 read the status from `web-a` and then from `web-b` right after a pass and
 found the two documents equal except `bound.usedBytes`: 0 from `web-a`, 106996 from `web-b`. Both web replicas answer from the one
@@ -10663,7 +10663,7 @@ base the bound is checked against, lag included ([H-527](../security/mirror.md#h
 
 ### Q-REPO-483 · An account of a well-known repository comes from a Secret through a declaration that `quader migrate` applies and the replicas read at use
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's wish of 2026-11-25, 09:40: "Ich möchte, dass ich im Helm Chart die Upstream-Repos mit Accounts über existing
 Secrets versorgen kann." He deploys with Flux and SOPS: a Secret he fills is a manifest of its own that the workload names, never a value
@@ -10687,7 +10687,7 @@ filled.
 
 ### Q-REPO-484 · The replica's configuration decides at use; the row is the migration's bookkeeping
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the declaration is in the configuration every replica loads and in the migration Job's copy; the stored document has to say
 something for a replica of the release before during an upgrade, and the migration has to know what it applied.
@@ -10705,7 +10705,7 @@ configuration's history holds it. **Rationale:** what is sent must follow what t
 
 ### Q-REPO-485 · A missing, empty or wrong file fails that registry's fetches and stops nothing else
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the chart's source of the Secret is optional, so a pod starts before the Secret exists, and a token can be wrong.
 
@@ -10721,7 +10721,7 @@ Context: the chart's source of the Secret is optional, so a pod starts before th
 
 ### Q-REPO-486 · A declared account follows its registry; an address that moves its hosts is refused
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an administrator may override a well-known repository's address (R-REPO-069), and a stored account stays only while its hosts
 stay. A declared account was named for a registry by the operator, and its value is not the administrator's to enter again.
@@ -10739,7 +10739,7 @@ account.
 
 ### Q-REPO-487 · The account operation of a well-known repository takes a value only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `setUpstreamRepositoryAccount` took the password as a value or as a `secretRef`. A file reference under
 `config_as_code.secrets_dir` is what an account from the configuration now does with a declaration of its own (R-REPO-077), and a
@@ -10757,7 +10757,7 @@ a client reads one code for one meaning.
 
 ### Q-REPO-488 · The upstream test's answer carries its verdict
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner, 2026-11-25, on **Admin area › Upstream registries › Docker Hub** with an account from the Helm values: **Test connection**
 said "The upstream answered with an error." although the token service had accepted the account. The answer was `httpStatus: 401`,
@@ -10787,7 +10787,7 @@ millisecond), the verdicts asserted in `TestR_REPO_064_TheUpstreamTestRunsTheReg
 
 ### Q-REPO-489 · The upstream test's answer names what it asked and what came back
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner, 2026-11-25, on a test that said one sentence: "eine Fehlermeldung ohne technische Details, was mich und dich
 überhaupt nicht weiter bringt." R-UI-216 shows every fact of a failed answer; the test's answer held the status, the duration, the
@@ -10820,7 +10820,7 @@ and `TestUpstreamTest`.
 
 ### Q-REPO-490 · A system repository the product no longer declares is removed, not retired
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner, 2026-11-25, on his development profile, at the repository list of `upstream`: "Wieso sehe ich auf localhost noch das
 Uplink repo scanner-clamav Off". `upstream/scanner-clamav` (generic, local) was the system repository of ClamAV's database for half a day on
@@ -10860,8 +10860,8 @@ repository the catalog no longer declares" of `TestR_REPO_067_ThePlanOfTheReconc
 
 ### Q-REPO-491 · The project's Owner chooses per repository the Bastions that distribute it
 
-Status: **Decided by the development agent** on 2026-11-27 (W-41's plan, D13) — selected from the options below; the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** on 2026-11-27 (W-41's plan, D13) — selected from the options below; it stands until the
+owner objects.
 
 Context: [bastion.md](bastion.md) R-BAS-134. The owner's words: "Eine Verteilung eines öffentlichen Repos über die interne Verteilung
 hinaus, z.B. über einen Bastion, muss separat vom Project Owner konfiguriert werden."
@@ -10879,7 +10879,7 @@ in the spec:** R-REPO-004, R-REPO-060, R-REPO-069's table; code: [bastions.go](.
 
 ### Q-REPO-492 · A Maintainer requests a mirror pass at most 10 minutes after the last one ended
 
-Status: **Decided by the development agent** on 2026-11-28 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-28 — selected from the options below; it stands until the owner objects.
 
 Context: a holder of `manage` on a remote repository (every Maintainer and Owner of its project) could request a pass the moment the last
 one ended, `full` included, and so keep an upstream busy.

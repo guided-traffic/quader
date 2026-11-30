@@ -489,11 +489,11 @@ client certificates are tested once, on this format, because the admission is th
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options, and the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options, and the choices stand until the owner objects.
 
 ### Q-CLAMAV-1 · One package per database
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -507,7 +507,7 @@ the spec:** R-CLAMAV-002, R-CLAMAV-007.
 
 ### Q-CLAMAV-2 · The routes are of the kind Metadata
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
@@ -525,7 +525,7 @@ figures and held by the kit to `429` and `403`.
 
 ### Q-CLAMAV-3 · A refusal is 404 or 503, never 403 or 429
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
@@ -540,7 +540,7 @@ this if ClamAV's client stopped treating `403` and `429` as a cool-down. **Appli
 
 ### Q-CLAMAV-4 · The format is system only, a fact of the catalog
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -552,7 +552,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-CLAMAV-5 · The member files are read by the worker after the signature verified
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
@@ -566,7 +566,7 @@ Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-
 
 ### Q-CLAMAV-6 · `PrivateMirror` only, no patch files
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
@@ -579,7 +579,7 @@ Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-
 
 ### Q-CLAMAV-7 · The real `freshclam` is measured once, against the real definitions
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It sets aside
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It sets aside
 the first plan of a case in the end-to-end set `vuln`.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
@@ -598,7 +598,7 @@ does not serve as a `.cvd`, and a `.cvd` the tests could write is refused by `fr
 
 ### Q-CLAMAV-8 · A client certificate reaches Quader on an endpoint of its own whose TLS ends at Quader
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It is the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It is the
 default the owner was told on 2026-11-21 before he left.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
@@ -624,7 +624,7 @@ this if an installation cannot give the endpoint a host of its own.
 
 ### Q-CLAMAV-9 · A certificate holder is a subject of its own that reads at internal the repositories that admit certificates
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It keeps the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It keeps the
 default the owner was told: a valid certificate counts as a reader of the level internal, with no principal.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
@@ -641,7 +641,7 @@ Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-
 
 ### Q-CLAMAV-10 · The CAs are the endpoint's client CA bundle, from a Secret, reloaded without a restart
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
@@ -655,7 +655,7 @@ Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-
 
 ### Q-CLAMAV-11 · A missing, expired or foreign certificate is refused in the handshake
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
@@ -671,7 +671,7 @@ Context: `freshclam` treats a failed connection and a `401` as a failed attempt 
 
 ### Q-CLAMAV-12 · The certificate's subject stands where a user stands, and its serial where a token stands
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
@@ -686,7 +686,7 @@ Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-
 
 ### Q-CLAMAV-13 · The admission is a key of the endpoint and a fact of the repository, built for upstream/clamav only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
@@ -700,7 +700,7 @@ Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-
 
 ### Q-CLAMAV-14 · An installation without an updater downloads the three files from fixed addresses
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It follows
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It follows
 the owner's goal that Quader is the company's central endpoint for ClamAV.
 
 | Option | What it means | For | Against |
@@ -714,7 +714,7 @@ the owner's goal that Quader is the company's central endpoint for ClamAV.
 
 ### Q-CLAMAV-15 · The version row stays as history when its files go
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Amended on
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Amended on
 2026-11-26: the history ends after the installation's rescan cycle `rescan_cycle` ([malware-scanning.md](../malware-scanning.md) R-MAL-037),
 not after the key `malware.rescan.cycle`.
 
@@ -730,7 +730,7 @@ the repository's package screens, which list the generic version rows.
 
 ### Q-CLAMAV-16 · The snippet writes the address without its trailing slash
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `freshclam` joins its `PrivateMirror` and a file name with a slash of its own (read in ClamAV 1.5.5's source), and a path with
 an empty segment is refused by the dispatcher as `400 invalid_path`. A setup template sees the registry URL with its trailing slash.
@@ -745,7 +745,7 @@ an empty segment is refused by the dispatcher as `400 invalid_path`. A setup tem
 
 ### Q-CLAMAV-17 · A commit without its metadata is refused
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -756,7 +756,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-CLAMAV-18 · The guide names the endpoints on which a certificate reads the repository now
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the guide of R-CLAMAV-006 shows the certificate's way "only while an endpoint admits client certificates", and the line names
 that endpoint's address. The guide's templates see `GuideData` only, which held no endpoint but the request's, and the format contract
@@ -775,7 +775,7 @@ is frozen (R-ARCH-025).
 
 ### Q-CLAMAV-19 · A system-only format has no package ownership
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-CLAMAV-001 says "ownership: none", but the audit of 2026-11-25 found that `POST …/packages/{name}/owners` on
 `upstream/clamav` was accepted for `main`, `daily` and `bytecode`: the format has package names, and the owner operations

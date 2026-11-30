@@ -3904,11 +3904,11 @@ Expected results:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-AUTHZ-1 · Endpoint gate on virtual repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3924,7 +3924,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-2 · Ownership enforcement default for new npm and NuGet local repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3940,7 +3940,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-3 · Built-in principal for all authenticated users
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded by [Q-AUTHZ-263](#q-authz-263--visibility-levels-replace-the-anonymous-switch-the-principal-authenticated-and-requireauthentication)**: the level `internal` reads for every internal user (R-AUTHZ-030, R-AUTHZ-033), and the principal `authenticated` is gone; the reasons of (d) carry over to who is internal (Q-AUTHZ-268).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by [Q-AUTHZ-263](#q-authz-263--visibility-levels-replace-the-anonymous-switch-the-principal-authenticated-and-requireauthentication)**: the level `internal` reads for every internal user (R-AUTHZ-030, R-AUTHZ-033), and the principal `authenticated` is gone; the reasons of (d) carry over to who is internal (Q-AUTHZ-268).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3958,7 +3958,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-4 · Default populate action of remote repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice stands. The rationale claimed that the concurrency limits bound the rate of anonymous fetches. The load now needs several `web` replicas whose count autoscaling changes, so the per-replica limit `proxy.max_concurrent_fetches` grows with the replica count; the per-repository budget `limits.maxConcurrentFetches` is shared by the installation (R-REPO-040, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-8) and keeps its bound whatever the replica count. Cross-replica request collapsing (INV-11) merges concurrent fetches of the same path only, not fetches of different packages. The rationale and the security note now say so; the risk still needs the same two explicit administrator decisions.
 
@@ -3976,7 +3976,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-AUTHZ-5 · Default audit level for reads
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice stands, and its grounds changed. The rationale relied on PostgreSQL being the only coordination store. Under INV-3, Valkey now holds shared ephemeral state, so the deduplication store that option (d) lacked exists. The options table and the rationale are updated. With the load spread over several `web` replicas, option (c) writes one audit row per download of the whole installation, which strengthens the case for (b). The aggregation of refused anonymous requests now has a bound that holds across n replicas without Valkey (R-AUTHZ-029).
 
@@ -3995,7 +3995,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-AUTHZ-6 · Default `ownership` of CI inline grants that write
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4011,7 +4011,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-7 · CI delegations and P1 projects
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4027,7 +4027,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-8 · Spec page for build metadata
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4044,7 +4044,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-9 · Shape of the repository part of a token scope
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4060,7 +4060,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-10 · Resource types a token scope can name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4076,7 +4076,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-11 · Invalidation path of the grant index across n replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Until 2026-10-28, R-AUTHZ-028 kept the index current through its own `authz_epoch` row, `NOTIFY` in
 the writing transaction, a `LISTEN` connection per replica and a 5 s poll. The new constraints
@@ -4151,7 +4151,7 @@ change the frame:
 
 ### Q-AUTHZ-12 · Seeing one's own permission change under random request distribution
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-021 returned the new epoch in `Quader-Authz-Epoch` "so a client can wait for propagation".
 The client was meant to watch a replica's epoch. Under INV-12 the Service sends each request to a
@@ -4202,7 +4202,7 @@ permission change and Quader's own e2e tests in the `scatter` profile
 
 ### Q-AUTHZ-13 · A replica whose grant index cannot be confirmed current
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Until 2026-10-28 a replica that had not confirmed the current epoch for 30 s answered `503` to every
 request that needed authorization and reported not ready. The revised frame sets four rules:
@@ -4254,7 +4254,7 @@ request that needed authorization and reported not ready. The revised frame sets
 
 ### Q-AUTHZ-14 · Policy tables in M1 without the project column
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The sketch in R-AUTHZ-028 gives `authz_policy` a column `project_id` that references `project`, a P1
 table (R-AUTHZ-026). M1 has no projects.
@@ -4275,7 +4275,7 @@ key selector, as R-AUTHZ-004 allows the filter on patterns and classes only.
 
 ### Q-AUTHZ-15 · Where the grant index reads the repositories from
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-028 builds the index from policies, role bindings and repositories in one `REPEATABLE READ` snapshot
 that carries the epochs of `authz` and `repo_config`. The repository area also offers `repository.Reader`, which
@@ -4294,7 +4294,7 @@ answers from its own in-memory snapshot of `repo_config`.
 
 ### Q-AUTHZ-16 · The dev-profile bridge `system.bootstrap_anonymous_read` in the new engine
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 M0 ships `system.bootstrap_anonymous_read` (default `false`, refused with an `https` base URL) as the explicit switch that lets the dev profile and its load test read the replica registry before any identity exists. The permission it opens was `system.read`, now the capability `settings:read`.
 
@@ -4315,7 +4315,7 @@ its configuration check and `bridgeAccess` are removed; the anonymous read of th
 
 ### Q-AUTHZ-17 · How `Quader-Authz-Min-Epoch` reaches the engine
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `Subject.MinEpoch` exists in the contract, but nothing built it: `v1.SubjectFrom` converts a `httpserver.Principal`, which had no such field, and the files and format handlers call `SubjectFrom(PrincipalFrom(ctx))` without the request.
 
@@ -4333,7 +4333,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-18 · Event names of the decision audit
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-029 names one event, `authz.decision`, with three deliveries: transactional for an allowed write, asynchronous for a refusal and for reads. The event registry fixes the delivery per event type (R-OPS-014), and the contract of the milestone already names `authz.denied`.
 
@@ -4350,7 +4350,7 @@ R-AUTHZ-029 names one event, `authz.decision`, with three deliveries: transactio
 
 ### Q-AUTHZ-19 · Where the denial deduplication lives
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-OPS-015 deduplicates `authz.denied` per replica, principal, action, repository and path within `audit.denial_dedup_window`, and writes a summary with the exact count when the window closes.
 
@@ -4367,7 +4367,7 @@ R-OPS-015 deduplicates `authz.denied` per replica, principal, action, repository
 
 ### Q-AUTHZ-20 · Details of the pattern syntax that R-AUTHZ-005 leaves open
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Question | Options | Choice |
 |---|---|---|
@@ -4384,7 +4384,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-21 · What a virtual repository does with `manage` and with a refused gate on a write
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-009 sends writes through a virtual repository to its deploy target and lets a policy give `manage` on a virtual repository (to invalidate its merged-metadata cache). R-AUTHZ-016 answers a refused write with 403 and a refused read with 404.
 
@@ -4401,7 +4401,7 @@ R-AUTHZ-009 sends writes through a virtual repository to its deploy target and l
 
 ### Q-AUTHZ-22 · The permission names of the management API
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 M0 declared `{permission: system.read}`. R-AUTHZ-010 says that pages calling it `system.read` mean the capability `settings:read`, and the action and role forms of R-API-008 need a place in `Require`.
 
@@ -4418,7 +4418,7 @@ M0 declared `{permission: system.read}`. R-AUTHZ-010 says that pages calling it 
 
 ### Q-AUTHZ-23 · `authz.hide_existence` in M1
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-017 is P1, but the 404 row of R-AUTHZ-016, the repository members `hideExistence` and the configuration key `authz.hide_existence` are one switch with the answer the milestone already builds.
 
@@ -4435,7 +4435,7 @@ R-AUTHZ-017 is P1, but the 404 row of R-AUTHZ-016, the repository members `hideE
 
 ### Q-AUTHZ-24 · The denial deduplication lives in the audit writer only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-AUTHZ-19 put the deduplication of `authz.denied` in the producer and said it would be revisited when the audit area deduplicates in its recorder. It does (R-OPS-015, `internal/audit/dedup.go`), so two stages ran on the same events. Checked with the code, the second stage corrupted the first: the producer sent no `repository`, `path` or `details.required_action`, so the writer's key reduced to the actor and collapsed every refusal of one principal into one; and the producer's own summary (count n, no `repeat_of`) arrived inside the writer's window and was counted as one repeat, so the stored summary said 1 instead of n.
 
@@ -4453,7 +4453,7 @@ Q-AUTHZ-19 put the deduplication of `authz.denied` in the producer and said it w
 
 ### Q-AUTHZ-25 · One pattern compiler
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-005 and R-REPO-005 specify one syntax. Wave 1 built it twice: `repository.CompilePattern` (a segment matcher) and, in `internal/authz`, a translation to regular expressions.
 
@@ -4470,7 +4470,7 @@ R-AUTHZ-005 and R-REPO-005 specify one syntax. Wave 1 built it twice: `repositor
 
 ### Q-AUTHZ-26 · A policy also accepts a merge patch
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-021 offers `PUT` only, and R-API-013 says a policy is changed by `PUT` of the whole document. The policy editor changes one member at a time (the description, one entry), and the convention suite of E1.6 (`apitest.RunContract`) tests merge patch on every collection.
 
@@ -4487,7 +4487,7 @@ R-AUTHZ-021 offers `PUT` only, and R-API-013 says a policy is changed by `PUT` o
 
 ### Q-AUTHZ-27 · The effective-permissions views and the explainer are not in M1
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The beta plan lists "Permission policy editor with 'why can X do Y' explainer" under phase 2. The roadmap's M1 scope names R-AUTHZ-021 to R-AUTHZ-023 and not R-AUTHZ-024 (`GET /api/v1/authz/effective`, `POST /api/v1/authz/explain`, P1); E1.7 lists the policy editor and no explainer; R-UI-028 is P1.
 
@@ -4504,7 +4504,7 @@ The beta plan lists "Permission policy editor with 'why can X do Y' explainer" u
 
 ### Q-AUTHZ-28 · The shapes the requirements leave open
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Question | Choice |
 |---|---|
@@ -4526,7 +4526,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-69 · What `identities:write` may change on a principal that holds a system role
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Every role binding is `roles:write`, but a membership is a binding in effect: a `security-admin`, or a token scoped to
 `identities:write`, could add a principal to a group bound to `admin`, add a pending identity link to an administrator and
@@ -4550,7 +4550,7 @@ service accounts (P1) or SCIM-managed groups arrive.
 
 ### Q-AUTHZ-70 · What `last_admin` counts and which changes it guards
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The guard counted `admin` bindings and ran in the unbind only. Deleting or disabling the last administrator, deleting its
 group or removing it from the group bypassed it; a binding on an empty group counted as an administrator; two unbinds on
@@ -4572,7 +4572,7 @@ last membership.
 
 ### Q-AUTHZ-71 · The bootstrap bridge opens two operations, not a capability
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-AUTHZ-16 kept the dev-profile bridge `system.bootstrap_anonymous_read` as "exactly `settings:read`". Since M1 that
 capability also covers the scheduled tasks, the encryption status and the authentication settings, while the decision on the
@@ -4592,7 +4592,7 @@ removed (Q-AUTHZ-16).
 
 ### Q-AUTHZ-152 · The time of the repository lookup before the decision is not promised
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-016 asks that authorization run before the existence lookup so that the time does not depend on existence; R-ARCH-011 step 2
 (Q-ARCH-40) looks the repository up first, because a repository created through another replica is unknown to its grant index until
@@ -4617,7 +4617,7 @@ network jitter hides; (b) removes the cache. The development agent would revisit
 
 ### Q-AUTHZ-132 · Identity and repository writes that change grant-index inputs call an authz-owned hook
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-028 requires every write to an input of the grant index to move the authz epoch. Deleting or renaming a principal, and
 deleting a repository, change the index (rows go with the foreign keys; policy representations show names) without that.
@@ -4636,7 +4636,7 @@ projects (R-AUTHZ-026) add more tables that name principals.
 
 ### Q-AUTHZ-133 · The decision point looks an unknown repository up itself
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A repository created through another replica is not in the grant index of this one until the change log delivered it
 (R-API-052). The lookup and catch-up existed twice (files service, repository API) and was missing from the shared action step.
@@ -4656,7 +4656,7 @@ Q-AUTHZ-159: the request's holder begins with the keys and learns later ones thr
 
 ### Q-AUTHZ-134 · A change message starts a build of its own, a capability probe records nothing, the anonymous switch is read once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTHZ-263](#q-authz-263--visibility-levels-replace-the-anonymous-switch-the-principal-authenticated-and-requireauthentication)**: the anonymous switch of (3) is gone; a request without a credential is decided on the levels of the index it began on.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-263](#q-authz-263--visibility-levels-replace-the-anonymous-switch-the-principal-authenticated-and-requireauthentication)**: the anonymous switch of (3) is gone; a request without a credential is decided on the levels of the index it began on.
 
 Three smaller decisions of the decision point. (1) The hint of a change message (this replica's own commit included) requested a
 `poll` build, which is skipped when the index equals the applied state; the poll applies a replica's own write only later, so the
@@ -4675,7 +4675,7 @@ probe must be counted.
 
 ### Q-AUTHZ-159 · A request takes its index once and carries it in a holder
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-015 says "one index per request" (`index.ForRequest`), but only `Begin` and `DecideOn` honoured it. `Decide`,
 `Readable`, `Require`, `Check`, `Exposed` and `PathsAllowed` each took the installed index at their own moment, so the shared step
@@ -4705,7 +4705,7 @@ condition, the request-scoped handle, is met).
 
 ### Q-AUTHZ-153 · The endpoint's cache-fill setting travels in the subject, and the populate check is one function asked two ways
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `MemberUsable` of R-AUTHZ-015 read `sub.Endpoint.CacheFill`, but `Subject.Endpoint` is the endpoint's name
 (Q-EP-20). The populate check of R-AUTHZ-008 is asked by the remote engine, which answers a refusal from the cache or with
@@ -4734,7 +4734,7 @@ R-AUTHZ-029 (refused populates); [endpoints.md](endpoints.md) R-EP-019.
 
 ### Q-AUTHZ-154 · Ownership is decided in the commit transaction, on facts the writer states
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the pseudo-code of R-AUTHZ-015 ran an ownership check inside `DecideOn`, which reads memory only, while R-AUTHZ-018
 reads the rows inside the write transaction. Rule 1 needs to know whether the name holds a stored version, rules 2 and 3 who
@@ -4765,7 +4765,7 @@ the check runs, rule 1, the lock in rule 5, rule 6).
 
 ### Q-AUTHZ-155 · The ownership settings of a repository: the format's default whenever the member is absent, no shared domain before R-AUTHZ-020
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTHZ-2 makes `enforce` the default of new npm and NuGet local repositories, and R-AUTHZ-018 reads it back from the
 document. The repository model must not name a format (R-ARCH-008), and the decision point reads the setting from its index.
@@ -4793,7 +4793,7 @@ R-REPO-003 (the fact) and the settings table of R-REPO-004.
 
 ### Q-AUTHZ-156 · The ownership rows of a deleted repository go in the transaction that deletes its row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `package_ownership.domain` is text (`repo:<id>` or `domain:<name>`), so no foreign key removes the rows of a deleted
 repository.
@@ -4815,7 +4815,7 @@ R-REPO-013.
 
 ### Q-AUTHZ-157 · The owner operations: who may change owners, which identities can own, what the answers reveal
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-019 names the permissions and the statuses, but leaves open the code of "409 already an owner", the answer to
 a refused change on a repository or name that does not exist, references that name no owner identity, CI project owners
@@ -4846,7 +4846,7 @@ the CI issuers of M4 exist.
 
 ### Q-AUTHZ-158 · The audit of ownership changes and the claim's event ID
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-029 names `authz.ownership.claimed`, `.added`, `.removed` and `.released`, R-AUTHZ-031 the journal entries of
 the last two. `package_ownership.claim_event` is "the audit event of the claim", but the audit recorder assigns the ID of an
@@ -4870,7 +4870,7 @@ agent would revisit this if the recorder starts returning event IDs for another 
 
 ### Q-AUTHZ-160 · A raw path of a format with package names is decided on its package, and a path without one fails a name set
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `/files/` and the items API decided an npm item on its path alone: the coordinate of
 `@secret/x/-/x-1.0.0.tgz` carried no package, so a grant with `packages.exclude: ["@secret/*"]` read, listed and deleted
@@ -4906,7 +4906,7 @@ whose one lookup before a decision is the repository's, is kept), [endpoints.md]
 
 ### Q-AUTHZ-161 · A removal of format content through `/files/` and the items API asks the ownership question
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [storage.md Q-STOR-190](storage.md#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then)**: the delete job asks the ownership question again for the files of every batch, on the caller as it stands then, so the window of H-154 for an insert in flight is closed.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [storage.md Q-STOR-190](storage.md#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then)**: the delete job asks the ownership question again for the files of every batch, on the caller as it stands then, so the window of H-154 for an insert in flight is closed.
 
 Context: the npm routes that change a package ask the ownership question under the package row lock; a delete through
 `/files/` or the items API removed a tarball, a package folder or a whole scope (through the job `items-delete` above
@@ -4937,7 +4937,7 @@ holds for it, with the window of H-154 for an insert in flight. The development 
 
 ### Q-AUTHZ-162 · The items API deletes outside the patterns and in a disabled repository for `content:bypass` only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `DELETE /api/v1/repositories/{key}/items` ignored the repository's include and exclude patterns and its disabled
 flag for every caller, so every holder of `delete` had a road past the routing rules that `/files/` applies; R-REPO-005 says
@@ -4962,7 +4962,7 @@ Code: `internal/api/v1/items_api.go` (`DeleteItem`), `internal/files/delete.go`.
 
 ### Q-AUTHZ-163 · A scope on a virtual repository covers its members when they are read through it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the token that **Create a token for this setup** (R-UI-016) mints for a virtual repository holds `read` on that repository only. R-AUTHZ-009 decides the content of a read on the member that holds it, and R-AUTHZ-013 intersects every decision with the scope, so every member refused the token and each package of the virtual repository answered 404. The token could pass the gate and read nothing.
 
@@ -4980,7 +4980,7 @@ Context: the token that **Create a token for this setup** (R-UI-016) mints for a
 
 ### Q-AUTHZ-164 · Only a scope element that names the virtual repository by its exact key lifts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTHZ-163 lets a scope that admits `read` on a virtual repository admit its members for a request that went through it. A scope element names repositories by key, key glob or class selector (R-AUTHZ-004), so `@any-virtual` or `npm-*` would lift for every virtual repository they cover, including ones created after the token.
 
@@ -4997,7 +4997,7 @@ Context: Q-AUTHZ-163 lets a scope that admits `read` on a virtual repository adm
 
 ### Q-AUTHZ-165 · A member request carries the virtual repository it was made for
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the lift of Q-AUTHZ-163 needs `Addressed` on the coordinate of every decision about a member. The member read check (`MemberUsableOn`) set it; the populate check of a remote member (`MayPopulateOn` in the remote engine, also when `Gate` revalidates a stale member document) was built from the member request without it, so an uncached tarball of a remote member was refused for a token scoped to the virtual repository (authz.denied, then 404 or 403).
 
@@ -5016,7 +5016,7 @@ Context: the lift of Q-AUTHZ-163 needs `Addressed` on the coordinate of every de
 
 ### Q-AUTHZ-166 · The path classifies a write to an npm package document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-007 said a package document `PUT` is classified by comparing it with the stored document (an added version `deploy`, a removed version `delete`, changed dist-tags or deprecation messages `deploy`, several of them every action). The E3.4 tests found that the format does not compare: `PUT {name}/-rev/{rev}` is the unpublish route (action `delete`, it removes the versions the document lacks and ignores the document's dist-tags), `PUT {name}` is the publish route (`deploy`), and a `PUT {name}` without an attachment is the metadata update of `npm deprecate`, which answers 404 until it is built (R-NPM-043).
 
@@ -5033,7 +5033,7 @@ Context: R-AUTHZ-007 said a package document `PUT` is classified by comparing it
 
 ### Q-AUTHZ-167 · npm whoami and ping need a subject that can read the repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-007 and R-NPM-019 gave `npm whoami` (and `npm ping`) the requirement "an authenticated subject" and no action. The route is registered with the action `read`, so an authenticated subject without `read` on the repository gets 404 (R-AUTHZ-016), an anonymous caller 401.
 
@@ -5050,7 +5050,7 @@ Context: R-AUTHZ-007 and R-NPM-019 gave `npm whoami` (and `npm ping`) the requir
 
 ### Q-AUTHZ-168 · A listing through a virtual repository decides its rows as reads through it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the read scope of a listing (`authz.ReadScoper.ReadScopeOn`, [api-and-ui.md](api-and-ui.md) R-API-029) classifies repositories and decides single rows with `MayRead`. It built each row's coordinate without `Addressed`. The package screens list across repositories, and there each repository is decided on its own. NuGet's merged search (R-NUGET-018) lists the rows of a virtual repository's members for the virtual repository: decided on the members, the exposure of the members applied instead of the virtual repository's (Q-EP-11), and a token scoped to the virtual key (Q-AUTHZ-163) found nothing, while the documents of the same repository were decided through it (the code review and the security audit of 2026-11-02).
 
@@ -5110,7 +5110,7 @@ provisioned from a GitOps repository; configuration documents (R-OPS-029, P1) ar
 
 ### Q-AUTHZ-171 · A configuration binding follows the rules of the API
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTHZ-170 says that `quader migrate` applies `authz.role_bindings`, that the API refuses `DELETE` of a
 configuration binding and lists it with its source. It leaves open what `PUT` answers for such a binding, what happens to a
@@ -5179,7 +5179,7 @@ refusal) apply to every remote, whoever created it. The development agent record
 
 ### Q-AUTHZ-174 · The grants of a project policy live where the previous release does not read them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the released 0.9.x binaries build their grant index from `authz_policy`, `authz_policy_selector`,
 `authz_policy_pattern` and `authz_policy_entry` and know no `project_id`. During a rolling upgrade they run next to the
@@ -5212,7 +5212,7 @@ Code: `internal/meta/postgres/migrations/00019_projects.sql`, `queries/authz.sql
 
 ### Q-AUTHZ-175 · A project service account is granted by its project's policies only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTHZ-169 says a project service account is granted only through the project's own policies. Service accounts
 can today be group members (R-AUTH-018, R-AUTH-020), named in any policy, bound to roles and owners of packages. A
@@ -5238,7 +5238,7 @@ catalog's repository sharing, P2) arrives: that is where a cross-project grant o
 
 ### Q-AUTHZ-176 · Names of a project are prefixed with its key, and a global name never takes a project prefix
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded by [Q-AUTHZ-209](#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones) and [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)**: a repository key is unique within its project and the names of a project's policies, service accounts and CI mappings are unique within the project, so no name carries a prefix and no overlap rule is left.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by [Q-AUTHZ-209](#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones) and [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)**: a repository key is unique within its project and the names of a project's policies, service accounts and CI mappings are unique within the project, so no name carries a prefix and no overlap rule is left.
 
 Context: R-AUTHZ-026 requires the keys of repositories a project administrator creates to start with `<projectKey>-`.
 The names of project policies and project service accounts are chosen by the same delegate, in global namespaces, and
@@ -5264,7 +5264,7 @@ the name rule). Code: `internal/project` (key overlap), `authz` policy validatio
 
 ### Q-AUTHZ-177 · What a project administrator may do with service accounts and their tokens
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTHZ-169 gives project administrators the creation, disabling and deletion of project service accounts and the
 issue and revocation of their tokens. Open: which of the two switches gates it, what a token they issue may be, and what
@@ -5290,7 +5290,7 @@ switch when an installation wants to let a team issue tokens but not create acco
 
 ### Q-AUTHZ-178 · A virtual repository of a project administrator stays inside the project
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a project administrator with `manageRepositories` creates virtual repositories (Q-AUTHZ-173). Members and the
 deploy target are rows of the virtual repository (R-REPO-017). Content is decided on the member, never on the virtual
@@ -5315,7 +5315,7 @@ a legitimate member.
 
 ### Q-AUTHZ-179 · A repository that leaves a project leaves its policies inert
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded by [Q-REPO-217](repositories-and-proxy.md#q-repo-217--a-repository-moves-to-another-project-through-an-operation-of-its-own-and-only-while-nothing-of-its-project-names-it)**: a move is refused while a key selector of a project policy names the repository, so no project policy keeps a selector outside its project.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by [Q-REPO-217](repositories-and-proxy.md#q-repo-217--a-repository-moves-to-another-project-through-an-operation-of-its-own-and-only-while-nothing-of-its-project-names-it)**: a move is refused while a key selector of a project policy names the repository, so no project policy keeps a selector outside its project.
 
 Context: project policies may select repositories of their project by key (R-AUTHZ-026). A key selector stores the
 repository by ID. When the repository is unassigned or moved, the old project's policies still hold that selector.
@@ -5337,7 +5337,7 @@ grant after a move back proves surprising; the remedy is then (b) with a journal
 
 ### Q-AUTHZ-180 · A declaration admits project administrators in a form of its own, and the handler narrows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTHZ-208](#q-authz-208--four-project-roles-reader-developer-maintainer-owner) and [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)**: the declaration names the project from the path and the least role (`project: path.projectKey`, `projectRole`), and the shared step narrows to that project itself.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-208](#q-authz-208--four-project-roles-reader-developer-maintainer-owner) and [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)**: the declaration names the project from the path and the least role (`project: path.projectKey`, `projectRole`), and the shared step narrows to that project itself.
 
 Context: the shared authorization step decides every operation from its `x-quader-permission` declaration (R-API-008). A
 project administrator holds no capability, and which project an operation addresses is often known only to the handler
@@ -5360,7 +5360,7 @@ form, so a build that does not know the member refuses the document at start-up 
 **Applied in the spec:** R-API-008 (the form), R-AUTHZ-026 (the table of operations). Code: `internal/api/v1/authorize.go`,
 `project_scope.go`, `internal/authz/project.go`.
 
-**Amendment (Decided by the development agent, 2026-11-02; the owner reviews it at the walkthrough): the step asks for
+**Amendment (Decided by the development agent, 2026-11-02; it stands until the owner objects): the step asks for
 administration, not for the right.** As first built, the step admitted a caller only if one of its projects held the
 declared right. A caller whose only project had the switch off then got 403 `forbidden` ("The permission
 identities:write is required."), while a caller that also administered another project with the switch on got 403
@@ -5373,7 +5373,7 @@ the capability's 403 and its audit event. Revisit when an operation needs the ri
 
 ### Q-AUTHZ-181 · /authz/me names the projects the caller administers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTHZ-207](#q-authz-207--a-user-or-group-is-a-member-of-a-project-with-a-role-and-the-role-grants-the-projects-repositories)**: `/authz/me` lists the caller's memberships with their roles, not the projects it administers with their switches.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-207](#q-authz-207--a-user-or-group-is-a-member-of-a-project-with-a-role-and-the-role-grants-the-projects-repositories)**: `/authz/me` lists the caller's memberships with their roles, not the projects it administers with their switches.
 
 Context: the UI shows the admin area from the capabilities of `GET /authz/me` (R-UI-040 ff.). A project administrator holds
 none, yet needs the project screens.
@@ -5392,7 +5392,7 @@ development agent records no revisit condition.
 
 ### Q-AUTHZ-182 · How a project administrator finds the users and groups it names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a project policy names users and groups. Listing them needs `identities:read`, which a project administrator does
 not hold, and giving it would expose every identity, e-mail address and membership of the installation.
@@ -5423,7 +5423,7 @@ development agent revisits it when the identity provider's directory can answer 
 
 ### Q-AUTHZ-183 · Who administers a project and through which credentials
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-026 says "users and groups". Open: whether a service account or a CI mapping may administer, and whether
 a token exercises the right.
@@ -5443,7 +5443,7 @@ memberships come from the identity provider as for roles; whoever controls the g
 
 ### Q-AUTHZ-184 · The repository operations of a project administrator
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded by [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)**: the repository operations are addressed under the project (`/api/v1/projects/{projectKey}/repositories/{repoKey}…`), option (b).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)**: the repository operations are addressed under the project (`/api/v1/projects/{projectKey}/repositories/{repoKey}…`), option (b).
 
 Context: `repositories:write-config` and `repositories:read-config` are installation-wide capabilities. A project
 administrator needs their effect on its repositories only: create, read the whole document, change, delete, test the
@@ -5464,7 +5464,7 @@ on replace and patch.
 
 ### Q-AUTHZ-185 · Versions, delete order, the epoch and the journal of project writes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the project's `version` is its ETag (R-API-012); deleting a project cascades to policies; every write notifies an
 area; project events take access away.
@@ -5485,7 +5485,7 @@ condition.
 
 ### Q-AUTHZ-186 · The project of a policy is fixed at creation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-021 says the project of a policy is fixed at creation and gives no answer for a `PUT` or a merge patch
 that carries another `project` (or none) for an existing policy. A project policy's entries are in
@@ -5509,7 +5509,7 @@ projects is asked for; the remedy is then an explicit operation, not a change of
 
 ### Q-AUTHZ-187 · What a project administrator sees and is refused on the policy operations
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared) and [Q-AUTHZ-209](#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)**: a project's policies are addressed under the project, so the step narrows to the path's project and no list needs `project=`.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared) and [Q-AUTHZ-209](#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)**: a project's policies are addressed under the project, so the step narrows to the path's project and no list needs `project=`.
 
 Context: the policy operations declare `policies:read` or `policies:write` and `projectAdmin` (Q-AUTHZ-180); the shared
 step admits a caller that administers any project with the right, and the handler must narrow to the project the request
@@ -5534,7 +5534,7 @@ another reason.
 
 ### Q-AUTHZ-188 · A project policy that names anonymous or authenticated is a principal outside the project
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded by [Q-AUTHZ-279](#q-authz-279--a-policy-entry-a-binding-a-membership-or-an-owner-record-that-names-anonymous-or-authenticated-is-refused)**: no policy, global or of a project, names `anonymous` or `authenticated`; both answer 422 `principal_not_allowed`.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by [Q-AUTHZ-279](#q-authz-279--a-policy-entry-a-binding-a-membership-or-an-owner-record-that-names-anonymous-or-authenticated-is-refused)**: no policy, global or of a project, names `anonymous` or `authenticated`; both answer 422 `principal_not_allowed`.
 
 Context: R-AUTHZ-026 says a project policy never grants to `anonymous` or `authenticated` and names no code. The existing
 codes of the entry rules are `anonymous_write_action` and `authenticated_write_action`, which refuse an action beyond `read`,
@@ -5557,7 +5557,7 @@ projects' anonymous access (IAM-062, P2), which would lift the rule.
 
 ### Q-AUTHZ-191 · An assignment moves the repository's configuration version and tells both areas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the project is a member of the repository's document (`project`), and the assignment writes `repositories.project_id`.
 R-AUTHZ-026 names the two change areas an assignment notifies and says nothing of the repository's `config_version`, its ETag
@@ -5579,7 +5579,7 @@ development agent revisits it when the repository package gives assignments an o
 
 ### Q-AUTHZ-192 · A project delete is not one transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTHZ-185 deletes the policies one by one through the policy store so that each deletion is audited and journaled,
 then the project. The policy store opens a transaction of its own per deletion.
@@ -5600,7 +5600,7 @@ The development agent revisits it when the policy store offers a deletion on the
 
 ### Q-AUTHZ-193 · What an administrator write that changes nothing does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `PUT /projects/{key}/admins/{principalRef}` answers 201 or 200 (R-AUTHZ-026); assigning a repository to the project it
 already belongs to answers success.
@@ -5619,7 +5619,7 @@ store's cache: the answer is the one the write commits against.
 
 ### Q-AUTHZ-194 · Project creation is serialised, and the overlap rule reads one state
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded by [Q-AUTHZ-209](#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)**: no overlap rule between project keys and names is left, so the unique key is the only check of a creation.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by [Q-AUTHZ-209](#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)**: no overlap rule between project keys and names is left, so the unique key is the only check of a creation.
 
 Context: the overlap rule of Q-AUTHZ-176 compares a new key with every other key and with the names of global service
 accounts; two creates of `web` and `web-app` would each pass it against the state the other has not committed.
@@ -5638,7 +5638,7 @@ accounts; two creates of `web` and `web-app` would each pass it against the stat
 
 ### Q-AUTHZ-195 · What a project administrator gets for a request that names no project it may use
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared) and [Q-AUTHZ-208](#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: every request below a project names it in the path, and the switches and `project_switch_off` are gone.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared) and [Q-AUTHZ-208](#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: every request below a project names it in the path, and the switches and `project_switch_off` are gone.
 
 Context: the shared step admits a project administrator to an operation by capability or by a project right; the handler narrows. Open: the answer when the request names no project (a create without `project`, a list of service accounts without `project=`), and the order of the answers for a project that is unknown, unadministered or switched off.
 
@@ -5655,7 +5655,7 @@ Context: the shared step admits a project administrator to an operation by capab
 
 ### Q-AUTHZ-196 · The manage of a project administrator is decided from the administration, not from a grant per repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTHZ-208](#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: `manage` on the project's repositories comes from the role of a Maintainer or an Owner, decided from the membership.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-208](#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: `manage` on the project's repositories comes from the role of a Maintainer or an Owner, decided from the membership.
 
 Context: the index materialised one grant `project:<key>` per project repository and administrator principal, keyed by the
 principal ID of the administrator. The decision matches a grant for every principal of the request's set, and that set holds the
@@ -5681,7 +5681,7 @@ which a project administrator never holds by this rule. The development agent re
 
 ### Q-AUTHZ-197 · What a project administrator's policy list and validation tell about other objects
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a caller that holds `policies:read` only as a project administrator lists the policies of one project. The filters
 `principal` and `repository` answered 422 for a name that does not exist and an empty list for one that does, so the filter tested
@@ -5705,7 +5705,7 @@ revisit condition.
 
 ### Q-AUTHZ-198 · A project service account outside its project is refused in every path and skipped by the build
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: [Q-AUTHZ-175](#q-authz-175--a-project-service-account-is-granted-by-its-projects-policies-only) refuses a project service account as a group member (trigger `AI002`), as a role binding and as an entry of a global policy or another project's policy, in the write. Two paths did not: the role bindings declared in `authz.role_bindings` (a `service_account` that belongs to a project), and the build, which compiled whatever the tables held.
 
@@ -5723,7 +5723,7 @@ Context: [Q-AUTHZ-175](#q-authz-175--a-project-service-account-is-granted-by-its
 
 ### Q-AUTHZ-199 · A delegate's policy write is checked under the policy lock, and its project lookups run in the write's transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the handler narrows a project administrator to the project of a stored policy before the write, and the write compared only the project of the body. A policy deleted and created again under the same name (a global one, or another project's) between the two was then rewritten or deleted by the delegate. And the project and account lookups of a policy write opened a transaction of their own per lookup, also once per entry of a listed page: a second connection per lookup, and a create racing a project delete reached the foreign key (500 instead of 422).
 
@@ -5744,7 +5744,7 @@ deleted and created again under the same name in another project or as a global 
 
 ### Q-AUTHZ-200 · A global policy never takes a project's prefix, and a project policy names no auto-join group
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTHZ-209](#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)**: a global policy may take any name; the refusal of an auto-join group in a project policy stays.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-209](#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)**: a global policy may take any name; the refusal of an auto-join group in a project policy stays.
 
 Context: [Q-AUTHZ-176](#q-authz-176--names-of-a-project-are-prefixed-with-its-key-and-a-global-name-never-takes-a-project-prefix) promises "no oracle on global policy names" and refuses global service account names with a project's prefix, but a global policy could still be named `web-…`; a delegate's create of `web-x` then answered 409 `already_exists` for a global policy of that name. Separately, an auto-join group holds every user that signs in, so an entry for it in a project policy stands in for `authenticated`, which a project policy never names ([Q-AUTHZ-188](#q-authz-188--a-project-policy-that-names-anonymous-or-authenticated-is-a-principal-outside-the-project)).
 
@@ -5762,7 +5762,7 @@ Context: [Q-AUTHZ-176](#q-authz-176--names-of-a-project-are-prefixed-with-its-ke
 
 ### Q-AUTHZ-201 · A project administrator's refusals are audited as the denial of the capability
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a project administrator passes the shared step through the project declaration and is refused by the handler's narrowing (a project it does not administer, a switch that is off, a repository of another project). No layer audited that: the engine audits the capability checks and the decisions on repositories, and the refusals of the narrowing are neither.
 
@@ -5782,7 +5782,7 @@ the subject and the deduplication stay those of the capability, and the 404 of a
 
 ### Q-AUTHZ-202 · A read of a project is never answered with 304
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the ETag of a project is its `version` (R-API-012), which by Q-AUTHZ-185 moves with the fields a `PUT` replaces and not
 with administrators or assignments. The body of `GET /projects/{key}` holds administrators and counts, so a client that sent the
@@ -5802,7 +5802,7 @@ Revisit when a client polls the project at a rate where the body matters.
 
 ### Q-AUTHZ-203 · The migration of projects is expand-class in seven steps, and the database refuses a project account as a global principal
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: migration 00019 (not released when this was decided) built indexes and a unique constraint on existing tables inside
 one transaction and added the foreign keys already valid, against R-HA-018's expand class. Q-AUTHZ-175 also left the refusal of a
@@ -5828,7 +5828,7 @@ to `00025_projects_validate.sql`; the guards are listed in [database.md](../deve
 
 ### Q-AUTHZ-204 · A project delete passes the version it read as the If-Match of each policy deletion
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the delete (Q-AUTHZ-192) removed the policies of a project by name, with a blind write. A policy deleted by someone else
 after the first read, and a global policy created under the freed name, would have been removed in its place.
@@ -5850,7 +5850,7 @@ version, without touching the store. Since [Q-AUTHZ-199](#q-authz-199--a-delegat
 
 ### Q-AUTHZ-205 · An assignment names the owner it expects, and the write compares it under its locks
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded by [Q-REPO-217](repositories-and-proxy.md#q-repo-217--a-repository-moves-to-another-project-through-an-operation-of-its-own-and-only-while-nothing-of-its-project-names-it)**: assignment and unassignment are gone; a repository changes project only through the move, which names its source in the path and its target in the body.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by [Q-REPO-217](repositories-and-proxy.md#q-repo-217--a-repository-moves-to-another-project-through-an-operation-of-its-own-and-only-while-nothing-of-its-project-names-it)**: assignment and unassignment are gone; a repository changes project only through the move, which names its source in the path and its target in the body.
 
 Context: a move (`?move=true`) took the repository from whichever project held it. The project dialog reads the owners right
 before the assignments and asks when one changed, which leaves the window between that read and the request: another
@@ -6016,7 +6016,7 @@ Q-AUTHZ-176 is marked superseded; [ADR-156](../decisions.md#adr-156--projects-ow
 
 ### Q-AUTHZ-214 · A project's CI mappings are named within the project like its policies and service accounts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner named a project's policies and service accounts within the project and removed their `<projectKey>-`
 prefix ([Q-AUTHZ-209](#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)).
@@ -6048,7 +6048,7 @@ consumer of principal references (the explanation trace, the Bastion's feed) cou
 
 ### Q-AUTHZ-215 · A member's role acts through its session and personal tokens within their scope, and service accounts are not members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a user or group is a member of a project with a role
 ([Q-AUTHZ-207](#q-authz-207--a-user-or-group-is-a-member-of-a-project-with-a-role-and-the-role-grants-the-projects-repositories),
@@ -6089,7 +6089,7 @@ R-AUTH-024 (what a scope narrows).
 
 ### Q-AUTHZ-216 · Repository selectors name the project in instance contexts and a bare key inside a project
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a repository key is unique within its project
 ([Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)).
@@ -6124,7 +6124,7 @@ R-OPS-007; [storage.md](storage.md) R-STOR-037, R-STOR-038.
 
 ### Q-AUTHZ-217 · The last Owner of a project is removed or demoted only by an administrator of Quader
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the Owner administers its project on its own, members included, and an administrator of Quader creates projects
 and names the first Owner ([Q-AUTHZ-208](#q-authz-208--four-project-roles-reader-developer-maintainer-owner)). Open is
@@ -6161,7 +6161,7 @@ R-UI-041.
 
 ### Q-AUTHZ-229 · A project create names its first Owners
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an administrator of Quader creates a project and names the first Owner
 ([Q-AUTHZ-208](#q-authz-208--four-project-roles-reader-developer-maintainer-owner)); the member operation adds members to a project
@@ -6188,7 +6188,7 @@ writable on create.
 
 ### Q-AUTHZ-230 · The comparators of R-AUTHZ-031 are `journal.Narrower[T]` implementations in the owning packages
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6203,7 +6203,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-234 · A format's replay names the entry it applied on what it writes, and takes no actor it cannot verify
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A replay handler of a format (npm withholds a version, NuGet reserves a number) changes durable state on the strength of a journal object that anyone with the runtime S3 credential can write (R-HA-054). `quader admin npm reinstate` reverses a withdrawal and writes `npm.reinstate`, which R-NPM-044 says names the journal entry that withheld the version. The question is what the replay leaves behind that ties the two together, and whose name the written rows carry.
 
@@ -6221,7 +6221,7 @@ A replay handler of a format (npm withholds a version, NuGet reserves a number) 
 
 ### Q-AUTHZ-232 · What a replay writes besides the object it changes, and how the comparators compare
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 | Option | Behaviour | Cost |
 |---|---|---|
@@ -6277,7 +6277,7 @@ removed the mark this decision keyed (`system_state.journal_suppressed_bindings`
 
 ### Q-AUTHZ-237 · A repository setting without an order is suspended around, not skipped by a panic
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 | Option | Behaviour | Cost |
 |---|---|---|
@@ -6290,7 +6290,7 @@ Status: Decided by the development agent — selected from the options below; th
 
 ### Q-AUTHZ-238 · Disabling a repository is journaled as `repository.disabled` with a handler of its own
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 A repository with `disabled: true` takes no part in resolution, download or deploy (R-REPO-004), yet the authorization settings
 hook journaled only `requireAuthentication`, `hideExistence`, `cacheFillAction` and `packageOwnership`: a restore to a point before
@@ -6312,7 +6312,7 @@ table of this requirement gains a member whose suspension has to name `disabled`
 
 ### Q-AUTHZ-239 · A deleted repository is journaled and replayed as disabled
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 A deletion ends every access to a repository (R-REPO-013), and a restore to a point before it brings the repository back with the
 grants of its policies and its project.
@@ -6331,7 +6331,7 @@ keeps a repository's deletion in the manifest itself.
 
 ### Q-AUTHZ-240 · An owner changes the owners of a name through a narrowed token only where its scope lists manage on the name
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: an owner change (R-AUTHZ-019) is admitted to `manage` on the coordinate, to `content:bypass`, and to an owner of
 the name. The first two are decided by the decision point and so under the token's scope; the owner test compares the
@@ -6363,7 +6363,7 @@ development agent would revisit (b) if publishing pipelines turn out to need to 
 
 ### Q-AUTHZ-250 · A protocol request is decided on the canonical path of what it serves or writes, and a package without a path fails a path set
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: finding F-82 (a penetration tester's reading of 2026-11-08, reproduced the same day by
 `TestR_AUTHZ_005_PathPatternsDecideTheNPMProtocolOnCanonicalPaths` and `…NuGetProtocolOnCanonicalPaths` before the fix).
@@ -6414,7 +6414,7 @@ R-AUTHZ-007 (the path of every row), R-AUTHZ-023; [architecture.md](architecture
 
 ### Q-AUTHZ-251 · An exposure rule's view and check-exposure decide a package on its document's path
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-169](../decisions.md#adr-169--the-catalog-carries-the-package-document-path-and-the-conformance-kit-holds-every-format-to-the-paths-it-authorizes).
 
@@ -6443,7 +6443,7 @@ would revisit this if a format's documents span packages under one path.
 
 ### Q-AUTHZ-252 · A permission check that names a path is decided on its path's package, and a path of another package answers false
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the second penetration test of F-82. `POST /api/v1/authz/check` handed the decision point the package and the
 path a caller sent as they were. A check of `{package: "@sec/x", path: "open/-/open-1.0.0.tgz"}` was decided on the path
@@ -6468,7 +6468,7 @@ would revisit (c) if callers need to tell a malformed check from a refused one.
 
 ### Q-AUTHZ-253 · Path patterns over a format with lower-case paths are lower case, and every path pattern on a package format is warned about
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the second penetration test of F-82. NuGet stores `{lower_id}/{lower_version}/…` (R-NUGET-005) and the path
 dimension is compared as written, so a grant with `paths.exclude: ["Acme.Secret/**"]` excluded nothing and the caller
@@ -6504,7 +6504,7 @@ decision point with a repository of each kind of format, `TestR_AUTHZ_005_AToken
 
 ### Q-AUTHZ-254 · The path dimension of a format with lower-case paths is compared in lower case, pattern and path alike
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the third penetration test of F-82 (2026-11-08) reproduced the residual of Q-AUTHZ-253. A global policy with the
 selector `it/later-*` and `paths.exclude: ["Acme.Secret/**"]` was saved while no repository matched the selector (201,
@@ -6600,7 +6600,7 @@ delivery rule of kind `version`, [remote-curation.md](remote-curation.md) R-CUR-
 
 ### Q-AUTHZ-256 · A write is decided on every file it writes or removes, whether or not the file is there
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough. Revised by
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. Revised by
 Q-AUTHZ-255 (owner, 2026-11-29): no version is hidden from a caller who may read its package, so the part on versions the caller
 may not read is gone; every path a write can write or remove is still decided.
 
@@ -6634,7 +6634,7 @@ Q-NUGET-121, [architecture.md](architecture.md) R-ARCH-008 (`Host.PathsAllowed`)
 
 ### Q-AUTHZ-257 · Every file a format's removal takes is decided for the caller, the files of a folder it names included
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the code review of F-83. NuGet's hard delete removes the folder `{id}/{version}` through the package writer and decides
 three files of it (the `.nupkg`, the `.nuspec`, the `.snupkg`, Q-NUGET-121). A folder can hold more: the embedded files of
@@ -6695,7 +6695,7 @@ format.
 
 ### Q-AUTHZ-260 · A job carries who asked, and reads what that subject holds for every batch
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The delete job of [storage.md](storage.md) R-STOR-018 decides every batch again on the caller ([storage.md](storage.md)
 Q-STOR-190). It needs a subject outside any request. The job stored the request's whole subject (`authz.EncodeSubject`): the
@@ -6735,7 +6735,7 @@ needs a credential this reader does not know.
 
 ### Q-AUTHZ-261 · A withdrawn credential stops a job, a credential that reached its end of life does not
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-AUTHZ-260 reads the credential that queued a job for every batch. A request with a credential that ended is refused,
 whatever ended it (R-AUTH-023). A job is not a request: it was accepted while the credential lived, and it runs later, for
@@ -6768,7 +6768,7 @@ would revisit the sign-out if the end of other sessions gets a reason of its own
 
 ### Q-AUTHZ-262 · A withdrawal reaches a session that had ended already, and a re-authentication hands its job to its successor
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-AUTHZ-261 keeps a job running when its session ended by time, by the session limit or by a re-authentication. Every statement that
 withdraws sessions matched live rows only (`ended_at IS NULL`), so such a session could no longer be withdrawn: a user who
@@ -6822,7 +6822,7 @@ test `TestStanding` (the chain).
 
 ### Q-AUTHZ-263 · Visibility levels replace the anonymous switch, the principal `authenticated` and `requireAuthentication`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's task T-18 (2026-11-11) asks for the levels private, internal and public as in his GitLab, with one
 mechanism, not a second one beside the anonymous switch. Before it, three mechanisms opened content: the runtime switch
@@ -6853,7 +6853,7 @@ Q-AUTHZ-3 is superseded.
 
 ### Q-AUTHZ-264 · A level is stored on its object, and the installation's default is copied when a project or a repository is created
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -6874,7 +6874,7 @@ one; a bulk action would come before an inherit value.
 
 ### Q-AUTHZ-265 · A repository is never more open than its project, and lowering a project lowers its repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -6898,7 +6898,7 @@ R-REPO-060.
 
 ### Q-AUTHZ-266 · The wiki of a repository is never more open than its artifacts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -6918,7 +6918,7 @@ rules of R-AUTHZ-016 on their own.
 
 ### Q-AUTHZ-267 · An administrator sets the level of a project, its Owner sets the levels of its repositories within it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6967,7 +6967,7 @@ R-BAS-015; [identity-and-authentication.md](identity-and-authentication.md) R-AU
 
 ### Q-AUTHZ-269 · A level reads beside the grants; the token scope narrows `internal`, and nothing narrows `public` but the endpoint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6986,7 +6986,7 @@ must be kept from public content for a reason other than access, which would be 
 
 ### Q-AUTHZ-270 · The wiki is the documentation Quader serves or shows apart from the files, never a file inside an artifact
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7007,7 +7007,7 @@ R-NUGET-024, [formats/oci.md](formats/oci.md), [formats/debian.md](formats/debia
 
 ### Q-AUTHZ-271 · A caller who reads the artifacts but not the wiki gets the refusal of a read on a wiki route, and documents without the wiki members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -7028,7 +7028,7 @@ missing often enough to show a hint.
 
 ### Q-AUTHZ-272 · The wiki check is one coordinate part, asked through a route flag, a host question and a document extension
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 This is the seam with T-19 (the documentation of Ansible Galaxy collections): its routes and members are wiki content and use
 these forms; it defines no check of its own.
 
@@ -7049,7 +7049,7 @@ this if a format needs a part that is neither artifacts nor wiki.
 
 ### Q-AUTHZ-273 · Every listing and every feature that asks for `read` counts a read by a level
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -7069,7 +7069,7 @@ filter stays one SQL predicate per repository (Q-API-165). The development agent
 
 ### Q-AUTHZ-274 · A virtual repository has levels of its own, and the anonymous subject still needs every member public
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -7090,7 +7090,7 @@ members turns out to be a common wish, which would need namespace claims that th
 
 ### Q-AUTHZ-275 · A level reaches every replica through the grant index, the external flag through the principal cache
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -7113,7 +7113,7 @@ agent records no revisit condition.
 
 ### Q-AUTHZ-276 · The levels are columns, and the database holds the rules of the container
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7129,7 +7129,7 @@ database when several writers exist. The development agent records no revisit co
 
 ### Q-AUTHZ-277 · A project is seen by whom its level admits, and its members stay with its members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -7149,7 +7149,7 @@ it. The development agent would revisit this if the owner wants GitLab's member 
 
 ### Q-AUTHZ-278 · A public remote repository is filled by anonymous callers, and the write that opens it warns
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -7167,7 +7167,7 @@ Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-lev
 
 ### Q-AUTHZ-279 · A policy entry, a binding, a membership or an owner record that names `anonymous` or `authenticated` is refused
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7186,7 +7186,7 @@ condition.
 
 ### Q-AUTHZ-280 · Setting a project's level moves neither its version nor its ETag
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7203,7 +7203,7 @@ fields a team edits together. The development agent would revisit this if two ad
 
 ### Q-AUTHZ-281 · A write that raises a level asks for a recent authentication inside the write, against the level an absent member would take
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7223,7 +7223,7 @@ to revert here as well.
 
 ### Q-AUTHZ-282 · The cascade of a lowered project runs under the project's row lock, and a repository write takes the project's lock first
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7240,7 +7240,7 @@ project of a lower level lowers the moved repository in its own transaction with
 
 ### Q-AUTHZ-283 · An administrator is whoever holds `security-settings:write` for the request
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
 restriction itself is the owner's (W-11, 2026-11-18); who counts as an administrator was left to the development agent.
 
 | Option | What it means | For | Against |
@@ -7261,7 +7261,7 @@ through its role, bound as well.
 
 ### Q-AUTHZ-284 · The default level is never restricted, and a restricted level never becomes the default
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The rule
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The rule
 is the owner's reference ("a restricted level must differ from the default"); its enforcement is the development agent's.
 
 | Option | What it means | For | Against |
@@ -7280,7 +7280,7 @@ administrator's. The development agent records no revisit condition.
 
 ### Q-AUTHZ-285 · An object keeps a restricted level, and only an administrator chooses one anew
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner's
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner's
 reference keeps existing objects; the details are the development agent's.
 
 | Option | What it means | For | Against |
@@ -7300,7 +7300,7 @@ restriction to close existing objects too, which would be a cascade with its own
 
 ### Q-AUTHZ-286 · A create that names no level takes the highest level the caller may choose, and is refused when there is none
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
 owner's brief asked to decide between the next lower level and a refusal, with the reason.
 
 | Option | What it means | For | Against |
@@ -7321,7 +7321,7 @@ fallback is often empty and (b) is what happens anyway.
 
 ### Q-AUTHZ-287 · The refusal is 403 `visibility_level_restricted`, after the rules that bind everyone
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7339,7 +7339,7 @@ the session (401). The development agent records no revisit condition.
 
 ### Q-AUTHZ-288 · A cascade, a move and a replay are no choices, and changing the restriction changes no stored level
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7355,7 +7355,7 @@ object keep a restricted level. The development agent records no revisit conditi
 
 ### Q-AUTHZ-289 · The restricted levels are an array column beside the default, held by a check constraint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7372,8 +7372,8 @@ statement. The development agent records no revisit condition.
 ### Q-AUTHZ-295 · The security dashboard opens for the holder of `content:metadata-read`
 
 Status: **Decided by the owner, 2026-11-18** (W-17: "Sichtbar nur für Instanz-Auditoren und Instanz-Administratoren"); the
-capability that carries the rule **decided by the development agent** — selected from the options below; the owner reviews it at
-the walkthrough.
+capability that carries the rule **decided by the development agent** — selected from the options below; it stands until the
+owner objects.
 
 Context: the dashboard's operations (`GET /api/v1/vulnerabilities/findings`, `…/summary`, `…/trend`, `…/findings/export`, the
 finding and the advisory) need an authenticated caller and answer with the findings it may read (R-VULN-019); a triage needs
@@ -7423,7 +7423,7 @@ make them policies.
 
 ### Q-AUTHZ-297 · A repository's service account moves with its repository and is deleted with it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7438,7 +7438,7 @@ R-REPO-060.
 
 ### Q-AUTHZ-298 · Download limits and usage are three capabilities; the Owner of a project holds none of them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7451,7 +7451,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTHZ-300 · The project `upstream` has no members, policies or accounts; administrators act through their capabilities
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a project has members with roles, policies, service accounts and CI mappings, administered by its Owner (R-AUTHZ-026). The
 project `upstream` holds only the product's repositories (the amendment of Q-AUTHZ-206 of 2026-11-20); the owner gave their
@@ -7474,7 +7474,7 @@ guard `AI010`).
 
 ### Q-AUTHZ-301 · The project `upstream` is stored `public` and seen by whoever reads one of its repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a repository's level is never above its project's (R-AUTHZ-033 rule 2), and an administrator may make a well-known
 repository `public` (owner). A project is seen by whom its level admits (rule 8 of R-AUTHZ-035).
@@ -7536,7 +7536,7 @@ R-REPO-074; [api-and-ui.md](api-and-ui.md) R-UI-187 (the sentence of **Switch al
 
 ### Q-AUTHZ-303 · `repositories:write-config` administers the well-known repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7555,7 +7555,7 @@ the repository administrator's other rights.
 
 ### Q-AUTHZ-304 · A finding of a well-known repository is read through a team's virtual repository and triaged by the triage capability
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a team that listed `upstream/npmjs` gets its public packages from there, so their findings live on `upstream/npmjs`, whose
 Owner is nobody (R-AUTHZ-041).
@@ -7576,7 +7576,7 @@ project, a model of their own.
 
 ### Q-AUTHZ-305 · A caller sees the project `upstream` through a repository of it that serves
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTHZ-301 shows the project to "a caller that reads one of its repositories". A well-known repository that is switched off
 answers `404 repository_disabled` to every request, but its level may already be `internal` (an administrator set it before switching it
@@ -7596,7 +7596,7 @@ The development agent would revisit this if administrators want teams to see the
 
 ### Q-AUTHZ-306 · A repository of `upstream` that does not serve is listed and suggested only to the holders of `repositories:read-config`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: since the owner's Q-REPO-388 every preset repository is `internal` from its create, switched off. The list of repositories
 (`GET /api/v1/repositories`) and the search's suggestions show what the caller reads by level and grant, and neither the grant index
@@ -7621,7 +7621,7 @@ one switch-on, the list and the suggestions of a plain user).
 
 ### Q-AUTHZ-320 · A Bastion registration is not internal; a Bastion reads for the caller it forwards for
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's rule makes every authenticated subject internal but a user flagged external (Q-AUTHZ-268), and calls the
 Bastion a channel. A Bastion registration is authenticated too: its `bst` token proves it on the Bastion interface
@@ -7649,7 +7649,7 @@ through it is always some caller's right. The development agent would revisit th
 Status: **Superseded by [Q-AUTHZ-342](#q-authz-342--a-bastions-distribution-is-a-ceiling-in-the-decision-point-carried-by-the-subject)**
 on 2026-11-27: the owner's words of R-BAS-134 are the later rule that needs the channel. The subject carries the Bastion again, as the
 ceiling of what it distributes, and still not as a change of who the caller is. Before: **Decided by the development agent** — selected
-from the options below; the owner reviews it at the walkthrough.
+from the options below; it stands until the owner objects.
 
 Context: the rule of 2026-11-11 needed a mark on the subject (`Subject.ViaBastion`), set by the edge from the recognition of a
 forward and by the check for its caller ([bastion.md](bastion.md) Q-BAS-151). The owner's rule (Q-AUTHZ-268) no longer reads it.
@@ -7671,7 +7671,7 @@ records no revisit condition.
 
 ### Q-AUTHZ-340 · The malware scanner reads one blob of one repository that holds it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The frame is the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The frame is the
 owner's (2026-11-20, [malware-scanning.md](malware-scanning.md) Q-MAL-7): a route that names no format, with a token for one digest. The
 subjects are `system:vuln-scanner-trivy` and `system:malware-scanner-clamav` since [ha-and-helm.md](ha-and-helm.md#q-ha-373--every-name-an-operator-or-an-auditor-reads-of-a-scanner-unit-carries-its-tool) Q-HA-373 (2026-11-21); the text below keeps the names of its
 day.
@@ -7688,8 +7688,8 @@ Context: `system:image-scanner`'s rule is decided in the decision point by the r
 
 ### Q-AUTHZ-341 · A member a Bastion does not distribute takes no part in the resolution through it
 
-Status: **Decided by the development agent** on 2026-11-27 (W-41's plan, D14) — selected from the options below; the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** on 2026-11-27 (W-41's plan, D14) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-AUTHZ-043, [bastion.md](bastion.md) R-BAS-134. A virtual repository of `platform` may hold members of `upstream` or of another
 project ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-071); an administrator allows `platform` for a Bastion and its
@@ -7706,8 +7706,8 @@ Owner chooses the virtual repository.
 
 ### Q-AUTHZ-342 · A Bastion's distribution is a ceiling in the decision point, carried by the subject
 
-Status: **Decided by the development agent** on 2026-11-27 (W-41's plan, D16) — selected from the options below; the owner reviews it at
-the walkthrough. It supersedes [Q-AUTHZ-321](#q-authz-321--the-subject-carries-no-mark-of-a-bastion), whose condition is met: a rule
+Status: **Decided by the development agent** on 2026-11-27 (W-41's plan, D16) — selected from the options below; it stands until the
+owner objects. It supersedes [Q-AUTHZ-321](#q-authz-321--the-subject-carries-no-mark-of-a-bastion), whose condition is met: a rule
 that needs the channel, the owner's of 2026-11-27 ([bastion.md](bastion.md) R-BAS-134).
 
 Context: R-AUTHZ-043. The distribution must hold for a forward, the check, the read shapes, lists, member selection, the populate check

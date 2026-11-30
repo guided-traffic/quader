@@ -12932,11 +12932,11 @@ Acceptance criteria:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-API-1 · OpenAPI generation approach
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -12953,7 +12953,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-2 · Is If-Match mandatory on writes?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -12969,7 +12969,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-3 · Cluster-wide rate limiting
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice moves from (a), per-replica buckets by design, to the new option (e), cluster-wide counters in Valkey with a per-replica fallback, the limiter of [architecture.md](architecture.md) R-ARCH-034 (Q-ARCH-17 there); H-43 now covers only the fallback and lost counters.
 
@@ -13008,7 +13008,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-API-4 · INV-17's wording and byte transfers on `/files`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13024,7 +13024,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-5 · Owning page for build information
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13041,7 +13041,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-6 · Pagination parameter names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13056,7 +13056,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-7 · Syntax of custom methods
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13073,7 +13073,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-8 · Stored-secret key-ring status through the API
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 An earlier revision of this page listed `GET /api/v1/system/encryption`; it was dropped because R-ARCH-021 offers key-ring status only through `quader admin secrets status`. This question decides whether the UI and monitoring get that status through the API.
 
@@ -13093,7 +13093,7 @@ An earlier revision of this page listed `GET /api/v1/system/encryption`; it was 
 
 ### Q-API-9 · One path for starting, stopping and reading maintenance work
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The owning pages specified two paths for the same functions: [storage.md](storage.md) starts and stops garbage collection through `/api/v1/maintenance/gc-runs` and refreshes the storage summary at `/api/v1/storage/summary/refresh`, while [operations-and-observability.md](operations-and-observability.md) starts both through `/api/v1/system/tasks/{name}/run` and reads the summary at `/api/v1/system/storage/summary`.
 
@@ -13111,7 +13111,7 @@ The owning pages specified two paths for the same functions: [storage.md](storag
 
 ### Q-API-10 · Starting a backup from the API or the UI
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The owner requires a configurable backup job, comparable to GitLab's, that writes a consistent backup to S3 when it runs (INV-19). It runs as a CronJob of the `backup` role, and only backup and restore pods hold the target's credentials ([backup-and-restore.md](backup-and-restore.md) R-BAK-015). The chart renders no RBAC for Quader, and Quader never calls the Kubernetes API ([ha-and-helm.md](ha-and-helm.md) R-HA-033). The catalog's backup screen (OPS-032) edits schedules and starts backups from the UI. The question is whether Quader's API and UI may start a backup.
 
@@ -13130,7 +13130,7 @@ The owner requires a configurable backup job, comparable to GitLab's, that write
 
 ### Q-API-11 · Where the API's list of stored backups comes from
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-BAK-014 gives the API the run records only, and `quader backup list` reads the target with the target-reader credential. An operator in the UI wants to know which backups exist and what the retention kept, without target credentials in `web` pods.
 
@@ -13149,7 +13149,7 @@ R-BAK-014 gives the API the run records only, and `quader backup list` reads the
 
 ### Q-API-12 · Visibility of a management write on the other replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-057](../decisions.md#adr-057--a-compiled-grant-index-per-replica-consistent-through-an-epoch-failing-closed).
 
@@ -13173,7 +13173,7 @@ Requests reach `web` replicas at random (INV-12), and each replica answers packa
 
 ### Q-UI-1 · Component library
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13191,7 +13191,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-2 · Visual direction of the shell (example screenshot requested)
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13210,7 +13210,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the package page is its versions (R-UI-110) and the install panel stands on a version's page before its tabs at the page's width ([Q-UI-455](#q-ui-455--the-install-command-stands-at-the-pages-width-and-is-as-wide-as-its-command)); the sticky right column is gone.
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13226,7 +13226,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-4 · Layout of the policy editor and the explainer (example screenshot requested)
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Revised in part by [Q-UI-1112](#q-ui-1112--a-navigation-column-sticks-beside-the-page-with-a-scroll-of-its-own-any-other-side-column-sticks-only-while-it-fits)** (R-UI-215): the preview sticks only while it fits in the panel's view and never scrolls by itself.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Revised in part by [Q-UI-1112](#q-ui-1112--a-navigation-column-sticks-beside-the-page-with-a-scroll-of-its-own-any-other-side-column-sticks-only-while-it-fits)** (R-UI-215): the preview sticks only while it fits in the panel's view and never scrolls by itself.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13242,7 +13242,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-5 · Internationalization mechanism
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13258,7 +13258,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-6 · External images in READMEs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13275,7 +13275,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-7 · Roles, drain readiness and Valkey on the system status screen
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Since 2026-10-28 every installation runs separate `web` and `worker` Deployments, needs at least two replicas per role on different nodes for a drain without outage, and runs on Valkey with Sentinel, which can degrade Quader without making a replica unready (INV-2, INV-12). The status screen of R-UI-038 showed a flat list of replicas and treated `objectStore` as the only degraded check. The question is what the screen shows about roles, drains and Valkey, and from which data.
 
@@ -13294,7 +13294,7 @@ Since 2026-10-28 every installation runs separate `web` and `worker` Deployments
 
 ### Q-API-13 · Problem member name, problem type, status of validation errors and error codes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13329,7 +13329,7 @@ in R-API-009's generic table; `server_busy` and `database_timeout` are named by 
 
 ### Q-API-14 · Stand-in for `system.read` until authentication ships
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 **Superseded in M1** by [Q-AUTHZ-16](authorization.md#q-authz-16--the-dev-profile-bridge-systembootstrap_anonymous_read-in-the-new-engine)
 and [Q-AUTHZ-71](authorization.md#q-authz-71--the-bootstrap-bridge-opens-two-operations-not-a-capability): the switch was not removed
@@ -13353,7 +13353,7 @@ M1 ships, where it is deleted rather than kept.
 
 ### Q-UI-8 · Bundle budget, CSP nonce and inline code
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13376,7 +13376,7 @@ when a route is loaded lazily and no longer part of the initial bundle.
 
 ### Q-UI-9 · Test tiers of the web UI at M0
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13394,7 +13394,7 @@ of M1 lands, which is when the browser tiers and axe start.
 
 ### Q-API-15 · Target of `user_preferences.user_id`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The sketch in R-API-021 declares `user_id uuid PRIMARY KEY REFERENCES users(id)`. No table `users`
 exists: users are the `principal` and `app_user` rows of R-AUTH-016, keyed by `principal_id`.
@@ -13410,7 +13410,7 @@ exists: users are the `principal` and `app_user` rows of R-AUTH-016, keyed by `p
 
 ### Q-UI-10 · Start page and the shell's first routes at M1
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13431,7 +13431,7 @@ becomes the start page again.
 
 ### Q-UI-11 · Accessibility tooling and its scope at M1
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13457,7 +13457,7 @@ machine-verified on the screens the journeys visit.
 
 ### Q-UI-12 · HTTP layer, service interfaces and endpoints that are not in the OpenAPI document yet
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13482,7 +13482,7 @@ the hand-typed DTO is replaced by the generated schema and the contract tier of 
 
 ### Q-UI-13 · Choices on the system status screen and the navigation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Question | Options | Choice |
 |---|---|---|
@@ -13501,7 +13501,7 @@ re-encryption gate when `authz/me` also reports roles.
 <!-- >>> M1 ui-a -->
 ### Q-UI-14 · Forms of the repository and endpoint screens: signals and native controls
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13517,7 +13517,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-15 · Settings of `ui.*` that the browser cannot read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-UI-010 names `ui.browser.page_size` (200) and R-UI-012 names `ui.deploy.max_upload_bytes` (100 MiB). No management API member returns the configuration, so the screens cannot read them.
 
@@ -13535,7 +13535,7 @@ R-UI-010 names `ui.browser.page_size` (200) and R-UI-012 names `ui.deploy.max_up
 
 ### Q-UI-16 · Upload: an XHR client of its own, create-only unless "Replace" is ticked
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Question | Options | Choice |
 |---|---|---|
@@ -13569,7 +13569,7 @@ Status: **Superseded by [ADR-203](../decisions.md#adr-203--browse-goes-a-reposit
 
 ### Q-UI-18 · Repository screens: summary view, settings of the generic format, delete
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Question | Options | Choice |
 |---|---|---|
@@ -13588,7 +13588,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-19 · Endpoint screens, audit log and the completed status screen
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Question | Options | Choice |
 |---|---|---|
@@ -13611,7 +13611,7 @@ Status: **Decided by the development agent** — selected from the options below
 <!-- >>> M1 ui-b -->
 ### Q-UI-20 · Forms of the identity, token, settings and policy screens
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13627,7 +13627,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-21 · "Why can X do Y" in the policy preview while the explain operation is not built
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13643,7 +13643,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-22 · Users, groups and service accounts are edited without a version tag
 
-Status: **Reversed** by [Q-API-42](#q-api-42--one-mechanism-for-a-missing-if-match-and-one-stale-error) and [Q-AUTH-50](identity-and-authentication.md#q-auth-50--users-groups-and-service-accounts-carry-a-revision-so-does-the-authentication-settings-row) (originally decided by the development agent; the owner reviews it at the walkthrough). The decision below was taken because the API gave these resources no tag; it now does.
+Status: **Reversed** by [Q-API-42](#q-api-42--one-mechanism-for-a-missing-if-match-and-one-stale-error) and [Q-AUTH-50](identity-and-authentication.md#q-auth-50--users-groups-and-service-accounts-carry-a-revision-so-does-the-authentication-settings-row) (originally decided by the development agent; it stands until the owner objects). The decision below was taken because the API gave these resources no tag; it now does.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13659,7 +13659,7 @@ Status: **Reversed** by [Q-API-42](#q-api-42--one-mechanism-for-a-missing-if-mat
 
 ### Q-UI-23 · Drafts across re-authentication and an ended session
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13675,7 +13675,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-24 · Where a new token value is shown, and a lost one
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13691,7 +13691,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-25 · Controls the caller may not use, the filter "unused for", and what the settings answer lacks
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Question | Options | Choice |
 |---|---|---|
@@ -13711,7 +13711,7 @@ Status: **Decided by the development agent** — selected from the options below
 <!-- >>> M1 e2e-ui -->
 ### Q-UI-66 · The browser tier: Playwright in the web workspace, one worker, no retries, the journeys in file order
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Decision | Options | Chosen |
 |---|---|---|
@@ -13736,7 +13736,7 @@ every visited screen, `securitypolicyviolation` watched on every page. Not cover
 
 ### Q-UI-67 · What the browser tier's axe run found, and how it was fixed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Finding | Options | Chosen |
 |---|---|---|
@@ -13754,7 +13754,7 @@ The third was a false alarm of timing, not a defect. The development agent would
 
 ### Q-UI-68 · Layout of the application shell and the list screens
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Revised in part by [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-head-scrolls-with-it)** (R-UI-215, the owner's rule of 2026-11-25): the data table no longer scrolls inside a region of its own with a sticky header and is no focusable region; the page scrolls and the head scrolls with it.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Revised in part by [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-head-scrolls-with-it)** (R-UI-215, the owner's rule of 2026-11-25): the data table no longer scrolls inside a region of its own with a sticky header and is no focusable region; the page scrolls and the head scrolls with it.
 
 The owner asked on 2026-10-30 for a product-grade layout with a navigation sidebar, list tables and a filter panel, and supplied a screenshot of another product as a visual reference for layout and interaction only. This decision turns it into Quader's own structure; Q-UI-2 (side bar from 1024 CSS px, compact density, container queries) stays in force.
 
@@ -13775,7 +13775,7 @@ The owner asked on 2026-10-30 for a product-grade layout with a navigation sideb
 
 ### Q-UI-69 · Client addresses come from the server's base URL, never from the page's location
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The repository wizard and the repository page built the client address of a repository from `location.origin`. Behind a proxy, a port forward or another host name for the same installation that origin is not the address a package manager must use; the public base URL is configuration (`server.base_url`, per endpoint `baseUrl`) and the server already serves it. The owner's rule: addresses shown in the UI come from the server's configured base URL.
 
@@ -13796,7 +13796,7 @@ The repository wizard and the repository page built the client address of a repo
 
 ### Q-UI-70 · Which clients the install panel and the setup page offer, and where the snippet texts live
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-UI-009 and R-UI-016 name the clients (npm, pnpm, Yarn Berry, Yarn Classic; .NET CLI, NuGet CLI, Visual Studio, `nuget.config`). R-API-030 lets the server own the snippets and the UI own the explanations, by `id`.
 
@@ -13816,7 +13816,7 @@ R-UI-009 and R-UI-016 name the clients (npm, pnpm, Yarn Berry, Yarn Classic; .NE
 
 ### Q-UI-71 · The README component finishes what Angular's sanitizer leaves
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-UI-008 lets the server sanitize and the client bind with `[innerHTML]`, with Angular's sanitizer as the second layer. Reading what that layer actually does showed two gaps: it removes every `id` and `name` (so a `#user-content-…` anchor written by the server's renderer would never exist in the page), and it does not know `vbscript:`.
 
@@ -13834,7 +13834,7 @@ R-UI-008 lets the server sanitize and the client bind with `[innerHTML]`, with A
 
 ### Q-UI-72 · The packages list: tabs, the default view and the created period
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-UI-006 asks for three tabs (all, recently viewed, saved views), a default view, filters in the URL and a created period. It does not say where the tab lives, when a default view applies, or how a "last 30 days" view stays right tomorrow.
 
@@ -13852,7 +13852,7 @@ R-UI-006 asks for three tabs (all, recently viewed, saved views), a default view
 
 ### Q-UI-73 · The package route is a matcher, and its breadcrumb is one step
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-UI-003 gives `/packages/{format}/{name…}`; the name of an npm package may contain one slash (`@team-a/ui`) and the breadcrumb trail of the shell is derived from the route configuration (Q-UI-68).
 
@@ -13870,7 +13870,7 @@ R-UI-003 gives `/packages/{format}/{name…}`; the name of an npm package may co
 
 ### Q-UI-74 · What the setup page does with a token
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-UI-016 and R-UI-043 allow three kinds of credentials in the snippets and forbid a token in any shared place. The page has to turn a placeholder into a token without the token travelling.
 
@@ -13888,7 +13888,7 @@ R-UI-016 and R-UI-043 allow three kinds of credentials in the snippets and forbi
 
 ### Q-UI-75 · The base URL is a member of the formats answer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-UI-69 chose to derive the client address from the repository addresses for a caller without `settings:read` and named the gap that remained: the wizard of a caller with `repositories:write-config` who may neither read the installation facts nor any repository showed an en dash for the client address. It also named the end state: a public member of the base URL, after which the derivation is deleted. The client setup of R-API-030 needs the same address for every caller who may read a repository, including a caller whose only readable repository is not in the first page of the list.
 
@@ -13907,7 +13907,7 @@ Q-UI-69 chose to derive the client address from the repository addresses for a c
 
 ### Q-UI-76 · One rule for the heading anchors, checked on both sides by one corpus
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The server writes the table-of-contents links of a README as `#user-content-<slug>` (R-UI-008) and the component derives the anchor of every heading again, because Angular's sanitizer removes every `id` (Q-UI-71). Two implementations of one rule in two languages differ in the corners: JavaScript's `trim`, `\s` and `toLowerCase` are not Go's `TrimSpace`, `unicode.IsSpace` and `strings.ToLower` (U+0085 is white space for Go and not for JavaScript, U+FEFF the other way round; Go has no final-sigma rule and maps U+0130 to a plain `i`). A heading with one of them gets an anchor that the table of contents does not point to.
 
@@ -13925,7 +13925,7 @@ The server writes the table-of-contents links of a README as `#user-content-<slu
 
 ### Q-UI-77 · The client ids of the setup screens are the format's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-030 and Q-UI-70 spelled the clients of npm `npm`, `pnpm`, `yarn-berry` and `yarn-classic`. The npm format registers `npm`, `pnpm`, `yarn` and `yarn-classic` as its clients (`Descriptor.Clients`) and as the `Client` of its setup templates (R-NPM-041), and the setup answer is rendered from those templates.
 
@@ -13942,7 +13942,7 @@ R-API-030 and Q-UI-70 spelled the clients of npm `npm`, `pnpm`, `yarn-berry` and
 
 ### Q-UI-78 · The repository settings form renders the subset of JSON Schema the formats use
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-021 and R-ARCH-004 render a format's settings from the schema `GET /api/v1/formats` serves (`settingsSchema`, Q-ARCH-229); Q-UI-18 had left the forms hand-built for the generic format, so the `npm` member could be set through the API only. npm's schema holds booleans and string enums, each with a default and its classes in `x-quader-classes`; the audit settings of R-NPM-038 add an object of the remote class with an enum, a nullable URL, and durations and byte sizes written as strings. The server compiles and enforces the whole schema.
 
@@ -13967,7 +13967,7 @@ setting's label like any other field, also without a frame. Code: [format-settin
 
 ### Q-UI-79 · The labels and descriptions of the settings form are the schema's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: every UI text is translatable (R-UI-045), while a schema's descriptions are English texts of the format; a translation per member would be code per field.
 
@@ -14007,7 +14007,7 @@ edge cases in the served schema. **Applied in the spec:** R-UI-088; [architectur
 
 ### Q-UI-80 · A setting equal to its default is not written
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a checkbox and a select always show a value, so for an absent setting the form shows the schema's default. What does the form send when the value shown is the default?
 
@@ -14025,7 +14025,7 @@ Context: a checkbox and a select always show a value, so for an absent setting t
 
 ### Q-UI-81 · The format settings are a section of the class-specific step and a tab of the edit form
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-021 has five steps (class, format, basic settings, class-specific settings, review), and the edit form shows the same sections as tabs. Each member of npm's schema applies to one class.
 
@@ -14043,7 +14043,7 @@ Context: R-UI-021 has five steps (class, format, basic settings, class-specific 
 
 ### Q-UI-82 · The packages journey compares the setup page with the matrix's snippet written out
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E2.8 asks that E2.1's configure step use the snippets of the client setup dialog verbatim. The npm matrix does not open the dialog: `setupSnippet` ([npm_matrix_test.go](../../test/e2e/npm_matrix_test.go)) renders npm's configure templates with the data the setup API would give them (the edge's registry URL on `localhost`, the keyed credential line with `${QUADER_TOKEN}`, the always-auth switches of a repository that is not anonymously readable). R-UI-047's acceptance criterion asks that a deliberately broken snippet template fail the client-setup journey.
 
@@ -14086,7 +14086,7 @@ R-NUGET-026 (NuGet's guide in M3); the [roadmap](../coverage/roadmap.md) (M2 sco
 
 ### Q-UI-84 · Where the guides appear
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a developer looks for help in two situations: before choosing a repository ("what is a virtual repository?")
 and while looking at one ("how do I publish to this one?"). The setup page already holds the snippets and the token
@@ -14110,7 +14110,7 @@ in that one page's component.
 
 ### Q-UI-85 · A guide section is bound like a README, with the setup snippets below it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the server renders a section's Markdown with the README renderer (Q-API-178). Angular's sanitizer removes the heading ids, and a bare fragment link navigates to the UI root because of the document's `<base href>` (Q-UI-71).
 
@@ -14132,7 +14132,7 @@ and a code block of the prose gets a copy button (R-UI-125).
 
 ### Q-UI-86 · The text of a guide is English
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 **Revised by [Q-UI-1680](#q-ui-1680--the-site-is-english-its-frame-too) (the development agent, 2026-11-28):** the documentation site is English, its frame too; a guide's frame in the application stays translated.
 
@@ -14168,7 +14168,7 @@ server's. A section the table does not know (a test format's) keeps the server's
 
 ### Q-UI-87 · The guides journey compares the guide with the setup page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E2.13 asks that the guide of a virtual npm repository show the configure snippet of the setup page. Q-UI-82 already holds the setup page against the snippet written out for the matrix's data.
 
@@ -14185,7 +14185,7 @@ Context: E2.13 asks that the guide of a virtual npm repository show the configur
 
 ### Q-UI-88 · The design language and its two colour schemes
 
-Status: **The owner's requirement of 2026-11-01; the adaptation decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-UI-96](#q-ui-96--cogpit-blue-as-the-primary-colour-green-only-for-positive-status)**: the accent is cogpit's blue (light `#0a62c2`, dark `#4aa8ff`) instead of the screens' green, and green marks a positive status only; the surfaces, borders, chrome and type stay as chosen here.
+Status: **The owner's requirement of 2026-11-01; the adaptation decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-UI-96](#q-ui-96--cogpit-blue-as-the-primary-colour-green-only-for-positive-status)**: the accent is cogpit's blue (light `#0a62c2`, dark `#4aa8ff`) instead of the screens' green, and green marks a positive status only; the surfaces, borders, chrome and type stay as chosen here.
 
 Context: the owner sent two example screens, one dark and one light, and asked that Quader take their design language and
 colours, with a dark and a light mode. The measured values and the reading of both screens are in
@@ -14213,7 +14213,7 @@ screens' green to the contrast rule.
 
 ### Q-UI-89 · How the manual reaches the UI
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 **Revised by [Q-UI-1669](#q-ui-1669--the-documentation-is-a-static-site-of-its-own-served-by-every-installation-under-docs-and-published-for-the-internet) (owner, 2026-11-28):** the documentation is a static site the binary renders and serves under `/docs/`; the two operations and the help area are gone ([ADR-318](../decisions.md#adr-318--the-documentation-leaves-the-application)).
 
@@ -14239,7 +14239,7 @@ R-API-053 already cover for package clients.
 
 ### Q-UI-90 · What the help button opens
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 **Revised by [Q-UI-1672](#q-ui-1672--every-link-into-the-docs-opens-a-browser-tab-of-its-own) (the development agent, 2026-11-28):** the page of the current screen stands; it opens on the documentation site in a browser tab of its own, and `/docs/` where no page matches.
 
@@ -14258,7 +14258,7 @@ screen gains a help need its manual page does not answer, for example with a fra
 
 ### Q-UI-91 · The endpoint binding in the token forms
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A token is bound to endpoints through `scope.endpoints` ([endpoints.md](endpoints.md) R-EP-011); a further endpoint accepts only service-account tokens bound to it (Q-EP-10). The forms had no field, so the binding needed the API or `quader admin token`.
 
@@ -14276,7 +14276,7 @@ A token is bound to endpoints through `scope.endpoints` ([endpoints.md](endpoint
 
 ### Q-UI-92 · What "Revoke by value" says after the empty 202
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `POST /api/v1/tokens/revoke` answers `200` with the token's id and owner to an administrator and an empty `202` to everyone else and for an unknown value (R-AUTH-029, Q-AUTH-6: no existence oracle). The screen built "The token of … was revoked" from a body the `202` does not have.
 
@@ -14296,7 +14296,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the members are read by the tab **Details** of the version's page (R-UI-111, [Q-UI-458](#q-ui-458--the-tabs-metadata-files-and-repositories-become-the-version-pages-details-and-files)); the banner stands under the version's facts.
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-UI-007 asks for NuGet target frameworks, dependency groups, authors and project URL on the Metadata tab, and R-NUGET-006 gives a version a `listed` flag. `PackageVersion.metadata` is "format-specific, owned by the format page", and the page so far read npm's members only.
 
@@ -14314,7 +14314,7 @@ R-UI-007 asks for NuGet target frameworks, dependency groups, authors and projec
 
 ### Q-UI-94 · The NuGet clients and the explanations of their snippets
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-UI-70 left the client table of the UI with npm and said that the NuGet clients arrive with the format. R-NUGET-026 names the supported clients: the .NET SDK, nuget.exe and Visual Studio.
 
@@ -14332,7 +14332,7 @@ Q-UI-70 left the client table of the UI with npm and said that the NuGet clients
 
 ### Q-UI-95 · What the NuGet browser journey covers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-UI-047 gives each format a browser journey. The npm journey publishes a package through the npm protocol; a NuGet package is a zip with a nuspec, and the journey has no NuGet client.
 
@@ -14400,7 +14400,7 @@ The browser tier's axe run has not seen the blue palette yet.
 
 ### Q-UI-97 · The manual's article takes the width of its column; only the prose keeps a measure
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 **Revised by [Q-UI-1671](#q-ui-1671--the-page-three-columns-in-quaders-frame) (the development agent, 2026-11-28):** the site's text column is at most 52 rem, which tables, code and alerts fill; a wider table scrolls sideways in its container.
 
@@ -14484,7 +14484,7 @@ Revisit when a key or path in the tree is regularly cut off, or the owner asks f
 
 ### Q-UI-99 · The CI screens sit under Identity, and a project's CI screens are the same components under the project
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: the project's CI screens are shown for `ci:read` and for an Owner of the project; the switches and `403 project_switch_off` are gone, and the routes take the project key (`/admin/projects/:project/ci`).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: the project's CI screens are shown for `ci:read` and for an Owner of the project; the switches and `403 project_switch_off` are gone, and the routes take the project key (`/admin/projects/:project/ci`).
 
 Context: R-UI-035 and Q-CI-26 put the CI mappings with the system administrators and, bounded, with the administrators of a
 project, who have no administration entry of their own besides Projects (R-UI-041). The screens needed a place in the
@@ -14510,7 +14510,7 @@ when a third tier (delegations to a group, R-CI-023, P1) needs its own screen sh
 
 ### Q-UI-100 · The bulk revoke counts first, and one issued token opens in a dialog
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-CI-020 lets a token administrator revoke the tokens that match `issuer` and at least one of project, pipeline,
 job or mapping; the confirmation must say how many tokens it revokes, which the revoke answer only tells afterwards.
@@ -14532,7 +14532,7 @@ when the API offers a count or when issuances need a linkable address (the audit
 
 ### Q-UI-101 · "Overwrite" of a whole-body replace re-sends the stored record with only the user's changed members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the mapping editor and the issuer form replace the whole record (`PUT`) with the loaded `ETag`. The shared
 conflict resolver was written for merge patches: after a `412` it re-reads the record, compares only the members the user
@@ -14563,7 +14563,7 @@ what is re-sent); [web-ui.md](../developer/web-ui.md#ci-identity); tests `ci-edi
 
 ### Q-UI-102 · The bulk revoke is offered only for filters it carries, and the day filters are the local day
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the issuance list filters by issuer, project ID, project path, pipeline, job, mapping, state and a time range, but
 the revoke operation (R-CI-020) understands the issuer, the project ID, the pipeline ID, the job ID and the mapping only. The
@@ -14588,7 +14588,7 @@ the other filters (option c), at which point the note and the `unsupported` list
 
 ### Q-UI-103 · The claim tester's form view edits the top-level claims as rows and the JSON text is the one source
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-036 says the sample is edited "as JSON or in a form view"; the tester had the JSON text area only.
 
@@ -14611,7 +14611,7 @@ the tester should edit nested claims (a `path` leaf) in rows of their own.
 
 ### Q-UI-104 · The mirror is a section of the remote's form and a tab of its edit form
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14629,7 +14629,7 @@ the primary colour, and green only for the positive state `scheduled` after a co
 
 ### Q-UI-105 · Pause and resume are a patch of the document; a pass on request opens its job
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14645,7 +14645,7 @@ it if pausing many mirrors at once becomes a need (API-087, deferred).
 
 ### Q-API-16 · A `limit` above the maximum is clamped
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14660,7 +14660,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-17 · The body of an idempotent answer is the database's rendering, and a refusal is stored in a second transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14683,7 +14683,7 @@ A 4xx outcome has a second question: the change must be rolled back and the refu
 
 ### Q-API-18 · An unknown or duplicate member of a body is 400, although it lists a field
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14698,7 +14698,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-19 · M1 builds no settings resource; it supplies the rule
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14713,7 +14713,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-20 · No `/storage/gc-runs`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14728,7 +14728,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-21 · How the job and system operations declare their permission
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14744,7 +14744,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-22 · Every operation documents `429`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14759,7 +14759,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-23 · A job the caller may not see answers 404
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14774,7 +14774,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-28 · A missing `If-Match` is 428 by one rule, and a write keeps its epoch through an idempotent replay
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Two behaviors of the shared conventions showed when the first resource with a version header and an epoch used them. The first is
 the rule for a missing `If-Match`; it replaces what Q-API-24 and Q-API-32 said separately, and [Q-API-42](#q-api-42--one-mechanism-for-a-missing-if-match-and-one-stale-error) applies it to every resource.
@@ -14800,7 +14800,7 @@ Status: **Reversed** by [Q-AUTH-50](identity-and-authentication.md#q-auth-50--us
 
 ### Q-API-26 · Preferences without a row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-021 gives `user_preferences.revision` as the ETag, and a user who never saved preferences has no row.
 
@@ -14822,7 +14822,7 @@ Status: **Folded into** [Q-API-28](#q-api-28--a-missing-if-match-is-428-by-one-r
 
 ### Q-API-33 · The /files/ operations are in the document, outside the generated interface and outside the authorization step
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-002 puts `/files/…` in the document, tagged `files`, excludes the tag from the generation and covers it with the route-parity check.
 
@@ -14839,7 +14839,7 @@ R-API-002 puts `/files/…` in the document, tagged `files`, excludes the tag fr
 
 ### Q-API-34 · The representation of a repository: read-only members and the warnings
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-009 returns "the stored document plus warnings", R-API-003 says a body obtained by GET can be sent back.
 
@@ -14856,7 +14856,7 @@ R-REPO-009 returns "the stored document plus warnings", R-API-003 says a body ob
 
 ### Q-API-40 · Recent authentication is enforced by the shared authorization step
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-007 lists the operations that need a recent interactive authentication when called with a session, and the document marked a few of them with `x-quader-recent-auth: true`; only the token and settings handlers checked it, each in its own way.
 
@@ -14874,7 +14874,7 @@ R-API-007 lists the operations that need a recent interactive authentication whe
 
 ### Q-API-41 · The request log learns the principal through the request-scoped holder
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The request log (R-OPS-010) writes `principal`, `principal_type`, `principal_id`, `token_id` and `auth_method`, and recorded `"principal":"anonymous"` even for authenticated management-API requests: the log stage is outside the authentication stage (R-ARCH-005 fixes the order), so it cannot receive the principal from the stage's return value, and nothing set the per-request facts it reads after the request.
 
@@ -14891,7 +14891,7 @@ The request log (R-OPS-010) writes `principal`, `principal_type`, `principal_id`
 
 ### Q-API-42 · One mechanism for a missing If-Match, and one stale error
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The rule for a missing `If-Match` was written in three decision blocks (Q-API-24, Q-API-28, Q-API-32) and implemented three ways: the shared required parameter with the binder mapping, an inline optional parameter whose handler answered 428, and an inline parameter without `required` on the `DELETE` operations. A stale tag was rendered by five different constructors.
 
@@ -14908,7 +14908,7 @@ The rule for a missing `If-Match` was written in three decision blocks (Q-API-24
 
 ### Q-API-43 · The revision of an identity resource is in the ETag, not in the body
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The policy shows its revision as `version`, the repository as `version`, an exposure rule as `revision`, and each also sends it as the `ETag`. The identity resources (users, groups, service accounts) and the authentication settings gain a revision (Q-AUTH-50), and a body member would be a fourth name or a fifth copy.
 
@@ -14925,7 +14925,7 @@ The policy shows its revision as `version`, the repository as `version`, an expo
 
 ### Q-API-44 · One header name and one setter for the authorization epoch
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `Quader-Authz-Epoch` was written by `authz.HeaderEpoch` in the policy handlers and by a second constant in the endpoint handlers, and the exposure rule create gave its epoch to the first answer only (a replay carried none).
 
@@ -14937,7 +14937,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-75 · How deeply a JSON request body may nest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The strict decoding of R-API-003 walks a body token by token to find duplicate members. `encoding/json`'s token reader has no
 depth limit, and a body of nothing but `[` (1 MiB fits on the anonymous `POST /api/v1/tokens/revoke`) made the walk hold one
@@ -14958,7 +14958,7 @@ agent would revisit the figure if a document needs more.
 
 ### Q-API-156 · The tag of a repository read follows `lastActivityAt`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `lastActivityAt` is a member of the repository representation (Q-API-34) and is written by the activity buffer without a new
 `config_version`. The read tag was the revision only, so a conditional read after a download answered 304 and the client kept a
@@ -14981,7 +14981,7 @@ The development agent would revisit it if another resource gets a volatile membe
 
 ### Q-API-157 · The API conventions own the merge patch, the domain receives it as a function
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: RFC 7396 was implemented twice, in `internal/api/v1` (R-API-013, decoding numbers as `float64`, so an integer above 2^53
 lost its last digits and two different large values compared equal in the immutable-member check) and in `internal/repository`
@@ -15009,7 +15009,7 @@ merge a patch; then the merge moves to a leaf package (b).
 
 ### Q-API-158 · The shared step begins the index only for an operation that decides; a handler that decides begins it itself
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTHZ-159 gives a request one index in a holder (`edge.Access`). Of the operations of the management API, the ones
 declared `public` or `authenticated` never decide in the step, and several of them decide in the handler (the repository read and
@@ -15035,7 +15035,7 @@ holder; then the step begins for every operation that is not public and the hand
 
 ### Q-API-159 · What the package list, the version list and the version details carry
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-029 named the operations and a package example (`id`, `format`, `name`, `description`, `latestVersion`, `keywords`, `repositories`, `updatedAt`) but not the members of a version, the sort fields, or what the list screen of R-UI-006 shows beyond the example. The UI (the shared list table of Q-UI-68, the package page of R-UI-007) is written against the contract, so the members have to be fixed before the read model exists.
 
@@ -15053,7 +15053,7 @@ R-API-029 named the operations and a package example (`id`, `format`, `name`, `d
 
 ### Q-API-160 · The client setup answer: credential modes, tabs and snippet ids
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-030 described the endpoint in prose: `?client=`, the placeholder `{{token}}`, the environment reference with `credentials=env`, snippet `id`s, and rules for quoting. The UI needs three further things: a way to ask for snippets without any authentication line (an anonymous caller; the install panel of R-UI-009), the grouping of snippets into the tabs of R-UI-016, and the lifetime for the token the dialog creates.
 
@@ -15071,7 +15071,7 @@ R-API-030 described the endpoint in prose: `?client=`, the placeholder `{{token}
 
 ### Q-API-161 · An operation of the published contract that is not built answers 501 `not_implemented`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The UI of the packages area is built before the package read model and the format contract exist. The generated server interface forces a handler for every operation of the document.
 
@@ -15091,7 +15091,7 @@ The UI of the packages area is built before the package read model and the forma
 
 ### Q-API-162 · Permission declarations and the reserved name `lookup` of the package operations
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The `x-quader-permission` declaration of an operation is enforced before its handler (R-API-008). The package operations are not about one repository: a package is visible when any of its versions is, and the answer is filtered in SQL (R-API-029).
 
@@ -15109,7 +15109,7 @@ The `x-quader-permission` declaration of an operation is enforced before its han
 
 ### Q-API-163 · The version details, the README and their tags
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-029 states that the README answer is `404` when the version has none. The page needs to know whether to ask, and a README is the largest answer of the area.
 
@@ -15127,7 +15127,7 @@ R-API-029 states that the README answer is `404` when the version has none. The 
 
 ### Q-API-164 · A package id is derived from the format and the normalized name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-029 names `id` (`pkg_01JBQ6V7S3K9` in the example) and addresses a package by it. The generic package rows are per repository (`packages (repo_id, name)`), so the package of the API, which spans repositories, has no row of its own: the same name in `npm-local` and `npm-team` is one package of the view and two rows of the store.
 
@@ -15145,7 +15145,7 @@ R-API-029 names `id` (`pkg_01JBQ6V7S3K9` in the example) and addresses a package
 
 ### Q-API-165 · The visibility filter is decided per repository and passed into the statement
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-029 requires that every aggregate of the list counts only versions the caller may read and that the filter runs in SQL. What a caller may read is decided by the grant index in memory (grants with package and path patterns, the token scope, `content:bypass`, the endpoint's exposure rules with version ranges), not by a table PostgreSQL could join.
 
@@ -15164,7 +15164,7 @@ R-API-029 requires that every aggregate of the list counts only versions the cal
 
 ### Q-API-166 · The format reaches the view data through an adapter on its data port
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The package list shows a description and keywords, the details show licenses, the metadata of the format and the README. npm writes no generic attributes for them: they are in `npm_versions` (the manifest, the README, the deprecation) and `npm_packages` (the dist-tags). The generic rows give names, versions, counts, times, sizes, downloads and files.
 
@@ -15182,7 +15182,7 @@ The package list shows a description and keywords, the details show licenses, th
 
 ### Q-API-167 · The README is rendered on the server on demand and not cached yet
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-029 puts the README renderer on the server and sketches a table `package_readme_cache` (source hash, renderer version, image policy hash, HTML). R-UI-008 sets the limits: the source at most `ui.readme.max_source_bytes`, the HTML at most 1 MiB, the rendering at most two seconds.
 
@@ -15206,7 +15206,7 @@ profile shows the first renderings per replica matter.
 
 ### Q-API-168 · Client setup: templates produce the structure, the API produces the credential mode, the package and the quoting
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-030 asks for three credential modes (`placeholder`, `env`, `none`), the package of an install snippet, shell and XML quoting, and addresses from the configured base URL. The npm templates of R-NPM-041 are `text/template` over `SetupData`, which has no credential field, and always spell the credential as `${QUADER_TOKEN}`.
 
@@ -15224,7 +15224,7 @@ R-API-030 asks for three credential modes (`placeholder`, `env`, `none`), the pa
 
 ### Q-API-136 · One rule for the top-level code of an error
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Four areas answered a duplicate create with three codes (`already_exists`, `conflict`, `repository_exists`) and a 422 under the
 code of its first or only violation; the contract tests carried overrides for the repository resource.
@@ -15246,7 +15246,7 @@ the codes of the policy and role-binding operations (R-AUTHZ-021, R-AUTHZ-022, R
 
 ### Q-API-137 · A refused idempotent request is stored in the transaction that claimed the key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-014 stores a 4xx outcome so that a retry gets the same answer. The refusal was stored in a second transaction after the first
 rolled back, so a concurrent duplicate that waited on the claimed row could claim it and run the operation again.
@@ -15266,7 +15266,7 @@ transaction to fail as a whole.
 
 ### Q-API-138 · A CORS preflight is answered before authentication
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A browser sends a preflight without credentials. The preflight stage sat after authentication (stage 7), so an endpoint that
 refuses anonymous requests answered 401 and every cross-origin call failed.
@@ -15285,7 +15285,7 @@ their own.
 
 ### Q-API-169 · The package protocols have rate-limit classes of their own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. `package_read` and `package_anonymous` are removed and `package_write` holds in mode `enforce` only, by the owner's
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. `package_read` and `package_anonymous` are removed and `package_write` holds in mode `enforce` only, by the owner's
 [Q-LIM-4](usage-and-limits.md#q-lim-4--in-audit-nothing-on-a-protocol-path-is-refused-or-slowed-the-package-classes-of-r-api-016-included) (2026-11-19) and Q-API-344.
 
 Context: the general classes of R-API-016 limited `/api/v1/` and `/files/` only, and the class an endpoint applies (R-EP-015) is empty on the default endpoint. A caller with a token could therefore send unlimited package requests to the default endpoint: one upstream request per invented name through a remote repository, and full publish attempts that cost a spool and a validation each (S-4).
@@ -15304,7 +15304,7 @@ Context: the general classes of R-API-016 limited `/api/v1/` and `/files/` only,
 
 ### Q-API-170 · The package list cursor carries the normalized name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the list statement sorts and compares keyset positions on the normalized name, and the cursor carried the display name. For a format whose display name differs from its normalized name (a case-preserving format), `Newtonsoft.Json` was compared bytewise with `newtonsoft.json`; because `N` is below `n`, an ascending page repeated rows and a descending page skipped rows. npm passes `name, name` today, so the fault was dormant.
 
@@ -15321,7 +15321,7 @@ Context: the list statement sorts and compares keyset positions on the normalize
 
 ### Q-API-175 · Two guide operations, rendered on the server
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-049 needs the guide of a repository and the guide of a class before a repository is chosen. The text is the format's (Q-ARCH-235) and must use the installation's addresses and the caller's rights.
 
@@ -15339,7 +15339,7 @@ Context: R-UI-049 needs the guide of a repository and the guide of a class befor
 
 ### Q-API-176 · A guide references the credential and never holds it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the client setup offers three credential modes (R-API-030), one of them a placeholder the browser fills with a token (Q-UI-74). A guide shows the configure snippet too.
 
@@ -15356,7 +15356,7 @@ Context: the client setup offers three credential modes (R-API-030), one of them
 
 ### Q-API-177 · The formats answer names each format's clients
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-049 must offer a new format without a new screen. Q-UI-70 kept the clients of the setup page in a UI table and named (b), the descriptor, as the revisit for NuGet.
 
@@ -15374,7 +15374,7 @@ Context: R-UI-049 must offer a new format without a new screen. Q-UI-70 kept the
 
 ### Q-API-178 · The guide renderer is the README renderer with a bound of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-008's renderer cuts a source at `ui.readme.max_source_bytes`, which an operator may set as low as 1 KiB, because a README is untrusted content. npm's troubleshooting section alone is about 9 KiB.
 
@@ -15392,7 +15392,7 @@ Context: R-UI-008's renderer cuts a source at `ui.readme.max_source_bytes`, whic
 
 ### Q-API-179 · What a guide names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a guide of a virtual repository explains members and the deployment target; the members and the target are configuration (`repositories:read-config`), and a reader of the repository may hold neither that nor `deploy`.
 
@@ -15409,7 +15409,7 @@ Context: a guide of a virtual repository explains members and the deployment tar
 
 ### Q-API-180 · Publish snippets address the repository the caller chose
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the npm format had no publish templates, so the Publish tab of the client setup page was empty for every npm repository and, for a virtual one, said it had no deployment target even when it had one (the UI fake served snippets the server did not, so no spec noticed). R-UI-017 wrote the publish registry as the URL of the deployment target. A client sends its credential to the registry whose URL the credential line is keyed to (R-NPM-041), and the configure snippet keys it to the URL of the selected repository.
 
@@ -15426,7 +15426,7 @@ Context: the npm format had no publish templates, so the Publish tab of the clie
 
 ### Q-API-184 · The UI redirect reads the session cookie itself to find the stored locale
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-045 puts the user's stored locale before `Accept-Language`. `webui.Options.Preference` exists for that, but the
 composition root did not set it, so a signed-in user with a stored German locale who opened `/ui/` got the browser's language
@@ -15452,7 +15452,7 @@ cache keyed by the session hash.
 
 ### Q-API-185 · The ETag of the authentication settings follows the status, and a write takes only the revision
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the ETag of `GET /api/v1/settings/auth` was the revision of the settings row, and `If-None-Match` was answered before the read-only
 status was computed. The status changes without the row (a lockout, a provider's discovery document, and now the state of the break-glass
@@ -15472,7 +15472,7 @@ revisit this if the status held per-replica values that differ between replicas 
 
 ### Q-API-186 · The preference of a user is read by one function
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the redirect of `/ui/` (Q-API-184) read `user_preferences` with a statement of its own in the composition root, next to the one
 the preferences operations use.
@@ -15488,7 +15488,7 @@ revisit this if preferences moved into a package of their own. **Applied in the 
 
 ### Q-API-187 · The token reference has one spelling per shell
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the API rewrote one literal, `${QUADER_TOKEN}`, by the credential mode. A `nuget.config` value and a cmd command expand `%NAME%`, PowerShell `$env:NAME`; a POSIX `${NAME}` there is text. `credentials=env` for NuGet would otherwise write a reference that the client does not expand.
 
@@ -15506,7 +15506,7 @@ Context: the API rewrote one literal, `${QUADER_TOKEN}`, by the credential mode.
 
 ### Q-API-188 · The format chooses how a version follows the package in an install snippet
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `substitutePackage` wrote `package@version`, which is npm's syntax. `dotnet add package X --version 1.2.3` and `Install-Package X -RequiredVersion 1.2.3` take the version as an option.
 
@@ -15524,7 +15524,7 @@ Context: `substitutePackage` wrote `package@version`, which is npm's syntax. `do
 
 ### Q-API-189 · Setup templates may be PowerShell or cmd, each with its own quoting
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `Lang` was `shell`, `ini`, `xml` or `yaml`, and `shell` meant POSIX quoting. The NuGet snippets include PowerShell and cmd commands, in which a POSIX-quoted package name is not safe.
 
@@ -15542,7 +15542,7 @@ Context: `Lang` was `shell`, `ini`, `xml` or `yaml`, and `shell` meant POSIX quo
 
 ### Q-API-190 · The NuGet settings are a typed member of the repository document, and the format enums follow the registry
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the repository document has one member per format that has settings, named after the format (R-REPO-004), typed in the OpenAPI document by hand (`NpmSettings`) and compared with the registered schema by a test. NuGet registers its format with the class `local` alone (Q-NUGET-28), and the four enums `FormatName`, `LocalFormatName`, `RemoteFormatName` and `VirtualFormatName` are generated from the registry (R-ARCH-010).
 
@@ -15560,7 +15560,7 @@ Context: the repository document has one member per format that has settings, na
 
 ### Q-API-191 · The command-line languages of the templates are reported as shell, because the snippet enum is frozen
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded by [Q-UI-801](#q-ui-801--a-snippets-window-is-an-editor-for-a-file-and-a-terminal-for-a-command-coloured-by-its-language)**
 (2026-11-20): the freeze of R-ARCH-025 does not apply before the first stable release, and a terminal window needs the command line.
 
@@ -15580,7 +15580,7 @@ Context: Q-API-189 gave the setup templates the languages `powershell` and `cmd`
 
 ### Q-API-192 · The mirror's operations are sub-resources of the repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -15598,7 +15598,7 @@ overview of Q-UI-104 (b).
 
 ### Q-API-193 · The mirror members are added to the remote section, and the status is a schema of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-ARCH-025's compatibility check refuses an added enum value in an existing response schema (Q-API-191, Q-VULN-74).
 
@@ -15618,7 +15618,7 @@ enum value in an existing response is what the check exists to stop.
 
 ### Q-UI-106 · How the UI's downloads and uploads reach `api` after the cut
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: ADR-155 asked whether the UI calls a `packages` or `files` route with the session cookie, and if it does, that the
 call is served through `api`. Verified in [web/src](../../web/src/app): the upload and the folder creation are
@@ -15650,7 +15650,7 @@ UI baseline, R-UI-012 (uploads); [endpoints.md](endpoints.md) R-EP-010; [archite
 
 ### Q-UI-107 · How the status screen groups replicas after the cut
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-038 groups replicas by role (`web`, `worker`) and states drain safety per group (Q-UI-7). After the cut there are
 three roles, pools of each, endpoint pools, and during the upgrade across the cut the role `web` beside the new ones.
@@ -15704,7 +15704,7 @@ the cleaner shape.
 
 ### Q-API-195 · The content routes are the files transfer behind a session check, and the UI's upload limit is a configuration key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-API-025 and Q-UI-106 add `GET`, `HEAD` and `PUT /api/v1/repositories/{repoKey}/content/{path}` for the session cookie,
 which reaches only `api`. Verified in the code: `PackageFile.path` is the `path` of the live file item of the version
@@ -15741,7 +15741,7 @@ value (the repository's own `storage.maxUploadSize` still applies underneath).
 
 ### Q-API-196 · The mirror's state is the first of seven that holds, and a pass whose job waits in the queue is waiting
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-056 names seven states and says what the three of a pass in progress mean, but a row can satisfy several at once (a
 paused mirror whose pass is in progress, a failing mirror whose bound is reached). Verified in the code: a job is `queued`,
@@ -15765,7 +15765,7 @@ new member and not a new value of the closed enum (Q-API-191).
 
 ### Q-API-197 · The pass names its job as a job reference, the summary of the last pass has one schema with the stored one, and a summary that cannot be read is none
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-056 shows `pass.job` as `{id, href}` and the last complete pass as a document of eleven members; Q-API-193
 named the schemas `MirrorPass` and `MirrorCompletePass`. The engine stores the summary as `mirror_state.last_pass`, a JSON
@@ -15789,7 +15789,7 @@ shape; a decoder that falls silent is only as good as that test.
 
 ### Q-API-198 · The run enqueues first, so that the exclusive key answers whether a pass is queued or running, and writes the request after it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the run must answer 409 `mirror_pass_running` naming the job, record the request in `mirror_state.pass_requested_*`, enqueue
 the pass and write `mirror.pass_requested`, atomically. Verified in the code: `jobs.Queue.Enqueue` inserts under the dedup key and,
@@ -15812,7 +15812,7 @@ asks it instead of reimplementing it. The development agent would revisit (b) on
 
 ### Q-API-199 · The two operations decide their permission in the handler, a refused reader is hidden by the decision on read, and a project administrator runs on the manage it holds
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: the project right is the role, not a switch; the Maintainer and the Owner of the repository's project hold `manage` through their role and run a pass, the Owner reads the status, and `project_switch_off` and `projectAdmin: manageRepositories` are gone.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: the project right is the role, not a switch; the Maintainer and the Owner of the repository's project hold `manage` through their role and run a pass, the Owner reads the status, and `project_switch_off` and `projectAdmin: manageRepositories` are gone.
 
 Context: R-REPO-056 admits for the status `repositories:read-config`, `manage` or an administrator of the repository's project, and for the
 run `repositories:write-config`, `manage` or an administrator of the project with `manageRepositories`. The declaration forms
@@ -15843,7 +15843,7 @@ the caller cannot read the repository; it is not changed here.
 
 ### Q-API-200 · The format descriptor's `mirror` is a required boolean read from the catalog
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-021 lets the wizard offer the mirror only for a format whose remote can discover; the catalog fact is `Entry.Mirror`
 (set by `formats.Register` from the optional lister interface, ADR-152). The descriptor of `GET /api/v1/formats` is built from
@@ -15865,7 +15865,7 @@ without being implemented.
 
 ### Q-UI-108 · A pool without a live replica is named by its pool, because the registry does not say which queues it claims
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-038 asks for "No live replica claims the queues `<queues>`" for a worker pool. The replica registry holds the pool
 name (`pool`) and no queue list, and a pool without any registry row is not known to the screen at all.
@@ -15887,7 +15887,7 @@ Tests: the specs `system-status-model.spec.ts` and `system-status.spec.ts`.
 
 ### Q-UI-109 · The Download links use `contentUrl`; "Copy download URL" keeps the protocol URL
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-UI-106 lets the session cookie download and upload through the content routes of `api`. The file browser and the
 package screen show a Download link and the browser a copy button for the address.
@@ -15911,7 +15911,7 @@ by the server with `413`.
 
 ### Q-UI-110 · The status screen groups by the replica's role and shows a role it does not know after the known ones
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the registry names one role per replica (`roles`, Q-ARCH-341); the screen keeps a group for a role it does not know.
 
@@ -15931,7 +15931,7 @@ exists.
 
 ### Q-UI-111 · During the upgrade across the cut the UI falls back to `/files/` against a replica of the old shape
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Ended** on 2026-11-19 by [Q-HA-315](ha-and-helm.md#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): no replica of the old shape can answer a Quader UI, so a
 download link takes `contentUrl` only; the repeat of an upload on `/files/` was gone before.
 
@@ -15975,7 +15975,7 @@ can mirror a remote), so what the later steps offer depends on the format, not t
 
 ### Q-UI-113 · A class the chosen format does not implement is shown disabled, with the reason
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -15994,7 +15994,7 @@ this when a descriptor carries a reason per missing class; the sentence then use
 
 ### Q-UI-114 · The format tiles are a listbox of `@angular/aria`; the icon is the one of the package list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16020,7 +16020,7 @@ owner or a screen-reader user finds the missing Up and Down arrows a loss; the t
 
 ### Q-UI-115 · The search field filters the tiles by name, in the browser
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16039,7 +16039,7 @@ development agent would revisit (b) when an installation lists enough formats fo
 
 ### Q-UI-116 · Changing the format resets what no longer applies
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16059,7 +16059,7 @@ document is format-independent. The development agent would revisit (a) if the o
 
 ### Q-UI-117 · The Mirror section: where it sits, what it writes, who may change it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Question | Options | Choice |
 |---|---|---|
@@ -16083,7 +16083,7 @@ mode on.
 
 ### Q-UI-118 · The unbounded-mirror notice is an early warning with the server's rule
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16103,7 +16103,7 @@ development agent would revisit the duplicate rule if the catalog serves the rul
 
 ### Q-UI-119 · The status sits above the settings on the Mirror tab and is read only while the tab is open
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16122,7 +16122,7 @@ that they scroll past the status to reach the settings, and the interval if the 
 
 ### Q-UI-120 · Pause, resume and run follow the permission of Save; the status follows the one of the form
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: the buttons show for whoever may save the repository, `repositories:write-config` or the role `owner` in its project; `manageRepositories` is gone, and an Owner without `repositories:write-config` keeps the read-only Mirror section of Q-REPO-142.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: the buttons show for whoever may save the repository, `repositories:write-config` or the role `owner` in its project; `manageRepositories` is gone, and an Owner without `repositories:write-config` keeps the read-only Mirror section of Q-REPO-142.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16141,7 +16141,7 @@ carries the per-repository grants of the caller (R-AUTHZ-010), which would let (
 
 ### Q-UI-121 · Pause is a patch of its member alone; a run answers with the job or with the reason
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16163,7 +16163,7 @@ open that job) and the double path for pause if the checkbox is dropped from the
 
 ### Q-UI-122 · The upstream settings: where they sit, what the URL field holds, what is written
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Question | Options | Choice |
 |---|---|---|
@@ -16184,7 +16184,7 @@ split of the wizard's step if it grows past what one page carries once the extra
 
 ### Q-UI-123 · The password is write-only: typed, sealed by the server, never read into a field or shown
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16203,7 +16203,7 @@ checkbox if the API grows an operation to rotate the stored secret.
 
 ### Q-UI-124 · Test connection probes the unsaved section and shows the answer in words
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16455,7 +16455,7 @@ R-UI-002 (the start side bar's section **Security audit**) and, for the form of 
 
 ### Q-UI-140 · Which file names of the UI build are hashed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-001 caches hashed assets as immutable, and the shared asset store of
 [ha-and-helm.md](ha-and-helm.md#q-ha-120--how-a-replica-serves-a-hashed-ui-file-of-the-other-release) may serve nothing else. The
@@ -16480,7 +16480,7 @@ builder changes its hash format: `build:embed` says so.
 
 ### Q-UI-141 · What a replica answers for a hashed file of another release
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a request for a hashed file that the replica's build lacks is looked up in the shared asset store
 ([ha-and-helm.md](ha-and-helm.md#q-ha-120--how-a-replica-serves-a-hashed-ui-file-of-the-other-release)). The answer has to be one a
@@ -16505,7 +16505,7 @@ more than one other release are read in one window.
 
 ### Q-UI-142 · Which bytes the shared store keeps for a name that two builds fill differently
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the hash in a file's name covers the code before the translations are inlined
 ([Q-UI-140](#q-ui-140--which-file-names-of-the-ui-build-are-hashed)), so a release that changes only a German string keeps the
@@ -16536,7 +16536,7 @@ Tests: `TestR_HA_020_SharedUIAssets` (a name two builds fill with other bytes; a
 
 ### Q-UI-143 · A file of the shared store is verified whatever storage.download.verify says
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `storage.download.verify: false` (R-STOR-013, Q-STOR-6) hands out an object's bytes unchecked. For a package file that is
 the operator's choice; a file of the shared store is served from Quader's origin as script, kept in a replica's memory and cached by
@@ -16560,7 +16560,7 @@ Revisit if a file of the store can exceed `shared.MaxFileSize`.
 
 ### Q-UI-144 · Where the notices of the bundled software are served
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the font licence of Inter (OFL-1.1) asks that its notice travel with the font, and the icon font is Apache-2.0, which needs
 its licence text with the redistribution. The build of 2026-11-06 writes Angular's `3rdpartylicenses.txt` to `web/dist/web/`, next
@@ -16593,7 +16593,7 @@ beyond what two copies in the binary cost.
 
 ### Q-UI-145 · The logo's wordmark as paths from Inter Bold, and a reduced mark as the favicon
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 **Superseded in part by [ADR-199](../decisions.md#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark)**
 (owner, 2026-11-17): the product is Quader and its mark a wall of stones. The lanes, the favicon form and the wordmark "trove"
@@ -16642,7 +16642,7 @@ files or fontkit instances WOFF2 outlines (then (b) drops the second font packag
 
 ### Q-UI-148 · A link in a table or a key-value list is its own box, and the language submenu opens on a click
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's review (Q-UI-128) set links in tables and key-value lists to "underlined only under the pointer and on
 focus". axe's `link-in-text-block` (WCAG 1.4.1, colour as the only mark) then fired in the browser journeys on the package
@@ -16684,7 +16684,7 @@ journeys `07-german-dark.spec.ts` and `vuln/15-vulnerabilities.spec.ts` (axe in 
 
 ### Q-UI-153 · The last Material controls become small shared pieces on the CDK and `@angular/aria`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-UI-126 moved the sign-in screens and the shell to Quader's own controls and left the rest on Angular Material:
 about 250 buttons in 80 files, 28 dialogs, 24 checkboxes, 5 tab groups with 10 tabs, 2 menus, one tooltip and the two
@@ -16742,7 +16742,7 @@ screens' specs, which query roles, labels and `[role="dialog"]`. Documented in
 
 ### Q-UI-163 · The URL is the project; what stays outside a project, and where the packages of a project come from
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: building [Q-UI-129](#q-ui-129--the-project-is-the-context-of-the-content-chosen-from-your-projects) needed four answers
 it left open: how a screen learns its project, which content screens are not a project's, how the packages of one project are
@@ -16787,7 +16787,7 @@ gained `project` (`api/openapi.yaml`, `internal/api/v1/packages_api.go`, `intern
 
 ### Q-UI-165 · The security dashboard is a project's report mounted a second time, with its own links and the project as a filter
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Its place
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Its place
 and its search were changed by the owner on 2026-11-18 (W-17): `/security` instead of `/admin/security` (R-UI-158), the list's head as
 its one filter instead of a search row (R-UI-159).
 
@@ -16823,7 +16823,7 @@ services.
 
 ### Q-UI-166 · The avatar is seeded with the ID of the principal
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's decision of 2026-11-07 (R-UI-002) gives every user without an uploaded avatar a generated robot that is
 the same everywhere. The seed decides the robot.
@@ -16843,7 +16843,7 @@ another principal kind needs a different identity.
 
 ### Q-UI-167 · The robot is rendered in the browser from the bundled Bottts style and loaded as a lazy chunk
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner (R-UI-002) wants DiceBear's Bottts avatars with nothing requested from outside at runtime; everything of
 DiceBear is to be in the web container. The UI's CSP admits `img-src 'self' data:` (`internal/webui/csp.go`).
@@ -16882,7 +16882,7 @@ an uploaded URL wins), `app.spec.ts` (the top bar), `web/e2e/tests/01-sign-in.sp
 
 ### Q-UI-168 · The robot keeps the badge the letter had, on the theme's surface fill
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the letter badge was a 32 px circle on the accent fill; the owner's rule is the reference's look without unasked
 styling, so the avatar keeps the 32 px circle and the hover (`brightness(1.1)`).
@@ -16902,7 +16902,7 @@ wants a coloured background per user (`backgroundColor` in the options).
 
 ### Q-API-204 · The backup endpoints use `settings:read`, list `summary` as a reserved name and declare their state fields as strings
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16917,7 +16917,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-207 · An avatar is read at a path named by its digest
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the owner decided that a user can upload an avatar and that the `api` role serves it from Quader's origin (R-API-055). The UI shows another user's avatar in lists, in members and in audit rows, so a read path must work for any user, and the user record has to tell the UI whether a user has an avatar or the generated one applies.
 
@@ -16936,7 +16936,7 @@ Context: the owner decided that a user can upload an avatar and that the `api` r
 
 ### Q-API-208 · An upload is decoded, bounded and re-encoded as a 256 pixel PNG
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the owner fixed PNG, JPEG and WebP only, never SVG, re-encoded on the server, at most 1 MiB. The body is untrusted: a decoder reads attacker-chosen bytes, a header can declare a size that costs gigabytes, and an image carries metadata (a camera's GPS position) and can carry a payload after its end. Open were the bound on the size in pixels, the output, the animated case, the metadata and the cost bound.
 
@@ -16956,7 +16956,7 @@ Context: the owner fixed PNG, JPEG and WebP only, never SVG, re-encoded on the s
 
 ### Q-API-209 · The image answer has its own headers and an immutable private cache
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: R-API-017 gives every `/api/v1/` answer `Cache-Control: no-store` and a CSP of `default-src 'none'; frame-ancestors 'none'`; the avatar is a picture shown many times on a page and in every list.
 
@@ -16975,7 +16975,7 @@ Context: R-API-017 gives every `/api/v1/` answer `Cache-Control: no-store` and a
 
 ### Q-API-210 · The user record carries avatarUrl and its ETag follows the avatar
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the UI reads the avatar of a user from the user record. The record has a strong ETag, the revision of the principal (R-API-012), and `GET /api/v1/users/{username}` answers `304` for it; a change of a member that the record shows must change the tag, or a client keeps the old URL (R-API-012, "a representation that carries a member which changes without a new revision has a tag that follows the member").
 
@@ -16993,7 +16993,7 @@ Context: the UI reads the avatar of a user from the user record. The record has 
 
 ### Q-UI-169 · The shell reads the avatar of the signed-in user from the user record, in a store of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-051 wants the top bar to change after an upload without a reload. `whoami` (the session) does not carry
 `avatarUrl`, which is on the user record (R-API-055).
@@ -17013,7 +17013,7 @@ when the avatar is shown on lists (the list items carry their own `avatarUrl`) o
 
 ### Q-UI-170 · The profile card sends the chosen file at once, and "Remove avatar" asks first
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the reference's "Public avatar" lets the user choose a file and saves it with the form's "Update profile settings"; the
 profile of Quader has no such form for identity (name and email come from the identity provider, R-UI-029), only the preferences.
@@ -17033,7 +17033,7 @@ revisit this when the owner wants the crop dialog of the reference.
 
 ### Q-UI-171 · The browser checks type, size and pixel size, and leaves the animation check to the server
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner asked to mirror what is cheap in the browser; the server decides the format from the bytes and finds an
 animated PNG or WebP only by reading the file (R-API-055).
@@ -17053,7 +17053,7 @@ the browser journey `web/e2e/tests/15-avatar.spec.ts`.
 
 ### Q-API-205 · The backup block of the system information uses `expectedIntervalSeconds` and has nullable members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -17068,7 +17068,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-206 · A run's `leaseExpired` and the overdue mark are judged on the database's clock
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -17083,7 +17083,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-211 · The work and the memory of a decode are bounded from the header, and a decode has a deadline
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: a security audit of Q-API-208 found that it bounded the pixels but not what a decoder does with them. The standard JPEG decoder walks every block once per scan, so a progressive 2048 x 2048 file with about 65,000 one-block scans, which fits in 1 MiB, takes minutes of CPU, holds one of the two decode slots, ignores that the client left and passes the 30 s of R-API-017. A progressive or four-component JPEG also holds more per pixel than the 8 bytes the decision counted (four bytes of coefficients for every component of every pixel: about 96 MiB for a CMYK image of 2048 x 2048), and the scaler adds a buffer of 256 x side x 32 bytes (16 MiB), so a slot could hold about 110 MiB, a replica 220 MiB, which the memory guard does not see.
 
@@ -17103,7 +17103,7 @@ Context: a security audit of Q-API-208 found that it bounded the pixels but not 
 
 ### Q-API-212 · A conditional read of an avatar is answered from the lookup, with the cache policy of the image
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: `GET /api/v1/avatars/{digest}` opened the blob (a database lookup and a verified object-store read) before it compared `If-None-Match`, and the shared `NotModified` puts `Cache-Control: no-store` on the 304, which by RFC 9111 section 4.3.4 replaces the `immutable` policy of the stored entry.
 
@@ -17121,7 +17121,7 @@ Context: `GET /api/v1/avatars/{digest}` opened the blob (a database lookup and a
 
 ### Q-API-213 · A token limited to part of its owner's rights does not change the owner's avatar
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the two `me` routes declared `authenticated: true` and the handler checked only that the principal is a user, so a token made for one repository or one capability (R-AUTH-024: the scope is a ceiling on the owner's rights) could change the owner's profile picture, a right the scope never names.
 
@@ -17139,7 +17139,7 @@ Context: the two `me` routes declared `authenticated: true` and the handler chec
 
 ### Q-API-214 · The operations on the caller's own account declare that a token must inherit its owner's rights
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: Q-API-213 closed the gap for the avatar in the handler. The routes of the UI preferences (`updatePreferences`), the own sessions (`endOwnSession`, `endOwnSessions`, `listOwnSessions`) and `revokeOwnTokens` declare `authenticated: true` and check at most the kind of the principal, so a token narrowed by R-AUTH-024 to one repository or one capability could change its owner's preferences, end the owner's sessions (including the browser session) and revoke all the owner's tokens. A scope is a ceiling that holds only where a handler remembers to apply it, and a new `users/me` write could forget it again.
 
@@ -17158,7 +17158,7 @@ Context: Q-API-213 closed the gap for the avatar in the handler. The routes of t
 
 ### Q-API-215 · The one who started a job cancels it through a session or a token that inherits its rights
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: `POST /api/v1/system/jobs/{id}/cancel` admits a holder of `settings:write` and the caller who started the job
 (R-API-015). The second way in compares the principal ID with `job.created_by`, so a token whose scope does not inherit its
@@ -17188,7 +17188,7 @@ its own run. The development agent would revisit (b) if pipelines need to cancel
 
 ### Q-UI-172 · The jobs table shows a job's error code, its detail and the attempt it failed in, in the result cell
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the result cell showed only `error.code` of a failed job, so the owner's jobs screen said `job_failed` for 58 runs whose
 cause was in the job's `detail` the API returned ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-121). The detail is
@@ -17215,7 +17215,7 @@ members. Code: `web/src/app/features/system/job-table.ts`; the manual page [moni
 
 ### Q-UI-173 · The slowest accepted avatar is measured against the decode deadline and pinned in the performance run
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: finding F-81. The area limit accepts 2048 x 2048 pixels (4,194,304) and a decode is cut off after 5 s (`avatar.DecodeTimeout`), but the only test of the largest accepted area raised the deadline to one minute, because Test and Release run 42409044656 measured 9.7 s for a 2048 x 2048 PNG under the race detector on a throttled runner. Nothing showed that an image the checks accept decodes inside 5 s without the race detector in a CPU-limited pod. The chart gives the pods that serve `/api/v1/` (the `api` and `all` roles) a CPU request of 500m and no CPU limit (`deploy/helm/quader/values.yaml`, `api.resources`); an operator may set one, and a replica decodes two images at a time (`MaxConcurrent`), so under load each decode gets half of what the pod gets.
 
@@ -17257,7 +17257,7 @@ The race detector took 9.7 s for a 2048 x 2048 PNG on a throttled runner (Test a
 
 ### Q-UI-174 · The scans of a JPEG are bounded by block visits, and the decoder's input is read in short pieces
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the review of Q-UI-173 found two things that the number of scans (`MaxScans`, 64, Q-API-211) does not bound. (1) The standard decoder walks every block of every component of a scan, for each scan, and checks only that a refinement scan follows one with one bit less, so a scan can repeat. A progressive JPEG whose scans are interleaved DC scans over three or four components, or AC refinement scans of one band in end-of-band runs, costs the same per scan whether the scan is a megabyte or seven bytes. Measured by the reviewer in `golang:1.27.3` at `--cpus=1`: four components at 1,392 x 1,392 with 64 interleaved DC scans (970,025 bytes) 1,011 ms of CPU, three components at 1,576 x 1,576 with 64 DC scans 958 to 990 ms, gray 2048 x 2048 with one DC and 63 AC refinement scans (9,480 bytes) 745 ms, against 550 ms for the densest 64-scan file of the first version. (2) The deadline is looked at only when the decoder reads: the decoders fill a buffer of 4 KiB, so the 9,480-byte file is read in about three reads, all its scans run after the last one, and a deadline of 50 ms ended with the image decoded in 878 ms and no error (reproduced here: 5 ms, 159 ms, no error). The first finding breaks the premise of Q-UI-173 for JPEG, and the second makes the deadline no bound for that class.
 
@@ -17278,7 +17278,7 @@ Context: the review of Q-UI-173 found two things that the number of scans (`MaxS
 
 **Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the Image block and the Platforms table are in the tab **Details** of the version's page ([Q-UI-458](#q-ui-458--the-tabs-metadata-files-and-repositories-become-the-version-pages-details-and-files)); the row of the versions table leads with the tag and shows no digest (Q-UI-453).
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-031 gives an image name as a package and its tags as versions; the version `metadata` holds `digest`, `mediaType`, `size`, `artifactType` and, for an index, `platforms` (one object per child with `platform`, `digest`, `mediaType` and `size`). R-UI-007 names the tabs and says the Metadata tab is format-specific. An OCI tag has no README and no license, and the page's files tab lists the manifest the tag points at.
 
@@ -17294,7 +17294,7 @@ Context: R-OCI-031 gives an image name as a package and its tags as versions; th
 
 ### Q-UI-178 · OCI gets the cube icon, and the package page takes its type icon from the same function as the list
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 **Option (a) superseded by [Q-UI-225](#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph)**
 (owner, 2026-11-11): OCI shows the Open Container Initiative's logo, not the cube. The second half holds: the package page asks
 `formatIcon`, the one function that decides. The text below is the record of the superseded choice.
@@ -17313,7 +17313,7 @@ Context: `formatIcon` (R-UI-006, R-UI-021) gives `nuget` the puzzle glyph and ev
 
 ### Q-UI-200 · An array of strings in a settings schema is a list control, a long string an area
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the settings form (Q-UI-78) rendered an array as "This setting cannot be changed here. Set it through the API". Every list of the Debian settings (`architectures`, `compression`, `suites`, `components`, the five members of `mirror`) is an array of strings, and `upstreamKeys` is a block of up to 256 KiB.
 
@@ -17329,7 +17329,7 @@ Context: the settings form (Q-UI-78) rendered an array as "This setting cannot b
 
 ### Q-UI-201 · Debian gets the archive-box icon
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 **Superseded by [Q-UI-225](#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph)**
 (owner, 2026-11-11): Debian shows its Open Use Logo. The text below is the record of the superseded choice.
 
@@ -17345,7 +17345,7 @@ Status: Decided by the development agent — selected from the options below; th
 
 ### Q-UI-202 · The Debian key panel never keeps a secret it was given, and asks before it erases
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -17359,7 +17359,7 @@ Status: Decided by the development agent — selected from the options below; th
 
 ### Q-API-235 · A scope is rendered and accepted only where the client has a scoped variant
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `scope` of the client-setup operation was accepted for every format and `renderSnippets` added a `-scoped` copy of every
 configure template, whatever the format. An OCI repository asked for a scope answered `docker.configure.shell-scoped` and
@@ -17388,7 +17388,7 @@ would list them).
 
 ### Q-API-238 · The read after a create honours Retry-After of an unconfirmed authorization state
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: finding F-90. `TestRepositoryResourceContract` (two replicas, every request sent to the other replica than the one before) failed once on a host with a load of 50 to 70 on 20 cores: the `GET` on the `Location` of a create answered not 200. Reproduced on the base commit with `-count=60` and 16 to 24 busy processes added (one failure in 54 runs, the first create of a fresh pair of replicas): the answer was `503 authz_stale`, "The authorization state of this replica could not be confirmed; retry", from the replica that had not created the repository, while its readiness checks for the database and the object store were timing out. It was not a `404` and not a stale body, so the repository itself was visible: R-API-052's rule that a management read comes from PostgreSQL held, and the catch-up of the grant index (R-ARCH-011 step 2, `Engine.CatchUp`) did what it is specified to do when it cannot finish in its budget, which the integration stack sets to `database.retry.max_elapsed` = 2 s (`test/integration/testenv/stack.go`; 30 s by default). Not measured: how long the index build took on that run.
 
@@ -17410,7 +17410,7 @@ On this sequence two bounded answers exist. `503 authz_stale` with `Retry-After`
 
 ### Q-UI-210 · The member editor is a tab with its own save, offers what the API accepts, and explains the saved order
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-022 asks for two listboxes, five buttons, an effective resolution order that flattens nested virtual repositories, a default deployment target, a live region and the member of a 422 marked. The repository screen saves one document with one button; nested virtual repositories (R-REPO-018) and an `effectiveMembers` member do not exist (a virtual member answers `invalid_member`).
 
@@ -17428,7 +17428,7 @@ Context: R-UI-022 asks for two listboxes, five buttons, an effective resolution 
 
 ### Q-UI-211 · General settings save the banner and the mode separately, ask before read-only, and the shell reads both every 30 seconds
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-033 shows the base URL, the banner and the maintenance mode on `/admin/settings/general`, and asks that an enabled banner appears on every screen for every user within a minute after saving. R-OPS-025 asks that the sign-in page shows it. The banner store was a stub with no API behind it.
 
@@ -17440,7 +17440,7 @@ Context: R-UI-033 shows the base URL, the banner and the maintenance mode on `/a
 
 ### Q-UI-212 · A broken snippet template is proved to fail by a test on the API's renderer, beside the journey that holds the page against the written-out text
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the acceptance criterion of R-UI-047 asks that a deliberately broken snippet template fails the end-to-end client-setup test. The journey of Q-UI-82 compares the page with the snippets of the npm matrix written out in the journey, character for character. Nothing showed that a broken template makes that comparison fail, and a cluster run that rebuilds the image with a broken template for it is expensive and tests the comparison, not the template.
 
@@ -17539,7 +17539,7 @@ Context: the repository screen of R-UI-020 was the settings, and the content a r
 
 ### Q-UI-217 · The content page of an OCI remote uses the words of a cache: Fetched, and a note that names what is listed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the list API serves the tags of a remote OCI repository since [Q-OCI-215](formats/oci.md#q-oci-215--the-tags-of-a-remote-are-listed-from-its-cache-entries-by-a-database-view-not-from-version-rows),
 so the page of R-UI-052 needs no second component. Its words were written for a repository that is pushed to: the time column is **Pushed**, the empty text says to
@@ -17564,7 +17564,7 @@ which would be a second column beside Fetched.
 
 ### Q-UI-220 · The form of a service-account token offers the administrator choice for an account that holds the role
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: [Q-UI-213](#q-ui-213--the-token-form-names-what-a-token-can-be-in-three-choices-and-only-an-administrator-is-offered-the-first) left the form of a service-account token without the administrator choice because the form did not know the account's role. The API accepts `{"inherit": true, "admin": true}` for an account's token from an administrator, and the token carries power only while the account itself holds the role ([R-AUTH-024](identity-and-authentication.md#r-auth-024--token-scopes)); an account is bound to the role directly, never through a group (R-AUTH-019), and a project's account holds no system role (R-AUTHZ-026).
 
@@ -17580,7 +17580,7 @@ Context: [Q-UI-213](#q-ui-213--the-token-form-names-what-a-token-can-be-in-three
 
 ### Q-UI-221 · The token administration marks administrator tokens whose owner no longer holds the role
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the profile's list of the caller's own tokens already said **Administrator rights inactive** by comparing with the caller's role; the token administration (R-UI-030) lists other people's tokens and did not know the role of each owner ([Q-UI-213](#q-ui-213--the-token-form-names-what-a-token-can-be-in-three-choices-and-only-an-administrator-is-offered-the-first), "Not covered").
 
@@ -17595,7 +17595,7 @@ Context: the profile's list of the caller's own tokens already said **Administra
 
 ### Q-UI-222 · Which settings pages are one column now, and what a section's save button is called
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the style guide ([Settings pages](../developer/ui-style-guide.md#settings-pages), [Q-UI-215](#q-ui-215--settings-are-fields-in-one-column-and-everything-that-folds-is-animated)) moved the project's settings to one column and listed the other settings pages as still to move. Five pages carry settings: the authentication and the general settings, a service account, a group, and the repository's settings; user, profile, endpoint, issuer and policy pages are detail or editor pages with their own structure.
 
@@ -17613,7 +17613,7 @@ Context: the style guide ([Settings pages](../developer/ui-style-guide.md#settin
 
 ### Q-UI-223 · The user, the endpoint and the service-account and group lists follow the guide
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: [Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-a-sections-save-button-is-called) left the user page, the endpoint page and the lists on the group and service-account pages as cards. The coordinator asked for all of them except the repository's settings.
 
@@ -17629,7 +17629,7 @@ Context: [Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-
 
 ### Q-UI-224 · The policy editor and the issuer page keep their structure and lose the cards and the delete in the header
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the policy editor has a table of contents, a sticky preview and a review dialog before the save; the issuer page has tabs for settings, signing keys, mappings and issued tokens. Neither is a page of settings groups the way the project's settings are, and the guide says nothing about a table of contents, a preview or tabs of different objects. They still showed cards and put a destructive action beside the main action (the policy's save bar, the issuer's header).
 
@@ -17645,7 +17645,7 @@ Context: the policy editor has a table of contents, a sticky preview and a revie
 
 ### Q-UI-225 · A format shows its owner's logo where the owner's terms allow it, else the neutral glyph
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 It supersedes option (a) of [Q-UI-178](#q-ui-178--oci-gets-the-cube-icon-and-the-package-page-takes-its-type-icon-from-the-same-function-as-the-list),
 [Q-UI-201](#q-ui-201--debian-gets-the-archive-box-icon) and the "font icons only" part of
 [Q-UI-1](#q-ui-1--component-library) for the icon of a format, on the owner's word of 2026-11-11: the Material glyphs for
@@ -17700,7 +17700,7 @@ and [web-ui.md](../developer/web-ui.md). Code: [format-icon.ts](../../web/src/ap
 
 ### Q-UI-226 · A logo is an image of the owner's file, and the dark scheme shows the owner's light variant or a plate
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-UI-1 excluded SVG icon registration (a security bypass for every URL, banned by R-UI-046, and a Trusted Types
 policy the CSP does not list), and `@angular/material` is no dependency since Q-UI-126. Quader's theme is its own: `data-theme`
@@ -17742,7 +17742,7 @@ an owner asks for the logo to be a link.
 
 ### Q-UI-227 · The logos' owners, sources and licences travel with the notices, and the README says they imply no endorsement
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: CC BY-SA 3.0 (Debian) and CC BY 2.0 (NuGet) ask for attribution and the licence's address, Apache-2.0 (OCI) for its
 text; Debian asks that SPI's ownership be acknowledged prominently and that affiliation be disclaimed; the Linux Foundation
@@ -17767,7 +17767,7 @@ drops Inter's licence (Q-UI-144). The development agent revisits (c) if an owner
 
 ### Q-UI-228 · A level is chosen in a radio group of three, each with its icon and a sentence
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -17787,7 +17787,7 @@ exactly this control. The development agent records no revisit condition.
 
 ### Q-UI-229 · Lowering a project asks first and names the repositories it lowers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -17805,7 +17805,7 @@ development agent records no revisit condition.
 
 ### Q-UI-230 · A level is shown as an icon before a name, as GitLab shows it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -17824,7 +17824,7 @@ records no revisit condition.
 
 ### Q-UI-231 · A repository sets artifacts and wiki in one block of its Access tab, and the wizard sets the artifacts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -17848,7 +17848,7 @@ one block with one save stays.
 
 ### Q-UI-232 · The external flag is a checkbox in place on the user page, and a badge in the list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -17868,7 +17868,7 @@ the groups under the box.
 
 ### Q-UI-233 · The visibility of a project is a section of its settings page, closed by default, with its own save
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-054 puts the level "after the name and the description" on the one-column settings page of a project (Q-UI-215).
 
@@ -17885,7 +17885,7 @@ Context: R-UI-054 puts the level "after the name and the description" on the one
 
 ### Q-UI-234 · The start page asks the API for the memberships, and a caller redirected into its only project is a signed-in one
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-054 lists the caller's projects first, then the others its level admits, and a filter "Your projects" (`membership=true`). The start route used to send a caller with one project into it.
 
@@ -17902,7 +17902,7 @@ Context: R-UI-054 lists the caller's projects first, then the others its level a
 
 ### Q-UI-235 · Lowering a project lists a repository when its artifacts or its wiki are above the new level
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-054 asks for a dialog that lists the repositories that will be lowered with their levels.
 
@@ -17919,7 +17919,7 @@ Context: R-UI-054 asks for a dialog that lists the repositories that will be low
 
 ### Q-UI-236 · A new repository and a new project start at the level the screen can name, and a caller who cannot read the default leaves the level to the server
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the default level is read with `settings:read`; a project Owner creating a repository, or a caller with `projects:write` only, cannot read it.
 
@@ -17936,7 +17936,7 @@ Context: the default level is read with `settings:read`; a project Owner creatin
 
 ### Q-UI-237 · The levels of a repository are not part of its edit form, and the project header carries the level icon in the switcher
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-055 gives the block Visibility its own Save changes inside the tabbed form that has one Save changes at the bottom; R-UI-054 shows the level before the project's name in its header.
 
@@ -17996,7 +17996,7 @@ development agent revisits it if the owner's walk on a narrow screen shows addre
 
 ### Q-UI-272 · An address field holds one address; multi-line snippets stay code blocks, and the Bastion address becomes a field
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What happens | For | Against |
 |---|---|---|---|
@@ -18013,7 +18013,7 @@ development agent revisits (b) if the owner wants the one-line registry command 
 
 ### Q-UI-273 · The field is a native read-only input that selects its text on focus, beside the existing copy button
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What happens | For | Against |
 |---|---|---|---|
@@ -18031,7 +18031,7 @@ agent revisits it if `quader-copy-button` gains a visible "copied" state for oth
 
 ### Q-UI-274 · The field keeps the fill and border of an editable control, not the grey of a read-only value
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `.text-input[readonly]` in [_controls.scss](../../web/src/styles/_controls.scss) is a transparent border on the disabled
 fill, the look of a value that is shown, not used. The owner asked for "a read-only, bordered field" like GitLab's clone field,
@@ -18051,7 +18051,7 @@ read-only input bordered.
 
 ### Q-UI-300 · In a list every address field has one width, the list's longest address up to what the other columns leave
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's task T-21 (2026-11-12). Under Q-UI-270 each field was as wide as its own address and the column had no
 maximum: every row's field had another width, and the list scrolled sideways at about 1540 px. The renders of
@@ -18097,7 +18097,7 @@ gone, and so is the render report's check of the address widths.
 
 ### Q-UI-301 · A field alone on its line fills the line up to a measure of 70 characters
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the places with one field (the repository page's facts, the wizard's review, the Bastion address of the client setup
 and of the guides). The renders showed the consumer view of a repository with its two addresses stacked in two widths, the same
@@ -18131,7 +18131,7 @@ the measure is the field's least width; a longer address widens its field up to 
 
 ### Q-UI-302 · The repository list names a repository by key and description in its first column and puts the row's actions in a menu
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-UI-300 needs room at 1280 px. The list had seven columns and four quiet buttons per row (Settings, Browse,
 Vulnerabilities, Delete), which alone took about 300 px, and a description column squeezed to single words. The style guide's
@@ -18161,7 +18161,7 @@ stands beside its visibility icon in the cell `.icon-name` (Q-UI-425).
 
 ### Q-UI-303 · The repository list's key breaks after a hyphen where it is longer than its column
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the data table kept every key and identifier on one line. A repository key of 51 characters
 (`release-candidates-for-the-customer-portal-frontend` in the seed of the renders) is about 390 px wide at 14 px and pushed the
@@ -18193,7 +18193,7 @@ an icon.
 
 ### Q-UI-304 · make ui-renders renders the working tree through the dev server, signs the three kinds of user in through a provider of the profile, and seeds through the API
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: rule 11 of the plan (owner, 2026-11-12): a UI change is rendered and looked at before it lands, as each kind of user of
 R-UI-067. The UI development profile ([web-ui.md](../developer/web-ui.md#local-ui-development)) had the break-glass account only:
@@ -18224,7 +18224,7 @@ the report measures.
 
 ### Q-UI-305 · The repository list puts format and class in one cell and shows the date of the last activity
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: after Q-UI-300 and Q-UI-302 the renders showed **Last activity** spending about 250 px on a dash in almost every row
 (`– ` in 11 of 12 rows of `platform`), with the full time to the second where there is one, and format and class in two narrow
@@ -18259,7 +18259,7 @@ area's column only.
 
 ### Q-UI-306 · Below 48 rem of its width the repository list stacks each row, with the address across the row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: at 390 px (and at 1024 px with the pinned sidebar, where the list is 712 px wide) the table ran off the right edge, the
 address column was out of view and the description wrapped into a tall, narrow column (the coordinator's look at the renders,
@@ -18294,7 +18294,7 @@ menu on the name's line.
 
 ### Q-UI-307 · A page's own actions are buttons at the right end of its header; views of the same thing are tabs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the renders show four forms of page-level action: a confirm button at the right end of the header (repositories), a
 confirm button under the description on the left (permission policies, personal tokens), quiet text links at the right
@@ -18322,7 +18322,7 @@ breadcrumb is the way up; a quiet action in a header is a default button; the pr
 
 ### Q-UI-308 · Every list takes its layout from the data table: a column budget, a least width for its name, one alignment, stacked rows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: fix wave 1 of T-21 (the coordinator, 2026-11-12) after the renders of Q-UI-300: in the repository list at 1440 px the
 first column was about 150 px, so the key `debian-internal-packages-for-bookworm-and-trixie` wrapped to four lines and the
@@ -18364,7 +18364,7 @@ its header on one line; a head with such a header stands on its headers' first l
 
 ### Q-UI-309 · An empty list or region is a sentence and the action that fills it, without a frame
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the renders show three empty states (a dashed box, a framed box, a bare sentence) and "No tokens match." where nothing
 was filtered (UI-A-17, UI-A-20, UI-A-25).
@@ -18390,7 +18390,7 @@ is no … yet." unfiltered and "No … matches." filtered.
 
 ### Q-UI-310 · The kind of user is read from the roles in force, per project, and is no role of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -18405,7 +18405,7 @@ development agent revisits (b) if power users ask for the plain view.
 
 ### Q-UI-311 · The start page leads the plain user to a repository and its address in two steps
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded in part by [Q-UI-660](#q-ui-660--recently-opened-is-a-folding-group-of-your-work-with-the-last-five-repositories)**
 (the owner, 2026-11-18, W-20): the start page is the list of projects alone (R-UI-166); the recently opened repositories are the
 side bar's folding group, as links without an address (R-UI-167); an address field stands on Set up client only (R-UI-169).
@@ -18447,7 +18447,7 @@ every caller and filters by read.
 
 ### Q-UI-312 · The repository list shows the plain user the repository, format, class and address; activity and maintenance actions are the power user's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -18465,7 +18465,7 @@ page's **Details** (Q-UI-313).
 
 ### Q-UI-313 · The repository page shows the address and the setup first; its configuration facts are Details, and a reader gets no settings page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded in part by [Q-UI-664](#q-ui-664--the-repositorys-header-leads-to-set-up-client-and-holds-no-address)** (2026-11-18,
 after the owner's rule of W-20): the header leads to **Set up client** and holds no address field; the setup stays first.
 
@@ -18490,7 +18490,7 @@ with their labels (Q-UI-320); the setup tab is gone (Q-UI-321); Details is the q
 
 ### Q-UI-314 · The package list shows name, format, latest version and when it changed; counts and dates of creation are the package page's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the package list (R-UI-006) has nine columns (type, name, latest version, description cut at 24 characters, first created,
 updated, versions, repositories, downloads) and scrolls 245 px sideways at 1440 px in the renders, with the counts out of view.
@@ -18509,7 +18509,7 @@ The development agent revisits a column if the walkthrough shows a fact is used 
 
 **Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the version select, the pre-release switch and the Details of the version are gone from the package page; the version's facts are a line on its own page (R-UI-111), its install command before its tabs ([Q-UI-455](#q-ui-455--the-install-command-stands-at-the-pages-width-and-is-as-wide-as-its-command)).
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -18527,7 +18527,7 @@ selects share one width and its one-line command is a field (Q-UI-320); Details 
 
 ### Q-UI-316 · The client setup starts from where the user came, and its advanced choices are closed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the client setup (R-UI-016) is a page of four numbered groups (package type, client, repository, credentials) followed
 by the snippets; the renders show the plain user the repository list with the note "You cannot publish" on every local repository
@@ -18555,7 +18555,7 @@ the tabs became the steps of R-UI-121, and **Create a token** creates the token 
 
 ### Q-UI-317 · The plain user's project sidebar holds the content; the project's members and settings move into its About section
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-041 gives every member the project's members and settings read-only. The renders show the plain user's sidebar with
 **Access › Members** and **Settings**, and on the members screen "Read only: changing this needs the permission `projects:write`".
@@ -18577,7 +18577,7 @@ offers **Settings** only to who may read or change the configuration. **Replaced
 
 ### Q-UI-318 · The plain user's main views name no internal terms; a refusal says who can do it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -18594,7 +18594,7 @@ capability.
 
 ### Q-UI-319 · The details are one closed section per screen that remembers whether the user opened it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -18613,7 +18613,7 @@ opened it since 2026-11-23, per user, screen and section in the browser's local 
 
 **Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the install panel's selects stand side by side, 16 rem each, and a one-line command's field is as wide as its command ([Q-UI-455](#q-ui-455--the-install-command-stands-at-the-pages-width-and-is-as-wide-as-its-command)).
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: fix wave 2 of T-21 (the coordinator, 2026-11-12) after the renders of fix wave 1: the repository page's header and the
 start page's recently opened repositories showed two address fields without a label (the client address and the address for
@@ -18637,7 +18637,7 @@ wave 2.
 
 ### Q-UI-321 · A repository's client setup is reached one way: the header's Set up client opens the setup for the repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: after fix wave 1 the repository page offered the setup twice: the header's primary action **Set up client** and a tab
 **Set up client** beside the content, which the button selected.
@@ -18662,7 +18662,7 @@ look of **Set up client** on a page ([Q-UI-487](#q-ui-487--set-up-client-is-a-de
 
 ### Q-UI-322 · A closed section of details is one quiet disclosure: a small heading with a chevron and one hint line
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: fix wave 1 built the repository page's and the package page's **Details** and the project list's **About this project**
 with `<quader-settings-section>`, the collapsible group of a settings page: its heading at `--quader-heading-2` and its bordered
@@ -18684,7 +18684,7 @@ one look.
 
 ### Q-UI-323 · A project's repository list says in one muted line what the project is and whom to ask; recently opened is the start page's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded in part by [Q-UI-660](#q-ui-660--recently-opened-is-a-folding-group-of-your-work-with-the-last-five-repositories)**
 (the owner, 2026-11-18): the recently opened repositories are the side bar's (R-UI-167), not the start page's; a project's list
 still leaves them out.
@@ -18707,7 +18707,7 @@ walkthrough shows readers look for the project's members.
 
 ### Q-UI-324 · The plain user gets the administrator guide as a closed section of the documentation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 **Revised by [Q-UI-1677](#q-ui-1677--the-tree-by-task-and-audience-one-page-per-format) (the development agent, 2026-11-28):** the site's navigation opens only the current section, so no reader wades through another's; there is no overview of both guides any more.
 
@@ -18727,7 +18727,7 @@ development agent revisits it if power users without a system role also prefer t
 
 ### Q-UI-325 · The admin area's repository list names project, format and class under the key, so a 57-character address shows whole
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: UI-A-30 after fix wave 2. The measure is the owner's own address, `https://quader.k8s-main.wds18.net/api/ansible/test/galaxy/`,
 57 characters: in the field's face (0.875 rem monospace, about 8.4 px a character) with its padding, border and copy button the
@@ -18755,7 +18755,7 @@ class are columns again, and the address is a copy button in the row.
 
 ### Q-UI-326 · The admin area has one group Settings, with a page per topic: General and Authentication
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: fix wave 4 of T-21 (the coordinator, 2026-11-12). The admin area's group System listed **Settings**, which opened the
 authentication settings (anonymous access, new users external, token lifetimes, the read-only status of the providers), beside
@@ -18776,7 +18776,7 @@ as the reference's admin area does. The development agent revisits the order whe
 
 ### Q-UI-327 · The filter panel sits beside a list only where the list keeps 71 rem, and a table's columns share its rows' width without the scrollbar
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: fix wave 4 of T-21, the owner's screen (2026-11-12, dark, about 1860 px): the admin area's repository list with the filter
 panel open scrolled sideways, the address was cut and **OCI (Docker)** wrapped. Two causes, measured in Chrome with the scrollbars a
@@ -18813,7 +18813,7 @@ region of a table keeps no room for a scrollbar any more: its only purpose was t
 
 ### Q-UI-328 · The project's repository list names format and class under the key, as the admin area's does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: fix wave 4 of T-21, the owner's screen (2026-11-12). The project's list kept the column of format and class (5.5 rem,
 Q-UI-305) when the admin area's moved them under the key (Q-UI-325). The column is the address's room: at 1860 px beside the
@@ -18837,7 +18837,7 @@ the format and the class are not squeezed.
 
 ### Q-UI-329 · Recently opened is the start page's only: the admin area's repository list leaves it out too
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded in part by [Q-UI-660](#q-ui-660--recently-opened-is-a-folding-group-of-your-work-with-the-last-five-repositories)**
 (the owner, 2026-11-18): the one place is the side bar of the main area (R-UI-167); the admin area's list still leaves it out.
 
@@ -18858,7 +18858,7 @@ what is needed to use them. The development agent revisits it if administrators 
 ### Q-UI-330 · A list takes its columns from the job of its kind of user; the important properties are columns, and the address takes no more than its share
 
 Status: **Decided by the development agent** — the rule is the coordinator's (2026-11-12), after the owner's review of a render;
-the columns per list are selected from the options below; the owner reviews them at the walkthrough. **Superseded in part by
+the columns per list are selected from the options below; they stand until the owner objects. **Superseded in part by
 [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held) and
 [Q-UI-1042](#q-ui-1042--the-repositories-of-every-project-are-the-project-lists-columns-with-the-project-and-no-new-repository)**:
 the admin area's list is gone; the list of every project under Your work has a project's columns with the project.
@@ -18935,7 +18935,7 @@ declared width keep it, and those without one hold their longest value on one li
 
 ### Q-UI-331 · An endpoint's rules are the shared data table, and a rule's client address is the row's copy button
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: B4's renders of 2026-11-12. The endpoint page's rule table was a table of its own with eight columns, among them an address
 field: with a single rule it scrolled 19 px sideways at 1440 px and 512 px at 390 px. The coordinator: move it to the shared data
@@ -18962,7 +18962,7 @@ shows that administrators read the addresses on this page.
 
 ### Q-UI-332 · A token list shows token, scope, expiry, last use and its action; created and created via give way first
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the coordinator's look at the renders (2026-11-12): once the render seed gave the plain user a token, the token table on
 an administrator's user page scrolled 107 px sideways at 1440 px: nine columns (description, type, scope, created, expires, last
@@ -18994,7 +18994,7 @@ or scan the token administration by creation.
 
 ### Q-UI-333 · A page's sections are quiet disclosures, Tokens too, open while there is a token; the profile follows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the coordinator's look at `admin/admin-user-advanced-advanced-light-1440.png` (2026-11-12): on an administrator's user page
 **Tokens** was a large heading over an always-open list, while every other section (Details, Identities, Groups, System roles,
@@ -19023,7 +19023,7 @@ a token since the owner's tokens were first read ([token-manager.ts](../../web/s
 
 ### Q-UI-334 · A picker is one control from the start, held while its list loads, and a field is as wide as its kind of input
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the coordinator's look at the CI mapping editor (2026-11-12): **Add a policy** was a text field until the editor had read
 the whole policy list (paged, 100 per page) and then turned into a select; a user who started typing lost the field. The project's
@@ -19061,7 +19061,7 @@ use the same names. The development agent revisits a select whose closed text th
 
 ### Q-UI-340 · A new repository is a format chooser and one form, as the reference's New project
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19079,7 +19079,7 @@ revisit (c) when the number of formats is small enough that a chooser page costs
 
 ### Q-UI-341 · The class is a radio group of the form, preset to local
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19096,7 +19096,7 @@ installation creates mostly remotes.
 
 ### Q-UI-342 · The key starts with a suggestion that is free
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19115,7 +19115,7 @@ installations name repositories by another rule (then the rule is a setting).
 
 ### Q-UI-343 · The standard flow holds what a repository needs to work, and no format setting
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19134,7 +19134,7 @@ a setting whose default is wrong for more than one installation in three.
 
 ### Q-UI-344 · Where the details go
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19153,7 +19153,7 @@ upstream sits; what a create writes stays).
 
 ### Q-UI-345 · The presets are buttons with names, and the pressed one follows the URL
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19170,7 +19170,7 @@ revisit (c) once the logos' terms are read.
 
 ### Q-UI-346 · Test connection names a token service that is not allowed, and offers to allow it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19188,7 +19188,7 @@ not see the credential.
 
 ### Q-UI-347 · A new virtual repository's deployment target is its first local member
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19204,7 +19204,7 @@ read-only virtual repositories turn out to be the common case.
 
 ### Q-UI-348 · A default is the value of its field
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19221,7 +19221,7 @@ setting needs "empty" as a value of its own.
 
 ### Q-UI-702 · A default that arrives while its field has the focus waits until the field is left
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: finding F-132. The creation form wrote the class's suggested key (Q-UI-342) whenever the answer of
 `getRepositoryDefaults` (R-REPO-063) came and the key was not edited, also into a key field the person was in. An answer that came
@@ -19280,7 +19280,7 @@ puts it in a width that the renders show to cut its common values.
 
 ### Q-UI-350 · An error appears after the field was left or the form was sent
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19296,7 +19296,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-351 · The repository settings page is one column of sections
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19313,7 +19313,7 @@ through a remote's page.
 
 ### Q-UI-352 · Disable, move and delete are in Advanced
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19329,7 +19329,7 @@ state with more than two values.
 
 ### Q-UI-353 · The title uses the format's display name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19344,7 +19344,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-335 · Every text field names the width of its expected input, and a number field is never the column
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the coordinator's look at `admin/project-ci-mapping-new-dark-1440.png` (2026-11-12): **Priority** (a small number) and
 **Maximum token lifetime (seconds)** each spanned about 700 px, against the owner's rule of the day that a field for a period in
@@ -19376,7 +19376,7 @@ development agent revisits a width whose renders cut a common value, by moving t
 
 ### Q-UI-370 · The grades take cogpit's colours, and S, A and B are the greens of a good grade
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner asked for the grades "as we realised it in cogpit"; cogpit's scale runs from a deep teal (S) through green
 (A), mint (B), amber (C) and orange (D) to red (E), the same in both of its themes, with a quiet grey for N/A. Quader's rule is
@@ -19395,7 +19395,7 @@ R-UI-090, R-UI-092; [design-language.md](../developer/design-language.md), `pale
 
 ### Q-UI-371 · The shield is an inline SVG whose letter is text, and it is decorative beside its text
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19409,7 +19409,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-372 · The bar's segments are as wide as their share, with room for their number
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19422,7 +19422,7 @@ owner's pick in cogpit's lab ("Anteilig"). The development agent records no revi
 
 ### Q-UI-373 · The list sorts by grade in the browser over the whole list, up to 1,000 entries
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the repository content list is paged by the server (R-API-029), whose sorts are `name` and `updatedAt`; a grade is not a
 column of the packages' table.
@@ -19438,7 +19438,7 @@ repository's list beyond 1,000 entries is sorted by grade in practice. **Applied
 
 ### Q-UI-374 · A list shows the shield and the text; the bar and the facts are the card's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19458,7 +19458,7 @@ tooltip's and the card's.
 
 **Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the grade with its total and fixable findings is in the version page's facts and in each row of the package page's versions table; the tab carries no count ([Q-UI-454](#q-ui-454--a-version-says-its-grade-total-and-fixable-findings-once-the-tab-carries-no-count)).
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19471,7 +19471,7 @@ revisit condition. **Applied in the spec:** R-UI-094, R-VULN-023.
 
 ### Q-UI-376 · The report's header shows the severity bar, whose segments are its filter links
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19488,7 +19488,7 @@ the bar carries its counts as text. The development agent revisits the chart's c
 
 ### Q-UI-377 · A list without grades has no grade column
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19500,7 +19500,7 @@ revisit condition. **Applied in the spec:** R-UI-094, R-UI-052.
 
 ### Q-UI-378 · A time on the grade card is one relative time with the absolute time in brackets, from one component
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the first card read "Advisory data from this minute (Nov 12, 2026, 2:22:37 PM)": the browser's relative-time words
 ("this minute") after a phrase that does not say what happened. The coordinator asked for cogpit's form, "Scanned 1h ago (…)".
@@ -19523,7 +19523,7 @@ absolute time stands after a dot, "3 hours ago · 26.11.2026 21:22:18 (Thu.)": t
 
 ### Q-UI-379 · The Vulnerabilities tab pages the open findings of a version from the findings API, filtered by the card's bar
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the tab listed the findings of the version report on one page: 1,145 rows, 16,000 px, and the report stops at 1,000
 findings per repository without saying so. The coordinator asked for 25 per page, worst first, a filter by severity that the bar
@@ -19542,7 +19542,7 @@ The development agent records no revisit condition. **Applied in the spec:** R-V
 
 ### Q-UI-380 · The report's list fits at 1440 px: the project is the link of the qualified name, and Fixed in gives way below 64 rem
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: once the render seed had findings, the list scrolled sideways for a triager at 1440 px: 4 px in a project's report, 87 px
 on the security dashboard. Its cells that cannot wrap (the qualified repository name, the time, the headers, a status with its reason)
@@ -19565,7 +19565,7 @@ lines high.
 
 ### Q-UI-381 · The shield in a list is 20 px, the size of a format icon
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19577,7 +19577,7 @@ spec:** R-UI-090.
 
 ### Q-UI-390 · Enter in the top bar's search opens a results page of the main area; no search leads into the admin area
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner typed "test" into the top bar's field **Find a repository** and pressed Enter, and landed on the admin area's
 repository list (`/admin/repositories?q=test`, `submitSearch` of [app.ts](../../web/src/app/app.ts)). His rule of 2026-11-12
@@ -19610,7 +19610,7 @@ Revisited by T-22 ([Q-UI-415](#q-ui-415--the-stopgaps-results-page-becomes-r-ui-
 
 ### Q-UI-391 · A stacked list keeps its sort buttons in a row above its blocks
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a stacked list (Q-UI-306, Q-UI-308) kept its head for assistive technology only, clipped to one pixel, so its sort
 buttons could not be reached with a pointer. The vulnerability report beside its open filter panel was narrower than 48 rem at
@@ -19632,7 +19632,7 @@ fails where the button cannot be clicked.
 
 ### Q-UI-392 · The report's identifier column takes 10 rem, so that a triager's list fits at 1280 px
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: measured in the renders of 2026-11-12 at 1280 px, the report's rows are 923 px wide (the list's 938 px less the scrollbar's
 room, Q-UI-327) and a triager's table needed 979 px: it scrolled 41 to 56 px sideways, and the column **Detected**, which the list
@@ -19651,7 +19651,7 @@ agent revisits the width if the walkthrough shows identifiers longer than 10 rem
 
 ### Q-UI-393 · The advisory sources' headers are as short as their cells; their help says the rest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: at 1440 px the table of `/admin/advisory-sources` scrolled 37 px sideways in its region (B3's renders of fix wave 4). Its
 nine headers do not wrap (Q-UI-308), and three were longer than any value under them: **Last synchronised**, **Failed runs in a
@@ -19669,7 +19669,7 @@ the names if the walkthrough finds them unclear. **Applied in the spec:** R-VULN
 
 ### Q-UI-394 · The runs of an advisory source that is off stay on the screen, disabled, with the setting that turns it on
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: **Refresh the known-exploited catalog now** was offered while CISA KEV was off (the coordinator's look at the renders,
 2026-11-12). A run of a source that is off starts a job that only records `skipped: the source is off`
@@ -19691,7 +19691,7 @@ The development agent revisits the sentence if the setting moves into the UI. **
 
 ### Q-API-246 · An operation that is allowed while the installation is read-only declares `x-quader-maintenance: allowed`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context and options are those of [Q-OPS-208](operations-and-observability.md#q-ops-208--the-read-only-mode-is-refused-at-four-places-by-a-default-of-refusal-and-the-banner-write-is-refused-with-the-rest); this block fixes the contract of the document.
 
@@ -19703,7 +19703,7 @@ Context and options are those of [Q-OPS-208](operations-and-observability.md#q-o
 
 ### Q-API-247 · The wiki part of an operation is an extension of the document, read into the operation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -19721,7 +19721,7 @@ agent records no revisit condition.
 
 ### Q-API-248 · The project's level has an operation of its own, a repository's levels are a member of its document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -19741,7 +19741,7 @@ revisit condition.
 
 ### Q-API-249 · The project list and the project read are open operations that decide in the handler
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19757,7 +19757,7 @@ are `public` (the gate of the repository list), and 404 for a project it may not
 
 ### Q-API-250 · The ETag of the visibility settings is a version of their own row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19773,7 +19773,7 @@ changes nothing and records nothing, and is still compared with `If-Match`.
 
 ### Q-UI-400 · Every signed-in caller gets the field, and an anonymous one while something is public
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19788,7 +19788,7 @@ The development agent revisits it if the field shows up in `quader_api_rate_limi
 
 ### Q-UI-401 · Slash focuses the field and is on by default; the preference turns it off
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19804,7 +19804,7 @@ speech-input or screen-reader user reports the key.
 
 ### Q-UI-402 · The filter is a menu button at the field's end, and the chosen kind a chip at its start
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19819,7 +19819,7 @@ if the owner's reference shows the filter otherwise.
 
 ### Q-UI-403 · Below 36 rem a search button opens the field as a sheet
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19834,7 +19834,7 @@ something the search needs.
 
 ### Q-UI-404 · The empty field offers the reference's parts in its order, and the admin pages last
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19849,7 +19849,7 @@ after the walkthrough shows what is used.
 
 ### Q-UI-405 · "Frequently visited" is kept in the browser, per principal, by visits and recency
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19866,7 +19866,7 @@ The development agent revisits it if the owner wants the list on every device.
 
 ### Q-UI-406 · A stored entry is shown after the server confirms that the caller still reads it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19881,7 +19881,7 @@ development agent revisits it if the round trip is visible in the renders.
 
 ### Q-UI-407 · The main area's groups come first and the admin area's last, five in each
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19896,7 +19896,7 @@ walkthrough shows projects are looked for more.
 
 ### Q-UI-408 · One request per settled text, 250 ms after the last key; an anonymous caller waits longer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19911,7 +19911,7 @@ client address. The development agent revisits the numbers if the field shows up
 
 ### Q-UI-409 · The matched text is bold, marked by the client
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19926,7 +19926,7 @@ match is shown that the server did not make.
 
 ### Q-UI-410 · The field is an ARIA combobox with a grouped listbox
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19946,7 +19946,7 @@ keys, Down across a group boundary included.
 
 ### Q-UI-411 · Enter without a picked suggestion opens `/search`, whose tabs read the three lists
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19961,7 +19961,7 @@ the counts if the walkthrough asks for them.
 
 ### Q-UI-412 · An instance administrator is the holder of the system role `admin`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19976,7 +19976,7 @@ direction he warned about. The owner decides at the walkthrough (question 1 of t
 
 ### Q-UI-413 · Under a Users or Groups filter, Enter without an active entry opens nothing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19991,7 +19991,7 @@ administrators ask for a user list in the main area.
 
 ### Q-UI-414 · The start page's package search goes; the top bar's field is the one search
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded in part by [Q-UI-660](#q-ui-660--recently-opened-is-a-folding-group-of-your-work-with-the-last-five-repositories)**
 (the owner, 2026-11-18): the start page keeps the projects alone; **Recently opened** is the side bar's (R-UI-166, R-UI-167).
 
@@ -20008,7 +20008,7 @@ page included. The development agent revisits it if plain users do not find the 
 
 ### Q-UI-415 · The stopgap's results page becomes R-UI-098's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20022,7 +20022,7 @@ the first stable release). **Rationale:** both pages answer the same Enter. The 
 
 ### Q-UI-700 · The active entry follows its identity when the list changes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: finding F-131. The search field kept the active entry as a position. A newer answer that replaced the list while the
 reader walked the old one (the text typed, its answer still on its way, Down pressed meanwhile) or the frequently visited
@@ -20054,7 +20054,7 @@ if readers of the walk lose their place where an answer drops the entry they sto
 
 ### Q-UI-701 · The pointer activates an entry only when it moves, and a held Enter acts once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-131 has two more ways to an entry nobody walked to. A browser sends `mousemove` at the old position when the content
 under a resting pointer changes or scrolls, so a new list, or the list scrolled to the keyboard's entry, gave the active entry to
@@ -20100,7 +20100,7 @@ put content over a page. The development agent revisits the width if a list's fi
 ### Q-UI-421 · The search by name is a field above the list, outside the drawer
 
 Status: **Decided by the owner (2026-11-18)**, on the development agent's proposal, for the field outside the drawer; its behaviour is
-decided by the development agent from the options below; the owner reviews it at the walkthrough.
+decided by the development agent from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20119,7 +20119,7 @@ revisits the delay if the paged lists load too often.
 ### Q-UI-422 · A set filter is a chip beside Filters, and what does not fit folds into +N more
 
 Status: **Decided by the owner (2026-11-18)** that the set filters show beside **Filters** while the drawer is closed; the form is
-decided by the development agent from the options below; the owner reviews it at the walkthrough.
+decided by the development agent from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20136,7 +20136,7 @@ agent revisits (b) if the walkthrough shows that users miss the folded chips.
 
 ### Q-UI-423 · The drawer's filters stand open; Apply closes it, and closing without Apply keeps what the list shows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20153,7 +20153,7 @@ that is complete in the browser.
 ### Q-UI-424 · A project's mark is one component, before its name wherever a project is listed
 
 Status: **Decided by the owner (2026-11-18)** for the mark in every list of projects; the component, its sizes and the rows that
-name a project are decided by the development agent from the options below; the owner reviews them at the walkthrough.
+name a project are decided by the development agent from the options below; they stand until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20179,7 +20179,7 @@ it had before made every list of projects a column of blue tiles beside blue lin
 ### Q-UI-425 · An icon before a name has a column of its own in the cell, and a long name breaks inside itself beside it
 
 Status: **Decided by the owner (2026-11-18)** for the result (W-3); the pattern is decided by the development agent from the options
-below; the owner reviews it at the walkthrough.
+below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20197,8 +20197,8 @@ revisits nothing here.
 ### Q-UI-426 · A project's repository list has no client address; its row offers Set up client
 
 Status: **Decided by the owner (2026-11-18)** that the address leaves the list (W-4: "useless at this place; without a guide or a
-context it is worthless"); the columns and the row's action are decided by the development agent from the options below; the owner
-reviews them at the walkthrough.
+context it is worthless"); the columns and the row's action are decided by the development agent from the options below; they stand until the
+owner objects.
 
 Context: this reverses the part of [Q-UI-330](#q-ui-330--a-list-takes-its-columns-from-the-job-of-its-kind-of-user-the-important-properties-are-columns-and-the-address-takes-no-more-than-its-share)
 that kept the address field in a project's list, and the list rows of R-UI-065, Q-UI-300 and Q-UI-301. The address stays where its
@@ -20225,7 +20225,7 @@ admin area's copy button with the guides that open from a repository (W-2).
 
 ### Q-UI-427 · A table keeps no room for a scrollbar its rows do not need
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Revised in part by [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-head-scrolls-with-it)**: no table scrolls by itself any more, so the "Against" of (a) is gone; no gutter is reserved, as chosen.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Revised in part by [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-head-scrolls-with-it)**: no table scrolls by itself any more, so the "Against" of (a) is gone; no gutter is reserved, as chosen.
 
 Context: every table ended 15 px before the right edge that the head of the list, the tab line and the separators above it reach
 (`home`, `repository-npm-local`, `packages`, `profile-tokens`, `search-results`). The cause, one for all: the data table's scroll
@@ -20243,7 +20243,7 @@ share could be taken of the rows' width (Q-UI-327).
 
 ### Q-UI-428 · The report's cells keep a qualified name, a fixed version and a time on one line
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: in the vulnerability report every row was three lines high because cells broke: **Fixed in** read "None / yet", the
 repository `web-frontend/` / `npm-vendor`, and the time of detection "2 minutes / ago" (Q-UI-380 let these break).
@@ -20261,7 +20261,7 @@ The development agent revisits the identifier's 10 rem (Q-UI-392) if a triager's
 
 ### Q-UI-429 · A token list gives the scope the room, leaves out how a token was made, and words both actions
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: on the profile's tokens the cell **Scope** broke into four lines ("All repository permissions of the owner, without
 administration") while the column **Token** was mostly empty; **Created via** said `ui`, a technical fact in the plain user's main
@@ -20287,7 +20287,7 @@ words are the one allowed case of two words in a row under the rule of R-UI-163.
 
 ### Q-UI-430 · The search's repository rows are built from the parts of the repository list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the search results were a third list of repositories built differently again: no visibility icon, the project by its key
 without its mark, and a copy button without a label at the end of each row.
@@ -20304,7 +20304,7 @@ say **Latest**. **Rationale:** a repository looks the same in every list. The de
 
 ### Q-UI-431 · A time in a list is relative, with the absolute time as its title; a log writes the moment
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: three ways to write a time across lists: "4 minutes ago" (the packages), "Nov 18, 2026" (the packages of a repository, the
 tokens, the admin area's last activity), "Nov 18, 2026, 8:17:21 AM" (the files of a repository, the users' last sign-in); and two
@@ -20328,7 +20328,7 @@ relative times there too.
 
 ### Q-UI-432 · The package list says Latest, as the package table of a repository does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20341,7 +20341,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-UI-450 · A row of the versions table is the version, its size, its vulnerabilities and two times
 
 Status: **Decided by the owner** (2026-11-18, W-7: which facts a row carries); the order and the rest **decided by the development
-agent** — selected from the options below; the owner reviews it at the walkthrough.
+agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20354,7 +20354,7 @@ Details. The development agent revisits Downloads as a column if the walkthrough
 
 ### Q-UI-451 · A version's address is the package's with `@` and the version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the
 version has an address of its own is the owner's (2026-11-18).
 
 | Option | What it means | For | Against |
@@ -20371,7 +20371,7 @@ version has an address of its own is the owner's (2026-11-18).
 
 ### Q-UI-452 · The versions are searched, sorted and paged in the browser over the whole list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20385,7 +20385,7 @@ than 5,000 versions takes longer than a second to show. **Applied in the spec:**
 
 ### Q-UI-453 · Pre-releases and distribution tags are marks in the row; no switch
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20405,7 +20405,7 @@ badge says what it is in its tooltip, at most three on a row
 
 ### Q-UI-454 · A version says its grade, total and fixable findings once; the tab carries no count
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. What the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. What the
 statement holds is the owner's (2026-11-18, W-7).
 
 | Option | What it means | For | Against |
@@ -20422,7 +20422,7 @@ statement in every list).
 
 ### Q-UI-455 · The install command stands at the page's width and is as wide as its command
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the command was cut in a panel of 24 rem beside the tabs (`npm install image-convert-tools@4.0…`) while the page beside it
 was empty.
@@ -20439,7 +20439,7 @@ revisit condition. **Applied in the spec:** R-UI-009, R-UI-111; [client-command.
 
 ### Q-UI-456 · The version page opens on its vulnerabilities when it is graded
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20452,7 +20452,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-457 · The column Repositories appears only when the versions are held by different repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20465,7 +20465,7 @@ rule that a column of one value says nothing. The development agent records no r
 
 ### Q-UI-458 · The tabs Metadata, Files and Repositories become the version page's Details and Files
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20478,7 +20478,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-295 · A version's last download and its downloads are the fetches of it by the format's rule, read with the version rows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a
 row says when the version was last fetched is the owner's (2026-11-18); that it is the last fetch of the version by a client and
 the downloads count those, for every format and class, is the owner's (2026-11-19, W-24). Revised on 2026-11-19: until then (a) read
 the lead item alone, which left a remote OCI tag (no lead item) at "Never", a Debian version at the downloads of its first
@@ -20496,7 +20496,7 @@ format's fetch cannot be named by items of the repository. **Applied in the spec
 
 ### Q-API-340 · The format contract declares what a fetch of a version is
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That the rule
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the rule
 holds for every format, built and future, is the owner's (2026-11-19: "Alles was wir hier für OCI besprechen gilt auch für alle anderen
 Registries die bereits gebaut sind und für zukünftige Registries").
 
@@ -20512,7 +20512,7 @@ format cannot skip. The development agent revisits (b) when a format's fetch is 
 
 ### Q-API-341 · `sizeBytes` is null when the size is not known, and `sizePartial` marks a size of the parts held
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a size that
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a size that
 is not known is shown as not known, not as 0 B, is the owner's (2026-11-19).
 
 | Option | What it means | For | Against |
@@ -20525,7 +20525,7 @@ is not known is shown as not known, not as 0 B, is the owner's (2026-11-19).
 
 ### Q-API-342 · The column is Last download, and Never says that no client downloaded the version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20537,7 +20537,7 @@ from Quader, and the column counts that. **Applied in the spec:** R-API-065, R-U
 
 ### Q-API-343 · A remote lists a version once a client fetched it or a mirror pass stored it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Option A of the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Option A of the
 owner's two (2026-11-19): only what was fetched is listed, and every cell is true.
 
 | Option | What it means | For | Against |
@@ -20551,7 +20551,7 @@ owner's two (2026-11-19): only what was fetched is listed, and every cell is tru
 
 ### Q-API-344 · The management API keeps its classes; on the protocol paths only package_write stays, in Enforce
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The model
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The model
 is the owner's (W-26, 2026-11-19); the border is the development agent's. Revised on 2026-11-19 by the owner's
 [Q-LIM-4](usage-and-limits.md#q-lim-4--in-audit-nothing-on-a-protocol-path-is-refused-or-slowed-the-package-classes-of-r-api-016-included) (b): in Audit nothing on a protocol path is refused or slowed.
 
@@ -20571,7 +20571,7 @@ Q-LIM-27.
 **Applied in the spec:** R-API-016 (the border, the class table, the configuration, the acceptance criteria), R-API-082.
 ### Q-API-350 · The settings of the download limits need recent authentication as one operation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20582,7 +20582,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-351 · One operation lists every project's maximum and rule counts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the projects tab of the administrator's download limits (R-UI-177) read every project's maximum and rules one request at a
 time. `GET /api/v1/limits/projects` (`limits:read`) answers per project its maximum (`null` without one) and the number of rules at
@@ -20591,7 +20591,7 @@ the project and at its repositories, from one read of the store. **Choice:** the
 
 ### Q-API-352 · An entry of limit_above_maximum carries the cap
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 **Choice:** A field error gains the optional member `cap` (an integer in the figure's unit), set on every entry of `422 limit_above_maximum` and on
 no other, so the rule dialog names the most the figure may be. **Applied in the spec:** [usage-and-limits.md](usage-and-limits.md)
@@ -20599,7 +20599,7 @@ R-LIM-016; the schema `FieldError` of `api/openapi.yaml`.
 
 ### Q-API-353 · The instance's usage list narrows to a project by a parameter
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 **Choice:** `GET /api/v1/usage` and its export take `project=<key>`, which narrows the rows to the project's repositories, as the project's
 operation does; it costs the same statement with a list of repositories. The project's own operation stays for an Owner, who holds no
@@ -20607,7 +20607,7 @@ operation does; it costs the same statement with a list of repositories. The pro
 
 ### Q-API-354 · A PUT that creates takes no If-Match, and requires it when it replaces
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `PUT /api/v1/projects/{projectKey}/limits/maximum` sets a project's first maximum or replaces it (R-LIM-033, 201 or 200).
 R-API-012 requires `If-Match` on every PUT of a resource that carries a revision `ETag`, and `If-Match: *` passes only when the
@@ -20626,7 +20626,7 @@ resource exists (RFC 9110 section 13.1.1). A first maximum has no `ETag` a clien
 
 ### Q-API-355 · projectRole owner without a project admits an Owner of any project
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-API-082 admits "`limits:read` or an Owner of any project" to the profiles of the download limits, and an Owner of the
 project the request names to the explanation, the blocks and the subjects; their paths name no project. The shared step asked
@@ -20643,7 +20643,7 @@ of 2026-11-19).
 
 ### Q-API-356 · A project without a maximum is read as 200 with `maximum` null
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `GET /api/v1/projects/{projectKey}/limits/maximum` answered 404 for a project without a maximum (R-LIM-033). That is the
 ordinary state of a project, and the project's settings read it on every load, so every page load showed a failed request in the
@@ -20663,7 +20663,7 @@ tested in `TestR_LIM_033_AProjectsFirstMaximumTakesNoIfMatch`.
 
 ### Q-API-357 · A registry request without a credential that is answered with the challenge is not charged either
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the download limits count the registry's paths below `/v2/` since R-LIM-005, and a new instance enforces them (Q-LIM-4).
 Every registry client sends its first request without a credential to learn the token endpoint from the `401` (R-OCI-004): the
@@ -20686,7 +20686,7 @@ of the integration tests.
 
 ### Q-API-360 · The well-known repositories have operations of their own beside the repository document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the admin page switches, sets levels one by one and all at once, overrides and resets an address, and stores an account
 (owner, 2026-11-20). The repository document already has `disabled`, `visibility`, `remote.url` and the account members.
@@ -20708,7 +20708,7 @@ well-known repositories; then a document kind of its own.
 
 ### Q-API-361 · A bulk operation of the well-known repositories is one transaction and answers what it changed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20724,7 +20724,7 @@ revisit this if a catalog grows past a few hundred presets.
 
 ### Q-API-362 · A caller without `repositories:read-config` gets 403 on an item of the well-known repositories, as on the collection
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-073 asked for 403 on `listUpstreamRepositories` and 404 on `getUpstreamRepository` for a caller without the read
 capability, "as for a hidden resource" (R-AUTHZ-016), and R-API-083 declares both operations with `repositories:read-config`. A
@@ -20747,7 +20747,7 @@ criteria); R-API-083 (unchanged: the declarations were already these).
 
 ### Q-API-363 · The item counts the listing virtual repositories and their projects, and an answer about one repository names them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the question before a switch-off reads "3 virtual repositories in 2 projects list it" (R-UI-187), and the details of a
 well-known repository list them "by qualified name, as links, as far as the caller reads them, and the number of the others"
@@ -20772,7 +20772,7 @@ repository search.
 
 ### Q-API-364 · A writer of a virtual repository reads the state and the level of a format's well-known repositories through an operation of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the member picker of a virtual repository lists every well-known repository of its format that is not retired, with the
 badge **Not switched on** or **Switched off**, and an active member at `private` says its own sentence (R-UI-189). Its caller is the
@@ -20800,7 +20800,7 @@ R-AUTHZ-041 (who reads the state); [security/visibility.md](../security/visibili
 
 ### Q-API-345 · The usage list is one operation per scope, with the period, the kind, the state and the sort as parameters
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20812,7 +20812,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-270 · One operation answers the suggestions, and the results page reads the three lists
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20827,7 +20827,7 @@ results page needs a ranked order.
 
 ### Q-API-271 · The answer holds one typed member per kind and no cursor
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20842,7 +20842,7 @@ paging.
 
 ### Q-API-272 · Users and groups need `identities:read`, checked before any lookup
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20857,7 +20857,7 @@ screen needs them.
 
 ### Q-API-273 · Repositories are matched over the request's grant index, and projects over their rows, without an index
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20872,7 +20872,7 @@ The development agent revisits it if an installation holds far more than the 10,
 
 ### Q-API-274 · Package names: a whole-name prefix on a C-collation B-tree and word prefixes on a GIN tsvector, without pg_trgm
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20887,7 +20887,7 @@ revisits (b) if Quader ever requires `pg_trgm` for another reason.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20902,7 +20902,7 @@ if path-scoped grants on versions turn out common.
 
 ### Q-API-276 · `more` reports only readable matches the answer left out
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20916,7 +20916,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-277 · An entry names the project of a repository or a package by its key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20930,7 +20930,7 @@ every reader of a repository becomes a reader of its project.
 
 ### Q-API-278 · The repository list takes `name`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20945,7 +20945,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-279 · The repository list's `q` matches the qualified name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20958,7 +20958,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-280 · `keyboardShortcuts` is true by default, and the migration sets it on every stored row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20972,7 +20972,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-281 · The suggestions use the `read` and `anonymous` classes, and `q` is 2 to 100 characters
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20987,7 +20987,7 @@ starve the screens.
 
 ### Q-API-283 · The package statements take the name prefix as two bounds and are planned for their text
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-API-064 as planned read statement A with `LIKE <escaped q>%` and left the plans to PostgreSQL. Quader's connections
 prepare their statements (`QueryExecModeCacheStatement`), and PostgreSQL may switch a prepared statement to a generic plan after
@@ -21009,7 +21009,7 @@ the planner's time.
 
 ### Q-UI-480 · Set up client lives under its repository; `/setup` is gone and `/guides` holds the tiles
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
 owner decided on 2026-11-18 that the guide and the client setup become one page that opens from a repository (W-2).
 
 | Option | What it means | For | Against |
@@ -21027,7 +21027,7 @@ of another project.
 
 ### Q-UI-481 · A tile leads to the repositories of its format; a class is chosen only for a guide without a repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the guide's content needs the class (what a repository of it is; publishing only for local and virtual) and its addresses
 need the repository. A tile names only the format.
@@ -21045,7 +21045,7 @@ revisits it if most readers open Guides without having a repository.
 
 ### Q-UI-482 · The client is one select, and a format with one client asks nothing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -21060,7 +21060,7 @@ The development agent revisits it if a format's clients differ so much that read
 
 ### Q-UI-483 · The token is created on the page and read into the variable, not written into the files
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the line said "The snippets read your token from the variable QUADER_TOKEN." with a link **Create a token to put into the
 variable** to the personal tokens, away from the page in the middle of the task.
@@ -21079,7 +21079,7 @@ agent revisits it if readers on Windows ask for the variable's command in PowerS
 
 ### Q-UI-484 · A reader sees the steps that reader can do
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -21093,7 +21093,7 @@ explains publishing. The development agent revisits it if readers ask for the pu
 
 ### Q-UI-485 · The explanation follows the snippets: what the class is stands open, the rest is folded under its headings
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Revised by [Q-UI-805](#q-ui-805--the-guide-is-a-list-of-closed-rows-under-one-heading)** (2026-11-20): the owner's variant A closes
 the first section too.
 
@@ -21112,7 +21112,7 @@ visits: that section then stands open.
 
 ### Q-UI-486 · A long line of a snippet wraps, and its continuation is indented
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a key like `release-candidates-for-the-customer-portal-frontend` makes every address line of a snippet longer than the
 block at 1024 px and far longer at 390 px.
@@ -21130,7 +21130,7 @@ revisits it if a format's snippets depend on visible column alignment.
 
 ### Q-UI-487 · Set up client is a default button on a page and a quiet row action in a table row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
 owner asked on 2026-11-18 for one label and one look. Revised when the four packages of the walk were merged (2026-11-18): the
 first choice, the default button everywhere, met two other looks built at the same time, the blue button beside the address in the
 repository's header (Q-UI-517) and the quiet text action in a project's repository list (Q-UI-426).
@@ -21154,7 +21154,7 @@ miss the row's action in a list.
 
 ### Q-UI-488 · The format tiles take the page's width
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: seen in the first render of the four packages together (2026-11-18): the tiles stood in a grid of at most 56 rem, so at
 1440 px the six installed formats showed as five tiles and one on a second row, with the right half of the page empty, on Guides and
@@ -21173,7 +21173,7 @@ defect. The development agent revisits it if a seventh format leaves one tile al
 
 ### Q-API-310 · The guide's snippets travel beside its sections, and a reader's guide holds what the reader can do
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a section of topic `configure` or `install` carried the snippets of its tab, the publish snippets none (npm's publish
 section named no tab). The merged page shows every snippet first and the prose below.
@@ -21191,7 +21191,7 @@ revisits it if a format needs a snippet that only one section explains.
 
 ### Q-API-330 · The forms read the levels a caller may choose from an operation every signed-in caller may call
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The brief
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The brief
 of W-11 ruled out making the forms call an administrator's endpoint.
 
 | Option | What it means | For | Against |
@@ -21210,7 +21210,7 @@ revisit this if more per-caller form rules appear, which could join one "form ru
 
 ### Q-API-331 · `restrictedLevels` is a set that a merge patch replaces whole
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -21227,7 +21227,7 @@ The development agent records no revisit condition.
 
 ### Q-API-332 · One audit event carries both settings before and after
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -21243,7 +21243,7 @@ no revisit condition.
 
 ### Q-API-335 · The admin area's fields search through the suggestions, which gain service accounts and the avatar
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: W-12. Outside a project every field that names a principal is on a screen of the admin area (R-UI-152), whose caller holds
 `identities:read` (every role that holds `roles:write`, `identities:write`, `policies:write`, `ci:write`, `tokens:read` or `audit:read`
@@ -21263,7 +21263,7 @@ admin area must name a principal without a project (none does today).
 
 ### Q-API-336 · The project lookup answers the row's display name and avatar, finds the project's service accounts and matches words
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The rule
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The rule
 that no caller gains a search it did not have before is the development agent's correction of 2026-11-18 to its first brief for W-12,
 which had opened the search to every internal user.
 
@@ -21285,7 +21285,7 @@ revisits it when the identity provider's directory can answer the lookup.
 
 ### Q-UI-510 · A folder and a file are the repository's page at `files` and their path
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
 direction, files on the repository's page and no Browse, is the owner's (2026-11-18, W-8,
 [ADR-203](../decisions.md#adr-203--browse-goes-a-repositorys-files-live-on-its-page)).
 
@@ -21314,7 +21314,7 @@ the route map of [app.routes.spec.ts](../../web/src/app/app.routes.spec.ts), [br
 
 ### Q-UI-511 · A package format's raw files are a page behind **Files** in the header menu
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: npm, NuGet, OCI, Debian and Ansible list packages as their content; their raw files (tarballs, `.nupkg`, manifests and
 blobs, pool files) are how Quader stores them. A user rarely needs them; an administrator who cleans up or a support case does.
@@ -21339,7 +21339,7 @@ revisits (b) if users of a format look for its files often enough that the menu 
 
 ### Q-UI-512 · The operations stand where they act, and only for who may use them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -21366,7 +21366,7 @@ in the way. The development agent revisits (b) if deleting many single files fro
 
 ### Q-UI-513 · A folder loads in pages of 200, and its filter says when it has not seen every entry
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a folder can hold thousands of entries (a release folder, an icon set). The children API pages by cursor (R-API-025) and
 has no name filter.
@@ -21388,7 +21388,7 @@ folder of many entries is a common place to look a name up.
 
 ### Q-UI-514 · A file's page is its name, Download, its address and its facts; the rest is Details
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -21408,7 +21408,7 @@ Test: "R-UI-010 a file shows its name once" in [repository-files.spec.ts](../../
 
 ### Q-UI-515 · A copy or a move chooses its target repository from a list and its folder by browsing it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Not built:
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Not built:
 the copy and move of R-STOR-019 do not exist.
 
 Context: Browse's tree reached every repository of the project, so a copy into another repository could have been a drag in it.
@@ -21429,7 +21429,7 @@ known place.
 
 ### Q-UI-516 · The trash can of a repository is a page of the repository; the installation's is the administrator's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Not built:
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Not built:
 the trash can of R-STOR-022 and R-STOR-023 does not exist.
 
 | Option | What it means | For | Against |
@@ -21445,7 +21445,7 @@ menu item only for who may restore. The development agent revisits (b) if a proj
 
 ### Q-UI-517 · The client address and Set up client stand on one line of the header
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded by [Q-UI-664](#q-ui-664--the-repositorys-header-leads-to-set-up-client-and-holds-no-address)** (2026-11-18, after the
 owner's rule of W-20): the header holds no address field, **Set up client** is the first of its actions, and the shared
 `.client-row` is gone. The text below is the record of the superseded decision.
@@ -21477,7 +21477,7 @@ page `…/setup` ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-p
 
 ### Q-UI-518 · A list of files writes a time with the shared helpers, never its own format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the files list of a generic repository wrote "Nov 18, 2026, 8:17:21 AM", the packages list "4 minutes ago" and the
 packages of a repository "Nov 18, 2026" (seen in the walk of 2026-11-18).
@@ -21495,7 +21495,7 @@ Test: "R-UI-010 a list writes when a file changed relative to now" in [repositor
 
 ### Q-UI-519 · Every link into Browse leads to the repository's page or to the file's page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Link | Before | Now |
 |---|---|---|
@@ -21522,7 +21522,7 @@ agent revisits nothing here.
 
 ### Q-UI-520 · A long name wraps beside its icon or chevron, and a filter field is as wide as a name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: seen in the walk of 2026-11-18 on the repository's page: the row of the package
 `customer-portal-api-client-generated-from-the-openapi-document` started about 10 px left of its neighbours, chevron and name alike
@@ -21545,7 +21545,7 @@ inside itself beside the icon. The rule of the style guide: a field is as wide a
 
 ### Q-UI-521 · The path of a folder or a file stands once, and its middle folders collapse where it is narrow
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Asked for by
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Asked for by
 the coordinator's review of the renders (2026-11-18): the path stood on the screen twice, a deep one took eleven lines at 390 px,
 three lines started with the separator, and the copy button floated beside the middle of the block.
 
@@ -21569,7 +21569,7 @@ Tests: "R-UI-010 a folder deep in the path shows its path once" in [repository-f
 
 ### Q-UI-540 · The visibility section of the general settings is open and has one save for both settings
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The open
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The open
 section and the names of the two settings are the owner's (W-11, 2026-11-18).
 
 | Option | What it means | For | Against |
@@ -21588,7 +21588,7 @@ the general settings grow sections an administrator needs more often.
 
 ### Q-UI-541 · A restricted level is a checkbox laid out as a level option, and the default and the restricted levels exclude each other in the form
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
 checkboxes, one per level, are the owner's reference.
 
 | Option | What it means | For | Against |
@@ -21606,7 +21606,7 @@ above keeps one look for one subject. The development agent records no revisit c
 
 ### Q-UI-542 · Every form that chooses a level reads the caller's choices and gives the first reason of R-AUTHZ-038
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -21623,7 +21623,7 @@ records no revisit condition.
 
 ### Q-UI-543 · An administrator sees a restricted level enabled with a note, and an Owner sees the level it keeps with a note
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -21638,7 +21638,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-770 · The wiki's own level is a fold of the section Visibility, closed while the wiki has the repository's level
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's product rule of 2026-11-12: access in the standard flow is the members and the visibility level, nothing
 else, and a setting only an expert needs lives behind a disclosure. The section **Visibility** of a repository's settings showed
@@ -21667,7 +21667,7 @@ level of one thing. Neither shows artifacts and wiki, so neither changes.
 
 ### Q-UI-771 · A wiki without a level of its own follows the visibility level, in the form
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: with the wiki's group in view, choosing an artifacts level below the wiki's lowered the wiki, and raising the artifacts
 left the wiki where it was. Behind a closed fold that rule makes the one visible level say less than it shows: an Owner who
@@ -21690,7 +21690,7 @@ raise that was meant for the packages alone.
 
 ### Q-UI-772 · The one group is named Visibility level, for every format, and the wiki is bounded by "the repository"
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the group was **Artifacts** for a format with a wiki and **Visibility** for one without, under the section heading
 **Visibility**; the reason under a wiki option read "The wiki cannot be more open than the artifacts.", which is also the text of
@@ -21715,7 +21715,7 @@ two things.
 
 ### Q-UI-773 · The server's answer for a level stands under that level's group
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a refused save of the levels showed the block's notice with the problem's text; for a 422 that was "Some entries are not
 valid.", whatever the field problem said. The server names the level in `errors[]` (`/visibility/artifacts`, `/visibility/wiki`:
@@ -21737,7 +21737,7 @@ The development agent revisits (c) if the block gets more fields.
 
 ### Q-UI-550 · The members list takes the head and the table of every list, and its count moves to the heading
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's walk of 2026-11-18, the power user's screens; the owner found "nothing gross" and asked which details the
 development agent would change. `members` had a filter field as wide as the page, a sort button **Account** and an arrow beside
@@ -21762,7 +21762,7 @@ past a page, and a tab strip when the page gets a second view (invitations, acce
 
 ### Q-UI-551 · A description is as wide as a name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's walk of 2026-11-18, `new-<format>-<class>`: the description was a text area as wide as the form (56 rem) for
 one sentence. The rule is that a field is as wide as its expected input (R-UI-085); the style guide gave every description the
@@ -21786,7 +21786,7 @@ as a few names. The development agent revisits it if the renders show common des
 
 ### Q-UI-552 · Every fold is the shared disclosure; a fold inside a section is its inline form
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's walk of 2026-11-18, `new-<format>-<class>`: **Show as API request** opened with the browser's own triangle (a
 bare `<details>`), every other section of the form with the chevron of `<quader-disclosure>`. Five more bare `<details>` stood in
@@ -21813,7 +21813,7 @@ folds is one concept (Q-UI-215), so it has one look. The development agent recor
 
 ### Q-UI-553 · The guides' trail names a format as people read it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: seen by the builder of the guides on 2026-11-18: the trail read `Guides / oci` where every other place says **OCI
 (Docker)**; the step was the route's parameter. The page's title was the key too.
@@ -21832,7 +21832,7 @@ Context: seen by the builder of the guides on 2026-11-18: the trail read `Guides
 
 ### Q-UI-554 · Where the header is narrow, the page's actions share the line of Set up client
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded by [Q-UI-664](#q-ui-664--the-repositorys-header-leads-to-set-up-client-and-holds-no-address)** (2026-11-18): without
 the address field, **Set up client** is one of the page's actions, which go under the heading on one line by the page header's
 own wrapping; the rules of the client row are gone. The text below is the record of the superseded decision.
@@ -21857,7 +21857,7 @@ actions; the defect is a line with one icon on it. The development agent revisit
 
 ### Q-UI-555 · An empty repository shows Set up client once, in its header, and its empty state says what fills it and for whom
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: seen by the builder of the guides on 2026-11-18: an empty repository showed **Set up client** in its header, beside the
 address, and again under the sentence of its empty state (Q-UI-309). The sentence said "Publish a package with your client." to
@@ -21882,7 +21882,7 @@ here, so the empty state's job is to say what to do with it and whether it is th
 
 ### Q-UI-556 · A repository's list of packages says a grade as the versions table does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. What the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. What the
 versions table says is the owner's (2026-11-18, W-7).
 
 Context: the list of a repository's packages said the count that decides the letter, "2 High" beside the shield C (R-UI-091,
@@ -21908,7 +21908,7 @@ if readers ask why a row is C without hovering.
 
 ### Q-UI-560 · An icon in a table cell is one element with its word
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: on `system/jobs` the state's icon stood on one line and its word ("succeeded") on the next, in every row; the audit log's
 outcome, the advisory sources' state, the system status's replica, key and Valkey states and the rule editor's verdicts were
@@ -21932,7 +21932,7 @@ issuances.
 
 ### Q-UI-561 · A cell without a value is the en dash, heard as None
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `repositories`, `service-accounts`, `endpoints` and `jobs` wrote an en dash where a cell had no value; `projects` (Owners,
 Your role, a column that is gone since, Q-UI-577) and `users` (Email, Last sign-in) left the cell empty. A screen reader read the dash as "en dash" or nothing.
@@ -21951,7 +21951,7 @@ agent revisits the word if a list needs to say why ("Never").
 
 ### Q-UI-562 · A format and a class are centred on the line of their cell
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: in the admin area's repositories the labels of **Format** and **Class** stood 2 px lower than the name, the project, the
 level and the time of their row (measured 607.5 against 605.5). The cause: the format's and the class's icon is 20 px on a cell
@@ -21973,7 +21973,7 @@ one and so is the fix, where every list gets it. The development agent revisits 
 
 ### Q-UI-563 · A column is as wide as its content; what never breaks declares no width, and the columns that wrap share the room
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a column that `prefer`s takes every pixel the others leave, and every other column is pinned to its least width
 (Q-UI-330). That broke a value in a pinned column while the preferred one was half empty: the administrator's token
@@ -22010,7 +22010,7 @@ still break into three lines at 1440 px.
 
 ### Q-UI-564 · A status word starts with a capital
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the audit log wrote its outcome "success", "failure", "denied", the jobs "succeeded", the system status "ready", "lost",
 "supported", where every other status of the app (**Active**, **Disabled**, **Revoked**, **Expired**) starts with a capital.
@@ -22032,7 +22032,7 @@ revisits nothing here.
 
 ### Q-UI-565 · An empty list says there is none yet, a filtered one that nothing matches, and its action stands once, in the header
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `permissions` said "No policy matches." with no filter set and nothing else; `bastions` repeated **New Bastion** under its
 sentence; `ci` had only the sentence; the jobs and the backup runs said "… matches the filters." unfiltered; the lists' filtered
@@ -22054,7 +22054,7 @@ empty list.
 
 ### Q-UI-566 · The jobs and the backup runs take the head of every list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `system/jobs` filtered with a form of its own (a text field "Kind (comma separated)", six check boxes, **Search**),
 `system/backups` with two selects and **Search**, where every other list has **Filters**, its drawer and the chips (ADR-200).
@@ -22072,7 +22072,7 @@ on 2026-11-18 (R-UI-159). **Rationale:** the owner chose the drawer for every li
 
 ### Q-UI-567 · An audit action's key breaks after its dots only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the key under an action's name broke inside a word ("user.groups.claim_missin" / "g"): it wrapped at any character so
 that `vulnerability.source.imported` would not push the log sideways at 1440 px.
@@ -22088,7 +22088,7 @@ that `vulnerability.source.imported` would not push the log sideways at 1440 px.
 
 ### Q-UI-568 · An audit target the entry knows by name shows the name, another its identifier on one line
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the target read "user" and a UUID broken across two lines where the row beside it named the same person as "ada". What
 the API delivers: `AuditResource` is a kind and an identifier, no name (the row stores `resource_type` and `resource_id`); the
@@ -22108,7 +22108,7 @@ copies the identifier.
 
 ### Q-UI-569 · The sentence under a title is the header's description
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: on `endpoints` the sentence under the title was a `p.hint` after the header, smaller and tighter than the same sentence
 on every other page, and the table followed it without the gap of the other lists.
@@ -22125,7 +22125,7 @@ revisits nothing here.
 
 ### Q-UI-570 · A hash in running text is its short form, with the whole as its title
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: on `system` the version "dev (3897aa…708f8a)" broke into three lines in a card whose right half was empty: the revision is
 a commit hash of 40 characters.
@@ -22142,7 +22142,7 @@ twelve characters identify a commit. The development agent revisits nothing here
 
 ### Q-UI-571 · A setting's name in running text is code
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `advisory-sources` wrote a setting's name in code type in the sentence under its buttons and in plain type in the
 paragraph below.
@@ -22158,7 +22158,7 @@ paragraph below.
 
 ### Q-UI-572 · A card's rows are one construction, and a card is at most 30 rem wide
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: in a component's card of the dashboard, **In flight**, **CPU** and **Memory** stood closer together and without the line
 that separates **Nodes** to **Server errors**: CPU and Memory were meters of their own after the card's list. With one component
@@ -22178,7 +22178,7 @@ owner wants a single card to fill the row.
 
 ### Q-UI-573 · The button that makes a new thing says New thing, and a new user is made, not added
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the admin area's lists said **New project**, **New group**, **New service account**, **New policy**, **New issuer**,
 **New Bastion**, but **Create repository** and **Add user**. **Add user** pre-provisions a user (R-AUTH-016): it creates the user's
@@ -22196,7 +22196,7 @@ something, as **Add member** does.
 
 ### Q-UI-574 · A count or a size stands at its column's end
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `projects` set **Members** and **Repositories** at the start of their columns, `groups` and `advisory-sources` their
 counts at the end.
@@ -22214,7 +22214,7 @@ development agent revisits nothing here.
 
 ### Q-UI-575 · A check box keeps its size beside a long label
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: on the new CI issuer the box of "Public issuer (anyone can obtain tokens from it …)" was smaller than the form's two
 other boxes and its label wrapped differently. All three are `<quader-checkbox>`; the box is a flex item of `.check-row`, and a
@@ -22231,7 +22231,7 @@ label of several lines shrank it.
 
 ### Q-UI-576 · The policy editor's save bar closes the page down to the panel's edge
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: under the bar with **Create policy**, which sticks to the bottom while the form scrolls, a line of the form showed: the
 bar did not cover the page down to its lower edge. The content has a bottom padding (24 px, 16 px below 1024 px of the window)
@@ -22269,7 +22269,7 @@ not looked at by the builder). **Rationale:** the owner's: the role decides noth
 
 ### Q-UI-600 · A replica that drains or starts informs: the header says that replicas are being replaced
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: W-13 (owner, 2026-11-18). The header of the status screen read "Replicas unready" and the dashboard "A role is not
 ready" as soon as one replica was not `ready`. During every rolling update a pod is `draining` for the drain delay and longer and
@@ -22297,7 +22297,7 @@ unnoticed; a bound on the time in `starting` would then be an error of its own.
 
 ### Q-UI-601 · The header says what is wrong first, each statement with its own level, and the dashboard the worst of them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the header had three states in one colour each, "all ready", "degraded" and "replicas unready", and appended "not
 drain-safe". With W-13 it has to tell an error (a role without a ready replica), a warning (a lost replica, a degraded check) and
@@ -22351,7 +22351,7 @@ in [operations-and-observability.md](operations-and-observability.md) say which 
 
 ### Q-UI-603 · Not being drain-safe informs: it is a property of the installation's size
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: W-13. An installation with one replica of the role `all`, or of any role, is not drain-safe by its size: the header read
 "Not drain-safe" with the warning icon, and the role group "Fewer than two ready replicas" as a warning, on a healthy installation.
@@ -22373,7 +22373,7 @@ gains a way to say the intended replica count, which would make "fewer than inte
 
 ### Q-UI-604 · The dashboard leaves the Nodes row out where no replica names its node
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: W-13. The dashboard's card of the role `all` read "Nodes 0" beside "1 of 1 ready" on the owner's stack. The node is
 `QUADER_NODE_NAME` from the downward API (R-OPS-003); outside Kubernetes no replica names one, so the count of distinct nodes was
@@ -22393,7 +22393,7 @@ revisits it if an installation outside Kubernetes ever gets a node name.
 
 ### Q-UI-610 · The user page's notice of a missing group claim says since when and what the policy does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: since the owner's W-14 (2026-11-18, Q-AUTH-400) the audit log records a missing group claim when it changes, so an
 administrator who reads the entry weeks later needs the current state elsewhere. The user page showed it already, in the section
@@ -22418,7 +22418,7 @@ would revisit it when a user with two providers whose claims are both missing is
 
 Status: **Decided by the owner on 2026-11-18** (W-12: "a person is chosen through a person search that shows the possible people,
 everywhere a person search plays a role"); the shape of the field was decided by the development agent — selected from the options
-below; the owner reviews it at the walkthrough.
+below; it stands until the owner objects.
 
 Context: the UI named principals three ways: text fields that took `user:name`, `group:name` or `sa:name` (system roles, the policy
 editor's entries and **Try it**, the filters of the policies and the tokens), a field that took a bare name (a group's members, a user's
@@ -22439,7 +22439,7 @@ than of each screen. The development agent revisits it if a place needs to name 
 
 ### Q-UI-581 · The field searches what its caller may already search
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The rule
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The rule
 that no caller gains a search it did not have is the development agent's correction of 2026-11-18 to its first brief, which had
 opened the search to every internal user as on the owner's GitLab.
 
@@ -22462,7 +22462,7 @@ reported, not widened.
 
 ### Q-UI-582 · A match is a row of avatar, name and username, and a choice is a chip
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The row is
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The row is
 the owner's (W-12).
 
 | Option | What it means | For | Against |
@@ -22479,7 +22479,7 @@ to fit at 390 px.
 
 ### Q-UI-583 · A CI identity is never offered; a stored one shows as a chip
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a policy entry may name a CI identity mapping (`ci:<issuer>/<mapping>`). The old editor took it as typed text. A CI mapping
 receives its grants on its own page, which names its policies (R-UI-035), so a policy that names the mapping says the same thing a
@@ -22498,7 +22498,7 @@ groups and accounts. The development agent revisits it if CI entries in policies
 
 ### Q-UI-584 · A filter by person keeps the reference in the field and sends what its API takes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the filters by person in a list's drawer take different forms in their APIs: the policies a reference, the tokens a username
 or `sa:<name>` (and `me`), the audit log an actor's name or ID, the users list a group's name.
@@ -22517,7 +22517,7 @@ token's mapping or the system as the actor.
 
 ### Q-UI-585 · A person who has never signed in is not found, and the field says so
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a user exists once it signed in through the identity provider (just in time), was provisioned by SCIM, or was created by an
 administrator ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-007, R-AUTH-039, R-AUTH-016; R-API-031). The search finds users only.
@@ -22540,8 +22540,8 @@ with the sending of mail that Quader does not have yet; a pending membership wit
 
 Status: **Decided by the owner, 2026-11-18** (W-17: under **Your work** as a second category **Security audit**, with **Security
 dashboard** under it, for instance auditors and administrators; corrected the same evening: "Security-Audit hatte ich eigentlich
-als weiteren context-title erwartet"); the address **decided by the development agent** — selected from the options below; the
-owner reviews it at the walkthrough.
+als weiteren context-title erwartet"); the address **decided by the development agent** — selected from the options below; it
+stands until the owner objects.
 
 Context: the dashboard was the admin area's entry *Security* at `/admin/security`. The start side bar (**Your work**) has two
 single entries, Projects and Guides. The development agent first built **Security audit** as a folding group inside the block of
@@ -22570,7 +22570,7 @@ agent revisits the address when the section gets a second page.
 
 ### Q-UI-621 · The Admin button is shown when the admin area has an entry for the caller
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner (W-17) wants the dashboard to be no admin feature, and an auditor who is no administrator must not be led into
 the admin area by the page. The Admin button was shown for any capability (`SessionStore.hasAdminArea`). The auditor holds
@@ -22595,7 +22595,7 @@ caller. The development agent records no revisit condition.
 
 ### Q-UI-622 · A caller without the capability gets Page not found at `/security`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner wants the page visible only to instance auditors and administrators. The findings API answers every
 authenticated caller with what that caller may read (R-VULN-019), so without a guard a reader who types `/security` would see the
@@ -22621,8 +22621,8 @@ development agent revisits the guard if a second route needs one, to make it a r
 ### Q-UI-623 · A whole advisory identifier in the search is the advisory filter, any other text the text search
 
 Status: **Decided by the owner, 2026-11-18** (one filter, at the list's head: the form above the counts goes); how the one field
-answers "do I have CVE-X?" **decided by the development agent** — selected from the options below; the owner reviews it at the
-walkthrough.
+answers "do I have CVE-X?" **decided by the development agent** — selected from the options below; it stands until the
+owner objects.
 
 Context: the form's **Advisory ID** sent `advisory`, which finds the findings of an advisory by its identifier or any alias, exactly,
 and starts at the advisory rows (Q-VULN-111: 23 to 54 ms at 100,000 findings, where the walk over the sort index took 1.47 s). The
@@ -22651,7 +22651,7 @@ same field, when the owner walks the vulnerability screens of a project.
 ### Q-UI-624 · The project of the dashboard's drawer is ticked from the projects, by mark and name
 
 Status: **Decided by the owner, 2026-11-18** (the project becomes a filter of the drawer, chosen, not typed as a key); the control
-**decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+**decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the admin area's repository list offers its project as a text field for a key, as the policy list and the CI issuances do;
 no list chose a project from a list yet. The same drawer offers the repositories as a list of check boxes. The caller of the dashboard
@@ -22672,7 +22672,7 @@ field above the boxes, and would carry it to the admin area's repository list th
 
 ### Q-UI-625 · The counts and the trend follow the scope filters, and a line says so
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner asked to check whether the counts and the trend follow the filters, so that nobody reads filtered counts as the
 installation's. Verified in the code: the header (`ReportSummary`) and the trend (`ReportTrend`) are given the `project`,
@@ -22694,7 +22694,7 @@ agent records no revisit condition.
 
 ### Q-UI-626 · The security dashboard is a place and a page of the main area in the search
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the dashboard was one of the admin pages of the search (R-UI-097), shown to an instance administrator and marked **Admin
 area**. It is now a page of the main area (R-UI-158), so CLAUDE.md's rule that a search never leads into the admin area does not
@@ -22738,7 +22738,7 @@ owner did not say: a credential's **Revoke** (Q-UI-641), the copy button (Q-UI-6
 
 ### Q-UI-641 · A credential's Revoke is never in a menu; a token row keeps its two words
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's reason for Q-UI-640 is that a leaked token's **Revoke** must not hide behind a menu. The personal tokens of
 the profile and a service account's tokens for an administrator offer two actions per token, **Rotate** and **Revoke**
@@ -22760,7 +22760,7 @@ allow-list of [check-rules.mjs](../../web/scripts/check-rules.mjs).
 
 ### Q-UI-642 · A copy button stays the copy icon, also where it is a row's one action
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the copy of a value is the shared copy button everywhere in the app: the icon `content_copy` with a name that says what
 it copies and a tooltip. In a repository's files it is the only action of a file's row, where the rule asks for a word.
@@ -22778,7 +22778,7 @@ action: then the copy stands beside the menu, as in the repository lists.
 
 ### Q-UI-643 · How the lists that did not follow the rule follow it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the survey of every table and list of 2026-11-18 found six that broke the rule. Which actions go where is the question for
 two of them: the CI mappings, whose name already opened the mapping that **Edit** and **View** opened too, and the Debian signing
@@ -22807,7 +22807,7 @@ mistake.
 
 ### Q-UI-644 · A lint rule refuses two word actions in one row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -22840,7 +22840,7 @@ on both.
 
 ### Q-UI-651 · One pair of refresh controls in the page's header acts on the shown tab
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the three pages each had **Pause automatic refresh** and **Refresh now** in a header of their own.
 
@@ -22857,7 +22857,7 @@ the owner asked for. The development agent revisits it if a tab needs a control 
 
 ### Q-UI-652 · The tab strip is shown to whoever may open every tab
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Status reads `GET /system/info`, `/system/replicas` and `/system/encryption`, Backups `GET /system/backups` and its
 summary, all with `settings:read`; Jobs reads `GET /system/jobs`, which answers every signed-in caller with the jobs they started.
@@ -22876,7 +22876,7 @@ jobs often: the page could then be titled **Jobs** for them.
 
 ### Q-UI-653 · The status tab loses its links to the other tabs; a filter belongs to its tab
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -22891,7 +22891,7 @@ revisits (b) if administrators look for the jobs at the card.
 
 ### Q-UI-654 · The dashboard shows the state of the backup
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 Added to W-19 for the owner to object.
 
 Context: the dashboard said nothing of the backup; a backup that never ran or stopped running was seen only on the Backups tab, two
@@ -22936,7 +22936,7 @@ part. Code: [app.html](../../web/src/app/app.html), [recent-repositories.ts](../
 
 ### Q-UI-661 · An entry of Recently opened is the project's mark and the repository's key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the side bar is 15 rem wide (`--quader-nav-width`). A nested entry's label starts 36 px into the entry, inside the
 navigation's 8 px of padding, so an entry has about 184 px for its text at 14 px, and about 156 px beside a mark of 20 px: some 20
@@ -22959,7 +22959,7 @@ the walk.
 
 ### Q-UI-662 · The side bar confirms the remembered repositories once per session
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the store keeps qualified names in the browser (R-UI-096); a repository can be deleted, moved or closed to the caller
 since. The start page asked `GET /api/v1/repositories?name=…` for its five each time it loaded and left out what was not returned
@@ -22986,7 +22986,7 @@ one request per session stays.
 
 ### Q-UI-769 · A repository that is gone is removed from the browser's store by the screen that learns it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the gap Q-UI-662 (a) left, from the plan (W-20): a repository deleted during a session stayed in **Recently opened** until
 the next sign-in or change of permissions, and its entry led to "not found". The group asks the server once per session
@@ -23022,7 +23022,7 @@ when the session asked, and that exists again later, stays out of the group unti
 
 ### Q-UI-663 · A side bar is a list of titled blocks
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Follows the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows the
 owner's correction of W-17 (Q-UI-620).
 
 Context: an area of `NAV_AREAS` ([navigation.ts](../../web/src/app/core/navigation.ts)) had one `label`, rendered as the one
@@ -23045,7 +23045,7 @@ drawn. The development agent revisits it if a project's side bar needs a second 
 
 ### Q-UI-664 · The repository's header leads to Set up client and holds no address
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Follows
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
 the owner's rule of W-20: an address field outside Set up client is pointless.
 
 Context: the header of a repository's page showed the client address in a field with **Set up client** beside it on one line
@@ -23070,7 +23070,7 @@ repository's page.
 
 ### Q-UI-680 · A list stacks where its columns at their least widths do not fit, measured by the table itself
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Follows
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
 the plan's words for W-5: "the threshold follows the table's columns".
 
 Context: every data table stacked its rows below 49 rem of its frame (Q-UI-306, Q-UI-330), and the administrator's token list below
@@ -23100,7 +23100,7 @@ rows).
 
 ### Q-UI-681 · A stacked row puts its cells side by side
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Follows
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
 the plan's words for W-5: "the stacked form is denser than a line per cell". **Superseded by
 [Q-UI-1050](#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)**: side by side, a field stood at another place
 in every block.
@@ -23119,7 +23119,7 @@ is used to compare rows.
 
 ### Q-UI-682 · The render run measures the layout in the page, and a finding fails the screen
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Follows
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
 the owner's W-5: "Can you not see something like this yourself?"
 
 | Option | What it means | For | Against |
@@ -23138,7 +23138,7 @@ the one it looks at. The development agent revisits a check whose allowed list g
 
 ### Q-UI-683 · An address field is as wide as its address, at least the measure, at most its line
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the render's check `clipped` found the address on Set up client cut after 70 characters with 500 px free beside it
 (`setup-deb`, `setup-long-key` at 1,440 px: the seed's addresses of 89 and 96 characters). Since W-20 that header is the one place
@@ -23157,7 +23157,7 @@ defect R-UI-173 names. The development agent revisits a stack whose fields diffe
 
 ### Q-UI-686 · The UI development profile gives an anonymous address the budget of a signed-in reader
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the anonymous screens of `make ui-renders` (`projects-anonymous`, `search-field`, `guides`, the setup of a public
 repository) got 429 for `whoami`, the banner, the projects and the login options in every run: the anonymous visitors of the three
@@ -23180,7 +23180,7 @@ reason. The development agent revisits (c) if the renders are to show the 429 of
 
 Status: **Decided by the owner on 2026-11-19** ("Option A", W-21: the sign-in screen with the notice that the session has ended,
 from three: that screen, on as a visitor without a word, the server counting a dead cookie as no credential). How the UI tells the
-case apart is **decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+case apart is **decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `authGuard` loaded the session and took every 401 of `whoami` for "not signed in"; with `publicContent` true it started a
 visitor that still sent the dead cookie, and every request answered `session_expired` ([identity-and-authentication.md](identity-and-authentication.md)
@@ -23203,7 +23203,7 @@ development agent records no revisit condition.
 
 ### Q-UI-711 · The sign-in screen learns the reason from `ended=1` and takes it out of the address
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the guard and the sign-in screen are separate routes, and the screen is also opened from links (the top bar's **Sign in**,
 **Signed out**, a bookmark). Whatever tells the screen the reason can be put into a link from outside; the screen must not show a
@@ -23225,7 +23225,7 @@ ended. The development agent would revisit this if the notice is used to mislead
 
 ### Q-UI-712 · An ended session waives the automatic sign-in only where there is a choice
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: with `autoRedirect` set, the sign-in screen leaves for the provider at once (R-AUTH-009); an identity provider with a live
 session of its own signs the person in silently. The owner's choice offers, while there is public content, to continue without
@@ -23246,7 +23246,7 @@ one. The development agent would revisit this if people on such installations re
 
 ### Q-UI-713 · After the dialog of an end during use, the ended cookie makes a visitor
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a session that ends while the application is open shows the dialog "Your session has ended" (R-UI-004); its **Sign in
 again** opens the sign-in screen. Only `whoami` clears the cookie (Q-AUTH-410), and the dialog does not call it, so the cookie is
@@ -23269,7 +23269,7 @@ Tests: [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [session
 
 ### Q-UI-720 · A control is centred on the line by margins of half the difference, read from the line's height
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Follows
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
 the owner's W-23 of 2026-11-19 ("ein für alle mal absichern").
 
 Context: the first full run with the checks of Q-UI-721 (331 screens, 2,876 findings) grouped into seven causes of defects: an
@@ -23304,7 +23304,7 @@ and the screens of each cause. Tests: [layout-checks.spec.ts](../../web/e2e/rend
 
 ### Q-UI-721 · A control's text is the nearest text of its row, found through the boxes that lay out the row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Follows
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
 the owner's W-23 of 2026-11-19: "Kannst du das bitte einmal für das gesamte Frontend überprüfen und ein für alle mal absichern".
 
 Context: `icon-apart` looked for an icon's label among the icon's own siblings, so the glyph inside the button that opens a row
@@ -23330,7 +23330,7 @@ development agent revisits (a) if a finding pairs a control with a text of anoth
 
 ### Q-UI-722 · The tolerance of a middle is 1 px, what the rounding of a centred unit leaves
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the middle of a text is the middle of its glyphs' box (the font's ascent and descent), which is the middle of its line when
 the line is centred on it. Chromium rounds the ascent and the descent of a font to whole pixels and lays boxes out in 1/64 px: the
@@ -23356,7 +23356,7 @@ test logs the largest distance on every run).
 
 ### Q-UI-723 · The checks are tested on fixture pages in the Playwright Chromium, not in the Angular test runner
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
 fixtures run in Firefox and WebKit too since [Q-UI-1045](#q-ui-1045--the-layout-checks-fixtures-run-in-three-engines-and-chromium-sets-text-without-hinting).
 
 Context: [layout.ts](../../web/e2e/renders/layout.ts) had no test of its own; a check was proven only by a full render run, which
@@ -23379,7 +23379,7 @@ owner's decision on the renders in CI.
 
 ### Q-UI-724 · The exceptions are layouts, not places: above or below, a field under its label, a picture, a mark after its text, a framed box, a word that wraps
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner
 asked for few exceptions, stated exactly (W-23).
 
 Context: the first full run with the checks of Q-UI-721 named 2,876 findings; 479 of them were layouts the style guide asks for,
@@ -23408,7 +23408,7 @@ the unit's is its text as before.
 
 ### Q-UI-725 · The guard without a stack renders the shared patterns with the global stylesheet, and a lint rule refuses the off-line declarations
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the renders find a control off its line on a screen they show, after 20 minutes and with the stack; a change of a shared
 rule should fail before that. The causes of the first run had two forms a static rule can see: the declarations
@@ -23430,7 +23430,7 @@ recurs in a component.
 
 ### Q-UI-726 · The render set opens an item's row and shows the public remote as the visitor sees it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's picture was a public remote seen by a visitor (`platform/guidedtraffic`). A remote lists only what was pulled
 through it, and the seed cannot reach Docker Hub for certain; in a fresh database its list is empty. The item rows of the format
@@ -23451,7 +23451,7 @@ local and a remote repository.
 
 ### Q-UI-730 · The admin area has two entries, Usage and Download limits
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23463,7 +23463,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-731 · At a project and a repository, the limits are a closed section of the settings
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23476,7 +23476,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-732 · The meter shows the tightest hour or day figure now, not the period's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's sketch has the period (hour, day, 30 days) and "the utilisation of its tightest limit as a meter".
 
@@ -23490,7 +23490,7 @@ Context: the owner's sketch has the period (hour, day, 30 days) and "the utilisa
 
 ### Q-UI-733 · The mode switch shows what the last 24 hours would have been before it is flipped
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23502,7 +23502,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-734 · A technical token is a named row of its service account's page, with its limit and its usage
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23514,7 +23514,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-735 · A user's own usage is a tab of the profile
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23525,7 +23525,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-736 · The UI shows decimal MB and GB, the API bytes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23536,7 +23536,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-740 · The ended technical tokens are a table of their own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an active token's row offers **Rotate** and **Revoke**, an ended token's **Issue new secret**; R-UI-163 and the renders'
 check of R-UI-176 hold the action cells of one table to one construction, and a credential's **Revoke** is never in a menu (Q-UI-641).
@@ -23552,7 +23552,7 @@ leaves. The development agent would revisit this if an ended token got the actio
 
 ### Q-UI-750 · The admin area's two entries stand in Identity after Tokens; the project's Usage in Access after Service accounts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-177 and R-UI-180 say "after **Tokens**" and "after **Service accounts**"; both entries stand inside a folding group.
 
@@ -23567,7 +23567,7 @@ Context: R-UI-177 and R-UI-180 say "after **Tokens**" and "after **Service accou
 
 ### Q-UI-751 · The rule table lists the rules in the order resolution tries them, at every place
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-177 put the built-in rules first; R-UI-179 orders single callers and addresses, then groups, then kinds, as
 resolution tries them (R-LIM-013). At the instance the built-in rules are the kinds, so the two orders disagree.
@@ -23582,7 +23582,7 @@ resolution tries them (R-LIM-013). At the instance the built-in rules are the ki
 
 ### Q-UI-752 · The single figures of a rule hold the profile's values; a changed field is an override
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-179 had the fields of **Change single figures** empty unless overridden. The owner's rule is that a default is a
 value in the field (CLAUDE.md), and an empty field means unlimited (R-UI-178), so an empty field that means "the profile's value"
@@ -23599,7 +23599,7 @@ says two things.
 
 ### Q-UI-753 · A download of the UI asks for its first byte before the browser downloads it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the UI's downloads are links the browser follows (`<a download>`); a 429 then ends as a failed download in the browser,
 and the page learns nothing (R-UI-186 asks for a notice).
@@ -23615,7 +23615,7 @@ and the page learns nothing (R-UI-186 asks for a notice).
 
 ### Q-UI-754 · The history is three small charts of one axis each, not one chart of three series
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-184 had requests, bytes from the cache and bytes from the upstream as three series of one chart. Requests are counted,
 bytes measured: one axis cannot carry both. The data colours of the tokens (teal, violet) are not told apart well enough in the dark
@@ -23631,7 +23631,7 @@ scheme for colour-blind readers (the categorical check of 2026-11-19: ΔE 5.8 de
 
 ### Q-UI-755 · The usage overview keeps its filters in the address; the instance's Project filter narrows the instance's list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the mode switch links to the overview filtered by **Would have been limited** (R-UI-182), and R-UI-183 gives the instance
 scope a filter **Project**; `GET /api/v1/usage` narrows to one project's repositories with `project=` (Q-API-353).
@@ -23647,7 +23647,7 @@ scope a filter **Project**; `GET /api/v1/usage` narrows to one project's reposit
 
 ### Q-UI-756 · The tab Projects reads every project's maximum and rule counts in one operation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-177's tab **Projects** lists every project with a maximum or a rule; `GET /api/v1/limits/projects` (Q-API-351)
 answers each such project's maximum and its rules at the project and at its repositories, by key.
@@ -23661,7 +23661,7 @@ answers each such project's maximum and its rules at the project and at its repo
 
 ### Q-UI-757 · The overview's meter says the percentage, the caller's page the amounts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a row of the usage list carries `utilisation.ratio`, its figure and place, not the used amount and the limit (R-LIM-034);
 R-UI-183's tooltip example named both ("246 of 300 GB").
@@ -23675,7 +23675,7 @@ R-UI-183's tooltip example named both ("246 of 300 GB").
 
 ### Q-UI-758 · A rule opens by its name, and Delete is the row's one action
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-179 gave every rule the menu **Change**, **Delete**, and a built-in rule **Change** alone; the tab Projects had **Set
 maximum** for some rows and a menu for others. R-UI-163 asks for one construction of the action cells in one list (the render
@@ -23691,7 +23691,7 @@ check `row-actions` found two) and never a menu of one entry.
 
 ### Q-UI-759 · A technical token's limit opens its rule dialog, and the row keeps Rotate and Revoke
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-181 gave an active token's row **Rotate**, **Set limit** and **Revoke**, and a token with a rule **Change limit** and
 **Remove limit**: up to four words in one action cell. With the columns **Limit** and **Last 24 hours** the table of a service
@@ -23714,7 +23714,7 @@ owner wants the words in the row. **Applied in the spec:** R-UI-181. Code:
 
 ### Q-UI-760 · The usage overview's Upstream requests and Refused give way below 80 rem
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-183 showed all seven columns from 64 rem of the list. Measured in the renders of 2026-11-19, the six figure columns
 with their sortable headers and the meter need 73 rem of the list on their own; beside the side bar at 1440 px the list has 68.6
@@ -23732,7 +23732,7 @@ Code: [usage-overview.html](../../web/src/app/features/usage/usage-overview.html
 
 ### Q-UI-761 · A technical token's last 24 hours is the second line of its limit
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-181 with Q-UI-759 gave the token list of a service account the columns **Token**, **Limit**, **Last 24 hours**,
 **Expires**, **Last used** and the actions. The page's column is about 54 rem wide, and the list stood as blocks at 1440 px (the
@@ -23756,7 +23756,7 @@ secret again (Q-UI-740). **Applied in the spec:** R-UI-181. Code:
 
 ### Q-UI-762 · The cells of a stacked row's line stand on one baseline
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a stacked row (R-UI-174) centred its cells on each line of the block. An ended token's **Ended** holds the time and under it
 **Expired** or **Revoked**; centred against **Limit** and **Last used** of one line, its name stood half a line above theirs at 1440
@@ -23778,7 +23778,7 @@ measured by a span of its text in its place: a mark of no width beside it wrappe
 
 ### Q-UI-763 · A meter in a stacked row is a line of its own: name, bar and figure on one line
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: in the usage overview's stacked rows (R-UI-183 at 390 px) the column's name **Now** stood on a line of its own above its
 meter, because the meter is a box (the bar with its figure, the state under it) and the name is text before it.
@@ -23793,7 +23793,7 @@ meter, because the meter is a box (the bar with its figure, the state under it) 
 
 ### Q-UI-764 · A link in a dialog has the app's link style
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the dialog **Switch to Enforce** (R-UI-182) links its figures and kinds of caller to the overview. A dialog stands in the
 overlay outside the page's `.content`, whose rule gives a link its colour (R-UI-044), so the links were the browser's blue and violet,
@@ -23811,7 +23811,7 @@ drawers stand in the overlay too, outside a dialog's body, and their links were 
 
 ### Q-UI-765 · A caller's page is titled with the caller's name, and its reference stands under it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-184 titled a caller's page with its reference ("priya", "deploy-prod of sa:web/partner", "acme/web (CI)"), repeated
 the caller with its picture under the title, and the breadcrumb ended with the kind and the address's ID ("user / priya"). The
@@ -23827,7 +23827,7 @@ title names the thing (the product rule of 2026-11-12).
 
 ### Q-UI-766 · The switch of the background download is a checkbox of the upstream details
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a
 repository can turn the background download off is Q-REPO-360.
 
 Context: the product rule of 2026-11-12: a setting that only an expert needs stays out of the creation flow and behind a disclosure. The
@@ -23843,7 +23843,7 @@ switch is a member of the remote section and concerns the upstream.
 
 ### Q-UI-767 · The platforms of an OCI remote stand in its format settings, for both modes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That the list
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the list
 stands in the advanced settings with `linux/amd64, linux/arm64` as the value in the field is the owner's (2026-11-19, W-25).
 
 | Option | What it means | For | Against |
@@ -23855,7 +23855,7 @@ stands in the advanced settings with `linux/amd64, linux/arm64` as the value in 
 
 ### Q-UI-768 · The help texts of the background download name what it costs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23867,7 +23867,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-240 · An Ansible package has a Documentation tab and a Contents tab; the README tab is its first page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: task T-19. The owner's galaxy_ng shows, per collection version: Install (description, license, install command, download, requires Ansible), Documentation (search and tree), Contents, Import log, Dependencies, Distributions, and the links Docs site, Website, Issue tracker, Repo. Quader's package page (R-UI-007) already has an install panel, a Metadata tab (authors, license, `requires_ansible`, dependencies, links), Files, Repositories and All versions.
 
@@ -23888,7 +23888,7 @@ lazy tabs in GitLab's strip (design-language.md, Controls). A `404` of the docum
 
 ### Q-UI-241 · The Documentation tab is the file browser's two panes: a tree with a search field, and the page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Revised in part by [Q-UI-1112](#q-ui-1112--a-navigation-column-sticks-beside-the-page-with-a-scroll-of-its-own-any-other-side-column-sticks-only-while-it-fits)** (R-UI-215): the panes no longer scroll each on its own; the page pane scrolls with the page, and the tree sticks beside it with a scroll of its own.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Revised in part by [Q-UI-1112](#q-ui-1112--a-navigation-column-sticks-beside-the-page-with-a-scroll-of-its-own-any-other-side-column-sticks-only-while-it-fits)** (R-UI-215): the panes no longer scroll each on its own; the page pane scrolls with the page, and the tree sticks beside it with a scroll of its own.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23907,7 +23907,7 @@ page is two columns from 960 px). Revisit if the owner finds the tab too narrow 
 
 ### Q-UI-242 · An entry page shows the plugin's documentation in the order ansible-doc prints it, from the structured answer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23926,7 +23926,7 @@ Below the page, one muted line says where the documentation comes from ("Generat
 
 ### Q-UI-243 · The search field filters the tree through the server and keeps the counts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23942,7 +23942,7 @@ hidden, groups with matches are expanded. Matching text is not highlighted on th
 
 ### Q-UI-244 · The tab follows the wiki check: absent, not forbidden
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23956,7 +23956,7 @@ formats is unaffected.
 
 ### Q-UI-245 · Dependencies and the links of the reference are sections of the Metadata tab, not tabs; the documentation link is called "Docs site"
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Verified in this repository: the Metadata tab shows `Requires Ansible`, licences and tags for the format (`ansibleFacts`, `package-detail.ts`), the generic links (Homepage, Documentation, Source
 repository, Issue tracker, from `homepage`, `documentationUrl`, `repositoryUrl`, `bugsUrl` that the view adapter sends) and the dependencies member; the Repositories tab lists the repositories of a version.
@@ -23974,7 +23974,7 @@ the tab.
 
 ### Q-UI-246 · The Documentation tab keeps its place in the URL and resets with the version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23988,7 +23988,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-247 · The Contents tab shares the tree's request and lists in pages of 100
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24002,7 +24002,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-248 · The tree of the Documentation tab is the navigation tree of the keyboard library: a row is a link, a group is not selectable
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24016,7 +24016,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-249 · The package page reads the tree once per version for both tabs, and a search is a second read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24030,7 +24030,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-250 · What is open in the tree: Documentation, the group of the open page, and every group with a match
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24044,7 +24044,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-251 · A search text of one character clears the filter; the field follows the address and writes it without a history entry
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24058,7 +24058,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-252 · The parameters of a page are open at every level at first; each parameter with suboptions folds on its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24072,7 +24072,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-253 · The count of the Contents tab is a neutral badge in the tab strip, through a `count` of the tab
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24085,7 +24085,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-254 · The Import log tab follows All versions and reads the first local repository that holds the version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24099,7 +24099,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-255 · A dependency is a link when a lookup finds the collection; the others are muted text
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24112,7 +24112,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-256 · A sample is inline when it is short, and the time of the source line is the viewer's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24126,7 +24126,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-257 · The install panel stays above the tabs while the Documentation or the Contents tab is open
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Verified in the browser journey of the set `ansible` (the screenshot `docs-1440.png`, 1440 px wide): with the install panel beside the tabs from 60 rem of content (R-UI-007, Q-UI-3), the two panes of the Documentation tab share about 43 rem, the tree takes its minimum of 18 rem, and the page pane is about 27 rem wide, so the parameter table of six columns scrolls sideways at once. This is the case the revisit clause of Q-UI-241 names.
 
@@ -24142,7 +24142,7 @@ Verified in the browser journey of the set `ansible` (the screenshot `docs-1440.
 
 ### Q-API-260 · The documentation operations are declared wiki content in the OpenAPI document; the marker follows R-AUTHZ-034
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24156,7 +24156,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-261 · The operations take a package and a version and an optional `repository`; the entry and the file are path parameters
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24170,7 +24170,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-262 · `listAnsibleImportTasks` gains the optional filters `package` and `version`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24184,7 +24184,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-263 · The `metadata.docs` member of the version details announces the documentation, and is absent for a caller who may not read the wiki
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24198,7 +24198,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-290 · `package_anonymous` does not charge a request the decision point challenges
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The class
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The class
 `package_anonymous` is removed by the owner's [Q-LIM-4](usage-and-limits.md#q-lim-4--in-audit-nothing-on-a-protocol-path-is-refused-or-slowed-the-package-classes-of-r-api-016-included) (2026-11-19); the rule holds for the request figures of
 [usage-and-limits.md](usage-and-limits.md) R-LIM-005.
 
@@ -24264,7 +24264,7 @@ development agent decided in building it is Q-UI-801 to Q-UI-805 and
 
 ### Q-UI-801 · A snippet's window is an editor for a file and a terminal for a command, coloured by its language
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: variant A (Q-UI-800) draws a file as an editor window and a command as a terminal window, with syntax colours. Something
 has to decide which a snippet is, how it is coloured and how its long lines wrap, for every format, including those to come.
@@ -24292,7 +24292,7 @@ revisits it if a snippet's language needs more than its shapes (a long script), 
 
 ### Q-UI-802 · The server names the reader's parts of a snippet, and an image has one word
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the window marks what the reader replaces and where the token goes. The mockup found them by pattern, and its OCI pull said
 `<package>` where the push said `myapp:1.0`.
@@ -24314,7 +24314,7 @@ agent revisits it if a mark's text also stands where it is not the reader's.
 
 ### Q-UI-803 · A format adds one accent pair for its pictures; a format without one takes the neutral pair
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner wants one design for every format; the mockup coloured npm's pictures coral and OCI's sky blue.
 
@@ -24338,7 +24338,7 @@ pair the owner objects to, and the place if formats come with brand colours of t
 
 ### Q-UI-804 · A snippet says only what its window does not, and a second way of a step is a fold
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the designer cut npm's and OCI's sentences ("Save as .npmrc in your project.", no sentence for an install). Every other
 format and client was left to the builder, by the same rule.
@@ -24364,7 +24364,7 @@ away (CLAUDE.md). The development agent revisits a sentence readers miss.
 
 ### Q-UI-805 · The guide is a list of closed rows under one heading
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Variant A
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Variant A
 (Q-UI-800) closes the first section too.
 
 | Option | What it means | For | Against |
@@ -24384,7 +24384,7 @@ agent revisits it if readers open the first row on most visits.
 
 ### Q-UI-810 · A fold's label is a button's label: at most 32 characters, in every locale
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the render run on a new database (Test and Release 44715970992) found the fold **For a remote repository without upstream
 keys** of the Debian setup page in two lines at 390 px, for each kind of user (R-UI-171). The step is 350 px wide there, the chevron
@@ -24414,7 +24414,7 @@ a third locale or a narrower place for a fold comes.
 
 ### Q-UI-830 · Upstream registries is one list grouped by format, with a switch and a level in each row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's page: each repository on or off, its visibility, one action that switches all on, one that sets the visibility of
 all ([CLAUDE.md](../../CLAUDE.md), simple by default, details on demand).
@@ -24435,7 +24435,7 @@ with it. The development agent would revisit the switch if the style guide's che
 
 ### Q-UI-831 · The address, the archive keys and the account are on the registry's own page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24452,7 +24452,7 @@ The development agent would revisit this if administrators set accounts on most 
 
 ### Q-UI-832 · The picker offers the upstream registries of the format as a group of their own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24469,7 +24469,7 @@ and the badge says what it does then. The development agent would revisit this i
 
 ### Q-UI-833 · A placeholder keeps its place, with a badge and one sentence
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24487,7 +24487,7 @@ status form (the style guide's lists). The development agent sees no case for re
 
 ### Q-UI-834 · The system repositories stand in a table of their own, without a switch
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in
 part by [Q-UI-900](#q-ui-900--the-admin-page-of-the-upstream-registries-names-the-same-two-system-repositories)**: the table is headed **System repositories**, as the project's page names them; the table, its columns and
 its hint stay as chosen here.
 
@@ -24506,7 +24506,7 @@ development agent would revisit this if the product gains many system repositori
 
 ### Q-UI-835 · The project `upstream` is a project with the badge **Built-in** and no administration
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24524,7 +24524,7 @@ revisit this if plain users find the project confusing beside their own.
 
 ### Q-UI-836 · The form of a new remote names the central repository and does not stop the create
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24543,8 +24543,8 @@ would revisit this if teams ignore the line and the duplicated remotes cost upst
 
 Status: **Decided by the owner (2026-11-20)**, with a picture of the list **Projects**: "das upstream-Projekt steht immer ganz oben in
 der Liste wenn es zu sehen ist. Andere Projekte tragen den Anfangsbuchstaben im Icon. upstream trägt einen Pfeil nach oben im Icon."
-Which lists that holds for, and where the order is made, is decided by the development agent from the options below; the owner
-reviews it at the walkthrough.
+Which lists that holds for, and where the order is made, is decided by the development agent from the options below; it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24565,7 +24565,7 @@ agent would revisit which lists it holds for if the owner misses it in **Recentl
 
 ### Q-UI-838 · Upstream registries takes the icon `cloud_download` of the admin area's side bar
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-187 named the icon `public` for the entry. The side bar of the admin area already shows `public` for **Bastions**,
 two entries below, and `public` is the icon of the level Public in every list (Q-UI-230): the entry would have looked like a
@@ -24586,7 +24586,7 @@ if the owner wants the project's arrow on the entry as well.
 
 ### Q-UI-839 · A row's level is an inline select without a visible label, the level's icon before it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-187 named `<quader-select-field>` with the levels' icons. That field is a labelled form field (a visible label above
 the select), and a native select cannot draw an icon in its options.
@@ -24609,7 +24609,7 @@ if the owner wants each option's icon in the choice, which needs a listbox of it
 
 ### Q-UI-840 · A reader who may not change a virtual repository learns a registry's state from what it reads
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the member editor of R-UI-189 shows the state of each registry of the format, in the picker and on a placeholder. A holder
 of `repositories:read-config` reads the states from `listUpstreamRepositories`, and whoever may write the member list reads them with
@@ -24633,7 +24633,7 @@ format ever admits the readers of a virtual repository.
 
 ### Q-UI-842 · The settings page of a well-known repository reads what the product holds and edits what an administrator narrows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-190 lists the sections that are read-only and those that stay editable; it names neither the format's settings,
 **Hide existence**, **Administrator notes** nor the repository's service accounts, and it names the vulnerability settings and the
@@ -24655,7 +24655,7 @@ this.
 
 ### Q-UI-843 · The form of a new repository starts at the class of its address
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-191's link leads to "the form of a virtual repository of the same format". The creation form starts at local
 (Q-UI-341) and had no way to be opened at another class.
@@ -24673,7 +24673,7 @@ Context: R-UI-191's link leads to "the form of a virtual repository of the same 
 
 ### Q-UI-844 · The project `upstream` shows no level of its own: each registry has one
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the project is stored `public` so that each well-known repository can take any level (Q-AUTHZ-301), and that stored level
 admits nobody: the project is seen by the holders of `projects:read` and by whoever reads one of its repositories (R-AUTHZ-041).
@@ -24700,8 +24700,8 @@ Status: **Decided by the owner (2026-11-21)**, with a picture of the page **Repo
 installation (dark scheme, German): one table of 14 rows in key order, `scanner-clamav` and `scanner-trivy` among the twelve registries,
 every row with **Client einrichten**. His words: "Bitte die internen Repos wie: scanner-trivy und scanner-clamav unter die Liste packen,
 am besten als seperate Tabelle die standardmäßig eingeklappt ist. Sowas wie system repositories, oder etwas besseres. Ohne den client
-einrichten button. Einfach bewusst abgesetzt." How the section folds is decided by the development agent from the options below; the
-owner reviews it at the walkthrough.
+einrichten button. Einfach bewusst abgesetzt." How the section folds is decided by the development agent from the options below; it
+stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24720,7 +24720,7 @@ development agent would revisit the room above it if the owner reads it as part 
 
 ### Q-UI-892 · The section is named System repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in
 part by [Q-UI-900](#q-ui-900--the-admin-page-of-the-upstream-registries-names-the-same-two-system-repositories)**: the admin page takes the name too, from the same unit of the catalogue.
 
 | Option | What it means | For | Against |
@@ -24738,7 +24738,7 @@ agent would revisit the admin page's **Used by Quader** if the owner wants one n
 
 ### Q-UI-893 · The section reads its rows by name once per visit and filters them in the browser
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the repository list carries no mark of a system repository; the API's `kind` is the admin area's item, which a caller without
 `repositories:read-config` cannot read. The UI knows the two by key (`isSystemRepository` of
@@ -24760,7 +24760,7 @@ if the repository list ever carries the kind itself, which makes the key test an
 ### Q-UI-894 · The filter covers both tables and opens the section where it matches one of its rows
 
 Status: **Decided by the development agent** — selected from the options below, after the owner's ask that a filter that matches a
-system repository opens the section and one that matches none there leaves it closed; the owner reviews it at the walkthrough.
+system repository opens the section and one that matches none there leaves it closed; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24779,7 +24779,7 @@ would revisit it if the owner wants a section a reader opened to stay open while
 ### Q-UI-895 · The built-in project's description is a localized text of the UI
 
 Status: **Decided by the development agent** — selected from the options below, after the development agent saw in the owner's picture
-the stored English sentence under the title of the German page; the owner reviews it at the walkthrough.
+the stored English sentence under the title of the German page; it stands until the owner objects.
 
 Context: the project's description is the product's fixed sentence (R-REPO-066), stored in English by the migration and never
 changed; the API carries no localized text anywhere.
@@ -24801,7 +24801,7 @@ development agent would revisit it if the product ever lets an installation chan
 ### Q-UI-896 · No screen offers a client action for a system repository: one function decides the link
 
 Status: **Decided by the development agent** — selected from the options below, carrying the owner's "Ohne den client einrichten
-button" (Q-UI-891) to every screen; the owner reviews it at the walkthrough. **Superseded in part by [Q-UI-901](#q-ui-901--a-system-repository-is-not-offered-where-a-repository-is-picked-to-work-with)**: the guides no
+button" (Q-UI-891) to every screen; it stands until the owner objects. **Superseded in part by [Q-UI-901](#q-ui-901--a-system-repository-is-not-offered-where-a-repository-is-picked-to-work-with)**: the guides no
 longer list a system repository, so no row of theirs stands without an action.
 
 Context: a system repository answers every client's request and every deploy with 404, as a repository that does not exist; the
@@ -24827,7 +24827,7 @@ repository today, R-UI-190).
 ### Q-UI-898 · Nothing offers what a system repository refuses: no address, no download, no command
 
 Status: **Decided by the development agent** — selected from the options below, carrying the owner's "Das ist alles wichtig und muss
-umgesetzt werden" (2026-11-21) to every place the builder of R-UI-192 had reported; the owner reviews it at the walkthrough.
+umgesetzt werden" (2026-11-21) to every place the builder of R-UI-192 had reported; it stands until the owner objects.
 
 Context: verified in the code. Every protocol request to a system repository answers 404 as for a repository that does not exist
 (`target.resolved` of [files.go](../../internal/files/files.go) for `/files/`, and the content route of the UI shares it through `Stat`,
@@ -24864,7 +24864,7 @@ has not occurred: `RepositorySummary` and `Repository` carry no kind, only the a
 
 ### Q-UI-899 · Where a download or a command is left out, one sentence names the work that reads it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24883,8 +24883,8 @@ would revisit the wording if the product gains a system repository of another ki
 ### Q-UI-900 · The admin page of the upstream registries names the same two System repositories
 
 Status: **Decided by the development agent** — selected from the options below, after the owner's "Das ist alles wichtig und muss
-umgesetzt werden" (2026-11-21) to the builder's report that the admin page calls them **Used by Quader**; the owner reviews it at the
-walkthrough. Supersedes the heading of Q-UI-834 and the open end of Q-UI-892.
+umgesetzt werden" (2026-11-21) to the builder's report that the admin page calls them **Used by Quader**; it stands until the
+owner objects. Supersedes the heading of Q-UI-834 and the open end of Q-UI-892.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24902,7 +24902,7 @@ no case for revisiting this.
 
 ### Q-UI-901 · A system repository is not offered where a repository is picked to work with
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the four places read the whole list of repositories the caller reads into the browser (`listAll`, and the project's list by
 `collectAll`), so a filter in the browser breaks no paging; nothing of the server has to change.
@@ -24925,7 +24925,7 @@ repository's kind.
 
 ### Q-UI-902 · Where a system repository is listed among others, it carries the badge System
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24943,7 +24943,7 @@ it. The development agent would revisit the section's rows if the owner wants th
 
 ### Q-UI-850 · The sources screen names the database's repository, links it, and shows how to fill a local one
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner asked
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner asked
 what an administrator sees when the database's repository is switched off or cannot be reached (2026-11-20, through the plan of the
 image scanning's database, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044).
 
@@ -24996,7 +24996,7 @@ development agent decided in building it is Q-UI-861 and Q-UI-862.
 
 ### Q-UI-861 · A band's edge is drawn on every day its severity has a finding, on the band's true top
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the designer left open how a severity with findings stays visible when its band is very thin. At 390 px the chart is about
 half its scale: a band of two findings among 1,000 is 0.34 viewBox units high, under a pixel. The totals on the axis must stay true.
@@ -25023,7 +25023,7 @@ a false area. The development agent revisits it if a reader reports a thin band 
 
 ### Q-UI-862 · At 365 days the columns touch and are not parted by a hairline
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the mockup drew 90 days only. At 365 days a column is 1.63 viewBox units wide and the columns touch (the gap of one unit is
 left out below four). Rendered with 365 days of data, each column still had the hairline of 0.25 units in the raised surface's colour
@@ -25046,7 +25046,7 @@ revisits it if a longer range than 365 days comes (the API answers up to 400).
 
 ### Q-API-380 · The sources item of the image database names the class of its repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-VULN-045 shows the commands that fill the database's repository for a local repository only. The sources item named the
 repository and the reference (`aquasec/trivy-db:2`), not what kind of repository it is, and the screen is read with `settings:read`, which
@@ -25066,7 +25066,7 @@ revisit this if the sources item gains a link of its own to the repository's pag
 
 ### Q-UI-890 · The image database is a row of the sources table, its repository in the mode's column, its fetch a button of the runs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Builds
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Builds
 Q-UI-850.
 
 Context: the sources table showed every source as `OSV` or `CISA KEV` (the row of `trivy` read "OSV OCI" in mode `off`), and the runs had a
@@ -25092,7 +25092,7 @@ source's health reads one more source the same way. The development agent would 
 
 ### Q-API-370 · The malware scan's operations, and the member `malware` of a file
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25103,7 +25103,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-870 · Malware scanning is the third page of the settings group
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner decided
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner decided
 the page and its place on 2026-11-20 ([malware-scanning.md](malware-scanning.md) Q-MAL-13: "Admin area › Settings › Malware scanning").
 
 | Option | What it means | For | Against |
@@ -25381,7 +25381,7 @@ true before and is now. **Applied in the spec:** R-UI-200 (its texts); code: `fi
 
 ### Q-UI-871 · The security dashboard has two views, Vulnerabilities and Malware
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner: "Funde
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner: "Funde
 gehen in Security-Dashboard" ([malware-scanning.md](malware-scanning.md) Q-MAL-5). **Superseded by
 [Q-UI-1005](#q-ui-1005--malware-and-signatures-are-entries-of-their-own-under-security-audit)** (the owner, 2026-11-23): option (b), an
 entry of its own under Security audit.
@@ -25398,7 +25398,7 @@ Its entry in the decision log: [ADR-220](../decisions.md#adr-220--every-download
 
 ### Q-UI-872 · The malware status sits where a file is shown
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25411,7 +25411,7 @@ its state ([R-UI-255](#r-ui-255--every-artifact-shows-its-malware-state-in-one-w
 
 ### Q-UI-873 · The dashboard's two views are a strip of links that each view places under its own header
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It builds
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It builds
 Q-UI-871. **Superseded by [Q-UI-1005](#q-ui-1005--malware-and-signatures-are-entries-of-their-own-under-security-audit)** (the owner,
 2026-11-23): the strip of views is gone.
 
@@ -25426,7 +25426,7 @@ removed with the strip by Q-UI-1005.
 
 ### Q-UI-874 · The screens outside the settings page read the switch once per page load
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the admin area shows **Settings › Malware scanning** while the scanning is on (Q-UI-870), and a repository's section shows its
 setting read-only while the installation's switch is on (R-MAL-024); both read `getMalwareSwitch` (Q-MAL-45).
@@ -25442,7 +25442,7 @@ setting read-only while the installation's switch is on (R-MAL-024); both read `
 
 ### Q-UI-875 · A repository's section is shown while the scanning is on, and an Owner who may not switch it off sees it read-only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It reads
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It reads
 Q-MAL-31 for the screen.
 
 | Option | What it means | For | Against |
@@ -25456,7 +25456,7 @@ Q-MAL-31 for the screen.
 
 ### Q-UI-876 · The words and the marks of a verdict
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-MAL-024 names the words (**No malware found**, **Checking**, **Malware found**, **Could not be checked**, **Released**) and
 asks for a mark where the design system has one, green for a positive status only, and that a pending or unscannable file must not look
@@ -25480,7 +25480,7 @@ the details on demand ([Q-UI-1510](#q-ui-1510--one-word-per-state-checked-malwar
 
 ### Q-UI-877 · A find is named by its first file, and its row's one action is Release or Withdraw release
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a find is a blob (R-MAL-001), held by files of any number of repositories; `listMalwareFinds` gives up to 100 of them and their
 counts.
@@ -25496,7 +25496,7 @@ counts.
 
 ### Q-UI-878 · The database's repository links to the page where it is managed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25507,7 +25507,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-879 · Scan everything again asks first
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25518,7 +25518,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-880 · The manual covers the malware scan in the pages its readers already read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25530,7 +25530,7 @@ other packages add what an administrator configures (the chart's keys, the alert
 
 ### Q-UI-881 · The renders seed the verdicts by SQL and take the states of the installation from the real answer changed in the browser
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: no scanner writes a verdict in the UI development profile, and the render run is one database shared by every screen at once:
 the installation's switch on would make every other screen of the run (and the seed's own downloads, once the gate exists) strict.
@@ -25546,7 +25546,7 @@ the installation's switch on would make every other screen of the run (and the s
 
 ### Q-UI-882 · A file the gate refuses offers no download, and its fact says why
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the member `malware` of a file says with `refused` that the gate refuses its download in its repository now (Q-MAL-45). The
 file's page kept **Download** above the fact "Malware found … Downloads are refused.", and a version's Files tab kept the row's
@@ -25569,7 +25569,7 @@ rows carry no verdict (`Child`). The install command of a version stays, as it d
 
 ### Q-UI-883 · A system repository names the work it serves, and a local one has no address and no account
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the screens of `scanner-trivy` named the image scanning in fixed sentences (the row's use, the registry's page, the settings
 page's level, the client setup's note), and the registry's page offered **Address** and **Account** for every repository. `scanner-clamav`
@@ -25587,7 +25587,7 @@ page's level, the client setup's note), and the registry's page offered **Addres
 
 ### Q-UI-884 · The page of a local system repository names it a local repository and holds no listing and no limits
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the page of `scanner-clamav` carried the badge **Upstream registry** and a **Details** of "Who lists the registry, its settings for
 teams, its limits and its dates." It is a local repository, no virtual repository lists it and no client downloads from it (R-REPO-075).
@@ -25603,7 +25603,7 @@ teams, its limits and its dates." It is a local repository, no virtual repositor
 
 ### Q-API-381 · The scanner replicas are an operation of their own, `GET /api/v1/system/scanners`, with the kinds beside them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Part of the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Part of the
 owner's order of 2026-11-21 that the screens name every scanner pod and its tool
 ([operations-and-observability.md](operations-and-observability.md) Q-OPS-223).
 
@@ -25626,7 +25626,7 @@ new permission. **Applied in the spec:** R-UI-038; [operations-and-observability
 
 ### Q-API-382 · The clients of the ClamAV definitions are an operation and a member of the item
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25638,7 +25638,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-384 · The version list reads a version's state from the format's metadata behind `include=state`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It is the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It is the
 smallest addition the screens of R-UI-194 needed: the state of each version of a ClamAV database.
 
 | Option | What it means | For | Against |
@@ -25651,7 +25651,7 @@ smallest addition the screens of R-UI-194 needed: the state of each version of a
 [packages_api.go](../../internal/api/v1/packages_api.go).
 ### Q-UI-897 · A scanner replica is one more kind of row: one table for the System page and the settings of both scannings
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner's
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner's
 order of 2026-11-21: "Vom Builder gemeldet, nicht geändert: direkt nacharbeiten. Das ist alles wichtig und muss umgesetzt werden."
 
 Context: the System page showed no scanner, **Settings › Malware scanning** only "N ready, M scans running", and **Advisory sources**, where
@@ -25678,7 +25678,7 @@ running"). **Applied in the spec:** R-UI-038; [malware-scanning.md](malware-scan
 
 ### Q-UI-903 · ClamAV definition updates is a switch in the row and a section of the registry's page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Where the switch
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Where the switch
 sits is the owner's ("Ein Admin kann in den Upstream-Repos ClamAV-Definition-Updates einschalten"); how it looks is the development agent's.
 
 | Option | What it means | For | Against |
@@ -25691,7 +25691,7 @@ sits is the owner's ("Ein Admin kann in den Upstream-Repos ClamAV-Definition-Upd
 
 ### Q-UI-904 · The definitions show as the repository's packages, the version in use first
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-225](../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
@@ -25704,7 +25704,7 @@ Its entry in the decision log: [ADR-225](../decisions.md#adr-225--the-clamav-upd
 
 ### Q-UI-905 · The client certificates are a line of the visibility fold, not a field
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It applies
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It applies
 CLAUDE.md "simple by default, details on demand" to the client certificates of the ClamAV installations
 ([formats/clamav.md](formats/clamav.md) R-CLAMAV-010).
 
@@ -25718,7 +25718,7 @@ CLAUDE.md "simple by default, details on demand" to the client certificates of t
 
 ### Q-UI-914 · The certificate's setup is a variant of Authenticate, and the plain download a fold of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It applies Q-UI-905 to the section of the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It applies Q-UI-905 to the section of the
 client setup on the page of `clamav` (R-UI-188, [formats/clamav.md](formats/clamav.md) R-CLAMAV-006).
 
 | Option | What it means | For | Against |
@@ -25733,7 +25733,7 @@ client setup on the page of `clamav` (R-UI-188, [formats/clamav.md](formats/clam
 
 ### Q-API-383 · The registry presets are one document, read and replaced whole under `If-Match`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25748,7 +25748,7 @@ API. The development agent would revisit (b) if a preset ever gains state of its
 
 ### Q-UI-906 · The registries of this installation are kept in a section of the page Upstream registries
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25764,7 +25764,7 @@ resembles. The development agent would revisit (b) if the list ever needs filter
 
 ### Q-UI-907 · The registries of this installation are a group of their own after the well-known ones, in the creation form
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25779,7 +25779,7 @@ agent would revisit (c) if teams move their remotes between company registries.
 
 ### Q-UI-908 · `upstream/clamav` answers its clients while its switch is on, and every screen treats it so
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-UI-193 says
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-UI-193 says
 what a system repository offers while it answers no client; R-REPO-075 opens `upstream/clamav` to its clients while **ClamAV definition
 updates** is on, and the specification did not say which of R-UI-193's rules then still hold.
 
@@ -25799,7 +25799,7 @@ R-UI-192, R-UI-193. Code: [system-clients.ts](../../web/src/app/core/system-clie
 
 ### Q-UI-909 · The admin page shows the one line of freshclam from the item's address and links the full guide
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25812,7 +25812,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-910 · The databases and their versions read the state from the version list and the build time from the version in use
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25826,7 +25826,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-911 · The install panel of a definitions' version leads to the client setup
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25837,7 +25837,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-912 · Only `daily` is outdated by its age, as ClamAV warns only about `daily`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-UI-194 marked
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-UI-194 marked
 every database **Outdated** from 7 days on; the renders showed `main` and `bytecode` flagged on the first day, because ClamAV rebuilds them
 rarely, a false alarm an administrator would see at once.
 
@@ -25857,7 +25857,7 @@ R-CLAMAV-003. Code: [clamav-definitions.ts](../../web/src/app/views/packages/cla
 
 ### Q-UI-913 · The updater is one more kind of scanner row, without slots, with the definitions it holds
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The API reports
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The API reports
 the updater `malware-updater-freshclam` as a scanner replica of the kind `freshclam` (R-OPS-048, Q-OPS-224, Q-OPS-226): its state, the
 reason `seed` until its seed ended, freshclam's version, the set its directory holds with the build time of its newest `daily`, and no
 slots (`slots.total` is 0: it runs no calls).
@@ -25876,7 +25876,7 @@ spec:** R-UI-188. Code: [scanner-replicas.ts](../../web/src/app/shared/scanner/s
 
 ### Q-UI-915 · An image scanner's database is a badge beside its tool, and the installation's statement a line beside the counts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. With the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. With the
 detection in the scanner each pod of `vuln-scanner-trivy` holds a copy of the advisory database, and its row says which (R-OPS-048,
 [operations-and-observability.md](operations-and-observability.md) Q-OPS-225): `database.version` the digest of the database its loader
 wrote last, `database.builtAt` set only while that is the database in use, `database` `null` before the first load
@@ -26047,7 +26047,7 @@ the states in the API document would rename the generated Go constants of the re
 ### Q-UI-965 · A disabled repository offers no download, address or command, and says why once
 
 Status: **Decided by the development agent** on 2026-11-23, closing the open finding "A disabled repository's file page offers
-Download, which answers 404"; the owner reviews it at the walkthrough.
+Download, which answers 404"; it stands until the owner objects.
 
 Context: verified in the code. `/files/` and the content route of the UI refuse a disabled repository with 404 `repository_disabled`
 for every caller (`target.resolved` of [files.go](../../internal/files/files.go), strict); the management API reads it. The file's
@@ -26088,8 +26088,8 @@ callers (an administrator's `content:bypass`, Q-AUTHZ-162, applies to deletes on
 
 ### Q-UI-966 · The state of the advisory data and the coverage are details; a banner only for who can act
 
-Status: **Decided by the development agent** on 2026-11-23, closing the open finding of UI-A-16 (the T-21 audit); the owner reviews it
-at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-23, closing the open finding of UI-A-16 (the T-21 audit); it stands until the
+owner objects.
 
 Context: a plain user of a project's **Vulnerabilities** read two warnings about the advisory imports (an administrator's task, whose
 link to the sources only a holder of `settings:read` was shown) and the coverage line "internal names only, … waiting for advisory
@@ -26112,7 +26112,7 @@ demand. The development agent would revisit it if readers misread the counts bec
 ### Q-UI-967 · A Details section is remembered per user, screen and section in the browser's local storage
 
 Status: **Decided by the development agent** on 2026-11-23, building what Q-UI-319 decided and R-UI-067 asks ("remembers per user
-and screen whether it was opened"); the owner reviews it at the walkthrough.
+and screen whether it was opened"); it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -26134,8 +26134,8 @@ notices. The development agent would revisit (c) if the owner wants it to follow
 
 ### Q-UI-968 · The vulnerability pages take the shared page header, and the advisory names a finding's page
 
-Status: **Decided by the development agent** on 2026-11-23, closing UI-A-22 of the T-21 audit for the vulnerability pages; the owner
-reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-23, closing UI-A-22 of the T-21 audit for the vulnerability pages; it stands until the
+owner objects.
 
 Context: the report, a finding, an advisory, the advisory sources and the dashboard's views **Malware** and **Signatures** kept a
 hand-made header (`header.page-header`): a finding's and an advisory's heading named the type ("Finding", "Advisory") with the advisory
@@ -26168,7 +26168,7 @@ development agent sees no case for revisiting this.
 Status: **Decided by the development agent** on 2026-11-23, closing the open finding "Three narrow lists of the signatures' screens
 stand as blocks even at 1,440 px", by the rule of the Bastion cards' tables
 ([Q-UI-959](#q-ui-959--a-bastion-cards-tables-keep-one-form-at-the-wide-and-the-middle-width-what-most-rows-share-stands-under-the-rows-name)),
-which this decision applies to the signatures' lists; the owner reviews it at the walkthrough.
+which this decision applies to the signatures' lists; it stands until the owner objects.
 
 Context: measured on the renders' data: the security dashboard's view of signatures needed 1,171 px at its columns' least widths against
 1,113 at 1,440 px; a project's trust anchors 884 against 872; at 1,024 px every list of the signatures' screens, the admin page's
@@ -26205,7 +26205,7 @@ and one component shows them each whole while it fits (`breakParts` and `PartsTe
 ### Q-UI-970 · npm's forwarding is offered on remote and virtual repositories only, by the schema
 
 Status: **Decided by the development agent** on 2026-11-23, closing the open finding "The creation form of a local npm repository offers
-Security audit's Forward to an advisory service with Provider URL and Timeout"; the owner reviews it at the walkthrough.
+Security audit's Forward to an advisory service with Provider URL and Timeout"; it stands until the owner objects.
 
 Context: a local repository has no upstream; the server answers its mode `forward` as `disabled` and ignores `providerURL` and `timeout`
 (R-NPM-038, `auditModeOf`). The schema named classes for top-level members only, so the form offered all three to a local repository.
@@ -26228,7 +26228,7 @@ sees no case for revisiting this.
 ### Q-UI-971 · A guide's table stands as blocks where the page is narrow
 
 Status: **Decided by the development agent** on 2026-11-23, closing the open finding "The client setup of the ClamAV definitions: its
-table of troubleshooting is squeezed at 390 px"; the owner reviews it at the walkthrough.
+table of troubleshooting is squeezed at 390 px"; it stands until the owner objects.
 
 Context: a guide's first column did not wrap, written for npm's status codes; ClamAV's, Debian's, OCI's and Ansible's troubleshooting
 tables have a sentence there, which took the page at 390 px and left the reason and the remedy a word wide in a region that scrolled.
@@ -26250,7 +26250,7 @@ revisiting this.
 ### Q-UI-972 · A narrow audit event puts each fact's name above its value
 
 Status: **Decided by the development agent** on 2026-11-23, closing the open finding "An opened audit event at 390 px breaks its Time
-over two lines"; the owner reviews it at the walkthrough.
+over two lines"; it stands until the owner objects.
 
 Context: the event's facts stand as two columns, the name beside the value. A log writes the moment in full (Q-UI-431), "November 23,
 2026, 7:37:23 AM GMT+0", which needs about 250 px; beside its name it had 136 px at 390 px and 213 px beside the log at 1,280 px.
@@ -26274,7 +26274,7 @@ revisiting this.
 ### Q-UI-995 · A document shortens a long string to its start and its length and copies whole; a code block scrolls a few screens at most
 
 Status: **Decided by the development agent** on 2026-11-23, building what the development agent decided for the open finding "The layout
-checks stopped once at the admin area's Storage page" (W9); the owner reviews it at the walkthrough.
+checks stopped once at the admin area's Storage page" (W9); it stands until the owner objects.
 
 Context: a Debian remote's stored document carries the archive's keyring in its preset, one line of about 77,000 characters; the section
 **API** of its settings printed it in a code block about 602,000 px wide at 1,024 and 1,440 px. The renders' check allowed every code
@@ -26303,7 +26303,7 @@ the limit of 200 characters if a value a reader needs (a long URL with its query
 ### Q-UI-996 · A failed link check's reason is a sentence of the page, built from the check's fields
 
 Status: **Decided by the development agent** on 2026-11-23, closing the open finding "A failed test link's reason is a developer's
-English sentence, in both languages"; the owner reviews it at the walkthrough.
+English sentence, in both languages"; it stands until the owner objects.
 
 Context: the storage settings and a Bastion's card put the server's `detail` of `link_check_failed` into their sentence as it came, "the
 link answered 403 with 0 bytes, want 200 with the probe's 2048", inside a German sentence too.
@@ -26325,8 +26325,8 @@ log. The development agent sees no case for revisiting this.
 
 Status: **Decided by the development agent** on 2026-11-23, closing points 1 to 4 of the open finding "Seen by the builder of the screens'
 first round on its renders" by the rule of the lists of
-[Q-UI-969](#q-ui-969--the-signatures-lists-keep-one-form-a-table-at-1440-and-1024-px-blocks-at-390-px); the owner reviews it at the
-walkthrough. Amends [Q-UI-431](#q-ui-431--a-time-in-a-list-is-relative-with-the-absolute-time-as-its-title-a-log-writes-the-moment) for
+[Q-UI-969](#q-ui-969--the-signatures-lists-keep-one-form-a-table-at-1440-and-1024-px-blocks-at-390-px); it stands until the
+owner objects. Amends [Q-UI-431](#q-ui-431--a-time-in-a-list-is-relative-with-the-absolute-time-as-its-title-a-log-writes-the-moment) for
 the audit log's rows. **Revised in part by [Q-UI-1112](#q-ui-1112--a-navigation-column-sticks-beside-the-page-with-a-scroll-of-its-own-any-other-side-column-sticks-only-while-it-fits)** (R-UI-215): beside the log the event sticks while it fits, and **Close** gives the focus back to its row; the drawer stays refused as in (c).
 
 Context: measured on the renders' data, the log's seven columns needed 1,125 px at their least widths against 697 at 1,024 px and 1,113
@@ -26349,7 +26349,7 @@ an operator needs to compare moments across rows at a glance.
 ### Q-UI-998 · The audit log filters by the resource an event is about, its kind and its identifier
 
 Status: **Decided by the development agent** on 2026-11-23, closing the open finding "The audit log's page cannot filter by a resource";
-the owner reviews it at the walkthrough.
+it stands until the owner objects.
 
 Context: the keys handed to one Bastion are the events `bastion.data_key.handed` whose resource is that registration; the API filters by
 `resourceType` and `resourceId`, the page did not, and the manual sent an administrator with several Bastions to the API. The page's
@@ -26370,7 +26370,7 @@ link. The development agent would revisit (b) if the page gains filter links for
 ### Q-UI-999 · A finding's status stands under its severity and its repository under its package, so the findings keep one form
 
 Status: **Decided by the development agent** on 2026-11-23, closing point 4 of the open finding "Seen by the builder of the screens' first
-round on its renders" for the findings by the rule of Q-UI-969; the owner reviews it at the walkthrough.
+round on its renders" for the findings by the rule of Q-UI-969; it stands until the owner objects.
 
 Context: the report's findings needed 1,005 px at their least widths against 697 at 1,024 px: **Severity**, **Status**, **Identifier**,
 **Package**, **Repository**, **Fixed in** (left out below 64 rem) and **Detected** stood as blocks there.
@@ -26391,7 +26391,7 @@ The development agent would revisit a sort by status if triagers ask for it.
 ### Q-UI-1000 · A malware find's repositories and its time stand under its file
 
 Status: **Decided by the development agent** on 2026-11-23, closing point 4 of the open finding "Seen by the builder of the screens' first
-round on its renders" for the malware finds by the rule of Q-UI-969; the owner reviews it at the walkthrough.
+round on its renders" for the malware finds by the rule of Q-UI-969; it stands until the owner objects.
 
 Context: the dashboard's malware finds needed 1,045 px against 697 at 1,024 px (**File** 15 rem, **Verdict** 14 rem, **Repositories** 12
 rem, **Found**, the action).
@@ -26412,7 +26412,7 @@ spec:** R-MAL-025 of [malware-scanning.md](malware-scanning.md). Code:
 ### Q-UI-1001 · A download rule's note stands under whom it applies to
 
 Status: **Decided by the development agent** on 2026-11-23, closing point 5 of the open finding "Seen by the builder of the screens' first
-round on its renders" by the rule of Q-UI-969; the owner reviews it at the walkthrough.
+round on its renders" by the rule of Q-UI-969; it stands until the owner objects.
 
 Context: a project's settings hold their rules in the settings' column, 688 px at 1,024 px; **Applies to** (14 rem), **Profile** (10 rem),
 **Note** (8 rem) and **Delete** needed 708 px and stacked.
@@ -26427,7 +26427,7 @@ Context: a project's settings hold their rules in the settings' column, 688 px a
 ### Q-UI-1002 · A version's files keep their table: the size and the hash stand under the path
 
 Status: **Decided by the development agent** on 2026-11-23, closing point 7 of the open finding "Seen by the builder of the screens'
-first round on its renders" by the rule of Q-UI-969; the owner reviews it at the walkthrough.
+first round on its renders" by the rule of Q-UI-969; it stands until the owner objects.
 
 Context: a version's **Files** had **File**, **Size**, **SHA-256** (the whole hash cut at 24 characters and its copy button), **Malware
 scan** and **Signature** (12 rem each) and **Download**: an OCI image's one file stood as a block at 1,024 px.
@@ -26446,7 +26446,7 @@ dashes (point 6 of the same finding, the trust anchors' **Remove** likewise). Si
 ### Q-UI-1003 · Without an updater the page names the updater and its setting, and says why no database arrives
 
 Status: **Decided by the development agent** on 2026-11-23, closing the open finding "what Settings › Malware scanning shows on the UI
-stack, where the scanning is on and no updater is configured"; the owner reviews it at the walkthrough.
+stack, where the scanning is on and no updater is configured"; it stands until the owner objects.
 
 Context: on a start without `freshclam` (the role `all`, the UI stack) the page said "This installation runs no
 malware-updater-freshclam pod: no freshclam scanner is configured (`malware.scanner.url` is empty)", the updater's absence in the words
@@ -26464,7 +26464,7 @@ and the setting of the scanner, and its section **Signature database** "None yet
 ### Q-UI-1004 · A page names a person without a principal's syntax
 
 Status: **Decided by the development agent** on 2026-11-23 for point 11 of the open finding "Seen by the builder of the screens' first
-round on its renders", as far as nothing new is decided; the owner reviews it at the walkthrough. **Settled by
+round on its renders", as far as nothing new is decided; it stands until the owner objects. **Settled by
 [Q-UI-1006](#q-ui-1006--every-page-names-a-principal-by-the-username-and-every-other-kind-with-its-kind-as-a-word)**: option (c) is the
 rule of every page.
 
@@ -26513,7 +26513,7 @@ R-SIG-038. Code: `security-audit` of [navigation.ts](../../web/src/app/core/navi
 ### Q-UI-1006 · Every page names a principal by the username, and every other kind with its kind as a word
 
 Status: **Decided by the development agent** on 2026-11-23, settling option (a) of
-[Q-UI-1004](#q-ui-1004--a-page-names-a-person-without-a-principals-syntax) that waited; the owner reviews it at the walkthrough.
+[Q-UI-1004](#q-ui-1004--a-page-names-a-person-without-a-principals-syntax) that waited; it stands until the owner objects.
 
 Context: the pages print who did something from a principal's reference (`user:priya`, `sa:ci-build`, `group:gh-ops`): a file's creator
 and last downloader, a release of the malware or the signature gate, a role binding's principal and granter, a lifted block of the
@@ -26537,8 +26537,8 @@ with and what a search for a person matches. The development agent would revisit
 
 ### Q-UI-1007 · A technical token's description is edited and the token deleted from its row's menu
 
-Status: **Decided by the development agent** on 2026-11-23 as the coordinator of the screens' second round decided it (G5-51); the
-owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-23 as the coordinator of the screens' second round decided it (G5-51); it
+stands until the owner objects.
 
 Context: the API changes a technical token's description and deletes the token (R-AUTH-045), the client had both operations, and no
 screen called them: an administrator had to use the API. A token's row has **Rotate** and **Revoke** as words, which a credential keeps
@@ -26559,8 +26559,8 @@ the frequent actions of its secret stay its words. The development agent sees no
 
 ### Q-UI-1031 · The UI development profile runs in instances, one per builder, and instance 1 is the main checkout's
 
-Status: **Decided by the development agent on 2026-11-23** — selected from the options below (D5 of the triage of 2026-11-23); the
-owner reviews it at the walkthrough. Amends [Q-UI-686](#q-ui-686--the-ui-development-profile-gives-an-anonymous-address-the-budget-of-a-signed-in-reader)'s
+Status: **Decided by the development agent on 2026-11-23** — selected from the options below (D5 of the triage of 2026-11-23); it
+stands until the owner objects. Amends [Q-UI-686](#q-ui-686--the-ui-development-profile-gives-an-anonymous-address-the-budget-of-a-signed-in-reader)'s
 profile only in where it runs.
 
 Context: the profile was one compose project per machine (`quader-ui-dev`, fixed ports) whose state belonged to the checkout. A
@@ -26589,7 +26589,7 @@ configuration hashes of instance 1 equal those of the former file.
 
 ### Q-UI-1044 · An instance of the UI development profile is claimed, not chosen
 
-Status: **Decided by the development agent on 2026-11-23** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-23** — selected from the options below; it stands until the owner objects.
 Amends [Q-UI-1031](#q-ui-1031--the-ui-development-profile-runs-in-instances-one-per-builder-and-instance-1-is-the-main-checkouts).
 
 Context: under Q-UI-1031 a builder named its instance. On 2026-11-23 two builders chose instance 6 a minute apart, and the second
@@ -26611,8 +26611,8 @@ Elsewhere: [web-ui.md](../developer/web-ui.md#instances-one-per-builder).
 
 ### Q-UI-1614 · A claim of an idle checkout is taken over
 
-Status: **Decided by the development agent on 2026-11-27** (B-1127c) — selected from the options below; the owner reviews it at the
-walkthrough. Amends [Q-UI-1044](#q-ui-1044--an-instance-of-the-ui-development-profile-is-claimed-not-chosen).
+Status: **Decided by the development agent on 2026-11-27** (B-1127c) — selected from the options below; it stands until the
+owner objects. Amends [Q-UI-1044](#q-ui-1044--an-instance-of-the-ui-development-profile-is-claimed-not-chosen).
 
 Context: under Q-UI-1044 a claim ends with `make ui-dev-down PURGE=1` or when its checkout is removed. A builder's agent that ends
 leaves its worktree and its claim; on the night of 2026-11-27 every gate found the instances 2 to 8 claimed by finished builders and
@@ -26636,7 +26636,7 @@ Elsewhere: [web-ui.md](../developer/web-ui.md#instances-one-per-builder).
 
 ### Q-UI-1045 · The layout checks' fixtures run in three engines, and Chromium sets text without hinting
 
-Status: **Decided by the development agent on 2026-11-23** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-23** — selected from the options below; it stands until the owner objects.
 Amends [Q-UI-723](#q-ui-723--the-checks-are-tested-on-fixture-pages-in-the-playwright-chromium-not-in-the-angular-test-runner).
 A first form (the fixtures in three engines with two of them marked as failing in Firefox) landed and was taken back the same day:
 the marks held on the development machine and not on the runner, whose Firefox found what the development machine's did not.
@@ -26671,7 +26671,7 @@ then needs a Linux browser on the development machine too.
 
 ### Q-UI-1047 · The UI development profile keeps the release's Sigstore root, and the walk answers a refreshed one
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the backend of the UI development profile (`deploy/ui-dev`) sent nine requests to `tuf-repo-cdn.sigstore.dev` at every start:
 the task `signature-trust-root` refreshes the public Sigstore root (R-SIG-017), verified from the TUF root the release embeds. The render
@@ -26695,7 +26695,7 @@ render, which a test of the task (`internal/signatures/shipped/tuftest`) covers 
 
 ### Q-UI-1048 · A German pass of the renders, for the screens marked for it
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: `make ui-renders` renders in English: the dev server of the profile builds one locale (`development` holds `localize: ["en"]`),
 and every walk finds its controls by English words. German pages were looked at only by hand in the embedded build, and Set up client's
@@ -26721,7 +26721,7 @@ installation shows a screen the pass did not hold.
 
 ### Q-UI-1049 · The renders run in Firefox or WebKit on demand, into a folder of their own
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the layout checks' fixtures run in Chromium, Firefox and WebKit (Q-UI-1045); the screens' renders in Chromium only. The colour
 scale of the severities (Q-UI-860 to Q-UI-862) draws its bands and edges with SVG strokes whose `vector-effect` and rounding differ per
@@ -26740,7 +26740,7 @@ fixtures hold in three engines. The development agent would revisit it if a defe
 
 ### Q-UI-1046 · A journey takes a page's words by their message ID, and the lint holds the ID and the words
 
-Status: **Decided by the development agent on 2026-11-23** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-23** — selected from the options below; it stands until the owner objects.
 
 Context: the screens' rounds of 2026-11-23 changed visible words twice in a way only the pipeline's kind legs showed: a journey
 chose an option by "(generic)" after the option ended in the format's name, and the security dashboard's journey compared a link's
@@ -26763,7 +26763,7 @@ file exists, which makes the words check of this rule a part of it.
 Elsewhere: [e2e.md](../developer/e2e.md#what-a-journey-is).
 ### Q-UI-1060 · What a layout check can hold of the render set's blind spots, and what stays to the eye
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 Continues the reading of 2026-11-23 ([web-ui.md](../developer/web-ui.md#renders-of-every-screen), "What the checks leave to the eye").
 **Corrected in three points by [Q-UI-1170](#q-ui-1170--the-render-checks-see-overlays-and-clipping-as-a-person-does-correcting-q-ui-1060)**
 (2026-11-25): a control beside a framed box, text drawn by CSS and a text cut at the start of a wrapped line had each been seen, and
@@ -26813,7 +26813,7 @@ defect gets its check. The development agent revisits a row when its defect is s
 
 ### Q-UI-1061 · A mirror without its bound offers no run, and says who can set the bound
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: a stored mirror of a well-known registry without its bound is in the state **No bound** (Q-CUR-43): no pass starts, and a
 run answers `422 mirror_unbounded`. The status still offered **Run a pass now** and its menu as active buttons, so the only way to learn
@@ -26844,7 +26844,7 @@ now" and its menu disabled …", "the sentence of a mirror without its bound say
 
 ### Q-UI-1062 · The trend's axis numbers are text of the page beside the drawing
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the trend of the vulnerabilities (R-VULN-022) drew its axis numbers (0, 1,000, 2,000) as `<text>` of its SVG at 11 viewBox units.
 The drawing scales with its width, so the numbers were about 6 px high at 390 px, in Chromium, Firefox and WebKit alike (seen by W15 on
@@ -26870,7 +26870,7 @@ lines …"). Rendered: `vulnerabilities` in the three engines.
 
 ### Q-UI-1063 · Feedback outside forms is the reference's toast at the bottom right, one confirmation at a time
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 The place is the owner's (2026-11-24, 08:02: "Und diese dann bitte unten rechts einblenden, nicht links").
 
 Context: the owner's screenshot of the same morning ("Was sind dass denn für hässlich Notifications?"): after three registries were
@@ -26925,7 +26925,7 @@ that stops, the close button named **Close**), [palette.spec.ts](../../web/src/s
 
 ### Q-UI-1064 · An age and its badge are one value that never breaks
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the layout checks of Test and Release (run 45340888441) failed on the databases of `upstream/clamav` at 1,024 px with the
 `daily` built 8 days ago: the column **Age** held "8 days" over **Outdated** in two lines while the column **Database** had 26 px that
@@ -26960,7 +26960,7 @@ finding; the token lists and the Bastions page with none.
 
 ### Q-UI-1065 · The tooltip is the reference's: the toast's grey, above the element, with an arrow
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the tooltip was a bubble of Quader's inverse surface (`#28272d` in the light scheme, the pale `#ececef` in the dark one), 8 px
 round, under the element. The reference's tooltip (its design system's tooltip, read from its source: `tooltip.scss` on Bootstrap's
@@ -26988,7 +26988,7 @@ the tooltip now reads). Rendered: `profile-tokens-tooltip` (the token's **Rotate
 
 ### Q-UI-1066 · A version's commands are a menu hung from a button with the format's client verb
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 **Revised by the owner on 2026-11-25** ([Q-UI-1240](#q-ui-1240--the-panel-of-a-versions-commands-is-a-tab-per-client-and-set-up-client-at-the-rows-end)): the panel's sections are tabs, one per client, with **Set up client**
 at the row's end; the button stands in a version page's head too ([Q-UI-1241](#q-ui-1241--a-versions-page-has-its-command-behind-the-verbs-button-in-its-head-the-box-is-gone)).
 The request is the owner's (2026-11-24, 09:50, with a picture of `upstream/docker-hub` and one of GitLab's **Code** menu): "Der Kaste
@@ -27056,7 +27056,7 @@ the button and a click outside with the focus back),
 
 ### Q-UI-1067 · Details is the last tab of a repository's page, not a section under its list
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 The tab and its place are the owner's (2026-11-24, 09:50): "Das Details welches unten abgebildet ist, gehört in einen eigenen Reiter. An
 letzter Position."
 
@@ -27095,7 +27095,7 @@ remote repository, the tab's facts, the address of a repository without details)
 [repositories.md](../manual/use/repositories.md#the-content-of-a-repository), [web-ui.md](../developer/web-ui.md).
 ### Q-UI-1070 · The Downloads button stands between Documentation and the theme, and counts what runs
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 The place at the top right is the owner's (T-26, 2026-11-24, 08:20: "Ich will als Admin oben Rechts eine Downlaod Übersicht haben").
 
 | Option | What it means | For | Against |
@@ -27115,7 +27115,7 @@ Docs: [design-language.md](../developer/design-language.md) (the count on an ico
 
 ### Q-UI-1071 · The downloads open in the drawer from the right
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's picture shows a panel that hangs from the button with a title, a close button, a filter, sections and rows.
 
@@ -27133,7 +27133,7 @@ development agent would build (b) if the owner asks for the panel hung from the 
 
 ### Q-UI-1072 · A row says what, what it took and who caused it; a queued one links the queue
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27153,7 +27153,7 @@ the queue is. The development agent would revisit (b) if a cancel of a running f
 
 ### Q-UI-1073 · The panel refreshes by polling while it is seen, and announces nothing
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27168,7 +27168,7 @@ stays quiet for assistive technology. The development agent would revisit (b) if
 
 ### Q-UI-1074 · A tab strip wider than its place scrolls without a scrollbar, with a fade and a chevron at the edge
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: a package version's strip **Dateien, Signaturen, Details, Schwachstellen** at 390 px in German was wider than the window
 and showed a scrollbar under **Schwachstellen** (the render `package-version-oci-not-checked`, 2026-11-24). Every strip of Quader
@@ -27203,7 +27203,7 @@ of [_controls.scss](../../web/src/styles/_controls.scss); the lint rule [tab-str
 
 ### Q-UI-1068 · A stacked row's column name wraps between its words, never inside one
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: in the renders of the pull menu (2026-11-24, 10:30) a Debian repository's versions, opened in its packages at 390 px in German,
 read "Veröffentli" / "cht" for **Veröffentlicht**. Two causes. The versions' list stands in a block of the packages' stacked list and is
@@ -27239,7 +27239,7 @@ and English at every width ("Veröffentlicht" on one line in a column of its own
 
 ### Q-UI-1069 · A column of relative times holds the widest relative time of its language
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the layout package of the morning (Q-UI-1064) left a line: on a reused UI instance the personal token list stacked at 1,024 px
 "as the token's **Created** grows from now to 9 minutes ago", which CI's fresh database would never show. Measured on 2026-11-24 it does
@@ -27283,7 +27283,7 @@ the exception above, and the screens re-rendered without a finding), `profile-to
 
 ### Q-UI-1075 · A view is live by one shared poll that reads in place, and only while it is seen
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's rule of R-UI-213. Eight views polled on their own, each with its own timer and rule, most only while something
 ran and some in a hidden tab too; every other view showed what it read once.
@@ -27309,7 +27309,7 @@ an event stream to the browser.
 
 ### Q-UI-1076 · A status too long for a pill puts its verdict on the badge and the rest after it
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: in the German renders at 390 px (2026-11-24, 11:40 and 12:00) a version's files showed the signature badge
 "Signiert · Signierer nicht vertrauenswürdig" in a stacked row: 269 px as one pill, 41 px wider than the cell's column of values, so
@@ -27346,7 +27346,7 @@ words beside the badges, 416 px it never showed, and the table took the room fro
 
 ### Q-UI-1077 · Below 36 rem of content a fact's term stands above its value
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: in the German renders at 390 px (2026-11-24) a Debian version's **Details** showed the maintainer
 "Platform engineering &lt;platform@example.invalid&gt;" broken inside the address ("&lt;platform@example.inv" / "alid&gt;"), and an
@@ -27378,7 +27378,7 @@ walk in German at 390 px.
 
 ### Q-UI-1080 · A server sends a code, the screen says it, and a raw text folds under Technical details
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-214. Three English server sentences stood in German pages on 2026-11-24; the audit of that day found thirteen more
 screens that bound a server's text, of two kinds: a closed set of cases written out as English sentences (a preview's note, a save's
@@ -27409,7 +27409,7 @@ settings in German, and the lint rule's list of names when a new English member 
 
 ### Q-UI-1100 · A limit is one sentence above the list, a line on its waiting rows and on a bulk, its answer folded
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's tab of 2026-11-25 showed "315 of 315 versions found are queued · Running 4 · Waiting 206 · Done 105" and rows that
 read "Waiting" with a dash under Progress and Failure, while Docker Hub refused every request; nothing on the screen said why, so he read
@@ -27432,7 +27432,7 @@ it go on"; the development agent would revisit (b) if the queue gains a state of
 
 ### Q-UI-1101 · The top bar's panel says the queues a limit holds above Running
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27449,7 +27449,7 @@ closed.
 
 ### Q-UI-1102 · The tab Downloads is live by the shared poll: 5 s while something moves, 30 s otherwise
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It changes
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It changes
 Q-UI-1075's exception for the tab, and R-CUR-018's "every 5 s while something waits or runs" gains the reads in between.
 
 Context: the owner's sentence of 2026-11-25, "Ich will nirgends F5 drücken müssen". The tab kept its own `setInterval` beside `live()`
@@ -27472,7 +27472,7 @@ rate (Q-UI-1075 (c)).
 
 ### Q-UI-1103 · The strip's label reads the queue's counts itself on every other tab, every 30 s
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the label "Downloads · 2 failed" took the counts the tab Downloads passed last; on the content, Upstream and Details the strip
 read them once, and not at all after the tab Downloads had passed some, so a row that failed meanwhile did not show until a reload.
@@ -27490,7 +27490,7 @@ idle cost.
 
 ### Q-UI-1104 · The limit's sentence offers no account: the presets do not say which upstream an account lifts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Docker Hub lifts its limit for callers with an account, and the remote of 2026-11-25 had no credential. A sentence "Add a Docker
 Hub account in the repository's settings to raise the limit" would help, if the screen knew it of the upstream.
@@ -27511,7 +27511,7 @@ Superseded by [Q-UI-1160](#q-ui-1160--a-limit-an-account-would-lift-offers-one-t
 ### Q-UI-1110 · The page is the one thing that scrolls; a list's head scrolls with it
 
 Status: **The rule decided by the owner, 2026-11-25** (R-UI-215, his words there); **the form decided by the development agent** —
-selected from the options below; the owner reviews it at the walkthrough. Revises
+selected from the options below; it stands until the owner objects. Revises
 [Q-UI-68](#q-ui-68--layout-of-the-application-shell-and-the-list-screens) (its "inner scroll with a sticky header" and "a scroll
 region that is focusable") and [Q-UI-427](#q-ui-427--a-table-keeps-no-room-for-a-scrollbar-its-rows-do-not-need) (its "Against";
 no gutter is reserved, as chosen).
@@ -27548,7 +27548,7 @@ and 2.4.11 (the `scroll-padding-top` the latter named did not exist in the code)
 
 ### Q-UI-1111 · An opened item shows its ten newest versions and links all of them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Revises the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revises the
 opened row of R-UI-052.
 
 Context: an item opened in a repository's content listed its versions twenty at a time with **Load more**, in a list of its own inside
@@ -27571,7 +27571,7 @@ that need more at hand.
 
 ### Q-UI-1112 · A navigation column sticks beside the page with a scroll of its own; any other side column sticks only while it fits
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Revises
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revises
 [Q-UI-241](#q-ui-241--the-documentation-tab-is-the-file-browsers-two-panes-a-tree-with-a-search-field-and-the-page) ("each pane
 scrolls on its own") and R-UI-060's layout, [Q-UI-4](#q-ui-4--layout-of-the-policy-editor-and-the-explainer-example-screenshot-requested)
 and R-UI-027 (the sticky preview, which scrolled by itself at `100vh − 8rem`), [Q-UI-997](#q-ui-997--the-audit-log-keeps-five-columns-and-an-opened-event-stands-beside-it-only-where-both-keep-their-form)
@@ -27605,7 +27605,7 @@ the help page's stylesheet (gone with the help area), [policy-editor.scss](../..
 
 ### Q-UI-1113 · The render check inner-scroll measures every box that scrolls by itself, in the window's first height
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Extends
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Extends
 [Q-UI-682](#q-ui-682--the-render-run-measures-the-layout-in-the-page-and-a-finding-fails-the-screen).
 
 Context: R-UI-215 is a rule of every screen, and a region whose height follows the window (`100dvh − X`) no longer overflows once the
@@ -27634,7 +27634,7 @@ changes first.
 ### Q-UI-1180 · A failure carries the facts of its answer on its ApiError
 
 Status: **The rule decided by the owner, 2026-11-25** (R-UI-216, his words there); **the form decided by the development agent** —
-selected from the options below; the owner reviews it at the walkthrough.
+selected from the options below; it stands until the owner objects.
 
 Context: the problem interceptor kept the status, the problem document, the request ID and Retry-After of a failed answer and threw the
 rest away; the upload's own client (no interceptors) kept less. 197 notices and a dozen toasts read an `ApiError`.
@@ -27655,8 +27655,8 @@ document of a download is found too. **Rationale:** the facts belong to the fail
 
 ### Q-UI-1181 · Every failure is said in the reader's language, from its code, else from its status
 
-Status: **The rule decided by the owner, 2026-11-25** (R-UI-216); **the sentences decided by the development agent** — the owner reviews
-them at the walkthrough. Revises R-UI-042's "Unknown codes show the English `detail`" and the same line of R-UI-214.
+Status: **The rule decided by the owner, 2026-11-25** (R-UI-216); **the sentences decided by the development agent** — they stand until the
+owner objects. Revises R-UI-042's "Unknown codes show the English `detail`" and the same line of R-UI-214.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27673,7 +27673,7 @@ exist"); `known` stays false for these, so a field problem of an unknown code st
 ### Q-UI-1182 · The facts stand under the sentence; what can be long is folded
 
 Status: **The rule decided by the owner, 2026-11-25** (R-UI-216: "alle Infos die verfügbar sind"); **the form decided by the development
-agent** — the owner reviews it at the walkthrough.
+agent** — it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27706,7 +27706,7 @@ walkthrough.
 ### Q-UI-1184 · A failed read is offered again, and a failure that may pass is read again by itself
 
 Status: **The rule decided by the owner** (R-UI-213, 2026-11-24; R-UI-216's Retry, 2026-11-25); **the form decided by the development
-agent** — the owner reviews it at the walkthrough.
+agent** — it stands until the owner objects.
 
 Context: Retry stood only for 503 and 0, whether or not the screen had a view to read again; a page whose first read failed stayed
 failed until a reload, and its notice gave way to "Loading." at every retry.
@@ -27732,8 +27732,8 @@ of every screen).
 
 ### Q-UI-1185 · Notices of one cause in one place are one notice, by themselves
 
-Status: **The rule decided by the owner, 2026-11-25** (R-UI-216); **the form decided by the development agent** — the owner reviews it at
-the walkthrough.
+Status: **The rule decided by the owner, 2026-11-25** (R-UI-216); **the form decided by the development agent** — it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27749,8 +27749,8 @@ write only where its own failure would offer Retry). **Rationale:** one cause is
 
 ### Q-UI-1186 · A failure's facts leave out every credential and show a foreign body as text
 
-Status: **The rule decided by the owner, 2026-11-25** (the package's point 8); **the form decided by the development agent** — the owner
-reviews it at the walkthrough. The security page is [data-and-secret-flow.md](../security/data-and-secret-flow.md#a-failed-answer-in-the-browser).
+Status: **The rule decided by the owner, 2026-11-25** (the package's point 8); **the form decided by the development agent** — it stands until the
+owner objects. The security page is [data-and-secret-flow.md](../security/data-and-secret-flow.md#a-failed-answer-in-the-browser).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27763,7 +27763,7 @@ reviews it at the walkthrough. The security page is [data-and-secret-flow.md](..
 
 ### Q-UI-1187 · A compact place says the sentence and opens the whole notice
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27781,7 +27781,7 @@ and its sentence and its upstream's text are R-UI-214's already. **Rationale:** 
 
 ### Q-UI-1188 · The notice's states are measured in make ui-states, and its words in the render set's German pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27796,7 +27796,7 @@ in English and 28 s in German; nothing per format.
 
 ### Q-UI-1189 · A form's error summary folds the answer's report
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27810,7 +27810,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-UI-1195 · A failed read's failure is cleared by its answer, in one form, and a rule refuses the other
 
 Status: **The rule decided by the owner** (R-UI-213, 2026-11-24: never F5; R-UI-216, 2026-11-25); **the form decided by the development
-agent** — selected from the options below; the owner reviews it at the walkthrough. It closes H-1963.
+agent** — selected from the options below; it stands until the owner objects. It closes H-1963.
 
 Context: 49 failures of a resource were made by hand (`computed` of `resource().error()`, in 35 components), and 42 reads of their own
 set their failure to null at the start of the read (in 40 components). Both cleared the notice's failure when its Retry began: the notice gave way to
@@ -27832,7 +27832,7 @@ null after its answer. **Rationale:** the defect was the failure's lifetime, not
 ### Q-UI-1196 · The page's Retry reads its other failed reads with it, and a read that would show a wrong fact shows its failure
 
 Status: **The rule decided by the owner** (R-UI-216: "alle Infos die verfügbar sind"; R-UI-213); **the form decided by the development
-agent** — selected from the options below; the owner reviews it at the walkthrough. It closes H-1962, as far as H-1964 says.
+agent** — selected from the options below; it stands until the owner objects. It closes H-1962, as far as H-1964 says.
 
 Context: a page's reads beside the one its notice reports (the formats, the server's address, the caller's rights, a section's list)
 were read once. Failed with the page, they stayed failed after it came back: the repository's page said "not scanned for
@@ -27857,7 +27857,7 @@ screens of [web-ui.md](../developer/web-ui.md#errors-in-screens-r-ui-216).
 
 ### Q-UI-1197 · The notice says "Trying again." after the person's Retry too, and a list shows no "Loading." under it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: since the notice stays in place (Q-UI-1195), a person's Retry changed nothing visible until the answer; "Trying again." was
 said only for the notice's own read. A list's notice stood above the table's "Loading." while the list read again.
@@ -27883,7 +27883,7 @@ Status: **Decided by the development agent** (a defect of R-UI-216's sentences).
 
 ### Q-UI-1199 · A read the page works without lets a failure that may pass through, and a store reads again after one
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: reads that a page works without answered "none" for every failure: a version's grades (`.catch(() => null)`), the server's
 address ("no base URL configured"), a system repository's switch ("off"), the projects of the start page. The stores of the whole app
@@ -27902,7 +27902,7 @@ once per page load.
 
 ### Q-UI-1200 · A system-only format is left out of every choice for something new, and kept wherever something is found or shown
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's finding of 2026-11-25: the page **New repository** offered **ClamAV definitions**, a format with one public source
 that the product has already, and its form did not even offer the class Remote. The specification had it right
@@ -27935,7 +27935,7 @@ filter of a choice; no code compares a format's name, so a future system-only fo
 
 ### Q-UI-1201 · The form's address of a system-only format shows the chooser with one sentence and its repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `/projects/{project}/repositories/new/clamav` is an address a person can type or keep; the form behind it led into
 `422 format_system_only`.
@@ -27952,7 +27952,7 @@ its name; a reader who sees none gets the first sentence alone. **Applied in the
 
 ### Q-UI-1202 · The filter by class has System as a value of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-UI-1203 shows a repository of a system-only format as **System**. The lists filter by class on the server (`class` of
 `GET /api/v1/repositories`, R-REPO-012), where `upstream/clamav` is of the class `local`. The owner's brief: a reader who filters for
@@ -27998,7 +27998,7 @@ by the server's count ([Q-UI-1217](#q-ui-1217--the-overview-counts-a-repository-
 
 ### Q-UI-1120 · N/A says its state in a word, and its sentence is the cell's description
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It follows the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It follows the
 owner's objection of 2026-11-25 on the opened image's tags ("ich habe auch keine Ahnung ob hier eine geplant ist, es gibt keinen Hinweis
 darauf") and [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-274, which gives every grade its state.
 
@@ -28012,7 +28012,7 @@ darauf") and [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-274, 
 
 ### Q-UI-1121 · A package's versions keep the column Vulnerabilities unless its format is not scanned
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It revises
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It revises
 [Q-UI-377](#q-ui-377--a-list-without-grades-has-no-grade-column) for the package page.
 
 Context: the package page left the column out when every version was N/A, which hid exactly the image whose tags all wait for their scan,
@@ -28027,7 +28027,7 @@ or whose scanner is missing.
 
 ### Q-UI-1122 · A version's page reads fast only while its scan passes on its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The steps of
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The steps of
 R-UI-213's fast cadence bound the rest (`slowingWhile`).
 
 | Option | What it means | For | Against |
@@ -28039,7 +28039,7 @@ R-UI-213's fast cadence bound the rest (`slowingWhile`).
 
 ### Q-UI-1123 · A pending file says why it waits, and one that cannot be checked now is a warning
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It follows
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It follows
 [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-279.
 
 | Option | What it means | For | Against |
@@ -28051,7 +28051,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-1204 · A limit is named in plain words with its value
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It follows
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It follows
 [malware-scanning.md](malware-scanning.md#q-mal-105--the-answer-names-the-bound-by-its-purpose-and-keeps-clamds-name-as-the-signature)
 Q-MAL-105.
 
@@ -28070,7 +28070,7 @@ scan-size limit from an archive nested too deeply, and an auditor could not eith
 
 ### Q-UI-1205 · The scanner's text stands under Technical details wherever the verdict does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -28084,7 +28084,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-1206 · The release dialog says the false alarm of a Go program as a fact, with the manual's page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It follows
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It follows
 [malware-scanning.md](malware-scanning.md#q-mal-106--a-go-programs-false-alarm-stays-unscannable-and-the-product-says-what-tripped)
 Q-MAL-106.
 
@@ -28123,7 +28123,7 @@ The cell of an image's row is [Q-UI-1150](#q-ui-1150--an-images-tags-are-one-lin
 
 ### Q-UI-1150 · An image's tags are one line of facts after the leading tag, and a line each in a block
 
-Status: **Decided by the development agent** (2026-11-25), building Q-UI-1130's screens; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25), building Q-UI-1130's screens; it stands until the owner objects.
 
 Context: Q-UI-1130 says what a row of an image holds (the leading tag, the other tags muted after it, at most four on the opened item
 and then "+N more", every one on the package's page, the signature badge); not how they stand at 1,440 and at 390 px, what a tag of 128
@@ -28150,8 +28150,8 @@ image's other tags…` ([package-versions-model.spec.ts](../../web/src/app/views
 
 ### Q-UI-1151 · An opened item reads its versions again every 3 s while one it shows waits for its scan
 
-Status: **Decided by the development agent** (2026-11-25), closing H-1890 with the rows of Q-UI-1130; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent** (2026-11-25), closing H-1890 with the rows of Q-UI-1130; it stands until the
+owner objects.
 
 Context: the opened item read its versions and their grades again only when its row in the list above changed (R-UI-213): once the
 latest tag was checked, an older tag's scan (queued, scanning, checked) showed only at the next change of the row. The states that pass
@@ -28171,7 +28171,7 @@ and reads nothing. **Applied in the spec:** R-UI-052. Code: `waiting` and its `l
 
 ### Q-UI-1140 · The states of the overlays are measured at the component tier, in the unit-test builder's browser mode
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It revisits
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It revisits
 [Q-UI-723](#q-ui-723--the-checks-are-tested-on-fixture-pages-in-the-playwright-chromium-not-in-the-angular-test-runner) option (b)
 for this target only: the checks' own fixtures stay in Playwright.
 
@@ -28195,7 +28195,7 @@ cost seconds, the pages stay the render set's. The target `test` excludes the `*
 
 ### Q-UI-1141 · The runner's browser is configured in a runner file of its own, with the one Playwright and text without hinting
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the builder's own option `browsers: ["chromiumHeadless"]` makes the provider without launch arguments, and the renders set
 Chromium's text without hinting (`CHROMIUM_TEXT`, Q-UI-1045), without which the runner's Linux measures text up to 3 % wider than the
@@ -28214,7 +28214,7 @@ deduplicated.
 
 ### Q-UI-1142 · A state is measured in two windows, in the light scheme, and fails on any finding
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -28229,7 +28229,7 @@ look of rule 11 and never written in the pipeline.
 
 ### Q-UI-1143 · A dialog's failure is shown in its longest shape, and its validation by the refusal a person meets
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -28243,7 +28243,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-1144 · The error notice in a dialog keeps a paragraph's distance from what is above and below it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the dialog states showed the shared error notice of a failure touching what stands next to it in 13 dialogs (New user, New
 group, New service account, New project, both Bastion dialogs, the issued CI token, a technical token's description, New folder, the
@@ -28262,7 +28262,7 @@ notice is an inline element without a margin; two dialogs (the download limits' 
 
 ### Q-UI-1145 · A comparison of two versions is one table of the dialogs' look, and a block per field on a phone
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the conflict dialog of a save answered 412 (R-UI-042) and the diff before an exposure rule's save (R-EP-017) each compared
 the stored version and the draft in a table of three columns, built twice. With long values the dialog states showed both broken:
@@ -28283,7 +28283,7 @@ the dialog's edge at both widths and the body scrolled sideways.
 
 ### Q-UI-1146 · The person search's list stands in the top layer under its field, not inside the box that holds the field
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the matches of the shared principal field (R-UI-150) hung under the field as an absolutely placed box. In a dialog, whose
 body scrolls, the body cut the list: in **Add member** at both widths only the first match showed, half of it, and the body scrolled
@@ -28302,7 +28302,7 @@ Owners** of New project, the user of a download limit's rule) and in a drawer's 
 
 ### Q-UI-1147 · A token's secret shown once stands in a field as wide as a token
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the secret of a new or rotated token (`<quader-token-secret>`, R-UI-029, R-UI-043; a person's token, a technical token, a
 Bastion's) stood in a field that took the page's whole line: 1,200 px at 1,440 px for a token of 57 characters (`qdr_pat_`, 43
@@ -28319,7 +28319,7 @@ digits and the check), against R-UI-085.
 
 ### Q-UI-1148 · Change maximum names the project it changes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: **Change maximum** of the tab Projects of **Download limits** (R-UI-177) opened with the title, the sentence of what a
 maximum does and the profile: no word said which project's maximum it changes. **Set maximum** asks for the project in its first
@@ -28336,7 +28336,7 @@ field.
 
 ### Q-UI-1149 · An upstream registry's entry says a refusal once, and a refusal of the whole entry at its top
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the dialog of an entry of **Upstream registries**' well-known registries (R-UI-187) put a refusal that names no field of the
 entry (a conflict, the limit per format) after its form, where at 390 px it stood below the window's end and the person who pressed
@@ -28354,7 +28354,7 @@ list's message took every problem below the list's pointer.
 
 ### Q-UI-1190 · An npm tag is a badge on the row of the version it names, with a tooltip that says what it is
 
-Status: **Decided by the development agent** (2026-11-25), on the owner's finding; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25), on the owner's finding; it stands until the owner objects.
 
 Context: on the tab Upstream of `upstream/npmjs` the owner opened `@firebase/ai` and framed two lines above its versions, muted names
 each followed by a version up to the panel's edge (`caching-fdc 2.3.0-caching-fdc.9f17eac6e · canary 2.10.0-canary.bfb9accdc ·
@@ -28382,7 +28382,7 @@ distribution tags…` ([package-detail.spec.ts](../../web/src/app/features/packa
 
 ### Q-UI-1191 · A version shows three tags and "+N more", whose tooltip names the others
 
-Status: **Decided by the development agent** (2026-11-25), with Q-UI-1190; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25), with Q-UI-1190; it stands until the owner objects.
 
 Context: a package may point several names at one version (a pre-release that is `next`, `beta`, `canary` and `rc` at once), and a
 tag's name has no length the registry bounds (`eap-ai-hybridinference` is 22 characters). The image rows show at most four other tags
@@ -28407,8 +28407,8 @@ characters.
 
 ### Q-UI-1192 · An opened upstream package says its state once: the row shows the badge, the head the rule
 
-Status: **Decided by the development agent** (2026-11-25), on the owner's finding of Q-UI-1190; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent** (2026-11-25), on the owner's finding of Q-UI-1190; it stands until the
+owner objects.
 
 Context: the paragraph of an opened package's state repeated the badge its row shows in the column **State** (**Delivered** under
 **Delivered**), and its description was left out for the same reason already. A package looked up by its name has no row above it.
@@ -28469,7 +28469,7 @@ R-UI-102, R-UI-145, R-UI-168, R-UI-169, R-UI-173, R-UI-190, R-UI-193. Code: [app
 
 ### Q-UI-1041 · The Owners and the storage are columns on demand of the start page, for the holder of projects:read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the
 facts are shown on the main list to a holder of `projects:read` as columns on demand, and a plain user's list stays as it is, is the
 owner's (Q-UI-1040); how they are asked for is this decision.
 
@@ -28497,7 +28497,7 @@ projects held"). Rendered: `projects-details` (`admin`, `auditor`).
 
 ### Q-UI-1042 · The repositories of every project are the project list's columns with the project, and no New repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The list
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The list
 itself, its filters by format, class and project, that an administrator sees every repository there and that a repository is created
 in its project are the owner's (Q-UI-1040); its columns and what its head offers are this decision.
 
@@ -28528,7 +28528,7 @@ column a list across projects needs. The development agent would revisit the cop
 
 ### Q-UI-1043 · `/admin` without the dashboard starts at the first entry of the admin side bar, or on the start page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `/admin` started at the dashboard for the holder of `settings:read` (Q-OPS-175) and otherwise at the repositories, or the
 projects for a holder of `projects:read` without the repository capability. Both pages left the admin area (Q-UI-1040).
@@ -28545,7 +28545,7 @@ unchanged in its words). Tests: [admin-home.spec.ts](../../web/src/app/core/admi
 
 ### Q-UI-1050 · A stacked row is a grid of names and values, one field a line
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Supersedes
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Supersedes
 [Q-UI-681](#q-ui-681--a-stacked-row-puts-its-cells-side-by-side).
 
 Context: in the stacked rows of every project's repositories at 390 px (T-25's renders, 2026-11-23) **Format** stood beside
@@ -28578,7 +28578,7 @@ development agent revisits (c) if a list that stacks at 1,024 px or wider grows 
 
 ### Q-UI-1051 · A version's file path is its download
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Revises the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revises the
 column **Download** of [Q-UI-1002](#q-ui-1002--a-versions-files-keep-their-table-the-size-and-the-hash-stand-under-the-path).
 
 Context: a version's **Files** keep their table at 1,024 px (Q-UI-969, Q-UI-1002), and with the widest signature badge, **Signed ·
@@ -28602,7 +28602,7 @@ The development agent revisits (c) if a format adds a third verdict column.
 
 ### Q-UI-1052 · "Token" is neuter in every German text
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: W9's look at the German pages (2026-11-23) found "Token" with two genders: about 36 texts said "das Token", 15 "der Token",
 one page the one and the next page the other.
@@ -28619,7 +28619,7 @@ development agent sees no case for revisiting this. **Applied in the spec:** R-U
 
 ### Q-API-417 · The version list of a package is read a page at a time by a keyset query in the order of publication
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That the version
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the version
 list's statement gets a keyset and a limit, for every format, was set by the coordinator of the findings run of 2026-11-23 after the
 measurement of H-829 ([formats/oci.md](formats/oci.md#h-829--the-package-list-of-a-remote-reads-every-tag-entry-of-an-image-to-count-it)).
 
@@ -28649,7 +28649,7 @@ migration [00113](../../internal/meta/postgres/migrations/00113_version_list_key
 
 ### Q-API-428 · The package view's statements run without the server's JIT compilation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the plans of the measurement of H-829 (2026-11-23) showed PostgreSQL's JIT compiling statements of the package view for 0.3 to
 0.5 s each: the planner costs `package_version_listing` and the tags of a remote OCI repository far above `jit_above_cost` (an estimate of
@@ -28665,7 +28665,7 @@ Context: the plans of the measurement of H-829 (2026-11-23) showed PostgreSQL's 
 
 ### Q-API-429 · The order of a format's versions is a sort key stored with every version row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects
 ([ADR-278](../decisions.md#adr-278--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row)). It revises
 [Q-API-417](#q-api-417--the-version-list-of-a-package-is-read-a-page-at-a-time-by-a-keyset-query-in-the-order-of-publication), which had
 left H-1683 open.
@@ -28708,7 +28708,7 @@ the writer's `versionOrder` and `VersionOrder` in [hooks.go](../../internal/form
 
 ### Q-API-430 · A version row without a stored sort key is ordered by the key its format gives it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It revises
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It revises
 [Q-API-429](#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row), whose migration refused a database
 that held version rows.
 
@@ -28742,7 +28742,7 @@ holding the keyset's bound.
 
 Status: **Decided by the development agent** on the owner's word of 2026-11-25 ("Nächstes Thema, ich wünsche eine Erkennung von
 semantic-versioning. Ich wünsche, dass unsere Software automatisch erkennt, dass 4.16.6 höher ist als 4.2.8, die Darstellung von Versionen
-ist default von der neusten zur ältesten."); the options are the development agent's, the owner reviews them at the walkthrough. It revises
+ist default von der neusten zur ältesten."); the options are the development agent's, they stand until the owner objects. It revises
 [Q-API-417](#q-api-417--the-version-list-of-a-package-is-read-a-page-at-a-time-by-a-keyset-query-in-the-order-of-publication)'s default
 (`-publishedAt`) and, on what the class of a key means,
 [Q-API-429](#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row) and
@@ -28812,7 +28812,7 @@ spec:** R-API-010, R-API-029, R-UI-052, R-UI-110. Code: `Images`, `imageWalk`, `
 
 ### Q-API-433 · A format says which of its versions is a pre-release where it says its order
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 It carries out R-API-029's rule of `latestVersion` (the highest visible stable version) for every format, and revises
 [Q-ARCH-257](architecture.md#q-arch-257--a-minimal-contract-the-npm-concepts-leave-the-shared-types)'s "`ViewAdapter.Prerelease` leaves
 the contract, the exposure adapter's answer is the one definition"
@@ -28846,7 +28846,7 @@ every format (`TestR_ARCH_010_Conformance`).
 
 ### Q-API-434 · A format whose ecosystem has no pre-release calls no version one
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Context: Q-API-433 makes every format with an order answer the question. Debian's versions have no pre-release that every archive uses
 alike ([formats/debian.md](formats/debian.md) R-DEB-002, Q-DEB-17): a `~` sorts a version below the one it precedes and marks an upstream
@@ -28867,7 +28867,7 @@ formats.
 
 ### Q-API-435 · A remote's tag entries carry whether the tag is a pre-release, and the latest tag is read by two indexes
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Context: a remote OCI repository's tags are cache entries, not version rows (R-OCI-036); PostgreSQL derives their sort key from the tag
 (`oci_tag_sort_key`, migrations 00116 and 00123), and `PackageViewLatest` took a remote image's highest tag as its candidate, which is
@@ -28889,7 +28889,7 @@ latest version has one rule across classes. **Applied in the spec:** R-API-029, 
 
 ### Q-API-440 · Deprecation is a member of the view's summary, and the format decides the write
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: npm, NuGet and Ansible Galaxy each have a deprecation, of a version or of a whole package, and it must be marked in every list
 and set where the protocol carries it (R-API-085). npm's message reached its version's page as a member of the format's metadata, which
@@ -28908,7 +28908,7 @@ format needs a deprecation the summary cannot read cheaply. **Applied in the spe
 
 ### Q-API-441 · A package is shown deprecated when its latest version is, and the filter asks the same
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: npm and NuGet deprecate versions, so a package may have deprecated and current versions at once (`npm deprecate pkg@"<2"`); a
 list row names the package and its latest version.
@@ -28926,7 +28926,7 @@ spec:** R-API-085, `PackageViewList` in `package_view.sql`.
 
 ### Q-API-442 · One operation on a repository's package; the format decides the subject
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -28939,7 +28939,7 @@ a virtual one its members', so both answer `409 not_applicable`. **Applied in th
 
 ### Q-API-443 · A suggestion is marked for a repository the caller reads whole
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: the suggestions are read without the aggregation of the list (R-API-062), a package placed in one repository; a repository the
 caller reads in part is decided on the package alone.
@@ -28953,7 +28953,7 @@ caller reads in part is decided on the package alone.
 
 ### Q-API-444 · A Helm chart's deprecation is one bit of its configuration every reader of the version sees
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: a Helm chart says it is deprecated in its `Chart.yaml`, which the chart's config blob holds. The facts of a configuration are
 content and are left out for a caller who may not read the blob (formats/oci.md Q-OCI-273); the lists, the switch, the search suggestions
@@ -28968,7 +28968,7 @@ and the filter `deprecated` read the summary, which carries no content.
 
 ### Q-UI-1300 · One mark: Deprecated is a warning badge, Unlisted a plain one
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: the tab Upstream showed a plain badge "Deprecated" for npm; Ansible's documentation a warning badge for a deprecated option;
 the version page a warning banner. R-API-085 asks for one look wherever a deprecated version or package is listed or named.
@@ -28983,7 +28983,7 @@ it. **Applied in the spec:** R-API-085.
 
 ### Q-UI-1301 · Deprecating is an act in the menu of the version's head, with a small dialog
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -28994,7 +28994,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-UI-1302 · The filter "deprecated" stands in the drawer of the list Packages
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: the plan's search of Ansible collections wants it (W-30 A3); the list **Packages** has a drawer of filters, a repository's
 package list has its filter field only.
@@ -29008,7 +29008,7 @@ package list has its filter field only.
 
 ### Q-UI-1090 · A tab strip takes its tabs closer before it scrolls
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: the version of an Ansible collection has seven tabs (**Dokumentation, Inhalt 1, Dateien, Signaturen, Details,
 Schwachstellen, Import-Protokoll**). In German at 1,024 px, the narrowest window with the pinned sidebar, they were 710 px wide and
@@ -29041,7 +29041,7 @@ does not scroll; one that fits keeps their padding" in [tab-strip.spec.ts](../..
 
 ### Q-UI-1091 · A long German word carries soft hyphens at the joints of its compound, and a heading never breaks inside a word
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: the German heading of the authentication settings, **Authentifizierungseinstellungen** (31 letters), is wider than the
 page's heading of 358 px at 390 px; the page header lets a heading break anywhere (`overflow-wrap: anywhere`, the last resort for a
@@ -29082,7 +29082,7 @@ word longer than the narrowest heading's line carries a soft hyphen at a joint o
 
 ### Q-UI-1092 · The rows a mirror pass filled are rendered from answers changed in the browser
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: a row of a remote's list that a mirror pass filled was not in the render set (W-24, section 12 C of the plan). Such rows
 differ from a client's: many at once, a version count in the hundreds, the pass's time on every row, the size of an index stored in
@@ -29111,7 +29111,7 @@ request asks without `group`.
 
 ### Q-UI-1160 · A limit an account would lift offers one to each reader where that reader adds it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Supersedes
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Supersedes
 [Q-UI-1104](#q-ui-1104--the-limits-sentence-offers-no-account-the-presets-do-not-say-which-upstream-an-account-lifts), whose option (b)
 it is.
 
@@ -29143,7 +29143,7 @@ says nothing of it: its line leads to the tab. **Rationale:** the person who mee
 
 ### Q-UI-1161 · An account the configuration declares is read-only on the registry's page: its source and its files' state, no value
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an account from `repositories.upstream_accounts` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-077) is changed
 in the Helm values, not on the page, and its value is in a Secret the page never reads. A CI issuer of the configuration already shows a
@@ -29161,7 +29161,7 @@ lock line and a read-only form (R-CI-001).
 
 ### Q-UI-1162 · The files' state is a word among the facts, and a warning that says what fails until when
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a Secret that does not exist yet starts every pod and fails that registry's fetches
 ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-485); no alert tells it.
@@ -29178,7 +29178,7 @@ keys; a Secret reaches the pods within two minutes."
 
 ### Q-UI-1170 · The render checks see overlays and clipping as a person does, correcting Q-UI-1060
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 Corrects [Q-UI-1060](#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye) in three points.
 
 Context: a reading of the layout defects found by eye from 2026-11-12 to 2026-11-25 (the owner's objections, the plan's W-items, the
@@ -29216,7 +29216,7 @@ threshold). The first run of the whole English set with the checks found one sha
 
 ### Q-UI-1171 · A state with an open overlay is pictured and measured in the window a person has
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: the render grows the window by what the content panel hides, so that a picture shows a page's whole length. A dialog is at
 most the window's height less 2 rem (`_dialog.scss`), its body scrolls; a drawer is the window's height (`100dvh`, `drawer.ts`); a
@@ -29236,7 +29236,7 @@ was as long as the page, and a menu had room below it that no window has.
 
 ### Q-UI-1172 · A walk's state is taken at the widths and in the schemes its screen names for it
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: every state of a walk is taken at the run's three widths and the screen's own, light and dark. A state that only an overlay
 changes (a menu, a drawer, a dialog) shows nothing at 1,024 px that 1,440 and 390 px do not (a dialog is at most 52 rem, a drawer 24 rem,
@@ -29257,7 +29257,7 @@ with its reason in the walk.
 
 ### Q-UI-1173 · A breadcrumb's separator ends the step before it
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: the check `separator-start` found the slash of the breadcrumb bar at the start of its second line at 390 px: "Projects /
 platform / Repositories / collections" over "/ Set up client" (Set up client, a repository's Details). The separator was the `::before`
@@ -29279,7 +29279,7 @@ so for that reason.
 
 ### Q-UI-1225 · A test says the server's verdict with one tone table
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: two screens of the connection test (a project's remote repository and the admin area's upstream registries) each built the
 verdict from the status with rules of their own, and the admin area's called an accepted account at Docker Hub an error (the owner,
@@ -29302,7 +29302,7 @@ case: an accepted account at a token registry, and the same registry without one
 
 ### Q-UI-1226 · A test's result shows what it learned, in one shared component with Copy report
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner, 2026-11-25, at **Admin area › Upstream registries › Docker Hub**: one line with a warning sign and nothing else,
 "eine Fehlermeldung ohne technische Details, was mich und dich überhaupt nicht weiter bringt." His rule of the same morning, R-UI-216,
@@ -29338,7 +29338,7 @@ English and German.
 
 ### Q-UI-1227 · An issuer's key error shows its facts without a click
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the issuer's **Keys** tab said the failure of the last fetch in words ("The issuer answered with the error status 502.") and
 folded the stored line (`http_status status=502 host=gitlab.example.com`) under Technical details: the host the fetch asked was a click
@@ -29358,7 +29358,7 @@ away. The line holds the failure class, the status and the host, never bytes of 
 
 ### Q-UI-1228 · Every place that tests something, and the form of its result
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's rule that a decision at one place holds for every place (2026-11-19) applied to Q-UI-1226: every "Test …" of the UI
 that shows a result was looked up (2026-11-25) and given the form, or recorded with why it has it already.
@@ -29388,7 +29388,7 @@ their lists.
 
 ### Q-UI-1210 · The conflict dialog names a field by the form's label and shows a value as the form does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found on
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found on
 a picture of the dialog states (`conflict`, `diff` of `make ui-states`): the dialog of a save answered 412 named each field by its API
 member (`includePatterns`, `upstreamUrl`) and showed every value as JSON (`["a","b"]`, `true`, `"https://…"`), so a reader compared what
 the form calls **Include patterns**, one pattern per line, with a quoted array of strings.
@@ -29410,7 +29410,7 @@ milliseconds), the states `conflict` and `diff` of `make ui-states` (labels, a l
 
 ### Q-UI-1211 · Every monospace text takes the token's face, set once on code, kbd, pre and samp
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found on the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found on the
 pictures of the new error notice (its status, its call and its request ID) and of digests, commands and keys: every `code` stood in the
 browser's default monospace face, Courier on macOS. The token `--quader-font-mono` (`ui-monospace, SFMono-Regular, Menlo, monospace`)
 was named by a few fields only (an address, a command, a claim editor); `code`, `kbd` and `samp` had no rule, and four stylesheets wrote
@@ -29430,7 +29430,7 @@ the monospace face: Q-UI-128 took the reference's sans face, Inter with `cv05`, 
 
 ### Q-UI-1212 · Every overlay gives its links the page's look, without a weight of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found on the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found on the
 pictures of the drawers: the links of the top bar's **Downloads** (a download's repository, **Show in queue**, **About downloads from
 upstreams**) stood in the browser's underlined blue and violet. A drawer is the CDK's dialog in the overlay container, outside
 `quader-root`, whose rules `.content a` and `.bare a` (`_shell.scss`) give a page's links their colour, and outside `.dialog-body`,
@@ -29448,7 +29448,7 @@ of the render set, both schemes, 1,440 and 390 px.
 
 ### Q-UI-1213 · A value in running text is one code that moves whole to the next line while it fits on one
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found on the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found on the
 upstream registry's page at 390 px, English and German: "The credential is sent to auth.docker.io and registry-" / "1.docker.io." The
 sentence was one string with the hosts joined into it, so the browser broke it where it may break any text, at a hyphen. A Secret's
 name on the same page had been held whole that day by a rule of its own (`.secret-name { white-space: nowrap }`, Q-UI-1161), which
@@ -29484,8 +29484,8 @@ at its value).
 
 ### Q-UI-1615 · A value and the punctuation after it stay on one line
 
-Status: **Decided by the development agent** on 2026-11-27 (batch H, from the render of batch F) — selected from the options below; the
-owner reviews it at the walkthrough. Found on **Set up client** at 390 px: "The snippets read it from QUADER_TOKEN" / "." The value of
+Status: **Decided by the development agent** on 2026-11-27 (batch H, from the render of batch F) — selected from the options below; it
+stands until the owner objects. Found on **Set up client** at 390 px: "The snippets read it from QUADER_TOKEN" / "." The value of
 Q-UI-1213 is its own box (`inline-block`), and a line may break after any such box, even before a full stop.
 
 | Option | What it means | For | Against |
@@ -29504,7 +29504,7 @@ only the placeholders of its source.
 
 ### Q-UI-1219 · A sentence that names the reader or a kind of caller is a unit of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found by the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found by the
 owner on 2026-11-25 in the German tab Downloads of a remote, the head of a bulk: "Gestartet von Sie" ('"Gestartet von Sie" ist falsch.
 "Gestartet von Ihnen"'). `starterText` gave the cell's word for the reader, "You" ("Sie"), and the template put it into the unit
 "Started by {{ who }}", so English read "Started by You" with a capital in the sentence and German the nominative after "von". The
@@ -29533,7 +29533,7 @@ answers the bulk whose rows run as started by the reader and the expanding one a
 
 ### Q-UI-1214 · A scan's state is a warning where an administrator must repair something, and neutral otherwise
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found on the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found on the
 pictures of the lists of versions and images and the version's line: the vulnerability cell's "Scan failed", "No scanner" and "No
 database" stood in the text's colour beside the grey N/A shield, while the malware cell's kindred states ("No scanner", "No
 signatures", "Could not be checked") stood in amber with their icon ([malware-scanning.md](malware-scanning.md) R-MAL-024: "the last two
@@ -29553,7 +29553,7 @@ malware's `tone` of [malware-status.ts](../../web/src/app/shared/malware/malware
 
 ### Q-UI-1215 · A resolved title that repeats the step before it adds no step
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found by
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found by
 opening the creation form's address with a format the installation does not have: the page is the chooser with its notice, and the
 trail read "New repository / New repository". The form's route resolves its title ("New OCI (Docker) repository"), and for an unknown
 format it answers the chooser's title, which the trail added again: its rule left out a repeated step only where the link was the same
@@ -29570,7 +29570,7 @@ Test: `R-UI-002 R-UI-080 the creation form of an unknown format is the chooser` 
 
 ### Q-UI-1216 · A list others write is read every 30 s, and a measured call is one that answered
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The gap
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The gap
 H-1871 of 2026-11-25: in the measurement of an open tab ([web-ui.md](../developer/web-ui.md#what-an-open-tab-asks-of-the-server-measured))
 the audit log (every 30 s) and the security dashboard's findings (every 60 s) sent no read during 60 and 75 s of a seen tab. Traced the
 same day with marks in `live` and `PagedResource.refresh`: both lists did read at their interval and the answers arrived and replaced the
@@ -29594,7 +29594,7 @@ the spec:** R-UI-213. Code: [vulnerability-report.ts](../../web/src/app/features
 
 ### Q-UI-1217 · The overview counts a repository as the screens show its class
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The gap
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The gap
 H-1980: the card **Repositories** of the admin dashboard counted `upstream/clamav` under **Local**, while every list shows it as
 **System** (Q-UI-1203) and the list filtered by Local leaves it out, one repository apart. The count is the server's
 (`GET /api/v1/system/overview`, `counts.repositories.byClass`), by the document's class.
@@ -29614,7 +29614,7 @@ ClamAV repository; milliseconds) and the dashboard's case of R-UI-038 in
 
 ### Q-UI-1231 · A screen whose every state an overlay alone changes is loaded at the widths its states are taken at
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: `states` (Q-UI-1172) leaves a state's picture out at a width, but the run still loads the screen there and walks it: a screen
 whose every state is a menu or a drawer was loaded at 1,024 px, its menus opened and closed, for no picture. The page and shell states of
@@ -29633,7 +29633,7 @@ whose every state is a menu or a drawer was loaded at 1,024 px, its menus opened
 
 ### Q-UI-1232 · The page and shell states the render set did not open are taken in the full stack, once each
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: the inventory of the render guard's blind spots (2026-11-25) named the menus, drawers, closed sections and pages of their own
 that need the real page and shell behind them, and that no walk opened: the shell's theme, user and language menus, the maintenance
@@ -29666,7 +29666,7 @@ screen's first load). The first runs found nineteen defects in twelve components
 
 ### Q-UI-1233 · A long name in a chip or in a button of a field is cut with an ellipsis, never broken
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: the first pictures of a stored policy and a CI mapping with the seed's long names showed a person-search chip of a CI mapping's
 principal 119 px past the page at 390 px, a policy picker's chip in two lines, and a policy's buttons of the project's repositories with
@@ -29708,7 +29708,7 @@ no animation), the first stone is lit. **Applied in the spec:** R-UI-217. Code: 
 
 ### Q-UI-1230 · A load shows after 300 ms, by the stylesheet, in the place its content will take
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-UI-217: a fast
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-UI-217: a fast
 answer shows no spinner.
 
 | Option | What it means | For | Against |
@@ -29723,7 +29723,7 @@ Code: [_spinner.scss](../../web/src/styles/_spinner.scss), [loading.ts](../../we
 
 ### Q-UI-1237 · Under reduced motion no light travels: the first stone stays lit and the mark breathes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-UI-217.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-UI-217.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -29735,7 +29735,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-1238 · A live view's read again shows no spinner
 
-Status: **Decided by the development agent**, as the brief of the package said; the owner reviews it at the walkthrough. R-UI-213,
+Status: **Decided by the development agent**, as the brief of the package said; it stands until the owner objects. R-UI-213,
 R-UI-217.
 
 | Option | What it means | For | Against |
@@ -29750,7 +29750,7 @@ empty list the data table would have shown its load in place of the empty senten
 
 ### Q-UI-1239 · A lint rule refuses a load without the spinner by its sentence, its list, its button and a spin of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-UI-217.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-UI-217.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -29763,8 +29763,8 @@ R-UI-217 and the render walk `loading-states`. **Applied in the spec:** R-UI-217
 
 ### Q-UI-1234 · A new question shows its load, never the answer of the question before
 
-Status: **Decided by the development agent** on the owner's case of 2026-11-25 (the tab Upstream of `upstream/galaxy`); the owner reviews
-it at the walkthrough. R-UI-217.
+Status: **Decided by the development agent** on the owner's case of 2026-11-25 (the tab Upstream of `upstream/galaxy`); it stands until the
+owner objects. R-UI-217.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -29782,7 +29782,7 @@ top bar's search (suggestions, as above). **Applied in the spec:** R-UI-217. Tes
 
 ### Q-UI-1235 · A busy button spins where the person pressed, by its flag or by the writes its press started
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-UI-217: "a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-UI-217: "a
 busy button keeps its label and gets the spinner in front, disabled while it works".
 
 | Option | What it means | For | Against |
@@ -29799,7 +29799,7 @@ the person pressed and where the answer comes. A switch whose answer is open sho
 
 ### Q-UI-1236 · The first paint holds the spinner until the first screen stands
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-UI-217, the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-UI-217, the
 owner's "der OIDC Login ebenso".
 
 | Option | What it means | For | Against |
@@ -29815,7 +29815,7 @@ the page unloads (owner, 2026-11-30, R-UI-217); the break-glass form's **Sign in
 ### Q-UI-1240 · The panel of a version's commands is a tab per client and Set up client at the row's end
 
 Status: **Decided by the owner on 2026-11-25** (the tabs, their order and **Set up client** at the row's end); the details below were
-**decided by the development agent** — selected from the options below; the owner reviews them at the walkthrough. The owner's words, at
+**decided by the development agent** — selected from the options below; they stand until the owner objects. The owner's words, at
 an image's **Pull**: "der pull-hover soll mit einem Reiter ausgestattet sein, links docker, rechts daneben podman, dann platz und daneben
 ein button set up client, der einen weiterleitet." His rule: what he decides at one format holds for every format and every place that
 shows the same thing.
@@ -29858,8 +29858,8 @@ tabs, npm's four), the journey `08-packages`; rendered `repository-*-menu` with 
 ### Q-UI-1241 · A version's page has its command behind the verb's button in its head; the box is gone
 
 Status: **Decided by the owner on 2026-11-25** (the box goes, the command is behind a button as an image's **Pull**, for every format);
-the details below were **decided by the development agent** — selected from the options below; the owner reviews them at the
-walkthrough. The owner's words, at `community.docker 5.4.1`: "ich finde der eingerahmte Platz ist verschwendet, dieses Feld, in dem die
+the details below were **decided by the development agent** — selected from the options below; they stand until the
+owner objects. The owner's words, at `community.docker 5.4.1`: "ich finde der eingerahmte Platz ist verschwendet, dieses Feld, in dem die
 Installation der Collection beschreiben ist, gehört hinter einen Button wie bei docker image 'pull' mit einer hover-maske. Du musst dir
 solche Angaben von mir echt selbstständig merken und auch auf andere Registries anwenden."
 
@@ -29894,8 +29894,8 @@ disabled and the system notes, ClamAV, no clients), [package-version.spec.ts](..
 ### Q-UI-1242 · A package's address is its newest version where its format leads with its documentation; its table is `…/-/versions`
 
 Status: **Decided by the owner on 2026-11-25** (a collection's name, and an npm and a NuGet package's, leads to its newest version's
-documentation, R-UI-218); the addresses were **decided by the development agent** — selected from the options below; the owner reviews
-them at the walkthrough.
+documentation, R-UI-218); the addresses were **decided by the development agent** — selected from the options below; they stand until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -29915,7 +29915,7 @@ address. The breadcrumb of the table is Packages › the package › **Versions*
 
 ### Q-UI-1243 · The switch between the versions is a menu of the ten newest in the head, with a link to all
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -29957,7 +29957,7 @@ cases of the sentences in [grade-words.spec.ts](../../web/src/app/shared/vulnera
 
 ### Q-UI-1245 · A version without documentation opens on its first tab with content, and its README tab says so
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner's
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner's
 rule is per package, by what is there ("wenn die dafür notwendigen Metainformationen vorhanden sind").
 
 | Option | What it means | For | Against |
@@ -29978,7 +29978,7 @@ asked), the journey `21-visibility`.
 
 ### Q-UI-1246 · An entry's parameters and return values are two columns, as the documentation site has them
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Context: the first render of a real module's page (twenty options, three levels of suboptions) showed the six columns of R-UI-061 (Name,
 Type, Required, Default, Choices, Description) and the five of the return values standing as blocks at 1,440 and 1,024 px: the page pane
@@ -29999,7 +29999,7 @@ table (`tables` in `screens.ts`), so a table that stands as blocks from 1,024 px
 
 ### Q-UI-1250 · The commands of an OCI artifact are its kind's: Helm for a chart, Docker and Podman for an image
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 [formats/oci.md](formats/oci.md) R-OCI-041, R-OCI-042.
 
 | Option | What it means | For | Against |
@@ -30019,7 +30019,7 @@ package list and the search offer no command and need no kind.
 
 ### Q-UI-1260 · A version a remote holds and does not deliver says so at the top of its page, for every format
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 Found while building [ansible.md](formats/ansible.md) R-ANS-056: a role a remote's rules block had a page that looked like any other, and
 its install panel said that the remote was disabled. The version details carried the reason already (`repositories[].unavailableReason`,
 R-CUR-014), and no screen read it.
@@ -30034,7 +30034,7 @@ R-CUR-014), and no screen read it.
 
 ### Q-UI-1261 · A package's address is its key, its title its name, and the search finds the name
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: a role a remote read is the package `role/<id>` with the display name `<owner>.<name>` ([ansible.md](formats/ansible.md) R-ANS-056).
 The lists linked a package by its display name, which the lookup normalizes by the format's name rule: `geerlingguy.pip` is read as a
@@ -30050,7 +30050,7 @@ collection, `geerlingguy.php-versions` as no name at all, so the link led nowher
 
 ### Q-UI-1270 · A Debian package's relations are the dependency block, one line per group, its alternatives side by side
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 W-30 (G8) asks that a Debian package's Depends read like an npm package's dependencies, in the blocks of the other formats, and that a
 later package unifies the blocks.
 
@@ -30069,7 +30069,7 @@ of [package-version-view.html](../../web/src/app/views/packages/package-version-
 
 ### Q-UI-1271 · The source package of a Debian version links to the package list of its binaries
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30081,7 +30081,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-UI-1272 · A Debian package's changelog is a tab, its copyright a fold, its files a section of Files
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 CLAUDE.md's rule: the description, the homepage and the relations stand on the page; the changelog, the copyright and the file list are
 details on demand; one scrollbar per page.
 
@@ -30102,7 +30102,7 @@ spec:** R-UI-111. Code: [deb-contents.ts](../../web/src/app/views/packages/deb-c
 
 ### Q-UI-1280 · A role's entry points are sections of its page before its README, and the changelog is a file of Documentation with a head
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: a role's entry point (R-ANS-052) has a head, prose and options; the README was the whole role page so far. The changelog
 (R-ANS-053) is Markdown that starts with its first version, so it has no title of its own, and its source can be cut where the README
@@ -30134,7 +30134,7 @@ Status: **Decided by the owner** on 2026-11-25 (working paper W-30, d2 = b: "üb
 
 ### Q-UI-1291 · The page of a name lives in the project's packages, and across every project
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30146,7 +30146,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-UI-1292 · Who may publish is shown to a reader of the configuration, in plain words, naming no principal
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30159,7 +30159,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-UI-1293 · A name's namespace is a link of its own in lists, hits and heads
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30171,7 +30171,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-UI-1294 · NuGet, Debian and generic files have no name page
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30182,7 +30182,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-UI-1310 · The inventory of 2026-11-26: what still differed between the formats, and what G3 closed
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 W-30 G3. The plan was written before six packages landed; the builder rendered the tab Details and the table of versions of every
 format on the main of 2026-11-26 (`package-version-*-details`, `package-*-facts*`, a package of each format with every block filled)
 and put them side by side. What differed then, and what holds now:
@@ -30210,7 +30210,7 @@ spec:** R-UI-110, R-UI-111, R-UI-221, R-UI-222, R-API-029.
 
 ### Q-UI-1311 · Every format's dependencies are one block, a group per kind in the format's words
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30226,7 +30226,7 @@ most 60 per version. **Applied in the spec:** R-UI-221. Code: `DependencyList` o
 
 ### Q-UI-1312 · Keywords and tags are one block of chips that open the package list
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30242,7 +30242,7 @@ by them. **Applied in the spec:** R-UI-221, R-API-029.
 
 ### Q-UI-1313 · A version's links are one row under its facts in every format
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30254,7 +30254,7 @@ R-UI-221. Code: `VersionLinks` of [version-facts.ts](../../web/src/app/views/pac
 
 ### Q-UI-1314 · An image's date is Pushed or Fetched on every screen
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30267,7 +30267,7 @@ R-UI-111, R-UI-222. Code: `arrivedLabel` of [content-shape.ts](../../web/src/app
 
 ### Q-UI-1315 · An install script is said under the facts, where a person decides
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30280,7 +30280,7 @@ R-UI-221.
 
 ### Q-UI-1316 · A size is said in the unit a person reads, wherever it stands
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30292,7 +30292,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-UI-1330 · A generic file's Download is a split button: the browser download first, the clients' commands behind the chevron
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: the owner's rule of 2026-11-25 puts a client's command behind the verb's button with a panel (R-UI-218, Q-UI-1240). A file's
 page had a **Download** link that saves the file through the browser, with the person's sign-in and the download limits' notice
@@ -30310,7 +30310,7 @@ page had a **Download** link that saves the file through the browser, with the p
 
 ### Q-UI-1331 · A file's download address stands in the panel, above its clients
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30323,7 +30323,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-UI-1332 · The check of a download is the second line of each client's tab
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30337,7 +30337,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-UI-1333 · A file's media type reads as a word with the type beside it
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30350,7 +30350,7 @@ R-GENERIC-017. Code: [media-type-words.ts](../../web/src/app/features/repositori
 
 ### Q-UI-1334 · A folder's upload command is the chevron of Upload files
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30363,7 +30363,7 @@ spec:** R-UI-011, R-GENERIC-017. Code: the toolbar of
 
 ### Q-UI-1335 · A generic file's row has Download with its panel where a package's row has its verb
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30380,7 +30380,7 @@ spec:** R-UI-010. Code: the row of [repository-files.ts](../../web/src/app/featu
 
 ### Q-UI-1317 · The breadcrumb names a package by its name where its address holds its key
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 A role read through a remote is addressed by its key `role/16` and named `geerlingguy.pip` (Q-UI-1261); its breadcrumb read the key
 (H-2124 of [formats/ansible.md](formats/ansible.md), which this decision closes and removes).
 
@@ -30394,7 +30394,7 @@ A role read through a remote is addressed by its key `role/16` and named `geerli
 
 ### Q-UI-1318 · A version's downloads and an image's digest stand under a cell the table has
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 W-30 G3 planned a column **Downloads** in every table and a column **Digest** in an image's. Rendered, either column put the table of npm
 and of an image into blocks at 1,024 px beside the side bar, which it was not before (Q-UI-969: one form at 1,440 and 1,024 px).
 
@@ -30408,7 +30408,7 @@ and of an image into blocks at 1,024 px beside the side bar, which it was not be
 R-UI-222.
 ### Q-UI-1320 · Upload collection stands in the toolbar of the collections, where Upload files stands
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: the repository's page has **Set up client**, **Settings** and a menu in its head; a generic repository's folder has **Upload files** at the
 end of its toolbar (Q-UI-512). The owner's rule: one pattern for the reader, an act only for who may use it.
@@ -30426,7 +30426,7 @@ end of its toolbar (Q-UI-512). The owner's rule: one pattern for the reader, an 
 
 ### Q-UI-1321 · Upload collection is one file, the repository and the import log, and reads nothing again
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: the owner's "simple by default" (2026-11-12) and "no view needs a reload" (R-UI-213). A publish is processed in the request, and its task is
 final when it is created (Q-ANS-8).
@@ -30442,7 +30442,7 @@ final when it is created (Q-ANS-8).
 
 ### Q-UI-1322 · A completed upload shows its import log and leads to the version's page on a press
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30454,7 +30454,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-UI-1323 · A role's page offers Upload collection with the project's repositories the reader may publish into
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: a role is published inside a collection (Q-ANS-110), and its page says so with a link to the manual; the role itself is held by a remote
 repository, which takes no publish.
@@ -30469,7 +30469,7 @@ repository, which takes no publish.
 
 ### Q-UI-1324 · An Ansible namespace's page offers Upload collection in its head
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: Galaxy's upload stands on a namespace's page. Quader's page of a name (R-UI-220, Q-UI-1290) is made from what exists; it names the
 repositories that decide a publish into the name only to a reader of their configuration, while the dialog's choice is by `deploy`.
@@ -30487,8 +30487,8 @@ R-ANS-061. Code: `collectionUpload` of
 
 ### Q-UI-1340 · An upstream package's README shows its first 24 rem, and the versions follow
 
-Status: **Decided by the development agent on 2026-11-26** (W-30 G2) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-30 G2) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-CUR-028 puts an upstream package's README on the tab Upstream. The owner's example is Galaxy's page, which shows the newest
 version's documentation first; the tab's own reader wants the version rows and their switches, and a README of 300 lines must not push them
@@ -30513,7 +30513,7 @@ say in one line what comes with a stored version. **Applied in the spec:** R-CUR
 
 ### Q-UI-1336 · A command keeps its credential off the command line where the client can, and says so where it cannot
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 It applies the owner's choice for curl ([formats/generic.md](formats/generic.md) Q-GENERIC-9) to every place that shows a command with a
 credential.
 
@@ -30558,7 +30558,7 @@ R-ANS-025's table; code: [setup_verify.go](../../internal/api/v1/setup_verify.go
 
 ### Q-API-455 · Who depends on what is one side table, written where a version's facts are written
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: R-API-086 asks which packages depend on a package. The dependencies are in each format's own rows (an npm manifest, NuGet's
 metadata, Debian's control paragraph, an Ansible collection's map), in four shapes; a read across them by name would parse every row.
@@ -30579,7 +30579,7 @@ format is added whose dependencies name packages of another format. **Applied in
 
 ### Q-API-456 · Used by lists each dependent once, by its newest version that depends, across the projects the reader may read
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30595,7 +30595,7 @@ Revisit if the owner wants (b) for a format ([H-2223](#h-2223--used-by-does-not-
 
 ### Q-API-457 · A Debian package is used under the names it provides, and every alternative counts
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: a Debian package depends on a virtual name (`mail-transport-agent`) that other packages provide, on `a | b`, and on `python3:any`.
 
@@ -30610,7 +30610,7 @@ A version's rows are those of every file of it, each architecture's. **Applied i
 
 ### Q-API-458 · A dependent the reader may not read is not read
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: W-30 C.4: "Used by" is not counted across repositories the reader cannot read; the brief adds that a hidden dependent must not
 change the answer's time in a way a caller could measure cheaply.
@@ -30626,7 +30626,7 @@ same for every package. **Applied in the spec:** R-API-086. Code: `view.Service.
 
 ### Q-API-459 · The list filters by dependsOn as by keyword, planned for its values
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: the package list reads every visible version (132 ms for 50,000 packages without a text); the filter must add nothing to it per
 row while it is not asked.
@@ -30644,7 +30644,7 @@ packages and 5,000 dependents: 150 to 160 ms, the slowest of twelve 172 ms. **Ap
 
 ### Q-API-465 · A unit's malware state is its deciding part's member, with three members of the unit
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: W-36's plan (D.1) drew the member of a package and a version with its own names for the check (`checkedAt`, `signatures`), where a
 file's member says `scannedAt`, `database` and `databaseBuiltAt`.
@@ -30658,7 +30658,7 @@ file's member says `scannedAt`, `database` and `databaseBuiltAt`.
 
 ### Q-API-466 · A folder's file carries the file's member, and an image's page lists the parts its files do not
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30670,8 +30670,8 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-API-467 · The upstream view and the download queue carry the state of the stored versions they name
 
-Status: **Decided by the development agent** on 2026-11-26 (W-36's plan, B.1 rows 15 and 17) — selected from the options below; the
-owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 (W-36's plan, B.1 rows 15 and 17) — selected from the options below; it
+stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30684,7 +30684,7 @@ spec:** [malware-scanning.md](malware-scanning.md) R-MAL-039.
 ### Q-API-468 · The scan controller and the coverage are two reads, each for the page that shows it
 
 Status: **Decided by the development agent** on 2026-11-26 (W-36's plan, D.3) and built on 2026-11-27 — selected from the options below;
-the owner reviews it at the walkthrough.
+it stands until the owner objects.
 
 Context: what the scan controller sees is the administrator's (**Settings › Malware scanning**), how current the checks are the auditor's
 (**Security audit › Malware**, the owner's note of Q-MAL-5: "Der Administrator hat das Settings, Funde gehen in Security-Dashboard"). Both
@@ -30794,7 +30794,7 @@ catalog's text names both. An unknown id answers `404`. **Applied in the spec:**
 
 ### Q-UI-1350 · Used by stands under the dependencies, in their block
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -30809,7 +30809,7 @@ R-API-086. Code: `UsedBy` of [used-by.ts](../../web/src/app/views/packages/used-
 
 ### Q-UI-1351 · Past 50, the section says how many more and leads to the project's package list
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: the plan's "and N more" leads to the package list filtered by the dependency; the screen's package list is a project's (Q-UI-129),
 the section reads every project the reader may read (Q-API-456).
@@ -30824,7 +30824,7 @@ the section reads every project the reader may read (Q-API-456).
 
 ### Q-UI-1370 · A link to a screen whose script is gone loads its address from the server, and a failed navigation is said
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the owner, 2026-11-26, 08:40, of a remote's list of images in his development profile: "In dieser Übersicht kann man nicht mehr
 auf die Images klicken um zu den Details des Images zu kommen. In z.B. Ansible funktioniert das." The link was there and led to the
@@ -30859,7 +30859,7 @@ opening the address in a new tab costs. The development agent would revisit it w
 ### Q-UI-1360 · Many forms of installing a package: the clients stay the tabs, a select Form stands in a client's tab
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below and by the renders at 390, 1,024 and
-1,440 px; the owner reviews it at the walkthrough.
+1,440 px; it stands until the owner objects.
 
 Context: [formats/nuget.md](formats/nuget.md) R-NUGET-037. nuget.org shows eight forms of a library as eight tabs; Quader's panel is a tab
 per client with **Set up client** at the row's end (Q-UI-1240), and npm's four tabs already put the button on a line of its own at 390 px.
@@ -30882,7 +30882,7 @@ Package Management"). **Applied in the spec:** R-UI-009, Q-UI-1240. Code:
 
 ### Q-UI-1361 · A package's own picture stands before the heading of its version's page, and nowhere else
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: [formats/nuget.md](formats/nuget.md) R-NUGET-038: NuGet's icon. No list of the product shows a package's picture in any format
 (a list shows the format's icon).
@@ -30896,7 +30896,7 @@ Context: [formats/nuget.md](formats/nuget.md) R-NUGET-038: NuGet's icon. No list
 
 ### Q-UI-1362 · The repository's branch and commit link only where the page knows the host's addresses
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: [formats/nuget.md](formats/nuget.md) R-NUGET-038: the `.nuspec`'s `repository` element names a URL, a branch and a commit; a host's
 address of a branch or a commit is the host's own (`/tree/` on GitHub, `/-/tree/` on GitLab, `?version=GB…` on Azure DevOps).
@@ -30911,7 +30911,7 @@ address of a branch or a commit is the host's own (`/tree/` on GitHub, `/-/tree/
 
 ### Q-UI-1363 · What a build, a compile or an install runs is said in the note of an install script
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: [formats/nuget.md](formats/nuget.md) R-NUGET-039, H-2171 (closed by it). npm's install script is a muted note under the links
 (Q-UI-1315).
@@ -30926,7 +30926,7 @@ Context: [formats/nuget.md](formats/nuget.md) R-NUGET-039, H-2171 (closed by it)
 ### Q-UI-1364 · Upload package is the collection upload's frame with NuGet's two files and its push's answer
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below and by the dialog's states at 390 and
-1,440 px; the owner reviews it at the walkthrough.
+1,440 px; it stands until the owner objects.
 
 Context: [formats/nuget.md](formats/nuget.md) R-NUGET-006, Q-NUGET-162. A NuGet package comes with its symbol package where `dotnet pack`
 made one; the push answers at once and has no import log.
@@ -30943,8 +30943,8 @@ Code: [nuget-upload-dialog.ts](../../web/src/app/features/repositories/content/n
 
 ### Q-UI-1380 · A row is one download and never lists its files; the file that failed stands in the badge's title
 
-Status: **Decided by the development agent on 2026-11-26** on the owner's rule of that day (W31) — selected from the options below; the
-owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** on the owner's rule of that day (W31) — selected from the options below; it
+stands until the owner objects.
 
 Context: the owner: "Einen Download in vielen kleinen Dateien anzuzeigen, macht den gesamten prozess unübersichtlich." A download is now
 the unit a person asked for ([operations-and-observability.md](operations-and-observability.md) R-OPS-049); the API still says how many
@@ -30964,7 +30964,7 @@ image's layers in the drawer.
 
 ### Q-UI-1400 · The views are one directory, below which a new format's view falls by its place
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-223. The rule needs one glob for "a view", and a view a later format adds must fall under it without a list.
 
@@ -30979,7 +30979,7 @@ Context: R-UI-223. The rule needs one glob for "a view", and a view a later form
 
 ### Q-UI-1401 · A view reads through abstract read classes, which the main installation's services extend
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-223. The views read packages, versions, documentation, contents, dependents, vulnerability reports and findings, signature
 reports and releases, and client setup snippets; the second application reads the same shapes from documents of a catalogue.
@@ -30997,7 +30997,7 @@ Code: [package-reads.ts](../../web/src/app/api/package-reads.ts), [vulnerability
 
 ### Q-UI-1402 · A view's acts are the page's: projected content, or a place the page provides
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-223. The acts in the package screens: the deprecation's menu in a version's head and its refusal above the tabs, the
 signature gate's release under a refused artifact's banner and in the gate's box (and the withdrawal there), a role's Upload collection
@@ -31016,7 +31016,7 @@ three components deep. A page of the main installation must look and behave as b
 
 ### Q-UI-1403 · The rule reads a view's imports, and one level of features and shared
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-223. "Act" is what the code has: the API service classes carry the writes, a dialog is an act, the session decides who may
 act. An act also hides behind a helper (`GateActions`, `collectionUpload`).
@@ -31032,7 +31032,7 @@ act. An act also hides behind a helper (`GateActions`, `collectionUpload`).
 
 ### Q-UI-1404 · The page keeps "recently opened" and the breadcrumb; the view tells it what it opened
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-223. A package's and a version's page recorded the package in "recently opened" (per principal, R-UI-007) and named it in
 the trail (Q-UI-1317); both are the main installation's shell. The page's deprecation needs the version shown.
@@ -31047,7 +31047,7 @@ the trail (Q-UI-1317); both are the main installation's shell. The page's deprec
 
 ### Q-UI-1405 · The download link asks an optional "signed in", not the session
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-223, R-UI-186. A refused download offers **See your usage** to a signed-in reader. The directive is used by views and by
 the repository's content alike.
@@ -31061,7 +31061,7 @@ the repository's content alike.
 
 ### Q-UI-1406 · The view of a list of packages is its table; the filters, the saved views and the recent packages are the page's
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-223. A project's package list reads the project's repositories for its drawer and keeps saved views and recently opened
 packages per principal in the browser; the second application's start list filters over its own catalogue (W-35 B.8).
@@ -31075,7 +31075,7 @@ packages per principal in the browser; the second application's start list filte
 
 ### Q-UI-1410 · A visitor without a session reads the findings of the version report itself
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-224. The tab pages a version's findings from the findings list (Q-UI-379), which needs a session; the version report the
 tab reads anyway carries the open findings of a visitor, at most 1,000 per repository
@@ -31091,7 +31091,7 @@ tab reads anyway carries the open findings of a visitor, at most 1,000 per repos
 
 ### Q-UI-1411 · A visitor without a session reads a finding without its status, and reaches its advisory, not its detail
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the owner listed what a visitor reads of a finding (identifier, aliases, summary, severity, CVSS, known-exploited, fixed versions,
 an image's components, the advisory's references); a finding's detail, with its history and triager, stays with who signs in.
@@ -31106,7 +31106,7 @@ client meets. **Applied in the spec:** R-UI-224.
 
 ### Q-UI-1412 · What needs a session is left out for a visitor without one, and the views are told, not asked
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-224. The grade card linked to the project's report, the tab's rows and the block banner to a finding's detail, the project's
 side bar to the report, and the advisory page to the report and the detail; all of them need a session. W-35's P2 makes the reading
@@ -31123,7 +31123,7 @@ views free of the session, for a second application without one.
 
 ### Q-UI-1413 · The public states are neutral words without a time, and a page reads them at its idle interval
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the API tells a visitor `pending` or `not_checked` instead of the installation's cause ([vulnerability-scanning.md](vulnerability-scanning.md#q-vuln-280--an-anonymous-caller-reads-the-open-findings-of-what-the-levels-admit-and-the-public-state-of-a-check)).
 
@@ -31137,7 +31137,7 @@ Context: the API tells a visitor `pending` or `not_checked` instead of the insta
 ### Q-UI-1395 · A download's row names its unit in the target and opens in place
 
 Status: **Decided by the development agent on 2026-11-26** on the owner's decision of that day (W33, Q-OPS-437) — selected from the
-options below; the owner reviews it at the walkthrough.
+options below; it stands until the owner objects.
 
 Context: the log keeps five columns at 1,440 and 1,024 px whatever the events hold (Q-UI-997); a download's row must name the unit, its
 items and their bytes, its caller, its time and how long it went on, and open to its items.
@@ -31157,7 +31157,7 @@ in the 148 px of the target at 1,024 px.
 
 ### Q-UI-1396 · An opened download lists its first ten items and links all of them
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -31172,7 +31172,7 @@ which the panel shows as for any event; the whole download is its own log.
 
 ### Q-UI-1397 · The log of one download lists its events oldest first and offers no export
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -31187,7 +31187,7 @@ takes the row (`row`, R-OPS-017), and the log of one row offers both exports of 
 
 ### Q-UI-1480 · A Bastion's card shows the preset, the mode and the throughput; everything else is behind Details
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's Q-BAS-323 puts a Bastion's configuration on its card; his rule "simple by default, details on demand" (CLAUDE.md), and
 his option (a) of k8, "Auf der Karte ein Feld „Maximaler Durchsatz zu diesem Bastion“ … unter Details GB je Stunde und der Anteil für anonyme
@@ -31208,8 +31208,8 @@ throughput are rows of **Limits** beside the row **Now**, their sentences behind
 
 ### Q-UI-1616 · A Bastion's web interface is a section of the card's plain view, not a detail of its limits
 
-Status: **Decided by the development agent on 2026-11-27** (B-1127h) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (B-1127h) — selected from the options below; it stands until the
+owner objects.
 
 Context: told to switch a Bastion's web interface on, the owner asked: "Wo soll der Schalter sein?" The switches **Web interface** and
 **Documentation** stood at the end of the card's **Details**, after every flood figure and the list of addresses
@@ -31240,8 +31240,8 @@ card gains no line.
 
 ### Q-UI-1620 · A Bastion's card reads head, main settings, Limits, Details, Replicas, Tokens
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D3) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-240.
+Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D3) — selected from the options below; it stands until the
+owner objects. R-UI-240.
 
 Context: the owner, 2026-11-27, on Admin area › Bastions: "sortiere neu", the main settings first, what is "absolute Randinformation"
 last. The card stacked the facts, the direct reads, the web interface, **Limits** with its state line, and the two tables **Last contact**
@@ -31259,8 +31259,8 @@ code: [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts).
 
 ### Q-UI-1621 · A Bastion's main settings are rows of name and control; a reader reads the word
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D4) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-240, R-UI-267.
+Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D4) — selected from the options below; it stands until the
+owner objects. R-UI-240, R-UI-267.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -31277,8 +31277,8 @@ R-UI-240; code: [bastion-switches.ts](../../web/src/app/features/bastions/bastio
 
 ### Q-UI-1624 · Every warning of a Bastion's card is one line under what it concerns
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D7) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-240, R-UI-243.
+Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D7) — selected from the options below; it stands until the
+owner objects. R-UI-240, R-UI-243.
 
 Context: the warnings of the card were two to four lines each and the card's largest text; one said what the row above it already said
 ("Documentation is on, but the web interface is off"); the state line repeated the throughput the meter under it showed; the block
@@ -31302,8 +31302,8 @@ under the pair of its rows.
 
 ### Q-UI-1622 · A Bastion's replicas are one line; it warns when the Bastion is silent or its replicas disagree
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D5) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-240, [bastion.md](bastion.md) R-BAS-007.
+Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D5) — selected from the options below; it stands until the
+owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-007.
 
 Context: the owner called the tables of the last contact and the tokens "absolute Randinformation"; they took about half of a card at
 390 px. What an administrator has to see of the replicas is whether they are late, run another version, or report another address.
@@ -31329,8 +31329,8 @@ grouped by deployment.
 
 ### Q-UI-1623 · A Bastion's tokens are one line; the mark says "Expires soon" without a number
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D6) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-240, [bastion.md](bastion.md) R-BAS-007.
+Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D6) — selected from the options below; it stands until the
+owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-007.
 
 Context: a token expiring in 20 days read "in 2 weeks" under **Expires** and "Expires in 20 days" in its mark beside it: two numbers for
 one expiry (F1 of W-39's plan).
@@ -31353,7 +31353,7 @@ table; **Revoke** is **Invalidate**, on every token.
 ### Q-UI-1629 · A declared Bastion registration shows a badge "Helm configuration" with its help
 
 Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D8; the plan's number was taken) — selected from the options
-below; the owner reviews it at the walkthrough. R-UI-240, [bastion.md](bastion.md) R-BAS-127.
+below; it stands until the owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-127.
 
 Context: a declared registration carried a paragraph of two to three lines under its facts ("From the Helm values, token from Secret
 … to delete it, remove it there first."), and its token a server-made English name ("Bastion partners (declared in the configuration)")
@@ -31379,8 +31379,8 @@ declared token's **Invalidate** and **Rotate token** are unavailable with its re
 
 ### Q-UI-1627 · The Bastions page's paragraph becomes the header's one sentence
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D11) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-240.
+Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D11) — selected from the options below; it stands until the
+owner objects. R-UI-240.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -31393,7 +31393,7 @@ the walkthrough. R-UI-240.
 
 ### Q-UI-1481 · A preset is applied after a dialog that names what it replaces
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: a preset replaces the five kind rules, the flood figures and the mode of a Bastion (R-LIM-046); an administrator's changes to them
 are lost by it.
@@ -31407,7 +31407,7 @@ are lost by it.
 
 ### Q-UI-1482 · The egress addresses warn with the address of the last contact and offer to add it
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's Q-BAS-334 ends the silent default fault of an empty list; a Bastion's egress address is what its replicas' contacts
 report (R-BAS-010), and a cloud NAT can change it.
@@ -31443,8 +31443,8 @@ values references of [ha-and-helm.md](ha-and-helm.md) and [bastion.md](bastion.m
 
 ### Q-UI-1421 · A legal page stands in the shell for whoever runs the application, alone for everyone else
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below and by the renders; the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below and by the renders; it stands until the
+owner objects.
 
 Context: R-UI-225. The pages need no session; the sign-in screen stands alone (Q-UI-125), the anonymous application has the shell
 (R-UI-057).
@@ -31460,7 +31460,7 @@ Context: R-UI-225. The pages need no session; the sign-in screen stands alone (Q
 ### Q-UI-1422 · The legal line ends the scrolling column of every screen
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below and by the renders at 390, 1,024 and
-1,440 px; the owner reviews it at the walkthrough.
+1,440 px; it stands until the owner objects.
 
 Context: R-UI-226. The shell had no footer; the content panel scrolls and the window does not (R-UI-215).
 
@@ -31476,7 +31476,7 @@ Context: R-UI-226. The shell had no footer; the content panel scrolls and the wi
 
 ### Q-UI-1423 · The legal operation is always open and ignores the session cookie
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-225, R-AUTH-037. The sign-in screen links to the pages, also while no level is `public`.
 
@@ -31490,7 +31490,7 @@ Context: R-UI-225, R-AUTH-037. The sign-in screen links to the pages, also while
 
 ### Q-UI-1424 · The legal texts are read with the banner, at its cadence
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-226, R-UI-213. The texts change with a rollout, which an open window does not see.
 
@@ -31504,8 +31504,8 @@ Context: R-UI-226, R-UI-213. The texts change with a rollout, which an open wind
 
 ### Q-UI-1425 · The page has its own heading, and the operator's text follows
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below and by the renders; the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below and by the renders; it stands until the
+owner objects.
 
 Context: R-UI-225. The operator's Markdown may or may not start with a heading; a screen's `<h1>` is where the focus goes after a
 navigation (R-UI-002).
@@ -31519,7 +31519,7 @@ navigation (R-UI-002).
 
 ### Q-UI-1433 · The Bastion's application is a second project of the workspace, with the main installation's addresses
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-227, the owner's g3 ("from the same views"), W-35's B.3.
 
@@ -31532,7 +31532,7 @@ Context: R-UI-227, the owner's g3 ("from the same views"), W-35's B.3.
 
 ### Q-UI-1434 · What a view reaches beyond its reads is abstract, and each application binds it
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-228, R-UI-223's note that the views still reach the session and the API through `FormatCatalog`, `SystemClients`, the
 disclosure's memory and the error notice's words. The Bastion's first build held the session store, the API client and seven API
@@ -31547,7 +31547,7 @@ modules (measured in its metafile, 2026-11-26).
 
 ### Q-UI-1435 · A helper a view takes lives in a module without a client
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-228. `splitRef`, `contentPath`, `repositoryOfContent` and `OPEN_STATUSES` lived in API modules beside their HTTP classes; a
 view that imported one brought the module, and esbuild kept its decorated class and with it `ApiClient` in the Bastion's bundle.
@@ -31561,7 +31561,7 @@ view that imported one brought the module, and esbuild kept its decorated class 
 
 ### Q-UI-1436 · The Bastion names the formats from a table of its own
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-228. A screen shows a format's name, never its key (R-UI-006); the main installation reads `GET /api/v1/formats`, and the
 catalogue holds no document of the formats (R-BAS-103).
@@ -31576,7 +31576,7 @@ catalogue holds no document of the formats (R-BAS-103).
 
 ### Q-UI-1437 · What the Bastion's bundle holds is checked over its build's metafile
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-228, R-BAS-119, W-35's B.7 and its plan's P9 ("an import-graph lint over the build's metafile").
 
@@ -31589,7 +31589,7 @@ Context: R-UI-228, R-BAS-119, W-35's B.7 and its plan's P9 ("an import-graph lin
 
 ### Q-UI-1438 · The Bastion's start lists its projects, and one project leads into it
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-229. Every address of a package holds its project (R-UI-003), and the table of a list links its rows into one project.
 
@@ -31602,7 +31602,7 @@ Context: R-UI-229. Every address of a package holds its project (R-UI-003), and 
 
 ### Q-UI-1439 · The theme is kept in the browser, the language is the address
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-227, W-35's B.7 ("no cookie and no per-visitor state … theme from prefers-color-scheme with a toggle kept in the browser;
 locale from the address and Accept-Language").
@@ -31616,7 +31616,7 @@ locale from the address and Accept-Language").
 
 ### Q-UI-1440 · A Bastion without a catalogue to show says so in place of the page
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-227, W-35's B.2b ("The page reads 'This page is not available right now. Try again in a few minutes.'"), R-BAS-117 (a page
 is served `503`).
@@ -31630,7 +31630,7 @@ is served `503`).
 
 ### Q-UI-1441 · Both applications share one German file
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-227, R-UI-047. The Bastion's application takes most of its texts from the shared views.
 
@@ -31643,7 +31643,7 @@ Context: R-UI-227, R-UI-047. The Bastion's application takes most of its texts f
 
 ### Q-UI-1442 · The Bastion's pages are measured in the states suite against the fakes until the profile starts a Bastion
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-230, the brief of W-35's P9 ("render the Bastion's pages against a local Bastion in front of your worktree's own UI
 instance … the layout checks into the render suite"). The UI development profile starts the main installation alone; a Bastion beside it
@@ -31659,8 +31659,8 @@ needs a registration, its token, a base URL the main installation lists, TLS and
 
 ### Q-UI-1443 · A namespace is text at the Bastion, by an input of the views
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-229, R-UI-220. The views link each level of a name's namespace to its page (`/projects/<p>/packages/<format>/-/namespaces/…`),
 which the Bastion's application does not have: "Scope @team-a", "Path team" and "Namespace acme" led to "Page not found".
@@ -31675,8 +31675,8 @@ which the Bastion's application does not have: "Scope @team-a", "Path team" and 
 
 ### Q-UI-1444 · The Bastion's pages are rendered against the profile's Bastion in every part of the renders
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-230, Q-UI-1442's open option (b). The profile now starts a Bastion (`deploy/ui-dev/bastion.sh`); the job ui-layout renders the
 screens in five parts (`make ui-renders SHARD=i/n`), each with a profile of its own.
@@ -31691,8 +31691,8 @@ screens in five parts (`make ui-renders SHARD=i/n`), each with a profile of its 
 
 ### Q-UI-1445 · The Bastion's reads keep to its bounds: pages of at most 100, and no retry of not_ready
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-228, R-UI-227; the first renders against the profile's Bastion. An image's page walks every version with the main
 installation's page of 500 (`collectAll`), which the Bastion's data path answers `400` (its pages are 50, at most 100, W-35's B.8); and a
@@ -31709,8 +31709,8 @@ page showed the spinner for 30 s before it said "Not available right now".
 
 ### Q-UI-1446 · A version's page at the Bastion offers no section Used by
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-229, R-API-086. The section Used by reads a package's dependents, which the catalogue holds no document for; the Bastion's
 read answers `404`, and the section stood as the failure "This does not exist, or you may not see it." on every version's tab Details.
@@ -31725,8 +31725,8 @@ read answers `404`, and the section stood as the failure "This does not exist, o
 
 ### Q-UI-1447 · The styles of the render checks carry the page's nonce
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-230, R-UI-170 to R-UI-176. The layout checks (`layout.ts`) and the phone's scrollbars of `render.spec.ts` put a `<style>`
 into the page for their measurement. Behind the dev server no content security policy applies; the Bastion serves its pages with its own
@@ -31742,8 +31742,8 @@ checks measured the page without their styles (a `separator-start` on every dot 
 
 ### Q-UI-1448 · A tag's link at the Bastion is the search for the tag
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-229, R-ANS-057. A tag of a package links to the project's list filtered by it (`?format=npm&keyword=react`); the Bastion's list
 read only `q` and `sort`, so a tag showed every package. The Bastion's search reads a word in the name, the description and the keywords
@@ -31759,8 +31759,8 @@ read only `q` and `sort`, so a tag showed every package. The Bastion's search re
 
 ### Q-UI-1449 · The Bastion's pages show no download figures
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-229, R-API-079, bastion.md Q-BAS-358 (the catalogue carries no download count and no time of a last download). The views
 showed "Last download never", a bare "downloads" and a column of "Never · 0 downloads": statements that were false.
@@ -31774,8 +31774,8 @@ showed "Last download never", a bare "downloads" and a column of "Never · 0 dow
 
 ### Q-UI-1450 · A finding's identifier is text at the Bastion
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-229, R-UI-224 (a visitor's finding links to its advisory's page). The Bastion has no advisory page and the catalogue no
 advisory document: the link led to "Page not found".
@@ -31789,8 +31789,8 @@ advisory document: the link led to "Page not found".
 
 ### Q-UI-1451 · The Bastion's reads put a version's times back into its documents
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-228, bastion.md R-BAS-103 (the builder takes the times of building, checking and scanning out of a document and keeps them in
 the version's state, so a document changes only with its content). The views then read "Generated by Quader from the archive," with no
@@ -31805,8 +31805,8 @@ time, a grade card without "Checked …" and a malware verdict without its scan'
 
 ### Q-UI-1452 · An origin and an anchor without a name say what they know
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-SIG-035, bastion.md R-BAS-106 (the catalogue strips who uploaded an artifact and an internal anchor's title). The signatures
 read "Uploaded by · 35 minutes ago" and "Trust anchor · Added by an administrator".
@@ -31820,8 +31820,8 @@ read "Uploaded by · 35 minutes ago" and "Trust anchor · Added by an administra
 
 ### Q-UI-1453 · The render seed's NuGet, Debian and collections repositories are public with their documentation
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-230 ("realistic data: npm, NuGet, OCI images, Helm, Debian, Ansible with documentation, generic files"). The seed's public set
 held npm, an image and Ansible collections without their documentation (the wiki internal).
@@ -31837,8 +31837,8 @@ folder has no page at the Bastion yet. **Applied in the spec:** R-UI-230. W-35's
 
 ### Q-UI-1454 · The files views read a folder and an item through FileReads; a file's commands stay the client set-up's
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-223, R-UI-228. The main installation's folder and file screens read through `FilesApi`, which also uploads, deletes,
 counts a folder and reads the download statistics. The brief named an abstract `FileReads` of a folder's children, an item and the curl
@@ -31855,8 +31855,8 @@ keeps **Load more** and its filter's note as at the main installation. **Applied
 
 ### Q-UI-1455 · A generic repository's files have the main installation's addresses at the Bastion
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-227 ("its addresses are the main installation's"), R-UI-229. The brief named the Bastion's routes
 `/projects/<p>/files/<repository>/…`. The views link a folder's entries and a signature's file by `filesCommands`, the main
@@ -31871,8 +31871,8 @@ installation's form `/projects/<p>/repositories/<key>/files/<path>`, whose root 
 
 ### Q-UI-1456 · A panel of commands leads to Set up client only where the application has the page
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-126, R-UI-228. The panel of a version's or a file's commands (`client-command-menu.ts`) ends its row with **Set up client**,
 a link to `…/repositories/<key>/setup`. The Bastion has no such page: the link ended at its page not found, on every version and file.
@@ -31890,8 +31890,8 @@ configuration from Set up client is shown without it at the Bastion. A generic f
 
 ### Q-UI-1457 · A folder's and a file's acts and the management API's reads are the page's projected content
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-223, Q-UI-1402. A folder's toolbar ends with Upload files (with the chevron of the upload's commands), New folder and the
 menu of Delete folder; a file's path row ends with Download and Delete; a file's Details holds its checksums, its download statistics and
@@ -31907,8 +31907,8 @@ file's signature report, and a visitor has no API.
 
 ### Q-UI-1460 · The Bastion's titles name the page, in the server's words
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P10) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P10) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-231, R-BAS-121. A crawler that renders the application reads the title the application sets; every package's was "Package –
 Quader", every version's "Package version – Quader".
@@ -31922,8 +31922,8 @@ Quader", every version's "Package version – Quader".
 
 ### Q-UI-1461 · The grade and the findings are wrapped in a span or div with data-nosnippet
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's B.11, P10) — selected from the options below; the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's B.11, P10) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-231. W-35's B.11: "the vulnerability parts and the list's grade cells carry `data-nosnippet`". Search engines read the
 attribute on `span`, `div` and `section` only. The Bastion's list of packages shows no grade; its versions' table and a version's facts do.
@@ -31937,8 +31937,8 @@ attribute on `span`, `div` and `section` only. The Bastion's list of packages sh
 
 ### Q-UI-1462 · Every download link is nofollow
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's B.11, P10) — selected from the options below; the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's B.11, P10) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-231. A version's files download through the Bastion's package routes (Q-BAS-398), which robots.txt disallows.
 
@@ -31951,8 +31951,8 @@ Context: R-UI-231. A version's files download through the Bastion's package rout
 
 ### Q-UI-1463 · The Bastion's index.html holds the server's slots and no title of its own
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's B.11, P10) — selected from the options below; the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's B.11, P10) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-231, R-BAS-121. The build keeps HTML comments of `index.html` (verified in the production build of 2026-11-26).
 
@@ -31965,8 +31965,8 @@ Context: R-UI-231, R-BAS-121. The build keeps HTML comments of `index.html` (ver
 
 ### Q-UI-1465 · The version view takes whether the application shows documentation
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P11) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P11) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-232, [bastion.md](bastion.md) R-BAS-126. The Bastion's switch `docs` reaches the catalogue's documents at the builder's next
 run, the state's `docs` at the application's next read (60 s at most).
@@ -31980,8 +31980,8 @@ run, the state's `docs` at the application's next read (60 s at most).
 
 ### Q-UI-1466 · A project's search at the Bastion finds the documentation below its packages
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P11) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W-35's P11) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-232, [bastion.md](bastion.md) R-BAS-125 (the search across collections at the Bastion). The Bastion's application has no
 search of its own beside a project's list (R-UI-229), and the main installation's results page with its tab Documentation (R-UI-098) is
@@ -31997,8 +31997,8 @@ no page of it.
 
 ### Q-UI-1467 · The Bastion's pages write the installation's default form of a time
 
-Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 4) — selected from the options below; the owner
-reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 4) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-250, Q-UI-1565; [bastion.md](bastion.md) R-BAS-128 carries the installation's default in the configuration. The
 Bastion's application has no session, so no reader's own choice.
@@ -32012,8 +32012,8 @@ Bastion's application has no session, so no reader's own choice.
 
 ### Q-UI-1468 · The Bastion has the page Set up client of a public repository
 
-Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 2) — selected from the options below; the owner
-reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 2) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-120, R-UI-228, Q-UI-1456; [bastion.md](bastion.md) R-BAS-129. A command of a panel can rely on its client's configuration
 (a generic file's function, npm's registry), which only Set up client shows; the Bastion had no such page and its panels no link.
@@ -32028,8 +32028,8 @@ Context: R-UI-120, R-UI-228, Q-UI-1456; [bastion.md](bastion.md) R-BAS-129. A co
 
 ### Q-UI-1469 · The steps of Set up client are a view both applications compose
 
-Status: **Decided by the development agent on 2026-11-27** (W35-P9e) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W35-P9e) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-121, R-UI-223, Q-UI-1468. The rail of steps with the windows of the snippets was the main installation's page's template.
 
@@ -32042,8 +32042,8 @@ Context: R-UI-121, R-UI-223, Q-UI-1468. The rail of steps with the windows of th
 
 ### Q-UI-1470 · The Bastion names a project by its display name, its address by its key
 
-Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 3) — selected from the options below; the owner
-reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 3) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-229, R-UI-231; [bastion.md](bastion.md) R-BAS-128 carries a project's display name and description in the public set.
 
@@ -32058,7 +32058,7 @@ Context: R-UI-229, R-UI-231; [bastion.md](bastion.md) R-BAS-128 carries a projec
 
 Status: **Decided by the owner on 2026-11-27** (the rule: "Im UI vom Bastion steht oben das Quader Icon? Warum nicht das Bastion Icon?",
 looking at his Bastion's web interface), **the name by the owner on 2026-11-29** (lockup C, below) and **by the development agent**
-(batch M: how the places draw it) — the owner reviews it at the walkthrough.
+(batch M: how the places draw it) — it stands until the owner objects.
 
 Context: R-UI-227, [bastion.md](bastion.md) R-BAS-123, ADR-199 and the Logo section of
 [design-language.md](../developer/design-language.md#logo): the owner gave the Bastion a mark of its own on 2026-11-17, a tower of
@@ -32102,8 +32102,8 @@ installation, not the page the visitor reads.
 
 ### Q-UI-1490 · The audit log holds its German actions by the act's word and a shorter word where it reads right
 
-Status: **Decided by the development agent on 2026-11-26** (W33b) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (W33b) — selected from the options below; it stands until the
+owner objects.
 
 Context: W33's German pass of the log of one download's events found "Datei heruntergeladen" (135 px) in two lines in the action's
 7.5 rem (120 px) at 1,440 px while the actor's column had 15 px no row used (the layout check `cramped`), and 8.5 rem made the log stand as
@@ -32127,7 +32127,7 @@ Veröffentlicht 83, Schreiben erlaubt 107, Hochgeladen 78, Gelöscht 53, Gepusht
 
 ### Q-UI-1491 · A row of several events names the act, not its first event's action
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32140,7 +32140,7 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 
 ### Q-UI-1492 · An opened row names an item that is no file by its action and its version
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32153,7 +32153,7 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 
 ### Q-UI-1493 · The log of one row's events is `?group=` and its chip **Events of**
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32166,7 +32166,7 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 
 ### Q-UI-1494 · German counts a row's items as "Einträge" and a day's volume as "GB/Tag"
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32177,8 +32177,8 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 
 ### Q-UI-1483 · The egress warning stands on the card in plain view, and the list is the card's own section until Details exists
 
-Status: **Decided by the development agent on 2026-11-26** (package E13) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E13) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-243 puts the list into the card's **Details** (R-UI-240), which E12 builds later; the owner's rule "simple by default,
 details on demand" (CLAUDE.md), and the aim of package E13 ([developer/bastion-limits.md](../developer/bastion-limits.md)) that an administrator who registers a Bastion is led to enter its address.
@@ -32195,8 +32195,8 @@ consequence, at the head of **Limits**; the empty list warns only after a contac
 
 ### Q-UI-1484 · The list is a field per network, and a refused entry keeps what was typed
 
-Status: **Decided by the development agent on 2026-11-26** (package E13) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E13) — selected from the options below; it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32208,8 +32208,8 @@ walkthrough.
 
 ### Q-UI-1497 · A declared Bastion registration says where it comes from, with the words of a declared account
 
-Status: **Decided by the development agent on 2026-11-26** ([bastion.md](bastion.md) R-BAS-127) — selected from the options below; the
-owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** ([bastion.md](bastion.md) R-BAS-127) — selected from the options below; it
+stands until the owner objects.
 
 Context: a registration the configuration declares (`declared` set) takes its description, its addresses and one token from the Helm values;
 the card has to say so and keep those members out of reach. An account the configuration declares already says it on the registry's page
@@ -32228,8 +32228,8 @@ the mark **Helm configuration** (a lock and the words) in the head with its help
 
 ### Q-UI-1498 · A declared registration's card offers no Delete
 
-Status: **Decided by the development agent on 2026-11-26** (R-BAS-127) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (R-BAS-127) — selected from the options below; it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32241,8 +32241,8 @@ walkthrough.
 
 ### Q-UI-1499 · The declared token reads Never under Expires and "In the configuration" under its name, with no Revoke
 
-Status: **Decided by the development agent on 2026-11-26** (R-BAS-127) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (R-BAS-127) — selected from the options below; it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32293,8 +32293,8 @@ switch (`upstream-registries.spec.ts`, `system-repositories.spec.ts`). **Applied
 
 ### Q-UI-1485 · The screen holds the presets' table to name what a preset replaces
 
-Status: **Decided by the development agent on 2026-11-26** (package E12) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E12) — selected from the options below; it stands until the
+owner objects.
 
 Context: Q-UI-1481's dialog names each kind rule's profile, each flood figure and the mode a preset replaces, from what to what; the API reads
 a registration's limits and its place's rules, but no preset (R-LIM-046's table lives in `bastionmain.Presets`), and the package may not
@@ -32318,8 +32318,8 @@ better end state and is named in E12's report. **Applied in the spec:** R-UI-240
 
 ### Q-UI-1486 · The edge warning stands in plain view, not under the flood figures in Details
 
-Status: **Decided by the development agent on 2026-11-26** (package E12) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E12) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-240 puts the edge warning "under the flood figures", which stand in the closed **Details**; Q-UI-1483 put R-UI-243's warnings
 in plain view for the same reason as here.
@@ -32333,8 +32333,8 @@ in plain view for the same reason as here.
 
 ### Q-UI-1487 · The details are one form whose refusal keeps what was typed, and the exempt networks are one field
 
-Status: **Decided by the development agent on 2026-11-26** (package E12) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E12) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-240 says a refused field keeps the server's value, which holds for one value (the throughput); **Details** holds about
 twenty-five figures and a list of networks, and the server refuses a configuration as a whole (`422` at `/limits`, naming the member in its
@@ -32351,8 +32351,8 @@ reason, has nothing to show) and the list is expert, short and rarely set. **App
 
 ### Q-UI-1488 · A caller's consumption per place is read from its budgets' windows
 
-Status: **Decided by the development agent on 2026-11-26** (package E12) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E12) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-242 lists a caller's consumption per place and the sum; the caller's detail (R-LIM-034) carries the totals of the period over
 every place and, per budget key, each figure's use in its window, but no totals per place, and the package may not change the API.
@@ -32368,8 +32368,8 @@ the spec:** R-UI-242.
 
 ### Q-UI-1489 · The state line takes the cache once, adds up each replica's own figures and counts a blocked address once
 
-Status: **Decided by the development agent on 2026-11-26** (package E12) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E12) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-240 shows one line per card; each replica reports its state (R-LIM-045). E9b's sender defines the figures: on the bucket
 backend the cache's fill, capacity and protected bytes are the whole Bastion's in every replica's report; the hits and misses, the read
@@ -32388,8 +32388,8 @@ backend), so option (a)'s "Against" is gone.
 
 ### Q-UI-1510 · One word per state: Checked, Malware, Not checkable, Unchecked, Released
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.2, built) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-255. It amends Q-UI-876's words for the lists. Which tone a **Checked** takes the owner revised
+Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.2, built) — selected from the options below; it stands until the
+owner objects. R-UI-255. It amends Q-UI-876's words for the lists. Which tone a **Checked** takes the owner revised
 on 2026-11-29 (green while not overdue, Q-UI-1511); the words stand.
 
 Context: the owner, 2026-11-26: "vielleicht besser mit kurzem Text damit der Zustand mit einem Wort transportiert werden kann".
@@ -32433,8 +32433,8 @@ Details". **Applied in the spec:** R-UI-255.
 
 ### Q-UI-1512 · Details on demand are a button's card that opens on hover, focus and tap
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.6, built) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-256.
+Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.6, built) — selected from the options below; it stands until the
+owner objects. R-UI-256.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32447,8 +32447,8 @@ it. The card is the menu's surface, at most 28 rem and never wider than the wind
 
 ### Q-UI-1618 · One help sign for settings and columns: an info sign whose tooltip a tap pins
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D1, built) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-267.
+Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D1, built) — selected from the options below; it stands until the
+owner objects. R-UI-267.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32462,8 +32462,8 @@ before the sign keeps the sign's room at the end of its last line instead (`help
 
 ### Q-UI-1619 · What stays visible beside a setting
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D2) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-267.
+Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D2) — selected from the options below; it stands until the
+owner objects. R-UI-267.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32477,7 +32477,7 @@ the walkthrough. R-UI-267.
 ### Q-UI-1628 · The help sign on every settings page, and no info icon beside a status
 
 Status: **Decided by the development agent on 2026-11-27** (W-39's plan, package P5, section 6 of the plan) — selected from the options
-below; the owner reviews it at the walkthrough. R-UI-267, R-UI-268.
+below; it stands until the owner objects. R-UI-267, R-UI-268.
 
 Context: the owner's rule of R-UI-267 was said on the Bastion card ("Info-Texte zu Settings gehören als Hover hinter ein kleines
 Info-Zeichen"); a pattern he decides at one place holds wherever the same thing shows (his rule of 2026-11-19, sharpened on 2026-11-25).
@@ -32538,7 +32538,7 @@ R-SIG-074; code: `help` and `about` of [checkbox.ts](../../web/src/app/shared/ui
 
 ### Q-UI-1513 · A column Malware scan in every list of artifacts, its help said for the list's rows
 
-Status: **Decided by the development agent on 2026-11-27** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the owner objects.
 R-UI-255, by the owner's rule of Q-UI-1500.
 
 | Option | What it means | For | Against |
@@ -32552,8 +32552,8 @@ cell, never a word it was not given. **Applied in the spec:** R-UI-255.
 
 ### Q-UI-1514 · What the details say, and the times in them
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.6) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-255.
+Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.6) — selected from the options below; it stands until the
+owner objects. R-UI-255.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32569,8 +32569,8 @@ downloads since the check stay the administrator's (W-36 P6): the plain reader h
 
 ### Q-UI-1515 · Today's signatures are read once for every mark and only while one is shown
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.6, D.2) — selected from the options below; the owner reviews it
-at the walkthrough. R-UI-255, R-UI-213.
+Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.6, D.2) — selected from the options below; it stands until the
+owner objects. R-UI-255, R-UI-213.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32583,8 +32583,8 @@ at the walkthrough. R-UI-255, R-UI-213.
 
 ### Q-UI-1516 · A version's page shows the mark beside its grade, its files and each image part; the file page keeps its sentence
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.1) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-255, R-MAL-024.
+Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.1) — selected from the options below; it stands until the
+owner objects. R-UI-255, R-MAL-024.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32595,7 +32595,7 @@ the walkthrough. R-UI-255, R-MAL-024.
 
 ### Q-UI-1517 · An index's platforms are counted from the index on the version's page
 
-Status: **Decided by the development agent on 2026-11-27** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the owner objects.
 R-UI-255, Q-MAL-134.
 
 Context: `partsNotStored` counts what Quader knows of and does not hold; for an index whose platform a remote never fetched, that
@@ -32626,7 +32626,7 @@ what a new set changes (Q-MAL-133), and it has no `GET /api/v1/malware/signature
 ### Q-UI-1519 · The switch asks first also while the backlog is not counted yet
 
 Status: **Decided by the development agent on 2026-11-27** (W-36 P6, from the coordinator's finding at the render's walk) — selected
-from the options below; the owner reviews it at the walkthrough. R-MAL-019, R-MAL-023, R-UI-257.
+from the options below; it stands until the owner objects. R-MAL-019, R-MAL-023, R-UI-257.
 
 Context: since Q-MAL-136 the settings' `backlog` is the scan controller's count, null until it has counted. The page asked before
 **Only checked artifacts can be downloaded** goes on only while the backlog was above zero, so an unknown backlog switched the gate on
@@ -32644,7 +32644,7 @@ without a word, and from that moment artifacts without a verdict waited or were 
 ### Q-UI-1525 · A relative time and its absolute time are joined by a dot, not brackets
 
 Status: **Decided by the development agent on 2026-11-27** (W-36 P6, from the coordinator's finding at W-36 P4's popover) — selected from
-the options below; the owner reviews it at the walkthrough. R-UI-257, R-UI-250; it revises Q-UI-378's brackets.
+the options below; it stands until the owner objects. R-UI-257, R-UI-250; it revises Q-UI-378's brackets.
 
 Context: the mark's details read "Checked 3 hours ago (26.11.2026 21:22:18 (Thu.))": since R-UI-250's default form ends in its weekday in
 brackets, every `<quader-time-ago>` of a card or a page wrote brackets inside brackets.
@@ -32660,8 +32660,8 @@ Q-UI-378; [time-ago.ts](../../web/src/app/shared/ui/time-ago.ts).
 
 ### Q-UI-1526 · The scan controller's line is the section's summary of the scans that run
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-257; it revises the summary of [Q-MAL-110](malware-scanning.md#q-mal-110--the-settings-page-counts-the-scanners-from-the-rows-they-report).
+Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+owner objects. R-UI-257; it revises the summary of [Q-MAL-110](malware-scanning.md#q-mal-110--the-settings-page-counts-the-scanners-from-the-rows-they-report).
 
 Context: the section Scanning said "2 ready, 1 scan running" from the replicas' own rows (Q-MAL-110: the job's peak of a past run had
 disagreed with the fold). The brief asks for the controller's line with its capacity and its calls in flight; two counts of the scans that
@@ -32677,8 +32677,8 @@ run on one section are the disagreement Q-MAL-110 removed.
 
 ### Q-UI-1527 · Working on names a call by its file where the queue lists it, else by its digest
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-257, R-MAL-041.
+Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+owner objects. R-UI-257, R-MAL-041.
 
 Context: a scanner's report names each call by its blob's digest and since when (Q-OPS-460); no answer names the file of a digest
 except the controller's queue, which gives its rows' first item to a reader with `content:metadata-read` (Q-MAL-137). A row the
@@ -32694,8 +32694,8 @@ controller calls is still due, so it is among the queue's first rows while the s
 
 ### Q-UI-1528 · The queue is folded and says in words why each row is due
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-257.
+Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+owner objects. R-UI-257.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32707,8 +32707,8 @@ walkthrough. R-UI-257.
 
 ### Q-UI-1529 · Add scanner replicas is said with its numbers while the busy slots fall behind
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-257, R-MAL-041.
+Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+owner objects. R-UI-257, R-MAL-041.
 
 Context: the answer holds one row of now, not a history, so "the backlog grows faster than the capacity clears it" is read from the
 hour's figures: how busy the slots were, the time of a check, the slots, the rows that wait.
@@ -32723,8 +32723,8 @@ hour's figures: how busy the slots were, the time of a check, the slots, the row
 
 ### Q-UI-1530 · The rescan settings are fields of days, with their defaults in the hints
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-257; the API's members are whole hours (Q-MAL-135).
+Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+owner objects. R-UI-257; the API's members are whole hours (Q-MAL-135).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32737,8 +32737,8 @@ spec:** R-UI-257.
 
 ### Q-UI-1531 · The coverage is a bar for the eye and a legend of words and counts
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-257.
+Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+owner objects. R-UI-257.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32750,8 +32750,8 @@ walkthrough. R-UI-257.
 
 ### Q-UI-1532 · Checked longest ago lists the file, when, how current, and the daily
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-257.
+Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+owner objects. R-UI-257.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32762,8 +32762,8 @@ walkthrough. R-UI-257.
 
 ### Q-UI-1535 · The grade is the button of its details, with the malware mark's card
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.14, P7) — selected from the options below; the owner reviews it
-at the walkthrough. R-UI-091, R-UI-256.
+Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.14, P7) — selected from the options below; it stands until the
+owner objects. R-UI-091, R-UI-256.
 
 Context: the grade's rule and counts were a tooltip (`quaderTooltip`) on a `<span>`, which a keyboard never reaches (a subagent's finding
 of W-36's plan). The owner's questions of the malware scan (when, which scanner, its state then and today) hold for the grade.
@@ -32778,8 +32778,8 @@ demand. The card on a version's card (`<quader-grade-card>`) opens from the text
 
 ### Q-UI-1536 · Today's database is read once for every grade that names one, and only while one is shown
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P7) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-091, R-UI-213, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-052.
+Status: **Decided by the development agent on 2026-11-27** (W-36 P7) — selected from the options below; it stands until the
+owner objects. R-UI-091, R-UI-213, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-052.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32791,8 +32791,8 @@ database then with today's there too; a list's grade names neither (H-2407). **A
 
 ### Q-UI-1537 · What a grade's details say
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P7) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-091.
+Status: **Decided by the development agent on 2026-11-27** (W-36 P7) — selected from the options below; it stands until the
+owner objects. R-UI-091.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32804,8 +32804,8 @@ its colours (Q-VULN-297). Every absolute time is the reader's form (R-UI-250). *
 
 ### Q-UI-1538 · The version page's grade opens its details; their last line links to the findings
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P7) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-091, R-UI-112.
+Status: **Decided by the development agent on 2026-11-27** (W-36 P7) — selected from the options below; it stands until the
+owner objects. R-UI-091, R-UI-112.
 
 Context: on a version's page the grade of the facts line was a link to the tab **Vulnerabilities**. A button inside a link is no valid
 control.
@@ -32828,8 +32828,8 @@ none. **Choice:** every column of grades has a help that speaks of each row of i
 
 ### Q-UI-1540 · The mark classes a check itself where its member carries no class
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's package P8) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-258, [malware-scanning.md](malware-scanning.md) Q-MAL-138.
+Status: **Decided by the development agent on 2026-11-27** (W-36's package P8) — selected from the options below; it stands until the
+owner objects. R-UI-258, [malware-scanning.md](malware-scanning.md) Q-MAL-138.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32857,8 +32857,8 @@ mark's input `ownPage` are gone. Until then (a), that morning for a version's ro
 
 ### Q-UI-1542 · The details at a Bastion leave out what its copy lacks
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's B.15, package P8) — selected from the options below; the owner reviews it
-at the walkthrough. R-UI-258.
+Status: **Decided by the development agent on 2026-11-27** (W-36's B.15, package P8) — selected from the options below; it stands until the
+owner objects. R-UI-258.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32870,8 +32870,8 @@ null where it is not known. **Applied in the spec:** R-UI-258.
 
 ### Q-UI-1543 · The Bastion's marks are rendered on the profile's public artifacts
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's package P8) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-258.
+Status: **Decided by the development agent on 2026-11-27** (W-36's package P8) — selected from the options below; it stands until the
+owner objects. R-UI-258.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32883,7 +32883,7 @@ the walkthrough. R-UI-258.
 ### Q-UI-1560 · The form of a time is the reader's preference, else the installation's default, else the owner's form
 
 Status: **Decided by the owner on 2026-11-26** (the form is settable, `26.11.2026 21:39:22 (Thu.)` the default, other common forms
-offered) and **by the development agent** (where it is set) — selected from the options below; the owner reviews it at the walkthrough.
+offered) and **by the development agent** (where it is set) — selected from the options below; it stands until the owner objects.
 R-UI-250, R-UI-251.
 
 | Option | What it means | For | Against |
@@ -32897,7 +32897,7 @@ R-UI-250, R-UI-251.
 
 ### Q-UI-1561 · Six forms, each offered with the time of now as its example
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-250.
 
 | Option | What it means | For | Against |
@@ -32911,7 +32911,7 @@ without its date are the same form's parts. **Applied in the spec:** R-UI-250.
 
 ### Q-UI-1562 · One formatter and one pipe, held by a lint rule
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-250.
 
 | Option | What it means | For | Against |
@@ -32925,7 +32925,7 @@ R-UI-250.
 
 ### Q-UI-1563 · Seconds stand everywhere but on the usage history's five-minute grid
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-250. The brief asked where seconds were dropped and whether they stay dropped, by width.
 
 Where seconds were dropped before: the fetched key ring of a CI issuer (`short`), a replica's last heartbeat on the dashboard (`short`),
@@ -32944,7 +32944,7 @@ audit log's row keeps the time of day alone (`time`), with its seconds. **Applie
 
 ### Q-UI-1564 · The zone stands where it stood, and a copied report keeps ISO 8601 with its zone
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-250, R-UI-216.
 
 | Option | What it means | For | Against |
@@ -32957,7 +32957,7 @@ R-UI-250, R-UI-216.
 
 ### Q-UI-1565 · The Bastion's pages write the factory default
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-250. The brief: the Bastion's pages take the default the main installation sends, and where that needs a member of the interface the
 part stops and the Bastion uses the factory default.
 
@@ -32972,7 +32972,7 @@ the interface carries the installation's default since version 10 (option (b)).
 
 ### Q-UI-1566 · A page's load fills its screen's host down to the legal line
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-252.
 
 | Option | What it means | For | Against |
@@ -32986,7 +32986,7 @@ preferences are read. **Applied in the spec:** R-UI-252.
 
 ### Q-UI-1567 · The first screen loads without the bare column's padding
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-252.
 
 The cause: until the first navigation ends, the app's copy of the first paint stood in `main.bare`, the column of the sign-in screen,
@@ -33003,7 +33003,7 @@ spec:** R-UI-252.
 
 ### Q-UI-1568 · The render checks where a load stands
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-252.
 
 | Option | What it means | For | Against |
@@ -33015,7 +33015,7 @@ R-UI-252.
 
 ### Q-UI-1569 · The installation's default is a public document read with the banner
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-251.
 
 | Option | What it means | For | Against |
@@ -33028,7 +33028,7 @@ R-UI-251.
 
 ### Q-UI-1580 · The storage page takes the content panel's width
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-262.
 
 | Option | What it means | For | Against |
@@ -33040,7 +33040,7 @@ R-UI-262.
 
 ### Q-UI-1581 · A tile is a link to its section
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-262, R-UI-266.
 
 | Option | What it means | For | Against |
@@ -33052,7 +33052,7 @@ R-UI-262, R-UI-266.
 
 ### Q-UI-1582 · The period is a segmented group kept in the address
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-262.
 
 | Option | What it means | For | Against |
@@ -33064,7 +33064,7 @@ R-UI-262.
 
 ### Q-UI-1583 · The page reads every 30 s while seen, and every 3 s while a run it started runs
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-262, R-UI-213.
 
 | Option | What it means | For | Against |
@@ -33076,7 +33076,7 @@ R-UI-262, R-UI-213.
 
 ### Q-UI-1584 · Configured and actual stand apart, with "Differs" where they disagree
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-264.
 
 | Option | What it means | For | Against |
@@ -33089,7 +33089,7 @@ R-UI-264.
 
 ### Q-UI-1585 · The configuration's key names stand on demand
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-263, R-UI-264.
 
 | Option | What it means | For | Against |
@@ -33101,7 +33101,7 @@ R-UI-263, R-UI-264.
 
 ### Q-UI-1586 · The capacity bar's thresholds are 80 % and 95 %
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-263.
 
 | Option | What it means | For | Against |
@@ -33113,7 +33113,7 @@ R-UI-263.
 
 ### Q-UI-1587 · The states' words and tones of the summary
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-262.
 
 | Option | What it means | For | Against |
@@ -33125,7 +33125,7 @@ R-UI-262.
 
 ### Q-UI-1588 · What Quader encrypts is product knowledge in the page
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-264.
 
 | Option | What it means | For | Against |
@@ -33137,7 +33137,7 @@ R-UI-264.
 
 ### Q-UI-1589 · The dashboard's card keeps its readiness badge and loses its line per connection
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-266.
 
 | Option | What it means | For | Against |
@@ -33150,7 +33150,7 @@ R-UI-266.
 
 ### Q-UI-1590 · The section Download links moves unchanged
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-200, R-UI-262.
 
 | Option | What it means | For | Against |
@@ -33162,7 +33162,7 @@ R-UI-200, R-UI-262.
 
 ### Q-UI-1591 · The narrow layout
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-262.
 
 | Option | What it means | For | Against |
@@ -33174,7 +33174,7 @@ R-UI-262.
 
 ### Q-UI-1592 · The meter is a component of the page
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 R-UI-263.
 
 | Option | What it means | For | Against |
@@ -33186,8 +33186,8 @@ R-UI-263.
 
 ### Q-UI-1593 · A user's own usage page shows By place as a caller's page does
 
-Status: **Decided by the development agent on 2026-11-27** (B-1126d) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-185, R-UI-242.
+Status: **Decided by the development agent on 2026-11-27** (B-1126d) — selected from the options below; it stands until the
+owner objects. R-UI-185, R-UI-242.
 
 Context: R-UI-242 gave a caller's page (R-UI-184) **By place**, the consumption at the installation, through each Bastion and the sum. The
 profile's own **Usage** (R-UI-185) reads the same detail (`GET /api/v1/users/me/usage`), whose budgets name each Bastion that counted the
@@ -33203,7 +33203,7 @@ all of them and stopped on the profile.
 
 ### Q-UI-1600 · A cell of the strip is a button with its words
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-37 P4) — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -33288,7 +33288,7 @@ Problems shows the same cells at every width. **Applied in the spec:** R-UI-263,
 
 ### Q-UI-1610 · The applied server-side encryption differs only when what is asked for is not applied
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-37 P4) — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -33334,8 +33334,8 @@ and Bytes had room, so they gave it theirs. **Applied in the spec:** R-UI-265; t
 
 ### Q-UI-1625 · "Helm configuration", one wording, the key as its path in the chart's values
 
-Status: **Decided by the development agent on 2026-11-27** (W-39, D9) — selected from the options below; the owner reviews it at the
-walkthrough. The owner asked for "Helm-Konfiguration" wherever a setting cannot be changed because it comes from the Helm install
+Status: **Decided by the development agent on 2026-11-27** (W-39, D9) — selected from the options below; it stands until the
+owner objects. The owner asked for "Helm-Konfiguration" wherever a setting cannot be changed because it comes from the Helm install
 (R-UI-268); the screens said the installation's configuration, the system configuration, the configuration file and the Helm values for
 the same thing, and named keys as Quader's configuration file has them (`ci.issuers`), which an administrator does not find in the
 chart's `values.yaml` (`config.ci.issuers`).
@@ -33355,8 +33355,8 @@ sentences.
 
 ### Q-UI-1630 · A repository's lists are views
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D6) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D6) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-223 (one piece of code, the same picture). A Bastion's project shows its repositories as the main installation's project
 does (W-40), so a repository's list of images or packages, an opened item's versions and the ClamAV databases are needed by both
@@ -33375,8 +33375,8 @@ and behave as before, compared picture by picture. **Applied in the spec:** R-UI
 
 ### Q-UI-1631 · An opened item's versions show their grades to a reader without a session
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D7) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D7) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-224 says every place of R-UI-094 shows the grade to a visitor without a session. The opened row of a repository's item read
 its versions' grades only for a session (`session.state() !== 'anonymous'`), a condition older than R-UI-224: a visitor saw the column
@@ -33393,8 +33393,8 @@ those the public levels admit (Q-VULN-280). **Applied in the spec:** R-UI-094 (R
 
 ### Q-UI-1632 · The views learn whether they may name a repository from one token
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D16) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D16) — selected from the options below; it stands until the
+owner objects.
 
 Context: a Bastion whose switch **Hide repositories** is on names no repository anywhere a visitor reads (bastion.md R-BAS-131,
 Q-BAS-504), and its pages are the main installation's views (R-UI-223). The views must leave out the places that present a repository
@@ -33412,8 +33412,8 @@ documentation's line "Repository: …", the key and the link of a delivery note.
 
 ### Q-UI-1633 · Every list of things a client fetches offers its command, in both applications
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D17) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D17) — selected from the options below; it stands until the
+owner objects.
 
 Context: the owner on 2026-11-27: "Außerdem fehlt im Bastion komplett der Pull-Button." An image's page at the Bastion listed its tags
 without a command; so did the main installation's, and the flat list of packages in both applications. His rule of 2026-11-19: a pattern
@@ -33430,8 +33430,8 @@ spec:** R-UI-269, R-UI-110. Code: [package-table.ts](../../web/src/app/views/pac
 
 ### Q-UI-1634 · A row's command is resolved when its panel opens
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D18) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D18) — selected from the options below; it stands until the
+owner objects.
 
 Context: a row of the flat list or of a package's versions knows the version, not whether its holders are disabled, refused by a
 remote's rules or a system repository, which the head of a version's page decides with the version's details (R-UI-111, Q-UI-965,
@@ -33450,8 +33450,8 @@ repository's list keep their repository, the page's. **Applied in the spec:** R-
 
 ### Q-UI-1635 · The order of a panel's repositories is unchanged
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D19) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D19) — selected from the options below; it stands until the
+owner objects.
 
 Context: a row's panel offers the repositories a client can take its version from (Q-UI-1634). The head orders them with
 `clientRepositories` (Q-UI-1241): a virtual repository that holds the version first, then the first local one, then the others.
@@ -33466,8 +33466,8 @@ Context: a row's panel offers the repositories a client can take its version fro
 
 ### Q-UI-1636 · A control that cannot act shows greyed out, with its reason as its tooltip; never a paragraph
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D11, built by C0) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-270, R-UI-268, R-UI-267.
+Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D11, built by C0) — selected from the options below; it stands until the
+owner objects. R-UI-270, R-UI-268, R-UI-267.
 
 Context: the owner on a declared Bastion's card, whose **Delete** was missing and a paragraph said to remove it in the Helm configuration
 first: "Der Button gehört zurückgeholt, ausgegraut und mit diesem Tooltip versehen." Four more screens hid or replaced a control the Helm
@@ -33487,7 +33487,7 @@ style guide's "A disabled destructive action says why it is disabled, next to th
 ### Q-UI-1637 · A Bastion's projects are a closed section of its card of ten rows, and a page of all
 
 Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D12's screen part, built by C2) — selected from the options
-below; the owner reviews it at the walkthrough. R-UI-240, [bastion.md](bastion.md) R-BAS-134,
+below; it stands until the owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-134,
 [Q-BAS-519](bastion.md#q-bas-519--an-administrator-allows-projects-per-bastion-and-a-new-bastion-allows-none).
 
 Context: the owner: "Ein Admin muss also freigeben, welche Projekte ihre Repos über den Bastion zur Verteilung freigeben dürfen", and of
@@ -33514,8 +33514,8 @@ minute while seen (R-UI-213). **Applied in the spec:** R-UI-240; code:
 
 ### Q-UI-1640 · A Bastion's card folds to its head; the viewer's choice is kept in the browser
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D1, built by C1) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-240.
+Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D1, built by C1) — selected from the options below; it stands until the
+owner objects. R-UI-240.
 
 Context: the owner, looking at the Bastions page: "dass es danach aussieht als könnte es nur einen Bastion geben. Die aktuelle komplette
 Übersicht über artifacts sollte sich einklappen lassen."
@@ -33543,7 +33543,7 @@ store and the open card of a Bastion just created stay as decided here.
 ### Q-UI-1641 · A Bastion's head names its host in grey, one state badge, and its own acts at the right
 
 Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D2 and D5's screen part, built by C1) — selected from the
-options below; the owner reviews it at the walkthrough. R-UI-240, [bastion.md](bastion.md) R-BAS-133.
+options below; it stands until the owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-133.
 
 Context: the owner: "Im Kopf dieser Karte sollte der Name des Bastion stehen, hier „artifacts", gefolgt von der Ingress-Domain des Bastion
 in einem Grau", "Im Kopf der Karte sollte zusätzlich zum Namen auch noch der aktuelle Status des Bastion angezeigt werden", and the
@@ -33584,8 +33584,8 @@ screens, one line below and no more (`allowed` of [layout.ts](../../web/e2e/rend
 
 ### Q-UI-1642 · The token's acts say what they do, and stand among the tokens
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D10, built by C1) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-240, [bastion.md](bastion.md) R-BAS-133, R-BAS-127.
+Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D10, built by C1) — selected from the options below; it stands until the
+owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-133, R-BAS-127.
 
 Context: the owner: "Hier war vielleicht der Token gemeint, dann sollte der Button aber „invalidate Token" heißen. Und „Token ausstellen"
 sollte wohl besser „Token erneuern" oder „rotieren" heißen."
@@ -33606,7 +33606,7 @@ value into its Secret." (R-UI-270), as the API refuses the issue there. **Applie
 ### Q-UI-1643 · A pair of deployments under one registration is legitimate on the card
 
 Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D4's screen part, built by C1; the wire's part is W-41's E) —
-selected from the options below; the owner reviews it at the walkthrough. R-UI-240.
+selected from the options below; it stands until the owner objects. R-UI-240.
 
 Context: the owner: "Es gibt hier noch zu bedenken, dass es auch ein Pärchen von Bastion-Instanzen sein könnte, die deployt wurden und
 sich mit dem gleichen Token zur Hauptinstanz verbinden." W-39's card warned "The replicas report different base URLs." for exactly that
@@ -33626,8 +33626,8 @@ reported none group under "No base URL reported". The section's line for a pair 
 
 ### Q-UI-1638 · The product's own names are worded by key in the UI, not translated by the server
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D21) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-272.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D21) — selected from the options below; it stands until the
+owner objects. R-UI-272.
 
 Context: the project Upstream's description and the names of the repositories the product declares are stored once in English and
 rewritten by the reconcile (R-REPO-066, R-REPO-069); the owner's screenshot of a Bastion's start in German showed the description in
@@ -33647,7 +33647,7 @@ team's text for every other project).
 
 ### Q-UI-1639 · What the product sends in English, and the UI shows as it is
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D22) — selected per text; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D22) — selected per text; it stands until the owner objects.
 R-UI-272.
 
 Context: besides the texts of Q-UI-1638, a Bastion's visitor reads further texts the server makes. Each is decided on its own.
@@ -33668,8 +33668,8 @@ party's content stays as written.
 
 ### Q-UI-1644 · One small mark: a tower beside the visibility, the Bastions in its tooltip
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D20, built by D1) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-271.
+Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D20, built by D1) — selected from the options below; it stands until the
+owner objects. R-UI-271.
 
 Context: the owner: "Es muss für die Viewer von Repos neben der Visibility direkt ersichtlich sein, ob das Repo zusätzlich auch über einen
 Bastion (per Tooltip auch welcher Bastion) verteilt wird." A level is shown as an icon before a name (Q-UI-230); a list's keys keep one
@@ -33689,7 +33689,7 @@ R-UI-271; code: [distribution-mark.ts](../../web/src/app/shared/ui/distribution-
 ### Q-UI-1645 · The Bastions of a repository are a group of its section Visibility, saved with the level
 
 Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D13's screen part, built by D1) — selected from the options
-below; the owner reviews it at the walkthrough. R-UI-271, R-UI-055, [Q-REPO-491](repositories-and-proxy.md#q-repo-491--the-projects-owner-chooses-per-repository-the-bastions-that-distribute-it).
+below; it stands until the owner objects. R-UI-271, R-UI-055, [Q-REPO-491](repositories-and-proxy.md#q-repo-491--the-projects-owner-chooses-per-repository-the-bastions-that-distribute-it).
 
 Context: the project's Owner chooses per repository among the Bastions an administrator allowed for the project (R-BAS-134); the owner's
 rule "simple by default, details on demand" (R-UI-067) and his words that every distribution beyond the network is configured
@@ -33711,8 +33711,8 @@ installations update through it only while `upstream/clamav` is distributed ther
 
 ### Q-UI-1646 · A Bastion's project opens on its repositories, its packages the second tab
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D1 and D2) — selected from the options below; the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D1 and D2) — selected from the options below; it stands until the
+owner objects.
 
 Context: the owner's "der Bastion braucht eine Projektansicht". A Bastion's project was its flat list of packages; the main
 installation's project opens on its repositories, and its side bar holds **Repositories** and **Packages**. The Bastion has no side bar
@@ -33730,8 +33730,8 @@ the spec:** R-UI-273. Code: `projectDefault` of [app.routes.ts](../../web/src/ba
 
 ### Q-UI-1647 · A Bastion's start is the main installation's table of projects
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D3) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D3) — selected from the options below; it stands until the
+owner objects.
 
 Context: the start was a list of links with each description under it. With the project view the count of a project's repositories tells
 a visitor where the content is.
@@ -33748,8 +33748,8 @@ named packages where the project view shows repositories too. **Applied in the s
 
 ### Q-UI-1648 · A Bastion's list of repositories composes the main installation's cells
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D4) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D4) — selected from the options below; it stands until the
+owner objects.
 
 Context: the main installation's list of a project's repositories (`repository-list.ts`) is a screen of acts: its filters drawer, its
 deletions, the system section, the column of the project. A visitor needs four of its cells.
@@ -33765,8 +33765,8 @@ R-UI-273. Code: [project-repositories-page.ts](../../web/src/bastion/pages/proje
 
 ### Q-UI-1649 · A Bastion's repository page shows its format's list under the main installation's head for a visitor
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D5) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D5) — selected from the options below; it stands until the
+owner objects.
 
 Context: a repository's page at the main installation has tabs (content, Upstream and Downloads of a remote, Details), a head with
 settings, files and the remote's note. A visitor of a Bastion has no act and reads no upstream.
@@ -33783,8 +33783,8 @@ head below their root too. **Applied in the spec:** R-UI-273. Code: [repository-
 
 ### Q-UI-1650 · A Bastion's pages show the way from the start, each page binding its steps
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D20, with one deviation) — selected from the options below; the owner
-reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-27** (W-40, D20, with one deviation) — selected from the options below; it stands until the
+owner objects.
 
 Context: the project view adds two levels (project, repository, image, tag); a visitor who lands on a tag from a search engine needs the
 way up. The main installation's breadcrumb (`core/breadcrumbs.ts`) derives its steps from the route table and asks the session, which
@@ -33804,7 +33804,7 @@ own and the one place of a path (Q-UI-510), and two rows of the same folders sai
 ### Q-UI-1651 · A Bastion with hidden repositories shows each project as its packages
 
 Status: **Decided by the development agent on 2026-11-27** (W-40, D14 for the pages, and W40-P4b's open point on the gate's banners) —
-selected from the options below; the owner reviews it at the walkthrough.
+selected from the options below; it stands until the owner objects.
 
 Context: Q-BAS-504 decided what Hide repositories hides; the pages follow it. The banner of a signature gate's refusal said "Downloads are
 refused in <key>: it serves only …", the one sentence of a version's page that still named a repository while hidden.
@@ -33823,7 +33823,7 @@ page open when the switch turns on follows at the state's next read (R-UI-213). 
 ### Q-UI-1652 · Set up client's picture ends at the application's own mark
 
 Status: **Decided by the development agent on 2026-11-27** (W-40's P5, found in the renders of 2026-11-27) — selected from the options
-below; the owner reviews it at the walkthrough.
+below; it stands until the owner objects.
 
 Context: Q-UI-1617: every mark a visitor of a Bastion sees is the Bastion's tower. The picture of the flow on Set up client
 (`setup-flow-art.ts`, Q-UI-800) draws the repository as a piece of Quader's wall, also at the Bastion.
@@ -33839,7 +33839,7 @@ Context: Q-UI-1617: every mark a visitor of a Bastion sees is the Bastion's towe
 ### Q-UI-1653 · The server stores no phrase it makes up; the screen words the thing from a fact of the API
 
 Status: **Decided by the development agent** (W-39's plan, D10; built on 2026-11-27 by batch B-1127k) — selected from the options below;
-the owner reviews it at the walkthrough. R-UI-214, R-UI-272.
+it stands until the owner objects. R-UI-214, R-UI-272.
 
 Context: four things the server creates for a purpose of its own were stored with an English description it made up, which every screen
 then showed as a person's words, English on a German page: the token of an upload from the screen ("Upload of a package from the screen
@@ -33871,8 +33871,8 @@ keeps a description of 1 to 1024 characters (`description_required`). **Applied 
 
 ### Q-UI-1654 · The last places of R-UI-270: the Helm configuration's trust anchor, the last project Owner, and the boxes that said why they are off
 
-Status: **Decided by the development agent on 2026-11-27** (batch B-1127k, W-41's C0 open point 1) — selected per place; the owner
-reviews it at the walkthrough. R-UI-270, R-UI-005, Q-UI-1636, Q-UI-1628.
+Status: **Decided by the development agent on 2026-11-27** (batch B-1127k, W-41's C0 open point 1) — selected per place; it stands until the
+owner objects. R-UI-270, R-UI-005, Q-UI-1636, Q-UI-1628.
 
 Context: C0 applied `quaderUnavailable` to buttons, links and fields and left three places: a trust anchor of the Helm configuration on
 **Settings › Signatures** showed "On" as text, with neither its switch nor **Remove** (the switch had no input for a reason); R-UI-005's
@@ -33900,7 +33900,7 @@ R-UI-270's table, [signatures.md](signatures.md) R-SIG-036. Code: [switch.ts](..
 ### Q-UI-1655 · A download's repository and unit in the audit log count their longest piece in the log's least width
 
 Status: **Decided by the development agent on 2026-11-27** (batch B-1127k, the open point 1 of batch B-1127j) — selected from the options
-below; the owner reviews it at the walkthrough. R-UI-037, R-OPS-055, Q-UI-997.
+below; it stands until the owner objects. R-UI-037, R-OPS-055, Q-UI-997.
 
 Context: the renders of 2026-11-27 showed `admin-audit` at 1,024 px with the filters open with "acme.platform.screenupload" of a pushed
 NuGet package as "acme.platform." / "screenuploa" / "d" in a Target cell of 156 px. The repository and the unit of a download's row are
@@ -33924,8 +33924,8 @@ rare; the target's path and identifier, which may hold a digest, keep `anywhere`
 
 ### Q-UI-1656 · Set up client offers the distributing Bastions beside the client
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D21, built by D2) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-271, R-UI-016, [bastion.md](bastion.md) R-BAS-007; supersedes in part
+Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D21, built by D2) — selected from the options below; it stands until the
+owner objects. R-UI-271, R-UI-016, [bastion.md](bastion.md) R-BAS-007; supersedes in part
 [Q-BAS-96](bastion.md#q-bas-96--a-bastion-is-a-target-of-the-setup-page-and-of-the-guides-read-only-and-by-link-for-everyone) (the offer
 built for holders of `endpoints:read` from the list of registrations).
 
@@ -33950,8 +33950,8 @@ host of this installation's option is its configured base URL (`ServerAddress`);
 
 ### Q-UI-1657 · Every command panel switches its destination
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D22, built by D2) — selected from the options below; the owner
-reviews it at the walkthrough. R-UI-271, R-UI-269.
+Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D22, built by D2) — selected from the options below; it stands until the
+owner objects. R-UI-271, R-UI-269.
 
 Context: the owner's "Oder beim Image-Pull muss es ein Dropdown geben um auf den Pull über den Bastion umzuschalten." Every list of things a
 client fetches and every version's head has the panel of the commands (R-UI-269, Q-UI-1066); the views are shared with the Bastion's
@@ -33975,8 +33975,8 @@ deployment's; an address on another origin is not shown rather than shown wrong.
 
 ### Q-UI-1658 · A description in a list is two lines of at most 64 characters, measured the same open and closed
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-275.
+Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; it stands until the
+owner objects. R-UI-275.
 
 Context: the owner's "die Breite begrenzen" of 2026-11-28. A description under a name was as long as it was: one line of up to 200
 characters on a wide screen, three or four lines in a narrow column, and its length was what the name column asked of the table.
@@ -33997,8 +33997,8 @@ the owner finds the lists too tall.
 
 ### Q-UI-1659 · A cut description opens by a word under it, in its own cell
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-275.
+Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; it stands until the
+owner objects. R-UI-275.
 
 Context: the owner's "ggf. über ein 'read more' ausklappbar machen. Dann aber eher nach unten als weiterhin die Tabelle zu quetschen."
 
@@ -34019,8 +34019,8 @@ title before). Code: [row-description.ts](../../web/src/app/shared/ui/row-descri
 
 ### Q-UI-1660 · The preferring column takes what the others leave at their natural widths, measured by the table
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-275; revises the way of [Q-UI-330](#q-ui-330--a-list-takes-its-columns-from-the-job-of-its-kind-of-user-the-important-properties-are-columns-and-the-address-takes-no-more-than-its-share)'s
+Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; it stands until the
+owner objects. R-UI-275; revises the way of [Q-UI-330](#q-ui-330--a-list-takes-its-columns-from-the-job-of-its-kind-of-user-the-important-properties-are-columns-and-the-address-takes-no-more-than-its-share)'s
 `prefer`.
 
 Context: the owner's "nachfolgende Spalten sehr gedrungen" of 2026-11-28. Two causes, found in the code: a list without a preferring
@@ -34047,8 +34047,8 @@ revisits a column of long prose beside a preferring one, which this gives its wh
 
 ### Q-UI-1661 · A coloured line only for what to act on now or what is wrong now; a standing fact goes behind the sign or into the manual
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-267, R-UI-240, R-UI-241.
+Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; it stands until the
+owner objects. R-UI-267, R-UI-240, R-UI-241.
 
 Context: the owner on 2026-11-28, on Admin area › Bastions, the card `artifacts`: "Auch weiß ich nicht wieso da mitten drin so ein oranger
 Text hängt: 'Ein Neustart während eines Ausfalls der Hauptinstallation leert die Weboberfläche; ein Bucket oder persistente Volumes
@@ -34087,8 +34087,8 @@ R-UI-241, H-2318 of [security/bastion.md](../security/bastion.md); code:
 
 ### Q-UI-1662 · A Bastion's card reads as one form: one label column, the web interface's two rows together, every control on one line
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-240, R-UI-267.
+Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; it stands until the
+owner objects. R-UI-240, R-UI-267.
 
 Context: the owner on 2026-11-28 about the same card: "Das hier müsstest du auch nochmal neu anordnen. Sieht nicht schön aus so
 durcheinander." The label column of 16 rem wrapped "Direkte Lesezugriffe auf den Objektspeicher" over two lines, its sign on the second; a
@@ -34109,8 +34109,8 @@ keeps its 8 rem elsewhere. **Applied in the spec:** R-UI-240, R-UI-267; code: [_
 
 ### Q-UI-1663 · One segmented control: joined default buttons, the chosen one in the reference's selected state
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-240, R-UI-183.
+Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; it stands until the
+owner objects. R-UI-240, R-UI-183.
 
 Context: in the owner's screenshot (dark) the chosen preset **Internet** differed from **Partner network** and **Internal** only by a darker
 fill: the pressed buttons of the app took `--quader-accent-container`, `#1d283e` in the dark scheme, against the default button's grey.
@@ -34130,8 +34130,8 @@ The reference's segmented control (its `GlSegmentedControl`) is a group of defau
 
 ### Q-UI-1664 · A Bastion's mode is a segmented control of its two states; the other one opens the dialog
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-240, R-LIM-044.
+Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; it stands until the
+owner objects. R-UI-240, R-LIM-044.
 
 Context: the row **Mode** showed the word **Enforce** and a default button **Switch to Audit…**, drawn like the preset buttons in the row
 above it, so it read as a fourth preset.
@@ -34185,8 +34185,8 @@ only while the badge counts status reports too; both now count a replica as hear
 
 ### Q-UI-1666 · A repository's image and package list is a table at 1,440 px in both languages; a header longer than its values may wrap, and the name takes 10 rem at least
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128g) — selected from the options below; the owner reviews it at the
-walkthrough. R-UI-174, R-UI-275; revises [Q-UI-308](#q-ui-308--every-list-takes-its-layout-from-the-data-table-a-column-budget-a-least-width-for-its-name-one-alignment-stacked-rows)
+Status: **Decided by the development agent on 2026-11-28** (B-1128g) — selected from the options below; it stands until the
+owner objects. R-UI-174, R-UI-275; revises [Q-UI-308](#q-ui-308--every-list-takes-its-layout-from-the-data-table-a-column-budget-a-least-width-for-its-name-one-alignment-stacked-rows)
 in what a header may do.
 
 Context: read from the renders of B-1128d: in German the main installation's list of a remote's images (`image-cache`, eight columns with
@@ -34234,8 +34234,8 @@ inside itself, and `row-offset` a head with one on its first lines.
 
 ### Q-UI-1667 · A Bastion's card says in its Replicas line whether its limits are shared, and warns when its Valkey is unreachable or refused
 
-Status: **Decided by the development agent on 2026-11-28** (Bastion Valkey P4) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-240, [bastion.md](bastion.md) R-BAS-137.
+Status: **Decided by the development agent on 2026-11-28** (Bastion Valkey P4) — selected from the options below; it stands until the
+owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-137.
 
 Context: the owner on 2026-11-28: a Bastion's Valkey stays optional, and it is never the main installation's. Without Valkey each replica
 counts every limit and block alone (H-2449 of [security/bastion.md](../security/bastion.md)); the administrator could not see which setup a
@@ -34255,8 +34255,8 @@ the manual: [What a Bastion is](../manual/bastion/what-a-bastion-is.md).
 
 ### Q-UI-1668 · A pair's card says that each deployment holds its share of the limits
 
-Status: **Decided by the development agent on 2026-11-28** (Bastion Valkey P6) — selected from the options below; the owner reviews it at
-the walkthrough. R-UI-240, [bastion.md](bastion.md) R-BAS-138.
+Status: **Decided by the development agent on 2026-11-28** (Bastion Valkey P6) — selected from the options below; it stands until the
+owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-138.
 
 | Option | For | Against |
 |---|---|---|
@@ -34291,7 +34291,7 @@ at least in a tab of its own with its own menu, laid out like a good documentati
 
 ### Q-UI-1670 · The site is rendered by Quader's own renderer, no static-site generator
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-API-054.
 
 | Option | For | Against |
@@ -34307,7 +34307,7 @@ with a budget of 100 kB (checked on 2026-11-28: the application builder emits ha
 
 ### Q-UI-1671 · The page: three columns in Quader's frame
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-UI-050; revises [Q-UI-97](#q-ui-97--the-manuals-article-takes-the-width-of-its-column-only-the-prose-keeps-a-measure).
 
 | Option | For | Against |
@@ -34320,7 +34320,7 @@ R-UI-050; revises [Q-UI-97](#q-ui-97--the-manuals-article-takes-the-width-of-its
 
 ### Q-UI-1672 · Every link into the docs opens a browser tab of its own
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-UI-050; revises [Q-UI-90](#q-ui-90--what-the-help-button-opens) in where the page opens.
 
 | Option | For | Against |
@@ -34333,7 +34333,7 @@ R-UI-050; revises [Q-UI-90](#q-ui-90--what-the-help-button-opens) in where the p
 
 ### Q-UI-1676 · On an installation: today's gate, the version under its own gate, the reader's theme
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-API-054.
 
 | Option | For | Against |
@@ -34346,7 +34346,7 @@ R-API-054.
 
 ### Q-UI-1677 · The tree by task and audience, one page per format
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-UI-050; revises [Q-UI-324](#q-ui-324--the-plain-user-gets-the-administrator-guide-as-a-closed-section-of-the-documentation).
 
 | Option | For | Against |
@@ -34360,7 +34360,7 @@ line, and each page's kind.
 
 ### Q-UI-1679 · Developer, spec, decision, feature and security pages stay on GitHub
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-UI-050.
 
 | Option | For | Against |
@@ -34374,7 +34374,7 @@ boundaries, says what each part of an installation holds and exposes, and links 
 
 ### Q-UI-1680 · The site is English, its frame too
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-API-054; revises [Q-UI-86](#q-ui-86--the-text-of-a-guide-is-english) for the documentation.
 
 | Option | For | Against |
@@ -34386,7 +34386,7 @@ R-API-054; revises [Q-UI-86](#q-ui-86--the-text-of-a-guide-is-english) for the d
 
 ### Q-UI-1682 · A page is GitHub-compatible Markdown with four conventions
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-API-054.
 
 | Option | For | Against |
@@ -34399,7 +34399,7 @@ what a page may hold is held by refusing everything else.
 
 ### Q-UI-1673 · Diagrams are Mermaid in the page, drawn to SVG when written, inlined in Quader's colours
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-UI-276.
 
 | Option | For | Against |
@@ -34419,7 +34419,7 @@ title may also be a `%% accTitle:` comment. A colour the script does not know fa
 
 ### Q-UI-1674 · Screenshots come from the render seed, are committed in both schemes, and a fingerprint finds a stale one
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-UI-276. The owner was told on 2026-11-28 that the documentation's screenshots are committed under `docs/manual/shots/` as product
 content; the review renders of rule 11 stay uncommitted.
 
@@ -34437,7 +34437,7 @@ stands whole in it.
 
 ### Q-UI-1678 · Length and illustration rules are held by the docs test
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 R-UI-276.
 
 | Option | For | Against |
@@ -34450,7 +34450,7 @@ R-UI-276.
 
 ### Q-UI-1675 · Search: an index built with the pages, searched in the browser
 
-Status: **Decided by the development agent on 2026-11-29** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-29** — selected from the options below; it stands until the owner objects.
 R-UI-050.
 
 | Option | For | Against |
@@ -34468,7 +34468,7 @@ scroll of its own (R-UI-215).
 
 ### Q-UI-1681 · The reference is generated from the code's sources
 
-Status: **Decided by the development agent on 2026-11-29** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-29** — selected from the options below; it stands until the owner objects.
 R-UI-050.
 
 | Option | For | Against |

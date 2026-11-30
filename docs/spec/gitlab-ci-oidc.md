@@ -3191,11 +3191,11 @@ Notes on the examples:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-CI-1 · First match per tier or union of all matching mappings
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3227,7 +3227,7 @@ criterion passed under a union too. R-CI-023 already relies on the union across 
 
 ### Q-CI-2 · Grammar of the `scope` request parameter
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3259,7 +3259,7 @@ criteria extended.
 
 ### Q-CI-3 · Default for ID tokens with several audiences
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3282,7 +3282,7 @@ step 7 and its acceptance criteria, R-CI-006 (the `aud` bullet) and the security
 
 ### Q-CI-4 · Single exchange per `jti` by default
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3319,7 +3319,7 @@ R-CI-026 keeps the generic default. H-25 states where single use is on.
 
 ### Q-CI-5 · Build the `CI_JOB_TOKEN` fallback at all
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3350,7 +3350,7 @@ and off by default.
 
 ### Q-CI-6 · How a CI project acquires package ownership
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3394,7 +3394,7 @@ further edit to their text.
 
 ### Q-CI-7 · Revoke CI tokens when the GitLab job ends
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3428,7 +3428,7 @@ section updated.
 
 ### Q-CI-8 · Status code for rejected subject tokens
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3453,7 +3453,7 @@ naming rule lists `requestId` as the one member that keeps Quader's spelling.
 
 ### Q-CI-9 · Default for cross-project (fork) pipelines
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3487,7 +3487,7 @@ subjects.
 
 ### Q-CI-10 · Principal name of an identity mapping
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3513,7 +3513,7 @@ deletes its principal.
 
 ### Q-CI-11 · Replaying a mapping disable under first match
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 This question was raised while applying [ha-and-helm.md](ha-and-helm.md) Q-HA-9 to this page.
 R-HA-054 replays a disabled or deleted mapping, and suspends one it cannot compare, by disabling
@@ -3553,7 +3553,7 @@ names this extra step and whose rule on forged entries refers to it.
 
 ### Q-CI-12 · CI issuer key sets across replicas and restores
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 This question was raised on 2026-10-28 by the owner's Valkey, horizontal-scale, backup and
 storage-class constraints. Until then every replica held the key set from PostgreSQL and reloaded
@@ -3609,7 +3609,7 @@ Cross-page: [architecture.md](architecture.md) R-ARCH-032 (the per-replica throt
 
 ### Q-CI-13 · Where the replay set lives
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 This question was raised on 2026-10-28 by the same constraints. Single use (R-CI-018, Q-CI-4) is a
 security property: it is the replay control of GitHub and generic issuers, and for a generic issuer
@@ -3657,7 +3657,7 @@ issuance records in the PostgreSQL rows of the usage map).
 
 ### Q-CI-14 · Exchange rate limits across replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 This question was raised on 2026-10-28 by the same constraints. R-CI-021 kept its buckets in each
 replica's memory, so the cluster-wide limit was the configured value times the replica count.
@@ -3703,7 +3703,7 @@ aggregation buffer).
 
 ### Q-CI-15 · Exchange against a mapping cache that lags behind PostgreSQL
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 This question was raised on 2026-10-28 by the same constraints. Mapping changes used to reach the
 other replicas through `NOTIFY` on commit. Since [architecture.md](architecture.md) Q-ARCH-15 they
@@ -3773,7 +3773,7 @@ remain the later way to declare mappings, and they never declare an issuer that 
 
 ### Q-CI-17 · How a CI token reaches the authorization evaluator at use time
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-014 gives a CI token rights that no policy row holds: the inline grants rendered at the exchange, the cap `read` of a
 cross-project token and the project identity of its owner records. R-AUTHZ-015 forbids a query to PostgreSQL for grant
@@ -3828,7 +3828,7 @@ an earlier shape is kept (H-427).
 
 ### Q-CI-18 · Where the gate lives that admits CI tokens on a few operations only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-CI-013 admits a CI token on the package-protocol endpoints, on `/files/…`, on the repository-content operations of
 `/api/v1` that need only repository actions, and on `GET` and `DELETE /api/v1/tokens/current`; everything else must refuse
@@ -3857,7 +3857,7 @@ development agent would revisit this if an operation of the action form turns ou
 
 ### Q-CI-19 · The JWS code of the subject-token validation and the order of its steps
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-CI-004 needs a compact-JWS verifier with the RFC 8725 rules, and the login of R-AUTH-006 already has one in
 `internal/auth/oidc/jws.go` (RSA PKCS#1 v1.5, RSA-PSS, ECDSA; no `none`, no HMAC, no `crit`, no JWE). The CI side also
@@ -3887,7 +3887,7 @@ in one place. The development agent would revisit this if the login's verifier n
 
 ### Q-CI-20 · Schema points where the specification's data models and the existing schema disagree
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The data models of R-CI-001, R-CI-003, R-CI-009, R-CI-018 and R-CI-020 were written before the identity, ownership and
 project schema existed. Two points do not fit it: `ci_token_issuances.token_id` is described as the ID of the token row,
@@ -3915,7 +3915,7 @@ issuance records of a deleted issuer; the answer would then be an export before 
 
 ### Q-CI-21 · The package structure of the federation and what runs before the work packages exist
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Seven work packages build the federation in parallel, and two packages that must not import the domain package need its
 types: `internal/authz` (the evaluator reads the frozen bundle) and `internal/auth/token` (it carries the bundle).
@@ -3943,7 +3943,7 @@ than a few hundred lines of production code.
 
 ### Q-CI-22 · Capabilities, audit categories and the shape of a declared issuer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-035 declares the issuer and mapping operations as `admin`, the issuance operations as `admin` with `tokens:read` and
 `tokens:revoke`. The document's declaration form takes a capability or a role (R-API-008), and R-AUTHZ-010 already defines
@@ -3975,7 +3975,7 @@ The rows `auth.ci_exchange_denied` and `identity_mapping.*` of the event table i
 
 ### Q-CI-23 · Where the issuer double's control API listens
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the end-to-end tests of M4 run the issuer double (`test/oidcstub`) as a pod and need to mint tokens, rotate
 keys, switch faults and read counters from outside (R-CI-003 and R-CI-004 acceptance criteria). One of the faults is
@@ -3998,7 +3998,7 @@ The development agent would revisit this if the cluster's network policy ever ad
 
 ### Q-CI-24 · The secret of the algorithm-confusion token
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the first acceptance criterion of R-CI-004 asks for a token "signed with HS256 using the RSA public key's bytes
 as the HMAC secret". "The bytes" of a public key are not one thing, and a unit test only proves that Quader rejects the
@@ -4062,7 +4062,7 @@ R-CI-012 (the fork facts, the last acceptance criterion), R-CI-028 (runs against
 
 Status: **Decided by the owner on 2026-11-02** for the direction: project administrators manage the CI mappings of their
 project in the MVP. The mechanism (the switch, the tier, the bounds, the API shape) is decided by the development agent
-from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTHZ-214](authorization.md#q-authz-214--a-projects-ci-mappings-are-named-within-the-project-like-its-policies-and-service-accounts) and [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: the mappings of a project are named within it without the prefix, and its Owner manages them instead of an administrator with `managePolicies`.
+from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-214](authorization.md#q-authz-214--a-projects-ci-mappings-are-named-within-the-project-like-its-policies-and-service-accounts) and [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)**: the mappings of a project are named within it without the prefix, and its Owner manages them instead of an administrator with `managePolicies`.
 
 The owner's use cases: a project administrator adds the pipelines of a GitLab project to those that may write to the
 project's repositories; it gives a whole GitLab instance or group read access to the whole project or to one repository of
@@ -4102,7 +4102,7 @@ administrator's create checks the prefix before the name is looked up ([Q-CI-51]
 
 ### Q-CI-27 · The reason of a missing or malformed time claim
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-CI-004 step 8 requires `exp` and `iat` and names `token_expired`, `token_not_yet_valid` and `issued_in_future` in
 its brackets, but not the reason of a token whose `exp` is missing, `null` or a string. The steps stop at the first failure
@@ -4127,7 +4127,7 @@ to look the same.
 
 ### Q-CI-28 · What a condition accepts where R-CI-010 sets no rule
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-CI-010 bounds the depth (4), the leaves (64), an `in` list (256) and a regular expression (512 characters), and it
 normalizes "integers". It leaves open what the depth counts, how a number that is not an integer (`20.5`, `2e1`, `20.0`) compares,
@@ -4155,7 +4155,7 @@ length, the escaped separator). Code: `internal/ci/claims` (`integerText`, `scal
 
 ### Q-CI-29 · What a template substitution may render
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-CI-014 promises that a claim can never widen a pattern and gives the escaping and validation of each context. It
 leaves open an empty substituted value (`{{ name }}*` with an empty `name` renders `*`, every unscoped package), a `segment` index
@@ -4182,7 +4182,7 @@ mapping needs an optional segment; the answer would be an explicit filter such a
 
 ### Q-CI-30 · The shape of a rule violation on a CI management write
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-CI-002 says the reason names of a management write (`pin_claim_not_immutable`, `discovery_unreachable`, …) are the problem's
 `code`. `internal/errs` and the other management areas put a rule violation into `errors[]` of a `validation_failed` problem
@@ -4210,7 +4210,7 @@ unchanged. The development agent would revisit this if a client needs every viol
 
 ### Q-CI-31 · The syntax of `ca_bundle_ref` and the trust an issuer's fetches use
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-CI-001 calls `ca_bundle_ref` a reference to a PEM bundle, "file or environment variable (INV-15)", and gives one example,
 `file:/var/run/secrets/gitlab-ca/ca.crt`. The existing references of Quader are the `secretRef` of a remote repository (a file name
@@ -4241,7 +4241,7 @@ rotating a bundle without a restart is needed (then the file form is the answer)
 
 ### Q-CI-32 · Where the issuer service stands in the contract: the failed first fetch, the cascade and the revoker
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Three points of the contract page could not be built as written. (1) `ci_issuer_keys.jwks` is `NOT NULL`, so an issuer whose first
 fetch fails has no row to carry `last_error`, yet R-CI-003 expects `GET …/keys` to show the class. (2) `?cascade=true` must delete
@@ -4266,7 +4266,7 @@ an issuance record (then always call the revoker).
 
 ### Q-CI-35 · What a mapping save writes into a policy's principal list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-CI-013 says the binding of a mapping to a policy is stored once, in the policy's principal list, and that `grants.policies` reads
 and writes that same binding. An entry of a principal list carries actions (R-AUTHZ-021), and the body of a mapping carries none
@@ -4299,7 +4299,7 @@ The policy's own event for the change came on 2026-11-28 (`authz.PolicyListChang
 
 ### Q-CI-36 · What the dry run answers where it cannot know
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The dry run (R-CI-019) evaluates the mapping set of the issuer on a claim set. Three of its answers need something it does not
 have: whether a `scope` item is held through a policy or a group (the authorization index is the use-time evaluator's, work package
@@ -4330,7 +4330,7 @@ W4 exports `ComputeTTL` (the dry run then calls it).
 
 ### Q-CI-37 · The edges of a project's mapping: the policies it sees, the project lock and a system administrator's edit
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-CI-26 bounds a project's mapping. Four edges were open: what a project administrator learns about policies that are not its
 project's (R-CI-019 names `policy_outside_project`, and R-AUTHZ-026 promises a project administrator no oracle on the names of
@@ -4361,7 +4361,7 @@ Code: `internal/ci/mappings_bind.go`, `internal/ci/mappings_write.go` (`create`,
 
 ### Q-CI-38 · The revocation reason of a CI token's row and the events of a revocation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-CI-017 names five causes of a CI token's revocation (mapping, issuer, bulk, single, self) and R-CI-020 records each as
 `ci.token.revoked` with at most 1,000 token IDs per event. The token row's `revocation_reason` has a closed list in
@@ -4389,7 +4389,7 @@ R-AUTH-029 (the common rule names the exception). Code: `internal/ci/revoke.go`,
 
 ### Q-CI-39 · A refused install of a CI token answers as every refused read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-CI-013's criterion says that removing the mapping from policy `ci-read-internal` makes the next `npm install` fail "with 403".
 R-AUTHZ-016 answers a refused read with `404` while `authz.hide_existence` is on, the default, and with `403` only where it is off; a
@@ -4411,7 +4411,7 @@ development agent would revisit this if a CI client turns out to need the `403` 
 
 ### Q-CI-40 · What a CI publish claims when several grants allow it, and what an added CI project owner shows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTHZ-018 rule 2 says the project alone claims a name "if a CI inline grant with `ownership: bind_project` allowed the write", and
 the principals of the grants otherwise. A token can hold both: a `bind_project` inline grant and a policy of its mapping that allow
@@ -4437,7 +4437,7 @@ answer, and no rule change).
 
 ### Q-CI-41 · The reason of a request that cannot succeed by its own parameters
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-CI-016 answered every lifetime below `ci.token.min_ttl` with `subject_token_expires_too_soon`, so a job that sent
 `ttl=10` was told that its ID token expires too soon, and a mapping whose `max_ttl_seconds` lies below a later raised floor refused
@@ -4464,7 +4464,7 @@ criterion). Code: `internal/ci/ttl.go` (`ComputeTTL`), `internal/ci/exchange_req
 
 ### Q-CI-42 · One implementation of the key rules, the shared leaf
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-CI-003's key rules existed twice: in `internal/ci/keys_jwks.go`, written by W1 while the shared leaf did not exist, and in
 `jws.ParseJWKS` of `internal/auth/jws` (W2, Q-CI-19). They disagreed in places: W1 ignored a second key of the same `kid` and kept a
@@ -4489,7 +4489,7 @@ two keys under one `kid` and the extra verification shows up as cost.
 
 ### Q-CI-43 · The reasons the integration tier cannot reach
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-CI-008 asks for an integration test of every reason in its table. Three belong to the job-token fallback of R-CI-022,
 which is P2 and not built (Q-CI-5). `configuration_changed` is the second mismatch inside one transaction: the transaction holds the
@@ -4514,7 +4514,7 @@ R-CI-022 is built (its three reasons then get their integration tests) or if a s
 
 ### Q-CI-44 · The Examples' nuget.config names the push source
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the end-to-end run of the reference pipeline on kind ran the Example's `dotnet nuget push "out/*.nupkg" --source
 "$QUADER_URL/api/nuget/nuget-internal/v3/index.json" --api-key "$QUADER_TOKEN"` and got `401` on the service index of the source. The
@@ -4539,7 +4539,7 @@ a restore ask `nuget-all` only.
 
 ### Q-CI-45 · curl and jq in the client images of the end-to-end tests
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the exchange step of the Examples runs `curl` and `jq`; a GitLab job image gets them from the step's `apt-get`. The client pods
 of the npm and NuGet suites run as a non-root user on a read-only root file system, and the npm image has neither tool, the NuGet image
@@ -4561,7 +4561,7 @@ when Renovate can update the apt pins of the images.
 
 ### Q-CI-46 · How the end-to-end tests take the pipeline and the issuers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: three choices of the harness. Where the steps come from; which job variables a pipeline without `rules:` has on an unprotected
 branch (`CI_COMMIT_TAG` is empty there, and `npm version ""` stops the job before the publish that R-CI-028 wants refused); and the
@@ -4582,7 +4582,7 @@ Examples gain a rule for branch pipelines.
 
 ### Q-CI-47 · A project tier changes only what its own tier gives a token
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the security audit of phase 5 (2026-11-03, HIGH). R-CI-009 says that tiers combine by union and that a project's mapping
 can shadow no other tier, but a project tier's mapping reached the whole token of every job it matched. Its `max_ttl_seconds`
@@ -4647,7 +4647,7 @@ revocation per tier, the contribution dropped at use time, the principal mirror,
 
 ### Q-CI-48 · A declared issuer's issuer URL and kind never change under its name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the security audit of phase 5 (2026-11-03, MEDIUM). `quader migrate` replaced a declared issuer by name with whatever the
 entry said, `issuer` URL and `kind` included, although the API refuses both as `immutable`. The pins of its mappings, the package owners
@@ -4674,7 +4674,7 @@ explicit, audited rename operation would be the way, not an in-place edit.
 
 ### Q-CI-49 · What bounds the cost of an exchange
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the security audit of phase 5 (2026-11-03, MEDIUM). Every validly signed token of an issuer, whichever project it comes from,
 evaluated up to `ci.mappings.max_per_issuer` (1,000) mappings shared by all tiers, each to its end with a trace, its regular
@@ -4712,7 +4712,7 @@ of the conditions by their pin values (an `in` on `project_id` decides most mapp
 
 ### Q-CI-50 · An issuer change that moves trust resets the keys or is refused
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the security audit of phase 5 (2026-11-03, LOW). A changed `jwks_uri` or `discovery_url` kept the stored key set of the old
 location until the next refresh (up to `ci.signing_keys.max_refresh_interval`, 24 h), so keys the administrator meant to stop trusting
@@ -4741,7 +4741,7 @@ would fetch before the commit.
 
 ### Q-CI-51 · What the exchange tells a caller, and when a replica learns an issuer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTHZ-214](authorization.md#q-authz-214--a-projects-ci-mappings-are-named-within-the-project-like-its-policies-and-service-accounts)**: a project's mappings are named within the project without a prefix, so the check of the prefix before the lookup goes; the 409 answers only for a name of the project's own tier because the name is scoped to it.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-214](authorization.md#q-authz-214--a-projects-ci-mappings-are-named-within-the-project-like-its-policies-and-service-accounts)**: a project's mappings are named within the project without a prefix, so the check of the prefix before the lookup goes; the 409 answers only for a name of the project's own tier because the name is scoped to it.
 
 Context: the security audit and the code review of phase 5 (2026-11-03, LOW). Four edges of the exchange and the mapping writes:
 a `scope` key that names no repository answered `scope_malformed` and one that exists `scope_not_granted`, an oracle of repository
@@ -4778,7 +4778,7 @@ the configuration), R-CI-019 (the prefix before the lookup). Code: `internal/ci/
 
 ### Q-CI-52 · The state of an issuance record, and what a project's view of one shows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the record joins the token row without a foreign key (Q-CI-20), and the token row belongs to the principal of its mapping
 (`api_token.principal_id … ON DELETE CASCADE`). Deleting a mapping revokes its tokens and then deletes the principal, which takes
@@ -4820,7 +4820,7 @@ mappings only: the rule above). Code: `internal/meta/postgres/queries/ci_issuanc
 
 ### Q-CI-53 · The indexes of the issuance statements and the bound of the mapping's token question
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `ci_issuances_project` leads with `issuer_id, project_id`, so the list without a project filter sorted every record per
 page; a project's list tests `grants -> 'contributions' @> …` without an index; the usage summary filters `audit_event` by `token_id`;
@@ -4849,7 +4849,7 @@ attached without the lock), and the number of indexes if the exchange's insert r
 
 ### Q-CI-67 · A project mapping writes bare keys, the token carries instance selectors
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a project mapping's grants are a project context ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)):
 `npm-*`, `npm-local`, `@any`. The `scope` parameter of the exchange, the token's stored scope, the issuance record's granted
@@ -4875,7 +4875,7 @@ selector gains a form that has no instance spelling (then (b)).
 
 ### Q-CI-68 · A comparator judges the record the replay would write, and the API's validation runs on it
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-158](../decisions.md#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers).
 
@@ -4899,7 +4899,7 @@ replay ever runs with the installation's configuration at hand.
 
 ### Q-CI-69 · The schema refuses a negative clock skew and a lifetime bound of zero
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: `ci_issuers.clock_skew` had an upper bound only, and `max_ttl` of issuers and mappings none; the API and the configuration
 refuse a negative skew and a bound below one second, and the write paths store a bound of 0 or less as `NULL`.

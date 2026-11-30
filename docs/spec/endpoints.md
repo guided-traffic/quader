@@ -1486,11 +1486,11 @@ that lists only what is released to them.
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-EP-1 · How the endpoint of a request is identified
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The owner wants an external endpoint through which customers retrieve selected internal packages.
 Whatever identifies the endpoint is the security boundary between what customers and what employees
@@ -1519,7 +1519,7 @@ identification by listener; [ADR-128](../decisions.md#adr-128--endpoints-one-lis
 
 ### Q-EP-2 · Where endpoint configuration and exposure rules live
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-128](../decisions.md#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling).
 
@@ -1544,7 +1544,7 @@ places endpoints in the file and exposure rules in PostgreSQL.
 
 ### Q-EP-3 · Separate pool or shared pods for a further endpoint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-128](../decisions.md#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling).
 
@@ -1568,7 +1568,7 @@ cross-page: [ha-and-helm.md](ha-and-helm.md) R-HA-062 makes endpoint pools MVP.
 
 ### Q-EP-4 · The answer for content an endpoint does not expose
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-128](../decisions.md#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling).
 
@@ -1591,7 +1591,7 @@ gains both rows.
 
 ### Q-EP-5 · Cache fill from upstreams on further endpoints
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-128](../decisions.md#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling).
 
@@ -1613,7 +1613,7 @@ if the owner's customers depend on upstream packages that internal traffic never
 
 ### Q-EP-6 · How far wildcard hosts and host-root bindings go
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded in part by [Q-EP-76](#q-ep-76--a-host-root-binds-a-repository-by-project-and-key-and-the-label-binding-goes): the wildcard label binds no repository, and a host-root binding names `<projectKey>/<repoKey>`.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-EP-76](#q-ep-76--a-host-root-binds-a-repository-by-project-and-key-and-the-label-binding-goes): the wildcard label binds no repository, and a host-root binding names `<projectKey>/<repoKey>`.
 
 Its entry in the decision log: [ADR-128](../decisions.md#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling).
 
@@ -1642,7 +1642,7 @@ Q-HA-4 now point at endpoint bindings for the subdomain mode and the dedicated r
 
 ### Q-EP-7 · Endpoints in the beta
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-128](../decisions.md#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling).
 
@@ -1670,7 +1670,7 @@ says the beta does not need customer endpoints.
 
 ### Q-EP-8 · How exposure rules select repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1688,7 +1688,7 @@ revisit this if an installation needed rules over hundreds of repositories.
 
 ### Q-EP-9 · Writes through an endpoint with exposure rules
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1706,7 +1706,7 @@ partner upload case.
 
 ### Q-EP-10 · Credentials a further endpoint accepts by default
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-128](../decisions.md#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling).
 
@@ -1729,7 +1729,7 @@ which needs Q-EP-13 first.
 
 ### Q-EP-11 · Exposure on virtual repositories: the addressed repository or its members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1747,7 +1747,7 @@ then add an optional member list to a rule.
 
 ### Q-EP-12 · Whether administrators pass the exposure ceiling
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-128](../decisions.md#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling).
 
@@ -1768,7 +1768,7 @@ ceiling.
 
 ### Q-EP-13 · Sign-in and the UI on further endpoints
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1785,7 +1785,7 @@ when a customer portal is requested.
 
 ### Q-EP-14 · Labels of the TLS series and of the ops series
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-127](../decisions.md#adr-127--transport-encryption-on-every-connection-quaders-listeners-included).
 
@@ -1809,7 +1809,7 @@ alert must select one endpoint across kinds of material.
 
 ### Q-EP-15 · Which forwarded host counts on an endpoint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-128](../decisions.md#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling).
 
@@ -1832,7 +1832,7 @@ the configured family).
 
 ### Q-EP-16 · Rendering of the endpoint map and of the pool values
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1852,7 +1852,7 @@ setting a pool does not state. The development agent would revisit this when the
 
 ### Q-EP-17 · Backend TLS of a further endpoint's Ingress
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1871,7 +1871,7 @@ endpoint needs a different controller in the same release.
 
 ### Q-EP-18 · Writing an exposure rule: PUT, merge patch and the immutable repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-EP-016 lists `PUT` only. The API conventions offer merge patch on every keyed resource (R-API-013), their
 contract suite tests it, and the rule table of R-EP-017 toggles `enabled` per row. The journal comparator of R-EP-020
@@ -1896,7 +1896,7 @@ repositories often, and would then journal a move as a deletion and a creation.
 
 ### Q-EP-19 · What check-exposure checks: paths and the editor's draft
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the dry run of R-EP-016 takes a repository, a package and versions. Generic repositories have no packages and no
 versions; they are exposed through `paths` (R-EP-014). The preview of the rule editor (R-EP-017) shows the effect of the
@@ -1920,7 +1920,7 @@ the check slow enough to need its own limits.
 
 ### Q-EP-20 · How the endpoint of a request reaches the decision point
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 Decided as (c) in M1 and rewritten here in place when the context was replaced by the subject (WP2.0).
 
 Context: the exposure ceiling of an endpoint binds every decision of a request (R-EP-013), `Readable` of a listing takes no
@@ -1958,7 +1958,7 @@ pseudo-code decides on `DecideOn(ctx, idx, sub, c)` and `Allowed` uses `sub.Endp
 
 ### Q-EP-21 · Where the ceiling sits in the evaluation order
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context (written before the visibility levels replaced `requireAuthentication`, Q-AUTHZ-263): R-EP-013 places the ceiling first
 in `Allowed`. In R-AUTHZ-015, `Decide` looked the repository up and refused an
@@ -1982,7 +1982,7 @@ this; on an endpoint in mode `all` the order makes no difference.
 
 ### Q-EP-22 · Limiter name and fallback share of an endpoint class
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a class name may hold a hyphen (`^[a-z][a-z0-9-]{0,19}$`), a limiter name may not (R-ARCH-034). The share of
 R-ARCH-034 divides by the live replicas of the role; an endpoint is served by the replicas of its pool.
@@ -2003,7 +2003,7 @@ the chart renders. The development agent would revisit this if pools that serve 
 
 ### Q-EP-23 · An empty list of accepted token types
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `auth.token_types: []` is valid YAML. The authentication stage reads an empty list of accepted types as no
 restriction, which is right for a caller that sets no rules and wrong for an operator who meant "no token".
@@ -2024,7 +2024,7 @@ asked for, and would then add (b).
 
 ### Q-EP-24 · Token listings show the bound endpoints that are not configured
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-EP-011 says that an endpoint removed from the configuration leaves its bound tokens unchanged and that token listings show the names under `"unknownEndpoints"`; the token representation had no such member.
 
@@ -2041,7 +2041,7 @@ R-EP-011 says that an endpoint removed from the configuration leaves its bound t
 
 ### Q-EP-25 · A deleted repository records the exposure rules it takes with it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `endpoint_exposure_rule.repo_id` deletes with the repository row, so the rules vanished without `endpoint.exposure.deleted` (R-EP-012 asks the event with cause `repository_deleted`, H-164).
 
@@ -2059,7 +2059,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-EP-26 · A rule patch is written conditional on the revision it was computed on
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `PATCH` of an exposure rule computed the merge on the stored rule and wrote it with the revision of `If-Match`; for `If-Match: *` the write had no revision condition, so a change between the read and the write was merged over silently. The policy `PATCH` already writes conditional on exactly the version it read (Q-AUTHZ-26).
 
@@ -2071,7 +2071,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-EP-54 · The surface of the dev profile's endpoint `customers`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E0.16 introduced `customers` with `surface: [packages]`, which at the time was the only family with routes of its
 own. E1.14 needs raw files under exposure (R-EP-014: `GET /files/generic-local/releases/1.0/app.zip` on `customers`) and the
@@ -2094,7 +2094,7 @@ E1.14 variant that needs an endpoint without `api`, which would be (b).
 
 ### Q-EP-55 · Where a format gets the exposure view of a request
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a format's filter takes an `ExposureView` (the contract's `FilterDocument` method of M2 was removed by Q-ARCH-257), and R-EP-018 says the view answers from the compiled rules of one endpoint and
 one addressed repository. A format imports neither `authz` nor the index (R-ARCH-008), and the exposure fingerprint that keys the
@@ -2120,7 +2120,7 @@ filtered documents), which would need the endpoint on the job's subject first (H
 
 ### Q-EP-56 · How a member's failure is reported on an endpoint with rules
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-EP-018 forbids a problem body that names a repository other than the addressed one. The remote engine's failures name
 the remote repository ("The upstream of npm-remote did not answer in time."), and the virtual engine returns a member's transient
@@ -2145,7 +2145,7 @@ rules endpoint, which the code still does, or if the code itself becomes sensiti
 
 ### Q-EP-57 · A write to a format that cannot be exposed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-EP-018 said every route of a format without the exposure adapter answers `404` on an endpoint with rules; R-EP-013 says a
 write on such an endpoint answers `403 endpoint_read_only` whether or not its target exists, and Q-EP-21 orders the read-only refusal
@@ -2166,7 +2166,7 @@ endpoint with rules are ever allowed (Q-EP-9), when a format without the adapter
 
 ### Q-EP-58 · Who counts a refused upstream contact of a virtual repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-EP-019 counts every upstream contact the endpoint's policy prevents in `quader_endpoint_cache_fill_refused_total{endpoint}`.
 The remote engine counts where its populate check refuses a fill. For an artifact through a virtual repository, the virtual engine does
@@ -2190,7 +2190,7 @@ to ask remote members for artifacts in another way (then the count moves with th
 
 ### Q-EP-59 · Raw paths of a format with package names on an endpoint with rules
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-EP-014 decides `/files/` on "the coordinate the format plug-in gives the file". The generic layer handed the ceiling
 the path alone, so a rule without `packages.include` admitted every tarball of an npm repository on an endpoint with `files`,
@@ -2217,7 +2217,7 @@ customers browse npm repositories through `/files/` on such an endpoint, by lett
 
 ### Q-EP-60 · No `Cache-Status` on an endpoint with rules
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-047 puts `Cache-Status` on every answer of a remote or virtual repository. On an endpoint with rules the header
 tells a consumer that the repository it was given proxies an upstream (`fwd=uri-miss`, `fwd-status`), and whether an item was
@@ -2242,7 +2242,7 @@ Code: `internal/formats/serve.go` (`ServeRoute`, `trackWriter.scrub`).
 
 ### Q-EP-61 · A check without versions judges the stored versions and answers the tags
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-EP-016, the contract (`api/openapi.yaml`) and the label of the rule editor ("Versions to test (one per line, empty for
 the stored ones)") say that a check without `versions` judges the versions the repository stores, and that `distTags` carries the
@@ -2274,7 +2274,7 @@ Amended by Q-EP-66 (the read filter) and Q-EP-67 (what is listed).
 
 ### Q-EP-64 · Pattern matching in the decision path allocates nothing, and a literal lead refuses before any state is built
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: with 1,000 exposure rules, one `Decide` took 360 to 410 µs and made 16,042 allocations (194 KB), 16 per rule (benchmark `BenchmarkCeilingDecide`, `-benchmem`,
 `-cpuprofile`: 44 % of the CPU in `repository.(*Pattern).Match`, of it `makeslice`, `strings.Split` and the garbage collector's stop-the-world). `Pattern.Match`
@@ -2302,7 +2302,7 @@ the segment match returns to the state vector, which stays in the file).
 
 ### Q-EP-65 · The tail of R-EP-013 is measured in the CPU time of the deciding thread
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the p99 of R-AUTHZ-015 is a statement about a decision on one CPU core (`quader_authz_evaluation_seconds`), but a wall-clock sample of a call of 20 to 140 µs on a
 shared machine also holds the time the scheduler gave the core to another process. Wall-clock p99 of the wildcard-first shape was 1 to 20 ms in five of eleven runs at a load average of 36 to 63
@@ -2323,7 +2323,7 @@ needs it. The development agent would revisit the choice if `Decide` gains a wai
 
 ### Q-EP-62 · A check lists the stored versions and tags only of packages the caller may read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the check needs `endpoints:read` and `read` on the repository, decided on a coordinate without a package, which matches the package
 patterns of any grant (R-AUTHZ-005: a repository-level coordinate lists, and the listing is filtered per item). Q-EP-61 made the check list
@@ -2352,7 +2352,7 @@ format that restricts by version.
 
 ### Q-EP-63 · A check keeps the newest versions, bounds the tags and always judges what a tag points to
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-EP-61 cut a long list at 1,000 after reading all of it, from the oldest version (hosted rows by ID ascending, remote rows by version
 as text), so the cut kept the wrong end, `latest` could point to a version outside the list, the tags were not bounded, and the order the
@@ -2374,7 +2374,7 @@ development agent would revisit this when a rule needs a verdict for the oldest 
 
 ### Q-EP-66 · A check reads the caller's unaudited read scope, decides no version the request named, and judges a cut before it filters
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `check-exposure` called `acc.Decide` (the audited decision) for every stored version and every tag target: up to 1,001 decisions per check, each one writing `read_allowed` with `authz.audit.reads: all` and, on an endpoint with rules, one `authz.denied` and one `exposureHidden` count per hidden version, also when the caller had named the versions. A nil `MayRead` admitted every version. The truncation warning was decided on the list after the read filter, so a list the filter had made short looked complete (found in the review of 2026-11-01).
 
@@ -2392,7 +2392,7 @@ Context: `check-exposure` called `acc.Decide` (the audited decision) for every s
 
 ### Q-EP-67 · What `Stored` lists: what is served, newest first, tags only for a format with tags
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-EP-61 and Q-EP-63 said "the versions the repository serves, newest first" without saying what either word means, and the remote statement listed only `listed` versions although a repository with `serveRemovedVersions: true` serves the others by exact version (R-NPM-026).
 
@@ -2410,7 +2410,7 @@ Context: Q-EP-61 and Q-EP-63 said "the versions the repository serves, newest fi
 
 ### Q-EP-68 · A NuGet endpoint with rules lists no publish resource and answers a write sent to the package URL with 403
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an endpoint with rules takes no writes (R-EP-013). A NuGet client finds the URL to push to in the service index, so what the index lists decides what the client does before any request reaches the server. The spec's acceptance criterion said that a `dotnet nuget push` answers 403.
 
@@ -2428,7 +2428,7 @@ Context: an endpoint with rules takes no writes (R-EP-013). A NuGet client finds
 
 ### Q-EP-69 · Version names in a rule are compared letter by letter with the form the format asks about
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `compileRule` compiles the `versions` include and exclude lists as name globs without folding (the range is the format's, through `Versioning.InRange`). A format with several spellings of one version (NuGet: `2.1`, `2.1.0.0`, `2.1.0-Beta.1`) therefore matches a pattern only when it is written in the form the format passes. Measured on the NuGet fixture: an exclude list of `["2.0", "2.1.0.0", "2.1.0-BETA.1"]` hid none of 2.0.0, 2.1.0 and 2.1.0-beta.1; the canonical spellings hid them.
 
@@ -2447,7 +2447,7 @@ format with the class remote already declares, so nothing is added to the contra
 
 ### Q-EP-70 · Which role an endpoint pool is
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an endpoint pool is a pool of `web` today (R-EP-008, Q-EP-3). After the cut, a pool is a variant of one role
 (ADR-155), and a further endpoint's surface may hold families of either role: the default surface is `[packages]`, and the dev
@@ -2472,7 +2472,7 @@ weighed with the owner.
 
 ### Q-EP-71 · How a further endpoint whose surface spans both roles is routed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an endpoint has one port and, today, one Service `<fullname>-ep-<name>` and one edge route `/`. A surface such as
 `[packages, files, api]` is served by two roles after the cut; a Service selecting both roles' pods would land half of the
@@ -2497,7 +2497,7 @@ port); [ha-and-helm.md](ha-and-helm.md) R-HA-037 (further endpoints), R-HA-028.
 
 ### Q-EP-76 · A host root binds a repository by project and key, and the label binding goes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a repository is addressed inside its project, and its key is unique only within the project
 ([Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)).
@@ -2535,7 +2535,7 @@ example.
 
 ### Q-EP-77 · How replay identifies an exposure rule, and what a missing, foreign or already narrowed rule reports
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-158](../decisions.md#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers).
 
@@ -2561,7 +2561,7 @@ repositories (Q-EP-18), which would make the repository ID a mutable field.
 
 ### Q-EP-78 · A journaled exposure state that does not read, or that the API would refuse, suspends the rule
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-158](../decisions.md#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers).
 
@@ -2584,7 +2584,7 @@ agent would revisit this if a later release changes the state's members, which w
 
 ### Q-EP-79 · The exposure comparator proves no range or glob containment, and the two criteria that assumed it are restated
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-158](../decisions.md#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers).
 
@@ -2609,7 +2609,7 @@ can decide containment, then for that format only.
 
 ### Q-EP-80 · A binding's repository is read per request by one function of the dispatcher
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-EP-006 says a binding to a repository that does not exist, or whose format serves no bound-host route, behaves as no
 binding, and that this is decided per request because repositories live in PostgreSQL. Middleware step 5 places the configured
@@ -2662,7 +2662,7 @@ the grant side (Q-AUTHZ-255).
 
 ### Q-EP-86 · An endpoint's anonymous flag is the door, the levels are the content, and `internal` is not bound to an endpoint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -2685,7 +2685,7 @@ this if further endpoints are configured with personal tokens in practice.
 
 ### Q-EP-87 · A host-root binding and an exposure rule name a well-known repository as any repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the well-known repositories of the project `upstream` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-066)
 are named `upstream/<key>` in instance contexts. Binding a host to a repository at its root stays what R-EP-006 and R-EP-007 say
@@ -2708,7 +2708,7 @@ R-REPO-066.
 
 ### Q-EP-95 · The endpoint `scan` admits a blob token, and on the database routes a certificate name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It follows the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It follows the
 owner's decisions of 2026-11-20 on the malware scanning ([malware-scanning.md](malware-scanning.md) Q-MAL-7) and on a certificate and a name
 per kind of pod.
 
@@ -2722,7 +2722,7 @@ per kind of pod.
 
 ### Q-EP-96 · An endpoint's Ingress passes TLS through by one key that the chart renders per controller
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It serves
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It serves
 the client certificates of the ClamAV installations ([formats/clamav.md](formats/clamav.md) Q-CLAMAV-8).
 
 Context: the chart already knows the controller of an Ingress (`ingress.backendTLS.controller`: `haproxy`, `traefik`, `ingress-nginx`,

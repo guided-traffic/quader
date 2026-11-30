@@ -333,11 +333,11 @@ adds `npm install` and `dotnet restore` of imported packages to the sets of the 
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-IMP-1 · The import is an admin subcommand that is a client of both registries
 
-Status: **Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.**
+Status: **Decided by the development agent — selected from the options below; it stands until the owner objects.**
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -357,7 +357,7 @@ which is the existing mirror mode of a remote repository): then the engine of R-
 
 ### Q-IMP-2 · An imported version takes the road of a publish, with the token of the operator
 
-Status: **Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.**
+Status: **Decided by the development agent — selected from the options below; it stands until the owner objects.**
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -375,7 +375,7 @@ is a decision about trusting a client-supplied time (Q-IMP-5), not about the roa
 
 ### Q-IMP-3 · The packages are named by the operator or found by the search of the source
 
-Status: **Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.**
+Status: **Decided by the development agent — selected from the options below; it stands until the owner objects.**
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -392,7 +392,7 @@ common case without a promise no registry keeps. Revisit when a source's listing
 
 ### Q-IMP-4 · The importer verifies the strongest digest the source announces and refuses a version without one
 
-Status: **Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.**
+Status: **Decided by the development agent — selected from the options below; it stands until the owner objects.**
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -411,7 +411,7 @@ versions.
 
 ### Q-IMP-5 · Publication times are not copied
 
-Status: **Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.**
+Status: **Decided by the development agent — selected from the options below; it stands until the owner objects.**
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -429,7 +429,7 @@ accepts an admin-signed time.
 
 ### Q-IMP-6 · An unlisted state is replayed only where a delete only unlists
 
-Status: **Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.**
+Status: **Decided by the development agent — selected from the options below; it stands until the owner objects.**
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -445,7 +445,7 @@ Status: **Decided by the development agent — selected from the options below; 
 
 ### Q-IMP-7 · Credentials come from files or the environment and go to their origin only
 
-Status: **Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.**
+Status: **Decided by the development agent — selected from the options below; it stands until the owner objects.**
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -462,7 +462,7 @@ file form of `secretRef`; the importer uses the policy and a file or a variable 
 
 ### Q-IMP-8 · A run resumes from the target's idempotence and an optional state file
 
-Status: **Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.**
+Status: **Decided by the development agent — selected from the options below; it stands until the owner objects.**
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -479,7 +479,7 @@ complete, so a cut package is read again.
 
 ### Q-IMP-9 · A format is one implementation of one interface
 
-Status: **Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.**
+Status: **Decided by the development agent — selected from the options below; it stands until the owner objects.**
 
 | Option | What it means | For | Against |
 |---|---|---|---|

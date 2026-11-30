@@ -2946,11 +2946,11 @@ Acceptance criteria:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options, unless its status names the owner; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options, unless its status names the owner; the choices stand until the owner objects.
 
 ### Q-NPM-1 · Host-root routes next to INV-6
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Verified on 2026-10-28 in the published client packages. npm (11.5.1 and later) posts the
 trusted-publishing exchange to the host root of the registry URL:
@@ -3008,7 +3008,7 @@ audience default, R-ARCH-005, R-HA-037 and Q-HA-4.
 
 ### Q-NPM-2 · Serve versions the upstream removed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged. Its premise, that hiding reaches lockfile installs, now holds on n replicas and across a restore: every request reads the marks from PostgreSQL, the gone mark is the core's single `upstream_gone_at`, the stale-copy cap uses PostgreSQL's clock, and Q-NPM-13 makes a cached tarball wait for a current document.
 
@@ -3042,7 +3042,7 @@ the cache view; R-NPM-025 and R-NPM-047 carry Q-NPM-13.
 
 ### Q-NPM-3 · Audit forwarding on by default
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3077,7 +3077,7 @@ remaining disclosure.
 
 ### Q-NPM-4 · Current client majors in the acceptance gate
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Verified on 2026-10-28: npm `latest` is `12.2.1`, the 11 line `11.21.1`, the 10 line `10.9.9`
 (published 2026-07-29); pnpm `12.16.1`, `11.28.9` and `10.34.9` were all published in the last week;
@@ -3107,7 +3107,7 @@ gate rows instead of single versions.
 
 ### Q-NPM-5 · Upstream representation for remote repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged and gains two arguments. One stored representation means one flight per package across replicas, because both request variants collapse into the `full` entry, and one set of npm records that a duplicate fill under a lost Valkey lock cannot split from the stored document. With (b), two entries refreshed by different replicas at different times could disagree, and consecutive requests of one client, which now reach different replicas, would see both views. R-NPM-024 states both rules.
 
@@ -3137,7 +3137,7 @@ transaction against the document stored at that moment; R-NPM-026 writes its aud
 
 ### Q-NPM-6 · Manifest consistency: verify or derive
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3171,7 +3171,7 @@ erase. The fixture-corpus criterion covers the new steps.
 
 ### Q-NPM-7 · Git dependencies in the external dependency rewrite
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3190,7 +3190,7 @@ rewriting.
 
 ### Q-NPM-8 · Purging tombstones
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged. A restore of a backup (INV-19) returns `npm_tombstones` to the backup's snapshot and would so remove every tombstone written after it, which is exactly the purge this decision rules out. Q-NPM-12 re-applies those unpublishes through the journal after a restore; H-51 names what a restore still reverts.
 
@@ -3220,7 +3220,7 @@ P1, because the trash can is (R-STOR-022).
 
 ### Q-NPM-9 · `annotate` or `deploy` for dist-tags and deprecation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Both operations change what clients install: `npm install <pkg>` follows `latest`, and npm's
 version picker avoids deprecated versions whenever a non-deprecated one satisfies the range, so
@@ -3244,7 +3244,7 @@ R-AUTHZ-007.
 
 ### Q-NPM-10 · Where npm documents are cached when n replicas serve them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Requests reach `web` replicas at random, and the load needs several of them (INV-12, INV-18). npm
 documents are the most expensive responses Quader renders: the full document of a large upstream
@@ -3290,7 +3290,7 @@ lists these caches as npm's only per-replica state. The Security notes follow.
 
 ### Q-NPM-11 · A publish retried after its answer was lost
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 npm's fetch layer retries every request other than a `POST` after a connection error and on 408,
 420, 429 and any 5xx ([make-fetch-happen `lib/remote.js`](https://github.com/npm/make-fetch-happen/blob/main/lib/remote.js),
@@ -3347,7 +3347,7 @@ Security notes. Cross-page: [architecture.md](../architecture.md) R-ARCH-024 ste
 
 ### Q-NPM-12 · Unpublishes made after a restored backup's snapshot
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 INV-19 makes backup and restore a core function. A restore returns every table to the backup's
 `snapshotAt`, `npm_tombstones` included, so an unpublish made between the snapshot and the loss of
@@ -3417,7 +3417,7 @@ lets a format refuse an item on `/files`).
 
 ### Q-NPM-13 · Removal marks after a restore and for cached tarballs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A restore returns `npm_remote_versions` and the core's gone marks to the backup's snapshot like
 every other table (INV-19). A version the upstream withdrew after the snapshot is `listed` again,
@@ -3460,7 +3460,7 @@ notes. Cross-page: [backup-and-restore.md](../backup-and-restore.md) R-BAK-022 (
 
 ### Q-NPM-14 · Package-name rules the reference validator leaves open
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-002 names validate-npm-package-name as the rule for new names and lists what a lookup refuses,
 but four points are left to the implementation ([internal/formats/npm/name](../../../internal/formats/npm/name/name.go)):
@@ -3501,7 +3501,7 @@ rule, and Quader cannot ask the registry.
 
 ### Q-NPM-15 · Which version grammar applies where, and how identifiers compare
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-007 requires a published version to be valid SemVer 2.0.0 and equal to its canonical form, and
 to be cleaned the way npm's `clean()` does before it is compared with the tarball's manifest.
@@ -3546,7 +3546,7 @@ sees as different.
 
 ### Q-NPM-16 · Version ranges of exposure rules: strictness, pre-releases, bound
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-048 says `ValidateRange` refuses what npm's own range parser refuses, and that pre-releases
 follow the rule's `prereleases` flag, not the range's pre-release rule. Three points are open: which
@@ -3588,7 +3588,7 @@ Code: `semver.Validate`, `semver.ParseForExposure`, `semver.Options`.
 
 ### Q-NPM-17 · Limits of the streaming tarball pass and of manifest reading
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-ARCH-028 gives the limits of an entry read into memory (1 MiB, 100:1) and lets a format add a
 streaming pass with its own finite limits. R-NPM-007 names two of them. A stream can still cost
@@ -3620,7 +3620,7 @@ criterion on oversize and over-ratio `package.json`. Code: `internal/formats/npm
 
 ### Q-NPM-18 · Tarball archives that two readers could resolve differently
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-007 refuses duplicates, unclean names, two first components and a non-regular
 `package.json`. A tar archive offers more room for ambiguity than that: a global PAX header
@@ -3655,7 +3655,7 @@ acceptance criterion. Code: `internal/formats/npm/tarball`.
 
 ### Q-NPM-19 · How the manifest normalization is built and verified
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-NPM-6 chose to compare both manifests after the union of the clients' steps and left their
 implementation open. The steps must follow npm exactly where a difference would reject a
@@ -3692,7 +3692,7 @@ conventions after the step list). Code: `internal/formats/npm/manifest`; corpus:
 
 ### Q-NPM-20 · How the publish body is read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-007 step 2 forbids holding the decoded tarball in memory, and the base64 form of a 256 MiB
 tarball is a JSON string of 341 MB. `encoding/json` returns a string as one value, so a decoder
@@ -3728,7 +3728,7 @@ verified**, and pnpm and Yarn build their own bodies.
 
 ### Q-NPM-21 · How the format reaches the core and its own tables
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The architecture test lets a format import the contract, `errs`, `config`, `observability`, `untrusted` and its own tree
 (R-ARCH-008). npm needs more: it writes its own tables (D-1), records audit events in the transaction of a write, takes
@@ -3758,7 +3758,7 @@ the `npm.*` configuration and exports metrics, and a process may hold several re
 
 ### Q-NPM-22 · The provenance bundle of a publish
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded by Q-NPM-58**: option (c) was built once the item store could commit several files in one transaction (Q-ARCH-228).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by Q-NPM-58**: option (c) was built once the item store could commit several files in one transaction (Q-ARCH-228).
 
 A publish with a provenance bundle stores two items, the tarball and `<name>/-/<basename>-<version>.sigstore` (R-NPM-006). The item
 store commits one item per transaction, and a commit of an item runs the format's hook.
@@ -3782,7 +3782,7 @@ its bundle is not stored, and a retry of that request is the 409 of R-NPM-008 (t
 
 ### Q-NPM-23 · Dist-tag decisions, the latest guard setting and what `warn` stores
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-016 puts the latest rule and the latest guard in the transaction of the write, and R-NPM-007 says the stored manifest stays the request's. Two
 statements need an owner: who computes the tags, and what is stored in `warn` mode (the configuration description said the tarball's values).
@@ -3806,7 +3806,7 @@ format section yet, so the setting of R-NPM-016 cannot be written, and a publish
 
 ### Q-NPM-24 · What an npm repository takes through `/files/` and what `Inspect` answers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 An item that reaches an npm repository through the raw view would be a file no document lists, at a path R-NPM-008 cannot protect. Separately, the
 conformance kit asks `Inspect` for 413 or 422 and the core's `untrusted` limits (10,000 entries, 64 MiB read into memory) are lower than npm's
@@ -3829,7 +3829,7 @@ holds to 413 or 422. The development agent would revisit (b) with R-NPM-036. Sin
 
 ### Q-NPM-25 · The shape of refusals, audit outcomes and metric labels
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Four statements of the page cannot be built as written: R-NPM-001 and R-NPM-043 want 501 for a `POST`, and the error model has no 501; R-NPM-007 and R-NPM-044 name
 the outcome `retry_acknowledged`, and an audit outcome is `success`, `failure` or `denied`; R-NPM-044 names a metric label `repository`, and
@@ -3851,7 +3851,7 @@ the format asks the limiter and is correct once it is fed.
 
 ### Q-NPM-26 · How a package document is rendered, cached and validated
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-NPM-10 fixed where documents are cached (per replica, in process, under keys every replica reads from PostgreSQL). Left open was what the cached bytes are: R-NPM-010
 puts absolute `dist.tarball` links into the document, and the response base URL differs per endpoint and host (R-EP-003). The rendition cache of the core keys by base URL, endpoint and exposure
@@ -3880,7 +3880,7 @@ Code: `internal/formats/npm/{handlers_document.go,document/}`, `internal/formatd
 
 ### Q-NPM-27 · How an unpublish removes a version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-017 deletes each removed version "through storage.md R-STOR-018" and tombstones it; R-NPM-008 wants the tombstone to outlive the version and its items; a raw delete of a tarball
 through `/files/` must unpublish "the same way" (`OnItemsRemoved`). The format contract had no way for a format's route to remove items, and the item store removes in a transaction of its own.
@@ -3910,7 +3910,7 @@ The development agent would revisit this if a second format needs to remove item
 
 ### Q-NPM-28 · The tarball response and the serve-time check
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-013 asks tarballs for the strong ETag `"sha256:<hex>"` and `Cache-Control: max-age=31536000, immutable`, `public` only if the anonymous principal may read the package. R-STOR-012 fixes
 the ETag of every stored file at `"<sha256 hex>"` and the core sets `Cache-Control: no-cache` (`private, no-cache` for an authenticated request). R-NPM-015 has the tarball route and `/files/`
@@ -3935,7 +3935,7 @@ The development agent would revisit `public` if the host gains a way to ask what
 
 ### Q-NPM-29 · Dist-tag writes and the identity endpoints
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-016 and R-NPM-019 leave open what a tag write that changes nothing does, what the body is, and who counts as authenticated for `ping`.
 
@@ -3958,7 +3958,7 @@ The development agent would revisit this if a client is found that pings an anon
 
 ### Q-NPM-30 · The rules of the unpublish requests
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-009 and R-NPM-017 define the stale-revision rule and the three requests; the details that decide behavior under retries and replays are open.
 
@@ -3980,7 +3980,7 @@ The development agent would revisit the 400 for a still-published version if a c
 
 ### Q-NPM-31 · What the documents derive from the rows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-010 lists the members of the full document and where they come from; a few derivations are not spelled out.
 
@@ -4000,7 +4000,7 @@ The development agent would revisit the README rule if a client is found that re
 
 ### Q-NPM-32 · Where the stale-copy rule and the newer-entry rule are decided
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-024 wants the stored document and its records to describe one document whichever of two fills commits last. The engine reads the entry before the fetch, so a first fill that a concurrent fill overtook has seen no entry, and the entry lock alone does not serialize the records.
 
@@ -4019,7 +4019,7 @@ R-NPM-024 wants the stored document and its records to describe one document whi
 
 ### Q-NPM-33 · How tarballs meet the removal marks and the currency of the document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-025 and R-NPM-026 apply the marks on every road to a stored tarball: the npm route, `/files/`, the cache view and the tiers of a virtual repository (Q-NPM-13).
 
@@ -4038,7 +4038,7 @@ R-NPM-025 and R-NPM-026 apply the marks on every road to a stored tarball: the n
 
 ### Q-NPM-34 · Tarball addresses of merged documents
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-025 and R-REPO-043 put every `dist.tarball` on the serving repository's registry URL. The merged-metadata cache is shared by callers who reach a virtual repository through different hosts.
 
@@ -4056,7 +4056,7 @@ R-NPM-025 and R-REPO-043 put every `dist.tarball` on the serving repository's re
 
 ### Q-NPM-35 · serveRemovedVersions and the document (D-16), and where the setting is read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-026 says unlisted versions stay served with `true`; Q-NPM-5 stores only the current upstream document, which has no manifest for a dropped version. The repository document has no format section yet (Q-NPM-23).
 
@@ -4074,7 +4074,7 @@ R-NPM-026 says unlisted versions stay served with `true`; Q-NPM-5 stores only th
 
 ### Q-NPM-36 · Writes to remote and virtual repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NPM-001 answers 405 for a write to a remote repository, R-NPM-029 routes every write through a virtual repository to its deployment target.
 
@@ -4093,7 +4093,7 @@ R-NPM-001 answers 405 for a write to a remote repository, R-NPM-029 routes every
 
 ### Q-NPM-37 · Remote refusal and the cache view in the host
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-023 makes a remote repository refuse a name a global claim covers, also when addressed directly; R-REPO-032 serves `<key>~cache` from storage only.
 
@@ -4111,7 +4111,7 @@ R-REPO-023 makes a remote repository refuse a name a global claim covers, also w
 
 ### Q-NPM-38 · Where a document is filtered
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-048 filters a document after the merge of a virtual repository and the rewrite of a remote document, and the exposure
 adapter of R-EP-018 filters bytes (`filterDocument`). A local document is rendered from rows (Q-NPM-26), and its rendition is cached
@@ -4139,7 +4139,7 @@ handlers.
 
 ### Q-NPM-39 · The README when the filter moves latest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-010 takes the README of a package from the version `latest` points to, and the local document reads it from the column
 of that one version only (Q-NPM-31: no README per version). When the filter moves `latest` to another version, the row holds the
@@ -4162,7 +4162,7 @@ local documents.
 
 ### Q-NPM-40 · How the filter reads a document it did not render
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `filterDocument` runs on merged and rewritten documents whose bytes come from an upstream. JSON allows a member twice, and npm
 clients parse with `JSON.parse`, which takes the last value; upstream documents carry members Quader does not render (`users`,
@@ -4186,7 +4186,7 @@ when an upstream is found whose package-level member names versions, which would
 
 ### Q-NPM-41 · Where the test upstream gets its packages
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The counting test upstream (R-NPM-045) must serve at least 600 packages for exit criterion E2.2
 (a reference lockfile of at least 500), scoped and unscoped names, prereleases, dist-tags, a few
@@ -4221,7 +4221,7 @@ to corpus packages only.
 
 ### Q-NPM-42 · How the test upstream is reached and controlled
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Go integration tests run the stub in the test process; the e2e suite runs it as one pod; a
 person can run it as a container. All of them need the counters, the failure switches and a way to
@@ -4253,7 +4253,7 @@ while `Counts.Documents(name)` adds them.
 
 ### Q-NPM-43 · Which npm writes the reference lockfile, and how it is kept honest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `perf/npm/reference/package-lock.json` is the lockfile exit criterion E2.2 installs three times at
 once. A lockfile written by whichever npm a developer has installed would differ per machine, and
@@ -4284,7 +4284,7 @@ corpus with the corpus's integrity and the dev profile's `npm-all` address.
 
 ### Q-NPM-44 · How the end-to-end suite gets the eight clients
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-045 needs npm 10 to 12, pnpm 10 to 12, Yarn 4 and Yarn 1 at exact versions, against
 the `scatter` profile in the dev cluster, with the base URL and the TLS behavior of the setup
@@ -4309,7 +4309,7 @@ if a client gains a certificate rule that `NODE_EXTRA_CA_CERTS` does not reach.
 
 ### Q-NPM-45 · The Node.js the clients run on
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: npm, pnpm 10, pnpm 11, Yarn 4 and Yarn 1 run on Node.js; pnpm 12 ships a native binary.
 Verified on 2026-10-30 from the packages' `engines`: npm 10.9.9 `^18.17.0 || >=20.5.0`, npm 11.21.1
@@ -4337,7 +4337,7 @@ with; that row then gets its own image tag and its own pin.
 
 ### Q-NPM-46 · What marks the run that closes the phase
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the roadmap (M2, E2.1, E2.2, E2.6) and R-NPM-045 reserve three things for "the full run of Test
 and Release on the commit that closes the phase": the scenario list and the cold-cache install with Valkey
@@ -4367,7 +4367,7 @@ of a phase merges; the trigger is then a `workflow_run` or a label, and the legs
 
 ### Q-NPM-47 · Where the matrix puts the snippets and what it adds through the environment
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E2.8 requires the configure step to use the snippets of R-NPM-041 as they are. The clients
 need more than the snippets give: a cache directory of their own, no telemetry, Yarn 4's release-age
@@ -4397,7 +4397,7 @@ leaves the rule of R-NPM-045.
 
 ### Q-NPM-48 · How the suite pins a client to a replica
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E2.2, E2.3, E2.9 and E2.10 name the replica a client talks to; the scatter profile otherwise
 spreads requests. The client pods run the forwarder `fwd` on the base URL's port, so the clients cannot
@@ -4423,7 +4423,7 @@ bottleneck of the drain run (R-HA-059).
 
 ### Q-NPM-49 · What the P1 scenarios assert, and what the first run changed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the scenario list has login, audit, search and deprecate, which are P1: their endpoints answer
 as R-NPM-043 prescribes. The first run against the built image found four places where the registry or the
@@ -4480,7 +4480,7 @@ point 5 stays documented as it is, pnpm 11 and 12 unpublish at the deployment ta
 
 ### Q-NPM-50 · A package or version of the install snippet that a client would read as an option
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the client setup of [api-and-ui.md](../api-and-ui.md) R-API-030 puts `package` and `version` into the install snippets
 of npm, pnpm and Yarn (R-NPM-041). The shell quoting let a value that starts with `-` through bare, and the package was not
@@ -4507,7 +4507,7 @@ an option. The development agent would revisit (b) if a package whose name start
 
 ### Q-NPM-53 · The publish body cap is the sum of the limits of its parts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-007 step 2 capped the body at the base64 form of the tarball limit plus 1 MiB, and Q-NPM-20 said that 768 KiB of metadata plus the base64 form of a 256 KiB provenance bundle (342 KiB) stay below that MiB. The sum is 1,110 KiB. A tarball within about 85 KiB of `max_tarball_size`, published with a full-size bundle and a large manifest, was cut by the body reader and answered 413 although each part was within its own limit.
 
@@ -4525,7 +4525,7 @@ Context: R-NPM-007 step 2 capped the body at the base64 form of the tarball limi
 
 ### Q-NPM-54 · The whole archive has an inflation ratio cap
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the validation pass bounded the inflated bytes by `max_unpacked_size` (2 GiB by default) and the ratio of `package.json` only. A publish of about 2 MiB of compressed zeros made the server inflate and hash 2 GiB, and it could be repeated without limit (S-4).
 
@@ -4543,7 +4543,7 @@ Context: the validation pass bounded the inflated bytes by `max_unpacked_size` (
 
 ### Q-NPM-55 · A link target may not pass through another link
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the link check cleaned a symbolic link target lexically against the entry's folder. `package/sub/l2 -> ..` stays inside the package, and `package/l1 -> sub/l2/../..` cleans to the package folder, but a file system follows `l2` first and ends two levels above it (S-6). A hard link whose name passes through a symbolic link is the same case.
 
@@ -4561,7 +4561,7 @@ Context: the link check cleaned a symbolic link target lexically against the ent
 
 ### Q-NPM-56 · The ownership rule is asked before the body is read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a publish was authorized on the name before the body, but the ownership rule of R-AUTHZ-018 ran only in the commit transaction, after the body was spooled, scanned and validated. A caller who holds `deploy` and does not own the name could make the server do that work without end (S-4).
 
@@ -4579,7 +4579,7 @@ Context: a publish was authorized on the name before the body, but the ownership
 
 ### Q-NPM-57 · time.modified orders two documents before the fetch time does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-NPM-32 reported `Superseded` before it looked at `time.modified`. With Valkey stopped, two replicas fill one document; when the upstream answers the older copy with a later response (a lagging edge), that fill has the later `fetched_at` and commits first, and the newer document that was fetched earlier was discarded as superseded. The stored document listed one version fewer than the upstream, and the URL of the missing version was empty. It showed in about one run in four of the two-replica test in the order where the older answer arrives first.
 
@@ -4597,7 +4597,7 @@ Context: Q-NPM-32 reported `Superseded` before it looked at `time.modified`. Wit
 
 ### Q-NPM-58 · The provenance bundle commits with the tarball, in one transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-NPM-22 committed the tarball first and the bundle second, because the item store committed one file per transaction. The tarball's commit made the version visible, and a failure of the bundle's commit left the version published without it and answered 500. R-ARCH-009
 says everything one client request writes goes through one transaction, and Q-ARCH-228 gave the item store the means: companion files in the commit of the lead.
@@ -4618,7 +4618,7 @@ before the commit, outside the transaction, as the tarball's does.
 
 ### Q-NPM-59 · npm's settings are the `npm` member of the repository document, with a schema and four settings
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the repository document had no format member (Q-NPM-23, Q-NPM-35), so `latestGuard` could not be set, and `serveRemovedVersions`, `latestStrategy` and `distTagStrategy` could be set only by writing the row. Q-ARCH-229 and Q-REPO-122 gave every format that member and the validation.
 
@@ -4637,7 +4637,7 @@ The format reads its member from the stored document of the request's repository
 
 ### Q-NPM-60 · The latest guard is applied by a publish, and only by a publish
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-016 puts the guard on a publish that carries `latest`; a dist-tag write moves `latest` to any live version deliberately ("moving it back after a broken release is legitimate"). With the setting readable, the question is which writes read it.
 
@@ -4675,7 +4675,7 @@ R-NPM-038; [BETA.md](../../projektplan/BETA.md) phase 3; the coverage pages rege
 
 ### Q-NPM-62 · Which repository forwards an audit, and how it reaches the provider
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-038 names the forwarding member of a virtual repository ("the first remote member in resolution order
 whose mode is `forward`") and the permission on it, but not what happens when the caller cannot read that member, nor
@@ -4708,7 +4708,7 @@ connection of the remote). Code: `internal/formats/remote.go` (`Exchange`, `ErrO
 
 ### Q-NPM-63 · How the forwarded set is decided, and how withheld names are counted
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-038 asks for one query for the whole body and names four reasons for the metric. A name can have several
 reasons; claims and pin rules are patterns that the routing matches in memory; and an exclude pattern added after a remote
@@ -4735,7 +4735,7 @@ beyond the two of R-REPO-023; `TestR_NPM_038_TheForwardedSetThroughARemoteAndAVi
 
 ### Q-NPM-64 · The bounds of an audit body
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-038 proposed `maxBodySize: 10MiB` as sent and ten times that decompressed. The body is decoded in memory to
 decide the set, so the decompressed size is what a request costs, and a body of many tiny names costs more than its bytes.
@@ -4799,7 +4799,7 @@ scenario's not-applicable rule names Yarn 1 only.
 
 ### Q-NPM-66 · What npm's guide says, and how it stays true
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-049 asks for a guide that is accurate for Quader as built, for three classes and four clients. Much of this page is specified and not built (deprecate, logins, trusted publishing, search, the local audit mode), and the clients behave differently in ways the end-to-end suite found (Q-NPM-47, Q-NPM-49).
 
@@ -4817,7 +4817,7 @@ Context: R-UI-049 asks for a guide that is accurate for Quader as built, for thr
 
 ### Q-NPM-67 · npm's client display names are the setup page's labels
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the format registered its clients as "npm", "pnpm", "Yarn" and "Yarn Classic"; the setup page labels them "Yarn Berry (2 and later)" and "Yarn Classic (1.x)" (Q-UI-70). The formats answer now carries the display names (api-and-ui.md Q-API-177), and the guides area shows them.
 
@@ -4861,7 +4861,7 @@ change.
 
 ### Q-NPM-69 · An npm mirror discovers through the public registry's replication service, and by exact names elsewhere
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-151](../../decisions.md#adr-151--a-remote-repository-can-mirror-its-upstream-in-the-background).
 
@@ -4882,7 +4882,7 @@ would then be added to the `npm` member).
 
 ### Q-NPM-70 · What of npm's upstream services an npm mirror does not use
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4898,7 +4898,7 @@ revisit it if the replication service offers documents again.
 
 ### Q-NPM-71 · An npm mirror always keeps the version of the latest dist-tag
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4915,7 +4915,7 @@ agent would revisit (b) if mirrors are used for prerelease channels.
 
 ### Q-NPM-72 · The replication host is a discovery host of the format, without credentials
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the remote's client sends only to the upstream origin and the `extraHosts` entries (R-REPO-043); npm's replication service is
 `replicate.npmjs.com`, the registry `registry.npmjs.org`.
@@ -4935,7 +4935,7 @@ R-REPO-033 intact. The development agent would revisit (c) together with Q-NPM-6
 
 ### Q-NPM-73 · The cursor of a full feed pass carries the sequence beside the position in the key ranges
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the section "Mirror discovery" named `{"seq"}` for the feed and `{"after", "range"}` within a full pass. The core hands a
 format only the cursor of the page before ([discover.PageRequest](../../../internal/mirror/discover/discover.go)); the cursor of the
@@ -4957,7 +4957,7 @@ cursor can carry it. The development agent would revisit it if the core hands th
 
 ### Q-NPM-74 · What the plan announces for size and which versions it plans
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the plan's `Size` lets the engine refuse an artifact that would cross `maxBytes` before it fetches it (R-REPO-052); 0
 means unknown and the artifact is fetched and counted afterwards. A version entry of the public registry's documents has no
@@ -4982,7 +4982,7 @@ where it is absent. It would revisit (b) with the owner if a mirror of the publi
 
 ### Q-NPM-75 · npm's well-known upstream is decided by the shared predicate
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: npm's lister offered `feed` for a `remote.url` that its own check took for the public registry, while the repository model's bound
 rule (R-REPO-052) compared strings; `https://registry.npmjs.org/?` passed the first and escaped the second (Q-REPO-194).
@@ -5001,7 +5001,7 @@ being the same upstream.
 
 ### Q-NPM-76 · How the drain criterion of the audit forward is run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the last acceptance criterion of R-NPM-038 needs a provider that answers after 20 s, the moment the request arrived at the provider, the
 pod that forwards it, and a reading of "`npm audit` succeeds". The forward is made by the `packages` pod that the edge gave the client's
@@ -5026,7 +5026,7 @@ development agent would revisit it if the forward moves to another role.
 
 ### Q-NPM-77 · The wait for the advisory provider's answer is bounded by `npm.audit.timeout` alone
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `TestHASuite_AuditDrain` (R-NPM-038's drain criterion: the provider answers after 20 s) found that the forward ended after 15 s with
 `502 upstream_timeout`, whatever the replica did. The forward goes through the remote's upstream client, whose transport waits for response
@@ -5050,7 +5050,7 @@ keep the repository's read timeout.
 
 ### Q-NPM-78 · An exchange without a deadline gets the largest bound
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the exchange client of Q-NPM-77 has no overall timeout and no stall bound, so `Engine.Exchange` depended on the caller's deadline. The audit forward sets one
 (`npm.audit.timeout`), but a future caller might not (code review of 2026-11-06).
@@ -5068,7 +5068,7 @@ Context: the exchange client of Q-NPM-77 has no overall timeout and no stall bou
 
 ### Q-NPM-79 · npm always verifies the announced digest, and the policies that would not are refused
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-041 says npm verifies the announced digest whatever `remote.integrity.checksumPolicy` says, and the code followed the repository's policy (no format set `VerifyAnnouncedDigests`), so a remote with `ignore` or `pass-through` stored tarballs unchecked; this page said such remotes SHOULD NOT be used (F-76). The digest taken from `dist.integrity` was the `sha512` entry or, without one, the `shasum`, so a document that announced `sha256` only was checked against the legacy SHA-1.
 
@@ -5086,7 +5086,7 @@ Context: R-REPO-041 says npm verifies the announced digest whatever `remote.inte
 
 ### Q-NPM-80 · The npm routes are decided on the package document's path or on the tarball's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: every npm handler authorized the package without a path, so a grant's path patterns did not apply to the
 protocol: an exclude admitted the excluded package, an include refused every package (F-82,
@@ -5112,7 +5112,7 @@ would revisit (b) if a version document ever carries something the package docum
 
 ### Q-NPM-81 · A forwarded audit withholds the names the caller may not read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the second penetration test of F-82 (2026-11-08). The forwarded set of R-NPM-038 is decided by what the
 forwarding remote has fetched and what the installation treats as internal, not by what the caller may read. A caller
@@ -5168,7 +5168,7 @@ Tests: `TestR_AUTHZ_005_AVersionPathPatternHidesTheVersionFromNPMDocuments`
 
 ### Q-NPM-83 · A publish and an unpublish are decided on every file they write or remove
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: H-586 ([authorization.md](../authorization.md) Q-AUTHZ-256). A publish was decided on `<name>` and the tarball and
 stored the provenance bundle too; both unpublish forms were decided on `<name>` and removed every removed version's tarball
@@ -5261,7 +5261,7 @@ default chose. The development agent would revisit (b) if a team asks that a pub
 
 ### Q-NPM-86 · When a removal moves `latest`, the rule picks the highest remaining version regardless of who removed it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Since [authorization.md](../authorization.md) Q-AUTHZ-255 (owner, 2026-11-29) no grant hides a version, so the case of its context no longer arises; the rule of (a) stands for every removal.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Since [authorization.md](../authorization.md) Q-AUTHZ-255 (owner, 2026-11-29) no grant hides a version, so the case of its context no longer arises; the rule of (a) stands for every removal.
 
 Context: F-112. A caller whose grant hides some versions unpublishes the version `latest` points to. R-NPM-016 moves `latest` to
 the highest remaining version, which may be one the caller may not read; `latest` then leaves the caller's view. Q-NPM-85 keeps a
@@ -5285,7 +5285,7 @@ version from a caller who cannot see it, and here the tag was readable when the 
 
 ### Q-NPM-87 · A caller who may not read the wiki gets the full document without `readme` and `readmeFilename`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -5304,7 +5304,7 @@ is what a package without a README looks like (Q-AUTHZ-271). The development age
 
 ### Q-NPM-88 · The README of a virtual repository is decided on the member that supplied it, and the key carries the answer for every member
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5323,7 +5323,7 @@ tag, version and abbreviated documents it never reaches. A local or remote repos
 
 ### Q-NPM-89 · The version document and a HEAD of the tarball are probes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a request
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a request
 naming exactly one version without fetching it starts its download is the owner's (2026-11-19, W-25,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065).
 
@@ -5345,7 +5345,7 @@ the merged document, and a `HEAD` of the tarball are the probes of the member th
 
 ### Q-NPM-90 · `npm view` of a version is no probe; the rule fires for tools that ask the version document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found on the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found on the
 kind cluster on 2026-11-20, when W-25 was first run with the real client.
 
 Context: Q-NPM-89 named `npm view lodash@4.17.21` as a probe. npm 11.21 sends `GET /<name>` for it, the package document with every
@@ -5368,7 +5368,7 @@ runs on the cluster with a real client in the OCI set only (`TestOCIProbe_R_REPO
 
 ### Q-NPM-91 · A version a remote cached is described by a job from its entry in the stored document and one read of its tarball
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found by W-30
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found by W-30
 (G1) on 2026-11-25 and reproduced on the integration stack: a version installed through `npm-remote` had no row of `npm_versions`, and
 its version answered no licence, no dependencies, no deprecation and `hasReadme: false`, its README `404`. The owner's rule of the same
 day: the documentation a format regularly carries is shown wherever it is present.
@@ -5391,7 +5391,7 @@ Code: [describe.go](../../../internal/formatdata/npm/describe.go), `commitFill` 
 
 ### Q-NPM-92 · What a remote cached before its description existed is described by a maintenance task a starting worker queues
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Asked by the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Asked by the
 development agent's coordinator on 2026-11-25: the owner's profile and installation hold npm and Debian packages cached before
 R-NPM-050 and R-DEB-037, and a package whose upstream never changes would stay without its description ("metadata that is there is used
 and shown").
@@ -5415,7 +5415,7 @@ tasks. Code: [remotedescribe.go](../../../internal/packages/remotedescribe/remot
 
 ### Q-NPM-95 · `npm deprecate` and the management operation write one npm deprecation
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 Revisited on 2026-11-28: `npm deprecate` is built (R-NPM-018) and calls the same store write per changed version.
 
 Context: R-API-085 sets a deprecation of every format through one management operation and the version's page. npm's own client writes it

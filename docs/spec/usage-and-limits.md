@@ -2320,7 +2320,7 @@ Q-LIM-7, Q-LIM-10, Q-LIM-16, Q-LIM-21 and [authorization.md](authorization.md) Q
 
 ### Q-LIM-1 · A CI token is charged to its issuer and the project of its bundle
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: each GitLab job exchanges a fresh token (R-CI-007), so the token is no subject; the owner's model hangs a CI budget on the
 pipeline's project.
@@ -2363,7 +2363,7 @@ repository, the member's ceiling, the usage at the member; [repositories-and-pro
 
 ### Q-LIM-3 · Protocol paths are counted by the figures; the management API keeps its classes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2420,7 +2420,7 @@ charged for fetches that others then use heavily.
 
 ### Q-LIM-6 · Documents count their bytes; only content downloads are checked before they start, slowed and counted as parallel
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2459,7 +2459,7 @@ development agent would revisit this if probing inside readable repositories cau
 
 ### Q-LIM-8 · A download is admitted while its budget has room, whatever its size
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2477,7 +2477,7 @@ small budgets).
 
 ### Q-LIM-9 · An expired document is served stale within maxStaleSeconds when the upstream budget is used up
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2517,7 +2517,7 @@ R-ARCH-034 (windows to 24 hours).
 
 ### Q-LIM-11 · Windows roll by the two-window estimate, for the hour and the day too
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2530,7 +2530,7 @@ the estimate's wait times surprising. **Applied in the spec:** R-LIM-018.
 
 ### Q-LIM-12 · Every figure fails open to the replica's share while Valkey is unreachable
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2543,7 +2543,7 @@ Revisit with Q-LIM-10. **Applied in the spec:** R-LIM-019.
 
 ### Q-LIM-13 · A replica paces a budget key at its share of the key's downloads, with a floor per download
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2556,7 +2556,7 @@ the floor matters (a figure below `parallelTransfers × 64 KiB/s`). **Applied in
 
 ### Q-LIM-14 · A further download waits up to 10 seconds, then 429
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner wrote "further ones wait or 429". npm opens up to 15 connections, the Anonymous profile allowed 4 (64 since
 [Q-LIM-294](#q-lim-294--the-built-in-parallel-transfers-are-set-from-a-measurement-of-the-clients); a `dotnet restore` still opens
@@ -2577,7 +2577,7 @@ Revisit if the 10 s wait turns out to hold leases longer than the clients wait (
 
 ### Q-LIM-15 · A block holds one budget key for 15 minutes, and only requests charged to it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2607,7 +2607,7 @@ bandwidth is the replicas' and is bounded by `max_in_flight`. Revisit if cached-
 
 ### Q-LIM-17 · An Owner's rule is clamped per figure when it is evaluated, not rewritten
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: decision 14 lets a project Owner go "higher than the instance only up to a maximum the instance administrator gives the
 project"; what happens to stored rules when the maximum is lowered was open.
@@ -2626,7 +2626,7 @@ R-LIM-016.
 
 ### Q-LIM-18 · An administrator is a principal that holds the role admin, and is decided at the instance only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2639,7 +2639,7 @@ should be limited: an instance rule naming the user does that. **Applied in the 
 
 ### Q-LIM-19 · Mirror passes and other system work are recorded and not limited
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2655,7 +2655,7 @@ quota in practice. **Applied in the spec:** R-LIM-001, R-LIM-006, R-LIM-015.
 
 ### Q-LIM-20 · Buckets of five minutes for a day, of an hour for 30 days, then daily sums per repository and caller kind
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2681,7 +2681,7 @@ Revisit if the installation's data protection rules forbid it; (b) is then a fil
 
 ### Q-LIM-22 · An address is stored as its subject prefix and deleted with the hourly rows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2694,7 +2694,7 @@ the spec:** R-LIM-028.
 
 ### Q-LIM-23 · The RateLimit fields name one policy per figure: the request figures always, the others on their refusal
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2707,7 +2707,7 @@ in the spec:** R-LIM-020.
 
 ### Q-LIM-24 · The format contract moves to version 6: Host.Serve admits, and the route kind is the declaration
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2720,7 +2720,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-LIM-25 · The usage of a deleted user is erased by the daily task within a day
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2732,7 +2732,7 @@ spec:** R-LIM-028.
 
 ### Q-LIM-26 · The new figures send RateLimit fields only in Enforce mode
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2743,7 +2743,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-LIM-27 · Uploads stay under package_write in Enforce until the upload figures exist
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Narrowed
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Narrowed
 to `enforce` by the owner's Q-LIM-4 (2026-11-19): in `audit` nothing on a protocol path is refused, a publish included.
 
 | Option | What it means | For | Against |
@@ -2755,7 +2755,7 @@ to `enforce` by the owner's Q-LIM-4 (2026-11-19): in `audit` nothing on a protoc
 
 ### Q-LIM-40 · The counting writer sits at stage 7; the dispatcher, the raw-file handler and the registry mark only refusals and the serving repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-LIM-006 and R-LIM-017 name the format dispatcher, the raw-file handler and the registry root as the places that put the
 counting writer around a response. Stage 7 already holds the charge of every protocol request.
@@ -2775,7 +2775,7 @@ protocol path appears whose bytes must not count.
 
 ### Q-LIM-41 · The registry's addresses are read by a parser of their own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2792,7 +2792,7 @@ stands and its "none of them serves `/v2/`" no longer holds for the Bastion.
 
 ### Q-LIM-42 · A request's charge travels in its context, not in a field of the remote engine's request
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2805,7 +2805,7 @@ already how the request's principal reaches the engine. Revisit if a fetch runs 
 
 ### Q-LIM-43 · Step 9a is the fetch's first act, and its refusal is the leader's own outcome
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-LIM-022 places 9a after the populate check, and says that a follower of a flight does not pass it while a request that
 leads its own fetch after waiting does.
@@ -2821,7 +2821,7 @@ lock held during a refused 9a delays waiters measurably. **Applied in the spec:*
 
 ### Q-LIM-44 · A block marker holds the block's ID and its end
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2833,7 +2833,7 @@ spec:** R-LIM-025.
 
 ### Q-LIM-45 · The overview's utilisation, state and order are computed by the API from one aggregation per scope
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2851,14 +2851,14 @@ rows) and has no such seam. Revisit with the rest of this choice.
 
 ### Q-LIM-46 · The usage list names its cursor nextCursor, as every list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-LIM-034 named the cursor `next`; R-API-010 names the cursor of every list `nextCursor`. **Choice:** `nextCursor` (the general rule);
 R-LIM-034 is corrected. The screens of work package 3 read either.
 
 ### Q-LIM-47 · A delete of the limits honours If-Match when sent
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2869,7 +2869,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-LIM-48 · The token request's request figures are counted once, after its handler
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 **Choice:** Stage 7 checks the block and the class of `GET /v2/_token` and defers its request windows (`limits.Charge.DeferRequestFigures`); the
 handler's `Retarget` counts them once: under the subject of a valid Quader token, else under the address. A presented credential
@@ -2878,7 +2878,7 @@ that failed is a refused request of the address. **Applied in the spec:** R-LIM-
 
 ### Q-LIM-49 · A deleted technical token's rules and blocks go with the daily task; its usage stays
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-LIM-028 listed the usage rows, blocks and rules "whose user, group or technical token no longer exists" for deletion,
 R-LIM-038 and R-AUTH-045 keep a deleted technical token's usage until its retention.
@@ -2895,7 +2895,7 @@ R-LIM-038 and R-AUTH-045 keep a deleted technical token's usage until its retent
 
 ### Q-LIM-50 · The rule dialog suggests every technical token by name, and the CI projects tokens were issued for
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `GET /api/v1/limits/subjects` answered the subjects that had usage rows; the rule dialog of R-UI-179 searches technical
 tokens and CI projects by name, also ones that downloaded nothing yet (a rule is often set before the first request).
@@ -2911,7 +2911,7 @@ tokens and CI projects by name, also ones that downloaded nothing yet (a rule is
 
 ### Q-LIM-51 · The request log's limit_mode of a refusal is the counter's mode, as for every limiter
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-LIM-020 put the mode (`audit`, `enforce`) into `limit_mode`; R-OPS-010 defines the field as the limiter's counter mode
 (`cluster`, `fallback`, `replica`). The limits refuse only in `enforce`, so the mode said nothing a refusal did not.
@@ -2925,7 +2925,7 @@ Context: R-LIM-020 put the mode (`audit`, `enforce`) into `limit_mode`; R-OPS-01
 
 ### Q-LIM-52 · A budget key of the detail names the rule that applies there now
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the usage rows record a budget key's place and its hour and day limits, not its rule (R-LIM-027); the detail of R-LIM-034
 names each budget key's rule and every figure, the rates included.
@@ -2941,7 +2941,7 @@ names each budget key's rule and every figure, the rates included.
 
 ### Q-LIM-53 · A rule of the detail and the explanation names its profile
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the detail and the explanation name a rule's profile by its key; the profiles are read with `limits:read` or as an Owner
 (R-API-082), so a user's own page (R-UI-185) could not name the profile its limits come from.
@@ -2957,7 +2957,7 @@ Context: the detail and the explanation name a rule's profile by its key; the pr
 
 ### Q-LIM-54 · A background download carries the probe's charge to the worker as a ticket
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. How a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. How a
 background download is charged is R-LIM-037, decided before W-25 was built.
 
 Context: R-LIM-037 takes the decision on the probe's request and charges the download's uncached bytes to the probe's budget key at the
@@ -2982,8 +2982,8 @@ Revisit if a subject's reference must not be stored in job arguments.
 
 ### Q-LIM-55 · The limits are tested once in the integration set; a format adds one case of its client
 
-Status: **Decided by the development agent** on the owner's rule of 2026-11-20 — selected from the options below; the owner reviews it
-at the walkthrough.
+Status: **Decided by the development agent** on the owner's rule of 2026-11-20 — selected from the options below; it stands until the
+owner objects.
 
 Context: R-LIM-039 asked for an end-to-end set `limits` with six clients against a profile small enough to hit each figure once, in
 both modes. Built that way it is a leg that loads the client images of every format (the NuGet image alone is 730 MB in the cache)
@@ -3008,7 +3008,7 @@ found to treat one figure's refusal differently from another's.
 
 ### Q-LIM-56 · The burst of package_write holds the push of the largest image
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The class
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The class
 holds on the registry's paths in Enforce by Q-LIM-27 and the owner's Q-LIM-4; its numbers are the development agent's estimates.
 
 Context: measured on the kind cluster on 2026-11-20 (`linux/arm64`, the profile `scatter`): `docker push` of an image of 40 layers of a
@@ -3049,7 +3049,7 @@ the burst is 1,600 since.
 ### Q-LIM-57 · The request windows are decided and counted in one step, by a script in the round trip of stage 7
 
 Status: **Decided by the owner on 2026-11-20: a refused request is not counted in the request windows** (decision 19). How it is
-built is **decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+built is **decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-LIM-017 counted a request in its windows (`INCR`) before the decision, so a refused request filled the window too, and a
 client that waited the second its `Retry-After` named and came back kept the window full itself: at a tight figure it was never
@@ -3115,7 +3115,7 @@ the replica's share, and the refusals R-LIM-008 names still counting),
 ### Q-LIM-59 · The built-in profiles' request figures are set from a measurement of real clients
 
 Status: **Decided by the owner on 2026-11-20: larger default bursts, set from a measurement** (decision 18). The numbers are the
-development agent's, from the measurement — selected from the options below; the owner reviews them at the walkthrough.
+development agent's, from the measurement — selected from the options below; they stand until the owner objects.
 
 Context: `docker pull` and `docker push` do not retry a 429 of the registry and exit 1; podman and npm wait what `Retry-After` says.
 The owner chose built-in request figures that normal use never reaches over holding a request on the server; a caller that stays
@@ -3187,8 +3187,8 @@ Code: migration [00085_limits_request_bursts.sql](../../internal/meta/postgres/m
 ### Q-LIM-60 · Waiting downloads hold at most a quarter of an endpoint's request slots
 
 Status: **Decided by the owner on 2026-11-20: waiting downloads are capped** (decision 21; over leaving it and over refusing at once
-only while the replica already sheds). **The share is the development agent's** — selected from the options below; the owner reviews
-it at the walkthrough.
+only while the replica already sheds). **The share is the development agent's** — selected from the options below; it stands until the
+owner objects.
 
 Context: a download beyond the subject's `parallelTransfers` waits up to 10 s for a place (Q-LIM-14), holding its request slot of
 step 4 of the chain (R-ARCH-005). In the capacity test of R-ARCH-027 (`TestNPMPerf`, P-8: 1,000 requests a second of a 50 KiB tarball
@@ -3234,7 +3234,7 @@ Tests: `TestR_LIM_024_ParallelTransfers` in [engine_test.go](../../internal/limi
 
 ### Q-LIM-61 · Every request window of the installation follows one rule: a refused request counts nothing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the request windows of the download limits and the limiters of R-ARCH-034 (the management API's classes of R-API-016,
 `package_write`, the endpoint's class of R-EP-015, the CI exchange's of R-CI-021, the starts of the login flow and the Bastion
@@ -3270,7 +3270,7 @@ disagreed. The development agent would revisit this if a class of the management
 
 ### Q-LIM-62 · A request through a virtual repository to a well-known member is decided at the addressed repository, and the member's ceilings bound it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a virtual repository of any project may list a well-known repository of the project `upstream`
 ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-071). [Q-LIM-2](#q-lim-2--a-request-through-a-virtual-repository-is-decided-at-the-repository-the-client-addressed)
@@ -3293,7 +3293,7 @@ R-REPO-069.
 
 ### Q-LIM-63 · The usage of a well-known member through a team's virtual repository is recorded with that virtual repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: usage is recorded at the member that served (Q-LIM-2), and an Owner sees the rows whose repository belongs to its project
 (R-LIM-029). A team whose public packages come from `upstream/npmjs` instead of a remote of its own would no longer see that traffic.
@@ -3314,7 +3314,7 @@ grows the hourly rows (one virtual repository per team and format adds none in t
 
 ### Q-LIM-66 · A scan token's request is system work: recorded under its repository and limited by nothing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner named
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner named
 it as a point to settle first (2026-11-20): the scanner's pull is not charged to the download limits. The credential is
 `vuln-scanner-trivy` since [ha-and-helm.md](ha-and-helm.md#q-ha-373--every-name-an-operator-or-an-auditor-reads-of-a-scanner-unit-carries-its-tool) Q-HA-373 (2026-11-21); the text below keeps the name of its day.
 
@@ -3336,7 +3336,7 @@ would revisit this if a rescan of a large registry shows up in the overview as a
 
 ### Q-LIM-75 · `via_repository_id` names the request a well-known member served, and nothing else
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-LIM-63 adds `via_repository_id` to the rows of `usage_bucket` and says the Owner of the virtual repository's project sees them.
 Building it raised what else of a request through a virtual repository carries it: the usage store records a request under the repository
@@ -3359,7 +3359,7 @@ if Owners ask for the limits their callers met at a central repository.
 
 ### Q-LIM-80 · The malware scanner's reads are recorded under the repository its token names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The credential is
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The credential is
 `malware-scanner-clamav` since [ha-and-helm.md](ha-and-helm.md#q-ha-373--every-name-an-operator-or-an-auditor-reads-of-a-scanner-unit-carries-its-tool) Q-HA-373 (2026-11-21); the text below keeps the name of its day.
 
 Context: a blob token reads a blob by its digest through one repository that holds it ([malware-scanning.md](malware-scanning.md) R-MAL-006);
@@ -3375,7 +3375,7 @@ the same bytes may be in many repositories, and the usage store records per repo
 
 ### Q-LIM-95 · A lease is given up in both places it may be held, and a drop Valkey did not take is sent again until the lease's end
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. What it
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. What it
 serves is decided: no figure refuses a request because Valkey failed (R-LIM-019, Q-LIM-12; [ha-and-helm.md](ha-and-helm.md) R-HA-057
 rule 1).
 
@@ -3415,7 +3415,7 @@ lease's end.
 
 ### Q-LIM-96 · A certificate subject takes the kind default of the technical tokens, and the overview lists its kind
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the certificate subject of [formats/clamav.md](formats/clamav.md) R-CLAMAV-010 is a kind of its own (R-LIM-001), but a rule's
 "who" names a user, a technical token, a CI project, an address, a group or every caller of a kind among `user`, `technicalToken`, `ci`,
@@ -3496,7 +3496,7 @@ the charge is `limits.Charge.ChargeLink` ([links.go](../../internal/limits/links
 
 Status: **That a refused request does not count is the owner's decision 19 (Q-LIM-57), carried on 2026-11-23 to step 9a and to the
 endpoint's class of R-EP-015**, which it had not named; how it is built is **decided by the development agent** — selected from the
-options below; the owner reviews it at the walkthrough.
+options below; it stands until the owner objects.
 
 Context: two places still counted a request before the step that refused it. Step 9a added the upstream request to the windows of the
 budget key and of the ceiling (`INCR`) and decided after, so a caller that retried a refused miss kept its upstream window full, a
@@ -3536,7 +3536,7 @@ Tests: `TestR_LIM_022_ARefusedUpstreamRequestIsCountedNowhere` in [engine_test.g
 
 ### Q-LIM-111 · A replica reports the epoch of the limits it decides with
 
-Status: **Decided by the development agent on 2026-11-23** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-23** — selected from the options below; it stands until the owner objects.
 
 Context: a change of the limits reaches every replica through the change area `limits` and a reload of the index (R-ARCH-018,
 R-LIM-013), and nothing told from outside when a replica decides with it. The clients' cases of the five formats and the OCI
@@ -3560,7 +3560,7 @@ it compiled. The development agent would revisit it if the index ever loads from
 
 ### Q-LIM-112 · A replica counts the rounds of its charge buffer
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the bytes of a response reach the hour's window at the next round of the replica's charge buffer (R-LIM-017,
 `limits.flush_interval`, 1 s), and nothing told from outside when that round had ended. The clients' cases of the five formats
@@ -3583,7 +3583,7 @@ development agent would revisit it if a round were ever split across goroutines,
 
 ### Q-LIM-291 · A refusal names one wait, in the unit its text names it in
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found by the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found by the
 builder of the limits' screens on 2026-11-23 and read in the code the same day: `refusal.err` rounded the wait up to whole seconds for
 `Retry-After` and `retryAfterSeconds`, and `humanDuration` rounded the same wait up again for the detail, to whole minutes from two minutes
 and to whole hours from two hours. A wait of 2 h 0 min 1 s was "Try again in 3 hours." beside `Retry-After: 7201`, one of 2 min 1 s
@@ -3605,7 +3605,7 @@ against `Retry-After`, `retryAfterSeconds` and the RateLimit policy (unit, micro
 
 ### Q-LIM-292 · The burst of package_write holds the push of the largest image on four platforms
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It changes the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It changes the
 default of Q-LIM-56, a number of the development agent's; the upload figures stay Later by the owner's decision (Q-LIM-27), and this is
 not one of them.
 
@@ -3683,8 +3683,8 @@ R-UI-186. Code: `ParallelTransfers` in [figures.go](../../internal/limits/figure
 ### Q-LIM-294 · The built-in parallel transfers are set from a measurement of the clients
 
 Status: **Decided by the owner on 2026-11-26 that the built-in values are generous, sized for large companies** (decision 23). The
-numbers are the development agent's, from the measurement below — selected from the options below; the owner reviews them at the
-walkthrough.
+numbers are the development agent's, from the measurement below — selected from the options below; they stand until the
+owner objects.
 
 Context: Q-LIM-59 set the request figures from a measurement and left the parallel figure at the first migration's estimates
 (Standard 20, Technical 50, Restricted 6, Anonymous 4). They contradicted R-LIM-010's own promises: twenty CI jobs of one token running
@@ -3750,7 +3750,7 @@ a CI fleet of one token is seen to hold more of a replica than the replica's oth
 
 ### Q-LIM-295 · The migration replaces a built-in parallel figure only where it still holds the first migration's value
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the new values reach an existing installation through a migration. Quader is pre-alpha (rule 9), but the owner's own
 installation follows every release, and an administrator may have changed a built-in profile's figure (R-LIM-010).
@@ -3776,7 +3776,7 @@ estimate the owner asked to replace.
 
 Status: **Decided by the development agent** on the owner's words of 2026-11-26, 10:27 ("… default darf aber großzügiger sein …, wir
 bauen hier enterprise software für große firmen", decision 23), which he said of the parallel figure and the development agent applied
-to every built-in figure that bounds normal use — selected from the options below; the owner reviews it at the walkthrough.
+to every built-in figure that bounds normal use — selected from the options below; it stands until the owner objects.
 
 Context: the request figures (Q-LIM-59) and the parallel transfers (Q-LIM-294) were set from measurements; the byte figures,
 `upstreamRequestsPerHour` and `refusedPerHour` were the first migration's estimates, and normal use in a company met them (the table
@@ -3819,7 +3819,7 @@ this decision. Code: `BuiltinProfiles` in [model.go](../../internal/limits/model
 
 ### Q-LIM-297 · The migration replaces a built-in byte, upstream or refused figure only where it still holds the first migration's value
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: as for the parallel figure (Q-LIM-295): the owner's installation follows every release, and an administrator may have changed
 a built-in profile's figure (R-LIM-010).
@@ -3840,7 +3840,7 @@ old value itself is the estimate being replaced.
 
 ### Q-LIM-298 · The built-in figures grant nothing a public registry refuses, and a remote's ceilings stay the administrator's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a profile's upstream figures bound what one caller makes Quader ask of an upstream; the upstream counts on its own. Docker Hub
 (its page *Docker Hub usage and limits*, read 2026-11-26): 100 pulls per six hours for an unauthenticated address (an IPv4 address or an
@@ -3903,7 +3903,7 @@ R-BAS-093.
 
 ### Q-LIM-302 · The main installation resolves a signed-in caller's rule, the Bastion the address and kind rules
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-LIM-013 resolves by the single caller, then the caller's groups, then the kind. The Bastion holds no group and no principal
 (R-BAS-001); the main installation answers every signed-in caller's check and marks every forward.
@@ -3933,7 +3933,7 @@ Context: his rule of the same morning (decision 23): enterprise software, genero
 
 ### Q-LIM-304 · A Bastion is a place of the rules, beside the instance
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's Q-LIM-300 wants "this Bastion's rule table as at every other place", and Q-LIM-306 two budgets.
 
@@ -3978,7 +3978,7 @@ R-BAS-059, R-BAS-096.
 
 ### Q-LIM-307 · Pages of the web interface are a request class of their own per address
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough. It
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects. It
 was listed for his objection on the working paper ("Seitenaufrufe der GUI bekommen eine eigene Anfrage-Klasse je Adresse … und zählen nie
 als Miss").
 
@@ -3996,7 +3996,7 @@ W-35's pages exist.
 
 ### Q-LIM-308 · A Bastion's usage report is bounded per batch and folds the rest into an overflow row
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: an anonymous flood from many addresses makes as many subjects; the main installation's own buffer holds at most 100,000 keys and
 folds the rest (R-LIM-028).
@@ -4011,7 +4011,7 @@ E9b:* [internal/bastion/usage](../../internal/bastion/usage/usage.go).
 
 ### Q-LIM-309 · In Audit a Bastion still holds its flood protection, ceiling, slots and throughput
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: in Audit at the main installation nothing on a protocol path is refused (Q-LIM-4), which the owner accepted for an installation
 inside the company. A Bastion faces the internet and bears its attacks alone (his words of 10:55).
@@ -4026,8 +4026,8 @@ the budgets decide by `settings.Applied.Enforce`; the guard, the ceiling, the sl
 
 ### Q-LIM-310 · The Bastion profiles take the measurement's proposal, with room for one anonymous restore of 200 packages at once
 
-Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
+owner objects.
 
 Context: the measurement E4 proposed every figure of the two profiles (developer/bastion.md). Its own tables show one anonymous `dotnet
 restore` of 200 packages holding 200 transfers at once through a Bastion, which the proposed 80 parallel transfers of "Bastion: anonymous"
@@ -4043,8 +4043,8 @@ make wait (H-2261), and NuGet retries without reading `Retry-After`. The owner's
 
 ### Q-LIM-311 · A preset is applied by the registration's patch in one request, before the patch's other members
 
-Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-LIM-046 and the screen's Q-UI-1481 apply a preset after a confirmation, in one step.
 
@@ -4057,8 +4057,8 @@ Context: R-LIM-046 and the screen's Q-UI-1481 apply a preset after a confirmatio
 
 ### Q-LIM-312 · The preset a registration reads is derived, never stored as custom
 
-Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4070,8 +4070,8 @@ R-LIM-046.
 
 ### Q-LIM-313 · The usage overview's place filter is installation or bastion:name
 
-Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
+owner objects.
 
 Context: R-UI-242's filter **Place**: All, This installation, one entry per Bastion.
 
@@ -4084,8 +4084,8 @@ Context: R-UI-242's filter **Place**: All, This installation, one entry per Bast
 
 ### Q-LIM-314 · A Bastion's usage row that does not read is dropped and counted, never refusing the batch
 
-Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|

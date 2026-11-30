@@ -1972,12 +1972,12 @@ Acceptance criteria:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the
-walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the
+owner objects.
 
 ### Q-OCI-1 · One format `oci` serves Docker and OCI content, on the page `formats/oci.md` with the prefix `R-OCI`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1995,7 +1995,7 @@ phase needs a repository that refuses one of the two manifest families as a matt
 
 ### Q-OCI-2 · What this phase builds and what stays in F4
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2015,7 +2015,7 @@ change).
 
 ### Q-OCI-3 · Repository and project keys follow the OCI component grammar for every format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2033,7 +2033,7 @@ R-AUTHZ-026).
 
 ### Q-OCI-4 · The registry root is mounted through the format contract, its repository-less routes are the core's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2052,7 +2052,7 @@ development agent would revisit it if a second format needs a host-root base pat
 
 ### Q-OCI-5 · Bearer token service with short-lived self-contained registry tokens; Quader tokens also accepted directly
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2073,7 +2073,7 @@ registry tokens.
 
 ### Q-OCI-6 · A token grant is the coarse check per scope entry, and a ceiling only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2090,7 +2090,7 @@ check allows. The development agent would revisit it if clients loop on `insuffi
 
 ### Q-OCI-7 · Manifests, tags and blobs are items, a tag item holds the manifest's bytes, and two side tables hold the graph
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2107,7 +2107,7 @@ own. The development agent would revisit (c) if blob item counts become a measur
 
 ### Q-OCI-8 · Four manifest types, no schema 1, no conversion, 4 MiB
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2124,7 +2124,7 @@ producer pushes larger indexes.
 
 ### Q-OCI-9 · SHA-256 is the only digest algorithm
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2140,7 +2140,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-10 · References must exist, except a `subject` and foreign layers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2156,7 +2156,7 @@ revisit it if a supported producer pushes in another order.
 
 ### Q-OCI-11 · `DELETE` is supported with cascades and refusals; untagged manifests stay
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2173,7 +2173,7 @@ would revisit untagged retention with the retention policies of M7.
 
 ### Q-OCI-12 · Uploads use the sessions of R-STOR-011; mounts name their source; no automatic mount
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2190,7 +2190,7 @@ revisit the automatic mount if it can be limited to repositories the caller read
 
 ### Q-OCI-13 · Remotes: the handshake's I/O in the core, revalidation by `HEAD`, a namespace prefix in the URL
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2208,7 +2208,7 @@ would revisit (b) if an upstream answers `HEAD` without `Docker-Content-Digest` 
 
 ### Q-OCI-14 · `library/` only for the Docker Hub upstream
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2224,7 +2224,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-15 · A remote's tags list is a cached document; its referrers are passed through
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2241,7 +2241,7 @@ holds. The development agent would revisit it if upstream lists beyond 10,000 ta
 
 ### Q-OCI-16 · What a mirror of a registry discovers and keeps
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2264,7 +2264,7 @@ signature verification arrives (F4; specified since 2026-11-21 in [signatures.md
 
 ### Q-OCI-17 · The tag order of the format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2284,7 +2284,7 @@ images keep the wrong tags.
 
 ### Q-OCI-18 · Virtual resolution: tags by member order with locals first, digests by tiers, lists merged, missing blobs linked from members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2301,7 +2301,7 @@ revisit (b) with tag resolution by push time (PKG-DOCKER-040).
 
 ### Q-OCI-19 · The catalog lists readable names of local and remote repositories
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2318,7 +2318,7 @@ users browse virtual repositories through the catalog.
 
 ### Q-OCI-20 · The version check answers 401 to a caller without credentials
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2334,7 +2334,7 @@ on the anonymous token request.
 
 ### Q-OCI-21 · The real clients and the conformance suite in the test tiers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2351,7 +2351,7 @@ agent would revisit (b) if the privileged namespace is refused by the cluster's 
 
 ### Q-OCI-22 · A format's mirror settings live in `<format>.mirror` and are kept like the patterns
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2367,7 +2367,7 @@ needs the same members.
 
 ### Q-OCI-180 · A tag is the version of everything below it, and the tags an exact pattern names are pinned and planned after the wildcard matches
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-OCI-16 plans one item per manifest, configuration and layer, and R-OCI-026 says `maxVersionsPerPackage` is the number of newest tags kept "among the tags
 matched by a wildcard pattern", with a tag an exact pattern names "always kept". The engine's bound (R-REPO-051) counts the versions of a plan in the plan's order and
@@ -2390,7 +2390,7 @@ Code: `selectTags` in [mirror_tags.go](../../../internal/formats/oci/mirror_tags
 
 ### Q-OCI-181 · A platform filter without a variant matches every variant, an entry without one is the architecture's default, and an attestation follows the manifest it names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the stub's `acme/b` has `linux/arm64/v8`, as Docker Hub writes it, and the mirror criterion filters on `linux/arm64`. `oci.mirror.platforms` allows `os/arch/variant`.
 BuildKit's attestation manifests are index entries with the platform `unknown/unknown` and the annotation `vnd.docker.reference.digest` naming the manifest they attest.
@@ -2412,7 +2412,7 @@ no attestation is not selected when a filter is set. The attestation relation is
 
 ### Q-OCI-182 · The plan reads only the tags the engine keeps, and a tag the registry does not accept has no items
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the version bounds apply to the plan after it is made, but a tag costs a manifest `GET` to plan, and on Docker Hub that is a pull against the allowance. The acceptance criterion
 has the stub record no manifest request for `1.0` or `2.0`, tags the bound drops. Docker Hub also holds old tags with a schema 1 manifest, which the registry refuses (R-OCI-022).
@@ -2433,7 +2433,7 @@ has the stub record no manifest request for `1.0` or `2.0`, tags the bound drops
 
 ### Q-OCI-183 · A name stays as the pattern spells it through the discovery, and the plan maps it to the Docker Hub name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-025 maps `nginx` to `library/nginx` for a remote whose upstream is Docker Hub itself. The engine checks every pending name against the include patterns again before it plans
 it (R-REPO-051), and the patterns are the operator's: `nginx` admits `nginx`, not `library/nginx`.
@@ -2454,7 +2454,7 @@ Tests: `TestTheMirrorMapsAOneComponentNameOnDockerHubOnly`, `TestR_OCI_025_ADock
 
 ### Q-OCI-184 · A member the document leaves out is read as its defaults by the format; the stored document does not carry it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the first acceptance criterion of R-OCI-026 had a remote created without `oci` read back `{"oci": {"mirror": {…defaults}}}`. No format's settings are filled into the stored
 document: the repository service validates the member against the schema and stores it canonically as written, and the formats read their defaults (`npm`, `nuget`).
@@ -2473,7 +2473,7 @@ stored one. The development agent would revisit it with the schema-driven forms 
 
 ### Q-OCI-210 · The conformance suite is fetched at the commit its tag points at
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-035 named `go mod download github.com/opencontainers/distribution-spec/conformance@v1.1.1`. The conformance directory is a module of its own inside the
 repository and the repository carries no `conformance/v1.1.1` tag, so the Go tool answers "unknown revision conformance/v1.1.1"; the module has pseudo-versions only.
@@ -2493,7 +2493,7 @@ machine but the first. The development agent would revisit it if the project pub
 
 ### Q-OCI-211 · The conformance suite runs all four categories through the local address and pull, push and discovery through the virtual address
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-035 asked for "a run of each category through a virtual repository's address as well", and R-OCI-028 refuses a delete through a virtual repository with 405
 `UNSUPPORTED` ([Q-OCI-165](#q-oci-165--a-delete-through-a-virtual-repository-is-refused-by-the-handler)). The content-management category deletes manifests and expects 202; the first run
@@ -2517,7 +2517,7 @@ through a virtual repository (gap H-755 in [oci-virtual.md](../../security/oci-v
 
 ### Q-OCI-212 · The challenge of a mount names the source's pull as well as the target's push
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the conformance suite's client takes the scope of its token request from the first challenge. A `POST …/blobs/uploads/?mount=<d>&from=<source>` was challenged with the target's
 `push` only, so the token carried no `pull` on the source, the enforcement point dropped `mount` and `from` (Q-OCI-102) and answered 202: valid for the suite's "201 or 202", but the mount
@@ -2538,7 +2538,7 @@ refuses a challenge with two scope entries.
 
 ### Q-OCI-213 · A test name carries the ID of a requirement when it proves a whole acceptance criterion of it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: finding F-88 (the coverage report derives "implemented" from the IDs in test names): tests of the OCI packages were named with requirements whose criteria they only partly touch or
 whose criteria need real clients, the conformance suite, the e2e runs or the restore drill.
@@ -2559,7 +2559,7 @@ until the e2e rows (WP11) do. The comment each moved test carries says which cri
 
 ### Q-OCI-214 · The protocol criteria run in `test/integration/oci` against replicas of the whole application
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-035 names `test/integration/oci` for the protocol criteria; the area holds the data port's tests already and `ocilocal` holds tests that start from items written by the item store
 because the routes were not mounted then. The `/api/oci/` fixture in `test/integration/files` served the same purpose until `/v2/` existed.
@@ -2580,7 +2580,7 @@ answers nothing (`testenv.StackOptions.Valkey` false), so the stack's Valkey is 
 
 ### Q-OCI-215 · The tags of a remote are listed from its cache entries by a database view, not from version rows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the package screens, the list API and the content page of R-UI-052 read `package_versions`. A remote's tag is a metadata cache entry whose
 document is the manifest (Q-OCI-121), so it owns no version row and the content page of a remote listed nothing. The earlier text named two roads:
@@ -2613,7 +2613,7 @@ that are cache entries.
 
 ### Q-OCI-216 · A listed tag of a remote shows the document the cache holds; its time is the fetch, its downloads are 0
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a cache is not the upstream: a tag may have moved or gone since the entry was fetched, an entry may be past its period, and a remote counts the
 downloads of an artifact, not of a tag document.
@@ -2636,7 +2636,7 @@ the tag's pulls counted (a counter on the entry), or a "checked" column from `va
 
 ### Q-OCI-221 · The size of an image index is the sum of the platforms the repository holds, partial while some are missing, not known while none is
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a size that is not
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a size that is not
 known is shown as not known and not as 0 B is the owner's (2026-11-19, W-24, [api-and-ui.md](../api-and-ui.md) R-API-080).
 
 Context: the size of a tag is the image's (Q-OCI-130): an image manifest names its config and layers with their sizes, an index names its platform
@@ -2666,7 +2666,7 @@ platform `unknown/unknown` are left out of both counts unless the index names no
 
 ### Q-OCI-222 · A pull of a tag is the download of its manifest by the tag or by its digest, and a remote lists a tag once one was counted
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a remote lists what was
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a remote lists what was
 fetched through it and its downloads count the client's fetches is the owner's (2026-11-19, W-24, option A).
 
 Context: Docker (moby's own distribution code) `GET`s a tag; containerd and Docker with the containerd image store `HEAD` the tag and `GET` the
@@ -2689,7 +2689,7 @@ Code: `recordTagFetch` in [remote_handlers.go](../../../internal/formats/oci/rem
 
 Status: **Decided by the owner on 2026-11-19** (W-25, "Option A", from three: a list of platforms per repository with
 `linux/amd64, linux/arm64` as the value in the field / every platform / none ahead, as today). Where the list lives in the document,
-decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the owner's list is the one the mirror reads, so the mirror's default changes from every platform to these two. The mirror's
 list was `oci.mirror.platforms`, a member of the mirror's object, which the settings show in mode mirror only; the background download
@@ -2706,7 +2706,7 @@ in the spec:** R-OCI-026, Mirror discovery, [repositories-and-proxy.md](../repos
 
 ### Q-OCI-224 · The probes of the registry and the content of an image
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the
 manifest of a tag and a HEAD by digest are probes is the owner's first decision of W-25.
 
 Context: which requests of the distribution specification name exactly one image or file without fetching its content, and what
@@ -2729,7 +2729,7 @@ R-REPO-065, [api-and-ui.md](../api-and-ui.md) R-API-081. Tests: `TestR_REPO_065_
 
 ### Q-OCI-220 · The refusal of a registry token names the scope, and tells a token without administrator rights why an administrator is refused
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner created a personal token with **All permissions of the owner** as an administrator and `docker push` answered only `denied`. The token's scope is `{"inherit": true}`, which carries the owner's repository rights without administration (R-AUTH-024); an administrator holds no repository right except through the role, so the token service granted `push` for nothing and the request ended in 401 `insufficient_scope` with the text "The registry token does not grant this operation.", which says neither what is missing nor why. Two things bound what the answer may say: the token service withholds an action for a repository that does not exist and for one the caller may not read in the same way (Q-OCI-6, R-AUTHZ-016), so nothing in the answer may depend on the repository; and a caller without a credential, or with a token the stage refuses, is answered by the challenge alone.
 
@@ -2746,7 +2746,7 @@ Context: the owner created a personal token with **All permissions of the owner*
 
 ### Q-OCI-23 · No exposure rules and no Bastion for the format in this phase
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2768,7 +2768,7 @@ Q-BAS-165 to Q-BAS-168; built). The statement about exposure rules stands.
 
 ### Q-OCI-24 · A storage hook cascades through the host, and a removal without a request has a system actor
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2784,7 +2784,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-25 · A remote manifest keeps its media type in the cache entry and is entered under its digest in the fill transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2800,7 +2800,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-26 · Upload session calls repeat a session reference, the host decides, and a 416 carries the received count as a value
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2816,7 +2816,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-27 · A link names the source item, and the host checks it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2832,7 +2832,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-28 · The platform is a fact of the reference from an index to a child; a few schema rules for the port
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2847,7 +2847,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-29 · A route declares its package parameter, and the link builder knows a bound host
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2862,7 +2862,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-30 · The deletion of a manifest is journaled, so a restore does not serve a deleted image again
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2878,7 +2878,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-31 · The key grammar migration adds its checks directly and folds the composite names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2894,7 +2894,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-32 · A link names its source by repository name and path, and the host resolves it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2909,7 +2909,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-33 · A manifest the journal replay withheld is refused by the serve check from facts read with the item, and an administrator reinstates it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2925,7 +2925,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-34 · The rows of a remote manifest are tied to its alias item
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2940,7 +2940,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-50 · A registry token names its Quader token by the SHA-256 of its secret and is verified through the token cache
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2959,7 +2959,7 @@ R-AUTH-022 and R-AUTH-023 in [identity-and-authentication.md](../identity-and-au
 
 ### Q-OCI-51 · The token service presents the credential of a token request to the authentication stage itself
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2979,7 +2979,7 @@ if a client sends its credential in another field of the form.
 
 ### Q-OCI-52 · A malformed token request answers 400 in the distribution shape and the OAuth 2.0 shape at once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2997,7 +2997,7 @@ object that carries both.
 
 ### Q-OCI-53 · `auth.registry_token.denied` is an access event deduplicated per client address, endpoint, reason and credential
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3017,7 +3017,7 @@ summaries turn out too coarse for an investigation.
 
 ### Q-OCI-54 · The key ID stands before the claims in the payload, so the MAC is checked before anything is parsed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3035,7 +3035,7 @@ revisit it if another party had to verify registry tokens.
 
 ### Q-OCI-55 · The grant asks the decision point as a question with the image name as the package
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3052,7 +3052,7 @@ audited as a refusal. The development agent would revisit it if the decision poi
 
 ### Q-OCI-56 · One enforcement point in front of /v2/ checks a registry token's grant and fails closed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3076,7 +3076,7 @@ name per request besides the mount's source, which `Enforcer.Also` checks action
 
 ### Q-OCI-57 · The password of the OAuth 2.0 form is a Basic presentation and follows `auth.clients.basic.enabled`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3096,7 +3096,7 @@ off (a client that presents the Quader token as `Bearer` at the token service, w
 
 ### Q-OCI-60 · A manifest is read by a strict reader that refuses what two readers could interpret differently
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3112,7 +3112,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-61 · A push is checked before it is stored and again in the commit transaction, on rows held against a removal
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3128,7 +3128,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-62 · The `ETag` of a manifest or a blob is the digest in quotes; the item store compares the hex
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3144,7 +3144,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-63 · The first push of a name creates its package row and counts as its first version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-164](../../decisions.md#adr-164--the-oci-push-path-is-one-transaction-with-its-reference-check-under-row-locks-and-the-formats-data-port-reads-items).
 
@@ -3162,7 +3162,7 @@ Its entry in the decision log: [ADR-164](../../decisions.md#adr-164--the-oci-pus
 
 ### Q-OCI-64 · The tag order ranks a release above its variants above its pre-releases
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3177,7 +3177,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-65 · The version publish and the overwrite of a tag are the events of the item commit
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3192,7 +3192,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-70 · The referrers answer pages by the last digest and reports a cut annotation set in a header
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3208,7 +3208,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-71 · The sweep removes one blob item per transaction, under the lock of the name's package, and reads the references again
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3230,7 +3230,7 @@ the push then answers `MANIFEST_BLOB_UNKNOWN` and the client uploads again ([H-6
 
 ### Q-OCI-73 · Every removal path refuses what would leave a dangling reference, and the refusal is `409 DENIED`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3246,7 +3246,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-74 · The setup snippets log in to the image prefix, and the Kubernetes pull secret is a snippet of the Docker client
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-168](../../decisions.md#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay).
 
@@ -3264,7 +3264,7 @@ Its entry in the decision log: [ADR-168](../../decisions.md#adr-168--the-oci-dat
 
 ### Q-OCI-75 · The store's catalog page lists the image names that hold a manifest, per repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-168](../../decisions.md#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay).
 
@@ -3281,7 +3281,7 @@ Its entry in the decision log: [ADR-168](../../decisions.md#adr-168--the-oci-dat
 
 ### Q-OCI-76 · A delete is decided by the path of every item it removes, and a delete by digest is refused when its cascade would take an item the caller may not delete
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3297,7 +3297,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OCI-80 · The token cache is read after the challenge, and a rejected cached token is replaced once
 
-Status: **Superseded by [Q-OCI-82](#q-oci-82--the-engine-asks-the-format-before-a-request-with-the-last-challenge-so-only-the-first-request-of-a-replica-is-challenged)** (decided by the development agent; the owner reviews it at the walkthrough). The text below is what was decided first.
+Status: **Superseded by [Q-OCI-82](#q-oci-82--the-engine-asks-the-format-before-a-request-with-the-last-challenge-so-only-the-first-request-of-a-replica-is-challenged)** (decided by the development agent; it stands until the owner objects). The text below is what was decided first.
 
 Context: the key of a token is the scope the format reads from the registry's challenge (`repository:<name>:pull`); the realm and the
 service come from the same challenge. The contract (`Authenticator.TokenRequest`) therefore names the key only after a `401`.
@@ -3319,7 +3319,7 @@ registry rates unauthenticated requests.
 
 ### Q-OCI-81 · A HEAD that is not a 2xx is the engine's answer, and a 2xx that is not unchanged is a GET
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `Revalidator.Unchanged` reads the answer of the format's revalidation request. The contract says the engine reads a status that
 is not 2xx itself.
@@ -3339,7 +3339,7 @@ development agent would revisit it if Docker Hub or another well-known registry 
 
 ### Q-OCI-82 · The engine asks the format before a request with the last challenge, so only the first request of a replica is challenged
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Supersedes [Q-OCI-80](#q-oci-80--the-token-cache-is-read-after-the-challenge-and-a-rejected-cached-token-is-replaced-once).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Supersedes [Q-OCI-80](#q-oci-80--the-token-cache-is-read-after-the-challenge-and-a-rejected-cached-token-is-replaced-once).
 
 Context: Q-OCI-80 read the token cache only after a `401` had named the key, so every request to a registry went out without a token,
 was challenged and was sent again. The architecture review of the first build (a separate agent) showed what that costs, and that the
@@ -3382,7 +3382,7 @@ challenged.
 
 ### Q-OCI-140 · Every OCI decision and claim names a path Classify places in the image: the tags list and the catalog on the tags list document, referrers on the subject, a push on the tag or the manifest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: kit check 13 of R-ARCH-010 (Q-AUTHZ-250, finding F-82) fails the OCI format on the combined tree. The tags list and the
 referrers gate named the folders `<name>/_tags` and `<name>/_manifests`, which `Classify` places in no package, and the ownership
@@ -3421,7 +3421,7 @@ Code: `handleTagsList`, `handleReferrers`, the claims of `commitTagItem` and `co
 
 ### Q-OCI-130 · The size of a tag in the package view is the size of its image, reported by the format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the version list and the version details carry `sizeBytes`, which the core computes as the sum of the version's linked file items.
 A tag links its lead item only (the tag item, whose blob is the manifest document), and the format never links blobs to a version
@@ -3464,7 +3464,7 @@ evidence of the acceptance criterion), `TestTheSizesReadOnceAndAnswerForTheTagsA
 
 ### Q-OCI-110 · A mount that cannot be served opens a session and says nothing more, and one function parses its source
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-012 says a mount that is not allowed is a normal upload, and R-STOR-008 makes the host's link answer `errs.NotFound` for everything wrong with a
 source. What the handler does with that answer, and with a `from` it cannot read, decides whether the mount is an oracle.
@@ -3484,7 +3484,7 @@ supported client turns out to treat the fallback as an error.
 
 ### Q-OCI-111 · A chunk's Content-Range is read strictly and a 416 carries the range the session holds
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the distribution specification writes `Content-Range: <start>-<end>` for a chunk. Clients differ in what else they send (`bytes `, a total).
 
@@ -3503,7 +3503,7 @@ Context: the distribution specification writes `Content-Range: <start>-<end>` fo
 
 ### Q-OCI-112 · A monolithic upload compares the digest after the spool and answers 400 DIGEST_INVALID
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a `POST` with `?digest=` sends the whole blob; the upload pipeline of R-STOR-004 can check a declared digest itself.
 
@@ -3521,7 +3521,7 @@ pipeline's refusal gets a code the format can map.
 
 ### Q-OCI-113 · A blob item must hold the content its digest names, checked by the commit hook
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a mount links the item of another repository without reading it, and `Ingestor.Link` takes size and digests from the source's blob row. The source is chosen by the caller:
 the path `<name>/_blobs/<digest>` of a repository of any format is a valid source, and a raw file at that path with other content would be linked under a digest it does not have.
@@ -3540,7 +3540,7 @@ the path `<name>/_blobs/<digest>` of a repository of any format is a valid sourc
 
 ### Q-OCI-114 · The grant on the source of a mount is the registry root's check; the read right is the host's link
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a mount needs `pull` on the source in a registry token ([R-OCI-006](#r-oci-006--permissions-per-operation)) and `read` on it for the principal. The enforcement point
 (`internal/api/registry`) checks the token; a format cannot import it.
@@ -3559,7 +3559,7 @@ Context: a mount needs `pull` on the source in a registry token ([R-OCI-006](#r-
 
 ### Q-OCI-115 · Blob uploads and mounts ask the ownership rule without a publish before a body is read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-006 says writes pass the ownership check (R-AUTHZ-018). The manifest push asks it; the first build of the blob routes did not, so a holder of `deploy` could store
 bytes under an image name whose owner is someone else. A blob is content-addressed, which is the argument that the rule does not apply to it. The rule (`authz.judge`) treats a name
@@ -3583,7 +3583,7 @@ it if the window of (b) matters (it is the time between a `PATCH` and the `PUT` 
 
 ### Q-OCI-116 · A session is decided on the package's document path
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a session has no blob yet, but the host decides `deploy` on every call of it, and every decision names a path (R-AUTHZ-005, conformance check 13). The first build named the image name itself, which no `Classify` places in a package.
 
@@ -3604,7 +3604,7 @@ Classify places in the image; the decision point's matching of include and exclu
 
 ### Q-OCI-120 · The digest a tag announces is checked by a reader around the response body
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-020 refuses a tag whose bytes are not the `Docker-Content-Digest` the upstream announced. `AcceptResponse` receives the
 headers and no body, `PrepareFill` the body and no headers, and a metadata fill verifies no digest of its own (the engine's check is for
@@ -3631,7 +3631,7 @@ mismatch has (`bodyFailure`), and counts nothing toward the circuit.
 
 ### Q-OCI-121 · The rows of a remote's manifest are written by `OnFill` for a tag and by `OnCommit` for a digest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-007 and Q-OCI-34 tie the rows of a remote's manifest to its alias item. The alias item the engine enters in the fill transaction
 is committed without an inspection or a payload, so its `OnCommit` cannot know the manifest.
@@ -3654,7 +3654,7 @@ Tests: `TestAFetchedTagIsEnteredUnderItsDigest`, `TestR_OCI_022_AManifestFetched
 
 ### Q-OCI-122 · A stored tags list records that the upstream cut it
 
-Status: **Decided by the development agent**; the way the fact is recorded is superseded by [Q-OCI-126](#q-oci-126--the-wrapper-that-records-the-cut-of-a-tags-list-drops-the-announced-length). The owner reviews it at the walkthrough.
+Status: **Decided by the development agent**; the way the fact is recorded is superseded by [Q-OCI-126](#q-oci-126--the-wrapper-that-records-the-cut-of-a-tags-list-drops-the-announced-length). It stands until the owner objects.
 
 Context: R-OCI-024 answers a window from the stored document when it holds it and passes a window beyond a cut document through. Whether the
 upstream cut its answer is the `Link` header, which neither `PrepareFill` nor the stored document keeps.
@@ -3675,7 +3675,7 @@ because the upstream's does not reach the format. The tags of a cut document are
 
 ### Q-OCI-123 · Referrers of a remote are filtered here for the caller and for `artifactType`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the pass-through returns the upstream's index as received, which names manifests the caller may not read under a path-scoped grant, and
 which an older registry may not have filtered by `artifactType`.
@@ -3694,7 +3694,7 @@ which an older registry may not have filtered by `artifactType`.
 
 ### Q-OCI-124 · The default extra hosts of Docker Hub are the hosts it was seen to use
 
-Status: **Superseded by [Q-OCI-125](#q-oci-125--extrahosts-do-not-gate-redirects-so-the-docker-hub-defaults-list-the-realm-only)** (decided by the development agent; the owner reviews it at the walkthrough). The check of the redirect host stands; listing it does not.
+Status: **Superseded by [Q-OCI-125](#q-oci-125--extrahosts-do-not-gate-redirects-so-the-docker-hub-defaults-list-the-realm-only)** (decided by the development agent; it stands until the owner objects). The check of the redirect host stands; listing it does not.
 
 Its entry in the decision log: [ADR-176](../../decisions.md#adr-176--the-oci-remote-adapter-works-inside-the-contract-and-adds-a-catalog-fact-and-an-optional-interface).
 
@@ -3716,7 +3716,7 @@ and its owner adds the host.
 
 ### Q-OCI-125 · `extraHosts` do not gate redirects, so the Docker Hub defaults list the realm only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Supersedes [Q-OCI-124](#q-oci-124--the-default-extra-hosts-of-docker-hub-are-the-hosts-it-was-seen-to-use).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Supersedes [Q-OCI-124](#q-oci-124--the-default-extra-hosts-of-docker-hub-are-the-hosts-it-was-seen-to-use).
 
 Context: the audit of the first build found that `extraHosts` gates the hosts a token realm may name and the addresses a document names
 (R-REPO-043), and not the redirects of a download: the redirect check of the upstream client counts hops and refuses `https` to `http`
@@ -3737,7 +3737,7 @@ Code: `Descriptor` in [format.go](../../../internal/formats/oci/format.go).
 
 ### Q-OCI-126 · The wrapper that records the cut of a tags list drops the announced length
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Supersedes the recording of Q-OCI-122.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Supersedes the recording of Q-OCI-122.
 
 Context: the review of the first build showed that the reader which adds `x-quader-truncated` makes the body longer than the `Content-Length` the
 upstream announced, and the spool's strict length check refused it with 400: a cut list sent with a length (every small page has one) could not be stored.
@@ -3760,7 +3760,7 @@ records that `AcceptResponse` may wrap the body.
 
 ### Q-OCI-127 · A stood `401` with `insufficient_scope` is a missing image and keeps the remembered challenge
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Docker Hub answers `401` with `error="insufficient_scope"` to a valid token for a repository that does not exist or is private. The engine let
 the `401` stand (`upstream_auth_failed`, 502), forgot the challenge it had remembered for the repository, and wrote no negative entry, so every repeat cost a
@@ -3795,7 +3795,7 @@ token is refreshed.
 
 ### Q-OCI-128 · A remote that cannot ask its upstream answers with what it stores
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-024 says that, offline or with the circuit open, the stored tags list answers. The pass-through of a window and the referrers got
 `formats.ErrOffline` (a repository in offline mode, `proxy.global_offline`, a caller without the fill permission with nothing cached) or
@@ -3816,7 +3816,7 @@ Context: R-OCI-024 says that, offline or with the circuit open, the stored tags 
 
 ### Q-OCI-129 · The `library/` mapping is for Docker Hub itself, and a read is decided on both spellings of the name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the mapping turned `nginx` into `library/nginx` for any URL whose host is `registry-1.docker.io`, so a Docker Hub URL with a namespace prefix
 (`https://registry-1.docker.io/bitnami`) asked for `bitnami/library/nginx`. The cache, the package rows, the screens and the audit trail know the image
@@ -3846,7 +3846,7 @@ an operator who wants one grant to cover both spellings.
 
 ### Q-OCI-150 · One request of a client costs at most eight pages of the upstream's tags list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a page of the tags list a client asks for is filled from the stored document and, when the upstream cut its answer, from the upstream's own pages.
 The tags the caller may not read are walked past, and the registry decides how large its pages are (a few hundred; two in the test stub), so one page can cost
@@ -3869,7 +3869,7 @@ upstream pages is refused as the local class refuses it. Eight is what a page of
 
 ### Q-OCI-151 · "Refused within 5 s" is proven by where the refusal happens, not by a wall clock on a shared runner
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the unit test of R-OCI-020's crafted inputs measured each refusal against 5 s. The manifest with 20,000 layers took 0.04 s
 locally (0.4 s under `-race` and coverage) and 5.15 s on a loaded CI runner (F-110): the bound measured the runner, not Quader.
@@ -3891,7 +3891,7 @@ agent would revisit this if the parser gains work per descriptor that is not lin
 `TestR_OCI_020_CraftedManifestsAreRefusedQuicklyWithoutStoringAnything` ([handlers_manifest_test.go](../../../internal/formats/oci/handlers_manifest_test.go)).
 ### Q-OCI-160 · The virtual class walks the members itself and merges one document, the tags list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the virtual engine plans a request (patterns, pin rules, claims, the members a caller may read and fill), serves an artifact from the first tier that has
 it, and merges documents of the members into a cached document. A manifest by tag, a manifest and a blob by digest and the lists of OCI are not documents the
@@ -3916,7 +3916,7 @@ document (`members`, `from`) and is what the kit's fixture reads back.
 
 ### Q-OCI-161 · The tags list and the referrers of a virtual repository are unions, decided for the caller in every member and on the virtual repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-180](../../decisions.md#adr-180--the-oci-write-routes-serve-the-class-virtual-and-the-handler-resolves-the-deployment-target).
 
@@ -3940,7 +3940,7 @@ after `last`, so the first page of the union is the first page of the members' u
 
 ### Q-OCI-162 · A miss goes on to the next member, a failure is the answer only when nothing serves
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-180](../../decisions.md#adr-180--the-oci-write-routes-serve-the-class-virtual-and-the-handler-resolves-the-deployment-target).
 
@@ -3961,7 +3961,7 @@ Context: R-REPO-019 step 7 lets a virtual repository answer 404 only if every co
 
 ### Q-OCI-164 · The link step reads the virtual repository by name and links an index's manifests after their blobs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-180](../../decisions.md#adr-180--the-oci-write-routes-serve-the-class-virtual-and-the-handler-resolves-the-deployment-target).
 
@@ -3984,7 +3984,7 @@ The source of a mount through the virtual repository (`from=<project>/<virtual>/
 
 ### Q-OCI-165 · A delete through a virtual repository is refused by the handler
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-028 says a delete through a virtual repository answers 405 `UNSUPPORTED`. The dispatcher carries every write of a virtual repository, a delete included, to the
 deployment target when the route does not serve the class virtual; until now the delete routes (Classes local) would have deleted from the target.
@@ -4004,7 +4004,7 @@ deployment target when the route does not serve the class virtual; until now the
 
 ### Q-OCI-166 · A write through a virtual repository without a deploy target is refused by the decision point before the handler
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-028 and R-REPO-021 say 405 for a write to a virtual repository without a deploy target. The decision point decides a write to a virtual repository on its deployment target
 (R-AUTHZ-009 rule 5) and denies when there is none (`decide.go`), before the dispatcher looks the repository up; the registry token service asks the same decision for `push`.
@@ -4023,7 +4023,7 @@ Context: R-OCI-028 and R-REPO-021 say 405 for a write to a virtual repository wi
 
 ### Q-OCI-200 · The Kubernetes pull row reaches the registry through a forwarder on the node and a host configuration of the node's containerd
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the row of R-OCI-035 that starts a pod from an image of a virtual repository is pulled by the kubelet's containerd, which resolves `localhost:<edge port>` on its own node, where nothing listens, and trusts the system roots only. The registry's token realm is built from the response base URL of the endpoint (R-OCI-004), `https://localhost:<edge port>/v2/_token`, so a mirror or a rewrite of the image host does not help: the realm host is the one containerd dials.
 
@@ -4041,7 +4041,7 @@ Context: the row of R-OCI-035 that starts a pod from an image of a virtual repos
 
 ### Q-OCI-201 · The bound host of the Docker Engine mirror is a further endpoint of the dev profile, not a host of the default endpoint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a host-root binding needs the host in the endpoint's host set (R-EP-006), and an endpoint with configured hosts checks every request's host (R-EP-003). The dev profile's default endpoint has none, and the e2e suites reach it by Service names and pod addresses as well.
 
@@ -4058,7 +4058,7 @@ Context: a host-root binding needs the host in the endpoint's host set (R-EP-006
 
 ### Q-OCI-202 · A path the bound host of a remote repository reads as an image name answers 404 with the code the remote answers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the second acceptance criterion of R-OCI-029 says `GET /v2/web/docker-hub/library/alpine/manifests/3` on the bound host answers 404 `NAME_UNKNOWN`. The repository is a remote: the name `web/docker-hub/library/alpine` is asked of the upstream as sent, and a remote answers a manifest the upstream does not have with 404 `MANIFEST_UNKNOWN` (R-OCI-022), whatever the upstream's own code was. The e2e row measured `MANIFEST_UNKNOWN`.
 
@@ -4075,7 +4075,7 @@ Context: the second acceptance criterion of R-OCI-029 says `GET /v2/web/docker-h
 
 ### Q-OCI-203 · The closing run does not count Docker Hub's manifest requests
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-035 asks the closing run for "at most six manifest `GET` requests in total" against Docker Hub. Docker Hub is outside the cluster; its counter is not readable, Quader's metric `quader_remote_upstream_requests_total` counts every request to an upstream by status and not by kind, and a registry's access log is not ours.
 
@@ -4092,7 +4092,7 @@ Context: R-OCI-035 asks the closing run for "at most six manifest `GET` requests
 
 ### Q-OCI-204 · The referrers of a remote whose upstream was asked and failed are 404
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-024 answers the referrers of a remote 404 when they cannot be had without asking the upstream (offline, the circuit open, a caller who may not fill), so that the client falls
 back to the tag schema. A real Docker with the containerd image store asks for the referrers of every image it pulls, also of an image a mirror holds completely, and treats an error as a
@@ -4111,7 +4111,7 @@ failed pull. With the upstream down (its connections cut) the e2e row measured `
 
 ### Q-OCI-225 · A push without a credential into public artifacts is answered with the challenge and is no request
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. A defect of
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. A defect of
 the download limits' first step, found on the kind cluster on 2026-11-20 (the set `oci`); the sibling of F-161.
 
 Context: docker pushes into a repository whose artifacts are `public` without its credential first: it asks with a `HEAD` for each
@@ -4135,7 +4135,7 @@ without a credential is certain to be, at every level. Revisit if a route of the
 
 ### Q-OCI-226 · The worker issues the scan token in process with the registry key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That the worker
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the worker
 calls the scanner with a registry token, pull only, for that one repository, valid for minutes, is the owner's (2026-11-20).
 
 | Option | What it means | For | Against |
@@ -4152,7 +4152,7 @@ a key for.
 
 ### Q-OCI-227 · A scan token reaches one manifest by its digest and the blobs of its name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4167,7 +4167,7 @@ one comparison. The development agent would revisit this if the blobs of a name 
 
 ### Q-OCI-228 · The scan subject is decided by one fixed rule: read, never fill
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The subject is
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The subject is
 named `vuln-scanner-trivy` since [ha-and-helm.md](../ha-and-helm.md#q-ha-373--every-name-an-operator-or-an-auditor-reads-of-a-scanner-unit-carries-its-tool) Q-HA-373 (2026-11-21); the text below keeps the name of its day.
 
 Context: every request below `/v2/` is decided by the decision point after the grant (R-OCI-005); a scan token has no principal whose grants
@@ -4189,7 +4189,7 @@ worth having.
 
 ### Q-OCI-229 · A scan token lives as long as the pull may, checked against its own bound
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4204,7 +4204,7 @@ largest admitted image do not fit 10 minutes on a measured installation.
 
 ### Q-OCI-230 · A scan token's request is no delivery: no block gate, no download, no probe
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner named
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner named
 the two points to settle first: a blocked image must still be pulled by the scanner, and the scanner's pull is not charged to the download
 limits.
 
@@ -4221,7 +4221,7 @@ content. The development agent would revisit this if a further system reader app
 
 ### Q-OCI-240 · A block of a member ends the walk
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner decided
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner decided
 on 2026-11-20 that a refusal ends resolution in every virtual repository ([malware-scanning.md](../malware-scanning.md) Q-MAL-12).
 
 Context, verified in [virtual_read.go](../../../internal/formats/oci/virtual_read.go): `isMemberMiss` counts every `Forbidden` as a miss, so a
@@ -4304,7 +4304,7 @@ a caller who may not fill) and are unchanged. Tests: `TestR_AUTHZ_009_OnlyANamed
 
 ### Q-OCI-256 · The measurement of H-829 builds no index: the cost is the version list's statement that reads every row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That H-829 is
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That H-829 is
 measured before anything is built, and that an expression index comes before a derived table, was set by the coordinator of the findings run
 of 2026-11-23.
 
@@ -4325,7 +4325,7 @@ needs and which option (b)'s expression index on its own was not.
 
 ### Q-OCI-267 · A remote's tag entries store their name and tag, and a page of its tags is a keyset query on them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That the version
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the version
 list gets a keyset query was set by the coordinator of the findings run of 2026-11-23 ([api-and-ui.md](../api-and-ui.md) Q-API-417).
 
 Context: a remote OCI repository's tags are its cache entries `<name>/_tags/<tag>`, no version rows (R-OCI-036), listed by the view
@@ -4349,7 +4349,7 @@ join read from the manifest's side. **Applied in the spec:** H-829. Code: migrat
 
 ### Q-OCI-268 · An attachment tag is listed in no remote and offered by no upstream catalogue
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It carries
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It carries
 [signatures.md](../signatures.md) Q-SIG-32 (an attachment tag is no version) to the two places that did not apply it, found on 2026-11-25
 while answering the owner's objection that signature tags stand beside the images on the tab Images.
 
@@ -4373,7 +4373,7 @@ Both were reproduced by a test that failed before the change (`TestR_SIG_026_…
 
 ### Q-OCI-269 · A tag that is no version is no version of the format, and the lists order such tags by time
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It answers the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It answers the
 owner's word of 2026-11-25 ("ich wünsche eine Erkennung von semantic-versioning … die Darstellung von Versionen ist default von der
 neusten zur ältesten") for OCI, and revises [Q-OCI-17](#q-oci-17--the-tag-order-of-the-format) (a)'s "every other tag after all versions,
 by bytes descending" for the lists, and R-OCI-031's "newest first by push time" order of a list.
@@ -4397,7 +4397,7 @@ Code: `Compare`, `SortKey` in [view.go](../../../internal/formats/oci/view.go); 
 
 ### Q-OCI-270 · An image tag with a pre-release suffix is a pre-release on the screens, and is not the latest while a release is
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 It applies [api-and-ui.md](../api-and-ui.md) Q-API-433 to the format.
 
 Context: the tag order of [Q-OCI-17](#q-oci-17--the-tag-order-of-the-format) already ranks a pre-release below its release and its variants,
@@ -4424,7 +4424,7 @@ variant `1.0-alpine`), the SQL-against-Go table of `TestR_API_010_APageOfARemote
 ### Q-OCI-271 · An image's configuration is read where the registry holds it: at a push, and by a job queued when the config is stored
 
 Status: **Decided by the development agent** on 2026-11-25, revised on 2026-11-26 at the review of the package (W-30, G7) — selected
-from the options below; the owner reviews it at the walkthrough.
+from the options below; it stands until the owner objects.
 
 Context: the version page is to show an image's configuration, layers and history (R-OCI-040, working paper W-30, G7), and the owner's
 rule is that what is there is shown. The config is a blob; a push uploads it before the manifest, a remote's client fetches the manifest
@@ -4453,7 +4453,7 @@ statements `OCIConfigWaiting`, `OCIDescribeTarget`, `OCIPutBlobs`, `OCIPutConfig
 
 ### Q-OCI-272 · An image's configuration is read by the strict reader of the manifests, within bounds of its own
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4471,7 +4471,7 @@ exceeds 100 lines). **Applied in the spec:** R-OCI-040. Code: [config.go](../../
 
 ### Q-OCI-273 · An image's configuration and labels go to a caller who may read its config blob
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-284](../../decisions.md#adr-284--a-view-adapter-names-what-it-read-from-a-files-content-and-only-the-versions-page-asks-for-what-a-list-cannot-carry).
 
@@ -4497,7 +4497,7 @@ R-OCI-040, [api-and-ui.md](../api-and-ui.md) R-API-058. Code: `describeFacts` in
 
 ### Q-OCI-274 · An image's description, licence and links come from the annotations first and the labels second
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4526,7 +4526,7 @@ Fav beschrieben").
 
 ### Q-OCI-276 · A chart's version page opens on its README; an image's keeps its page
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Context: the owner's rule puts a format's regularly present documentation first. A chart is a kind of artifact inside the format OCI,
 whose package list and versions are an image's.
@@ -4551,8 +4551,8 @@ README; a per-kind switch of the address waits for the package that unifies the 
 
 ### Q-OCI-277 · A Bastion's set-up of a public image repository has no login
 
-Status: **Decided by the development agent** on 2026-11-27 (plan W-40, D13) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent** on 2026-11-27 (plan W-40, D13) — selected from the options below; it stands until the
+owner objects.
 
 Context: the catalogue's set-up of a public OCI repository told a Bastion's visitor under **Configure** to `docker login … --username
 quader` (and `podman login`, `helm registry login`), with "Not needed to pull" beside it, and the Kubernetes fold a comment that a pull
@@ -4693,7 +4693,7 @@ fill ([api-and-ui.md](../api-and-ui.md#h-1683--the-version-list-of-a-package-sev
 
 ### Q-OCI-100 · Everything below `/v2/` is one handler and one match, on the patterns `/v2` and `/v2/{rest...}`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-003 said the core registers the three root routes as patterns of their own besides the format's repository prefix.
 `http.ServeMux` unescapes the literal segments of a pattern, so a pattern `/v2/_catalog` also serves the escaped path
@@ -4718,7 +4718,7 @@ handling (a `HEAD` rule, a host-specific pattern).
 
 ### Q-OCI-101 · The catalog merges the pages of the readable repositories and decides each name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4751,7 +4751,7 @@ spelling. The remedy is to list both, or a pattern that matches both (`*busybox`
 
 ### Q-OCI-102 · The pull check on a mount's source is made by the enforcement point and answers as an unreadable source
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-173](../../decisions.md#adr-173--the-registry-root-is-one-pattern-one-handler-and-one-match).
 

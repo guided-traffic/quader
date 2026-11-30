@@ -3024,11 +3024,11 @@ Acceptance criteria:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-NUGET-1 · Default meaning of a NuGet delete
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3062,7 +3062,7 @@ R-NUGET-022 and R-NUGET-023 use the same member for `forwardSearch`, `symbolServ
 
 ### Q-NUGET-2 · Metadata cache period of NuGet remotes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice stands. Refreshes are now collapsed across replicas through the Valkey flight lock instead of a PostgreSQL lock ([architecture.md](../architecture.md) R-ARCH-033). While Valkey is unavailable, each `web` replica refreshes on its own, so an unchanged document costs up to one 304 per period per replica instead of one per remote (R-NUGET-031). Option (b), the rationale and R-NUGET-015 now say so.
 
@@ -3106,7 +3106,7 @@ they assume Valkey; R-NUGET-031 holds the degraded bounds and their criteria.
 
 ### Q-NUGET-3 · Non-ASCII package IDs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3145,7 +3145,7 @@ legacy ID.
 
 ### Q-NUGET-4 · Forwarding search to the upstream
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3172,7 +3172,7 @@ describe what still leaves the network.
 
 ### Q-NUGET-5 · ID casing on later pushes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3196,7 +3196,7 @@ for a push in other casing.
 
 ### Q-NUGET-6 · Overwriting an existing version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice moves from (c) to (d). Requests now reach replicas at random, and replicas are drained and replaced at any time. The NuGet clients repeat a push on their own after a transport failure (R-NUGET-032). Under (c), a repeat whose first attempt had committed failed with 409, so a lost answer failed a CI job although its package was stored. Under (d), a protocol push of the identical `.nupkg` to a stored version answers 201 without change; everything else of (c) stays. A restore's effect on version numbers is the separate question Q-NUGET-10.
 
@@ -3255,7 +3255,7 @@ after the commit.
 
 ### Q-NUGET-7 · Patterns and repository-level upstream documents
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3292,7 +3292,7 @@ Security notes name the residual symbol-probe disclosure.
 
 ### Q-NUGET-8 · Forwarded search results across replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NUGET-016 caches the upstream's answers to forwarded searches for `remote_result_ttl` (60 s). The
 load is now spread over n `web` replicas at random (INV-12), so a per-replica cache hits about 1/n
@@ -3337,7 +3337,7 @@ R-ARCH-032's state table.
 
 ### Q-NUGET-9 · ETags of rendered documents on replicas of different releases
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NUGET-002 gave rendered documents a strong ETag derived from `rev_seq` or the stored upstream
 digest, the hive and the base URL. Requests now reach any replica at random, including replicas of
@@ -3379,7 +3379,7 @@ same-answer rule and its criterion across three replicas. R-NUGET-033: ETags aft
 
 ### Q-NUGET-10 · Versions changed after a backup's snapshot
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A restore (INV-19, MVP) returns an installation to its backup's snapshot. Versions pushed after the
 snapshot are gone, and their numbers have no tombstone. A pipeline that runs again then pushes the
@@ -3433,7 +3433,7 @@ outcome `revived`), [operations-and-observability.md](../operations-and-observab
 
 ### Q-NUGET-11 · Where symbol indexing runs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NUGET-021 (P1) indexed symbol packages at push time. That means extracting every PDB, writing it to
 object storage and computing its key and checksum before the 201. Pushes now run on `web` replicas
@@ -3484,7 +3484,7 @@ the worker spool note in [ha-and-helm.md](../ha-and-helm.md).
 
 ### Q-NUGET-12 · No trigram index on package IDs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The first sketch of `nuget_version` had `nuget_version_id_trgm`, a GIN index on `lower_id` with
 `gin_trgm_ops`, to answer a search term that is the middle of an ID. The operator class belongs to
@@ -3516,7 +3516,7 @@ Migration `00017_nuget.sql` carries no `CREATE EXTENSION`.
 
 ### Q-NUGET-13 · A raw deploy into a NuGet repository answers 409
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-005 let `PUT /files/<repoKey>/{lower_id}/{lower_version}/...nupkg` run the ingestion pipeline and answer 400 when path and declared identity differ. The file seam refuses a raw deploy into any repository whose format is not served at `/files/{key}/` before the body is read (Q-ARCH-223, `FilesSeam.RawDeploy`), and roadmap WP3.0h would have changed it: an admission of a deploy before the body, an inspection after the spool with the re-check of the declared name at the commit, and a veto of a delete of a derived item alone.
 
@@ -3534,7 +3534,7 @@ Context: R-NUGET-005 let `PUT /files/<repoKey>/{lower_id}/{lower_version}/...nup
 
 ### Q-NUGET-16 · The forwarded-search cache is the engine's, sized by a proxy key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-NUGET-8 put the forwarded search results in a registered cache `nuget_remote_search` sized by
 `nuget.search.remote_result_cache_bytes`. The engine now passes `Volatile` requests through with a
@@ -3563,7 +3563,7 @@ cache; its cache name and size key are replaced by this decision.
 
 ### Q-NUGET-17 · The withheld-query rule is evaluated by the core, on terms
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NUGET-016 withholds a query when a term is protected: a claim, a pin rule or an exclude pattern
 would keep a package of that name away from the remote, or the term is the literal stem of a prefix
@@ -3594,7 +3594,7 @@ Tests: `TestR_REPO_023_KeepsAwayAWithheldTerm`, `TestR_NUGET_016_BridgeKeepsAway
 
 ### Q-NUGET-18 · The text search configuration and weights of `search_doc`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `search_doc` is a `tsvector` that search ranks and filters on (R-NUGET-010). It needs a text search
 configuration and a rule for who builds it.
@@ -3619,7 +3619,7 @@ configuration, ranked below the ID, would then be an expand step.
 
 ### Q-NUGET-19 · One schema step for the whole NuGet format, with indexes and CHECKs beyond the sketch
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The tables of the format appear on three pages (R-NUGET-005, R-NUGET-006, R-NUGET-020) and one is
 P1 (`nuget_symbol_file`, R-NUGET-021). The M2 migrations created every table of the milestone at
@@ -3650,7 +3650,7 @@ a hot path of a push. The development agent would revisit this if M6 changes the
 
 ### Q-NUGET-20 · Dependency version ranges are parsed without floating versions
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `NuGet.Versioning` parses a range either with or without floating versions (`1.0.*`, `*`,
 `1.0.0-*`). A `.nuspec` dependency is an interval; floating belongs to a project file's
@@ -3677,7 +3677,7 @@ refusal of floating versions.
 
 ### Q-NUGET-21 · Length bound of a version string
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `NuGet.Versioning` has no length bound; the public gallery refuses versions of more than 64
 characters. Quader stores the original, normalized and URL forms and a `sort_key` of every
@@ -3700,7 +3700,7 @@ agent would revisit this if a package on a public feed that restores in practice
 
 ### Q-NUGET-22 · Pre-release identifiers that look like negative numbers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A pre-release identifier may contain `-`, so `1.0.0--5` has the identifier `-5`. The library
 reads each identifier with `Int32.TryParse`, which accepts a sign: `-5` is minus five and `-0` is
@@ -3730,7 +3730,7 @@ text ordering of signed identifiers.
 
 ### Q-NUGET-23 · How the package reader gets its archive limits
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NUGET-005 sets `max_entries: 65535` and `max_uncompressed_bytes: 4GiB` as bounds on what the central
 directory may declare, and says that entries read into memory stay within R-ARCH-028, which a format can only
@@ -3761,7 +3761,7 @@ note on `nuget.archive`.
 
 ### Q-NUGET-24 · The name rules of the central directory beyond the wording of R-NUGET-005
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NUGET-005 step 2 names backslash normalization, absolute names, `..`, drive letters, NUL and
 case-insensitive duplicates. The NuGet client resolves package parts by their percent-decoded names, and
@@ -3791,7 +3791,7 @@ rules, overlapping entries, the code).
 
 ### Q-NUGET-25 · How the `.nuspec` is read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Step 3 of R-NUGET-005 asks for UTF-8 or UTF-16, no document type declaration, no entity expansion and
 elements matched by local name in any `nuspec` namespace version. Left open: what "any namespace version"
@@ -3822,7 +3822,7 @@ declaration).
 
 ### Q-NUGET-26 · What the counting test upstream serves, and how it has two hosts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NUGET-027 asked for a counting stub v3 server "with recorded nuget.org responses". The stub
 serves the restore reference (E3.2: at least 100 packages), a package with 200 versions (R-NUGET-015),
@@ -3860,7 +3860,7 @@ resource asked from the other host, so a test can prove that a client follows th
 
 ### Q-NUGET-27 · The reference solution of E3.2: how it is built and checked
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 E3.2 restores a reference solution of at least 100 packages through `nuget-all` with three clients
 at once. The npm reference carries a lockfile resolved by the client against the stub.
@@ -3886,7 +3886,7 @@ requirement). Elsewhere: [perf/README.md](../../../perf/README.md).
 
 ### Q-NUGET-28 · The skeleton registers the class local; remote and virtual join with their adapters
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-001 lists three classes. `formats.Validate` refuses a format that lists a class and returns no adapter for it, and conformance checks 4 (rewrite) and 5 (merge) run over the adapters a format has; a skip is refused once the adapter exists. The remote adapter (discovery document, fill inspection, search forwarding) and the virtual adapter (merge, the artifact prefix) are separate work packages (WP3.2a, WP3.2c).
 
@@ -3904,7 +3904,7 @@ Context: R-NUGET-001 lists three classes. `formats.Validate` refuses a format th
 
 ### Q-NUGET-29 · Routes match protocol paths, descriptors speak canonical paths
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: for npm a protocol path and a canonical path are one string (`lodash/-/lodash-1.0.0.tgz`). For NuGet they are not: the flat container serves `v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg` for the item `acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg` (R-NUGET-005), and the registrations are cache entries at `acme.widgets/.registration/index.json` (R-NUGET-015). Conformance check 3 asks `Classify` about the examples of every route and check 10 asks `Match` for the package-document path of a name; both assumed one string.
 
@@ -3922,7 +3922,7 @@ Context: for npm a protocol path and a canonical path are one string (`lodash/-/
 
 ### Q-NUGET-30 · A route is named by its handler name and, after a dot, its operation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-028 names eleven handlers for the HTTP metrics. The route name is the handler label of the request log and of `quader_http_requests_total`, and a name is unique in the table of routes. The flat container has four routes (list, package, `.nuspec`, embedded files) and the registrations three (index, page, leaf).
 
@@ -3938,7 +3938,7 @@ Context: R-NUGET-028 names eleven handlers for the HTTP metrics. The route name 
 
 ### Q-NUGET-31 · The settings member and the configuration section hold what has a behaviour in the MVP
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the spec names `deleteMode` (R-NUGET-007), `forwardSearch`, `symbolServerUrl` and `vulnerabilityInfo` (R-NUGET-014) as members of the `nuget` member of a repository document, and the keys `nuget.archive.*`, `nuget.registration.*`, `nuget.search.*` in the system file. The schema is `additionalProperties: false` and R-REPO-008 refuses a setting rather than ignoring it. The metadata period of Q-NUGET-2 is the generic `cache.metadataTtlSeconds` of a remote repository (R-REPO-024) with the format's default of 300 s, not a member of `nuget`.
 
@@ -3956,7 +3956,7 @@ Context: the spec names `deleteMode` (R-NUGET-007), `forwardSearch`, `symbolServ
 
 ### Q-NUGET-32 · An operation that is not built answers 501, and an upload is refused
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the skeleton routes every operation of the table and serves the service index; the data port, the ingestion, the documents and search are the work of later packages. Until they exist a request for one of them must answer something, and the roads into a repository that bypass the routes (the upload of the management API, copy and move) must not store a package that has no NuGet rows.
 
@@ -3974,7 +3974,7 @@ Context: the skeleton routes every operation of the table and serves the service
 
 ### Q-NUGET-33 · The clients image: one .NET SDK, and nuget.exe on Mono
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NUGET-027 runs the .NET 10 SDK on Linux and nuget.exe on a Windows runner. The e2e suite runs in kind on Linux, so a
 nuget.exe row there needs a runtime for a .NET Framework executable. The SDK image of the golden vectors
@@ -4007,7 +4007,7 @@ describes). Elsewhere: [test/e2e/nugetclients](../../../test/e2e/nugetclients), 
 
 ### Q-NUGET-34 · The e2e sets of the NuGet tests
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `deploy/dev/e2e.sh` runs a set as `go test -run <regexp>`. The npm sets list their test families by name. The NuGet tests are written
 by later packages, and the tests that run only nightly or on the closing run (the HA scenarios, the additions of the last
@@ -4031,7 +4031,7 @@ list as in (a)).
 
 ### Q-NUGET-35 · How the clients pod gets the dev CA, and what a test must set per run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The dev CA is generated per cluster (cert-manager), so it cannot be in the image. `dotnet` reads its trust from OpenSSL
 (`SSL_CERT_FILE`, `SSL_CERT_DIR`), Mono from its own store (`~/.config/.mono/certs`, filled by `cert-sync`). The pod's root
@@ -4058,7 +4058,7 @@ directory for `SSL_CERT_DIR`.
 
 ### Q-NUGET-36 · The order of the checks of a push, and how a repeated push is told from a rebuild
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the identity of a package is inside it, so the permission on the ID, the number and the shadowing check can only be decided after the body is spooled and read (R-NUGET-005 step 5). R-NUGET-006 wants a repeated push to touch nothing and the commit to be safe against a concurrent delete. The data port already reads the SHA-512 of a stored `.nupkg` (it is the digest of the tombstone and of the journal entry); the specification compared the push with the stored lead item by SHA-256.
 
@@ -4076,7 +4076,7 @@ Context: the identity of a package is inside it, so the permission on the ID, th
 
 ### Q-NUGET-37 · What a GET of a stored file serves
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `ServeCheck` runs before the core serves any stored item, on the flat-container routes and on `/files/` alike. The item row says nothing about listing or about a removed number; the NuGet rows and the tombstone do.
 
@@ -4094,7 +4094,7 @@ Context: `ServeCheck` runs before the core serves any stored item, on the flat-c
 
 ### Q-NUGET-38 · The roads around the push route: `Inspect` reads the package, the commit refuses it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-NUGET-32 made `Inspect` refuse every upload until the ingestion existed, so that no package is stored without its NuGet rows. The ingestion now exists for the push. The upload of the management API, copy and move reach the format through `Inspect` and `OnCommit`, and neither writes the generated `.nuspec` or the NuGet row.
 
@@ -4112,7 +4112,7 @@ Context: Q-NUGET-32 made `Inspect` refuse every upload until the ingestion exist
 
 ### Q-NUGET-39 · A delete goes through the item store and the hook writes the tombstone
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a version leaves a local repository by the protocol `DELETE` in `delete` mode, by a raw or management delete of its `.nupkg`, and by a move (P1). Each must write the tombstone with the SHA-512 of the removed package in the transaction that removes the version (R-NUGET-006). The hook of the item store runs after the item rows are deleted, so the row that held the digest is gone when the hook runs.
 
@@ -4130,7 +4130,7 @@ Context: a version leaves a local repository by the protocol `DELETE` in `delete
 
 ### Q-NUGET-40 · The reads of a hook run in its transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the tombstone is read inside the commit transaction, after the package row lock (R-NUGET-006). The data port first read it on a connection of its own. Ten identical pushes at once, five on each of two replicas, answered nine of them 503 after the lock timeout of five seconds: each waiting transaction held a connection of the pool, and the one that held the lock needed a second connection to read the tombstone.
 
@@ -4148,7 +4148,7 @@ Context: the tombstone is read inside the commit transaction, after the package 
 
 ### Q-NUGET-41 · The instant a document shows: whole seconds, UTC
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `published` appears in every catalog entry and leaf (R-NUGET-009). PostgreSQL keeps `published_at` to the microsecond; the replicas must send the same bytes for the same rows (R-NUGET-030), and the spec's own sketch shows `2026-10-28T09:14:03Z`.
 
@@ -4170,7 +4170,7 @@ Context: `published` appears in every catalog entry and leaf (R-NUGET-009). Post
 
 ### Q-NUGET-42 · What a registration page URL answers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-009 says a page URL is answered with the visible leaves inside its bounds at request time, so a URL from an older index stays valid. It does not say what happens when no leaf is inside, or when the bounds are no range.
 
@@ -4191,7 +4191,7 @@ Context: R-NUGET-009 says a page URL is answered with the visible leaves inside 
 
 ### Q-NUGET-43 · What a catalog entry takes from the stored metadata
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `nuget_version.metadata` is a JSON object (R-NUGET-005) written at ingestion and rewritten by the reindex (R-NUGET-025); the registration documents render from it. The table of R-NUGET-005 names its keys but not what a registration does with an absent boolean, an empty group or an ID it cannot link.
 
@@ -4213,7 +4213,7 @@ Context: `nuget_version.metadata` is a JSON object (R-NUGET-005) written at inge
 
 ### Q-NUGET-44 · How a document and a package file are delivered
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-002 fixes the weak validator and R-NUGET-009 the gzip hives; three details are left to the code: when gzip is chosen, whether a document carries a freshness lifetime, and which media type a package file has when the item row recorded another.
 
@@ -4235,7 +4235,7 @@ Context: R-NUGET-002 fixes the weak validator and R-NUGET-009 the gzip hives; th
 
 ### Q-NUGET-45 · How `totalHits` stays exact for a caller whose reads are decided row by row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-010 and R-AUTHZ-016 say `totalHits` counts only what the caller may read. The decision point answers a listing through `Resolver.ReadScope`: `ReadAll` (no per-row question), `ReadNone`, or `ReadRows` (a grant with package patterns, a token scope, an endpoint with exposure rules), where `MayRead(repo, package, version)` decides each row in memory. SQL cannot ask it. The answer for `ReadRows` must be exact, must not hold every match in memory, and must not show a version the caller may not read.
 
@@ -4254,7 +4254,7 @@ Context: R-NUGET-010 and R-AUTHZ-016 say `totalHits` counts only what the caller
 
 ### Q-NUGET-46 · What a package is matched by, which fields exist, and how a query is bounded
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-010 says a term matches "through `search_doc`", which is one vector per version, while a result is one object per package. The brief for the work package adds the fields `version:` and `owner:` to the ones in the requirement. Q-NUGET-12 chose token search over a trigram index, which loses a substring in the middle of a token, yet the requirement says a free-text term matches when "contained in the ID". A query is typed by anyone with `read`, and every term costs a test per package.
 
@@ -4273,7 +4273,7 @@ Context: R-NUGET-010 says a term matches "through `search_doc`", which is one ve
 
 ### Q-NUGET-47 · The search port: a count, a page, keys only, and a read of named versions
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the skeleton declared `Search(ctx, SearchQuery) ([]SearchHit, error)` and left the cut to the format. Q-NUGET-45 needs the format to count in two ways and to read the page of a scan with the readable versions alone.
 
@@ -4291,7 +4291,7 @@ Context: the skeleton declared `Search(ctx, SearchQuery) ([]SearchHit, error)` a
 
 ### Q-NUGET-48 · What the package screens read of a NuGet version, and where the README comes from
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the package screens of [api-and-ui.md](../api-and-ui.md) R-API-029 show a package under its original ID casing, a description, keywords, licenses, a README and a format-specific `metadata` object (the UI reads npm's members; the schema of the others is the format page's). The NuGet tables hold the metadata of a version as JSON (R-NUGET-005), not a README: the README is a file inside the `.nupkg` that the `.nuspec` names. R-NUGET-024 extracts it into a generated item, but that requirement is P1 and the ingestion of M3 does not write the item.
 
@@ -4315,7 +4315,7 @@ Context: the package screens of [api-and-ui.md](../api-and-ui.md) R-API-029 show
 
 ### Q-NUGET-49 · The setup snippets: one command or file per client, the credential only where it is needed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-026 and R-UI-018 fix the commands. The core rewrites the token reference of a template by the reader's credential mode and, for a reader without credentials, drops every line that holds a reference (R-API-030). A NuGet command is one line with a continuation; dropping the line that holds `--password` leaves the line before it ending in a backslash, and dropping the `ClearTextPassword` line of a `nuget.config` leaves a source with a user name and no password. The user name is not checked (R-NUGET-012); `SetupData.Username` is not filled by the API, and the kit's check 8 refuses the word "token" in a template.
 
@@ -4333,7 +4333,7 @@ Context: R-NUGET-026 and R-UI-018 fix the commands. The core rewrites the token 
 
 ### Q-NUGET-50 · The guide: its sections, its clients, and the classes that are not registered yet
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-049 and R-UI-019 want a guide for every class and every client the format supports, from the phase the format ships. The descriptor lists the class `local` only until the adapters of the others exist (Q-NUGET-28), and check 8 fails a guide section written for a class the descriptor does not list. Visual Studio has no command to push, unlist, relist or delete. The audit topic of the npm guide has no NuGet counterpart before the vulnerability information of R-NUGET-023 (P1).
 
@@ -4351,7 +4351,7 @@ Context: R-UI-049 and R-UI-019 want a guide for every class and every client the
 
 ### Q-NUGET-51 · What a NuGet remote stores of an upstream, and where its registration pages live
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-015 lists the descriptors of a remote (the service index, the version list, the registration index and "every non-inlined page") and the three hives a client can ask for. The engine stores a metadata document per path and variant, keeps it fresh, and uses the URL map for metadata paths as well (Q-ARCH-268). The page path of the table was `page/{n}.json`.
 
@@ -4369,7 +4369,7 @@ Context: R-NUGET-015 lists the descriptors of a remote (the service index, the v
 
 ### Q-NUGET-52 · A remote's registration is parsed and rendered again; what it keeps of the upstream's entry
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by Q-NUGET-85**: `deprecation` and `vulnerabilities` are kept without the upstream's `@id` and `@type`, and `advisoryUrl` joins the web links of people; by Q-NUGET-83 for the bounds of one rendering.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by Q-NUGET-85**: `deprecation` and `vulnerabilities` are kept without the upstream's `@id` and `@type`, and `advisoryUrl` joins the web links of people; by Q-NUGET-83 for the bounds of one rendering.
 
 Context: R-NUGET-015 says the stored upstream documents stay unchanged, registration documents are not passed through, Quader renders its own index, pages and leaves with the paging of R-NUGET-009, catalog entry properties are copied and unknown properties are kept. Every address in the rendered documents except `projectUrl`, `licenseUrl` and `iconUrl` must be Quader's. An upstream may store a hive gzip-coded whatever the request asked for.
 
@@ -4387,7 +4387,7 @@ Context: R-NUGET-015 says the stored upstream documents stay unchanged, registra
 
 ### Q-NUGET-53 · The packages a remote caches: inspected before they are stored, recorded with origin `cache`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by Q-NUGET-84**: only content no reader takes for a package is served without the identity check, every other refusal of the reader is 502 `upstream_package_mismatch`; the declared ID is compared as a client lower-cases it, not under case folding, and the rows take the path's ID.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by Q-NUGET-84**: only content no reader takes for a package is served without the identity check, every other refusal of the reader is 502 `upstream_package_mismatch`; the declared ID is compared as a client lower-cases it, not under case folding, and the rows take the path's ID.
 
 Context: R-NUGET-015 parses every cached `.nupkg` like an upload, records it with the rows of origin `cache`, serves and caches a package that cannot be read, and refuses a package whose declared identity is not the asked one with 502 `upstream_package_mismatch`. Q-ARCH-267 gives the format a hook that runs before the item is committed and before a byte reaches a client.
 
@@ -4405,7 +4405,7 @@ Context: R-NUGET-015 parses every cached `.nupkg` like an upload, records it wit
 
 ### Q-NUGET-54 · The `.nuspec` of a remote, and a package address the flat container does not serve
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-015 extracts the `.nuspec` from the cached `.nupkg` and falls back to the upstream's, and fetches the leaf's `packageContent` when the flat container answers 404 for a version the registration lists. The engine has one upstream URL per path (the derived one, or the URL-map row), records a 404 of an artifact as a negative entry, and has no second candidate.
 
@@ -4423,7 +4423,7 @@ Context: R-NUGET-015 extracts the `.nuspec` from the cached `.nupkg` and falls b
 
 ### Q-NUGET-55 · The seam for the forwarded search: the adapter maps the search resource, a remote searches its cache until then
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the forwarded search of a remote (R-NUGET-016) is a later work package. The contract passes a `Volatile` request through `RemoteFetcher.Query`, which asks the adapter for the upstream request with `UpstreamQuery`. The road of `Query` builds the adapter's context without the discovery document (`internal/formathost/query.go`), and the search resource is announced in the service index.
 
@@ -4443,7 +4443,7 @@ Revisited on 2026-11-02, when the forwarded search was built (finding F-20 of th
 
 ### Q-NUGET-56 · What the members of a virtual repository hand to the merge, and what the merge hands back
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by Q-NUGET-82**: a remote member's registration is read by the adapter from the stored index, inflated, and the pages it lists by address, and is merged whole; the merge fingerprint includes the merged bytes.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by Q-NUGET-82**: a remote member's registration is read by the adapter from the stored index, inflated, and the pages it lists by address, and is merged whole; the merge fingerprint includes the merged bytes.
 
 Context: the merged-metadata cache stores one entry per virtual repository, canonical path and variant, and keeps it until a member's revision changes. NuGet serves the same ID in three hives, under the address of whichever virtual repository the client named, with an exposure view of its endpoint, and a remote member stores the upstream's documents unchanged (R-NUGET-015). The merge must take one document per member and give one document back.
 
@@ -4461,7 +4461,7 @@ Context: the merged-metadata cache stores one entry per virtual repository, cano
 
 ### Q-NUGET-57 · Claims and pin rules keep a package away from local members in a search too
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-018 step 2 removes the results of *remote* members for the IDs that the pin rules and claims keep away. The version list, the registration and the download apply the same rules to local members (R-NUGET-017: a pin rule names the members that contribute, a claim leaves only the local members holding the most specific claim).
 
@@ -4478,7 +4478,7 @@ Context: R-NUGET-018 step 2 removes the results of *remote* members for the IDs 
 
 ### Q-NUGET-58 · The window, the order and the total of a merged search
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-018 fixes the shape (each member asked for `min(skip + take, window)` results from 0, exact ID first, member order, deduplication by `lower_id`, an estimated total) and leaves the setting a proposal. Open: the bounds of the setting, what a page that crosses the window shows, what counts as an exact ID, and which total a page past the window answers.
 
@@ -4496,7 +4496,7 @@ Context: R-NUGET-018 fixes the shape (each member asked for `min(skip + take, wi
 
 ### Q-NUGET-59 · A write to a virtual repository without a deployment target is refused with 403
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-019 says that without a deploy target a publish answers 405 `no_deploy_target`. The coarse check of the dispatcher decides the route's action on the addressed repository before the class is looked at, and the decision point (R-AUTHZ-009 rule 5) denies a write on a virtual repository that has no deployment target, for every caller including an administrator. The 405 of the dispatcher is therefore not reached; the npm format meets the same fact (R-NPM-029).
 
@@ -4514,7 +4514,7 @@ Context: R-NUGET-019 says that without a deploy target a publish answers 405 `no
 
 ### Q-NUGET-60 · What the symbol indexing job does before the symbol server exists
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-NUGET-11 decided that the symbol push enqueues one `nuget-symbol-index` job per symbol package, and R-NUGET-020 placed the enqueue "from R-NUGET-021 on". The work package that ships the symbol push also registers the job kind, so the pushes of the MVP already leave jobs behind. The extraction of PDBs, their keys and the checksum belong to the symbol server (R-NUGET-021, P1), which does not exist yet. The job needs a defined effect until then.
 
@@ -4533,7 +4533,7 @@ Context: Q-NUGET-11 decided that the symbol push enqueues one `nuget-symbol-inde
 
 ### Q-NUGET-61 · How deep a symbol push looks, and what it writes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-020 requires every `.pdb` to be a Portable PDB or a Windows PDB "by its file signature" and says the push extracts nothing. A symbol package can hold files of tens of megabytes, and the push runs on a `web` replica (P-11). The item must also be removable with its version.
 
@@ -4551,7 +4551,7 @@ Context: R-NUGET-020 requires every `.pdb` to be a Portable PDB or a Windows PDB
 
 ### Q-NUGET-62 · The version a NuGet rule is asked about: the normalized lower-case URL form
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a rule's range is compared by the format's adapter (`InRange`), which parses both sides, so `2.0` and `2.0.0.0` agree. Its `versions` include and exclude lists are patterns the decision point compares with the version string the format passes with a request. NuGet has several spellings of one version (`2.1`, `2.1.0.0`, `2.1.0+build`, `2.1.0-Beta.1`) and the format decides which one it asks about.
 
@@ -4569,7 +4569,7 @@ Context: a rule's range is compared by the format's adapter (`InRange`), which p
 
 ### Q-NUGET-63 · Where the exposure filter sits: on the rows before a document is rendered, and in the read scope for search
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-034 has the filter run "after the merge of a virtual repository and the rewrite of a remote document", and R-NUGET-009 pages over the exposed versions. npm filters the bytes of a merged document because its documents are one JSON object per package. A NuGet document is rendered by the format from rows, and the paging, the counts and the bounds depend on which rows are in it.
 
@@ -4587,7 +4587,7 @@ Context: R-NUGET-034 has the filter run "after the merge of a virtual repository
 
 ### Q-NUGET-64 · Where the fixture packages of the e2e tests come from
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-NUGET-027 says the fixture packages are generated by `dotnet pack` from small projects in the test tree. The e2e tests need
 many packages (an ID per scenario and run, so that a rerun never meets a stored version or a tombstone), and several builds of
@@ -4613,7 +4613,7 @@ hand-built request had sent). The development agent would revisit this if a scen
 
 ### Q-NUGET-65 · How the push criteria of R-NUGET-012 get an anonymously readable feed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-NUGET-122](#q-nuget-122--a-repository-that-is-not-public-challenges-and-the-readme-route-is-a-wiki-route)**: the feed `nuget-e2e-open` is a repository whose artifacts are `public`, in a `public` project; the test switches nothing.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-NUGET-122](#q-nuget-122--a-repository-that-is-not-public-challenges-and-the-readme-route-is-a-wiki-route)**: the feed `nuget-e2e-open` is a repository whose artifacts are `public`, in a `public` project; the test switches nothing.
 
 The criteria `--api-key "$TOKEN"` and `--api-key "ci:$TOKEN"` "without credentials" succeed only when the client can read the
 service index without credentials, because a push reads the index first and the API key is examined on the write routes alone
@@ -4637,7 +4637,7 @@ exactly that. The development agent would revisit this if another suite runs in 
 
 ### Q-NUGET-66 · The publish resources accept a trailing slash
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The first real push of the e2e suite (`dotnet nuget push` of the .NET 10 SDK) was answered 404: the service index names
 `PackagePublish/2.0.0` as `<feed>/v3/package`, and the client sends `PUT <feed>/v3/package/`, with a slash it appends to the
@@ -4666,7 +4666,7 @@ slash), and `TestNuGetPush` in the e2e suite, which failed with the 404 before t
 
 ### Q-NUGET-67 · A remote member of a virtual repository is asked for the stored upstream bytes under the variants of the merged documents
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a virtual repository asks every member for the document it merges, with the variant of that document: `flat` for the version list and `registration` for the registration entries (Q-NUGET-56). A remote NuGet repository stores one variant of every metadata document, `doc`, the upstream's bytes (Q-NUGET-51), and its `PrepareFill` refused any other variant, so a virtual repository with a remote member answered 500 on its first version list. Neither package could see it alone: the remote class did not exist when the virtual one was written, and the virtual class did not exist when the remote one was.
 
@@ -4684,7 +4684,7 @@ Context: a virtual repository asks every member for the document it merges, with
 
 ### Q-NUGET-68 · The repositories of the remote and virtual e2e tests: a fresh pair per test, and a short circuit period where the test stops the upstream
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the tests that read what the counting upstream recorded (one request per `.nupkg`, a cache that fills on the first request) need a cache that starts empty, and the test of a stopped upstream needs a circuit that closes again within the test. A remote repository opens its circuit after `failureThreshold` (5) failures for `circuitOpenSeconds` (300, R-REPO-029). The first run of the stopped-upstream test left the repository assumed offline for the five minutes after the upstream was back (`quader.remote_upstream_state.open_until` read 04:04:21 for a failure at 03:59:21), which is the specified behaviour and not a defect.
 
@@ -4702,7 +4702,7 @@ Context: the tests that read what the counting upstream recorded (one request pe
 
 ### Q-NUGET-69 · How the edge drops the answer of a push: the Ingress rule of the npm test, with a path and a status
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E3.6 asks for a `dotnet nuget push` whose answer a fault-injecting edge drops, repeated by the client, exit 0. The npm test drops the answer of the first `PUT` below `/-rev/` through the `config-backend` annotation of Quader's Ingress (a stick-table counter, `http-response silent-drop`). Two things differ for NuGet. The push is `PUT <feed>/v3/package` with or without a slash (Q-NUGET-66). And it first draws a 401: the client sends the push without credentials and repeats it with the `nuget.config` credentials, so the first `PUT` that matches is not the one worth losing; the first run of this test dropped the 401, the client repeated it, and the push went through without any replay.
 
@@ -4720,7 +4720,7 @@ Context: E3.6 asks for a `dotnet nuget push` whose answer a fault-injecting edge
 
 ### Q-NUGET-70 · Which of the remaining E3 cases run on every change and which in the closing run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the set `nuget` runs on every change and has to stay within about 20 minutes on the CI runner (Q-NUGET-34); `nuget-closing` is the additions of the dispatch that closes the phase. On the dev cluster (linux/arm64, 2026-11-02) the set with the remote, virtual, E3.2, dropped-answer and customer-endpoint tests ran 234 s of test time (78 tests and subtests), of which E3.2 took 11 s for 120 packages on three clients at once and the dropped answer 33 s (the client waits for the answer it lost before it repeats the push).
 
@@ -4738,7 +4738,7 @@ Context: the set `nuget` runs on every change and has to stay within about 20 mi
 
 ### Q-NUGET-71 · The customer endpoint test: a package ID of the run, an exact range for the hidden version, and what the clients can and cannot show
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E3.7 names `Acme.Sdk` in `nuget-customers`, a hidden version that `dotnet add package` fails on with `NU1102`, and a push that answers 403. Three things in the suite make that literal reading wrong. A stored version cannot be pushed again with other bytes, and `dotnet pack` does not produce the same bytes twice, so a fixed ID breaks the second run on a cluster. `dotnet add package --version 1.9.0` is the range `>= 1.9.0`, which NuGet resolves to the lowest version that satisfies it: with 2.0.0 exposed that is 2.0.0 and the command succeeds, so it does not show a hidden version. And with no publish resource in the service index, `dotnet nuget push` stops in the client with "the source does not support push" and never sends the request that answers 403.
 
@@ -4756,7 +4756,7 @@ Context: E3.7 names `Acme.Sdk` in `nuget-customers`, a hidden version that `dotn
 
 ### Q-NUGET-72 · The Windows row of E3.1 and the Visual Studio checklist run in the owner walkthrough, not on a CI runner
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E3.1 asks for nuget.exe and the .NET 10 SDK on a Windows runner and for the manual Visual Studio 2022 checklist once against the M3 build. Every job of the project runs on the owner's self-hosted Linux runners (ARC); the e2e suite needs Quader deployed in kind with its PostgreSQL, Valkey and S3, which a Windows runner cannot host. nuget.exe's protocol already runs on every change on Mono in the clients image (Q-NUGET-33), and the .NET 10 SDK on Linux runs the same NuGet client libraries the Windows SDK runs.
 
@@ -4784,7 +4784,7 @@ owner's word.
 
 ### Q-NUGET-73 · The NuGet part of the drain test moves to phase 7 with the other long legs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E3.6 asks that variant A of the drain test gains the NuGet part of its load and that R-ARCH-024's drain criterion, whose load needs both formats, passes. On 2026-11-01 the owner moved the drain, failover and soak legs out of the per-change pipeline into `HA and Performance (nightly)`, and npm's drain reliability with them into phase 7 ([ha-and-helm.md](../ha-and-helm.md) Q-HA-67): the scenario needs about twelve cores and the CI runners are held to fewer. The nightly leg `nuget-ha` exists and runs its set (Q-ARCH-276, Q-ARCH-277); the set names no test yet (see Revisited).
 
@@ -4809,7 +4809,7 @@ is R-ARCH-024's first acceptance criterion ([Q-HA-101](../ha-and-helm.md#q-ha-10
 
 ### Q-NUGET-74 · A search term meets only the versions the caller may read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-010 matches a package by the row of its latest visible version (Q-NUGET-46) and a `version:` term by any listed visible version. The scan of Q-NUGET-45 applied the caller's read only to the versions the answer shows, after the statement had matched. For a caller who may read only some versions (an endpoint with exposure rules, a grant or a token scope narrowed by package), a term therefore met versions that caller cannot read: on the E3.7 rule, `q=packageid:acme.sdk version:3.0.0-rc.1` answered `totalHits: 1` exactly when the hidden 3.0.0-rc.1 existed, a word of a hidden latest version's description found the package, and a word of the latest exposed version did not (the code review and the security audit of 2026-11-02, finding F-21). SQL cannot ask the decision point which versions are readable.
 
@@ -4830,7 +4830,7 @@ Context: R-NUGET-010 matches a package by the row of its latest visible version 
 
 ### Q-NUGET-75 · The merged search decides on the virtual repository the client addressed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the merged search of R-NUGET-018 asked `Resolver.ReadScope` for the rows of its local members, and the decision point built each row's coordinate without the addressed repository. The exposure ceiling therefore looked up the members' rules, while Q-EP-11 decides exposure on the repository the client addressed, and the scope lift of Q-AUTHZ-163 never applied. With the rule on the virtual `nuget-customers` of the worked example ([endpoints.md](../endpoints.md)), the search listed nothing while the documents listed the exposed versions; a token scoped to the virtual key found nothing; and an operator who also exposed the members would have had the search follow the members' rules while the documents follow the virtual repository's (F-21). The results of a remote member (R-NUGET-016) are decided by no read scope at all.
 
@@ -4848,7 +4848,7 @@ Context: the merged search of R-NUGET-018 asked `Resolver.ReadScope` for the row
 
 ### Q-NUGET-76 · The fan-out of the merged search: four members at a time and one scan budget
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the merged search started one goroutine per member without a bound, and each local member's scan had its own budget of 200,000 packages (Q-NUGET-45). With `max_virtual_members` at its default of 100, one request could hold a database connection per member and pay up to 100 times the budget in permission checks (H-335, the security audit of 2026-11-02).
 
@@ -4867,7 +4867,7 @@ Context: the merged search started one goroutine per member without a bound, and
 
 ### Q-NUGET-77 · The search applies the include and exclude patterns: the repository's, and through a virtual repository its own and each member's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the include and exclude patterns of R-REPO-005 are routing rules; `Authorize` applies them to every document and file, and the package list applies them too. The search applied none (the security audit of 2026-11-02), so `excludePatterns: ["Secret.*"]` left `Secret.Thing` listed with its description and versions while its documents answered 404. A search through a virtual repository has no name, so `Resolver.Plan`, which drops a member whose patterns refuse a name, applied no pattern either.
 
@@ -4885,7 +4885,7 @@ Context: the include and exclude patterns of R-REPO-005 are routing rules; `Auth
 
 ### Q-NUGET-78 · A forwarded result is converted into the shape of a local result, filtered per version, and keeps the members R-NUGET-016 names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-016 rewrites the addresses of a forwarded result as R-NUGET-015 does and keeps `owners`, `verified`, `deprecation`, `vulnerabilities`, the download counts and `packageTypes`. R-NUGET-034 shows a caller on an endpoint with rules only the exposed versions, with `version` the latest of them and `totalDownloads` their sum. R-NUGET-018 merges a remote member's results with the local ones by `lower_id`, the package-level fields coming from the latest version of the union. Open were how the upstream's answer travels through the filter and the merge, which of its members pass, and what a result shows whose latest version the caller may not read.
 
@@ -4905,7 +4905,7 @@ Context: R-NUGET-016 rewrites the addresses of a forwarded result as R-NUGET-015
 
 ### Q-NUGET-79 · When a remote forwards: the engine's populate check decides a contact, the cache view and an endpoint that fills no caches search the cache
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-016 said "Forwarding needs `read` on the remote. It stores nothing in the repository, so the cache fill rule does not apply." The engine's pass-through, decided later ([architecture.md](../architecture.md) Q-ARCH-270), contacts the upstream for a query without a cached answer only when the populate check of R-AUTHZ-008 allows it, and serves a cached answer to any caller. R-NUGET-034 has a remote answer with its cache-only search on an endpoint with `cache_fill: false`, and the cache view (R-REPO-032) never contacts the upstream. The populate check is asked for the coordinate the format's `Classify` gives the query's path, and `Classify("v3/search")` named the package `v3`, because `v3` is a valid ID. Open were which rule the format follows, and for which coordinate the check is asked.
 
@@ -4923,7 +4923,7 @@ Context: R-NUGET-016 said "Forwarding needs `read` on the remote. It stores noth
 
 ### Q-NUGET-80 · The withheld-query rule also asks about the runs of ID characters inside a word
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-016 asks `Resolver.KeepsAway` about each term of a query, after the field prefix is dropped and the term is folded like an ID, and a phrase word by word; a term that is no name of the format keeps nothing away (Q-NUGET-17). A word with a character an ID cannot hold (`acme!`, `acme*`, `"acme,"`, `unknown:acme`) is no name, so it was never protected, while an upstream's tokenizer reads `acme` from it and nuget.org learns the claimed name.
 
@@ -4941,7 +4941,7 @@ Context: R-NUGET-016 asks `Resolver.KeepsAway` about each term of a query, after
 
 ### Q-NUGET-81 · A remote member of a virtual repository is searched by the code that searches a remote addressed directly
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-018 step 6 said that a remote member contributes nothing until the forwarded search exists, and named the seam `Format.searchRemote`, which returns the member's hits and count like a local member's search. Step 1 wants the withheld-query rule evaluated with the virtual repository's claims and pin rules, step 2 removes what they keep away from the member, and the member's own include and exclude patterns decide what it serves.
 
@@ -4959,7 +4959,7 @@ Context: R-NUGET-018 step 6 said that a remote member contributes nothing until 
 
 ### Q-NUGET-82 · A remote member's registration reaches the merge as the remote reads it: inflated, with the pages its index lists, converted by the remote
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-NUGET-56 wanted a remote member to hand the merge its upstream index with every page inlined, and Q-NUGET-67 hands the merge the bytes the remote stores. Those bytes are gzip-coded when the upstream codes them (nuget.org's registration hive answers gzip to a request for identity), and the index of an ID with 128 or more versions lists its pages by address. The merge decoded neither, so every nuget.org ID answered 502 through a virtual repository; the code review of 2026-11-02 found it with a probe test. With it: the merge converted an upstream entry with its own code (an entry without `id` rendered `"id":""`, the members the remote keeps were dropped), a version counted as cached from any cached file of it (a `.nuspec` alone listed the version to a caller who may not fill), and the merge fingerprint covered the index's digest alone, so a page that changed under an unchanged index kept the old `ETag` and rendering.
 
@@ -4977,7 +4977,7 @@ Context: Q-NUGET-56 wanted a remote member to hand the merge its upstream index 
 
 ### Q-NUGET-83 · What one rendering reads of an upstream registration: 512 pages per index, 32,768 versions, and one document's bytes for all of it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: nothing bounded how many pages an upstream's registration index may list. Each page it lists by address costs an upstream request, a stored document and possibly a URL-map row, and the rendering held the index and every page in memory, each up to `MaxDocumentBytes` inflated. One client request could make Quader fetch and store as many pages as the upstream lists, and a rendering that failed cached nothing, so each retry paid again (the security audit of 2026-11-02).
 
@@ -4995,7 +4995,7 @@ Context: nothing bounded how many pages an upstream's registration index may lis
 
 ### Q-NUGET-84 · Which fetched package is served without its identity check, and how its declared ID is compared
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-NUGET-53 served and cached every package the archive reader refused, without the identity check. That covered more than "this is no package": a `.nuspec` that compresses better than 100:1, more than 65,535 entries, names the push road refuses, duplicate or overlapping entries, a central directory the local headers contradict, several `.nuspec` files, an ID or a version that does not parse. An upstream could serve package B under the path of package A in such an archive and have it cached under A for good. The identity check compared the declared ID with the path's under Unicode case folding, which matches U+017F LONG S with `s`, and the rows took the declared spelling, while the item took the path's, so an eviction left an orphan package row.
 
@@ -5019,7 +5019,7 @@ Context: Q-NUGET-53 served and cached every package the archive reader refused, 
 
 ### Q-NUGET-85 · A remote's deprecation, vulnerabilities and alternate package come without the upstream's addresses; advisoryUrl stays a link for people
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-015 said both "catalog entry properties are copied, including `deprecation` and `vulnerabilities`" and "every URL except `projectUrl`, `licenseUrl` and `iconUrl` is Quader's". nuget.org writes both members as JSON-LD: the deprecation, each advisory and the alternate package carry an `@id` in its catalog or registration, and an advisory carries `advisoryUrl`, a page on github.com. The remote and the merge copied the members verbatim, so the criterion failed on every package with an advisory (`newtonsoft.json` below 13.0.1 on nuget.org); the stub had none, so CI passed.
 
@@ -5038,7 +5038,7 @@ Context: R-NUGET-015 said both "catalog entry properties are copied, including `
 
 ### Q-NUGET-86 · The first answer to a cache miss: a body within the withheld tail is answered from the stored entry, a longer one streams with the headers that do not depend on the body
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the request that fetches an artifact streams the upstream's body to its client while it arrives (R-REPO-041, Q-REPO-94); that answer carried the upstream's media type, the length and `Cache-Status`, and none of `ETag`, `Last-Modified`, `Accept-Ranges`, `Cache-Control` and `Repr-Digest`, which every later answer from the stored entry carries. The e2e test of E3.6 found it on the `.nuspec` of a remote and had to fetch the file once before it compared replicas. NuGet's `.nupkg` was not affected: the fill hook serves its leader from the stored entry (Q-ARCH-267).
 
@@ -5056,7 +5056,7 @@ Context: the request that fetches an artifact streams the upstream's body to its
 
 ### Q-NUGET-87 · On an endpoint with rules the validator of a local or virtual document follows its filtered bytes, and a virtual validator names the ID
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the weak ETag of a local document was a hash of its inputs with `packages.rev_seq`, that of a virtual document one with the merge fingerprint (R-NUGET-002, Q-NUGET-9). Both rise with every write of the ID, a write of a version that an endpoint with rules hides included, while the filtered body stays the same, so a consumer polling with `If-None-Match` learned when hidden versions were pushed, unlisted, relisted or deleted (security audit of 2026-11-02, finding F-23). The virtual value did not name the ID either: the engine's fingerprint names the members and their revisions, so two IDs of one member at one revision shared a value (code review of the same day).
 
@@ -5074,7 +5074,7 @@ Context: the weak ETag of a local document was a hash of its inputs with `packag
 
 ### Q-NUGET-88 · A removal never waits for a folder inside its transaction; a folder another transaction holds goes after the commit
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a push of a new version holds the ID's folder and every other ancestor `FOR SHARE` from its link step to its commit (Q-STOR-144) and takes the package row in its storage hook (R-NUGET-006). A hard delete of another version takes the package row first, because the version and the tombstone are read under it (R-NUGET-006), and after removing the files it took the folders it emptied `FOR UPDATE`, waiting for the push. The two waited for each other in a circle, which PostgreSQL broke after `deadlock_timeout` with 40P01 and the retry repeated (code review of 2026-11-02, finding F-23). Every removal that locks a package row before its files takes the same order: a raw delete through `/files/` (the generic layer locks the packages in `DeleteSpec.Extra`), the eviction of a remote, an npm unpublish. The integration test that arranges the circle and then races six pushes against six hard deletes on two replicas counted 20 deadlocks in its database before the change, and three requests of the race answered 500 when the retry gave up.
 
@@ -5093,7 +5093,7 @@ Context: a push of a new version holds the ID's folder and every other ancestor 
 
 ### Q-NUGET-89 · The package reader refuses a second end record after the one it reads and holds every entry to the data offset it checked
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the bounded scan of R-NUGET-005 step 1 (Q-NUGET-23) takes the end-of-central-directory record whose comment ends at the end of the archive. `archive/zip` of Go 1.27.3, which opens the entries, takes the last end-record signature whose 22-byte record fits, also when bytes follow its comment. An archive with a second end record inside the first one's comment was therefore read through two central directories: the scan checked one, the standard library served the other, and the two were compared by name, flags, method and sizes only (security audit of 2026-11-02, finding F-26). The unit test builds such a package whose second directory points the `.nuspec` at other bytes of the same size: before the change `Inspect` returned the identity `Evil.Widgets` of the bytes the scan never checked, while the scan had checked `Acme.Widgets`.
 
@@ -5111,7 +5111,7 @@ Context: the bounded scan of R-NUGET-005 step 1 (Q-NUGET-23) takes the end-of-ce
 
 ### Q-NUGET-90 · A forwarded search answer is read within 8 MiB, and a result within the versions Quader reads of one ID
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the engine keeps an upstream's search answer as received (`proxy_query_results`, Q-ARCH-270) and the format parses and filters it on every use, so that a claim or a grant change applies to a cached answer at once (R-NUGET-016). The answer was decoded within `MaxDocumentBytes` (128 MiB), a gzip coding the upstream applied although identity was asked included, and each result's versions were deduplicated by comparing every pair: an upstream could make every use of a cached answer inflate a small gzip stream to 128 MiB, and a result of 40,000 versions took about a minute of CPU (security audit of the fix wave, 2026-11-02).
 
@@ -5129,7 +5129,7 @@ Context: the engine keeps an upstream's search answer as received (`proxy_query_
 
 ### Q-NUGET-91 · The run against nuget.org is a read-only subset of the closing set, with the search first and an ID of more than 128 versions
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E3.1 asks for "the run against nuget.org, in the full run of Test and Release on the commit that closes the phase".
 R-NUGET-027's row asks for the remote and symbol criteria against nuget.org and its symbol server, and R-NUGET-015 and
@@ -5176,7 +5176,7 @@ Code: [nuget_public_test.go](../../../test/e2e/nuget_public_test.go). Test: `Tes
 
 ### Q-NUGET-92 · What the address check of the run against nuget.org counts as an address
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-015's criterion says that every URL of the registration index except `projectUrl`, `licenseUrl` and `iconUrl`
 starts with `<base>/api/nuget/<key>/v3/`. nuget.org's documents carry three more kinds of URL:
@@ -5205,7 +5205,7 @@ would revisit this if a NuGet client starts to resolve JSON-LD IRIs, or if Q-NUG
 
 ### Q-NUGET-93 · The versions stored before the SemVer 2 classification counted dependency ranges are recomputed once, by a background job in Go
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: up to release 0.9.0 a push and a remote's fill classified a version as SemVer 2.0.0-specific by its own number
 alone. Since the fix wave of 2026-11-02 a bound of one of its dependency ranges counts as well (R-NUGET-004). The flag is
@@ -5274,7 +5274,7 @@ R-ARCH-016 (the kind). Code: [semver2.go](../../../internal/formatdata/nuget/sem
 
 ### Q-NUGET-94 · A forwarded answer fetched under the remote's current configuration outlives both applications of a change
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-016 keeps a forwarded answer per replica in `proxy_query_results`, keyed by the remote, its configuration
 version and the upstream URL (Q-ARCH-270), and its claim criterion needs every replica to still hold that answer when the
@@ -5315,7 +5315,7 @@ API), [architecture.md](../architecture.md) Q-ARCH-270 (amended). Code: `changeP
 
 ### Q-NUGET-95 · A NuGet mirror discovers through the catalog, else the search, else exact IDs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-151](../../decisions.md#adr-151--a-remote-repository-can-mirror-its-upstream-in-the-background).
 
@@ -5335,7 +5335,7 @@ concurrency.
 
 ### Q-NUGET-96 · The catalog cursor is the commit timestamp of the last commit queued whole
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5351,7 +5351,7 @@ would revisit it if an upstream's catalog commits are larger than one page.
 
 ### Q-NUGET-97 · What a NuGet mirror stores of an ID
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5368,7 +5368,7 @@ would revisit (b) if clients in use read `.nuspec` files from the flat container
 
 ### Q-NUGET-98 · A truncated listing completes the pass and says so
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5384,7 +5384,7 @@ a source's window moves between passes so that different subsets are mirrored ea
 
 ### Q-NUGET-99 · A NuGet mirror adds no host of its own, and a page on a foreign host fails the pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5402,7 +5402,7 @@ real upstream's service index names a catalog on a host that no rule of R-NUGET-
 
 ### Q-NUGET-100 · The catalog cursor carries the page in progress and a position inside a commit that is too large for a call
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5420,7 +5420,7 @@ upstream is found whose catalog spreads one commit over pages.
 
 ### Q-NUGET-101 · A listing that ends before its hit count is truncated, whichever way the upstream ends it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5437,7 +5437,7 @@ can tell. The development agent would revisit it if a source's `totalHits` is fo
 
 ### Q-NUGET-102 · A delete and a details record of one ID in a call make a name, and a commit of records the format does not read still moves the cursor
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5455,7 +5455,7 @@ skipping the artifact fill).
 
 ### Q-NUGET-103 · The plan reads the registration for sizes only and does not fail without it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5473,7 +5473,7 @@ flat container does not.
 
 ### Q-NUGET-104 · The test upstream offers the catalog by a switch, and a runtime change is a page of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5490,7 +5490,7 @@ agent would revisit the page rule if a test needs a page that grows.
 
 ### Q-NUGET-105 · The test upstream's throttling is a switch of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5507,7 +5507,7 @@ development agent would revisit it if a criterion needs to throttle one class of
 
 ### Q-NUGET-106 · One feed call reads at most 50 catalog pages and may return no name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5525,7 +5525,7 @@ them take longer than the engine's lease heartbeat tolerates.
 
 ### Q-NUGET-107 · A plan reads at most 32,768 versions of an ID, before it builds them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5542,7 +5542,7 @@ revisit the number if a real ID is found with more versions than a registration 
 
 ### Q-NUGET-108 · A discovery body is requested and inflated within 32 MiB
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5559,7 +5559,7 @@ revisit it by adding the bound to `discover.Upstream` if a second format needs t
 
 ### Q-NUGET-109 · A plan reads the registration within one budget
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5576,7 +5576,7 @@ of a real ID inflates to more.
 
 ### Q-NUGET-110 · A feed page without a name is a page, and its cursor is the progress
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5592,7 +5592,7 @@ adds a limit on consecutive empty pages.
 
 ### Q-NUGET-111 · The fixture of the NuGet drain load: repositories, restore project and pushed archives
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `TestNuGetHA` ([Q-NUGET-73](#q-nuget-73--the-nuget-part-of-the-drain-test-moves-to-phase-7-with-the-other-long-legs)) needs the
 NuGet rows of R-HA-059's table: four `dotnet restore --no-cache --force` loops of a project of about 60 packages through `nuget-all`
@@ -5617,7 +5617,7 @@ an archive than its manifest on push (a placeholder file under `lib/` would then
 
 ### Q-NUGET-112 · Two replayed additions of one version that name different bytes leave its number refusing every package
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-75. The replay of R-NUGET-033 applies the entries in the order of R-HA-054 (by `at`, then by ID). It reserved a lost number
 for the SHA-512 of the first `package.published` entry of the version it read, and reported every later entry of that version
@@ -5709,7 +5709,7 @@ index of [docs/security/README.md](../../security/README.md). Code: `published` 
 
 ### Q-NUGET-113 · The NuGet routes are decided on the canonical path of the document or file they serve or write
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-013 named `lower_id` and the canonical path as the coordinate of every document and file, and the
 handlers passed the ID alone, so a grant's path patterns did not apply to the protocol (F-82,
@@ -5763,7 +5763,7 @@ development agent would revisit the remote and virtual classes with npm's (Q-NPM
 
 ### Q-NUGET-121 · A push and a delete are decided on every file they write or remove
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: H-586 ([authorization.md](../authorization.md) Q-AUTHZ-256). A push was decided on the `.nupkg` and stored the
 generated `.nuspec`; a delete in mode delete was decided on the `.nupkg` and removed the `.nuspec` and the `.snupkg` too.
@@ -5785,7 +5785,7 @@ Tests: the delete refused whole on the .nuspec, a stored and an absent symbol pa
 
 ### Q-NUGET-122 · A repository that is not public challenges, and the README route is a wiki route
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -5805,7 +5805,7 @@ on a public feed with an internal wiki turns out to bother users, which needs th
 
 ### Q-NUGET-123 · The README has a route of its own, a Metadata route declared `Wiki`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5821,7 +5821,7 @@ answers 501 to a caller who may read the wiki.
 
 ### Q-NUGET-124 · The registration leaf, the .nuspec and a HEAD of the package are probes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a request
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a request
 naming exactly one version without fetching it starts its download is the owner's (2026-11-19, W-25,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065).
 
@@ -5843,7 +5843,7 @@ Tests: `TestR_REPO_065_WhatAProbeOfNuGetIs`, `TestR_REPO_065_WhatAProbeOfNuGetIs
 
 ### Q-NUGET-135 · An embedded file is read out of the stored package when a client asks for it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-024 extracted the icon, the license file and the README into generated items at ingestion, with a reindex for older
 packages, and its route answered 501. The package view already reads the README out of the stored `.nupkg` at request time with
@@ -5865,7 +5865,7 @@ security notes. Code: [handlers_embedded.go](../../../internal/formats/nuget/han
 
 ### Q-NUGET-136 · An embedded file is content of its package: the checks of its download decide, and its routes are Metadata routes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-024 does not say whether the malware gate, the vulnerability block and the signature gate apply to an embedded file.
 [signatures.md](../signatures.md) Q-SIG-143 named NuGet's embedded files `GateNone`, as files Quader extracted into items of their own,
@@ -5887,7 +5887,7 @@ Test: `TestR_NUGET_024_AnEmbeddedFileOfAPackageACheckHoldsBackIsNotServed`.
 
 ### Q-NUGET-137 · A remote serves the embedded files of the packages its cache holds, and a virtual repository those of its first member that holds the package
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-024 had a remote proxy `icon` from the upstream's package content base and rewrite the upstream's `iconUrl` values to
 the serving repository's flat container, and a virtual repository resolve the files like a `.nuspec`. nuget.org serves `icon` and `readme`
@@ -5906,7 +5906,7 @@ show their README. **Applied in the spec:** R-NUGET-024, R-NUGET-015's rewriting
 
 ### Q-NUGET-140 · The deprecation is a member of the version's metadata, in the catalog entry's shape
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5917,7 +5917,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-NUGET-141 · A remote reads a cached version's deprecation from the registration it fills
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: a remote's cached version is described by its `.nuspec` (origin `cache`); its deprecation lives in the upstream's registration,
 which a restore never reads (it uses the flat container).
@@ -5932,7 +5932,7 @@ which a restore never reads (it uses the flat container).
 
 ### Q-NUGET-142 · Unlisted and deprecated are two states with two marks
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: an unlisted version is hidden from search and Visual Studio's version list and still restored by its exact number (and by a
 floating range); a deprecated version is found, restored and marked. nuget.org has both, and a version may be both.
@@ -5946,7 +5946,7 @@ floating range); a deprecated version is found, restored and marked. nuget.org h
 
 ### Q-NUGET-155 · The install forms of a kind of package are the server's, chosen by a kind the request names
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-037. A tool, a template and an MSBuild SDK are installed by other commands than a library; the server owns every snippet
 (R-API-030), and the client setup knows the package and the version, not its type.
@@ -5963,7 +5963,7 @@ forms depend on more than one fact of a version.
 
 ### Q-NUGET-156 · Paket, Cake, NUKE, a script and a file-based app are forms of the .NET CLI's tab, not clients of their own
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: nuget.org shows eight tabs for a library; Quader's panel has a tab per client and **Set up client** at the row's end, which
 opens the client's configuration (Q-UI-1240).
@@ -5978,7 +5978,7 @@ opens the client's configuration (Q-UI-1240).
 
 ### Q-NUGET-157 · The icon and the licence file on the screen come from two management operations under the read check
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-038. The flat container serves the icon and the licence (R-NUGET-024) to clients, on the role `packages` and with a
 client's credential; the screens run on the role `api` with a session. An icon is untrusted content of an uploaded or fetched package.
@@ -5996,7 +5996,7 @@ are not applied here, as for the README of the same page ([H-2230](../../securit
 
 ### Q-NUGET-158 · The file list is read from the central directory at ingestion, and by a job for a version stored before
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-038, R-NUGET-039. The frameworks and what runs are facts of the archive's names; the ingestion opens the archive anyway.
 
@@ -6011,7 +6011,7 @@ reader refuses today `unreadable`, so it is not selected again. **Revisit** if t
 
 ### Q-NUGET-159 · What counts as build logic, an analyzer and a script
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-039. MSBuild imports only `<id>.props` and `<id>.targets` of `build/`, `buildTransitive/` and `buildMultiTargeting/`
 (and of a framework folder of the first two) by itself; other files there run only when those import them.
@@ -6025,7 +6025,7 @@ Context: R-NUGET-039. MSBuild imports only `<id>.props` and `<id>.targets` of `b
 
 ### Q-NUGET-160 · Symbols are read from the version's files, and the page says that no debugger reads them yet
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-038. A `.snupkg` is linked to its version (R-NUGET-020), so it is among the version's files; the symbol server
 (R-NUGET-021, P1) is not built and answers 501.
@@ -6039,7 +6039,7 @@ Context: R-NUGET-038. A `.snupkg` is linked to its version (R-NUGET-020), so it 
 
 ### Q-NUGET-161 · An install command writes the ID in its declared casing
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-037; the plan's finding B.4 (3)-4: the header used the declared casing, the command the lower-case ID.
 
@@ -6053,7 +6053,7 @@ clients compare names with case would need its names to normalize without foldin
 
 ### Q-NUGET-162 · A package is uploaded on the screen by the protocol push, with the token every format takes for it
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-006. nuget.org has an "Upload Package" page; Quader's collection upload (R-ANS-061, Q-ANS-140) issued its token through
 an operation of the Ansible format, and NuGet's push answers an empty `201`, so a dialog does not learn which version it stored.

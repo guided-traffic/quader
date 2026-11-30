@@ -5250,11 +5250,11 @@ MVP and P1 features of the catalog pages above that this page does not specify:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-OPS-1 · Couple liveness to prolonged unreadiness?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5272,7 +5272,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-2 · Should object-storage reachability gate readiness?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5290,7 +5290,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-3 · Anonymous access to the version endpoint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5306,7 +5306,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-4 · Tamper evidence for audit records
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5323,7 +5323,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-5 · CloudEvents `type` prefix
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5340,7 +5340,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-6 · The human-login OIDC client in configuration documents
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5356,7 +5356,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-7 · One cron syntax for the whole system
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice now states its scope. Every schedule that Quader's scheduler evaluates stays a five-field UTC expression (a). The backup job is a Kubernetes CronJob ([ha-and-helm.md](ha-and-helm.md) R-HA-060), whose schedule Kubernetes evaluates in the CronJob's `timeZone`; option (e) was added for it and chosen: the chart validates the backup schedule against the same rejected forms, and `backup.timeZone` defaults to `Etc/UTC`.
 
@@ -5377,7 +5377,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-OPS-8 · Locking objects managed by configuration documents
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5395,7 +5395,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-9 · Ownership of the job API
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5411,7 +5411,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-10 · Default cap for the `repo` metric label
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the cap stays 500, but which keys keep their label is now decided from the repository snapshot, the same on every replica (include patterns first, then creation order), instead of by first observation per replica. With requests spread at random over n replicas, per-replica selection gave every replica a different set beyond the cap and made `sum by (repo)` across replicas wrong. Option (d) was added and is part of the choice.
 
@@ -5430,7 +5430,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-OPS-11 · Template language: conditionals, loops and functions
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5447,7 +5447,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-12 · What readiness means on a `worker` replica
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 INV-2 splits `web` and `worker` from the start. No Service routes to a `worker` replica, so
 readiness cannot mean "receives traffic" there. It still drives the Deployment's rollout and the
@@ -5481,7 +5481,7 @@ while the replica is ready, and records progress while it does not).
 
 ### Q-OPS-13 · How a series names its role and pool
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 With `web` and `worker` Deployments, and pools of either ([ha-and-helm.md](ha-and-helm.md)
 R-HA-062), dashboards and alerts need the role behind a series, for example the PostgreSQL
@@ -5513,7 +5513,7 @@ ServiceMonitor's relabelings for `role` and `pool`).
 
 ### Q-OPS-14 · Audit deduplication across replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-OPS-015 deduplicates `authz.denied` and `token.rejected` per replica. Requests now reach
 replicas at random (INV-12), so one burst is spread over all of them.
@@ -5542,7 +5542,7 @@ and the deduplication windows as per-replica state, and R-ARCH-024 shutdown step
 
 ### Q-OPS-15 · Alerting on Valkey failovers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A Sentinel failover is the designed way Valkey stays available. Quader runs degraded for about
 `down-after-milliseconds` and recovers by itself (R-HA-057). The question is which part of it
@@ -5574,7 +5574,7 @@ alerts).
 
 ### Q-OPS-16 · Flushing caches across the installation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Since Valkey holds the negative cache (INV-3, [architecture.md](architecture.md) Q-ARCH-16), a
 "flush the caches" operation has to say what it does in Valkey. The change area `cache` of
@@ -5604,7 +5604,7 @@ reason of `quader_cache_flushes_total`.
 
 ### Q-OPS-17 · Flight locks in the lock diagnostics
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The cross-replica fetch lock moved from a PostgreSQL advisory lock to Valkey
 ([architecture.md](architecture.md) Q-ARCH-6, Q-ARCH-7), and R-ARCH-017 retired the `fetch`
@@ -5633,7 +5633,7 @@ class in each item, the example and the acceptance criteria.
 
 ### Q-OPS-18 · Gauges read from PostgreSQL on n replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Inventory, queue, backup-run and registry gauges are read from PostgreSQL. With the load beyond one
 replica and `web` autoscaled, the number of replicas that read them grows, and a highly available
@@ -5664,7 +5664,7 @@ neither PostgreSQL nor Valkey. R-OPS-028: the example file.
 
 ### Q-OPS-19 · Per-subscription delivery limit across `worker` replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-OPS-042 promises that a receiver never sees more than
 `webhooks.max_in_flight_per_subscription` concurrent deliveries of one subscription. With
@@ -5697,7 +5697,7 @@ R-OPS-044: `webhook_delivery.job_id`, the index on `in_flight` deliveries. Cross
 
 ### Q-OPS-20 · Final event for a successful delivery that is not recorded
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Without `recordSuccessfulDeliveries`, R-OPS-044 used to delete a delivery's row when it
 succeeded. The follow stream of [api-and-ui.md](api-and-ui.md) R-API-051 reads delivery records
@@ -5732,7 +5732,7 @@ delivery rate, which would point to (c).
 
 ### Q-OPS-21 · Position of the delivery-log follow stream
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Retries update a delivery record in place, and requests reach `web` replicas at random. The follow
 stream therefore needs a position in PostgreSQL that orders every version of every record, never
@@ -5768,7 +5768,7 @@ late commit, a resumed stream and a stream that holds no connection between quer
 
 ### Q-OPS-22 · Journal flag on event types that several producers share
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The journal flag of R-OPS-014 is declared per event type. `package.published` and
 `package.deleted` are shared: NuGet journals both for local repositories, so that a restore keeps
@@ -5799,7 +5799,7 @@ the journal note on `package.published` and `package.deleted`.
 
 ### Q-OPS-23 · Configuration file that is not there
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5818,7 +5818,7 @@ development agent would revisit this if the default path had to be mandatory for
 
 ### Q-OPS-24 · Required keys per command, reserved variable names and source labels
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5844,7 +5844,7 @@ is unchanged.
 
 ### Q-OPS-25 · OTLP span export: own queue, transport and endpoint rule
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5868,7 +5868,7 @@ drop counter, which would let the code go back to the standard component.
 
 ### Q-OPS-26 · Metric label names of the outbound and the object-store metrics
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5887,7 +5887,7 @@ revisit the outbound name if an operator dashboard needs one label name across b
 
 ### Q-OPS-27 · Secret values in configuration dumps and logs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5905,7 +5905,7 @@ development agent would revisit this when a second secret type appears that does
 
 ### Q-OPS-28 · Instance name source
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5926,7 +5926,7 @@ still says "pod name (`QUADER_POD_NAME`), else host name".
 
 ### Q-OPS-29 · A replica started on a database that is not yet migrated
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5946,7 +5946,7 @@ R-OPS-001 is unchanged.
 
 ### Q-OPS-30 · Ping while the replica drains
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5965,7 +5965,7 @@ edge health-checks through the ping path instead of using the pod's readiness.
 
 ### Q-OPS-31 · Database readiness during a short outage
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5990,7 +5990,7 @@ blocks and the first acceptance criterion); ha-and-helm.md R-HA-008 and its fail
 
 ### Q-OPS-32 · Trace trust for an incoming traceparent
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A client that sends a `traceparent` chooses the trace ID that the request carries, the audit trail and `X-Request-Id`
 record. An audit of the first design found that the edge's trusted proxies also decided whether that ID was continued,
@@ -6014,7 +6014,7 @@ YAML of the section); the forwarded-headers note of this page's Security notes (
 
 ### Q-OPS-33 · Bounding the in-memory log ring by bytes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The ring keeps the last records of each replica for support bundles. Records are as large as the fields that go into them,
 and a client can make a field large (the user agent, the path).
@@ -6037,7 +6037,7 @@ ring is the only copy of the logs, which it is not by design.
 
 ### Q-OPS-34 · The invalidation check and the outage grace
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The `invalidation` check fails once the last successful change-log poll is older than `cluster.epoch_max_staleness`. With
 the defaults (20 s, check interval 5 s, `failure_threshold` 2) it can gate within one check interval of the end of the
@@ -6060,7 +6060,7 @@ The development agent would revisit this if a poll can go stale for a transient 
 
 ### Q-OPS-35 · TLS to the span collector
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6073,7 +6073,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-36 · Bootstrap anonymous read is the default endpoint's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6087,7 +6087,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-37 · Spelling of the authentication event names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-041 registers `auth.login.succeeded`, `auth.login.failed`, `token.rejected` and
 `auth.session.ended`. The R-OPS-016 catalog listed the same events as `auth.login_succeeded`,
@@ -6111,7 +6111,7 @@ rows for the login, logout, token-rejection and session events.
 
 ### Q-OPS-38 · The first audit partitions and the retention row come from the migration
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-OPS-015 has `quader migrate` write `audit.retention_days` into `audit_policy` and call
 `audit_maintain_partitions()`. The migration runner takes the database section of the configuration
@@ -6139,7 +6139,7 @@ gives it from the first migration. A runtime role that is not the owner (two-rol
 
 ### Q-OPS-39 · Where the retention write and the partition call belong
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-OPS-015 has `quader migrate` write `audit.retention_days` into `audit_policy` on every run, every
 replica call `audit_maintain_partitions()` at start-up, and the `audit-retention` task call it daily.
@@ -6168,7 +6168,7 @@ bound are in `internal/config/audit.go`.
 
 ### Q-OPS-40 · The event carries every column of the table
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The shared `audit.Event` of M1 had an actor, a subject, a source and details, and the table of
 R-OPS-015 has more columns: `token_id`, `auth_method`, `endpoint`, `repository`, `path`, and the
@@ -6191,7 +6191,7 @@ that of unindexed filters. Revisit if a column is added to the table.
 
 ### Q-OPS-41 · What the asynchronous writer does while PostgreSQL does not answer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-OPS-015 bounds the buffer and says a full buffer writes the log copy and counts the drop. It does
 not say what the batch writer does when a write fails.
@@ -6217,7 +6217,7 @@ counter shows buffer overflow in a normal outage; the buffer size is `audit.asyn
 
 ### Q-OPS-42 · Keys and bounds of the deduplication
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-OPS-015 names the dedup keys of `authz.denied` (principal, action, repository, path), of anonymous
 denials (client address) and of `token.rejected` (token ID), but not what happens for a rejection
@@ -6240,7 +6240,7 @@ Revisit if a measured scanner pattern needs a larger table than the buffer size.
 
 ### Q-OPS-43 · Event time, event ID and the lookup by ID
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A journal row takes the `occurred_at` of its event as `at`, and R-HA-054 says `at` is the
 transaction's `now()` so that the replay margin covers transactions that started before the
@@ -6264,7 +6264,7 @@ may run longer than an hour.
 
 ### Q-OPS-44 · The audit query is one static statement per direction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-ARCH-019 sends dynamic list queries to `listq`; the filters of R-OPS-017 are all optional.
 
@@ -6284,7 +6284,7 @@ asks of the export as well.
 
 ### Q-OPS-46 · A finished job remembers the replica that ran it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6300,7 +6300,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-47 · `secrets-reencrypt` is registered as a manual-only task whose body is empty until a sealed column exists
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6316,7 +6316,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-48 · The task list is paginated by name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6331,7 +6331,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-49 · Events carry the source of the request they were made in
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A domain package below the edge cannot read the request, so the events of authorization, identity and repositories had an actor and no source: no client address, no trace ID. R-OPS-015 keys the deduplication of an anonymous refusal on the client address, and R-OPS-017 filters on `traceId` (the `X-Request-Id` the client received).
 
@@ -6349,7 +6349,7 @@ A domain package below the edge cannot read the request, so the events of author
 
 ### Q-OPS-50 · The shape of the audit operations
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Question | Choice |
 |---|---|
@@ -6371,7 +6371,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-62 · The order of the audit events of one operation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 An update that narrows a repository records `repository.updated` and `repository.narrowed` in one transaction. Both take the
 transaction's `now()` as `occurred_at`, and the listing and the export order by `(occurred_at, id)`. The ID was a UUIDv7 with 12
@@ -6394,7 +6394,7 @@ The development agent would revisit it (b) if a listing must order events of dif
 
 ### Q-OPS-91 · Login secrets in request URLs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The request log writes the request URI with the parameters of `log.request.redact_query_params` redacted. The OIDC callback
 carries the authorization code and the flow's `state` in its query, and neither is on the list, so every login left them in
@@ -6414,7 +6414,7 @@ default. The development agent would revisit (a) if another route takes a secret
 
 ### Q-OPS-152 · One actor and one source for every audit event of a request
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-OPS-49 chose that the recorder completes the source of an event from the request. The actor was built five ways and some lacked the
 token ID and authentication method; the User-Agent was filled by hand in some places only.
@@ -6433,7 +6433,7 @@ request-scoped handle of the architecture review is introduced.
 
 ### Q-OPS-153 · The fold of the cache invalidations is the scheduled task `proxy-invalidation-fold`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-045 asks for a background job on the `worker` role that folds the invalidation rows into the metadata entries and deletes the rows that are no longer needed. R-OPS-019 lists every task by name, schedule and owning page.
 
@@ -6451,7 +6451,7 @@ Context: R-REPO-045 asks for a background job on the `worker` role that folds th
 
 ### Q-OPS-154 · The change payload of `cache_invalidation` carries the whole row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-045 says the inserting transaction calls `cluster.Notify("cache_invalidation", …)` with the repository id. A replica that learns of a change from the poll must act on it, and a change message holds 1 KiB at most (R-ARCH-018).
 
@@ -6469,7 +6469,7 @@ Context: R-REPO-045 says the inserting transaction calls `cluster.Notify("cache_
 
 ### Q-OPS-155 · The entry list is open to a holder of `repositories:read-config` or of `manage`, decided in the handler
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-032 lets a holder of `repositories:read-config` or of `manage` on the repository list the cache entries. The declaration `x-quader-permission` of R-API-008 has one form per operation (a capability, a role or an action) and no "either".
 
@@ -6488,7 +6488,7 @@ Context: R-REPO-032 lets a holder of `repositories:read-config` or of `manage` o
 
 ### Q-OPS-156 · The system status shows a maintenance mode only when there is one
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-004 (MVP) lists `maintenanceMode` in `GET /api/v1/system/info`, and the System status screen showed a row
 "Maintenance mode: Off". The mode itself, R-OPS-024, is P1 and not built, so the handler set the constant `normal`, and the row
@@ -6514,7 +6514,7 @@ The development agent would revisit this when R-OPS-024 is built: the handler th
 
 ### Q-OPS-157 · The start-up renders the manual on the first request and parses the API document once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: step 9 of R-ARCH-024 (the client listener) rendered every page of the embedded manual through the README renderer and parsed the management API
 document twice (the authentication area for its public operations, the listener for its route table). Measured with `-race`, the manual was about 1.2 s of
@@ -6540,7 +6540,7 @@ revisit this if the first manual request showed up in latency reports, then with
 
 ### Q-OPS-158 · The mirror's metric families carry the repository and no package
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6558,7 +6558,7 @@ it if mirrors per installation grow into the hundreds.
 
 ### Q-OPS-159 · The mirror writes pass events, and its fills are populate events
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6576,7 +6576,7 @@ registered by the work packages that write them (Q-ARCH-288).
 
 ### Q-OPS-160 · Two alerts for mirrors: failing and stale
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6593,7 +6593,7 @@ The development agent would revisit the thresholds after the first installations
 
 ### Q-OPS-161 · Which role values the registry, the metrics and the logs carry after the cut
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the registry's `roles` is a text array (`{web}`, `{worker}`, `{all}`), the ServiceMonitor copies `role` from the pod
 label `app.kubernetes.io/component` (Q-OPS-13), and every log record carries `role`. The cut adds `api` and `packages` and
@@ -6618,7 +6618,7 @@ renders no dashboard).
 
 ### Q-OPS-165 · The fetch share's count is a component of its own, over the registry
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the limiters of the client listener divide their per-replica share by the live replicas of the process's own role and pool
 ([internal/app/replica_count.go](../../internal/app/replica_count.go)); R-REPO-040 divides `limits.maxConcurrentFetches` by the live
@@ -6645,7 +6645,7 @@ integration test `TestReplicaRegistryRoles`.
 
 ### Q-OPS-166 · The registry refuses a role outside its vocabulary, and every role's key ring counts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-OPS-161 fixes five role values. The registry took any non-empty string, and the key-ring rule of R-API-049 counted the
 rings of `web`, `worker` and `all` only, which after the cut would have left `api` and `packages` replicas out of the
@@ -6667,7 +6667,7 @@ never opens secrets is added.
 
 ### Q-OPS-167 · QuaderMirrorFailing reads "no complete pass" with `unless`, not with `== 0`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The rule of R-OPS-046 is `increase(failed) >= 3 and increase(complete|partial) == 0`. A mirror that has never completed a pass has no series with these outcomes, and `and` with an empty vector is empty: the alert would never fire for the mirror that most needs it.
 
@@ -6685,7 +6685,7 @@ The rule of R-OPS-046 is `increase(failed) >= 3 and increase(complete|partial) =
 
 ### Q-OPS-168 · The series of a repository exist at 0 from the first pass attempt
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `increase()` of a counter that first appears with the value 1 is 0 for that first sample, so the first failure of a new mirror would be invisible to `QuaderMirrorFailing`.
 
@@ -6703,7 +6703,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-169 · The three gauges read from PostgreSQL are one database gauge source, and the interval gauge comes from the snapshot in the same evaluation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-057 asks for the gauges to be read from `mirror_state` at most once per 30 s in every process that claims the queue mirror; the configured interval is not in `mirror_state`.
 
@@ -6721,7 +6721,7 @@ R-REPO-057 asks for the gauges to be read from `mirror_state` at most once per 3
 
 ### Q-OPS-170 · The pass events carry the system as actor, a host and no URL, and mirror.pass_completed is written for every end of an attempt but a failure and a deferral
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-OPS-159 fixes the four asynchronous types; what their details and their actor hold, and which end writes which, is open.
 
@@ -6739,7 +6739,7 @@ Q-OPS-159 fixes the four asynchronous types; what their details and their actor 
 
 ### Q-OPS-171 · The alerts read two gauges that every process exports: the failures in a row and when the mirror next acts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Two reviews showed that the alerts of Q-OPS-160 do not fire where they should: `QuaderMirrorFailing` cleared after about seven hours while a mirror kept failing, because the back-off spaces the attempts six hours apart and the window was six hours; `QuaderMirrorStale` read a series that does not exist for a mirror that never completed a pass, for a queue that nobody claims (only the processes that claim it exported the gauges), for a deferral that lasts hours, and after a stopped or offline end overwrote the summary.
 
@@ -6757,7 +6757,7 @@ Two reviews showed that the alerts of Q-OPS-160 do not fire where they should: `
 
 ### Q-OPS-172 · The last complete pass is a column of its own, set by the outcomes complete, partial and bound_reached
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The gauge of the last complete pass was derived from `last_pass`, which every end overwrites; a stopped or offline end replaced the time of the last complete pass with a summary that has none.
 
@@ -6775,7 +6775,7 @@ The gauge of the last complete pass was derived from `last_pass`, which every en
 
 ### Q-OPS-173 · The engine owns the meaning of pending names and of failing; the status and the gauge read them from it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The status counted every row of `mirror_pending` as pending packages, the gauge counted them regardless of a pass, and the engine counted the names with fewer than three attempts; "failing" was a constant of the API.
 
@@ -6793,7 +6793,7 @@ The status counted every row of `mirror_pending` as pending packages, the gauge 
 
 ### Q-OPS-174 · The metrics label result of the items has a sixth value, refused
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-REPO-185 counts the artifacts a host refuses; Q-OPS-158 fixes closed label sets, so a new value is a decision.
 
@@ -6838,7 +6838,7 @@ overview handler in `internal/api/v1`; `web/src/app/features/system/dashboard.*`
 
 ### Q-OPS-176 · A mirror pass that outlives its repository's name records through a handle that the deletion of the series invalidates
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 The series of a repository that leaves the snapshot are deleted with its name (R-OPS-007). A mirror pass holds its repository
 by ID (R-REPO-060), so a move renames the repository without ending the pass, and the pass kept recording under the name it
@@ -6857,7 +6857,7 @@ bounded by the passes that run. Revisit when another package keeps a long-runnin
 
 ### Q-OPS-180 · The last-success and last-failure gauges of the backup have no series until the event happened
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6872,7 +6872,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-181 · The families of the backup lane are registered once per replica and set by a database gauge source without descriptors
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6887,7 +6887,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-185 · The gauge of the platform check is read from the stored report by every replica
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6902,7 +6902,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-182 · The clause of `QuaderBackupStale` for a backup that never succeeded reads its window from the chart
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6918,7 +6918,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-186 · The `error` of a job is a declared object of `code`, `detail` and `attempt`
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the job table's `error` column holds `{"code","detail","attempt"}` when a worker ends an attempt failed
 (`internal/jobs/worker.go`), `{"code":"attempts_exhausted","detail":…}` from the reaper and `{"code":"cancelled"}` or
@@ -6941,7 +6941,7 @@ enforces. The development agent would revisit this if a job kind needs structure
 
 ### Q-OPS-187 · The result of a job is always a JSON object; `vuln-sync-osv` wraps its list of ecosystems in one
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: `RunOSV` stored a JSON array (one entry per ecosystem) as the job's result, while `Job.result` is declared `object | null`
 and `toJob` decodes objects only, so the result of the one job that reports what it imported never reached the jobs API (it
@@ -6960,7 +6960,7 @@ follow it. The development agent would revisit this if a kind needs a result tha
 
 ### Q-OPS-188 · The statement metrics label by the sqlc query name and are recorded by the pool's query tracer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `quader_db_slow_queries_total{query}` and `quader_db_query_duration_seconds{query}` are in the catalog of R-OPS-008, and
 `metrics.slow_query_threshold` and `metrics.db_query_histograms` exist in the configuration, but no code exported the families. The catalog says
@@ -7002,7 +7002,7 @@ Tests: `TestR_OPS_008_TheStatementMetricsCountByTheNameOfTheQuery` (unit), `Test
 
 ### Q-OPS-196 · The failed-backup scenario kills the run's process with kill -9; the run is left abandoned, which the gauge counts as a failure
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-046's acceptance criterion names "a backup run that exits `1`". Verified in this repository: [R-BAK-014](backup-and-restore.md) defines `quader_backup_last_failure_timestamp_seconds` as the newest `finished_at` of a `failed` or `abandoned` create run and the `lease_expires_at` of an active run with an expired lease; the exit code `1` (`ExitFailed`) is reached through `hold_lost`, `superseded`, `pool_damaged` or a store error after retries, none of which the suite can cause without damaging the installation or a defect.
 
@@ -7020,7 +7020,7 @@ Context: R-OPS-046's acceptance criterion names "a backup run that exits `1`". V
 
 ### Q-OPS-197 · The slow-Valkey criterion of R-OPS-045 is injected with CLIENT PAUSE and asserts the timeout counter and the circuit, not the 50 ms bound
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-045 asks for a fault proxy that delays every Valkey command by 2 s, `quader_valkey_errors_total{kind="timeout"}` growing, the circuit opening, and no observation of `quader_valkey_command_duration_seconds` above `valkey.command_timeout` plus 50 ms. The dev stack has no fault proxy; E1.8 holds the commands with `CLIENT PAUSE`. The histogram's last bucket is 0.5 s, so an observation of 0.52 s lies in `+Inf`, as one of 5 s does: the bound cannot be read from the buckets.
 
@@ -7037,7 +7037,7 @@ Context: R-OPS-045 asks for a fault proxy that delays every Valkey command by 2 
 
 ### Q-OPS-198 · QuaderValkeyFailoverFlapping counts the changes within the hour instead of extrapolating them
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the alert means "more than two primary changes within an hour" (Q-OPS-15). `increase()` extrapolates over the window, so two changes could read above 2 and fire it: the scenario "Maintenance stays quiet" saw the alert after a planned failover and drain variant B.
 
@@ -7050,7 +7050,7 @@ Context: the alert means "more than two primary changes within an hour" (Q-OPS-1
 
 ### Q-OPS-207 · The banner and the maintenance mode propagate through the change area `cache`, and no migration adds an area
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-024 and R-OPS-025 say the two settings "are propagated through the change area `system_state`", and the area table of R-ARCH-018 lists `system_state` as an area. No such area is registered: the first migrations seed the epoch rows of `cache`, `auth`, `authz` and the later areas, and a change area needs its `cluster_epoch` row from a migration. The same table gives `cache` the purpose "System settings, and flush requests". R-UI-033 (MVP) needs the two settings now.
 
@@ -7068,7 +7068,7 @@ Context: R-OPS-024 and R-OPS-025 say the two settings "are propagated through th
 
 ### Q-OPS-208 · The read-only mode is refused at four places, by a default of refusal, and the banner write is refused with the rest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-024 lists what is refused and what still works. The writes enter through four doors: the management API's shared step (R-API-008), the format dispatcher (R-ARCH-011) for every package protocol and the registry root, the files service (`/files/`, the content routes), and the scheduler. The list "every mutating operation except those listed" can be a list of the refused or a list of the allowed.
 
@@ -7095,7 +7095,7 @@ Context: R-OPS-024 lists what is refused and what still works. The writes enter 
 
 ### Q-OPS-209 · The settings answer 422 with the member that is wrong, take no `If-Match` and report `maintenanceMode` from the store
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-024 and R-OPS-025 give `PUT` with a body and a `200`. R-API-012 asks every `PUT` and `PATCH` for `If-Match` unless exempt. R-OPS-004 lists `maintenanceMode` in the system information and Q-OPS-156 held it at `normal` until the mode exists.
 
@@ -7107,7 +7107,7 @@ Context: R-OPS-024 and R-OPS-025 give `PUT` with a body and a `200`. R-API-012 a
 
 ### Q-OPS-210 · A row that went stale while draining has signed off: the list leaves it out and the prune deletes it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner saw the system status red on a stack whose one process was healthy and asked that processes that are rotated
 sign off and that an update does not turn the status red (W-13, 2026-11-18). A clean stop deletes its row (R-OPS-003). The two
@@ -7145,7 +7145,7 @@ in [cluster.sql](../../internal/meta/postgres/queries/cluster.sql), [replica_lis
 
 ### Q-OPS-211 · Configuration as code declares no part of the project `upstream`, and "managed by the product" is a mechanism of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-029 (P1, not built: no `config_managed_object` table exists) makes a document the owner of the objects it declares and
 locks them against the API with 409. The well-known repositories of the project `upstream` are owned by the product
@@ -7189,7 +7189,7 @@ screen is to show every pod of the release, which would then read the Kubernetes
 
 ### Q-OPS-221 · A scanner unit's readiness check is its name in camel case, the same in the process that calls it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The frame is the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The frame is the
 owner's decision of 2026-11-21 ([ha-and-helm.md](ha-and-helm.md#q-ha-373--every-name-an-operator-or-an-auditor-reads-of-a-scanner-unit-carries-its-tool) Q-HA-373): each check of a scanner unit names its tool.
 
 Context: the image scanner and the malware scanner both registered their check as `scanner`; the role `all` reported its own image scanner
@@ -7213,7 +7213,7 @@ spec:** R-OPS-001, R-OPS-008; [ha-and-helm.md](ha-and-helm.md) R-HA-065, R-HA-06
 
 ### Q-OPS-222 · The loader of the signature database logs as its unit
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The frame is the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The frame is the
 owner's decision of 2026-11-21 ([ha-and-helm.md](ha-and-helm.md#q-ha-373--every-name-an-operator-or-an-auditor-reads-of-a-scanner-unit-carries-its-tool) Q-HA-373): the log field `component` of a scanner's process names its unit.
 
 Context: beside its calls, the malware scanner's process runs the loader that fetches the signature database from the scan listener into
@@ -7233,7 +7233,7 @@ lists no component of the scanners). Code: [wire_malware_scanner.go](../../inter
 
 ### Q-OPS-223 · A scanner reports itself on the scan listener, and `packages` records it under the kind its certificate names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The frame is the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The frame is the
 owner's: "Also immer so benennen, dass man sieht um welches Tool es sich handelt und das man später evtl mal mehrere Tools nebeneinander
 laufen lassen kann." (2026-11-21, [ha-and-helm.md](ha-and-helm.md) Q-HA-372), and to the report that the System page showed no scanner and
 **Settings › Malware scanning** only two counts: "Vom Builder gemeldet, nicht geändert: direkt nacharbeiten. Das ist alles wichtig und muss
@@ -7265,7 +7265,7 @@ R-HA-068; [architecture.md](architecture.md) R-ARCH-036, R-ARCH-037; [api-and-ui
 
 ### Q-OPS-224 · The updater reports as the kind `freshclam`, with the newest daily it holds
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7277,7 +7277,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-OPS-225 · An image scanner reports the database it detects with
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner asked
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner asked
 that the screens name every scanner pod and its tool (2026-11-21); with the detection in the scanner each pod holds a database of its own.
 
 | Option | What it means | For | Against |
@@ -7294,7 +7294,7 @@ administrator needs the loader's failure reason on the screen, which its log car
 
 ### Q-OPS-226 · The updater's report carries its daily's build time in a column of its own, and no slots
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Taken while
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Taken while
 building the updater's report of Q-OPS-224.
 
 Context: the list joins a row's database to `malware_database` for its build time, which names only the version in use; the updater
@@ -7313,7 +7313,7 @@ pod is the only one that knows it. The development agent would revisit this if a
 
 ### Q-OPS-237 · The image scanner's spool exports the two spool gauges, and `QuaderSpoolNearlyFull` fires per unit
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found by the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found by the
 reading of the findings on 2026-11-23: the scanner opened its spool with a logger only, so a pod of `vuln-scanner-trivy`, whose spool holds
 every image it scans (R-VULN-036, 6Gi by default), exported neither `quader_spool_used_bytes` nor `quader_spool_free_bytes`, and
 `QuaderSpoolNearlyFull` never saw it. The alert's promise is that an operator is told before a spool is full, for every unit that has one;
@@ -7354,7 +7354,7 @@ scanner's start in `TestR_ARCH_036_AScannerStartsWithoutTheInfrastructureAndServ
 
 ### Q-OPS-418 · A maintenance task the version does not have stops the start, and the task table is held to the registry
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found by the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found by the
 reading of the findings on 2026-11-23: the default of `maintenance.tasks` named `remote-cache-cleanup`, which no code registers; a replica
 read every key, checked its schedule and ignored a name it did not know, so a misspelt key (`gc_full`) left the task it meant on its
 default without a word. The table of R-OPS-019 named four tasks no code registers as if they ran, and missed seven that run
@@ -7415,7 +7415,7 @@ Code: [artifact.go](../../internal/proxy/artifact.go), [downloads.go](../../inte
 
 ### Q-OPS-420 · A replica publishes its running downloads as one row of PostgreSQL every two seconds
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: a download runs on one replica (`packages` for a client, `worker` for the rest); any `api` replica answers the panel.
 Hundreds can run at once (a bulk's rows, an `npm install` of a thousand packages).
@@ -7440,7 +7440,7 @@ about 3 % of the fills' own WAL at that rate; the condition is not met ([upstrea
 
 ### Q-OPS-421 · The speed is the last ten seconds; the average is bytes over duration
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7454,7 +7454,7 @@ Status: **Decided by the development agent on 2026-11-24** — selected from the
 
 ### Q-OPS-422 · The last 100 are a table trimmed to 100, not backed up; a stopped replica's downloads end interrupted
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7470,7 +7470,7 @@ operation removes a row for everybody.
 
 ### Q-OPS-423 · The holders of content:metadata-read see the downloads of every repository, and nobody else
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the owner said "als Admin". The list names packages of every remote repository and who caused each fill.
 
@@ -7487,7 +7487,7 @@ Context: the owner said "als Admin". The list names packages of every remote rep
 
 ### Q-OPS-424 · One key, the publication interval; the list holds 100
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7501,7 +7501,7 @@ Status: **Decided by the development agent on 2026-11-24** — selected from the
 
 ### Q-OPS-425 · QuaderControlConnectionWaits fires on waits that go on for five minutes: `for: 10m` on the five-minute window
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-046 defines the alert as "p95 above 1 s for 5 minutes" and requires that the designed maintenance fires no alert. The rule
 was `histogram_quantile(0.95, rate(...{db_pool="control"}[5m])) > 1` with `for: 5m`. A window of five minutes keeps a burst of waits in the
@@ -7530,7 +7530,7 @@ table of [ha-and-helm.md](ha-and-helm.md) R-HA-045 and its control-pool saturati
 
 ### Q-OPS-426 · An address of another system keeps its path and the names of its query; a value only where Quader wrote it
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: on 2026-11-25 the backend log of a development profile held, in the upstream log's `url`, the address a Galaxy redirected a
 collection's download to, `…/api/pulp/content/published/<file>.tar.gz?expires=<n>&validate_token=<hex>:<hex>`: the content guard's
@@ -7584,8 +7584,8 @@ revisit it if an upstream used one of Quader's parameter names for a credential.
 
 ### Q-OPS-427 · The unit of a download is the work's for background work, and the format's for a client's
 
-Status: **Decided by the development agent on 2026-11-26** on the owner's rule of that day (W31) — selected from the options below; the
-owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** on the owner's rule of that day (W31) — selected from the options below; it
+stands until the owner objects.
 
 Context: the owner's rule makes a download "the logical unit" in every format, for OCI the image with everything that belongs to it. The
 engine sees files one at a time: a blob names its image but no tag, a client's pull of one image is 10 to 40 requests, a queue row's run
@@ -7609,7 +7609,7 @@ path, or the tag of a pull must be the one the client asked for (H-2254).
 
 ### Q-OPS-428 · A run's unit runs while the run holds it; a pull lingers five seconds after its last file
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: a unit must not fall out of Running between two of its files and come back. A queue row's run fetches its files one after the
 other and between them revalidates documents and asks the gate; a client asks for the next layer when one ended; a replica learns of
@@ -7630,7 +7630,7 @@ if the owner sees a pull leave Running between its layers.
 
 ### Q-OPS-429 · The tracker groups a replica's files into units; the read merges a unit's records across replicas
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the layers of one pull reach several `packages` replicas behind one Service; a queue row's run, a mirror pass and the database
 task run on one replica each. The list must hold 100 units, not 100 files (R-OPS-051), and nothing may lie on a fetch's path.
@@ -7651,7 +7651,7 @@ revisit the time rule if two pulls of one image by one caller less than 10 s apa
 
 ### Q-OPS-430 · A pull's version is the newest tag whose manifest names its first file, resolved by the publication
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: a client's pull asks for the tag first (a metadata document, no file of a download), then the platform manifests by digest and
 the blobs, which name no tag; the tag's request may reach another replica than the blobs. The owner's rows were "… 1.20.14": the tag is
@@ -7673,7 +7673,7 @@ manifest two tags share.
 
 ### Q-OPS-431 · A download's total is what its run named, or its one file's length; a pull of an image has none
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: one bar per download, not one per layer. A queue row's run names its files with their sizes before it fetches them (the
 content of a version, an OCI image's manifests name every layer's size); a client asks for the layers it lacks locally, one request at
@@ -7692,7 +7692,7 @@ one. The development agent would revisit (c) if a pull's manifest and the cache'
 
 ### Q-OPS-432 · The outcome of a download is its files'; the run's failure decides before them, and cached files are no files
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: a unit has many files: some stored, one retried after a failure, some answered from the cache; a queue row's run can fail where
 no file broke (a manifest the upstream does not have, a plan that failed after the index was fetched).
@@ -7731,7 +7731,7 @@ prove today may get weaker.
 
 ### Q-OPS-438 · The rows are a read of the server over the stored events
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the screen pages the events newest first, filters them, reads the pages shown again every half minute (R-UI-213), and the items
 of one pull are written by several replicas, each in its own batches.
@@ -7751,7 +7751,7 @@ store and no coordination, and the server is the one place where a page of rows 
 
 ### Q-OPS-439 · A download is one unit, one caller and items at most a minute apart
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: an event carries the repository, the actor (kind, principal, token), the client's address, the path and, from R-OPS-054 on, the
 unit; it carries no ID of the pull, and a blob names no tag. An event is written when its item's body was sent, so two items of one pull
@@ -7778,7 +7778,7 @@ R-OPS-056 `audit_row_key` of [00144_audit_change_rows.sql](../../internal/meta/p
 
 ### Q-OPS-440 · An event of a transfer names its unit and its size from now on
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the key needs the unit of an item; the row's name needs the tag of a pull; the row's figures need the bytes. The events before
 named the path and the digest only, and a remote's tag fetch is counted on the manifest's digest item (R-API-079), so no event named a
@@ -7800,7 +7800,7 @@ containerd image store) names no tag in any recorded request; its row names its 
 
 ### Q-OPS-441 · A row stands at its first event, and no page cuts it
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7815,7 +7815,7 @@ downloads' items, bounded however long a caller goes on.
 
 ### Q-OPS-442 · A refusal, and every event of another kind, stays a row of its own
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the sweep of every event that is written per part of an act a person sees as one (W33). It found these, per format:
 
@@ -7842,7 +7842,7 @@ state, which is his to decide. What it would take is recorded in H-2269.
 
 ### Q-OPS-443 · A download's events are read from its first event, oldest first
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7857,7 +7857,7 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 
 ### Q-OPS-444 · An image without a tag is named by its first item's digest
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7871,7 +7871,7 @@ client asked for; the row names it and its digest is copyable in the opened row.
 
 ### Q-OPS-445 · The data keys handed for a pull are a row of their own
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: a pull through a Bastion with a handover per blob of an encrypted copy writes one `bastion.data_key.handed` per blob whatever
 `audit.record_downloads` says, and with it one `artifact.downloaded` per blob: two events per item of one act.
@@ -7889,7 +7889,7 @@ Context: a pull through a Bastion with a handover per blob of an encrypted copy 
 ### Q-OPS-446 · A push, a publish and a delete are one row, and their events stay one per file
 
 Status: **Decided by the development agent on 2026-11-26** (W33b, at the lead's direction, by the owner's rule of the morning and his
-choice for the downloads) — selected from the options below; the owner reviews it at the walkthrough.
+choice for the downloads) — selected from the options below; it stands until the owner objects.
 
 Context: W33 joined the downloads and left the changes to a decision (Q-OPS-442, H-2269): a `docker push` of an image of ten layers
 showed 13 `artifact.deployed`, 13 `authz.write.allowed` and one `package.published` as 27 rows, a NuGet push three, the delete of an npm
@@ -7909,7 +7909,7 @@ groups, the store does not. A push and a delete are acts of a person on a unit a
 
 ### Q-OPS-447 · The key of a row holds the act, so a push's files and its version are one row
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: a push writes a file's `artifact.deployed` per file and one `package.published` (npm: `npm.publish`) for the version, in the
 transaction of its last file; a delete writes `artifact.deleted` per file and the format's event of the version or manifest
@@ -7930,7 +7930,7 @@ names the same actions (a unit test holds them together).
 
 ### Q-OPS-448 · The allowed writes of an act are a row of their own beside it
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: every write's decision is `authz.write.allowed`, written in the transaction of the change (R-AUTHZ-029): one per blob and
 manifest of a push, one or two per publish, one per delete request and per file a client's fill stores. Its category is `authz`, the
@@ -7950,7 +7950,7 @@ two pushes of one image by one caller within a minute are one row (H-2341).
 
 ### Q-OPS-449 · The unit of a delete is the package, so a delete of a package is one row
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the delete of a whole package from its screen, of an image's every tag, or an `npm unpublish --force` removes several versions in
 one request; a download's and a push's unit is the version for npm, NuGet, Debian and Ansible Galaxy (R-OPS-053).
@@ -7968,7 +7968,7 @@ opened row.
 
 ### Q-OPS-450 · A change of a format whose unit is a file names its folder
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: generic files have no package; a download of one is a row of its own (R-OPS-053). The screen's upload dialog uploads the files a
 person drops into one target folder one request after another, and a delete of a folder removes every file below it in one request.
@@ -7985,7 +7985,7 @@ person drops into one target folder one request after another, and a delete of a
 
 ### Q-OPS-451 · The filters apply to a row's every event, and the caller's name is part of its key
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-055's test of a predecessor and its walk applied the range and the trace only; that held because a download's events have
 one action, one category and one resource. A push's events do not: `package.published` is about a `package`, its files about the
@@ -8007,7 +8007,7 @@ must reach the chain. The events of one row (`GET /api/v1/audit/rows/{id}/events
 
 ### Q-OPS-452 · The filter by an actor's name is an index condition
 
-Status: **Decided by the development agent on 2026-11-26** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the filter `actor` was `actor_id = <the value as a UUID> OR actor_name = <the value>`, no index condition of the events list, the
 rows or the export: each read scanned the range until its page was full. W33 measured the rows with `actor=` at 1.2 s against the events
@@ -8074,7 +8074,7 @@ No label holds a digest, a key or a text of the store. **Applied in the spec:** 
 ### Q-OPS-460 · A malware scanner's report names the calls its slots hold
 
 Status: **Decided by the development agent** on 2026-11-26 (W-36's plan, B.12 and C.3) and built on 2026-11-27 — selected from the options
-below; the owner reviews it at the walkthrough.
+below; it stands until the owner objects.
 
 Context: the settings page lists, per replica of `malware-scanner-clamav`, what it works on (**Working on**, W-36's package P6). The
 replicas' slots in use already come from their reports (Q-MAL-110); the scan controller knows its calls per address

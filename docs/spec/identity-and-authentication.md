@@ -4147,11 +4147,11 @@ Handed to other pages, not deferred:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-AUTH-1 · Where login provider configuration lives
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4188,7 +4188,7 @@ effect with a rollout. R-AUTH-007 now names the provider keys in their YAML spel
 
 ### Q-AUTH-2 · Session cookie name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4224,7 +4224,7 @@ satisfied; see the cross-page consequences.
 
 ### Q-AUTH-3 · Refresh tokens or rotation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4253,7 +4253,7 @@ both.
 
 ### Q-AUTH-4 · Missing group claim
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4285,7 +4285,7 @@ the profile. R-AUTH-041 adds `user.groups.claim_missing` and the metric.
 
 ### Q-AUTH-5 · Dormancy default
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4315,7 +4315,7 @@ states that dormancy is P1.
 
 ### Q-AUTH-6 · Unauthenticated revoke-by-value
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4348,7 +4348,7 @@ for it. R-AUTH-030 states that a leaked token is revoked and replaced, not rotat
 
 ### Q-AUTH-7 · Administrators issuing tokens for users
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4380,7 +4380,7 @@ acceptance criteria.
 
 ### Q-AUTH-8 · Address binding of the npm web-login poll
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4437,7 +4437,7 @@ of an untrusted client address.
 
 ### Q-AUTH-9 · Shared Valkey cache for session and token lookups
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 INV-3 lets Valkey hold caches shared across replicas. Each `web` replica fills its own session,
 token and principal caches from PostgreSQL (R-AUTH-023). With n replicas and random distribution,
@@ -4476,7 +4476,7 @@ the security notes state that Valkey is outside the authentication trust path.
 
 ### Q-AUTH-10 · Revocation bound when a replica cannot read the change log
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Until 2026-10-28, R-AUTH-023 promised 2 s while `LISTEN/NOTIFY` delivered and `cache_ttl` (15 s)
 otherwise. Since [architecture.md](architecture.md) Q-ARCH-15, changes reach replicas through a
@@ -4529,7 +4529,7 @@ bound; the security notes. Cross-page: [architecture.md](architecture.md) R-ARCH
 
 ### Q-AUTH-11 · Brute-force counters and the failed-credential throttle across replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-038 counted rejected credentials and flow starts per replica in memory, and accepted that
 "the effective cluster-wide limit is this value multiplied by the number of replicas". It exempted
@@ -4578,7 +4578,7 @@ R-ARCH-027.
 
 ### Q-AUTH-12 · Where multi-request login flows keep their state
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Three flows span several requests: the browser login (start, IdP, callback), the npm web login
 (start, approval, polls) and the device login (authorize, approval, polls). Under random
@@ -4613,7 +4613,7 @@ token); R-AUTH-036 (`last_polled_at` makes `slow_down` work across replicas); R-
 
 ### Q-AUTH-13 · Idle-timeout tracking across replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-010 wrote `last_seen_at` at most once per 60 s per session and checked the idle timeout
 against the session cache of the replica a request reached. With n replicas, each with its own
@@ -4653,7 +4653,7 @@ per-replica state).
 
 ### Q-AUTH-14 · Break-glass password rotation across replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A rotated break-glass Secret reaches each node on that node's kubelet schedule, within the 2 minutes
 of [ha-and-helm.md](ha-and-helm.md) R-HA-030, so replicas hold the old and the new password side by
@@ -4694,7 +4694,7 @@ lists the rotation hold with the break-glass lockout in PostgreSQL.
 
 ### Q-AUTH-15 · Token lineage pointers without a foreign key
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `api_token` names two other tokens: `rotated_from` (the predecessor of a rotation, R-AUTH-030) and
 `derived_from` (the parent of a token created under the derivation rule, R-AUTH-027). The sketch in
@@ -4721,7 +4721,7 @@ migration `00007_identity.sql` indexes both columns where they are set.
 
 ### Q-AUTH-16 · Principal integrity enforced in the database
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTH-233](#q-auth-233--the-built-in-row-of-authenticated-goes-the-row-of-anonymous-stays-as-an-actor)**: only the built-in row of `anonymous` remains, and the database refuses every grant that names it.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTH-233](#q-auth-233--the-built-in-row-of-authenticated-goes-the-row-of-anonymous-stays-as-an-actor)**: only the built-in row of `anonymous` remains, and the database refuses every grant that names it.
 
 R-AUTH-016 to R-AUTH-020 and R-AUTHZ-010 state rules that a foreign key cannot express: the
 built-in principals `anonymous` and `authenticated` exist once and cannot be deleted or renamed;
@@ -4748,7 +4748,7 @@ built-in rows with their identifiers, the guard triggers).
 
 ### Q-AUTH-17 · The command-line login table ships with the login state
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `cli_login` belongs to the P1 command-line logins (R-AUTH-034, R-AUTH-036). Two MVP rules read it
 before those requirements exist: `max_pending_flows` counts the unexpired rows of `oidc_login_flow`
@@ -4766,7 +4766,7 @@ and `cli_login` together (R-AUTH-038), and `session-cleanup` deletes the expired
 
 ### Q-AUTH-18 · The journal entry of `settings.auth.changed`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTH-232](#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)**: the switch `anonymousAccess` is gone; the entry is still written on every change and carries the two token maxima.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTH-232](#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)**: the switch `anonymousAccess` is gone; the entry is still written on every change and carries the two token maxima.
 
 R-AUTH-041 flags `settings.auth.changed` for the revocation journal "only when the change sets
 `anonymousAccess`". The registry rule of R-OPS-014 makes an entry of a type that one page owns alone
@@ -4790,7 +4790,7 @@ type as `required` and `token.SettingsStore.Update` always supplies the entry.
 
 ### Q-AUTH-19 · Which unauthenticated requests the stage lets through
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Superseded in part by [Q-AUTH-232](#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)**: there are no anonymous switches; a request without a credential that is not on the fixed list reaches the decision point as the anonymous subject, where the endpoint admits it, and the levels decide it.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTH-232](#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)**: there are no anonymous switches; a request without a credential that is not on the fixed list reaches the decision point as the anonymous subject, where the endpoint admits it, and the levels decide it.
 
 R-AUTH-001 item 4 makes a request without a credential anonymous "if R-AUTH-037 allows it", and
 R-AUTH-037 lists the endpoints that are always reachable, "whatever api-and-ui.md declares public".
@@ -4820,7 +4820,7 @@ UI shell under `/ui/`, on an endpoint that admits anonymous requests: an unauthe
 
 ### Q-AUTH-20 · Where the failed-credential throttle trips
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-038 puts an address into throttled mode when it has "more than `failures_per_address`" rejected
 credentials in the window, and its acceptance criterion says that 400 requests with random
@@ -4846,7 +4846,7 @@ its own test pins the comparison.
 
 ### Q-AUTH-21 · What the login flow hands to the provisioner
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `principal.LoginClaims` carried the claim values and the group-claim values. The provisioner has no
 provider configuration, yet `jit`, `sync_username`, `create_groups`, `on_missing_claim` and the issuer
@@ -4886,7 +4886,7 @@ provider's configuration object through an interface.
 
 ### Q-AUTH-22 · The payload kinds of the change area `auth`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-023 says a change "names the token ID with the hash of the ended credential, the session ID or
 the principal ID". The area is shared by tokens, principals, memberships, settings (this area) and
@@ -4914,7 +4914,7 @@ key and cannot be inverted or used to authenticate.
 
 ### Q-AUTH-30 · Provider entries as a list or a map
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The configuration framework (R-ARCH-020) decodes a list of structs only when its elements are flat; a provider entry nests
 `claims`, `group_sync.rules`, `scopes` and `extra_auth_params`. A map of structs may nest, as `server.endpoints` does.
@@ -4939,7 +4939,7 @@ the providers).
 
 ### Q-AUTH-31 · Verifying ID tokens: a JOSE library or a minimal verifier
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `go.mod` holds no JOSE library; the standard library verifies RSA PKCS#1 v1.5, RSA-PSS and ECDSA signatures.
 
@@ -4963,7 +4963,7 @@ tokens only with an algorithm outside the list, or if Quader needs JWE.
 
 ### Q-AUTH-32 · Provisioning and the session in one transaction or two
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-006 step 10 put user resolution, group sync and the session into one transaction. The seam between the login (WP1.1) and
 the identity packages (WP1.2) is `principal.Provisioner.SignIn(ctx, claims)`, which owns its tables and its `user.*` events and
@@ -4988,7 +4988,7 @@ this if the identity area offers a variant of `SignIn` on a caller's transaction
 
 ### Q-AUTH-33 · An enabled break-glass account without a password file
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `auth.break_glass.enabled` defaults to true, and R-AUTH-014 refused to start a `web` replica without a readable password file.
 The chart mounts no break-glass Secret yet, and every replica started from the defaults (the server and smoke tests, the dev
@@ -5012,7 +5012,7 @@ when the chart mounts the generated Secret by default: the empty path is then a 
 
 ### Q-AUTH-34 · The common-password list under a 20-character minimum
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-014 asked for at least 20 characters and no entry of an embedded list of the 10,000 most common passwords. The widely
 used list of that size (SecLists `10k-most-common.txt`, 10,000 entries, SHA-256
@@ -5033,7 +5033,7 @@ this if the minimum length is lowered below 19 characters or a longer list is ad
 
 ### Q-AUTH-35 · The test IdP of the dev profile
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 E1.1 asks for a test IdP in the dev profile. The owner's toolstack provides OIDC client credentials through guided-traffic's
 dex-operator (v2.4.7), which renders a Dex configuration from custom resources. Two exit criteria constrain the choice: R-AUTH-013
@@ -5056,7 +5056,7 @@ groups; the realm file then becomes custom resources.
 
 ### Q-AUTH-36 · Where the claim mapping, the gates and the group rules run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The provider entry (R-AUTH-004, R-AUTH-007, R-AUTH-008) is the login's configuration; the user and membership tables are the
 identity area's.
@@ -5079,7 +5079,7 @@ revisit this if SCIM (R-AUTH-039) needs the same mapping; it would then move int
 
 ### Q-AUTH-37 · The event of a break-glass unlock
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-015 says every `quader admin` command writes an audit event; R-AUTH-041 had no event for clearing a lockout.
 
@@ -5097,7 +5097,7 @@ development agent would revisit this only if the audit catalog of R-OPS-016 adop
 
 ### Q-AUTH-38 · A namespaced group rule on a public issuer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-007 refused, on a public issuer, a `match_regex` "whose literal prefix ends in `/`", while its acceptance criterion
 accepts `acme/quader-(.+)`, whose literal prefix is `acme/quader-`.
@@ -5116,7 +5116,7 @@ namespaces were not path-shaped.
 
 ### Q-AUTH-39 · The provider label of the group-claim metric
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-008 named `quader_auth_group_claim_missing_total{provider,reason}`; the label list of R-OPS-007 has no `provider`, and a
 family with another label stops start-up.
@@ -5135,7 +5135,7 @@ configured object's name. The development agent would revisit this if more authe
 
 ### Q-AUTH-40 · Who owns the shared authentication metrics, and in which order the login is wired
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Both areas count into `quader_auth_attempts_total`, `quader_auth_ratelimited_total` and `quader_auth_cache_bypassed_total`
 (R-AUTH-041), and each had registered the family with its own help text, which the registry refuses. The session store is the
@@ -5164,7 +5164,7 @@ Status: **Reversed** by [Q-AUTH-50](#q-auth-50--users-groups-and-service-account
 
 ### Q-AUTH-42 · A disabled service account keeps its tokens
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-016 revokes the tokens of a disabled user by default. R-AUTH-020 says disabling a service account "makes all its tokens fail with
 `principal_disabled`" and names no revocation.
@@ -5183,7 +5183,7 @@ the owner wants disabling to be the incident response (then the default turns to
 
 ### Q-AUTH-43 · The permission of each identity operation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-016 to R-AUTH-040 say "administrator" for most operations and name the system scope items of R-AUTH-025 for some. R-API-008 needs one
 declaration per operation.
@@ -5205,7 +5205,7 @@ and a user agent are personal data) if the owner wants it behind `identities:wri
 
 ### Q-AUTH-44 · The shape of `whoami`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-028 gives `{"principal": {"kind", "name", "id"}, "credential": {"type", "tokenId", "scope", "expiresAt"}}` and does not say what a
 session shows; the UI shell shows the groups of the principal (R-API-021).
@@ -5223,7 +5223,7 @@ session shows; the UI shell shows the groups of the principal (R-API-021).
 
 ### Q-AUTH-45 · The settings document can be sent back
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Changed by [Q-AUTH-232](#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)** and [Q-AUTH-230](#q-auth-230--a-user-is-external-through-its-own-flag-or-a-group-that-marks-its-members-external): the runtime value at the top is `tokens`.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Changed by [Q-AUTH-232](#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)** and [Q-AUTH-230](#q-auth-230--a-user-is-external-through-its-own-flag-or-a-group-that-marks-its-members-external): the runtime value at the top is `tokens`.
 
 R-AUTH-040 lists three groups for `GET` and a flat body for `PATCH`.
 
@@ -5241,7 +5241,7 @@ resource of another area picks a different shape.
 
 ### Q-AUTH-46 · An idempotent create is one transaction with its idempotency row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Choice (b) of the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Choice (b) of the
 first decision was replaced by (a) in M2 (Q-AUTH-174).
 
 `Idempotency.Do` (R-API-014) gives the operation a transaction in which it inserts the idempotency row, and the identity services open
@@ -5264,7 +5264,7 @@ records the details of the flip. The development agent would revisit this if a t
 
 ### Q-AUTH-47 · Creating a service account does not bind a role
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `principal.AdminBinder` lets `quader admin service-account create --admin` bind the role in the creating transaction. R-AUTH-020 offers no
 such member on `POST /api/v1/service-accounts`.
@@ -5282,7 +5282,7 @@ such member on `POST /api/v1/service-accounts`.
 
 ### Q-AUTH-48 · A session list is one page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5298,7 +5298,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-AUTH-50 · Users, groups and service accounts carry a revision, so does the authentication settings row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-012 gives every mutable configuration resource an integer revision as its ETag and requires `If-Match` on its `PUT` and `PATCH`. R-AUTH-016, R-AUTH-018 and R-AUTH-020 named none, Q-API-25 therefore left the three identity resources last-write-wins (H-135), and Q-AUTH-41 derived the settings tag from a time.
 
@@ -5316,7 +5316,7 @@ R-API-012 gives every mutable configuration resource an integer revision as its 
 
 ### Q-AUTH-89 · A rotated token keeps its lineage, and lineage changes are serialised
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A derived token that rotated itself had no `derived_from`, so revoking its parent by ID left the successor alive and
 uncapped. A create read its parent before its transaction and locked only the owner, so a revocation running at the same
@@ -5343,7 +5343,7 @@ new token, the restrictions).
 
 ### Q-AUTH-90 · `auth.flow_starts` counts an IPv6 client per `/64`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `max_pending_flows` is one cluster-wide cap. Counted per address, one IPv6 host with a `/64` starts flows from as many
 addresses as it likes and fills the cap for everyone (503 `too_many_pending_logins` for ten minutes).
@@ -5365,7 +5365,7 @@ The development agent would revisit (c) if the cap is filled in practice.
 
 ### Q-AUTH-171 · A break-glass attempt is counted before it is verified
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The lockout read the row, verified the password and counted a failure afterwards. Attempts that ran at the same time, on one replica
 or on several, were all verified before the failure that locks had committed, so a burst larger than `lockout.threshold` was
@@ -5386,7 +5386,7 @@ of locks. The development agent would revisit the `Retry-After` of an attempt re
 
 ### Q-AUTH-172 · A session is created only for an active principal
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `Create` locked the principal row to serialise logins and the session limit, but did not look at the status it locked. A disable
 ends the sessions it knows about and holds the row until it commits; a login that waited for that lock then wrote a session for
@@ -5406,7 +5406,7 @@ sees nothing to revisit here.
 
 ### Q-AUTH-173 · No Basic challenge for browsers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-002 named `Basic realm="quader"` as the challenge of every route outside the management API, so package clients
 answer it with their configured credentials. A browser answers the same challenge with its native login dialog: on the
@@ -5429,7 +5429,7 @@ client starts sending Fetch Metadata, or when (c) is wanted for download links.
 
 ### Q-AUTH-174 · The identity writes take the caller's transaction (Tx forms)
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTH-46 chose a context that joins the transaction (`principal.Join`, `principal.Joinable`). The format contract and the
 repository area use the explicit form (`repository.Service.CreateTx`), and four call sites of the management API relied on the hidden one.
@@ -5455,7 +5455,7 @@ the same, when a shared form in `meta` becomes worth it.
 
 ### Q-AUTH-175 · The browser login routes are an edge package over plain calls of the login domain
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `oidc.Service` wrote the cookies, redirects, problems and the error page of `/auth/` itself, and got the edge functions
 (problem writer, client address, event source, origin) injected as options. A domain package that renders HTML and holds
@@ -5483,7 +5483,7 @@ device flow), which would be a third caller of the same domain calls.
 
 ### Q-AUTH-176 · The local login is admitted before its body is read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `POST /auth/local/login` checks, in this order, the origin (R-AUTH-012), the flow-start limit of the client address
 (R-AUTH-038), whether the account is usable, and only then reads the body. The order is observable: a request over the limit, or one to a
@@ -5506,7 +5506,7 @@ the limiter moves to the chain as a stage, when `AdmitLocalLogin` shrinks to the
 
 ### Q-AUTH-177 · The login options ignore the session cookie
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a browser keeps `__Host-qdr_session` after its session ended (`idle_timeout`, `absolute_timeout`, an end by an
 administrator). The UI then calls `GET /api/v1/auth/login-options` with it; the stage evaluated the cookie, answered `401
@@ -5536,7 +5536,7 @@ one route only, `whoami`, where the window this block named is one request wide.
 
 ### Q-AUTH-178 · The last use of a token is recorded through a write-only buffer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the token screens offer the filter "Not used for (days)", which sends `lastUsedBefore`. R-AUTH-031 was P1 and nothing wrote
 `api_token.last_used_at`, so the filter matched every token, and the manual said so (found on 2026-11-01). The owner's rule for the
@@ -5567,7 +5567,7 @@ distinct tokens (the batch is one statement with one row per token) showed up in
 
 ### Q-AUTH-179 · The break-glass status names the state of the password
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `status.breakGlass` of `GET /api/v1/settings/auth` held `enabled` and `lockedUntil`. With the account enabled and no
 `auth.break_glass.password_file` (Q-AUTH-33), or a rotated file that does not hold a usable password (Q-AUTH-14), every local sign-in is
@@ -5593,7 +5593,7 @@ this if replicas disagree often enough to need a per-replica list.
 
 ### Q-AUTH-180 · What counts as a use of a token, and whose clock writes it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTH-178 records the last use. Three details decide whether the column can be trusted. `Check` noted the use before the stage
 applied the endpoint binding and read the owner's groups, so a stolen token tried on an endpoint it is not bound to moved `last_used_at`
@@ -5618,7 +5618,7 @@ clocks. The development agent would revisit this if a second consumer of `Check`
 
 ### Q-AUTH-181 · Every request waits for a shared session lookup under its own context
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: while the change log is stale the session store shares one query per cookie between concurrent requests (R-AUTH-023). The
 request that started the query ran it inline on a context cut loose from its own cancellation with a 10 s bound, so it alone ignored its
@@ -5637,7 +5637,7 @@ the goroutines showed up in a profile, then with a small worker. **Applied in th
 
 ### Q-AUTH-182 · The endpoint token-type check belongs to the token service, and a rotation applies it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the refusal of a binding to an endpoint that does not accept the token's type (R-EP-011) was made by the API handlers and the
 command, three call sites around the service. `CreateServiceAccountToken` ran it before it decided whether the caller may create the token,
@@ -5665,7 +5665,7 @@ override that rebinds the successor.
 
 ### Q-AUTH-183 · The stage records the last use through an input of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the stage found `NoteUse` by asserting the token validator to `UseNoter`. A validator that wraps the token service would silently stop
 the recording, and the last-used time (R-AUTH-031) would freeze without an error.
@@ -5681,7 +5681,7 @@ type assertion. The development agent would revisit this if a second stage-level
 
 ### Q-AUTH-184 · One liveness rule for Validate and Peek, and a recovered shared lookup
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `Peek` (Q-API-184) and `checkDeadlines` each spelled out the two deadline conditions. And the shared session lookup (Q-AUTH-181) runs in a
 goroutine that no HTTP server recovers: a panic in the query would end the process, where before it ended one request, and leave `f.done` open.
@@ -5697,7 +5697,7 @@ signed in, so it should exist once. The development agent would revisit this if 
 
 ### Q-AUTH-185 · A peek uses the session cache and does not fill it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `Store.Peek` (Q-API-184) resolved a cookie through `lookup`, which fills the session cache on a miss. The redirect of `/ui/` right after a
 sign-in therefore cached the session on the replica that answered it, before any request had validated it. The cache holds a row for `auth.tokens.cache_ttl`
@@ -5722,7 +5722,7 @@ Test: `TestR_AUTH_023_PeekLeavesTheCacheAsItFound`.
 
 ### Q-AUTH-186 · The stage learns an API-key route from the dispatcher's own match
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTH-001 item 1 examines `X-NuGet-ApiKey` only on the API-key endpoints, and a route declares that it is one (`Route.APIKey`,
 Q-ARCH-266). The authentication stage is stage 6 of the chain and runs before the router hands the request to the dispatcher, which is where the
@@ -5751,7 +5751,7 @@ dispatcher instead of matching again.
 
 ### Q-AUTH-187 · The session cookie is refused on an API-key route by its declaration, not only by its method
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-012 says the cookie is accepted for `GET` and `HEAD` only and never on API-key endpoints, because a cross-site form can send `POST`,
 which is the relist method. The path rule of R-AUTH-001 item 3 already ignores the cookie for every unsafe method on `/api/<format>/`, and NuGet's
@@ -5773,7 +5773,7 @@ showed the extra match in a profile, then with (c) instead.
 
 ### Q-AUTH-188 · The write cases of E1.11 each get a token of their own, and a guard holds them to the write budget
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the cases R-API-014 and R-API-052 of `TestE1_11Scatter` (E1.11, set `access-long`) sent their writes with one
 administrator token. The write class of [api-and-ui.md](api-and-ui.md) R-API-016 admits 50 requests per token in a sliding
@@ -5810,7 +5810,7 @@ Evidence (kind, 2026-11-02, e0c2cfa plus this change):
 
 ### Q-AUTH-79 · How the end-to-end tests drive the browser login of E1.1 and disable the break-glass account
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E1.1 and R-AUTH-042 need browser logins through the Ingress against the test IdP, 50 of them in one run, each
 possibly with its start, its IdP page and its callback on three different replicas, and the break-glass account disabled
@@ -5836,7 +5836,7 @@ condition is a Keycloak change of the form markup, or the first UI journey that 
 
 ### Q-AUTH-151 · Token scope patterns are validated by the authorization validators
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-AUTH-024 says a malformed scope answers 400 `invalid_scope`. The scope validation checked only length and control characters, so a
 malformed repository selector, package pattern or path pattern was stored and admitted nothing, silently.
@@ -5854,7 +5854,7 @@ malformed repository selector, package pattern or path pattern was stored and ad
 
 ### Q-AUTH-189 · The rules of a project service account are checked in the creating transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded in part by [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones): a project's service account is named within the project without the prefix, so the checks `project_prefix_required` and `name_reserved_by_project` and the window of H-399 go; the project comes from the path of the project's routes, not from a `project` member.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones): a project's service account is named within the project without the prefix, so the checks `project_prefix_required` and `name_reserved_by_project` and the window of H-399 go; the project comes from the path of the project's routes, not from a `project` member.
 
 Context: Q-AUTHZ-169 and Q-AUTHZ-176 give a project service account its project and a name that starts with the project's key; a global account takes no such name.
 
@@ -5871,7 +5871,7 @@ Context: Q-AUTHZ-169 and Q-AUTHZ-176 give a project service account its project 
 
 ### Q-AUTH-190 · A project administrator issues, sees and revokes the tokens of its project's accounts through the token service's own rule
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded in part by [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner): the Owner of the project issues, sees and revokes these tokens, with the same bounds; the switch `managePolicies` and the answer `project_switch_off` go.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner): the Owner of the project issues, sees and revokes these tokens, with the same bounds; the switch `managePolicies` and the answer `project_switch_off` go.
 
 Context: Q-AUTHZ-177 lets a project administrator issue a token for a project service account and bounds it. Open: where the bound lives, and what the list, the read and the revocation show.
 
@@ -5888,7 +5888,7 @@ Context: Q-AUTHZ-177 lets a project administrator issue a token for a project se
 
 ### Q-AUTH-191 · A project service account joins no group, in the code and in the schema
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTHZ-175 refuses a project service account as a group member (422 `project_account_not_groupable`); the trigger `AI002` is the backstop.
 
@@ -5905,7 +5905,7 @@ Context: Q-AUTHZ-175 refuses a project service account as a group member (422 `p
 
 ### Q-AUTH-192 · A token a project administrator issues is not self-rotatable
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-AUTHZ-177 bounds a token a project administrator issues by the installation's maximum for service-account tokens, and Q-AUTH-190 keeps the rotation from the delegate. The security audit of phase 5a found that the create still passed `selfRotatable`: the token service did not refuse it, and `POST /tokens/current/rotate` gives each successor the original lifetime (R-AUTH-030), so the partner holding the token renews it for as long as it keeps rotating, beyond any end the project administrator set and without the switch `managePolicies`.
 
@@ -5923,7 +5923,7 @@ Context: Q-AUTHZ-177 bounds a token a project administrator issues by the instal
 
 ### Q-AUTH-193 · The key and the hyphen alone are no project name, and the schema's refusal answers 422
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded by [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones): a project's service accounts and repositories carry no prefix of the project key, so there is no prefix to complete and `AI003` no longer checks one.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded by [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones): a project's service accounts and repositories carry no prefix of the project key, so there is no prefix to complete and `AI003` no longer checks one.
 
 Context: the trigger `AI003` of migration `00019_projects.sql` refuses a project service account whose name is the key and the hyphen alone (`web-`), while `bindProject` only asked for the prefix. Such a create passed the code's check, failed in the trigger and, with `AI003` unmapped, answered 500; the UI prefills `web-`.
 
@@ -5941,7 +5941,7 @@ Context: the trigger `AI003` of migration `00019_projects.sql` refuses a project
 
 ### Q-AUTH-194 · The e2e sign-ins wait out the break-glass rotation hold
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the internal-secrets-operator rotates `quader-break-glass` every 24 h on the dev cluster (`iso.gtrfc.com/rotate: 24h`); for `login.break_glass.rotation_hold` (2 m) after the replicas notice the new file, the local login answers 503 `break_glass_rotating` with a `Retry-After` (R-AUTH-014, Q-AUTH-14). A `TestE1_11Journeys` run on 2026-11-02, two minutes after a rotation, failed `01-sign-in` and `02-repository-and-files` at the break-glass sign-in. A fresh cluster in CI never meets the window.
 
@@ -5960,7 +5960,7 @@ Context: the internal-secrets-operator rotates `quader-break-glass` every 24 h o
 
 ### Q-AUTH-195 · Any authenticated caller reads an avatar
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the UI shows the avatar of other users: in the member lists of groups and projects, in the user list of an administrator, next to an audit row. The avatar is personal data a user chose to publish inside the installation (R-API-055).
 
@@ -5978,7 +5978,7 @@ Context: the UI shows the avatar of other users: in the member lists of groups a
 
 ### Q-AUTH-196 · A user sets and removes only their own avatar, an administrator removes any
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: an avatar is the user's own choice, and an image can be unwelcome (R-API-055); somebody has to be able to take it down.
 
@@ -5996,7 +5996,7 @@ Context: an avatar is the user's own choice, and an image can be unwelcome (R-AP
 
 ### Q-AUTH-197 · Setting and removing an avatar are two identity events without image bytes
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: R-OPS-016 requires every change of a user to be an audit event written with the change. An avatar is a member of the user's profile, set by the user and removed by the user or an administrator.
 
@@ -6014,7 +6014,7 @@ Context: R-OPS-016 requires every change of a user to be an audit event written 
 
 ### Q-AUTH-198 · A disable or deletion journals every token it revokes, and clearing auto-join is journaled
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: a security review of the revocation journal (R-HA-054) found two identity changes that removed access without an entry.
 A user or service account disabled with `revokeTokens`, or deleted, lost its tokens in one statement and journaled only the
@@ -6043,7 +6043,7 @@ growth from mass revocations becomes a retention problem.
 
 ### Q-AUTH-199 · A token whose scope does not inherit sees, revokes and rotates only itself and the tokens derived from it
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: the token operations admitted the owner of a token by ownership alone. `DELETE /api/v1/tokens/{id}` revoked any
 token of the caller's principal, `POST /api/v1/tokens/{id}/rotate` rotated any PAT of the owner (and a SAT of the same
@@ -6104,7 +6104,7 @@ Tests: `TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly` (a token
 (the line across a self-rotation, a narrowed SAT with `tokens:read`, an administrator account's `admin: true` SAT).
 ### Q-AUTH-205 · `user.updated` carries the pending identity links it removed, and the replay removes them
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: F-72. `PATCH /api/v1/users/{username}` with `identities` removes the pending links it leaves out
 (`IdentityReplaceIdentities` in `UpdateUser`). An administrator removes one when the provider's account of that username is
@@ -6126,7 +6126,7 @@ agent would revisit (b) if SCIM (R-AUTH-039) becomes a second producer of identi
 
 ### Q-AUTH-206 · A group renamed after the restore point is detached from group synchronization, not renamed
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: F-72. Group synchronization fills a group by name (R-AUTH-008). Renaming a group away from the name the identity provider
 fills cuts it off from the provider's group; a restore brings the old name back, and the next login fills the group, with its role
@@ -6157,7 +6157,7 @@ identity provider account maps to); the warning says so, and the break-glass acc
 
 ### Q-AUTH-207 · The token lifetime maxima are journaled, and the replay lowers each to the smaller value
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: F-72 asked to revisit R-AUTH-041's sentence that the token lifetime fields are not part of the entry of
 `settings.auth.changed`. That sentence had no decision of its own: Q-AUTH-18 decided only that the entry is written on every
@@ -6179,7 +6179,7 @@ R-HA-054; `internal/auth/token/settings.go` (`Update`), `journal_replay.go`.
 
 ### Q-AUTH-208 · A shared credential lookup belongs to no request
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a finding of `TestHAFaults_PostgresOutage` (nightly runs 42677190569 and 42716465112): 1,893 and 2,137 requests during the outage ended at the client's 45 s or with a `500`, where R-HA-007 says a request stalls for up to `database.retry.max_elapsed` (30 s) and then answers `503`. The server's log places them all in the authentication stage: 484 `503` and 217 `500` on one replica, no principal, durations of 41 to 45 s, against requests past authentication that ended at 30.0 s. `principal.Flights`, which shares the token, principal and settings lookups while the freshness gate is closed, ran the lookup on the context of the request that started it and let a joined request run again if the error was a context error. The error of a used-up budget is one, as `Unavailable` keeps `context.DeadlineExceeded` as its cause: every joined request started a second lookup with a budget of its own, 60 s in all. And a starter whose client left at 45 s handed its `context.Canceled` to the requests that had joined it, which `DBErr` maps to a `500`. Reproduced by `TestR_AUTH_023_FlightsShareOnlyYoungLookups` (two lookups where one is due). The session store had this rule since Q-AUTH-181; `Flights` had not followed.
 
@@ -6193,7 +6193,7 @@ Context: a finding of `TestHAFaults_PostgresOutage` (nightly runs 42677190569 an
 
 ### Q-AUTH-209 · A token and a service account state whether the owner holds the administrator role
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Amended by [Q-AUTH-428](#q-auth-428--the-administrator-role-of-a-token-owner-or-a-service-account-is-shown-only-to-a-holder-of-identitiesread-and-to-the-owner-itself):**
 the two fields are present only for a caller who holds `identities:read`, and `ownerIsAdmin` also on the caller's own tokens.
 
@@ -6280,7 +6280,7 @@ R-UI-056; [visibility.md](../security/visibility.md) (H-882 closed).
 
 ### Q-AUTH-232 · The default endpoint's `auth.anonymous` is the operator's ceiling of public content, and the runtime switch goes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -6303,7 +6303,7 @@ operator needs anonymous access on the default endpoint for something that is no
 
 ### Q-AUTH-233 · The built-in row of `authenticated` goes, the row of `anonymous` stays as an actor
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6320,7 +6320,7 @@ left. The development agent records no revisit condition.
 
 ### Q-AUTH-234 · The external flag is created with the user's row, moves the user's ETag, and asks its gate only when it changes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6340,7 +6340,7 @@ the status from both.
 
 ### Q-AUTH-235 · The 401 that the decision point answers to a caller without a credential takes the challenge of the route's family where the problem is written
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6383,7 +6383,7 @@ users silently lose the memberships from it, and with `keep` they keep membershi
 
 ### Q-AUTH-401 · The return of the claim is an event of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6401,7 +6401,7 @@ catalogue gets a general notion of a state that is entered and left, of which th
 
 ### Q-AUTH-402 · A warning is an outcome of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the event table called the severity of `user.groups.claim_missing` `warning`, the code wrote it with the outcome
 `failure`, and the audit model has an outcome (`success`, `failure`, `denied`) and no severity; the list shows the outcome.
@@ -6429,7 +6429,7 @@ table), R-OPS-017 (the filter); [api-and-ui.md](api-and-ui.md) R-UI-037 (the lis
 
 ### Q-AUTH-403 · The state of the claim is compared and written under the lock of the identity's row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6450,7 +6450,7 @@ new home. The development agent records no revisit condition.
 Status: **Decided by the owner on 2026-11-19** for the outcome ("Option A", W-21): a browser whose session has ended lands on the
 sign-in screen, which says so and offers to sign in or, while there is public content, to continue without signing in; it does not
 run on silently as a visitor, and the server does not count a dead cookie as no credential. **Decided by the development agent**
-for how the cookie goes — selected from the options below; the owner reviews it at the walkthrough.
+for how the cookie goes — selected from the options below; it stands until the owner objects.
 
 Context: a browser keeps `__Host-qdr_session` after its session ended (`idle_timeout`, `absolute_timeout`, an end by an
 administrator); the cookie is `HttpOnly`, so the UI cannot delete it. The stage answers it with `401 session_expired` on every
@@ -6486,7 +6486,7 @@ in [stage_whoami_test.go](../../internal/auth/stage_whoami_test.go).
 
 ### Q-AUTH-411 · The cookies are cleared in the answer, after what the stage records; a session that cannot be checked keeps its cookie
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: before the stage answers `session_expired` it has done what it does for every refused session cookie: the validator has
 read the session (cache or row, R-AUTH-023), ended a row whose idle or absolute deadline has passed (R-AUTH-010; neither end is
@@ -6506,7 +6506,7 @@ else; a 503 is no verdict. The development agent records no revisit condition.
 
 ### Q-AUTH-412 · Every refused cookie gets the same clearing answer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the validator refuses a cookie of the wrong form without a lookup, and a well-formed one that names no session, an ended
 one, a revoked one or one of a disabled user after its lookup (`Store.Validate`); all of them are `session.ErrInvalid`, and the stage
@@ -6525,7 +6525,7 @@ answer" of `TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie`.
 
 ### Q-AUTH-413 · Only `GET` and `HEAD` clear, with `no-store` and the challenge of the route
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `whoami` is a `GET` route. The stage evaluates the session cookie on `/api/v1` for every method, before the CSRF check
 of R-AUTH-012, so a refused cookie on an unsafe method answers `session_expired` before any CSRF check runs. The sign-in and the
@@ -6545,7 +6545,7 @@ agent records no revisit condition.
 
 ### Q-AUTH-414 · Every replica answers the same; the endpoint rule decides first
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a session ended on one replica (a sign-out, an end by an administrator) reaches the others through the change area
 `auth` within `auth.revocation_bound`, or through their read of the row while the change log is stale (R-AUTH-023); a deadline
@@ -6565,7 +6565,7 @@ without sessions and a token beside the cookie in `TestR_AUTH_002_WhoamiClearsAn
 
 ### Q-AUTH-415 · A technical token is a named line of secrets of a service account, and its identity is the budget's subject
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The model
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The model
 is the owner's (W-26 decisions 6, 12, 13 of 2026-11-19); its form in the schema is the development agent's.
 
 Context: a token row is replaced on rotation (R-AUTH-030 writes a new row with `rotated_from`), so a token's ID cannot carry a budget
@@ -6588,7 +6588,7 @@ counts against its user).
 
 ### Q-AUTH-416 · An ended technical token gets a new secret and keeps its name, its budget and its history
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6605,7 +6605,7 @@ should require a fresh review of the token's scope (it does: the request names t
 
 ### Q-AUTH-417 · A repository's service accounts are administered by the project's Owners
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6623,7 +6623,7 @@ whole project.
 
 ### Q-AUTH-418 · The command issues a secret of a named technical token, and the migration deletes the stored SATs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: every SAT is a secret of a technical token (R-AUTH-045), so `quader admin token create` needs one, and the SATs stored before
 technical tokens existed name none.
@@ -6642,7 +6642,7 @@ installation must keep its service-account tokens across the change.
 
 ### Q-AUTH-419 · An Owner of the project does not rotate the secret of a technical token; it issues a new one
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-181 shows an Owner the rotate action, while rotation of a SAT is an administrator's or the account's own (R-AUTH-030,
 Q-AUTHZ-177: a rotation copies the scope and the lifetime of a secret an administrator may have issued, non-expiring included).
@@ -6659,7 +6659,7 @@ agent would revisit this if rotation capped the successor at an Owner's bounds.
 
 ### Q-AUTH-420 · The delete of a technical token is declared with tokens:revoke
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6673,7 +6673,7 @@ would revisit this if a role held `identities:write` without `tokens:revoke`.
 
 ### Q-AUTH-421 · The command replaces a live secret only when it is told to, with `--replace`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `quader admin token create` refused while the technical token of its `--name` had a live secret (Q-AUTH-418), and its
 message named the rotation of the API, for which the caller needs a token. The command is the way in for an operator who holds
@@ -6696,7 +6696,7 @@ secret to keep working.
 
 ### Q-AUTH-422 · A skipped result of a group rule is an event of its own, recorded when the identity's set of them changes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTH-008 says that a result of a group rule that is no group name is "skipped with a warning event". The code
 skipped it and wrote a log line at every sign-in; the audit log had nothing. The owner's decision at W-14
@@ -6730,7 +6730,7 @@ acceptance criterion), R-AUTH-041 (the event table, **Warnings**). Code: `skippe
 
 ### Q-AUTH-423 · The break-glass events are warnings; the audit model has no severity
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTH-014 and the table of R-AUTH-041 called the severity of `auth.breakglass.login`, `auth.breakglass.locked` and
 `auth.breakglass.unlocked` "high". An audit event has an outcome and no severity
@@ -6762,7 +6762,7 @@ they write. Code: [events_login.go](../../internal/audit/events_login.go), `Unlo
 
 ### Q-AUTH-609 · A system scope item is declared as the permission of `x-quader-permission`, not in an extension of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Found by the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found by the
 reading of the findings on 2026-11-23: R-AUTH-025 and the extension table of R-API-002 named `x-quader-system-scope` as the declaration
 of the scope item that admits an administration operation; the API document declares no operation that way, and 241 of its 370
 operations declare `x-quader-permission: {permission: <capability>}`. The shared authorization step

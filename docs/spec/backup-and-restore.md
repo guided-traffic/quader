@@ -2120,11 +2120,11 @@ Acceptance criteria:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-BAK-1 · Form of the database part of a backup
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2156,7 +2156,7 @@ independence).
 
 ### Q-BAK-2 · Keeping a running backup's blobs away from garbage collection
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2184,7 +2184,7 @@ in key ranges.
 
 ### Q-BAK-3 · Blob layout in the target and incremental backups
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2209,7 +2209,7 @@ run (above about 50 million objects), which would call for per-backup delta list
 
 ### Q-BAK-4 · Where run state and the one-at-a-time rule live
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2235,7 +2235,7 @@ R-BAK-012 (`Forbid`, exit `3` as `FailJob`).
 
 ### Q-BAK-5 · Derived state that outlives the old database
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2290,7 +2290,7 @@ provider that the owner does not trust with personal data.
 
 ### Q-BAK-7 · Restore target: empty installation only, or reuse of an existing blob store
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2310,7 +2310,7 @@ reference data set exceeds the recovery time an installation commits to.
 
 ### Q-BAK-8 · Restore with a newer Quader release
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2361,7 +2361,7 @@ and R-HA-051 still creates the second bucket `quader-backups`. The chart side of
 
 ### Q-BAK-10 · Resuming an interrupted restore
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A restore of a large installation runs for hours, and a node drain may happen at any time
 (INV-12). The question is what the next attempt does with a half-restored database.
@@ -2390,7 +2390,7 @@ gives the restore Job `restore.backoffLimit: 2` and the backup Job's pod failure
 
 ### Q-BAK-11 · Bounding a hung backup run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A run that hangs (a stuck connection, a store that accepts requests and never answers) keeps its
 pins, the one-active slot of R-BAK-010 and the CronJob's `Forbid`, so no further backup starts.
@@ -2418,7 +2418,7 @@ within `stall_timeout`, for example a single server-side copy that takes longer.
 
 ### Q-BAK-12 · The `backup` command in M0
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2437,7 +2437,7 @@ the M0 state is the command's reservation only.
 
 ### Q-BAK-13 · Where the manifest schema lives
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2452,7 +2452,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-14 · The package cut of the backup lane
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2467,7 +2467,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-15 · The S3 implementation of the target port is built in `internal/blob/s3`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2482,7 +2482,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-16 · The restore's fix-ups are a registry, not a list in the restore
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-157](../decisions.md#adr-157--the-backup-lane-is-cut-into-ports-formats-and-registries-that-its-work-packages-fill-in-files-of-their-own).
 
@@ -2499,7 +2499,7 @@ Its entry in the decision log: [ADR-157](../decisions.md#adr-157--the-backup-lan
 
 ### Q-BAK-17 · The to-copy set is inserted in batches with `unnest`, not with `COPY FROM STDIN`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2514,7 +2514,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-18 · The backup commands load their configuration as `CommandBackup`, and every failure maps to one exit code and one failure code
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2529,7 +2529,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-19 · The run store, the lease handle and the slot rule are shared contracts, built once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2544,7 +2544,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-27 · The S3 target is a second client of the blob store's client code, and a store without conditional writes gets a HEAD check
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2561,7 +2561,7 @@ A conditional create sends `If-None-Match: *` (PutObject, CompleteMultipartUploa
 
 ### Q-BAK-28 · `quader backup list --json` is flat: `schemaStep` and `keyIds` stand at the top of each entry
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2576,7 +2576,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-29 · A verify run stays in state `starting`; what verify and delete do with what they cannot judge
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2595,7 +2595,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-30 · The sweep builds its keep set only from blob lists it has proven, and a skipped or stopped sweep is a warning
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2610,7 +2610,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-31 · The restore uses one database connection
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2623,7 +2623,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-32 · The load stages the audit table and the tables with a CycleBreak column in temporary tables
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2636,7 +2636,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-33 · A restore writes nothing to the target; a missing schema fails check 4
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2649,7 +2649,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-34 · The journal and the blob store enter the restore as ports; the verification merges two sorted streams
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2662,7 +2662,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-36 · The backups screen refreshes as one load on the status screen's interval, and keeps pages the user has loaded
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2678,7 +2678,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-37 · How the badge of a run reads: green only for a run that ended well, `interrupted` neutral, a lease-expired run as stopped
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2693,7 +2693,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-35 · The gauges of the job are one evaluation of single-row reads per replica and 30 seconds
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2708,7 +2708,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-49 · The backup reads the blob bucket with `backup.source.credentials` when `separate_credentials` is set
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2723,7 +2723,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-41 · The summary finds the run that last listed the target among the newest runs of each operation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2739,7 +2739,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-42 · The verify gauges come from the newest finished verify run and the findings its result stores
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2754,7 +2754,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-43 · The restore's item store publishes nothing, refuses blob and job calls, and leaves the vulnerability hook out
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2767,7 +2767,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-23 · The database half of the snapshot is pgx code in `internal/meta/postgres`, its session settings are startup parameters, and the backup role holds one pooled connection
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2782,7 +2782,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-24 · A failure of the pruning phase after the manifest is a warning of the run, not a failed backup
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2797,7 +2797,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-25 · A prefix that holds backups or pool objects but no marker is exit 4
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2812,7 +2812,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-26 · The lease handle serialises a state change with a heartbeat
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2827,7 +2827,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-44 · A retry pod of the same Job takes over a dead run at once; any other pod meets the heartbeat rule
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-BAK-010 let a starting pod treat a run with a heartbeat younger than 3 × `heartbeat_interval` (45 s by default) as alive and exit `3`. A Job's retry pod after a `kill -9` or an OOM kill starts within seconds to a minute, so it would meet exactly that heartbeat, exit `3`, and the pod failure policy would fail the Job: the takeover the requirement describes would never happen for the case it was written for.
 
@@ -2845,7 +2845,7 @@ R-BAK-010 let a starting pod treat a run with a heartbeat younger than 3 × `hea
 
 ### Q-BAK-50 · The backup login writes its audit events through a function, not through INSERT on the audit trail
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2864,7 +2864,7 @@ Since then: the function also accepts the outcome `warning`, for `system.backup.
 
 ### Q-BAK-51 · A server-side copy is bounded by a deadline derived from the object's size, ticks the run through a callback on the object reference, and a copy that outlasts its bound makes the caller stream
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2881,7 +2881,7 @@ Streaming uploads of unknown size take their part size from `PutOptions.SizeHint
 
 ### Q-BAK-52 · The pruning phase reports a listing page as progress, bounds every delete by `finalize_timeout`, and keeps blob-list decoders small
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2896,7 +2896,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-53 · A long statement of the restore is progress for a bound, the streaming sink is bounded in memory, and a finished restore of the same backup is not an error
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2914,7 +2914,7 @@ A pod killed after the commit of step 9 and before its exit leaves a database wi
 
 ### Q-BAK-54 · A blob whose row is not ok is listed as damaged and not copied, and the previous blob list is verified while it streams
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2931,7 +2931,7 @@ The same change checks the previous blob list the way the sweep checks the lists
 
 ### Q-BAK-55 · Shutdown and exit codes of the create run: aborts have a deadline, a stall decides its exit code, a throttled wait is progress
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2946,7 +2946,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-45 · The restore drill runs in a second namespace of the dev cluster
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-BAK-021 and R-HA-060 name the drill: "restore the newest backup of the local profile into a second namespace with a fresh CloudNativePG cluster and a fresh SeaweedFS bucket". The suite needs the pieces of a second installation and a choice of where they run.
 
@@ -2964,7 +2964,7 @@ R-BAK-021 and R-HA-060 name the drill: "restore the newest backup of the local p
 
 ### Q-BAK-46 · The drill judges files by their bytes: untrashed items through the API, every referenced blob through the objects of the restored bucket
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-BAK-029 scenario 1 says that every untrashed and trashed file item returns bytes whose SHA-256 equals its digest, "`GET /files/…` (or the trash API)". The trash can has no API yet (R-STOR-022 is P1), so a trashed item cannot be fetched.
 
@@ -2982,7 +2982,7 @@ R-BAK-029 scenario 1 says that every untrashed and trashed file item returns byt
 
 ### Q-BAK-47 · The scenarios of R-BAK-029 that need no cluster run against the integration stack, the others on the cluster
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-BAK-029 lists ten scenarios and says "Go integration tests … plus an end-to-end drill in kind". The cut gave scenarios 1, 2, 5, 7 and 10 to the integration tier.
 
@@ -2999,7 +2999,7 @@ R-BAK-029 lists ten scenarios and says "Go integration tests … plus an end-to-
 
 ### Q-BAK-48 · The timings of scenario 9 are a JSON artifact of the drill, measured on the data of the drill
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Scenario 9 says the drill "reports the restore duration per phase, and the backup's copy throughput per mode (`server`, `stream`); the numbers are measured, not promised", and the acceptance criterion says the drill "publishes its timings as a job artifact".
 
@@ -3017,7 +3017,7 @@ Scenario 9 says the drill "reports the restore duration per phase, and the backu
 
 ### Q-BAK-60 · E5.12's CI bullets run in the backup and restore of `TestBackupJournal`, with the issuer double started by the set, against a restored installation configured like its source
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: roadmap E5.12 asks that a replayed disable of a CI mapping also suspends every later enabled mapping of its tier
 ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-020, Q-CI-11) and that a single-use subject token issued before the restore finished
@@ -3051,7 +3051,7 @@ would revisit it if `TestBackupJournal` passes 15 minutes on the dev cluster: th
 
 ### Q-BAK-61 · The completed event of a run with warnings is a warning
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a create run that ends `completed_with_warnings` left something out or could not clean up: a damaged source blob that
 is not in the backup (R-BAK-006), a pruning that failed after the manifest was written (Q-BAK-24), a sweep that was skipped.
@@ -3165,7 +3165,7 @@ Status: **Decided by the planner in the owner's absence** — selected from the 
 
 ### Q-BAK-70 · A backup reads the copies of a page of pins when it copies the page, not from the snapshot
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
@@ -3188,7 +3188,7 @@ snapshot and the copies of now. The development agent would revisit this if a pa
 
 ### Q-BAK-71 · A blob whose copies all failed, and one only because its connection did not answer, ends the run temporarily
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
@@ -3211,7 +3211,7 @@ the reconciliation's window left blobs on one connection for long enough to bloc
 
 ### Q-BAK-72 · The restore's copies are verified only when the process streamed and hashed every blob of step 3
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
@@ -3234,7 +3234,7 @@ development agent would revisit this if mixed restores turned out to be common.
 
 ### Q-BAK-73 · The credentials file of a journal reader is a list of elements keyed by the connection
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 

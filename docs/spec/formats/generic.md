@@ -555,11 +555,11 @@ generic-specific endpoint. A search that matches nothing returns an empty result
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-GENERIC-1 · The format is `generic`, flat paths, and the descriptor lists only implemented classes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The catalog says that the system's format sets list generic for every class, while M1 builds the
 local class only (Q-ROAD-1).
@@ -578,7 +578,7 @@ revisit this if the format selector in the UI needed to show unimplemented class
 
 ### Q-GENERIC-2 · Path limits of the generic format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-ARCH-005 fixes which segments `CleanPath` refuses, and leaves the maximum length open for
 `/files/`. R-ARCH-010 fixes 4 KiB for format routes.
@@ -599,7 +599,7 @@ segments.
 
 ### Q-GENERIC-3 · A path is a file or a folder, not both
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -615,7 +615,7 @@ The development agent would revisit this if object-store style prefixes became a
 
 ### Q-GENERIC-4 · Paths outside the include and exclude patterns answer 404 on read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -632,7 +632,7 @@ operators ask for read-only legacy paths.
 
 ### Q-GENERIC-5 · A generic virtual repository accepts members of every format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -649,7 +649,7 @@ hard to explain in the UI.
 
 ### Q-GENERIC-6 · A replacement answers 201, and a folder without its slash is redirected
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-GENERIC-004 says 201 for a new file and 200 for a repeat; it names the status of a replacement with different bytes only through "needs overwrite".
 
@@ -666,7 +666,7 @@ R-GENERIC-004 says 201 for a new file and 200 for a repeat; it names the status 
 
 ### Q-GENERIC-7 · The generic format implements the contract without routes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-ARCH-005 reads as one dispatcher registration per format ID. The protocol of generic is `/files/{repoKey}/{path...}`, which the generic layer
 serves for every repository of every format (R-STOR-007, R-EP-014). A prefix `/api/generic/` would have no operation behind it.
@@ -715,7 +715,7 @@ acceptance criterion of `09-guides.spec.ts`).
 
 ### Q-GENERIC-9 · curl receives the token as configuration on standard input
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner asked for the token in the environment variable `QUADER_TOKEN` and a header form without `.netrc`.
 A template never holds a token: it spells the reference `${QUADER_TOKEN}`, which the API rewrites by the credential
@@ -741,7 +741,7 @@ would make the function unnecessary.
 
 ### Q-GENERIC-10 · curl, wget and PowerShell are the clients of a file, each keeping the token off the command line
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 It supersedes Q-GENERIC-8.
 
 Context: R-GENERIC-017 puts a file's commands behind **Download**, a tab per client. The client model still cannot say that a client
@@ -765,7 +765,7 @@ standard input.
 
 ### Q-GENERIC-11 · A file deployed without a type gets one from its name, from a closed list of text, at the deploy
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: curl's `--upload-file` sends no type, and a browser knows none for a `.md` file; such a `README.md` read as
 `application/octet-stream` on its page (W-30, B.3). The type decides what a browser does with the file when it is opened from Quader's
@@ -787,7 +787,7 @@ development agent would revisit this when the owner names a text type that is re
 
 ### Q-GENERIC-12 · The type of a form's body is no file's type
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: GNU wget sends `Content-Type: application/x-www-form-urlencoded` with `--body-file` unless told otherwise, and PowerShell's
 `Invoke-WebRequest` may send it for a body without `-ContentType`. Stored, every file uploaded with the snippets of R-GENERIC-017 would
@@ -808,7 +808,7 @@ form bodies on purpose.
 
 ### Q-GENERIC-13 · wget reads its configuration from a file of its own that the function removes
 
-Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the owner objects.
 It amends Q-GENERIC-10 for wget.
 
 Context: the function of Q-GENERIC-10 handed wget its configuration as `--config=/dev/stdin` with a here-document. Run once against a
@@ -840,7 +840,7 @@ from standard input again.
 
 ### Q-GENERIC-14 · An anonymous reader's wget runs without a configuration file
 
-Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the owner objects.
 It amends Q-GENERIC-13 for `credentials=none`.
 
 Context: for `credentials=none` the API drops the line that holds the token's reference, so the function of Q-GENERIC-13 created a file

@@ -15,14 +15,14 @@ one it worked out the options, selected one of them and recorded the reasoning o
 page; the status line of a question decided by the owner, a planner or a builder says so. The owner
 reviews the development agent's choices at the walkthrough of the first prototype and objects to whatever
 he dislikes. Until then every entry outside the owner constraints carries the status *Decided by
-the development agent — owner review at the walkthrough*, and development proceeds on it.
+the development agent — it stands until the owner objects*, and development proceeds on it.
 
 **Status values.**
 
 | Status | Meaning |
 |---|---|
 | Accepted (owner constraint) | Fixed by the project owner ([owner constraints](spec/README.md#owner-constraints)). Not reopened by the spec pages or decided by the development agent; a page that finds one costly raises a question for the owner. |
-| Decided by the development agent — owner review at the walkthrough | The design the spec pages build on: the invariants and every option the development agent selected from the options a question's page documents. Becomes *Accepted* when the owner confirms it at the walkthrough; an objection there leads to a new entry that supersedes it. |
+| Decided by the development agent — it stands until the owner objects | The design the spec pages build on: the invariants and every option the development agent selected from the options a question's page documents. No guided walkthrough confirms it (the owner's decision of 2026-11-30): it stands until the owner objects, and becomes *Accepted* when he confirms it; an objection leads to a new entry that supersedes it. |
 | Accepted | Confirmed by the owner. |
 | Superseded by ADR-*n* | Replaced; the entry stays for the record. |
 
@@ -75,157 +75,157 @@ checked every earlier decision against them:
 | [ADR-009](#adr-009--pull-through-proxy-for-external-package-sources) | Pull-through proxy for external package sources | Accepted (owner constraint) |
 | [ADR-010](#adr-010--every-catalog-format-npm-and-nuget-first) | Every catalog format, npm and NuGet first | Accepted (owner constraint) |
 | [ADR-011](#adr-011--quader-is-a-self-contained-white-label-product) | Quader is a self-contained, white-label product | Accepted (owner constraint) |
-| [ADR-012](#adr-012--one-toolchain-one-image-inv-1) | One toolchain, one image (INV-1) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-013](#adr-013--one-binary-roles-split-from-the-start-identical-replicas-per-role-inv-2) | One binary, roles split from the start, identical replicas per role (INV-2) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-014](#adr-014--postgresql-is-the-system-of-record-valkey-holds-only-shared-ephemeral-state-inv-3) | PostgreSQL is the system of record; Valkey holds only shared ephemeral state (INV-3) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-015](#adr-015--content-addressed-blob-store-on-s3-inv-4) | Content-addressed blob store on S3 (INV-4) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-016](#adr-016--repository-model-local-remote-virtual-inv-5) | Repository model: local, remote, virtual (INV-5) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-017](#adr-017--url-layout-on-two-listeners-inv-6) | URL layout on two listeners (INV-6) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-018](#adr-018--humans-authenticate-only-through-an-external-oidc-provider-inv-7) | Humans authenticate only through an external OIDC provider (INV-7) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-019](#adr-019--quader-issues-opaque-prefixed-tokens-inv-8) | Quader issues opaque, prefixed tokens (INV-8) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-020](#adr-020--deny-by-default-allow-only-permission-policies-inv-9) | Deny by default, allow-only permission policies (INV-9) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10) | GitLab CI identity through ID-token exchange (INV-10) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-022](#adr-022--pull-through-proxy-semantics-inv-11) | Pull-through proxy semantics (INV-11) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-023](#adr-023--high-availability-and-horizontal-scale-on-ha-postgresql-ha-valkey-and-s3-inv-12) | High availability and horizontal scale on HA PostgreSQL, HA Valkey and S3 (INV-12) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-024](#adr-024--the-helm-chart-is-the-supported-deployment-inv-13) | The Helm chart is the supported deployment (INV-13) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-025](#adr-025--npm-and-nuget-v3-are-the-mvp-formats-inv-14) | npm and NuGet v3 are the MVP formats (INV-14) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-026](#adr-026--one-configuration-file-plus-database-held-configuration-inv-15) | One configuration file plus database-held configuration (INV-15) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-027](#adr-027--structured-logs-prometheus-metrics-otlp-traces-audit-in-postgresql-inv-16) | Structured logs, Prometheus metrics, OTLP traces, audit in PostgreSQL (INV-16) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-028](#adr-028--the-ui-uses-only-the-public-api-inv-17) | The UI uses only the public API (INV-17) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-029](#adr-029--formats-are-compiled-in-plug-ins-behind-a-narrow-host-interface) | Formats are compiled-in plug-ins behind a narrow host interface | Decided by the development agent — owner review at the walkthrough |
-| [ADR-030](#adr-030--one-origin-for-ui-api-and-package-content) | One origin for UI, API and package content | Decided by the development agent — owner review at the walkthrough |
-| [ADR-031](#adr-031--caches-validate-themselves-notifications-only-evict-early) | Caches validate themselves; notifications only evict early | Decided by the development agent — owner review at the walkthrough |
-| [ADR-032](#adr-032--stored-secrets-are-sealed-under-a-key-ring-the-operator-supplies) | Stored secrets are sealed under a key ring the operator supplies | Decided by the development agent — owner review at the walkthrough |
-| [ADR-033](#adr-033--versioning-promises-per-surface-and-a-schema-compatibility-gate) | Versioning promises per surface and a schema compatibility gate | Decided by the development agent — owner review at the walkthrough |
-| [ADR-034](#adr-034--one-postgresql-job-table-for-maintenance-api-operations-and-internal-work) | One PostgreSQL job table for maintenance, API operations and internal work | Decided by the development agent — owner review at the walkthrough |
-| [ADR-035](#adr-035--virtual-resolution-in-three-tiers-decided-per-member) | Virtual resolution in three tiers, decided per member | Decided by the development agent — owner review at the walkthrough |
-| [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) | Dependency-confusion protection through namespace claims and pin rules | Decided by the development agent — owner review at the walkthrough |
-| [ADR-037](#adr-037--one-name-pattern-syntax-most-specific-wins-applied-to-every-protocol-request) | One name-pattern syntax, most specific wins, applied to every protocol request | Decided by the development agent — owner review at the walkthrough |
-| [ADR-038](#adr-038--upstream-failures-classified-outcomes-a-shared-circuit-bounded-stale-serving) | Upstream failures: classified outcomes, a shared circuit, bounded stale serving | Decided by the development agent — owner review at the walkthrough |
-| [ADR-039](#adr-039--egress-address-checks-after-dns-resolution-for-every-remote-connection) | Egress address checks after DNS resolution for every remote connection | Decided by the development agent — owner review at the walkthrough |
-| [ADR-040](#adr-040--strict-repository-configuration-documents-and-asynchronous-deletion) | Strict repository configuration documents and asynchronous deletion | Decided by the development agent — owner review at the walkthrough |
-| [ADR-041](#adr-041--the-database-row-decides-whether-a-blob-exists) | The database row decides whether a blob exists | Decided by the development agent — owner review at the walkthrough |
-| [ADR-042](#adr-042--race-free-garbage-collection-with-a-grace-period) | Race-free garbage collection with a grace period | Decided by the development agent — owner review at the walkthrough |
-| [ADR-043](#adr-043--object-store-outage-no-local-queue-and-201-means-durable) | Object-store outage: no local queue, and 201 means durable | Decided by the development agent — owner review at the walkthrough |
-| [ADR-044](#adr-044--a-trash-can-that-also-covers-overwrites-p1) | A trash can that also covers overwrites (P1) | Decided by the development agent — owner review at the walkthrough |
+| [ADR-012](#adr-012--one-toolchain-one-image-inv-1) | One toolchain, one image (INV-1) | Decided by the development agent — it stands until the owner objects |
+| [ADR-013](#adr-013--one-binary-roles-split-from-the-start-identical-replicas-per-role-inv-2) | One binary, roles split from the start, identical replicas per role (INV-2) | Decided by the development agent — it stands until the owner objects |
+| [ADR-014](#adr-014--postgresql-is-the-system-of-record-valkey-holds-only-shared-ephemeral-state-inv-3) | PostgreSQL is the system of record; Valkey holds only shared ephemeral state (INV-3) | Decided by the development agent — it stands until the owner objects |
+| [ADR-015](#adr-015--content-addressed-blob-store-on-s3-inv-4) | Content-addressed blob store on S3 (INV-4) | Decided by the development agent — it stands until the owner objects |
+| [ADR-016](#adr-016--repository-model-local-remote-virtual-inv-5) | Repository model: local, remote, virtual (INV-5) | Decided by the development agent — it stands until the owner objects |
+| [ADR-017](#adr-017--url-layout-on-two-listeners-inv-6) | URL layout on two listeners (INV-6) | Decided by the development agent — it stands until the owner objects |
+| [ADR-018](#adr-018--humans-authenticate-only-through-an-external-oidc-provider-inv-7) | Humans authenticate only through an external OIDC provider (INV-7) | Decided by the development agent — it stands until the owner objects |
+| [ADR-019](#adr-019--quader-issues-opaque-prefixed-tokens-inv-8) | Quader issues opaque, prefixed tokens (INV-8) | Decided by the development agent — it stands until the owner objects |
+| [ADR-020](#adr-020--deny-by-default-allow-only-permission-policies-inv-9) | Deny by default, allow-only permission policies (INV-9) | Decided by the development agent — it stands until the owner objects |
+| [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10) | GitLab CI identity through ID-token exchange (INV-10) | Decided by the development agent — it stands until the owner objects |
+| [ADR-022](#adr-022--pull-through-proxy-semantics-inv-11) | Pull-through proxy semantics (INV-11) | Decided by the development agent — it stands until the owner objects |
+| [ADR-023](#adr-023--high-availability-and-horizontal-scale-on-ha-postgresql-ha-valkey-and-s3-inv-12) | High availability and horizontal scale on HA PostgreSQL, HA Valkey and S3 (INV-12) | Decided by the development agent — it stands until the owner objects |
+| [ADR-024](#adr-024--the-helm-chart-is-the-supported-deployment-inv-13) | The Helm chart is the supported deployment (INV-13) | Decided by the development agent — it stands until the owner objects |
+| [ADR-025](#adr-025--npm-and-nuget-v3-are-the-mvp-formats-inv-14) | npm and NuGet v3 are the MVP formats (INV-14) | Decided by the development agent — it stands until the owner objects |
+| [ADR-026](#adr-026--one-configuration-file-plus-database-held-configuration-inv-15) | One configuration file plus database-held configuration (INV-15) | Decided by the development agent — it stands until the owner objects |
+| [ADR-027](#adr-027--structured-logs-prometheus-metrics-otlp-traces-audit-in-postgresql-inv-16) | Structured logs, Prometheus metrics, OTLP traces, audit in PostgreSQL (INV-16) | Decided by the development agent — it stands until the owner objects |
+| [ADR-028](#adr-028--the-ui-uses-only-the-public-api-inv-17) | The UI uses only the public API (INV-17) | Decided by the development agent — it stands until the owner objects |
+| [ADR-029](#adr-029--formats-are-compiled-in-plug-ins-behind-a-narrow-host-interface) | Formats are compiled-in plug-ins behind a narrow host interface | Decided by the development agent — it stands until the owner objects |
+| [ADR-030](#adr-030--one-origin-for-ui-api-and-package-content) | One origin for UI, API and package content | Decided by the development agent — it stands until the owner objects |
+| [ADR-031](#adr-031--caches-validate-themselves-notifications-only-evict-early) | Caches validate themselves; notifications only evict early | Decided by the development agent — it stands until the owner objects |
+| [ADR-032](#adr-032--stored-secrets-are-sealed-under-a-key-ring-the-operator-supplies) | Stored secrets are sealed under a key ring the operator supplies | Decided by the development agent — it stands until the owner objects |
+| [ADR-033](#adr-033--versioning-promises-per-surface-and-a-schema-compatibility-gate) | Versioning promises per surface and a schema compatibility gate | Decided by the development agent — it stands until the owner objects |
+| [ADR-034](#adr-034--one-postgresql-job-table-for-maintenance-api-operations-and-internal-work) | One PostgreSQL job table for maintenance, API operations and internal work | Decided by the development agent — it stands until the owner objects |
+| [ADR-035](#adr-035--virtual-resolution-in-three-tiers-decided-per-member) | Virtual resolution in three tiers, decided per member | Decided by the development agent — it stands until the owner objects |
+| [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) | Dependency-confusion protection through namespace claims and pin rules | Decided by the development agent — it stands until the owner objects |
+| [ADR-037](#adr-037--one-name-pattern-syntax-most-specific-wins-applied-to-every-protocol-request) | One name-pattern syntax, most specific wins, applied to every protocol request | Decided by the development agent — it stands until the owner objects |
+| [ADR-038](#adr-038--upstream-failures-classified-outcomes-a-shared-circuit-bounded-stale-serving) | Upstream failures: classified outcomes, a shared circuit, bounded stale serving | Decided by the development agent — it stands until the owner objects |
+| [ADR-039](#adr-039--egress-address-checks-after-dns-resolution-for-every-remote-connection) | Egress address checks after DNS resolution for every remote connection | Decided by the development agent — it stands until the owner objects |
+| [ADR-040](#adr-040--strict-repository-configuration-documents-and-asynchronous-deletion) | Strict repository configuration documents and asynchronous deletion | Decided by the development agent — it stands until the owner objects |
+| [ADR-041](#adr-041--the-database-row-decides-whether-a-blob-exists) | The database row decides whether a blob exists | Decided by the development agent — it stands until the owner objects |
+| [ADR-042](#adr-042--race-free-garbage-collection-with-a-grace-period) | Race-free garbage collection with a grace period | Decided by the development agent — it stands until the owner objects |
+| [ADR-043](#adr-043--object-store-outage-no-local-queue-and-201-means-durable) | Object-store outage: no local queue, and 201 means durable | Decided by the development agent — it stands until the owner objects |
+| [ADR-044](#adr-044--a-trash-can-that-also-covers-overwrites-p1) | A trash can that also covers overwrites (P1) | Decided by the development agent — it stands until the owner objects |
 | [ADR-045](#adr-045--presigned-download-redirects-as-a-per-repository-opt-in-p2) | Presigned download redirects as a per-repository opt-in (P2) | Superseded by ADR-242 |
-| [ADR-046](#adr-046--server-side-ui-sessions-behind-an-opaque-cookie) | Server-side UI sessions behind an opaque cookie | Decided by the development agent — owner review at the walkthrough |
-| [ADR-047](#adr-047--a-break-glass-administrator-outside-the-database) | A break-glass administrator outside the database | Decided by the development agent — owner review at the walkthrough |
-| [ADR-048](#adr-048--tokens-hashed-with-sha-256-a-positive-only-cache-bounded-revocation-latency) | Tokens hashed with SHA-256, a positive-only cache, bounded revocation latency | Decided by the development agent — owner review at the walkthrough |
-| [ADR-049](#adr-049--command-line-login-through-the-browser-session-p1) | Command-line login through the browser session (P1) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-050](#adr-050--anonymous-access-is-off-by-default-and-needs-two-switches) | Anonymous access is off by default and needs two switches | Decided by the development agent — owner review at the walkthrough |
-| [ADR-051](#adr-051--actions-are-explicit-and-a-token-scope-only-narrows) | Actions are explicit, and a token scope only narrows | Decided by the development agent — owner review at the walkthrough |
-| [ADR-052](#adr-052--changing-what-clients-install-needs-deploy-not-annotate) | Changing what clients install needs `deploy`, not `annotate` | Decided by the development agent — owner review at the walkthrough |
-| [ADR-053](#adr-053--virtual-repositories-endpoint-gate-plus-member-rights) | Virtual repositories: endpoint gate plus member rights | Decided by the development agent — owner review at the walkthrough |
-| [ADR-054](#adr-054--cache-fills-are-guarded-by-a-configurable-action-read-by-default) | Cache fills are guarded by a configurable action, `read` by default | Decided by the development agent — owner review at the walkthrough |
-| [ADR-055](#adr-055--refused-reads-answer-404-refused-writes-403) | Refused reads answer 404, refused writes 403 | Decided by the development agent — owner review at the walkthrough |
-| [ADR-056](#adr-056--package-ownership-is-decided-by-the-first-publish) | Package ownership is decided by the first publish | Decided by the development agent — owner review at the walkthrough |
-| [ADR-057](#adr-057--a-compiled-grant-index-per-replica-consistent-through-an-epoch-failing-closed) | A compiled grant index per replica, consistent through an epoch, failing closed | Decided by the development agent — owner review at the walkthrough |
-| [ADR-058](#adr-058--projects-for-delegated-administration-reduced-in-p1) | Projects for delegated administration, reduced, in P1 | Decided by the development agent — owner review at the walkthrough |
-| [ADR-059](#adr-059--ci-tokens-through-a-standard-token-exchange-endpoint) | CI tokens through a standard token-exchange endpoint | Decided by the development agent — owner review at the walkthrough |
-| [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) | Ordered identity mappings: first match per tier, union across tiers | Decided by the development agent — owner review at the walkthrough |
-| [ADR-061](#adr-061--a-small-claim-template-language-with-escaping) | A small claim-template language with escaping | Decided by the development agent — owner review at the walkthrough |
-| [ADR-062](#adr-062--fork-pipelines-are-denied-by-default) | Fork pipelines are denied by default | Decided by the development agent — owner review at the walkthrough |
-| [ADR-063](#adr-063--a-ci-tokens-lifetime-is-bounded-by-its-job) | A CI token's lifetime is bounded by its job | Decided by the development agent — owner review at the walkthrough |
-| [ADR-064](#adr-064--subject-token-reuse-is-recorded-single-use-depends-on-the-issuer-kind) | Subject-token reuse is recorded; single use depends on the issuer kind | Decided by the development agent — owner review at the walkthrough |
-| [ADR-065](#adr-065--further-ci-issuers-through-the-same-mechanism-p1) | Further CI issuers through the same mechanism (P1) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-066](#adr-066--npm-package-documents-are-rendered-from-rows-not-stored) | npm package documents are rendered from rows, not stored | Decided by the development agent — owner review at the walkthrough |
-| [ADR-067](#adr-067--npm-and-nuget-versions-are-immutable-guarded-by-tombstones) | npm and NuGet versions are immutable, guarded by tombstones | Decided by the development agent — owner review at the walkthrough |
-| [ADR-068](#adr-068--npm-remotes-fetch-only-the-full-document) | npm remotes fetch only the full document | Decided by the development agent — owner review at the walkthrough |
-| [ADR-069](#adr-069--versions-removed-upstream-are-hidden-by-default) | Versions removed upstream are hidden by default | Decided by the development agent — owner review at the walkthrough |
-| [ADR-070](#adr-070--merged-npm-documents-take-each-version-from-the-member-that-would-serve-it) | Merged npm documents take each version from the member that would serve it | Decided by the development agent — owner review at the walkthrough |
-| [ADR-071](#adr-071--npm-trusted-publishing-through-package-bound-ci-tokens-p1) | npm trusted publishing through package-bound CI tokens (P1) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-072](#adr-072--real-client-acceptance-matrices-gate-each-format) | Real-client acceptance matrices gate each format | Decided by the development agent — owner review at the walkthrough |
-| [ADR-073](#adr-073--nuget-v3-only-every-resource-below-the-feed-root) | NuGet v3 only, every resource below the feed root | Decided by the development agent — owner review at the walkthrough |
-| [ADR-074](#adr-074--nuget-package-ids-ascii-on-push-case-insensitive-first-casing-displayed) | NuGet package IDs: ASCII on push, case-insensitive, first casing displayed | Decided by the development agent — owner review at the walkthrough |
-| [ADR-075](#adr-075--strict-archive-and-manifest-parsing-the-declared-id-is-what-gets-authorized) | Strict archive and manifest parsing; the declared ID is what gets authorized | Decided by the development agent — owner review at the walkthrough |
-| [ADR-076](#adr-076--symbol-packages-only-as-snupkg-matching-an-existing-package) | Symbol packages only as `.snupkg` matching an existing package | Decided by the development agent — owner review at the walkthrough |
-| [ADR-077](#adr-077--singleton-work-under-advisory-lock-leases-with-fencing) | Singleton work under advisory-lock leases with fencing | Decided by the development agent — owner review at the walkthrough |
-| [ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination) | Restores keep metadata and blobs consistent by ordering, not by coordination | Decided by the development agent — owner review at the walkthrough |
-| [ADR-079](#adr-079--the-chart-validates-before-it-renders-and-never-creates-secrets) | The chart validates before it renders and never creates secrets | Decided by the development agent — owner review at the walkthrough |
-| [ADR-080](#adr-080--audit-records-commit-with-the-change-they-record) | Audit records commit with the change they record | Decided by the development agent — owner review at the walkthrough |
-| [ADR-081](#adr-081--configuration-as-code-documents-own-their-objects-plan-before-apply-p1) | Configuration as code: documents own their objects; plan before apply (P1) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-082](#adr-082--events-through-a-transactional-outbox-as-cloudevents-signed-per-standard-webhooks-p1) | Events through a transactional outbox, as CloudEvents, signed per Standard Webhooks (P1) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-083](#adr-083--the-openapi-31-document-is-the-api-contract) | The OpenAPI 3.1 document is the API contract | Decided by the development agent — owner review at the walkthrough |
-| [ADR-084](#adr-084--uniform-api-conventions-problem-details-cursors-merge-patch-etags-idempotency-keys) | Uniform API conventions: problem details, cursors, merge patch, ETags, idempotency keys | Decided by the development agent — owner review at the walkthrough |
-| [ADR-085](#adr-085--long-running-work-answers-202-with-a-job) | Long-running work answers 202 with a job | Decided by the development agent — owner review at the walkthrough |
-| [ADR-086](#adr-086--ui-baseline-angular-22-defaults-a-strict-csp-nothing-from-foreign-origins) | UI baseline: Angular 22 defaults, a strict CSP, nothing from foreign origins | Decided by the development agent — owner review at the walkthrough |
-| [ADR-087](#adr-087--readmes-rendered-on-the-server-through-an-allowlist-sanitizer) | READMEs rendered on the server through an allowlist sanitizer | Decided by the development agent — owner review at the walkthrough |
-| [ADR-088](#adr-088--english-and-german-in-the-mvp) | English and German in the MVP | Decided by the development agent — owner review at the walkthrough |
-| [ADR-089](#adr-089--derived-metadata-is-rendered-per-request-and-a-publish-never-waits-for-an-index) | Derived metadata is rendered per request, and a publish never waits for an index | Decided by the development agent — owner review at the walkthrough |
-| [ADR-090](#adr-090--a-nuget-protocol-delete-unlists-by-default) | A NuGet protocol delete unlists by default | Decided by the development agent — owner review at the walkthrough |
-| [ADR-091](#adr-091--forwarded-search-and-audit-requests-withhold-protected-names) | Forwarded search and audit requests withhold protected names | Decided by the development agent — owner review at the walkthrough |
+| [ADR-046](#adr-046--server-side-ui-sessions-behind-an-opaque-cookie) | Server-side UI sessions behind an opaque cookie | Decided by the development agent — it stands until the owner objects |
+| [ADR-047](#adr-047--a-break-glass-administrator-outside-the-database) | A break-glass administrator outside the database | Decided by the development agent — it stands until the owner objects |
+| [ADR-048](#adr-048--tokens-hashed-with-sha-256-a-positive-only-cache-bounded-revocation-latency) | Tokens hashed with SHA-256, a positive-only cache, bounded revocation latency | Decided by the development agent — it stands until the owner objects |
+| [ADR-049](#adr-049--command-line-login-through-the-browser-session-p1) | Command-line login through the browser session (P1) | Decided by the development agent — it stands until the owner objects |
+| [ADR-050](#adr-050--anonymous-access-is-off-by-default-and-needs-two-switches) | Anonymous access is off by default and needs two switches | Decided by the development agent — it stands until the owner objects |
+| [ADR-051](#adr-051--actions-are-explicit-and-a-token-scope-only-narrows) | Actions are explicit, and a token scope only narrows | Decided by the development agent — it stands until the owner objects |
+| [ADR-052](#adr-052--changing-what-clients-install-needs-deploy-not-annotate) | Changing what clients install needs `deploy`, not `annotate` | Decided by the development agent — it stands until the owner objects |
+| [ADR-053](#adr-053--virtual-repositories-endpoint-gate-plus-member-rights) | Virtual repositories: endpoint gate plus member rights | Decided by the development agent — it stands until the owner objects |
+| [ADR-054](#adr-054--cache-fills-are-guarded-by-a-configurable-action-read-by-default) | Cache fills are guarded by a configurable action, `read` by default | Decided by the development agent — it stands until the owner objects |
+| [ADR-055](#adr-055--refused-reads-answer-404-refused-writes-403) | Refused reads answer 404, refused writes 403 | Decided by the development agent — it stands until the owner objects |
+| [ADR-056](#adr-056--package-ownership-is-decided-by-the-first-publish) | Package ownership is decided by the first publish | Decided by the development agent — it stands until the owner objects |
+| [ADR-057](#adr-057--a-compiled-grant-index-per-replica-consistent-through-an-epoch-failing-closed) | A compiled grant index per replica, consistent through an epoch, failing closed | Decided by the development agent — it stands until the owner objects |
+| [ADR-058](#adr-058--projects-for-delegated-administration-reduced-in-p1) | Projects for delegated administration, reduced, in P1 | Decided by the development agent — it stands until the owner objects |
+| [ADR-059](#adr-059--ci-tokens-through-a-standard-token-exchange-endpoint) | CI tokens through a standard token-exchange endpoint | Decided by the development agent — it stands until the owner objects |
+| [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) | Ordered identity mappings: first match per tier, union across tiers | Decided by the development agent — it stands until the owner objects |
+| [ADR-061](#adr-061--a-small-claim-template-language-with-escaping) | A small claim-template language with escaping | Decided by the development agent — it stands until the owner objects |
+| [ADR-062](#adr-062--fork-pipelines-are-denied-by-default) | Fork pipelines are denied by default | Decided by the development agent — it stands until the owner objects |
+| [ADR-063](#adr-063--a-ci-tokens-lifetime-is-bounded-by-its-job) | A CI token's lifetime is bounded by its job | Decided by the development agent — it stands until the owner objects |
+| [ADR-064](#adr-064--subject-token-reuse-is-recorded-single-use-depends-on-the-issuer-kind) | Subject-token reuse is recorded; single use depends on the issuer kind | Decided by the development agent — it stands until the owner objects |
+| [ADR-065](#adr-065--further-ci-issuers-through-the-same-mechanism-p1) | Further CI issuers through the same mechanism (P1) | Decided by the development agent — it stands until the owner objects |
+| [ADR-066](#adr-066--npm-package-documents-are-rendered-from-rows-not-stored) | npm package documents are rendered from rows, not stored | Decided by the development agent — it stands until the owner objects |
+| [ADR-067](#adr-067--npm-and-nuget-versions-are-immutable-guarded-by-tombstones) | npm and NuGet versions are immutable, guarded by tombstones | Decided by the development agent — it stands until the owner objects |
+| [ADR-068](#adr-068--npm-remotes-fetch-only-the-full-document) | npm remotes fetch only the full document | Decided by the development agent — it stands until the owner objects |
+| [ADR-069](#adr-069--versions-removed-upstream-are-hidden-by-default) | Versions removed upstream are hidden by default | Decided by the development agent — it stands until the owner objects |
+| [ADR-070](#adr-070--merged-npm-documents-take-each-version-from-the-member-that-would-serve-it) | Merged npm documents take each version from the member that would serve it | Decided by the development agent — it stands until the owner objects |
+| [ADR-071](#adr-071--npm-trusted-publishing-through-package-bound-ci-tokens-p1) | npm trusted publishing through package-bound CI tokens (P1) | Decided by the development agent — it stands until the owner objects |
+| [ADR-072](#adr-072--real-client-acceptance-matrices-gate-each-format) | Real-client acceptance matrices gate each format | Decided by the development agent — it stands until the owner objects |
+| [ADR-073](#adr-073--nuget-v3-only-every-resource-below-the-feed-root) | NuGet v3 only, every resource below the feed root | Decided by the development agent — it stands until the owner objects |
+| [ADR-074](#adr-074--nuget-package-ids-ascii-on-push-case-insensitive-first-casing-displayed) | NuGet package IDs: ASCII on push, case-insensitive, first casing displayed | Decided by the development agent — it stands until the owner objects |
+| [ADR-075](#adr-075--strict-archive-and-manifest-parsing-the-declared-id-is-what-gets-authorized) | Strict archive and manifest parsing; the declared ID is what gets authorized | Decided by the development agent — it stands until the owner objects |
+| [ADR-076](#adr-076--symbol-packages-only-as-snupkg-matching-an-existing-package) | Symbol packages only as `.snupkg` matching an existing package | Decided by the development agent — it stands until the owner objects |
+| [ADR-077](#adr-077--singleton-work-under-advisory-lock-leases-with-fencing) | Singleton work under advisory-lock leases with fencing | Decided by the development agent — it stands until the owner objects |
+| [ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination) | Restores keep metadata and blobs consistent by ordering, not by coordination | Decided by the development agent — it stands until the owner objects |
+| [ADR-079](#adr-079--the-chart-validates-before-it-renders-and-never-creates-secrets) | The chart validates before it renders and never creates secrets | Decided by the development agent — it stands until the owner objects |
+| [ADR-080](#adr-080--audit-records-commit-with-the-change-they-record) | Audit records commit with the change they record | Decided by the development agent — it stands until the owner objects |
+| [ADR-081](#adr-081--configuration-as-code-documents-own-their-objects-plan-before-apply-p1) | Configuration as code: documents own their objects; plan before apply (P1) | Decided by the development agent — it stands until the owner objects |
+| [ADR-082](#adr-082--events-through-a-transactional-outbox-as-cloudevents-signed-per-standard-webhooks-p1) | Events through a transactional outbox, as CloudEvents, signed per Standard Webhooks (P1) | Decided by the development agent — it stands until the owner objects |
+| [ADR-083](#adr-083--the-openapi-31-document-is-the-api-contract) | The OpenAPI 3.1 document is the API contract | Decided by the development agent — it stands until the owner objects |
+| [ADR-084](#adr-084--uniform-api-conventions-problem-details-cursors-merge-patch-etags-idempotency-keys) | Uniform API conventions: problem details, cursors, merge patch, ETags, idempotency keys | Decided by the development agent — it stands until the owner objects |
+| [ADR-085](#adr-085--long-running-work-answers-202-with-a-job) | Long-running work answers 202 with a job | Decided by the development agent — it stands until the owner objects |
+| [ADR-086](#adr-086--ui-baseline-angular-22-defaults-a-strict-csp-nothing-from-foreign-origins) | UI baseline: Angular 22 defaults, a strict CSP, nothing from foreign origins | Decided by the development agent — it stands until the owner objects |
+| [ADR-087](#adr-087--readmes-rendered-on-the-server-through-an-allowlist-sanitizer) | READMEs rendered on the server through an allowlist sanitizer | Decided by the development agent — it stands until the owner objects |
+| [ADR-088](#adr-088--english-and-german-in-the-mvp) | English and German in the MVP | Decided by the development agent — it stands until the owner objects |
+| [ADR-089](#adr-089--derived-metadata-is-rendered-per-request-and-a-publish-never-waits-for-an-index) | Derived metadata is rendered per request, and a publish never waits for an index | Decided by the development agent — it stands until the owner objects |
+| [ADR-090](#adr-090--a-nuget-protocol-delete-unlists-by-default) | A NuGet protocol delete unlists by default | Decided by the development agent — it stands until the owner objects |
+| [ADR-091](#adr-091--forwarded-search-and-audit-requests-withhold-protected-names) | Forwarded search and audit requests withhold protected names | Decided by the development agent — it stands until the owner objects |
 | [ADR-092](#adr-092--high-availability-on-ha-postgresql-ha-valkey-with-sentinel-and-s3) | High availability on HA PostgreSQL, HA Valkey with Sentinel and S3 | Accepted (owner constraint) |
 | [ADR-093](#adr-093--horizontal-scale-random-distribution-split-roles-drains-without-outage) | Horizontal scale: random distribution, split roles, drains without outage | Accepted (owner constraint) |
 | [ADR-094](#adr-094--a-configurable-backup-job-writes-consistent-backups-to-s3) | A configurable backup job writes consistent backups to S3 | Accepted (owner constraint) |
 | [ADR-095](#adr-095--no-readwritemany-storage) | No ReadWriteMany storage | Accepted (owner constraint) |
-| [ADR-096](#adr-096--no-state-between-requests-on-a-replica-inv-18) | No state between requests on a replica (INV-18) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-097](#adr-097--consistent-backups-to-s3-restored-into-an-empty-installation-inv-19) | Consistent backups to S3, restored into an empty installation (INV-19) | Decided by the development agent — owner review at the walkthrough |
-| [ADR-098](#adr-098--valkey-holds-coordination-and-the-negative-cache-nothing-served-and-nothing-that-grants) | Valkey holds coordination and the negative cache, nothing served and nothing that grants | Decided by the development agent — owner review at the walkthrough |
-| [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) | Valkey client: valkey-go against Valkey 9.0 and later, Sentinel in production | Decided by the development agent — owner review at the walkthrough |
-| [ADR-100](#adr-100--valkey-degrades-quader-but-never-gates-readiness-except-for-configuration-errors) | Valkey degrades Quader but never gates readiness, except for configuration errors | Decided by the development agent — owner review at the walkthrough |
-| [ADR-101](#adr-101--connection-model-a-transaction-scoped-main-pool-behind-an-optional-pooler-sessions-only-on-workers) | Connection model: a transaction-scoped main pool behind an optional pooler, sessions only on workers | Decided by the development agent — owner review at the walkthrough |
-| [ADR-102](#adr-102--cluster-wide-rate-limits-in-valkey-with-a-per-replica-fallback) | Cluster-wide rate limits in Valkey with a per-replica fallback | Decided by the development agent — owner review at the walkthrough |
-| [ADR-103](#adr-103--shutdown-protocol-drain-delay-transfers-cut-at-the-deadline-resumed-on-any-replica) | Shutdown protocol: drain delay, transfers cut at the deadline, resumed on any replica | Decided by the development agent — owner review at the walkthrough |
-| [ADR-104](#adr-104--subsystems-per-role-web-serves-worker-owns-background-work-and-leases) | Subsystems per role: web serves, worker owns background work and leases | Decided by the development agent — owner review at the walkthrough |
-| [ADR-105](#adr-105--drain-capacity-one-replica-more-than-the-peak-needs-per-role) | Drain capacity: one replica more than the peak needs, per role | Decided by the development agent — owner review at the walkthrough |
-| [ADR-106](#adr-106--backup-format-a-quader-native-snapshot-export-a-shared-blob-pool-and-a-garbage-collection-hold) | Backup format: a Quader-native snapshot export, a shared blob pool and a garbage-collection hold | Decided by the development agent — owner review at the walkthrough |
-| [ADR-107](#adr-107--backup-runs-one-at-a-time-in-a-leased-row-cancelled-when-they-stall) | Backup runs: one at a time in a leased row, cancelled when they stall | Decided by the development agent — owner review at the walkthrough |
-| [ADR-108](#adr-108--backup-credentials-stay-in-backup-pods-the-api-and-ui-only-read-runs) | Backup credentials stay in backup pods; the API and UI only read runs | Decided by the development agent — owner review at the walkthrough |
-| [ADR-109](#adr-109--backup-encryption-server-side-at-mvp-client-side-for-the-database-files-at-p1) | Backup encryption: server-side at MVP, client-side for the database files at P1 | Decided by the development agent — owner review at the walkthrough |
-| [ADR-110](#adr-110--restore-an-empty-installation-any-later-release-resumable-as-an-ordinary-job) | Restore: an empty installation, any later release, resumable, as an ordinary Job | Decided by the development agent — owner review at the walkthrough |
-| [ADR-111](#adr-111--a-restore-moves-valkey-to-a-new-keyspace-and-offsets-every-revision) | A restore moves Valkey to a new keyspace and offsets every revision | Decided by the development agent — owner review at the walkthrough |
+| [ADR-096](#adr-096--no-state-between-requests-on-a-replica-inv-18) | No state between requests on a replica (INV-18) | Decided by the development agent — it stands until the owner objects |
+| [ADR-097](#adr-097--consistent-backups-to-s3-restored-into-an-empty-installation-inv-19) | Consistent backups to S3, restored into an empty installation (INV-19) | Decided by the development agent — it stands until the owner objects |
+| [ADR-098](#adr-098--valkey-holds-coordination-and-the-negative-cache-nothing-served-and-nothing-that-grants) | Valkey holds coordination and the negative cache, nothing served and nothing that grants | Decided by the development agent — it stands until the owner objects |
+| [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) | Valkey client: valkey-go against Valkey 9.0 and later, Sentinel in production | Decided by the development agent — it stands until the owner objects |
+| [ADR-100](#adr-100--valkey-degrades-quader-but-never-gates-readiness-except-for-configuration-errors) | Valkey degrades Quader but never gates readiness, except for configuration errors | Decided by the development agent — it stands until the owner objects |
+| [ADR-101](#adr-101--connection-model-a-transaction-scoped-main-pool-behind-an-optional-pooler-sessions-only-on-workers) | Connection model: a transaction-scoped main pool behind an optional pooler, sessions only on workers | Decided by the development agent — it stands until the owner objects |
+| [ADR-102](#adr-102--cluster-wide-rate-limits-in-valkey-with-a-per-replica-fallback) | Cluster-wide rate limits in Valkey with a per-replica fallback | Decided by the development agent — it stands until the owner objects |
+| [ADR-103](#adr-103--shutdown-protocol-drain-delay-transfers-cut-at-the-deadline-resumed-on-any-replica) | Shutdown protocol: drain delay, transfers cut at the deadline, resumed on any replica | Decided by the development agent — it stands until the owner objects |
+| [ADR-104](#adr-104--subsystems-per-role-web-serves-worker-owns-background-work-and-leases) | Subsystems per role: web serves, worker owns background work and leases | Decided by the development agent — it stands until the owner objects |
+| [ADR-105](#adr-105--drain-capacity-one-replica-more-than-the-peak-needs-per-role) | Drain capacity: one replica more than the peak needs, per role | Decided by the development agent — it stands until the owner objects |
+| [ADR-106](#adr-106--backup-format-a-quader-native-snapshot-export-a-shared-blob-pool-and-a-garbage-collection-hold) | Backup format: a Quader-native snapshot export, a shared blob pool and a garbage-collection hold | Decided by the development agent — it stands until the owner objects |
+| [ADR-107](#adr-107--backup-runs-one-at-a-time-in-a-leased-row-cancelled-when-they-stall) | Backup runs: one at a time in a leased row, cancelled when they stall | Decided by the development agent — it stands until the owner objects |
+| [ADR-108](#adr-108--backup-credentials-stay-in-backup-pods-the-api-and-ui-only-read-runs) | Backup credentials stay in backup pods; the API and UI only read runs | Decided by the development agent — it stands until the owner objects |
+| [ADR-109](#adr-109--backup-encryption-server-side-at-mvp-client-side-for-the-database-files-at-p1) | Backup encryption: server-side at MVP, client-side for the database files at P1 | Decided by the development agent — it stands until the owner objects |
+| [ADR-110](#adr-110--restore-an-empty-installation-any-later-release-resumable-as-an-ordinary-job) | Restore: an empty installation, any later release, resumable, as an ordinary Job | Decided by the development agent — it stands until the owner objects |
+| [ADR-111](#adr-111--a-restore-moves-valkey-to-a-new-keyspace-and-offsets-every-revision) | A restore moves Valkey to a new keyspace and offsets every revision | Decided by the development agent — it stands until the owner objects |
 | [ADR-112](#adr-112--the-backup-cronjob-is-off-by-default-and-needs-its-own-target-when-turned-on) | The backup CronJob is off by default and needs its own target when turned on | Decided by the owner on 2026-11-07 (option (a) of Q-BAK-9, option (b) of Q-HA-17) |
-| [ADR-113](#adr-113--authentication-state-lives-in-postgresql-and-in-process-caches-never-in-valkey) | Authentication state lives in PostgreSQL and in-process caches, never in Valkey | Decided by the development agent — owner review at the walkthrough |
-| [ADR-114](#adr-114--authentication-caches-answer-only-while-the-change-log-is-fresh) | Authentication caches answer only while the change log is fresh | Decided by the development agent — owner review at the walkthrough |
-| [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql) | Brute-force counters count cluster-wide; the break-glass lockout and rotation stay in PostgreSQL | Decided by the development agent — owner review at the walkthrough |
-| [ADR-116](#adr-116--npm-documents-are-cached-per-replica-under-keys-read-from-postgresql) | npm documents are cached per replica under keys read from PostgreSQL | Decided by the development agent — owner review at the walkthrough |
-| [ADR-117](#adr-117--an-identical-npm-publish-retried-after-a-lost-answer-is-acknowledged) | An identical npm publish retried after a lost answer is acknowledged | Decided by the development agent — owner review at the walkthrough |
-| [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot) | A restore withholds npm versions unpublished after the snapshot | Decided by the development agent — owner review at the walkthrough |
-| [ADR-119](#adr-119--cached-npm-tarballs-wait-for-a-current-package-document) | Cached npm tarballs wait for a current package document | Decided by the development agent — owner review at the walkthrough |
-| [ADR-120](#adr-120--forwarded-nuget-search-results-are-cached-per-replica) | Forwarded NuGet search results are cached per replica | Decided by the development agent — owner review at the walkthrough |
-| [ADR-121](#adr-121--rendered-nuget-documents-carry-weak-etags) | Rendered NuGet documents carry weak ETags | Decided by the development agent — owner review at the walkthrough |
-| [ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones) | A restore replays NuGet publishes and deletes into tombstones | Decided by the development agent — owner review at the walkthrough |
-| [ADR-123](#adr-123--nuget-symbol-packages-are-indexed-by-one-job-each-on-the-worker-role) | NuGet symbol packages are indexed by one job each on the worker role | Decided by the development agent — owner review at the walkthrough |
+| [ADR-113](#adr-113--authentication-state-lives-in-postgresql-and-in-process-caches-never-in-valkey) | Authentication state lives in PostgreSQL and in-process caches, never in Valkey | Decided by the development agent — it stands until the owner objects |
+| [ADR-114](#adr-114--authentication-caches-answer-only-while-the-change-log-is-fresh) | Authentication caches answer only while the change log is fresh | Decided by the development agent — it stands until the owner objects |
+| [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql) | Brute-force counters count cluster-wide; the break-glass lockout and rotation stay in PostgreSQL | Decided by the development agent — it stands until the owner objects |
+| [ADR-116](#adr-116--npm-documents-are-cached-per-replica-under-keys-read-from-postgresql) | npm documents are cached per replica under keys read from PostgreSQL | Decided by the development agent — it stands until the owner objects |
+| [ADR-117](#adr-117--an-identical-npm-publish-retried-after-a-lost-answer-is-acknowledged) | An identical npm publish retried after a lost answer is acknowledged | Decided by the development agent — it stands until the owner objects |
+| [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot) | A restore withholds npm versions unpublished after the snapshot | Decided by the development agent — it stands until the owner objects |
+| [ADR-119](#adr-119--cached-npm-tarballs-wait-for-a-current-package-document) | Cached npm tarballs wait for a current package document | Decided by the development agent — it stands until the owner objects |
+| [ADR-120](#adr-120--forwarded-nuget-search-results-are-cached-per-replica) | Forwarded NuGet search results are cached per replica | Decided by the development agent — it stands until the owner objects |
+| [ADR-121](#adr-121--rendered-nuget-documents-carry-weak-etags) | Rendered NuGet documents carry weak ETags | Decided by the development agent — it stands until the owner objects |
+| [ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones) | A restore replays NuGet publishes and deletes into tombstones | Decided by the development agent — it stands until the owner objects |
+| [ADR-123](#adr-123--nuget-symbol-packages-are-indexed-by-one-job-each-on-the-worker-role) | NuGet symbol packages are indexed by one job each on the worker role | Decided by the development agent — it stands until the owner objects |
 | [ADR-124](#adr-124--releases-stay-on-major-version-0) | Releases stay on major version 0 | Accepted (owner constraint); changed by the owner on 2026-10-31: no version is expected for the beta |
-| [ADR-170](#adr-170--apt-indexes-are-built-by-a-job-and-published-through-the-item-stores-publication-port-as-generated-items-also-in-virtual-repositories) | APT indexes are built by a job and published through the item store's publication port as generated items, also in virtual repositories | Decided by the development agent — owner review at the walkthrough |
-| [ADR-171](#adr-171--every-debian-local-and-virtual-repository-has-its-own-eddsalegacy-signing-key-generated-by-quader-and-sealed-with-the-stored-secret-key-ring-rotation-by-a-co-signing-next-key-the-journal-withholds-keys-and-never-erases-them) | Every Debian local and virtual repository has its own EdDSALegacy signing key, generated by Quader and sealed with the stored-secret key ring; rotation by a co-signing next key; the journal withholds keys and never erases them | Decided by the development agent — owner review at the walkthrough |
-| [ADR-172](#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) | The format contract gains the remote name index and the serve-facts kinds `deb_local` and `deb_remote` | Decided by the development agent — owner review at the walkthrough |
-| [ADR-184](#adr-184--the-debian-virtual-build-reuses-the-remote-classs-job-code-through-a-field-of-the-indexer) | The Debian virtual build reuses the remote class's job code through a field of the indexer | Decided by the development agent — owner review at the walkthrough |
-| [ADR-185](#adr-185--the-debian-format-registers-a-repository-hook-that-enqueues-the-builds-a-change-of-a-repository-calls-for) | The Debian format registers a repository hook that enqueues the builds a change of a repository calls for | Decided by the development agent — owner review at the walkthrough |
-| [ADR-186](#adr-186--a-route-that-serves-every-class-has-one-handler-per-class) | A route that serves every class has one handler per class | Decided by the development agent — owner review at the walkthrough |
-| [ADR-187](#adr-187--the-jobs-of-the-debian-remote-class-run-on-the-worker-roles-and-find-their-runtime-at-run-time) | The jobs of the Debian remote class run on the worker roles and find their runtime at run time | Decided by the development agent — owner review at the walkthrough |
+| [ADR-170](#adr-170--apt-indexes-are-built-by-a-job-and-published-through-the-item-stores-publication-port-as-generated-items-also-in-virtual-repositories) | APT indexes are built by a job and published through the item store's publication port as generated items, also in virtual repositories | Decided by the development agent — it stands until the owner objects |
+| [ADR-171](#adr-171--every-debian-local-and-virtual-repository-has-its-own-eddsalegacy-signing-key-generated-by-quader-and-sealed-with-the-stored-secret-key-ring-rotation-by-a-co-signing-next-key-the-journal-withholds-keys-and-never-erases-them) | Every Debian local and virtual repository has its own EdDSALegacy signing key, generated by Quader and sealed with the stored-secret key ring; rotation by a co-signing next key; the journal withholds keys and never erases them | Decided by the development agent — it stands until the owner objects |
+| [ADR-172](#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) | The format contract gains the remote name index and the serve-facts kinds `deb_local` and `deb_remote` | Decided by the development agent — it stands until the owner objects |
+| [ADR-184](#adr-184--the-debian-virtual-build-reuses-the-remote-classs-job-code-through-a-field-of-the-indexer) | The Debian virtual build reuses the remote class's job code through a field of the indexer | Decided by the development agent — it stands until the owner objects |
+| [ADR-185](#adr-185--the-debian-format-registers-a-repository-hook-that-enqueues-the-builds-a-change-of-a-repository-calls-for) | The Debian format registers a repository hook that enqueues the builds a change of a repository calls for | Decided by the development agent — it stands until the owner objects |
+| [ADR-186](#adr-186--a-route-that-serves-every-class-has-one-handler-per-class) | A route that serves every class has one handler per class | Decided by the development agent — it stands until the owner objects |
+| [ADR-187](#adr-187--the-jobs-of-the-debian-remote-class-run-on-the-worker-roles-and-find-their-runtime-at-run-time) | The jobs of the Debian remote class run on the worker roles and find their runtime at run time | Decided by the development agent — it stands until the owner objects |
 | [ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries) | Quader is cut into task areas: roles of one binary, network seams only at trust or load boundaries | Accepted (owner decision of 2026-11-04); changed the same day: no fetch service; the cut is ADR-155 |
 | [ADR-154](#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port) | Network policies are ingress rules between the chart's pods, each with its port | Accepted (owner constraint of 2026-11-04; both charts, owner decision of 2026-11-05) |
 | [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) | Three roles: api, packages and worker; variants are pools | Accepted (owner decision of 2026-11-04; the fetch role dropped the same day) |
-| [ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project) | Projects own their repositories, members hold roles, names are scoped to the project | Accepted (owner decision of 2026-11-06); the details decided by the development agent — owner review at the walkthrough |
+| [ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project) | Projects own their repositories, members hold roles, names are scoped to the project | Accepted (owner decision of 2026-11-06); the details decided by the development agent — it stands until the owner objects |
 | [ADR-199](#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark) | The product is renamed from trove to Quader, with the token prefix `qdr_` and a new mark | Accepted (owner decision of 2026-11-17); the prefix `qdr_` chosen by the development agent, open to the owner's objection |
 | [ADR-200](#adr-200--a-lists-filters-open-in-a-drawer-the-apps-one-pattern-for-content-over-the-page) | A list's filters open in a drawer, the app's one pattern for content over the page | Accepted (owner decision of 2026-11-18) for the drawer; its build decided by the development agent, owner review at the walkthrough |
-| [ADR-202](#adr-202--the-client-setup-and-the-guide-are-one-page-of-a-repository) | The client setup and the guide are one page of a repository | Accepted (owner decision of 2026-11-18); the address, the layout and the API decided by the development agent — owner review at the walkthrough |
-| [ADR-203](#adr-203--browse-goes-a-repositorys-files-live-on-its-page) | Browse goes; a repository's files live on its page | Accepted (owner decision of 2026-11-18); the details decided by the development agent — owner review at the walkthrough |
-| [ADR-204](#adr-204--an-administrator-restricts-visibility-levels-to-administrators) | An administrator restricts visibility levels to administrators | Accepted (owner requirement of 2026-11-18); the rules decided by the development agent — owner review at the walkthrough |
-| [ADR-205](#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5) | The format contract declares what a fetch of a version is, and a size may be partial or not known; the contract is at version 5 | Accepted (owner decision of 2026-11-19); the contract change decided by the development agent — owner review at the walkthrough |
-| [ADR-206](#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce) | Download limits: budgets per caller and repository, technical tokens on three levels, Audit and Enforce | Accepted (owner decisions of 2026-11-19); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) | A probe starts the download of its version in the background; the format contract is at version 7 | Accepted (owner decisions of 2026-11-19); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-208](#adr-208--a-setup-snippet-names-the-parts-that-are-the-readers-and-a-template-declares-its-examples) | A setup snippet names the parts that are the reader's, and a template declares its examples | Decided by the development agent — owner review at the walkthrough |
-| [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them) | The built-in project `upstream` holds the product's well-known repositories, and a virtual repository may list them | Accepted (owner decisions of 2026-11-20); the details decided by the development agent — owner review at the walkthrough; amends ADR-156 |
+| [ADR-202](#adr-202--the-client-setup-and-the-guide-are-one-page-of-a-repository) | The client setup and the guide are one page of a repository | Accepted (owner decision of 2026-11-18); the address, the layout and the API decided by the development agent — it stands until the owner objects |
+| [ADR-203](#adr-203--browse-goes-a-repositorys-files-live-on-its-page) | Browse goes; a repository's files live on its page | Accepted (owner decision of 2026-11-18); the details decided by the development agent — it stands until the owner objects |
+| [ADR-204](#adr-204--an-administrator-restricts-visibility-levels-to-administrators) | An administrator restricts visibility levels to administrators | Accepted (owner requirement of 2026-11-18); the rules decided by the development agent — it stands until the owner objects |
+| [ADR-205](#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5) | The format contract declares what a fetch of a version is, and a size may be partial or not known; the contract is at version 5 | Accepted (owner decision of 2026-11-19); the contract change decided by the development agent — it stands until the owner objects |
+| [ADR-206](#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce) | Download limits: budgets per caller and repository, technical tokens on three levels, Audit and Enforce | Accepted (owner decisions of 2026-11-19); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) | A probe starts the download of its version in the background; the format contract is at version 7 | Accepted (owner decisions of 2026-11-19); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-208](#adr-208--a-setup-snippet-names-the-parts-that-are-the-readers-and-a-template-declares-its-examples) | A setup snippet names the parts that are the reader's, and a template declares its examples | Decided by the development agent — it stands until the owner objects |
+| [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them) | The built-in project `upstream` holds the product's well-known repositories, and a virtual repository may list them | Accepted (owner decisions of 2026-11-20); the details decided by the development agent — it stands until the owner objects; amends ADR-156 |
 | ADR-210 | Not used: the number was given to a read lift through virtual repositories, withdrawn before it landed when the owner defined `internal` on 2026-11-20 ([Q-AUTHZ-302](spec/authorization.md#q-authz-302--internal-admits-every-signed-in-subject-that-is-not-external-so-a-teams-ci-job-reads-a-well-known-member-by-its-level)); it stays unused | — |
-| [ADR-211](#adr-211--scanner-trivy-is-a-system-repository-of-upstream-that-only-the-image-scanning-reads) | `scanner-trivy` is a system repository of `upstream` that only the image scanning reads | Accepted (owner decision of 2026-11-20); the details decided by the development agent — owner review at the walkthrough |
-| [ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret) | The image analysis runs in a role `scanner` that holds no secret | Accepted (owner decision of 2026-11-20); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-213](#adr-213--a-scan-token-is-a-registry-token-a-worker-issues-for-one-manifest-used-only-on-the-scan-listener) | A scan token is a registry token a worker issues for one manifest, used only on the scan listener | Accepted in its frame (owner decision of 2026-11-20); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-214](#adr-214--the-analysers-database-lies-in-a-repository-of-quader) | The analyser's database lies in a repository of Quader | Accepted (owner decisions of 2026-11-20); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-215](#adr-215--every-kind-of-pod-has-a-tls-pair-and-a-name-of-its-own-which-the-chart-issues) | Every kind of pod has a TLS pair and a name of its own, which the chart issues | Accepted (owner decision of 2026-11-20); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-220](#adr-220--every-downloaded-artifact-is-scanned-for-malware-and-one-switch-lets-only-checked-artifacts-through) | Every downloaded artifact is scanned for malware, and one switch lets only checked artifacts through | Accepted (owner decisions of 2026-11-20); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) | The malware scanner is a kind of the role `scanner`, with `clamd` beside it, and reads one blob by its digest | Accepted (owner decisions of 2026-11-20); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-222](#adr-222--freshclam-fetches-the-clamav-database-and-quader-keeps-it-in-upstreamscanner-clamav) | `freshclam` fetches the ClamAV database, and Quader keeps it in `upstream/scanner-clamav` | Accepted (owner decision of 2026-11-20); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-223](#adr-223--a-unit-that-runs-a-tool-carries-the-tools-name) | A unit that runs a tool carries the tool's name | Accepted (owner decisions of 2026-11-21, the second moving the boundary); the forms decided by the development agent — owner review at the walkthrough |
-| [ADR-224](#adr-224--a-scanner-reports-itself-through-the-scan-listener-and-packages-keeps-its-row) | A scanner reports itself through the scan listener, and `packages` keeps its row | Accepted (owner decision of 2026-11-21); the mechanism decided by the development agent — owner review at the walkthrough |
-| [ADR-225](#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format) | The ClamAV updater is a Deployment of its own, and ClamAV's definitions are a repository format | Accepted (owner decision of 2026-11-21); the mechanisms decided by the development agent — owner review at the walkthrough; the level of the endpoint put to the owner |
-| [ADR-229](#adr-229--the-scanner-unit-detects-as-well-and-the-analyser-comes-from-its-own-image) | The scanner unit detects as well, and the analyser comes from its own image | Accepted (owner decisions of 2026-11-21); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) | Quader signs with one identity per installation: npm's registry signatures and a receipt attestation of every artifact, signed in the worker | Accepted (owner decisions of 2026-11-21); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-231](#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed) | A repository can serve only artifacts with a verified signature: a gate at download for every format, judged from stored verdicts and failing closed | Accepted (owner decision of 2026-11-21); the mechanisms decided by the development agent — owner review at the walkthrough |
-| [ADR-232](#adr-232--the-guide-data-names-the-addresses-on-which-a-client-certificate-reads-the-repository) | The guide data names the addresses on which a client certificate reads the repository | Decided by the development agent — owner review at the walkthrough |
-| [ADR-233](#adr-233--the-background-fetch-hands-its-bounds-to-a-formats-fetch-in-the-context-of-a-run) | The background fetch hands its bounds to a format's fetch in the context of a run | Decided by the development agent — owner review at the walkthrough |
+| [ADR-211](#adr-211--scanner-trivy-is-a-system-repository-of-upstream-that-only-the-image-scanning-reads) | `scanner-trivy` is a system repository of `upstream` that only the image scanning reads | Accepted (owner decision of 2026-11-20); the details decided by the development agent — it stands until the owner objects |
+| [ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret) | The image analysis runs in a role `scanner` that holds no secret | Accepted (owner decision of 2026-11-20); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-213](#adr-213--a-scan-token-is-a-registry-token-a-worker-issues-for-one-manifest-used-only-on-the-scan-listener) | A scan token is a registry token a worker issues for one manifest, used only on the scan listener | Accepted in its frame (owner decision of 2026-11-20); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-214](#adr-214--the-analysers-database-lies-in-a-repository-of-quader) | The analyser's database lies in a repository of Quader | Accepted (owner decisions of 2026-11-20); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-215](#adr-215--every-kind-of-pod-has-a-tls-pair-and-a-name-of-its-own-which-the-chart-issues) | Every kind of pod has a TLS pair and a name of its own, which the chart issues | Accepted (owner decision of 2026-11-20); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-220](#adr-220--every-downloaded-artifact-is-scanned-for-malware-and-one-switch-lets-only-checked-artifacts-through) | Every downloaded artifact is scanned for malware, and one switch lets only checked artifacts through | Accepted (owner decisions of 2026-11-20); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) | The malware scanner is a kind of the role `scanner`, with `clamd` beside it, and reads one blob by its digest | Accepted (owner decisions of 2026-11-20); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-222](#adr-222--freshclam-fetches-the-clamav-database-and-quader-keeps-it-in-upstreamscanner-clamav) | `freshclam` fetches the ClamAV database, and Quader keeps it in `upstream/scanner-clamav` | Accepted (owner decision of 2026-11-20); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-223](#adr-223--a-unit-that-runs-a-tool-carries-the-tools-name) | A unit that runs a tool carries the tool's name | Accepted (owner decisions of 2026-11-21, the second moving the boundary); the forms decided by the development agent — it stands until the owner objects |
+| [ADR-224](#adr-224--a-scanner-reports-itself-through-the-scan-listener-and-packages-keeps-its-row) | A scanner reports itself through the scan listener, and `packages` keeps its row | Accepted (owner decision of 2026-11-21); the mechanism decided by the development agent — it stands until the owner objects |
+| [ADR-225](#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format) | The ClamAV updater is a Deployment of its own, and ClamAV's definitions are a repository format | Accepted (owner decision of 2026-11-21); the mechanisms decided by the development agent — it stands until the owner objects; the level of the endpoint put to the owner |
+| [ADR-229](#adr-229--the-scanner-unit-detects-as-well-and-the-analyser-comes-from-its-own-image) | The scanner unit detects as well, and the analyser comes from its own image | Accepted (owner decisions of 2026-11-21); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) | Quader signs with one identity per installation: npm's registry signatures and a receipt attestation of every artifact, signed in the worker | Accepted (owner decisions of 2026-11-21); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-231](#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed) | A repository can serve only artifacts with a verified signature: a gate at download for every format, judged from stored verdicts and failing closed | Accepted (owner decision of 2026-11-21); the mechanisms decided by the development agent — it stands until the owner objects |
+| [ADR-232](#adr-232--the-guide-data-names-the-addresses-on-which-a-client-certificate-reads-the-repository) | The guide data names the addresses on which a client certificate reads the repository | Decided by the development agent — it stands until the owner objects |
+| [ADR-233](#adr-233--the-background-fetch-hands-its-bounds-to-a-formats-fetch-in-the-context-of-a-run) | The background fetch hands its bounds to a format's fetch in the context of a run | Decided by the development agent — it stands until the owner objects |
 | [ADR-237](#adr-237--the-signature-declaration-says-whether-a-writer-reads-to-sign-and-how-the-gate-names-an-artifact) | The signature declaration says whether a writer reads to sign and how the gate names an artifact | Decided by the development agent in the owner's absence; the writer's read (Q-SIG-211) confirmed by the owner on 2026-11-22, with a trace of every such read |
 | [ADR-256](#adr-256--a-format-asks-the-checks-of-an-artifacts-download-at-the-document-its-client-reads-first) | A format asks the checks of an artifact's download at the document its client reads first | Decided by the development agent after the measurement with real clients of 2026-11-23 |
 | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) | A Bastion serves every format: the registry root, the formats' Bastion facts and the handshake's format table | The scope is the owner's decision of 2026-11-22; the design was decided by the planner in the owner's absence. An addition |
@@ -237,60 +237,60 @@ checked every earlier decision against them:
 | [ADR-250](#adr-250--the-handover-per-blob-to-a-bastion-a-link-and-the-data-key-of-one-released-blob-in-the-answer-to-its-forward) | The handover per blob to a Bastion: a link and the data key of one released blob, in the answer to its forward | Accepted (owner decision of 2026-11-22); the mechanisms decided by the planner in the owner's absence — put to the owner |
 | [ADR-254](#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant) | Read shapes per package at a Bastion: a registry token is full on the images of its grant | Decided by the development agent on 2026-11-22 after the owner's word that its favourite is built; specified, not built |
 | [ADR-255](#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable) | The storage keys of a retired connection can be destroyed, so that what stays at a provider becomes unreadable | Decided by the development agent on 2026-11-22 after the owner's word that its favourite is built; built on 2026-11-23 (package 7), the pool's keys with package 4 |
-| [ADR-157](#adr-157--the-backup-lane-is-cut-into-ports-formats-and-registries-that-its-work-packages-fill-in-files-of-their-own) | The backup lane is cut into ports, formats and registries that its work packages fill in files of their own | Decided by the development agent — owner review at the walkthrough |
-| [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) | A journal object is an envelope around the producer's entry, and replay is a registry of handlers | Decided by the development agent — owner review at the walkthrough |
-| [ADR-159](#adr-159--the-data-state-the-format-contract-carries-says-whether-the-ecosystem-has-synced-since-the-last-restore) | The data state the format contract carries says whether the ecosystem has synced since the last restore | Decided by the development agent — owner review at the walkthrough |
-| [ADR-160](#adr-160--the-catalog-says-which-formats-always-verify-the-announced-digest) | The catalog says which formats always verify the announced digest | Decided by the development agent — owner review at the walkthrough |
-| [ADR-161](#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions) | The format contract gains the registry root, the upstream handshake, HEAD revalidation and upload sessions | Decided by the development agent — owner review at the walkthrough |
-| [ADR-162](#adr-162--the-upload-session-service-is-a-domain-package-under-the-host-and-a-staged-blob-commits-through-the-commit-protocol-with-a-server-side-copy) | The upload session service is a domain package under the host, and a staged blob commits through the commit protocol with a server-side copy | Decided by the development agent — owner review at the walkthrough |
-| [ADR-163](#adr-163--registry-tokens-are-bound-to-their-quader-token-by-the-hash-of-its-secret-and-verified-through-the-token-cache) | Registry tokens are bound to their Quader token by the hash of its secret and verified through the token cache | Decided by the development agent — owner review at the walkthrough |
-| [ADR-164](#adr-164--the-oci-push-path-is-one-transaction-with-its-reference-check-under-row-locks-and-the-formats-data-port-reads-items) | The OCI push path is one transaction with its reference check under row locks, and the format's data port reads items | Decided by the development agent — owner review at the walkthrough |
-| [ADR-165](#adr-165--the-remote-engine-carries-out-the-formats-token-handshake-and-head-revalidation) | The remote engine carries out the format's token handshake and HEAD revalidation | Decided by the development agent — owner review at the walkthrough |
-| [ADR-168](#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) | The OCI data port reads and removes for the deletion, the sweep and the replay | Decided by the development agent — owner review at the walkthrough |
-| [ADR-169](#adr-169--the-catalog-carries-the-package-document-path-and-the-conformance-kit-holds-every-format-to-the-paths-it-authorizes) | The catalog carries the package-document path, and the conformance kit holds every format to the paths it authorizes | Decided by the development agent — owner review at the walkthrough |
-| [ADR-173](#adr-173--the-registry-root-is-one-pattern-one-handler-and-one-match) | The registry root is one pattern, one handler and one match | Decided by the development agent — owner review at the walkthrough |
-| [ADR-188](#adr-188--the-oci-e2e-clients-run-privileged-in-a-namespace-of-their-own-and-the-kubelet-row-is-served-by-a-forwarder-on-the-node) | The OCI e2e clients run privileged in a namespace of their own, and the kubelet row is served by a forwarder on the node | Decided by the development agent — owner review at the walkthrough |
-| [ADR-182](#adr-182--the-oci-mirror-stores-through-the-hosts-artifact-fill-and-the-engine-counts-versions) | The OCI mirror stores through the host's artifact fill, and the engine counts versions | Decided by the development agent — owner review at the walkthrough |
-| [ADR-197](#adr-197--a-formats-documentation-is-gated-by-one-call-the-wiki-check-and-never-by-the-artifact-check) | A format's documentation is gated by one call, the wiki check, and never by the artifact check | Decided by the development agent — owner review at the walkthrough |
-| [ADR-196](#adr-196--the-host-gains-a-markup-capability-for-the-rendering-and-sanitizing-of-a-formats-documentation) | The Host gains a Markup capability for the rendering and sanitizing of a format's documentation | Decided by the development agent — owner review at the walkthrough |
-| [ADR-191](#adr-191--the-format-contract-gains-the-route-flag-for-the-galaxy-token-scheme-and-the-hub-token-exchange-is-an-optional-interface-of-the-remote-adapter) | The format contract gains the route flag for the Galaxy `Token` scheme, and the hub token exchange is an optional interface of the remote adapter | Decided by the development agent — owner review at the walkthrough |
-| [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) | Visibility levels replace the anonymous switch and the principal `authenticated` | Decided by the development agent — owner review at the walkthrough |
-| [ADR-198](#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4) | The format catalog names a format's upstream presets, and the contract is at version 4 | Decided by the development agent — owner review at the walkthrough |
-| [ADR-190](#adr-190--the-format-contract-gains-the-optional-interface-imagescanned-and-a-port-of-the-host-for-the-block-of-an-image-pull) | The format contract gains the optional interface `ImageScanned` and a port of the Host for the block of an image pull | Decided by the development agent — owner review at the walkthrough |
-| [ADR-189](#adr-189--the-oci-conformance-suite-and-the-protocol-criteria-run-against-replicas-of-the-whole-application) | The OCI conformance suite and the protocol criteria run against replicas of the whole application | Decided by the development agent — owner review at the walkthrough |
-| [ADR-177](#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files) | The format contract gains the optional ViewSizer for the size of a version that is not the sum of its files | Decided by the development agent — owner review at the walkthrough |
-| [ADR-175](#adr-175--the-upload-and-mount-handlers-hold-the-protocol-and-the-host-holds-the-session-and-the-link) | The upload and mount handlers hold the protocol, and the host holds the session and the link | Decided by the development agent — owner review at the walkthrough |
-| [ADR-178](#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3) | The upload sessions' Finalize takes an offset and reports the received count, and the contract is at version 3 | Decided by the development agent — owner review at the walkthrough |
-| [ADR-180](#adr-180--the-oci-write-routes-serve-the-class-virtual-and-the-handler-resolves-the-deployment-target) | The OCI write routes serve the class virtual and the handler resolves the deployment target | Decided by the development agent — owner review at the walkthrough |
-| [ADR-174](#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read) | The format contract names the file of a version, decides many paths at once and gives formats the versions a caller may read | Decided by the development agent — owner review at the walkthrough |
-| [ADR-125](#adr-125--gnu-make-and-one-pin-file-for-every-tool) | GNU Make and one pin file for every tool | Decided by the development agent — owner review at the walkthrough |
-| [ADR-126](#adr-126--problem-details-with-a-relative-type-a-requestid-member-and-named-error-codes) | Problem details with a relative type, a requestId member and named error codes | Decided by the development agent — owner review at the walkthrough |
+| [ADR-157](#adr-157--the-backup-lane-is-cut-into-ports-formats-and-registries-that-its-work-packages-fill-in-files-of-their-own) | The backup lane is cut into ports, formats and registries that its work packages fill in files of their own | Decided by the development agent — it stands until the owner objects |
+| [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) | A journal object is an envelope around the producer's entry, and replay is a registry of handlers | Decided by the development agent — it stands until the owner objects |
+| [ADR-159](#adr-159--the-data-state-the-format-contract-carries-says-whether-the-ecosystem-has-synced-since-the-last-restore) | The data state the format contract carries says whether the ecosystem has synced since the last restore | Decided by the development agent — it stands until the owner objects |
+| [ADR-160](#adr-160--the-catalog-says-which-formats-always-verify-the-announced-digest) | The catalog says which formats always verify the announced digest | Decided by the development agent — it stands until the owner objects |
+| [ADR-161](#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions) | The format contract gains the registry root, the upstream handshake, HEAD revalidation and upload sessions | Decided by the development agent — it stands until the owner objects |
+| [ADR-162](#adr-162--the-upload-session-service-is-a-domain-package-under-the-host-and-a-staged-blob-commits-through-the-commit-protocol-with-a-server-side-copy) | The upload session service is a domain package under the host, and a staged blob commits through the commit protocol with a server-side copy | Decided by the development agent — it stands until the owner objects |
+| [ADR-163](#adr-163--registry-tokens-are-bound-to-their-quader-token-by-the-hash-of-its-secret-and-verified-through-the-token-cache) | Registry tokens are bound to their Quader token by the hash of its secret and verified through the token cache | Decided by the development agent — it stands until the owner objects |
+| [ADR-164](#adr-164--the-oci-push-path-is-one-transaction-with-its-reference-check-under-row-locks-and-the-formats-data-port-reads-items) | The OCI push path is one transaction with its reference check under row locks, and the format's data port reads items | Decided by the development agent — it stands until the owner objects |
+| [ADR-165](#adr-165--the-remote-engine-carries-out-the-formats-token-handshake-and-head-revalidation) | The remote engine carries out the format's token handshake and HEAD revalidation | Decided by the development agent — it stands until the owner objects |
+| [ADR-168](#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) | The OCI data port reads and removes for the deletion, the sweep and the replay | Decided by the development agent — it stands until the owner objects |
+| [ADR-169](#adr-169--the-catalog-carries-the-package-document-path-and-the-conformance-kit-holds-every-format-to-the-paths-it-authorizes) | The catalog carries the package-document path, and the conformance kit holds every format to the paths it authorizes | Decided by the development agent — it stands until the owner objects |
+| [ADR-173](#adr-173--the-registry-root-is-one-pattern-one-handler-and-one-match) | The registry root is one pattern, one handler and one match | Decided by the development agent — it stands until the owner objects |
+| [ADR-188](#adr-188--the-oci-e2e-clients-run-privileged-in-a-namespace-of-their-own-and-the-kubelet-row-is-served-by-a-forwarder-on-the-node) | The OCI e2e clients run privileged in a namespace of their own, and the kubelet row is served by a forwarder on the node | Decided by the development agent — it stands until the owner objects |
+| [ADR-182](#adr-182--the-oci-mirror-stores-through-the-hosts-artifact-fill-and-the-engine-counts-versions) | The OCI mirror stores through the host's artifact fill, and the engine counts versions | Decided by the development agent — it stands until the owner objects |
+| [ADR-197](#adr-197--a-formats-documentation-is-gated-by-one-call-the-wiki-check-and-never-by-the-artifact-check) | A format's documentation is gated by one call, the wiki check, and never by the artifact check | Decided by the development agent — it stands until the owner objects |
+| [ADR-196](#adr-196--the-host-gains-a-markup-capability-for-the-rendering-and-sanitizing-of-a-formats-documentation) | The Host gains a Markup capability for the rendering and sanitizing of a format's documentation | Decided by the development agent — it stands until the owner objects |
+| [ADR-191](#adr-191--the-format-contract-gains-the-route-flag-for-the-galaxy-token-scheme-and-the-hub-token-exchange-is-an-optional-interface-of-the-remote-adapter) | The format contract gains the route flag for the Galaxy `Token` scheme, and the hub token exchange is an optional interface of the remote adapter | Decided by the development agent — it stands until the owner objects |
+| [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) | Visibility levels replace the anonymous switch and the principal `authenticated` | Decided by the development agent — it stands until the owner objects |
+| [ADR-198](#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4) | The format catalog names a format's upstream presets, and the contract is at version 4 | Decided by the development agent — it stands until the owner objects |
+| [ADR-190](#adr-190--the-format-contract-gains-the-optional-interface-imagescanned-and-a-port-of-the-host-for-the-block-of-an-image-pull) | The format contract gains the optional interface `ImageScanned` and a port of the Host for the block of an image pull | Decided by the development agent — it stands until the owner objects |
+| [ADR-189](#adr-189--the-oci-conformance-suite-and-the-protocol-criteria-run-against-replicas-of-the-whole-application) | The OCI conformance suite and the protocol criteria run against replicas of the whole application | Decided by the development agent — it stands until the owner objects |
+| [ADR-177](#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files) | The format contract gains the optional ViewSizer for the size of a version that is not the sum of its files | Decided by the development agent — it stands until the owner objects |
+| [ADR-175](#adr-175--the-upload-and-mount-handlers-hold-the-protocol-and-the-host-holds-the-session-and-the-link) | The upload and mount handlers hold the protocol, and the host holds the session and the link | Decided by the development agent — it stands until the owner objects |
+| [ADR-178](#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3) | The upload sessions' Finalize takes an offset and reports the received count, and the contract is at version 3 | Decided by the development agent — it stands until the owner objects |
+| [ADR-180](#adr-180--the-oci-write-routes-serve-the-class-virtual-and-the-handler-resolves-the-deployment-target) | The OCI write routes serve the class virtual and the handler resolves the deployment target | Decided by the development agent — it stands until the owner objects |
+| [ADR-174](#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read) | The format contract names the file of a version, decides many paths at once and gives formats the versions a caller may read | Decided by the development agent — it stands until the owner objects |
+| [ADR-125](#adr-125--gnu-make-and-one-pin-file-for-every-tool) | GNU Make and one pin file for every tool | Decided by the development agent — it stands until the owner objects |
+| [ADR-126](#adr-126--problem-details-with-a-relative-type-a-requestid-member-and-named-error-codes) | Problem details with a relative type, a requestId member and named error codes | Decided by the development agent — it stands until the owner objects |
 | [ADR-127](#adr-127--transport-encryption-on-every-connection-quaders-listeners-included) | Transport encryption on every connection, Quader's listeners included (INV-20) | Accepted (owner constraint) |
-| [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) | Endpoints: one listener each, identified by the listener, with exposure rules as a ceiling (INV-6, INV-9, INV-15) | Decided by the development agent — owner review at the walkthrough |
+| [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) | Endpoints: one listener each, identified by the listener, with exposure rules as a ceiling (INV-6, INV-9, INV-15) | Decided by the development agent — it stands until the owner objects |
 | [ADR-129](#adr-129--the-owners-kubernetes-operators-are-the-standard-stack) | The owner's Kubernetes operators are the standard stack (dev profile, chart and production) | Accepted (owner constraint, 2026-10-29) |
 | [ADR-130](#adr-130--the-organisations-ci-and-release-standard) | The organisation's CI and release standard | Accepted (owner constraint, 2026-10-29); action pinning decided by the owner on 2026-10-31 |
 | [ADR-131](#adr-131--own-vulnerability-scanning-with-a-dashboard-in-the-beta) | Own vulnerability scanning with a dashboard in the beta | Accepted (owner constraint, 2026-10-31) |
-| [ADR-132](#adr-132--advisories-mirrored-from-osv-and-matched-inside-quader-by-package-identity) | Advisories mirrored from OSV and matched inside Quader by package identity | Decided by the development agent — owner review at the walkthrough |
-| [ADR-133](#adr-133--scan-state-lives-in-postgresql-a-re-fetchable-advisory-mirror-and-backed-up-findings) | Scan state lives in PostgreSQL: a re-fetchable advisory mirror and backed-up findings | Decided by the development agent — owner review at the walkthrough |
-| [ADR-134](#adr-134--malicious-versions-are-blocked-at-download-by-default) | Malicious versions are blocked at download by default | What blocks and who sets and lifts a block: decided by the owner on 2026-10-31; the rest decided by the development agent — owner review at the walkthrough |
-| [ADR-135](#adr-135--public-advisories-never-apply-to-claimed-internal-names) | Public advisories never apply to claimed internal names | Decided by the development agent — owner review at the walkthrough |
-| [ADR-136](#adr-136--the-format-contract-freezes-at-version-1-as-the-smaller-contract-and-grows-by-optional-interfaces) | The format contract freezes at version 1 as the smaller contract and grows by optional interfaces | Decided by the development agent — owner review at the walkthrough |
-| [ADR-137](#adr-137--every-route-that-returns-package-derived-bytes-carries-the-content-headers) | Every route that returns package-derived bytes carries the content headers | Decided by the development agent — owner review at the walkthrough |
-| [ADR-138](#adr-138--what-the-core-knows-of-a-request-reaches-a-format-as-a-typed-value-never-as-an-untyped-slot-or-a-request-copy) | What the core knows of a request reaches a format as a typed value, never as an untyped slot or a request copy | Decided by the development agent — owner review at the walkthrough |
-| [ADR-139](#adr-139--compatibility-is-checked-against-the-latest-release-in-ci) | Compatibility is checked against the latest release in CI | Decided by the development agent — owner review at the walkthrough |
-| [ADR-140](#adr-140--typescript-is-held-below-61-until-angulars-peer-range-admits-7x) | TypeScript is held below 6.1 until Angular's peer range admits 7.x | Decided by the development agent — owner review at the walkthrough |
-| [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1) | The format contract is frozen at version 1 | Decided by the development agent — owner review at the walkthrough |
+| [ADR-132](#adr-132--advisories-mirrored-from-osv-and-matched-inside-quader-by-package-identity) | Advisories mirrored from OSV and matched inside Quader by package identity | Decided by the development agent — it stands until the owner objects |
+| [ADR-133](#adr-133--scan-state-lives-in-postgresql-a-re-fetchable-advisory-mirror-and-backed-up-findings) | Scan state lives in PostgreSQL: a re-fetchable advisory mirror and backed-up findings | Decided by the development agent — it stands until the owner objects |
+| [ADR-134](#adr-134--malicious-versions-are-blocked-at-download-by-default) | Malicious versions are blocked at download by default | What blocks and who sets and lifts a block: decided by the owner on 2026-10-31; the rest decided by the development agent — it stands until the owner objects |
+| [ADR-135](#adr-135--public-advisories-never-apply-to-claimed-internal-names) | Public advisories never apply to claimed internal names | Decided by the development agent — it stands until the owner objects |
+| [ADR-136](#adr-136--the-format-contract-freezes-at-version-1-as-the-smaller-contract-and-grows-by-optional-interfaces) | The format contract freezes at version 1 as the smaller contract and grows by optional interfaces | Decided by the development agent — it stands until the owner objects |
+| [ADR-137](#adr-137--every-route-that-returns-package-derived-bytes-carries-the-content-headers) | Every route that returns package-derived bytes carries the content headers | Decided by the development agent — it stands until the owner objects |
+| [ADR-138](#adr-138--what-the-core-knows-of-a-request-reaches-a-format-as-a-typed-value-never-as-an-untyped-slot-or-a-request-copy) | What the core knows of a request reaches a format as a typed value, never as an untyped slot or a request copy | Decided by the development agent — it stands until the owner objects |
+| [ADR-139](#adr-139--compatibility-is-checked-against-the-latest-release-in-ci) | Compatibility is checked against the latest release in CI | Decided by the development agent — it stands until the owner objects |
+| [ADR-140](#adr-140--typescript-is-held-below-61-until-angulars-peer-range-admits-7x) | TypeScript is held below 6.1 until Angular's peer range admits 7.x | Decided by the development agent — it stands until the owner objects |
+| [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1) | The format contract is frozen at version 1 | Decided by the development agent — it stands until the owner objects |
 | [ADR-142](#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta) | The Bastion: an internet-facing, read-only cache instance in the beta | Accepted (owner constraint, 2026-10-31 and 2026-11-02); its Q-BAS-10 lifted in part by ADR-250 (owner decision of 2026-11-22) |
-| [ADR-143](#adr-143--the-bastion-decides-through-the-main-installations-own-routes-and-answers-it-keeps-briefly) | The Bastion decides through the main installation's own routes and answers it keeps briefly | Decided by the development agent — owner review at the walkthrough |
-| [ADR-144](#adr-144--the-bastion-token-is-a-type-of-its-own-and-the-interface-a-version-of-its-own) | The Bastion token is a type of its own, and the interface a version of its own | Decided by the development agent — owner review at the walkthrough |
-| [ADR-145](#adr-145--the-grants-of-a-project-policy-are-stored-where-the-previous-release-does-not-read-them) | The grants of a project policy are stored where the previous release does not read them | Decided by the development agent — owner review at the walkthrough |
-| [ADR-146](#adr-146--an-operation-admits-project-administrators-through-a-declaration-of-its-own) | An operation admits project administrators through a declaration of its own | Decided by the development agent — owner review at the walkthrough; superseded in part by ADR-156 |
-| [ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default) | A CI token carries its frozen grants in its cache entry, and the management API refuses CI tokens by default | Decided by the development agent — owner review at the walkthrough |
+| [ADR-143](#adr-143--the-bastion-decides-through-the-main-installations-own-routes-and-answers-it-keeps-briefly) | The Bastion decides through the main installation's own routes and answers it keeps briefly | Decided by the development agent — it stands until the owner objects |
+| [ADR-144](#adr-144--the-bastion-token-is-a-type-of-its-own-and-the-interface-a-version-of-its-own) | The Bastion token is a type of its own, and the interface a version of its own | Decided by the development agent — it stands until the owner objects |
+| [ADR-145](#adr-145--the-grants-of-a-project-policy-are-stored-where-the-previous-release-does-not-read-them) | The grants of a project policy are stored where the previous release does not read them | Decided by the development agent — it stands until the owner objects |
+| [ADR-146](#adr-146--an-operation-admits-project-administrators-through-a-declaration-of-its-own) | An operation admits project administrators through a declaration of its own | Decided by the development agent — it stands until the owner objects; superseded in part by ADR-156 |
+| [ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default) | A CI token carries its frozen grants in its cache entry, and the management API refuses CI tokens by default | Decided by the development agent — it stands until the owner objects |
 | [ADR-148](#adr-148--migrations-on-main-are-immutable-and-a-defect-is-fixed-forward) | Migrations on main are immutable, and a defect is fixed forward | Decided by the owner on 2026-11-02 (option (b)) |
-| [ADR-149](#adr-149--the-format-contract-gains-setupdatabastion-under-version-1) | The format contract gains `SetupData.Bastion` under version 1 | Decided by the development agent — owner review at the walkthrough |
-| [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) | The format contract gains the optional vulnerability adapter under version 1 | Decided by the development agent — owner review at the walkthrough |
-| [ADR-151](#adr-151--a-remote-repository-can-mirror-its-upstream-in-the-background) | A remote repository can mirror its upstream in the background | Decided by the development agent — owner review at the walkthrough |
-| [ADR-152](#adr-152--the-format-contract-gains-the-optional-mirror-lister) | The format contract gains the optional mirror lister | Decided by the development agent — owner review at the walkthrough |
+| [ADR-149](#adr-149--the-format-contract-gains-setupdatabastion-under-version-1) | The format contract gains `SetupData.Bastion` under version 1 | Decided by the development agent — it stands until the owner objects |
+| [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) | The format contract gains the optional vulnerability adapter under version 1 | Decided by the development agent — it stands until the owner objects |
+| [ADR-151](#adr-151--a-remote-repository-can-mirror-its-upstream-in-the-background) | A remote repository can mirror its upstream in the background | Decided by the development agent — it stands until the owner objects |
+| [ADR-152](#adr-152--the-format-contract-gains-the-optional-mirror-lister) | The format contract gains the optional mirror lister | Decided by the development agent — it stands until the owner objects |
 
 </details>
 
@@ -829,7 +829,7 @@ work needs a secret the others must not hold.
 
 ### ADR-156 · Projects own their repositories, members hold roles, names are scoped to the project
 
-**Status:** Accepted (owner decision of 2026-11-06); the details it left open decided by the development agent — owner review at the walkthrough. Amended on 2026-11-20 by [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them): a built-in project `upstream` holds the product's well-known repositories, and a virtual repository may list them beside its own project's
+**Status:** Accepted (owner decision of 2026-11-06); the details it left open decided by the development agent — it stands until the owner objects. Amended on 2026-11-20 by [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them): a built-in project `upstream` holds the product's well-known repositories, and a virtual repository may list them beside its own project's
 
 **Context.** Projects came into the beta as a frame for delegated administration
 ([R-AUTHZ-026](spec/authorization.md#r-authz-026--projects-for-delegated-administration), 2026-11-02): a repository belonged
@@ -973,7 +973,7 @@ it and the scroll block written again).
 ### ADR-202 · The client setup and the guide are one page of a repository
 
 **Status:** Accepted (owner decision of 2026-11-18, the walk through the frontend, W-2: "context instead of choices"). The address,
-the layout and the change of the API are decided by the development agent — owner review at the walkthrough.
+the layout and the change of the API are decided by the development agent — it stands until the owner objects.
 
 **Context.** Quader had two pages for one job. The guides (`/guides`) asked for four things in boxed groups of radio buttons
 (package type, client, repository, repository class) before a boxed contents list and dense prose; the client setup (`/setup`)
@@ -1006,8 +1006,8 @@ Q-UI-480 to Q-UI-488, Q-API-310.
 
 ### ADR-203 · Browse goes; a repository's files live on its page
 
-**Status:** Accepted (owner decision of 2026-11-18, walk objection W-8); the details decided by the development agent — owner review
-at the walkthrough
+**Status:** Accepted (owner decision of 2026-11-18, walk objection W-8); the details decided by the development agent — it stands until the
+owner objects
 
 **Context.** Until 2026-11-18 a project had two ways to the same content. **Browse** (`/projects/<project>/browse/<repo>/<path>`)
 showed a tree of the project's repositories, folders and files beside a details pane, and it was the only place with upload, new
@@ -1052,8 +1052,8 @@ built and the picker of Q-UI-515 proves too slow for a deep target.
 
 ### ADR-204 · An administrator restricts visibility levels to administrators
 
-**Status:** Accepted (owner requirement of 2026-11-18, walk objection W-11); the rules decided by the development agent — owner
-review at the walkthrough
+**Status:** Accepted (owner requirement of 2026-11-18, walk objection W-11); the rules decided by the development agent — it stands until the
+owner objects
 
 **Context.** Since T-18 a project's level is an administrator's and a repository's levels are its Owner's, up to the project's level
 ([Q-AUTHZ-267](spec/authorization.md#q-authz-267--an-administrator-sets-the-level-of-a-project-its-owner-sets-the-levels-of-its-repositories-within-it)).
@@ -1103,7 +1103,7 @@ whose project level is restricted (the plain path would fail). Each is a decisio
 ### ADR-205 · The format contract declares what a fetch of a version is, and a size may be partial or not known; the contract is at version 5
 
 **Status:** Accepted (owner decision of 2026-11-19, walk objection W-24: a remote lists what was fetched, every cell is true, for every
-format); the contract change decided by the development agent — owner review at the walkthrough
+format); the contract change decided by the development agent — it stands until the owner objects
 
 **Context.** The owner saw a remote OCI tag listed with **0 B**, **Last fetched** "Never" and no downloads. The package view counted a
 version's downloads on its lead item, which a remote OCI tag has none of, a Debian version has one of several, and a pull by digest never
@@ -1139,7 +1139,7 @@ Q-REPO-330, Q-REPO-331.
 ### ADR-206 · Download limits: budgets per caller and repository, technical tokens on three levels, Audit and Enforce
 
 **Status:** Accepted (owner decisions of 2026-11-19, walk item W-26: seventeen decisions in his working paper); the mechanisms decided
-by the development agent — owner review at the walkthrough
+by the development agent — it stands until the owner objects
 
 **Context.** The owner asked to set, for single users, technical tokens, groups and anonymous addresses, how many requests and how many
 bytes from the cache and from the upstream a caller may take per second and per hour, and for administrators and project Owners to
@@ -1192,7 +1192,7 @@ R-ARCH-034.
 ### ADR-207 · A probe starts the download of its version in the background; the format contract is at version 7
 
 **Status:** Accepted (owner decisions of 2026-11-19, walk item W-25: the trigger, the platforms of an index, the bound by the download
-limits, every format); the mechanisms decided by the development agent — owner review at the walkthrough
+limits, every format); the mechanisms decided by the development agent — it stands until the owner objects
 
 **Context.** The owner asked that a request which only probes an image, without starting its download, make Quader start the download
 in the background. INV-11 and R-REPO-024 said a remote fetches nothing ahead of time in mode `pullThrough`. The owner decided that a
@@ -1242,7 +1242,7 @@ Q-OCI-223, Q-OCI-224; [formats/npm.md](spec/formats/npm.md) Q-NPM-89; [formats/n
 
 ### ADR-208 · A setup snippet names the parts that are the reader's, and a template declares its examples
 
-**Status:** Decided by the development agent — owner review at the walkthrough. Part of the redesign of **Set up client** the owner chose on
+**Status:** Decided by the development agent — it stands until the owner objects. Part of the redesign of **Set up client** the owner chose on
 2026-11-20 (W-27, [Q-UI-800](spec/api-and-ui.md#q-ui-800--set-up-client-takes-variant-a-snippets-are-windows-the-page-has-pictures-and-less-text)).
 
 **Context.** The page marks what the reader must replace (`<package>`, an example such as `myapp:1.0`) and where the token goes. A screen that
@@ -1277,7 +1277,7 @@ contract of `SetupTemplate`), R-ARCH-010 check 8.
 
 ### ADR-209 · The built-in project `upstream` holds the product's well-known repositories, and a virtual repository may list them
 
-**Status:** Accepted (owner decisions of 2026-11-20); the details decided by the development agent — owner review at the walkthrough.
+**Status:** Accepted (owner decisions of 2026-11-20); the details decided by the development agent — it stands until the owner objects.
 Amends [ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project) narrowly.
 
 **Context.** Every repository belongs to exactly one project and none was shared (ADR-156), so every project that needed a public
@@ -1332,7 +1332,7 @@ R-UI-187 to R-UI-191; [usage-and-limits.md](spec/usage-and-limits.md) Q-LIM-62, 
 ### ADR-211 · `scanner-trivy` is a system repository of `upstream` that only the image scanning reads
 
 **Status:** Accepted (owner decision of 2026-11-20, his confirmation of the development agent's reading the same day); the details
-decided by the development agent — owner review at the walkthrough.
+decided by the development agent — it stands until the owner objects.
 
 **Context.** The image scanning fetched the analyser's vulnerability database straight from `mirror.gcr.io`. The owner did not want the
 scanning to make every installation open a general registry, and wanted no second way that falls back to the public source.
@@ -1358,7 +1358,7 @@ before (Q-REPO-373 (c)); a private repository like any other, which a global pol
 ### ADR-212 · The image analysis runs in a role `scanner` that holds no secret
 
 **Status:** Accepted (owner decision of 2026-11-20: "Perfekt, machen wir wie du analysiert hast", after he asked for a look at how a
-comparable registry's scanner adapter does it); the mechanisms decided by the development agent — owner review at the walkthrough
+comparable registry's scanner adapter does it); the mechanisms decided by the development agent — it stands until the owner objects
 
 **Context.** The image scanning ran the analyser as a child process of a worker job, with an empty environment, on a layout the worker built
 from the object store after its own checks of every layer (Q-VULN-140). The analyser is a large parser of hostile input, and it shared the
@@ -1406,7 +1406,7 @@ Q-VULN-161 to Q-VULN-170; [architecture.md](spec/architecture.md) R-ARCH-001, R-
 ### ADR-213 · A scan token is a registry token a worker issues for one manifest, used only on the scan listener
 
 **Status:** Accepted in its frame (owner decision of 2026-11-20: a registry token, pull only, that one repository, valid for minutes); the
-mechanisms decided by the development agent — owner review at the walkthrough. The system subject is named `vuln-scanner-trivy` since
+mechanisms decided by the development agent — it stands until the owner objects. The system subject is named `vuln-scanner-trivy` since
 [ADR-223](#adr-223--a-unit-that-runs-a-tool-carries-the-tools-name) (2026-11-21); the text below keeps the name of its day.
 
 **Context.** The scanner must read the image it analyses and nothing else, and it may hold no key with which it could make a credential
@@ -1444,8 +1444,8 @@ R-AUTHZ-015 (the subject kind `system` and its fixed rule); [endpoints.md](spec/
 **Status:** Accepted (owner decisions of 2026-11-20: Quader is the cache of the analyser's database; one repository of the project `upstream`
 holds it, `scanner-trivy`, always private, only for the scanner; switched on with the image scanning and by nothing else; no second way that
 falls back to the public source; an installation without the internet names a local OCI repository of its own; its upstream address and an
-account stay an administrator's, "scanner-trivy, genau wie von dir beschrieben"); the mechanisms decided by the development agent — owner
-review at the walkthrough
+account stay an administrator's, "scanner-trivy, genau wie von dir beschrieben"); the mechanisms decided by the development agent — it stands until the
+owner objects
 
 **Context.** A task copied the database every six hours from the publisher into a private slot of the object store with a small OCI client of
 its own, and air-gapped installations uploaded a file into a generic repository (Q-VULN-139). The owner: "Ich fände es doof, wenn Trivy …
@@ -1485,7 +1485,7 @@ R-UI-188, Q-UI-850.
 ### ADR-215 · Every kind of pod has a TLS pair and a name of its own, which the chart issues
 
 **Status:** Accepted (owner decision of 2026-11-20: "Option c", on his question "Option A, macht es vielleicht Sinn das jeder Pod-kind sein
-eigenes Cert erhält?"); the mechanisms decided by the development agent — owner review at the walkthrough. The kind `scanner` is named
+eigenes Cert erhält?"); the mechanisms decided by the development agent — it stands until the owner objects. The kind `scanner` is named
 `vuln-scanner-trivy` since [ADR-223](#adr-223--a-unit-that-runs-a-tool-carries-the-tools-name) (2026-11-21); the text below keeps the
 name of its day.
 
@@ -1527,7 +1527,7 @@ R-VULN-041, R-VULN-042, Q-VULN-185; [endpoints.md](spec/endpoints.md) R-EP-008.
 
 **Status:** Accepted (owner decisions of 2026-11-20, Q-MAL-1 to Q-MAL-5, Q-MAL-9, Q-MAL-11 to Q-MAL-15: "Alle Artefakte müssen
 Viren-geprüft werden. Es muss im Admin-Bereich einen Schalter geben, der es ermöglicht, dass nur geprüfte Artefakte gedownloaded werden
-können."); the mechanisms decided by the development agent — owner review at the walkthrough
+können."); the mechanisms decided by the development agent — it stands until the owner objects
 
 **Context.** The vulnerability scanning matches stored versions by name and never reads a blob (R-VULN-001); only container images are
 analysed for what they hold. Nothing checked the bytes of an npm tarball, a `.deb` or a generic file against known malware.
@@ -1562,8 +1562,8 @@ R-OCI-027, Q-OCI-240; [repositories-and-proxy.md](spec/repositories-and-proxy.md
 
 ### ADR-221 · The malware scanner is a kind of the role `scanner`, with `clamd` beside it, and reads one blob by its digest
 
-**Status:** Accepted (owner decisions of 2026-11-20, Q-MAL-6, Q-MAL-7, Q-MAL-10); the mechanisms decided by the development agent — owner
-review at the walkthrough. The kind `malware` is named `clamav`, and the Deployment `<fullname>-malware-scanner-clamav`, since
+**Status:** Accepted (owner decisions of 2026-11-20, Q-MAL-6, Q-MAL-7, Q-MAL-10); the mechanisms decided by the development agent — it stands until the
+owner objects. The kind `malware` is named `clamav`, and the Deployment `<fullname>-malware-scanner-clamav`, since
 [ADR-223](#adr-223--a-unit-that-runs-a-tool-carries-the-tools-name) (2026-11-21); the text below keeps the names of its day.
 
 **Context.** ADR-212 named "a second caller of the scanner" and ADR-213 "a second system reader of the registry" as their revisit
@@ -1596,7 +1596,7 @@ token; the worker pushing bytes; a role `malware-scanner`.
 ### ADR-222 · `freshclam` fetches the ClamAV database, and Quader keeps it in `upstream/scanner-clamav`
 
 **Status:** Accepted (owner decision of 2026-11-20, Q-MAL-8, in the frame of ADR-214: Quader is the cache of its scanners' databases); the
-mechanisms decided by the development agent — owner review at the walkthrough
+mechanisms decided by the development agent — it stands until the owner objects
 
 **Context.** ClamAV's database is plain files, not an OCI artifact, and ClamAV's network supports `freshclam` and `cvdupdate` only:
 scripted clients "are explicitly denied" and other methods "may be rate limited, or blocked" (ClamAV's FAQ, read 2026-11-20).
@@ -1624,8 +1624,8 @@ R-REPO-066, R-REPO-075, Q-REPO-410, Q-REPO-411; [ha-and-helm.md](spec/ha-and-hel
 ### ADR-223 · A unit that runs a tool carries the tool's name
 
 **Status:** Accepted (owner decision of 2026-11-21: "Also immer so benennen, dass man sieht um welches Tool es sich handelt und das man
-später evtl mal mehrere Tools nebeneinander laufen lassen kann."); the boundary decided by the development agent — owner review at the
-walkthrough. Supersedes the names of the kinds `scanner` and `malware-scanner` in [ADR-215](#adr-215--every-kind-of-pod-has-a-tls-pair-and-a-name-of-its-own-which-the-chart-issues)
+später evtl mal mehrere Tools nebeneinander laufen lassen kann."); the boundary decided by the development agent — it stands until the
+owner objects. Supersedes the names of the kinds `scanner` and `malware-scanner` in [ADR-215](#adr-215--every-kind-of-pod-has-a-tls-pair-and-a-name-of-its-own-which-the-chart-issues)
 and [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest), and the
 values `image` and `malware` of `process.scanner_kind`, and the system subjects of [ADR-213](#adr-213--a-scan-token-is-a-registry-token-a-worker-issues-for-one-manifest-used-only-on-the-scan-listener)
 and ADR-221. The boundary was moved by the owner later the same day ("Vom Builder gemeldet, nicht geändert: direkt nacharbeiten. Das ist
@@ -1674,7 +1674,7 @@ R-LIM-001; [formats/oci.md](spec/formats/oci.md) R-OCI-037; [malware-scanning.md
 **Status:** Accepted (owner decision of 2026-11-21: "Also immer so benennen, dass man sieht um welches Tool es sich handelt und das man
 später evtl mal mehrere Tools nebeneinander laufen lassen kann." and, to the report that no screen named a scanner pod or its tool: "Vom
 Builder gemeldet, nicht geändert: direkt nacharbeiten. Das ist alles wichtig und muss umgesetzt werden."); the mechanism decided by the
-development agent — owner review at the walkthrough. Supersedes
+development agent — it stands until the owner objects. Supersedes
 [Q-OPS-215](spec/operations-and-observability.md#q-ops-215--the-scanner-has-no-row-in-the-replica-registry-and-shows-through-its-metrics-and-the-workers-codes).
 
 **Context.** A scanner holds no secret of the installation
@@ -1710,7 +1710,7 @@ the kind's certificate.
 **Status:** Accepted (owner decision of 2026-11-21: "Gliedere Freshclam aus, es wird als seperates deployment ins helm integriert. Default
 reicht uns 1 replica. Diese Instanz fetched die online-ressource, und wir kommen regelmäßig bei unserer freshclam vorbei und besorgen uns
 ggf. das aktuelle update. Außerdem möchte ich, dass wir das freshclam artefakt als spezifisches ClamAV-Repo in Upstream einbindbar machen.");
-the mechanisms decided by the development agent — owner review at the walkthrough; who reads the definitions when they are switched on was
+the mechanisms decided by the development agent — it stands until the owner objects; who reads the definitions when they are switched on was
 decided by the owner the same day (Q-REPO-415: Public by default, the levels below it a detail, client certificates in addition). Supersedes the container `freshclam` of the worker and the repository `upstream/scanner-clamav` of
 [ADR-222](#adr-222--freshclam-fetches-the-clamav-database-and-quader-keeps-it-in-upstreamscanner-clamav), whose frame stands: the tool
 the ClamAV project supports fetches, and Quader keeps each set. Reads [ADR-223](#adr-223--a-unit-that-runs-a-tool-carries-the-tools-name)'s
@@ -1758,7 +1758,7 @@ R-UI-194, Q-API-382, Q-UI-903 to Q-UI-905; [endpoints.md](spec/endpoints.md) R-E
 
 **Status:** Accepted (owner decisions of 2026-11-21, Q-SIG-1, Q-SIG-5 to Q-SIG-9, Q-SIG-12, Q-SIG-14 to Q-SIG-16: "Quader muss in Zukunft auch
 das feststellen, auslesen und verifizieren von Signaturen auf (wenn möglich) allen Artefaktarten unterstützen."); the mechanisms decided by the
-development agent — owner review at the walkthrough. Stage 1 of three; stage 2 (Quader signs) and stage 3 (a gate per repository) get their
+development agent — it stands until the owner objects. Stage 1 of three; stage 2 (Quader signs) and stage 3 (a gate per repository) get their
 own specification.
 
 **Context.** Debian was the only format whose signatures Quader verified (a remote's releases against `deb.upstreamKeys`). OCI stored
@@ -1800,7 +1800,7 @@ R-OCI-026; [formats/npm.md](spec/formats/npm.md) R-NPM-001, R-NPM-027; [formats/
 
 **Status:** Accepted (owner decisions of 2026-11-21, Q-SIG-2 to Q-SIG-4 and the reading r4 of Q-SIG-16: "Ein Admin muss also gültige
 unternehmens CAs einstellen können … Er muss einstellen können, ob Projekt-Owner weitere CAs für ihr Projekt konfigurieren können (default
-nein)."); the mechanisms decided by the development agent — owner review at the walkthrough.
+nein)."); the mechanisms decided by the development agent — it stands until the owner objects.
 
 **Context.** "Company CAs" cover two of the four families of trust (certificate chains and, through an own Sigstore, Sigstore identities);
 Debian, Ansible and generic `.asc` files need OpenPGP keys, npm's registry and cosign's key pairs raw public keys.
@@ -1832,7 +1832,7 @@ keeps current.
 
 **Status:** Accepted (owner decisions of 2026-11-21, the readings r5 and r6 of Q-SIG-16: "Das muss bei zukünftigen Registries automatisch mit
 berücksichtigt werden." and "von der Darstellung her, soll eine Signatur aber nicht alleine stehen sondern klar einem Image zugeordnet
-werden"); the mechanisms decided by the development agent — owner review at the walkthrough.
+werden"); the mechanisms decided by the development agent — it stands until the owner objects.
 
 **Context.** No standard covers every format, so "automatically for future registries" cannot be a format-neutral detector. OCI's referrers
 tag and cosign's tags were versions of their image.
@@ -1863,8 +1863,8 @@ R-OCI-018, R-OCI-026; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH
 
 **Status:** Accepted (owner decisions of 2026-11-21, after he saw no Trivy container in the scanner pod and asked why the worker runs the
 analyser too and why the scanner's answer counts as untrusted: "Option B, nach der umbenennung. Trivy dann aus den anderen Images
-entfernen.", and for where the scanner's analyser comes from: "Option b"); the mechanisms decided by the development agent — owner review at
-the walkthrough. Supersedes the detection in the worker of [ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret),
+entfernen.", and for where the scanner's analyser comes from: "Option b"); the mechanisms decided by the development agent — it stands until the
+owner objects. Supersedes the detection in the worker of [ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret),
 whose frame stands: the analysis runs in a role without secrets, called by the worker job.
 
 **Context.** The unit `vuln-scanner-trivy` analysed an image; the worker ran the same analyser a second time for the detection, against the
@@ -1913,7 +1913,7 @@ H-1181, H-1182.
 
 **Status:** Accepted (owner decisions of 2026-11-21, Q-SIG-10 to Q-SIG-13 and the reading r8 of Q-SIG-16: "Quader ist ebenso in der Lage
 Artefakte zu signieren, dafür muss aber erst ein Zertifikat in Quader über Helm oder das Frontend gepflegt werden."); the mechanisms
-decided by the development agent — owner review at the walkthrough. Stage 2 of three; stage 1 is ADR-226 to ADR-228, stage 3 (a gate per
+decided by the development agent — it stands until the owner objects. Stage 2 of three; stage 1 is ADR-226 to ADR-228, stage 3 (a gate per
 repository) gets its own specification.
 
 **Context.** Debian was the only format Quader signed, with a key per repository. A local npm package carried no registry signature, so
@@ -1963,7 +1963,7 @@ that issues RSA only; stage 3, where a passing gate may issue a verification sum
 
 **Status:** Accepted (owner decision of 2026-11-21, Q-SIG-9 (b), against the development agent's recommendation: "besides display and alarm,
 per repository a detail setting 'only artifacts with a verified signature', optionally of chosen anchors"; with Q-SIG-14 the third stage);
-the mechanisms decided by the development agent — owner review at the walkthrough. Stage 3 of three; stage 1 is ADR-226 to ADR-228, stage 2
+the mechanisms decided by the development agent — it stands until the owner objects. Stage 3 of three; stage 1 is ADR-226 to ADR-228, stage 2
 ADR-230.
 
 **Context.** Stage 1 stores per signature an integrity verdict and per scope a trust row with every anchor that knows the signer, recomputed
@@ -2016,7 +2016,7 @@ R-REPO-004, R-REPO-061; [malware-scanning.md](spec/malware-scanning.md) R-MAL-01
 
 ### ADR-232 · The guide data names the addresses on which a client certificate reads the repository
 
-**Status:** Decided by the development agent — owner review at the walkthrough. An addition to the format contract frozen by
+**Status:** Decided by the development agent — it stands until the owner objects. An addition to the format contract frozen by
 [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1); the contract's version does not change.
 
 **Context.** The owner decided on 2026-11-21 that a ClamAV installation is admitted by its client certificate as well
@@ -2042,7 +2042,7 @@ R-ARCH-025.
 
 ### ADR-233 · The background fetch hands its bounds to a format's fetch in the context of a run
 
-**Status:** Decided by the development agent — owner review at the walkthrough. An addition to the format contract at version 8.
+**Status:** Decided by the development agent — it stands until the owner objects. An addition to the format contract at version 8.
 
 **Context.** The configuration of R-SIG-040 bounds the background fetch of a remote's signatures: `signatures.remote.max_manifests_per_subject`
 and `signatures.max_object_size` decide what one run asks an upstream for. The job `signature-fetch` (internal/signatures/fetch, domain) calls
@@ -2600,7 +2600,7 @@ it at a constant cost, a format that cannot sets nothing and answers as before; 
 
 ### ADR-278 · The order of a format's versions is a sort key stored with every version row
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 ([Q-API-429](spec/api-and-ui.md#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row)). It changes the
 frozen format contract: contract version 12.
 
@@ -2666,7 +2666,7 @@ R-UI-212 the button and its panel, and R-CUR-018's tab Downloads takes a package
 
 ### ADR-280 · A version that names content stores its digest, and a list of versions groups by it
 
-**Status:** Decided by the development agent on the owner's word of 2026-11-25 — owner review at the walkthrough
+**Status:** Decided by the development agent on the owner's word of 2026-11-25 — it stands until the owner objects
 ([Q-API-432](spec/api-and-ui.md#q-api-432--the-list-by-content-one-entry-per-manifest-on-the-walk-of-the-order-of-the-versions-with-a-lead-check-per-batch-and-a-scan-budget),
 [Q-UI-1130](spec/api-and-ui.md#q-ui-1130--an-image-is-one-row-with-its-tags-on-the-opened-item-and-on-the-packages-page)). The frozen
 format contract does not change.
@@ -2690,7 +2690,7 @@ written by a replica of the release before during an upgrade has no digest and i
 
 ### ADR-282 · A format says which of its versions is a pre-release in its view adapter
 
-**Status:** Decided by the development agent on 2026-11-25 — owner review at the walkthrough
+**Status:** Decided by the development agent on 2026-11-25 — it stands until the owner objects
 ([Q-API-433](spec/api-and-ui.md#q-api-433--a-format-says-which-of-its-versions-is-a-pre-release-where-it-says-its-order)). It changes the
 frozen format contract: `ContractVersion` 13, and revises
 [Q-ARCH-257](spec/architecture.md#q-arch-257--a-minimal-contract-the-npm-concepts-leave-the-shared-types) on the pre-release.
@@ -2717,7 +2717,7 @@ either. A new format writes one method more.
 
 ### ADR-283 · The catalog carries a format's order of versions, and the mirror's upstream says what the rules deliver
 
-**Status:** Decided by the development agent on 2026-11-25 — owner review at the walkthrough
+**Status:** Decided by the development agent on 2026-11-25 — it stands until the owner objects
 ([Q-CUR-221](spec/remote-curation.md#q-cur-221--the-bounds-are-compared-in-the-formats-order-the-catalog-hands-it-to-the-rules),
 [Q-CUR-224](spec/remote-curation.md#q-cur-224--the-packages-decision-of-a-ranged-allow-is-delivered),
 [Q-CUR-226](spec/remote-curation.md#q-cur-226--the-mirror-keeps-its-newest-versions-among-what-the-rules-deliver)). It changes the
@@ -2743,7 +2743,7 @@ gives was the mode's alone (`formats.ModeReason`).
 one canonical read and at most two comparisons; a package without a range pays one nil check.
 ### ADR-284 · A view adapter names what it read from a file's content, and only the version's page asks for what a list cannot carry
 
-**Status:** Decided by the development agent on 2026-11-25 — owner review at the walkthrough
+**Status:** Decided by the development agent on 2026-11-25 — it stands until the owner objects
 ([Q-OCI-273](spec/formats/oci.md#q-oci-273--an-images-configuration-and-labels-go-to-a-caller-who-may-read-its-config-blob)). It adds to the
 frozen format contract without a change of meaning: `ContractVersion` stays 13.
 
@@ -2766,7 +2766,7 @@ next.
 
 ### ADR-285 · A package can be renamed on the screens, take an upstream's HTML README and have install snippets of its own
 
-**Status:** Decided by the development agent on 2026-11-25 — owner review at the walkthrough
+**Status:** Decided by the development agent on 2026-11-25 — it stands until the owner objects
 ([Q-ANS-110](spec/formats/ansible.md#q-ans-110--roles-are-readable-through-a-remote-and-published-inside-a-collection), the owner's choice it
 builds; [Q-ANS-114](spec/formats/ansible.md#q-ans-114--a-roles-install-snippets-are-its-own-and-name-it-by-its-display-name)). It adds to
 the frozen format contract and keeps `ContractVersion` 14.
@@ -2791,7 +2791,7 @@ new method.
 
 ### ADR-286 · Deprecation is one state of the format contract, set through one management operation and decided by the format
 
-**Status:** Decided by the development agent on 2026-11-26 — owner review at the walkthrough
+**Status:** Decided by the development agent on 2026-11-26 — it stands until the owner objects
 ([R-API-085](spec/api-and-ui.md#r-api-085--a-deprecated-version-or-package-is-marked-alike-in-every-format-that-has-it),
 [Q-API-440](spec/api-and-ui.md#q-api-440--deprecation-is-a-member-of-the-views-summary-and-the-format-decides-the-write)). It adds to
 the frozen format contract and keeps `ContractVersion` 14: two optional interfaces that `CapabilitiesOf` finds and two fields of
@@ -2818,7 +2818,7 @@ document). OCI images, Debian packages and generic files have none; a Helm chart
 
 ### ADR-287 · The format contract gains the ranked package search, the namespaces of a format's names, and what an upstream tells beside a package
 
-**Status:** Decided by the development agent on 2026-11-26 — owner review at the walkthrough
+**Status:** Decided by the development agent on 2026-11-26 — it stands until the owner objects
 ([Q-ANS-120](spec/formats/ansible.md#q-ans-120--a-collection-is-found-by-the-full-text-configuration-of-the-documentation-search),
 [Q-ANS-121](spec/formats/ansible.md#q-ans-121--the-package-list-ranks-by-the-name-first-and-by-the-formats-rank-within-it),
 [Q-UI-1290](spec/api-and-ui.md#q-ui-1290--a-name-of-a-format-has-a-page-made-from-what-exists-in-every-format),
@@ -2844,7 +2844,7 @@ behaviour. The package list's sort `relevance` and the filter `namespace` of `GE
 
 ### ADR-291 · An upstream's package shows the facts its lookup read and its README read through, by one optional call of the catalogue
 
-**Status:** Decided by the development agent on 2026-11-26 — owner review at the walkthrough
+**Status:** Decided by the development agent on 2026-11-26 — it stands until the owner objects
 ([R-CUR-028](spec/remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored),
 [Q-CUR-260](spec/remote-curation.md#q-cur-260--the-readme-is-a-call-of-its-own-the-facts-ride-on-the-lookup)). It adds to the frozen
 format contract and keeps `ContractVersion` 14: the leaf's `About` on `PackageInfo`, the optional interface `discover.Documented` that the
@@ -2869,7 +2869,7 @@ belongs to the format and is regularly there is shown, and metadata that is ther
 
 ### ADR-293 · The format contract gains the kind of an install template and the reader of the files a package embeds for the screens
 
-**Status:** Decided by the development agent on 2026-11-26 — owner review at the walkthrough
+**Status:** Decided by the development agent on 2026-11-26 — it stands until the owner objects
 ([Q-NUGET-155](spec/formats/nuget.md#q-nuget-155--the-install-forms-of-a-kind-of-package-are-the-servers-chosen-by-a-kind-the-request-names),
 [Q-NUGET-157](spec/formats/nuget.md#q-nuget-157--the-icon-and-the-licence-file-on-the-screen-come-from-two-management-operations-under-the-read-check)).
 It adds to the frozen format contract and keeps `ContractVersion` 14.
@@ -2973,7 +2973,7 @@ one event are unchanged. With `authz.audit.reads: all` an allowed read stays one
 
 ### ADR-298 · A Bastion's cache is bounded at every commit, and the bytes between a Bastion and the main installation are counted
 
-**Status:** Decided by the builder of W-34's packages without a decision of the owner, on 2026-11-26 — owner review at the walkthrough
+**Status:** Decided by the builder of W-34's packages without a decision of the owner, on 2026-11-26 — it stands until the owner objects
 ([R-BAS-089](spec/bastion.md#r-bas-089--the-cache-stays-below-its-size-between-sweeps),
 [Q-BAS-301](spec/bastion.md#q-bas-301--a-commit-is-admitted-against-a-running-estimate-of-its-area-and-a-fill-without-room-is-passed-through-unkept)
 to [Q-BAS-305](spec/bastion.md#q-bas-305--the-spool-of-fills-does-not-count-in-the-areas);
@@ -3020,7 +3020,7 @@ what was served twice, which changes what a sweep evicts.
 
 ### ADR-299 · The longest wait a format's client is told is a fact of the format
 
-**Status:** Decided by the development agent on 2026-11-26 — owner review at the walkthrough
+**Status:** Decided by the development agent on 2026-11-26 — it stands until the owner objects
 ([R-BAS-091](spec/bastion.md#r-bas-091--the-longest-wait-a-formats-client-is-told-and-the-interface-version-7),
 [Q-BAS-310](spec/bastion.md#q-bas-310--the-longest-wait-a-formats-client-is-told-is-a-fact-of-the-format-zero-tells-the-true-wait),
 [Q-BAS-311](spec/bastion.md#q-bas-311--a-refusal-of-the-bastions-guard-names-its-wait-in-words-and-rounds-it-once)). It adds to the frozen
@@ -3416,7 +3416,7 @@ cadences); the tab kept with a link from Settings (the owner's place shows a lin
 
 ### ADR-319 · The format contract gains the paths named by their digest, the package of a pass-through query and the extra hosts of an upstream
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** A Debian by-hash file is named by its digest, which binds whatever the checksum policy says (R-DEB-021); the engine made a
 format's announced digests binding only for a whole format (`Descriptor.VerifyAnnouncedDigests`), so under `ignore` and `pass-through` a
@@ -3448,7 +3448,7 @@ authorization of every route, so the change would reach far beyond the populate 
 
 ### ADR-320 · A mirror plan names the versions it leaves out
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** An OCI mirror's plan gives a tag whose manifest the registry does not accept (Docker schema 1, a manifest the reader refuses)
 no items, so one old tag does not fail an image every pass; nothing recorded the skip, and an image was quietly less complete than its
@@ -3473,7 +3473,7 @@ Q-OCI-182). A line on the status screen (a UI choice, left open in H-713).
 
 ### ADR-321 · A format that walks a virtual repository's members itself counts the resolution
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The engine counts which tier served a resolution in `quader_virtual_resolutions_total` (R-REPO-047). OCI walks the plan's
 members itself, calling each member's handlers, so a pull through an OCI virtual repository never moved the metric.
@@ -3668,7 +3668,7 @@ On 2026-10-29 the endpoints of [spec/endpoints.md](spec/endpoints.md) changed th
 
 ### ADR-012 · One toolchain, one image (INV-1)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** UI, management API and package protocols could ship as separate deliverables with
 separate versions.
@@ -3689,7 +3689,7 @@ the UI from a CDN: breaks air-gapped installations, which [R-UI-001](spec/api-an
 
 ### ADR-013 · One binary, roles split from the start, identical replicas per role (INV-2)
 
-**Status:** Decided by the development agent — owner review at the walkthrough; the role table changed by the owner's cut into
+**Status:** Decided by the development agent — it stands until the owner objects; the role table changed by the owner's cut into
 task areas on 2026-11-04 ([ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries), [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools)), specified for phase 6a
 
 **Context.** High availability ([ADR-005](#adr-005--high-availability)) needs replicas that can be added, removed and
@@ -3758,7 +3758,7 @@ named `web` and `worker` as the chart's two Deployments and said that a further 
 
 ### ADR-014 · PostgreSQL is the system of record; Valkey holds only shared ephemeral state (INV-3)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Configuration, metadata, identities, audit, jobs and coordination all need durable,
 shared state. Each additional stateful system needs its own HA, backup and upgrade story. Changed
@@ -3822,7 +3822,7 @@ decided: [Q-ARCH-2](spec/architecture.md#q-arch-2--postgresql-driver-and-query-l
 
 ### ADR-015 · Content-addressed blob store on S3 (INV-4)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The same binary is often reachable through several repositories and paths (local
 copies, promotions, cached upstream content). Storing it per path multiplies storage and makes copy
@@ -3852,7 +3852,7 @@ INV-3.
 
 ### ADR-016 · Repository model: local, remote, virtual (INV-5)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Teams need hosted repositories, proxies of public registries, and one URL that combines
 both. Changed on 2026-11-06 by the owner's project model ([ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)): the key was unique in the
@@ -3877,7 +3877,7 @@ policies.
 
 ### ADR-017 · URL layout on two listeners (INV-6)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Many protocols, the management API, raw file access, the browser login and the UI
 share one host; operational endpoints must not be reachable through the public edge.
@@ -3924,7 +3924,7 @@ every installation.
 
 ### ADR-018 · Humans authenticate only through an external OIDC provider (INV-7)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Organizations already run an identity provider with MFA, joiner and leaver processes
 and group management. A second password store duplicates all of that.
@@ -3961,7 +3961,7 @@ specified; the named identity providers all speak OIDC.
 
 ### ADR-019 · Quader issues opaque, prefixed tokens (INV-8)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Package managers present static credentials and cannot run an OAuth refresh. Identity
 provider access tokens are short-lived, audience-bound to other services and not revocable by
@@ -4006,7 +4006,7 @@ Since the rename to Quader on 2026-11-17 the prefix is `qdr_`, of the same lengt
 
 ### ADR-020 · Deny by default, allow-only permission policies (INV-9)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Permissions must express "this group reads everything in `npm-all`" as well as "this CI
 project writes only `@acme/billing-*`", and administrators must be able to predict and audit the
@@ -4043,7 +4043,7 @@ but not something repository administrators can review in a form.
 
 ### ADR-021 · GitLab CI identity through ID-token exchange (INV-10)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** [ADR-008](#adr-008--gitlab-ci-jobs-obtain-permissions-through-oidc) requires CI permissions without stored secrets. GitLab offers two job
 credentials: an OIDC ID token that third parties verify offline, and the job token, which only
@@ -4085,7 +4085,7 @@ every package client can present it.
 
 ### ADR-022 · Pull-through proxy semantics (INV-11)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** CI runs install the same public packages thousands of times, often many at once on a
 cold cache, and must keep working when the upstream is slow or down. Changed by the owner's
@@ -4144,7 +4144,7 @@ fetch for a bound whose purpose is to stop bursts.
 
 ### ADR-023 · High availability and horizontal scale on HA PostgreSQL, HA Valkey and S3 (INV-12)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Replicas must invalidate each other's caches, share a job queue and run singleton
 work exactly once, without a coordination system of their own. Changed by the owner's constraints
@@ -4254,7 +4254,7 @@ passes, which is the misconfiguration the gate exists for.
 
 ### ADR-024 · The Helm chart is the supported deployment (INV-13)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** [ADR-006](#adr-006--deployment-through-a-helm-chart) fixes Helm; the chart's scope and its handling of secrets decide how safe
 an installation is by default. Changed by the owner's constraints of 2026-10-28 ([ADR-093](#adr-093--horizontal-scale-random-distribution-split-roles-drains-without-outage) to
@@ -4306,7 +4306,7 @@ nothing needs and which a drain would have to move. A shared spool volume: not a
 
 ### ADR-025 · npm and NuGet v3 are the MVP formats (INV-14)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** [ADR-010](#adr-010--every-catalog-format-npm-and-nuget-first) puts npm and NuGet first; each ecosystem has several clients with
 different protocol coverage.
@@ -4325,7 +4325,7 @@ speak v3 today. npm alone first: the owner named both.
 
 ### ADR-026 · One configuration file plus database-held configuration (INV-15)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Some settings are needed before the database is reachable or must survive a broken
 database; others are changed daily by administrators.
@@ -4355,7 +4355,7 @@ permissions.
 
 ### ADR-027 · Structured logs, Prometheus metrics, OTLP traces, audit in PostgreSQL (INV-16)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Operators need standard telemetry; security teams need an audit trail they can query
 without an external log system.
@@ -4407,7 +4407,7 @@ store. A separate audit store: another stateful dependency. For tamper evidence
 
 ### ADR-028 · The UI uses only the public API (INV-17)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Whatever the UI can do, administrators want to script.
 
@@ -4431,7 +4431,7 @@ in their words.
 
 ### ADR-096 · No state between requests on a replica (INV-18)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Its premise is the owner's constraint of 2026-10-28 ([ADR-093](#adr-093--horizontal-scale-random-distribution-split-roles-drains-without-outage)): a Kubernetes Service
 distributes requests at random and without session affinity, and a drain can end any replica at
@@ -4481,7 +4481,7 @@ drain cuts the most expensive request. A shared spool volume: not available ([AD
 
 ### ADR-097 · Consistent backups to S3, restored into an empty installation (INV-19)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** [ADR-094](#adr-094--a-configurable-backup-job-writes-consistent-backups-to-s3) requires a configurable job that produces a consistent backup in S3. The hard
 part is consistency across two stores: the database references blobs by digest, and garbage
@@ -4523,7 +4523,7 @@ and a restored installation must not read another installation's keys ([ADR-111]
 
 ### ADR-029 · Formats are compiled-in plug-ins behind a narrow host interface
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Every catalog format is planned ([ADR-010](#adr-010--every-catalog-format-npm-and-nuget-first)). Formats differ in routes, path grammar,
 metadata documents and merge rules, while authentication, authorization, storage, caching and audit
@@ -4559,7 +4559,7 @@ paths.
 
 ### ADR-030 · One origin for UI, API and package content
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Package content is attacker-controlled and can be HTML, SVG or XML. Served from the
 UI's origin, it could run script with the viewer's session.
@@ -4609,7 +4609,7 @@ in a supported browser.
 
 ### ADR-031 · Caches validate themselves; notifications only evict early
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Every replica caches configuration, grants, tokens and merged metadata, and the
 pages promise bounds on how fast a change reaches them, such as a revoked token rejected within
@@ -4680,7 +4680,7 @@ earlier choice, which still needed the `LISTEN` session.
 
 ### ADR-032 · Stored secrets are sealed under a key ring the operator supplies
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Upstream credentials, client-certificate keys and webhook secrets entered through the
 API must be stored so that a database dump alone does not reveal them.
@@ -4723,7 +4723,7 @@ material would travel through the API and rest next to the values it protects ([
 
 ### ADR-033 · Versioning promises per surface and a schema compatibility gate
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Rolling upgrades run N and N-1 against one schema ([ADR-014](#adr-014--postgresql-is-the-system-of-record-valkey-holds-only-shared-ephemeral-state-inv-3)). Clients, scripts,
 dashboards and configuration depend on surfaces that change at different speeds.
@@ -4775,7 +4775,7 @@ migration library ([Q-ARCH-3](spec/architecture.md#q-arch-3--migration-runner)):
 
 ### ADR-034 · One PostgreSQL job table for maintenance, API operations and internal work
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Garbage collection, retention runs, reindexing, repository deletion, webhook delivery
 and data migrations must run once, survive restarts and be visible through the API.
@@ -4814,7 +4814,7 @@ status screen, and two paths per function.
 
 ### ADR-089 · Derived metadata is rendered per request, and a publish never waits for an index
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Clients read metadata derived from stored packages. In the MVP formats it is
 per-package: the npm package document, NuGet registrations and version lists. Later formats add
@@ -4862,7 +4862,7 @@ duplicate work.
 
 ### ADR-098 · Valkey holds coordination and the negative cache, nothing served and nothing that grants
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** INV-3 admits Valkey for shared ephemeral state, shared caches included. Whoever can
 write to Valkey can change what a shared cache returns, and every cross-replica mechanism needs one
@@ -4917,7 +4917,7 @@ decided: [Q-ARCH-16](spec/architecture.md#q-arch-16--what-valkey-may-hold).
 
 ### ADR-099 · Valkey client: valkey-go against Valkey 9.0 and later, Sentinel in production
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** INV-12 puts Valkey with Sentinel into every production installation. The client must
 follow Sentinel failovers, speak TLS and ACL to the data nodes and to the Sentinels, and fit the
@@ -4962,7 +4962,7 @@ developer's profile.
 
 ### ADR-101 · Connection model: a transaction-scoped main pool behind an optional pooler, sessions only on workers
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** INV-12 says the load exceeds one replica and PostgreSQL connections must not grow
 without bound with the replica count. Until 2026-10-28 every replica opened the main pool (20), the
@@ -5016,7 +5016,7 @@ and rotation pair whose isolation not every managed pooler offers.
 
 ### ADR-102 · Cluster-wide rate limits in Valkey with a per-replica fallback
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The API, identity and CI pages kept their rate-limit buckets in each replica's
 memory, so the cluster-wide budget was the configured value times the replica count ([H-43](spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica)).
@@ -5055,7 +5055,7 @@ decided: [Q-ARCH-17](spec/architecture.md#q-arch-17--rate-limit-counters-across-
 
 ### ADR-103 · Shutdown protocol: drain delay, transfers cut at the deadline, resumed on any replica
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A node drain or a rollout sends `SIGTERM`, and Kubernetes removes the pod from the
 endpoints at the same moment; every proxy in front learns of it with a delay. The grace period
@@ -5108,7 +5108,7 @@ queue latency to every miss and only moves the drain problem.
 
 ### ADR-104 · Subsystems per role: web serves, worker owns background work and leases
 
-**Status:** Decided by the development agent — owner review at the walkthrough; the serving role split into `api` and
+**Status:** Decided by the development agent — it stands until the owner objects; the serving role split into `api` and
 `packages` by the owner's decision of 2026-11-04 ([ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools)), specified for phase 6a
 
 **Context.** [ADR-013](#adr-013--one-binary-roles-split-from-the-start-identical-replicas-per-role-inv-2) splits the roles from the start. Which subsystems each role runs decides what a
@@ -5180,7 +5180,7 @@ names (Q-OPS-161, Q-UI-107). Until then this entry gave every listener area to `
 
 ### ADR-035 · Virtual resolution in three tiers, decided per member
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A virtual repository combines local and remote members. The resolution order decides
 whether an internal or a public package is installed, and whether upstreams are contacted at all.
@@ -5207,7 +5207,7 @@ by other members.
 
 ### ADR-036 · Dependency-confusion protection through namespace claims and pin rules
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Tier order protects only names that currently exist internally. A name that is not yet
 published, was deleted or is misspelt falls through to public upstreams, where anyone can register
@@ -5280,7 +5280,7 @@ credentials: one mechanism implemented and validated per format. For shadowing (
 
 ### ADR-037 · One name-pattern syntax, most specific wins, applied to every protocol request
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Include and exclude patterns, claims, pin rules, permission policies and retention
 scopes all select packages. Different syntaxes would let a pattern copied from one into another
@@ -5329,7 +5329,7 @@ per remote: a second list to keep in step, which claims and pin rules never reac
 
 ### ADR-038 · Upstream failures: classified outcomes, a shared circuit, bounded stale serving
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Upstream outages and rate limits must not break builds that only need cached content,
 and every replica retrying on its own would multiply the load on a struggling upstream.
@@ -5389,7 +5389,7 @@ works only for upstreams that offer a catalog.
 
 ### ADR-039 · Egress address checks after DNS resolution for every remote connection
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Remote URLs, redirect targets and URLs taken from upstream metadata could make a
 remote repository reach internal addresses, including cloud metadata endpoints.
@@ -5422,7 +5422,7 @@ not available on every cluster, and unaware of per-repository intent.
 
 ### ADR-040 · Strict repository configuration documents and asynchronous deletion
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Repository configuration is edited through the API, the UI and configuration
 documents. A silently ignored typo or a half-finished delete is hard to diagnose.
@@ -5443,7 +5443,7 @@ an HTTP request for large repositories.
 
 ### ADR-091 · Forwarded search and audit requests withhold protected names
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Remote repositories forward two kinds of request that carry names instead of fetching
 a package: NuGet search and autocomplete queries, and npm's bulk audit requests. Forwarding them
@@ -5487,7 +5487,7 @@ finds no public package that nobody restored, so developers bypass Quader.
 
 ### ADR-041 · The database row decides whether a blob exists
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** INV-4 writes an object only if it does not exist yet. An S3 `HEAD` as the existence
 check races with garbage collection, and a lock held across a multi-gigabyte transfer would block
@@ -5510,7 +5510,7 @@ transfer: serializes concurrent uploads of the same popular content.
 
 ### ADR-042 · Race-free garbage collection with a grace period
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Deduplicated blobs are shared; deleting one while an upload or copy adds a reference
 would corrupt a package.
@@ -5567,7 +5567,7 @@ decided: [Q-STOR-4](spec/storage.md#q-stor-4--cron-dialect-shared-by-all-schedul
 
 ### ADR-043 · Object-store outage: no local queue, and 201 means durable
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** S3 can become unreachable while PostgreSQL is fine. Queueing uploads locally would
 keep accepting writes, but a replica loss would then lose acknowledged packages.
@@ -5604,7 +5604,7 @@ a total one, although everything above could still be served.
 
 ### ADR-044 · A trash can that also covers overwrites (P1)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Deletes and overwrites in local repositories are the classic accident, for example a CI
 job republishing a release path.
@@ -5652,7 +5652,7 @@ redirecting: exposes the object store to every client network.
 
 ### ADR-046 · Server-side UI sessions behind an opaque cookie
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The UI needs a login state that can be ended immediately, on every replica.
 
@@ -5684,7 +5684,7 @@ subdomain can plant ([Q-AUTH-2](spec/identity-and-authentication.md#q-auth-2--se
 
 ### ADR-047 · A break-glass administrator outside the database
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** If the identity provider is down or misconfigured, someone must still be able to log in
 and repair Quader, without depending on the state being repaired.
@@ -5708,7 +5708,7 @@ state it recovers.
 
 ### ADR-048 · Tokens hashed with SHA-256, a positive-only cache, bounded revocation latency
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Package clients present a token on every request, and a revoked token must stop working
 everywhere quickly.
@@ -5745,7 +5745,7 @@ the cascade exists for, a leak found after the thief has rotated.
 
 ### ADR-049 · Command-line login through the browser session (P1)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Users should get a token into npm or another tool without copying it from the UI, and
 without Quader ever handling their identity-provider password.
@@ -5789,7 +5789,7 @@ decided: [Q-AUTH-8](spec/identity-and-authentication.md#q-auth-8--address-bindin
 
 ### ADR-050 · Anonymous access is off by default and needs two switches
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Some installations serve public packages without credentials; most must not.
 
@@ -5809,7 +5809,7 @@ the operator meant to keep closed. Anonymous access as an ordinary group: no har
 
 ### ADR-113 · Authentication state lives in PostgreSQL and in-process caches, never in Valkey
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** INV-3 admits shared caches in Valkey. With n `web` replicas and random distribution,
 one credential in continuous use is looked up by up to n replicas per `cache_ttl`, and a second
@@ -5850,7 +5850,7 @@ Valkey: session lifetime would depend on Valkey.
 
 ### ADR-114 · Authentication caches answer only while the change log is fresh
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Until 2026-10-28, [R-AUTH-023](spec/identity-and-authentication.md#r-auth-023--token-storage-validation-and-caching) promised to reject a revoked token within 2 s while
 `LISTEN/NOTIFY` delivered and within the cache TTL (15 s) otherwise. Since the change log
@@ -5883,7 +5883,7 @@ Valkey again, against INV-3.
 
 ### ADR-115 · Brute-force counters count cluster-wide; the break-glass lockout and rotation stay in PostgreSQL
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** [R-AUTH-038](spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting) counted rejected credentials and flow starts per replica and accepted a
 cluster-wide limit of the configured value times the replica count. It exempted credentials found
@@ -5929,7 +5929,7 @@ it.
 
 ### ADR-051 · Actions are explicit, and a token scope only narrows
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Implied actions ("deploy implies read") make policies shorter but their effect harder to
 read. Tokens should be able to carry less than their owner holds, never more.
@@ -5962,7 +5962,7 @@ behind them, so such items would yield nothing or would have to grant on their o
 
 ### ADR-052 · Changing what clients install needs `deploy`, not `annotate`
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Moving an npm dist-tag, deprecating a version or relisting a NuGet version changes what
 `npm install` or NuGet's version selection picks.
@@ -5983,7 +5983,7 @@ decided against ([Q-NPM-9](spec/formats/npm.md#q-npm-9--annotate-or-deploy-for-d
 
 ### ADR-053 · Virtual repositories: endpoint gate plus member rights
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** If `read` on a virtual repository granted read on its members, adding a private
 repository to it would silently expose that repository.
@@ -6003,7 +6003,7 @@ exposes members silently. Both are weighed in [Q-AUTHZ-1](spec/authorization.md#
 
 ### ADR-054 · Cache fills are guarded by a configurable action, `read` by default
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Fetching an uncached package through a remote repository changes what the cache holds.
 Some installations want a pull-through proxy anyone can use; others want a frozen mirror only a few
@@ -6036,7 +6036,7 @@ inconsistent 404s exactly for the anonymous mirror case that anonymous read is g
 
 ### ADR-055 · Refused reads answer 404, refused writes 403
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A 403 on a read confirms that a private package exists.
 
@@ -6057,7 +6057,7 @@ writes too: hides the reason from a caller who is entitled to know it lacks `dep
 
 ### ADR-056 · Package ownership is decided by the first publish
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** "A CI job may write the packages it produces" ([ADR-008](#adr-008--gitlab-ci-jobs-obtain-permissions-through-oidc)) must hold even when several
 principals hold `deploy` on overlapping name patterns.
@@ -6101,7 +6101,7 @@ default at all: friction on every mapping although the safe value is obvious.
 
 ### ADR-057 · A compiled grant index per replica, consistent through an epoch, failing closed
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Authorization runs on every request and must not query policy tables each time, yet a
 removed grant must stop working everywhere. Revisited on 2026-10-28 after the owner's
@@ -6162,7 +6162,7 @@ clients with tightly spaced retries during a failover.
 
 ### ADR-058 · Projects for delegated administration, reduced, in P1
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Larger installations want teams to administer their own repositories and policies
 without system administrator rights.
@@ -6183,7 +6183,7 @@ there is usage to shape it. No delegation: every change goes through system admi
 
 ### ADR-059 · CI tokens through a standard token-exchange endpoint
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A job needs to turn its GitLab ID token into a Quader token with standard tooling.
 
@@ -6217,7 +6217,7 @@ for rejected subject tokens: not what RFC 8693 clients expect
 
 ### ADR-060 · Ordered identity mappings: first match per tier, union across tiers
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Mappings turn verified claims into grants. Administrators need one predictable answer
 per job, and narrow rules ("merge request pipelines get less than release pipelines") without
@@ -6253,7 +6253,7 @@ between GitLab instances, or the mapping's UUID, which leaves opaque IDs in audi
 
 ### ADR-061 · A small claim-template language with escaping
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** One mapping should serve many projects, for example "each project may publish
 `@<its namespace>/*`", without letting a crafted claim value widen the grant.
@@ -6274,7 +6274,7 @@ rules. No templating: one mapping per project.
 
 ### ADR-062 · Fork pipelines are denied by default
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A merge request pipeline from a fork can run in the parent project, with the fork's CI
 configuration and the parent's runners. Its code can exfiltrate anything the token can read.
@@ -6304,7 +6304,7 @@ confidential.
 
 ### ADR-063 · A CI token's lifetime is bounded by its job
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A CI token should not outlive the job that obtained it by more than necessary.
 
@@ -6334,7 +6334,7 @@ cancelled jobs in use after their job ended.
 
 ### ADR-064 · Subject-token reuse is recorded; single use depends on the issuer kind
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A GitLab job receives its ID tokens once, as variables, and legitimately exchanges the
 same token several times (per tool step, after network errors, after the first CI token expired).
@@ -6373,7 +6373,7 @@ earlier choice: leaves GitHub without single use although nothing there needs re
 
 ### ADR-065 · Further CI issuers through the same mechanism (P1)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** GitHub Actions and other CI systems issue OIDC ID tokens too.
 
@@ -6392,7 +6392,7 @@ group hierarchies cannot be pinned by immutable ID ([H-27](spec/gitlab-ci-oidc.m
 
 ### ADR-066 · npm package documents are rendered from rows, not stored
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** An npm package document aggregates every version of a package. Storing it as a blob
 means rewriting a growing document on every publish, tag change or deprecation.
@@ -6412,7 +6412,7 @@ between concurrent changes to one package.
 
 ### ADR-067 · npm and NuGet versions are immutable, guarded by tombstones
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** npm lockfiles pin `integrity` per version. NuGet clients cache by ID and version in
 the global packages folder, and lock files record content hashes. A version republished with other
@@ -6472,7 +6472,7 @@ purge for both formats at once is the addition if an import must reuse deleted v
 
 ### ADR-068 · npm remotes fetch only the full document
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** npm clients request either the abbreviated or the full package document. Release-age
 and trust checks need fields (`time`, `_npmUser`) that only the full form carries.
@@ -6501,7 +6501,7 @@ checks need the full one anyway ([Q-NPM-5](spec/formats/npm.md#q-npm-5--upstream
 
 ### ADR-069 · Versions removed upstream are hidden by default
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Most upstream removals are takedowns of malicious packages. A cache that keeps serving
 them becomes a distribution point.
@@ -6536,7 +6536,7 @@ malicious version keeps installing it.
 
 ### ADR-070 · Merged npm documents take each version from the member that would serve it
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A virtual repository's package document combines members; a version's metadata and its
 tarball must not come from different places.
@@ -6556,7 +6556,7 @@ integrity with another member's tarball.
 
 ### ADR-071 · npm trusted publishing through package-bound CI tokens (P1)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Recent npm, pnpm and Yarn clients, run in CI with an ID token, exchange it for a
 publish token before `npm publish`. The clients fix the path, and they disagree (verified on
@@ -6597,7 +6597,7 @@ reservation rule out. One host per repository: DNS, TLS and Ingress objects per 
 
 ### ADR-072 · Real-client acceptance matrices gate each format
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Registry protocols are defined as much by client behavior as by documents. A format is
 only done when the clients users run work against it.
@@ -6634,7 +6634,7 @@ not block a release.
 
 ### ADR-116 · npm documents are cached per replica under keys read from PostgreSQL
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** npm documents are the most expensive responses Quader renders: a large upstream
 package's full document is tens of megabytes, and Yarn 2 and later revalidate full documents on
@@ -6667,7 +6667,7 @@ scale-out.
 
 ### ADR-117 · An identical npm publish retried after a lost answer is acknowledged
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** npm's fetch layer retries every request other than a `POST` after a connection error
 and on 408, 420, 429 and any 5xx, so a publish `PUT` whose answer is lost is sent again, and the
@@ -6700,7 +6700,7 @@ key from the `npm-session` header: not verified for pnpm and Yarn, and only the 
 
 ### ADR-118 · A restore withholds npm versions unpublished after the snapshot
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A restore returns every table to the backup's snapshot, `npm_tombstones` included, so
 an unpublish made between the snapshot and the loss of the old database is undone: the version is
@@ -6734,7 +6734,7 @@ database lacks: a forged entry could burn version numbers for good.
 
 ### ADR-119 · Cached npm tarballs wait for a current package document
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A restore returns `npm_remote_versions` and the core's gone marks to the backup's
 snapshot, so a version the upstream withdrew since is listed again and its cached tarball would be
@@ -6764,7 +6764,7 @@ versions.
 
 ### ADR-073 · NuGet v3 only, every resource below the feed root
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** NuGet 6.7 and later pre-authenticate only URLs in or below the directory of an
 authenticated URL. Resources outside it cost a 401 round trip each.
@@ -6783,7 +6783,7 @@ addressed repository; virtual and remote repositories never expose member or ups
 
 ### ADR-074 · NuGet package IDs: ASCII on push, case-insensitive, first casing displayed
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The lowercased ID appears in every URL, in duplicate detection and in permission
 matching. Go's and .NET's Unicode case tables differ in corner cases.
@@ -6820,7 +6820,7 @@ casing as display name: a single mis-cased release renames the package in every 
 
 ### ADR-075 · Strict archive and manifest parsing; the declared ID is what gets authorized
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A `.nupkg` is a ZIP with an XML manifest. Two readers that resolve duplicate entries or
 alternative spellings differently could let the identity Quader authorizes differ from the one a
@@ -6843,7 +6843,7 @@ authorization bypasses.
 
 ### ADR-076 · Symbol packages only as `.snupkg` matching an existing package
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Debug symbols must match the binaries of an immutable package version.
 
@@ -6863,7 +6863,7 @@ clients that have long moved on.
 
 ### ADR-090 · A NuGet protocol delete unlists by default
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** `dotnet nuget delete` and `nuget delete` send the protocol `DELETE`, which the public
 gallery treats as unlisting. A hard delete breaks every consumer pinned to the version or
@@ -6891,7 +6891,7 @@ both paths check the same `delete` permission and ownership.
 
 ### ADR-120 · Forwarded NuGet search results are cached per replica
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A remote repository caches the upstream's answers to forwarded searches for
 `remote_result_ttl` (60 s). With the load spread over n `web` replicas at random, a per-replica
@@ -6920,7 +6920,7 @@ No cache: every search and every browse page reaches the upstream.
 
 ### ADR-121 · Rendered NuGet documents carry weak ETags
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Rendered NuGet documents had a strong ETag derived from `rev_seq` or the stored upstream
 digest, the hive and the base URL. Requests now reach any replica, including replicas of the
@@ -6950,7 +6950,7 @@ conditional request answers 200. No ETag: every revalidation transfers the whole
 
 ### ADR-122 · A restore replays NuGet publishes and deletes into tombstones
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A restore returns an installation to its backup's snapshot. Versions pushed after the
 snapshot are gone, and their numbers carry no tombstone, so a pipeline that runs again pushes the
@@ -6987,7 +6987,7 @@ installation.
 
 ### ADR-123 · NuGet symbol packages are indexed by one job each on the worker role
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Symbol indexing extracts every PDB of a `.snupkg`, writes it to object storage and
 computes its key and checksum. Done in the push request, that work follows the body and grows with
@@ -7018,7 +7018,7 @@ holds back every package pushed after it.
 
 ### ADR-106 · Backup format: a Quader-native snapshot export, a shared blob pool and a garbage-collection hold
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A backup must be consistent across the database and the blobs it references
 ([ADR-097](#adr-097--consistent-backups-to-s3-restored-into-an-empty-installation-inv-19)), must stay practical as a daily job for large installations, and must not be failed by
@@ -7063,7 +7063,7 @@ guarantee.
 
 ### ADR-107 · Backup runs: one at a time in a leased row, cancelled when they stall
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** An installation runs one target-writing backup operation at a time. A run can take
 hours, a drain can evict its pod, and a hung run (a stuck connection, a store that accepts requests
@@ -7097,7 +7097,7 @@ backup every time. Alerts only: no backup runs until a person deletes the pod.
 
 ### ADR-108 · Backup credentials stay in backup pods; the API and UI only read runs
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Backups are trustworthy only if a compromised replica can neither read nor delete
 them. The catalog's backup screen edits schedules and starts backups from the UI, and an operator
@@ -7157,7 +7157,7 @@ only through convergent encryption, which leaks equality, and every restore decr
 
 ### ADR-110 · Restore: an empty installation, any later release, resumable, as an ordinary Job
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A restore happens during an incident, copies every referenced blob and can run for
 hours, while a node drain may happen at any time. The installation is already down, so every lost
@@ -7199,7 +7199,7 @@ the worst moment.
 
 ### ADR-111 · A restore moves Valkey to a new keyspace and offsets every revision
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A restore moves counters backwards, and two kinds of consumer remember them: Valkey
 inside Quader, and clients outside, through `ETag` and `If-Match` values built from `rev_seq` and
@@ -7259,7 +7259,7 @@ decided: [Q-BAK-9](spec/backup-and-restore.md#q-bak-9--backup-cronjob-off-by-def
 
 ### ADR-077 · Singleton work under advisory-lock leases with fencing
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The scheduler's slots, background data migrations and similar work must not run twice
 at once, and a replica that lost its lease must not keep writing. Revisited on 2026-10-28 after the
@@ -7308,7 +7308,7 @@ lock, and fencing on a Valkey lock does not protect PostgreSQL writes ([Q-HA-6](
 
 ### ADR-078 · Restores keep metadata and blobs consistent by ordering, not by coordination
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** PostgreSQL and the bucket are backed up by different mechanisms. A point-in-time restore
 of the database must never reference a blob whose object is gone. Revisited on 2026-10-28: Quader's
@@ -7367,7 +7367,7 @@ recovery point would become one backup interval everywhere ([Q-HA-19](spec/ha-an
 
 ### ADR-079 · The chart validates before it renders and never creates secrets
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A misconfigured installation should fail at `helm install`, not at first traffic, and
 generated secrets disappear under `helm template` and GitOps tools.
@@ -7398,7 +7398,7 @@ for the hook Job a Secret-write permission the release otherwise never needs.
 
 ### ADR-100 · Valkey degrades Quader but never gates readiness, except for configuration errors
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** INV-12 states that Valkey being unavailable degrades Quader and does not make replicas
 unready. Open were whether any Valkey condition may hold back a replica's first readiness, as the
@@ -7439,7 +7439,7 @@ is suspect.
 
 ### ADR-105 · Drain capacity: one replica more than the peak needs, per role
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** INV-12 requires at least two replicas per role and states that the load exceeds one
 replica; a node drain must cause no outage when the setup is sized for it. Kubernetes evicts before
@@ -7475,7 +7475,7 @@ peak: blocks drains whenever the replica count equals the peak.
 
 ### ADR-080 · Audit records commit with the change they record
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** An audit trail that can miss changes is not an audit trail; one that blocks requests
 under a flood of denials is an outage.
@@ -7525,7 +7525,7 @@ checkpoints: weighed in [ADR-027](#adr-027--structured-logs-prometheus-metrics-o
 
 ### ADR-081 · Configuration as code: documents own their objects; plan before apply (P1)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Platform teams manage repositories, groups, policies and CI mappings in Git and expect a
 reviewable plan before anything changes.
@@ -7566,7 +7566,7 @@ edit: a second place to look, or the same revert one step later.
 
 ### ADR-082 · Events through a transactional outbox, as CloudEvents, signed per Standard Webhooks (P1)
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Webhook receivers need every committed change exactly as it happened and nothing from
 rolled-back transactions, in a format they can parse with existing libraries.
@@ -7622,7 +7622,7 @@ and awkward for form-encoded and plain-text bodies.
 
 ### ADR-083 · The OpenAPI 3.1 document is the API contract
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The UI, scripts and configuration tools all use the management API. Drift between
 documentation, server and clients breaks them silently.
@@ -7662,7 +7662,7 @@ forgotten handler found in CI instead of at compile time.
 
 ### ADR-084 · Uniform API conventions: problem details, cursors, merge patch, ETags, idempotency keys
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Consistent conventions make every resource predictable for scripts and generated
 clients.
@@ -7715,7 +7715,7 @@ decided: [Q-API-2](spec/api-and-ui.md#q-api-2--is-if-match-mandatory-on-writes),
 
 ### ADR-085 · Long-running work answers 202 with a job
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Deleting a large repository, reindexing or applying configuration outlives an HTTP
 request and a replica restart.
@@ -7741,7 +7741,7 @@ results.
 
 ### ADR-086 · UI baseline: Angular 22 defaults, a strict CSP, nothing from foreign origins
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The UI shares its origin with package content ([ADR-030](#adr-030--one-origin-for-ui-api-and-package-content)) and must work air-gapped.
 
@@ -7796,7 +7796,7 @@ policies: hides two of principals, resources and actions at every step.
 
 ### ADR-087 · READMEs rendered on the server through an allowlist sanitizer
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Package READMEs are author-controlled Markdown with embedded HTML, displayed on the UI's
 origin.
@@ -7827,7 +7827,7 @@ diagrams never show, even from hosts the operator trusts.
 
 ### ADR-088 · English and German in the MVP
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The owner's users read English and German.
 
@@ -7855,7 +7855,7 @@ the build-time check of missing translations would have to be rebuilt as a separ
 
 ### ADR-125 · GNU Make and one pin file for every tool
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Phase 1 (M0) gave the repository its first commands and CI jobs. Local builds and CI
 had to run the same commands with the same tool versions, and no contributor should need a second
@@ -7881,7 +7881,7 @@ scripts), just (one more binary to install). Decided in
 
 ### ADR-126 · Problem details with a relative type, a requestId member and named error codes
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Every error on `/api/v1/` must be readable by a client that has never seen the installation.
 Two details had drifted between the spec and the code: the request-ID member's spelling, and the set of
@@ -7941,7 +7941,7 @@ restart-based rotation (rejected by the owner constraint). Decided in
 
 ### ADR-128 · Endpoints: one listener each, identified by the listener, with exposure rules as a ceiling
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** On 2026-10-29 the owner asked for several endpoints, so that a registry with internal
 artifacts can be offered to customers through an external endpoint, with detailed control over
@@ -8131,7 +8131,7 @@ the seventh).
 
 ### ADR-132 · Advisories mirrored from OSV and matched inside Quader by package identity
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Quader runs as stateless, interchangeable `web` replicas and lease-based `worker` jobs, without shared volumes,
 with TLS on every connection, egress rules for outbound fetches, backups of all state, and air-gapped installations. It
@@ -8162,7 +8162,7 @@ database on local disk that refuses scans after 120 hours offline); the OSV quer
 
 ### ADR-133 · Scan state lives in PostgreSQL: a re-fetchable advisory mirror and backed-up findings
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The block decision has to be the same on every replica at every request, triage is work that cannot be fetched
 again, and the advisory data is public and large (the npm archive holds about 231,000 records).
@@ -8186,7 +8186,7 @@ forbids it); advisory tables in every backup. Decided in
 
 **Status:** What blocks, and who sets and lifts a block: decided by the owner on 2026-10-31
 ([Q-VULN-20](spec/vulnerability-scanning.md#q-vuln-20--which-findings-block-a-download-and-who-sets-and-lifts-a-block)).
-The rest: decided by the development agent — owner review at the walkthrough.
+The rest: decided by the development agent — it stands until the owner objects.
 
 **Context.** A lockfile install fetches tarballs and packages by URL without reading metadata, so only a refusal at the
 download stops a known-bad version. Blocking every vulnerable version by default would break builds on upgrade. On
@@ -8220,7 +8220,7 @@ of a status. Decided in [Q-VULN-4](spec/vulnerability-scanning.md#q-vuln-4--what
 
 ### ADR-135 · Public advisories never apply to claimed internal names
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Most malicious npm records affect every version of their name. An attacker who publishes a malicious package
 under an internal name and gets it flagged would, with name matching alone, make Quader block the internal package.
@@ -8245,7 +8245,7 @@ signal. Vendored public packages under claimed names and internal mirrors of the
 
 ### ADR-136 · The format contract freezes at version 1 as the smaller contract and grows by optional interfaces
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The format contract (R-ARCH-008, R-ARCH-009) freezes at the end of M3. At the architecture review of M2 it still held methods the core does not call (`Indexes`, `RemoveVersion`, `VersionGroup`, `OnItemsRestored`, `Enqueue`), another format's words (a dist-tag in the exposure view, an npm scope in the setup data, a `FilterDocument` that only npm called, a `Newest` strategy nothing returned) and a notification call open to any area. A frozen method nobody calls cannot be tested, and a frozen word teaches the next format the wrong model.
 
@@ -8259,7 +8259,7 @@ signal. Vendored public packages under claimed names and internal mirrors of the
 
 ### ADR-137 · Every route that returns package-derived bytes carries the content headers
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** R-ARCH-007 puts the content headers (`nosniff`, the sandbox policy, `Cross-Origin-Resource-Policy`, and for files the attachment disposition) on every response whose body comes from package content, set by the core and not by the handler. A `Volatile` route (a search) was outside the rule and was called a violation if it returned package-derived bytes, but NuGet's search returns titles, descriptions and icon URLs that an uploader chose, on the same origin as the UI.
 
@@ -8273,7 +8273,7 @@ signal. Vendored public packages under claimed names and internal mirrors of the
 
 ### ADR-138 · What the core knows of a request reaches a format as a typed value, never as an untyped slot or a request copy
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Three seams of the format contract carried request facts in the wrong shape: the host's per-request state sat in an
 untyped `Request.HostState` slot that the dispatcher filled by calling the implementation package; npm copied the whole request to
@@ -8300,7 +8300,7 @@ and [Q-ARCH-266](spec/architecture.md#q-arch-266--a-route-declares-that-it-accep
 
 ### ADR-139 · Compatibility is checked against the latest release in CI
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Superseded until the first stable release** by [Q-ARCH-340](spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release) (owner, 2026-11-06): the `compat` job is switched off
 (`if: false`, and out of the needs of Semantic Release); `make compat-check` and `test/compat/` stay and still run by hand; Quader
@@ -8330,7 +8330,7 @@ waived changes; oasdiff as a `go.mod` tool directive. Decided in
 
 ### ADR-140 · TypeScript is held below 6.1 until Angular's peer range admits 7.x
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Renovate PR #42 proposes TypeScript 6.0.3 → 7.0.2 in `web/package.json`. The newest Angular 22 patches
 (`@angular/compiler-cli` 22.2.4 and `@angular/build` 22.2.5) declare `typescript >=6.0 <6.1`, and typescript-eslint 8.72.1 declares
@@ -8358,7 +8358,7 @@ rule is then removed in the same change that moves TypeScript.
 
 ### ADR-141 · The format contract is frozen at version 1
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** M3's exit criterion E3.3: at the end of M3 the format contract (R-ARCH-008, R-ARCH-009) has `ContractVersion`
 1, both formats pass the conformance kit, any contract change NuGet needed was applied to npm in the same change, and from
@@ -8421,7 +8421,7 @@ surface file gives way to a compatibility checker against the release, and the v
 
 ### ADR-149 · The format contract gains `SetupData.Bastion` under version 1
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The client setup of a repository for a Bastion (R-BAS-007, [Q-BAS-96](spec/bastion.md#q-bas-96--a-bastion-is-a-target-of-the-setup-page-and-of-the-guides-read-only-and-by-link-for-everyone))
 renders the snippets on the base URL the Bastion reported and offers no publish snippets; for npm the configure snippet sets
@@ -8445,7 +8445,7 @@ and an ADR of its own.
 
 ### ADR-150 · The format contract gains the optional vulnerability adapter
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** Vulnerability scanning (M4b, [ADR-131](#adr-131--own-vulnerability-scanning-with-a-dashboard-in-the-beta)) matches
 the stored versions of a format against OSV advisories with the format's own version order and name normalization
@@ -8538,7 +8538,7 @@ replaced by the Bastion; endpoints stay a capability of the main installation.
 
 ### ADR-143 · The Bastion decides through the main installation's own routes and answers it keeps briefly
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The owner's decisions leave the Bastion without format knowledge and without a copy of identities, yet require it to
 serve cached content only to callers the main installation allowed, to share documents only with confirmed full readers, and to
@@ -8568,7 +8568,7 @@ R-BAS-034.
 
 ### ADR-144 · The Bastion token is a type of its own, and the interface a version of its own
 
-**Status:** Decided by the development agent — owner review at the walkthrough (the version's existence and the equality rule are
+**Status:** Decided by the development agent — it stands until the owner objects (the version's existence and the equality rule are
 the owner's, ADR-142)
 
 **Context.** The owner requires a token issued by an administrator of the main installation that only has tokens checked and reads
@@ -8594,7 +8594,7 @@ stable release.
 
 ### ADR-145 · The grants of a project policy are stored where the previous release does not read them
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** Projects (R-AUTHZ-026) let a delegate write policies whose pattern and class selectors apply to the project's
 repositories only. The released 0.9.x binaries build their grant index without any notion of a project; during a rolling
@@ -8621,7 +8621,7 @@ error log. Decided in Q-AUTHZ-174.
 
 ### ADR-146 · An operation admits project administrators through a declaration of its own
 
-**Status:** Decided by the development agent — owner review at the walkthrough; superseded in part by [ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project) (2026-11-06): the declaration names the project from the path and the least role (`project: path.projectKey`, `projectRole`), and the shared step narrows to that project itself
+**Status:** Decided by the development agent — it stands until the owner objects; superseded in part by [ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project) (2026-11-06): the declaration names the project from the path and the least role (`project: path.projectKey`, `projectRole`), and the shared step narrows to that project itself
 
 **Context.** Every management operation names the permission it needs in `x-quader-permission`, and one shared step enforces
 it before the handler (R-API-008). A project administrator holds no capability, and which project an operation addresses
@@ -8654,7 +8654,7 @@ request; the answer must not depend on other projects. The handler narrows (404 
 
 ### ADR-147 · A CI token carries its frozen grants in its cache entry, and the management API refuses CI tokens by default
 
-**Status:** Decided by the development agent — owner review at the walkthrough
+**Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A CI token (R-CI-017) has rights no policy row holds: the inline grants rendered at the exchange, the cap `read`
 of a cross-project token and the project identity of its package-ownership records (R-AUTHZ-014). The evaluator must not
@@ -8721,7 +8721,7 @@ reached a database.
 
 ### ADR-151 · A remote repository can mirror its upstream in the background
 
-**Status:** Decided by the development agent — owner review at the walkthrough. The request is the owner's (2026-11-02): pull-through
+**Status:** Decided by the development agent — it stands until the owner objects. The request is the owner's (2026-11-02): pull-through
 stays the default of a remote repository, and a remote can also be set to full mirror, in which Quader downloads and keeps what it
 can discover at the upstream on its own.
 
@@ -8762,7 +8762,7 @@ and operations do not scale.
 
 ### ADR-152 · The format contract gains the optional mirror lister
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The mirror engine is a domain package; what an upstream offers and what a package consists of are format
 knowledge. The format contract is frozen at version 1 ([ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1)), and
@@ -8793,7 +8793,7 @@ format's lister by its type, without importing the contract (Q-ARCH-284).
 
 ### ADR-157 · The backup lane is cut into ports, formats and registries that its work packages fill in files of their own
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The backup lane (phase 7: create, retention and sweep, restore, the revocation journal, the npm and NuGet parts, the
 API and the chart) is built by several work packages in parallel. Without shared contracts they would edit the same files: the
@@ -8827,7 +8827,7 @@ lists its own fix-ups.
 
 ### ADR-158 · A journal object is an envelope around the producer's entry, and replay is a registry of handlers
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The revocation journal (R-HA-054) has producers in every domain, which already write their entries through the audit
 event, and two commands replay it (`quader backup restore`, `quader admin post-restore`). The update rule that decides between
@@ -8853,7 +8853,7 @@ credential stays open ([H-553](spec/backup-and-restore.md#h-553--a-journal-objec
 
 ### ADR-159 · The data state the format contract carries says whether the ecosystem has synced since the last restore
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** `advisory.DataState`, the state of an ecosystem's advisory data that a format reads from the replica's cache
 (`formats.Vulnerability.State`), is part of the frozen format contract (ADR-141, R-ARCH-025). The blocks that a restore replays
@@ -8876,7 +8876,7 @@ download); the evaluation reading `restored_at` itself on each miss (a query per
 
 ### ADR-160 · The catalog says which formats always verify the announced digest
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** `Descriptor.VerifyAnnouncedDigests` makes the remote engine compare a fetched artifact with the digest the format's metadata announces whatever `integrity.checksumPolicy` says (npm, R-REPO-041, R-NPM-025). The repository validation sees only `catalog.Facts`, so it could not tell that the policies `ignore` and `pass-through` change nothing for such a format and left them settable ([Q-NPM-79](spec/formats/npm.md#q-npm-79--npm-always-verifies-the-announced-digest-and-the-policies-that-would-not-are-refused)). The contract is frozen at version 2 (ADR-141, R-ARCH-025): every change of it is an ADR.
 
@@ -8892,7 +8892,7 @@ download); the evaluation reading `restored_at` itself on each miss (a query per
 
 ### ADR-161 · The format contract gains the registry root, the upstream handshake, HEAD revalidation and upload sessions
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The OCI registry ([formats/oci.md](spec/formats/oci.md), T-16) needs things the frozen format contract (ADR-141,
 R-ARCH-025) does not say: a client address at the root of a host (`/v2/<project>/<key>/`, [Q-OCI-4](spec/formats/oci.md#q-oci-4--the-registry-root-is-mounted-through-the-format-contract-its-repository-less-routes-are-the-cores)),
@@ -8962,7 +8962,7 @@ format); a field `Refusal.Base` (a new member for a fact the catalog holds); a b
 
 ### ADR-162 · The upload session service is a domain package under the host, and a staged blob commits through the commit protocol with a server-side copy
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** R-STOR-011 (unbuilt until T-16 work package 1) keeps a blob that a client sends over several requests and replicas in PostgreSQL and
 one S3 multipart upload, and finalizes it by a server-side copy to the content address under the commit protocol of R-STOR-005. The
@@ -9011,7 +9011,7 @@ or a session that must stage more than one blob.
 
 ### ADR-163 · Registry tokens are bound to their Quader token by the hash of its secret and verified through the token cache
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The OCI registry uses the token flow of the distribution specification (Q-OCI-5): a client exchanges its Quader token at
 `/v2/_token` for a short-lived registry token and presents that on every request below `/v2/`. R-OCI-005 requires the registry token to
@@ -9049,7 +9049,7 @@ issue (a database write on the hottest route, Q-OCI-5 (d)); a JWT (header-driven
 
 ### ADR-164 · The OCI push path is one transaction with its reference check under row locks, and the format's data port reads items
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** A push of an OCI manifest ([formats/oci.md](spec/formats/oci.md) R-OCI-013) writes the manifest item, a tag item, the package
 and version rows, the manifest and reference rows of the format, and must refuse a manifest that names what the repository does not hold,
@@ -9096,7 +9096,7 @@ other than the package row first.
 
 ### ADR-165 · The remote engine carries out the format's token handshake and HEAD revalidation
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** ADR-161 gave the remote adapter the optional interfaces `Authenticator` and `Revalidator` and left the engine not calling them. A
 container registry answers a request without a token with `401` and a challenge naming a token service (R-OCI-021), expects its quota to
@@ -9137,7 +9137,7 @@ request header by the adapter (the hop policy removes it); a token guessed from 
 
 ### ADR-167 · The pinned tools of a CI job come from a verified cache, not from a live release download
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** On 2026-11-08 the GitHub release host answered 504 for the buildx archive of the nightly run 42465102401, and the buildx action's own binary cache held an entry that a runner with another workspace depth could not extract: the cache writer stores paths relative to the workspace, and that entry was saved from `/runner/_work/quader/quader`, four levels deep, and restored into `/home/runner/_work/quader/quader`, five levels deep. Each job of Test and Release and of the nightly downloads its tools again, and a release-host outage of a minute fails the leg.
 
@@ -9153,7 +9153,7 @@ request header by the adapter (the hop policy removes it); a token guessed from 
 
 ### ADR-168 · The OCI data port reads and removes for the deletion, the sweep and the replay
 
-**Status:** Decided by the development agent — owner review at the walkthrough. **Superseded in part by
+**Status:** Decided by the development agent — it stands until the owner objects. **Superseded in part by
 [Q-STOR-190](spec/storage.md#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then) and
 [Q-AUTHZ-260](spec/authorization.md#q-authz-260--a-job-carries-who-asked-and-reads-what-that-subject-holds-for-every-batch)**: the delete
 job no longer carries the encoded subject of the request; it carries who asked (`authz.JobSubject`), reads what that subject holds for
@@ -9211,7 +9211,7 @@ other than OCI needs a cascade that depends on the order of removal.
 
 ### ADR-169 · The catalog carries the package-document path, and the conformance kit holds every format to the paths it authorizes
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** Finding F-82 (2026-11-08): the npm and NuGet handlers authorized a package without a path, and the decision
 point let a coordinate without a path pass a path set without an include list, so a grant or a token scope that excluded a
@@ -9255,7 +9255,7 @@ files has to be decided per file (H-586).
 
 ### ADR-170 · APT indexes are built by a job and published through the item store's publication port as generated items, also in virtual repositories
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** An APT client reads `Release`, `InRelease`, `Release.gpg` and a `Packages` index per suite, component and architecture, signed by
 a key it trusts, and fetches index files by hash (`by-hash`) so that a client that read a release can still fetch the files it names
@@ -9288,7 +9288,7 @@ that differ between replicas); a per-replica cache of merged indexes (replicas w
 
 ### ADR-171 · Every Debian local and virtual repository has its own EdDSALegacy signing key, generated by Quader and sealed with the stored-secret key ring; rotation by a co-signing next key; the journal withholds keys and never erases them
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** A client trusts a key, not a host (`Signed-By`). A key shared by repositories would make trust in one repository trust all
 of them; a key outside Quader would need a signing service. The verifiers of Debian 12 and 13 and Ubuntu 22.04 and 24.04 (`gpgv` 2.2 and 2.4,
@@ -9318,7 +9318,7 @@ builds, accepted only on import).
 
 ### ADR-172 · The format contract gains the remote name index and the serve-facts kinds `deb_local` and `deb_remote`
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The shadowing check (R-REPO-048) asks a remote member whether it serves a package name by its package document; an APT archive
 has none. The serve check of a local Debian repository and the artifact gate of a remote one decide on rows besides the item, which a
@@ -9345,7 +9345,7 @@ statement in `ServeCheck` and the gate (a second statement on the hottest route)
 
 ### ADR-173 · The registry root is one pattern, one handler and one match
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The enforcement point of the registry tokens' grants (ADR-163, Q-OCI-56) decides a request on the dispatcher's match and
 promises that nothing below `/v2/` is served around it. `http.ServeMux` unescapes the literal segments of a pattern, so a pattern
@@ -9380,7 +9380,7 @@ second matcher that tracks ServeMux).
 
 ### ADR-192 · Visibility levels replace the anonymous switch and the principal `authenticated`
 
-**Status:** Decided by the development agent — owner review at the walkthrough. The levels private, internal and public, the
+**Status:** Decided by the development agent — it stands until the owner objects. The levels private, internal and public, the
 per-repository wiki level and the user flag `external` set by an administrator are the owner's (task T-18, 2026-11-11).
 
 **Context.** Three mechanisms opened content before T-18: the runtime switch `anonymousAccess` under its YAML ceiling
@@ -9437,7 +9437,7 @@ Q-AUTH-230, Q-AUTH-232, Q-AUTH-233; [spec/api-and-ui.md](spec/api-and-ui.md) R-A
 
 ### ADR-198 · The format catalog names a format's upstream presets, and the contract is at version 4
 
-**Status:** Decided by the development agent — owner review at the walkthrough. The four OCI registries are the owner's (task T-21,
+**Status:** Decided by the development agent — it stands until the owner objects. The four OCI registries are the owner's (task T-21,
 2026-11-12: "for Docker: Quay, ghcr, Docker Hub, GitLab").
 
 **Context.** A format declared one well-known upstream as three catalog facts: `DefaultUpstreamURL`, the `DefaultExtraHosts` a repository
@@ -9478,7 +9478,7 @@ R-NUGET-001, [debian.md](spec/formats/debian.md) R-DEB-001, [ansible.md](spec/fo
 
 ### ADR-197 · A format's documentation is gated by one call, the wiki check, and never by the artifact check
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** Task T-18 gives a repository a wiki part whose visibility is set apart from its artifacts (R-AUTHZ-034). The documentation of an Ansible collection (T-19)
 is wiki content, and so will be the documentation other formats grow. A route that answers the artifact `read` for such content would show it to a caller who may
@@ -9500,7 +9500,7 @@ install never depends on the wiki level. The registry proves the surfaces it lis
 
 ### ADR-196 · The Host gains a Markup capability for the rendering and sanitizing of a format's documentation
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** A format package may import neither the README renderer nor an HTML library (R-ARCH-008), yet the Galaxy's `docs-blob/` document, which the format serves, holds
 HTML members, and an upstream's HTML is untrusted.
@@ -9520,7 +9520,7 @@ is an empty result and not an error value. The contract stays at its version and
 
 ### ADR-191 · The format contract gains the route flag for the Galaxy `Token` scheme, and the hub token exchange is an optional interface of the remote adapter
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** `ansible-galaxy` sends a configured token as `Authorization: Token <token>` (verified in ansible-core 2.17.14 and 2.21.6), a scheme the authentication stage does not read; and a Galaxy-compatible hub behind single sign-on needs an offline token exchanged in a form body, which the remote adapter's token handshake (it receives the challenge, not the credential) cannot carry. Roles of the public Galaxy are GitHub archives that Galaxy does not store, so they are served by translation of a remote and never published.
 
@@ -9530,7 +9530,7 @@ is an empty result and not an error value. The contract stays at its version and
 
 ### ADR-190 · The format contract gains the optional interface `ImageScanned` and a port of the Host for the block of an image pull
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** Images are the first content the scanning reads rather than matches by name (R-VULN-033). A format has no way to say that it takes part in the scanning without implementing the adapter that every OSV path reads, and a manifest pull is refused from the format's own handlers, where the digest is known.
 
@@ -9540,7 +9540,7 @@ is an empty result and not an error value. The contract stays at its version and
 
 ### ADR-189 · The OCI conformance suite and the protocol criteria run against replicas of the whole application
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** R-OCI-035 asks for the specification's own conformance suite in all four categories, through a local and a virtual address, and for every protocol criterion of the format over HTTP. The suite
 is an external test binary that speaks to an address; the criteria need several replicas with a request pinned to each. Finding F-88 asked that a test name carry an ID only for a criterion it proves.
@@ -9569,7 +9569,7 @@ the e2e rows name them. The deletion path of a virtual repository is covered by 
 
 ### ADR-188 · The OCI e2e clients run privileged in a namespace of their own, and the kubelet row is served by a forwarder on the node
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The e2e tier of R-OCI-035 needs the real Docker Engine with Buildx and Podman against the chart on kind. dockerd needs a privileged container; the namespace `quader` enforces Pod Security `restricted`. The row that starts a Kubernetes pod from a Quader repository is pulled by the node's containerd, which resolves neither the pod's forwarder nor the host port of the edge.
 
@@ -9585,7 +9585,7 @@ the e2e rows name them. The deletion path of a virtual repository is covered by 
 
 ### ADR-182 · The OCI mirror stores through the host's artifact fill, and the engine counts versions
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The OCI remote adapter can mirror (R-OCI-026, T-16 WP10). Its plan has to read the manifests an index names before it can name their blobs, an image is
 many items per tag, and a tag costs a manifest request that Docker Hub counts against an allowance. `discover.Upstream.Artifact` was a stub (not_implemented),
@@ -9611,7 +9611,7 @@ format for the blobs (a new type and a second call between engine and format); p
 
 ### ADR-177 · The format contract gains the optional ViewSizer for the size of a version that is not the sum of its files
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** Finding F-86 (2026-11-08): the package view computes a version's `sizeBytes` as the sum of its linked file items. An OCI
 tag links its lead item only, the manifest document, so the list of versions showed a few hundred bytes for an image of tens of MiB.
@@ -9639,7 +9639,7 @@ the manifest rows hold (Q-OCI-130).
 
 ### ADR-175 · The upload and mount handlers hold the protocol, and the host holds the session and the link
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The host's upload-session port (ADR-162) and `Ingestor.Link` by source name (Q-OCI-27) left the OCI routes to build: the blob upload protocol of
 the distribution specification and the cross-repository mount. Both are security-relevant: a session id continues an upload, and a mount reaches bytes in
@@ -9678,7 +9678,7 @@ costs one transaction and no bytes.
 
 ### ADR-178 · The upload sessions' Finalize takes an offset and reports the received count, and the contract is at version 3
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The first build of the OCI upload handlers checked the `Content-Range` of a final `PUT` against a separate read of the session and then appended at the end of whatever the session held,
 so a request between the two moved the end and ruined the upload. The check belongs where `Append`'s is: under the session's claim, in the statement that takes it. [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1) says
@@ -9705,7 +9705,7 @@ repository. No other format has upload sessions, so no format changes its `Contr
 **Spec:** [spec/formats/oci.md](spec/formats/oci.md) R-OCI-011, Q-OCI-111; [spec/architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-009, R-ARCH-025.
 ### ADR-174 · The format contract names the file of a version, decides many paths at once and gives formats the versions a caller may read
 
-**Status:** Decided by the development agent — owner review at the walkthrough. **Revised by the owner on 2026-11-29**
+**Status:** Decided by the development agent — it stands until the owner objects. **Revised by the owner on 2026-11-29**
 ([Q-AUTHZ-255](spec/authorization.md#q-authz-255--path-patterns-name-packages-and-folders-never-a-version-a-version-is-decided-as-its-package-and-a-pattern-inside-a-package-is-refused),
 option (d)): path patterns name packages and folders, never a version. `VersionPather`, `ReadScope.VersionsByPath`,
 `CallerVersions`, `VersionView`, `LiveVersions`, `HiddenFingerprint` and the fifth rule of kit check 13 are removed, and
@@ -9759,7 +9759,7 @@ R-ARCH-008, R-ARCH-010, R-ARCH-027; [spec/formats/npm.md](spec/formats/npm.md) Q
 
 ### ADR-180 · The OCI write routes serve the class virtual and the handler resolves the deployment target
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The dispatcher answers a write to a virtual repository by replacing the request's repository with the deployment target (R-REPO-021): a route that does not
 serve the class virtual is redirected, and the request then carries no addressed repository. For OCI that drops what R-OCI-011 asks the session to record (the repository the
@@ -9788,7 +9788,7 @@ decided, Q-AUTHZ-163); a route flag that asks the dispatcher to keep it (a chang
 
 ### ADR-184 · The Debian virtual build reuses the remote class's job code through a field of the indexer
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** A virtual build asks the remote engine for a member's release and index exactly as the remote class's jobs do: through the background upstream, with the verification
 and the anti-rollback rules of R-DEB-019 and R-DEB-020, and the bounded reads of the parse.
@@ -9810,7 +9810,7 @@ depends on the remote class's package-private methods, which is allowed inside `
 
 ### ADR-185 · The Debian format registers a repository hook that enqueues the builds a change of a repository calls for
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** R-DEB-026 asks for a build of a virtual repository when its members, pin rules or settings change, and when a member that a remote's keys or patterns concern changes, in the
 transaction of the change. The repository service calls `repository.Hooks.OnUpdated` in that transaction, and an app-level hook list already exists (`authz.NewPolicyHook`, `ownershipHook`).
@@ -9831,7 +9831,7 @@ transaction of the change. The repository service calls `repository.Hooks.OnUpda
 
 ### ADR-186 · A route that serves every class has one handler per class
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The format's `Match` is blind to the class (Q-DEB-45), so `deb.dists.get`, `deb.dists.by_hash` and `deb.pool.get` serve the local, remote and virtual class. Three packages of one feature build the handlers of those routes in parallel.
 
@@ -9851,7 +9851,7 @@ transaction of the change. The repository service calls `repository.Hooks.OnUpda
 
 ### ADR-187 · The jobs of the Debian remote class run on the worker roles and find their runtime at run time
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** The parse of an index, the re-verification and the housekeeping need the background upstream and the item store, which exist only in a process that runs jobs and are built after the job registry is frozen.
 
@@ -9871,7 +9871,7 @@ transaction of the change. The repository service calls `repository.Hooks.OnUpda
 
 ### ADR-176 · The OCI remote adapter works inside the contract and adds a catalog fact and an optional interface
 
-**Status:** Decided by the development agent — owner review at the walkthrough.
+**Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** ADR-161 and ADR-165 gave the engine the token handshake and the revalidation by `HEAD`; the remote adapter of the OCI format
 (R-OCI-021 to R-OCI-025) is what implements them. Its checks need the response headers where the hooks have the body and the body where the hooks have the
@@ -9912,7 +9912,7 @@ This index lists every decided question: one row for each block `### Q-<AREA>-<n
 page holds the options, the choice, the rationale and what the choice changed; the row repeats the block's title, the
 value of its status line (who decided it, and when the owner did), what it chose and the entries of this log that the
 block names or that name the question. Most were selected by the development agent from the options the block
-documents, and the owner reviews them at the walkthrough; the status says where the owner, a planner or a builder
+documents, and they stand until the owner objects; the status says where the owner, a planner or a builder
 decided instead, and where a decision was superseded.
 
 The index is generated from the blocks by `go run ./internal/tools/coverage` (also `make coverage`), ordered by area and
@@ -13690,7 +13690,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-19](spec/api-and-ui.md#q-ui-19--endpoint-screens-audit-log-and-the-completed-status-screen) | Endpoint screens, audit log and the completed status screen | Decided by the development agent | the rule editor follows the format's pattern subject, a rule's save shows a diff first, the preview runs 500 ms after the last change, a client address the endpoint does not serve is flagged, mode `all` shows a banner, audit actions get translated labels, job progress is polled every 2 s and announced at most every 10 s, and every card of the status screen but backups is completed. | — |
 | [Q-UI-20](spec/api-and-ui.md#q-ui-20--forms-of-the-identity-token-settings-and-policy-screens) | Forms of the identity, token, settings and policy screens | Decided by the development agent | (c) Plain signals with two small field components | — |
 | [Q-UI-21](spec/api-and-ui.md#q-ui-21--why-can-x-do-y-in-the-policy-preview-while-the-explain-operation-is-not-built) | "Why can X do Y" in the policy preview while the explain operation is not built | Decided by the development agent | (b) Answer from the draft behind a `PolicyExplainer` service | — |
-| [Q-UI-22](spec/api-and-ui.md#q-ui-22--users-groups-and-service-accounts-are-edited-without-a-version-tag) | Users, groups and service accounts are edited without a version tag | Reversed by [Q-API-42](spec/api-and-ui.md#q-api-42--one-mechanism-for-a-missing-if-match-and-one-stale-error) and [Q-AUTH-50](spec/identity-and-authentication.md#q-auth-50--users-groups-and-service-accounts-carry-a-revision-so-does-the-authentication-settings-row) (originally decided by the development agent; the owner reviews it at the walkthrough) | (b) Require `ETag` and `If-Match` and the conflict dialog (now chosen) | — |
+| [Q-UI-22](spec/api-and-ui.md#q-ui-22--users-groups-and-service-accounts-are-edited-without-a-version-tag) | Users, groups and service accounts are edited without a version tag | Reversed by [Q-API-42](spec/api-and-ui.md#q-api-42--one-mechanism-for-a-missing-if-match-and-one-stale-error) and [Q-AUTH-50](spec/identity-and-authentication.md#q-auth-50--users-groups-and-service-accounts-carry-a-revision-so-does-the-authentication-settings-row) (originally decided by the development agent; it stands until the owner objects) | (b) Require `ETag` and `If-Match` and the conflict dialog (now chosen) | — |
 | [Q-UI-23](spec/api-and-ui.md#q-ui-23--drafts-across-re-authentication-and-an-ended-session) | Drafts across re-authentication and an ended session | Decided by the development agent | (a) Session storage per route for non-secret forms, plus a registry of open editors for "Copy draft as JSON" | — |
 | [Q-UI-24](spec/api-and-ui.md#q-ui-24--where-a-new-token-value-is-shown-and-a-lost-one) | Where a new token value is shown, and a lost one | Decided by the development agent | (a) An inline panel of the creating component | — |
 | [Q-UI-25](spec/api-and-ui.md#q-ui-25--controls-the-caller-may-not-use-the-filter-unused-for-and-what-the-settings-answer-lacks) | Controls the caller may not use, the filter "unused for", and what the settings answer lacks | Decided by the development agent | a create button disabled with a note and edit controls hidden for a caller without the permission, the token filter as a day count, no invented warnings for what the settings answer lacks, an audit link by actor, and the action of a permission check as a string. | — |

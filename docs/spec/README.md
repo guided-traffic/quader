@@ -81,7 +81,7 @@ Given by the project owner; not up for redesign in these pages:
 ## Design invariants
 
 Baseline that every spec page builds on, so the pages agree. The development agent decided it, and
-the owner reviews it at the walkthrough; each invariant is an ADR in
+it stands until the owner objects; each invariant is an ADR in
 [docs/decisions.md](../decisions.md) (INV-1 to INV-17: ADR-012 to ADR-028; INV-18: ADR-096;
 INV-19: ADR-097; INV-20: ADR-127). A page may refine an invariant but must
 not contradict it. A page that finds an invariant wrong raises a question in its `## Decisions`
@@ -406,7 +406,7 @@ acceptance criteria.
   the name does not (owner, 2026-11-04).
 - Every page ends with `## Decisions` followed by `## What this does not cover`.
 - `## Decisions` opens with one sentence: each question below was decided by the development agent
-  from the listed options, and the owner reviews the choices at the walkthrough. Each question is a
+  from the listed options, and the choices stand until the owner objects. Each question is a
   block headed `### Q-<AREA>-<n> · <title>`; other pages link to these headings, so a published
   heading keeps its wording. A block holds, in this order: the status line, optional context, an
   options table, the choice, the rationale (including the condition under which the development
@@ -420,7 +420,7 @@ acceptance criteria.
   ```markdown
   ### Q-<AREA>-<n> · <title>
 
-  Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+  Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
   | Option | What it means | For | Against |
   |---|---|---|---|

@@ -6008,11 +6008,11 @@ Acceptance criteria:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-ARCH-1 · HTTP router
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6048,7 +6048,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-2 · PostgreSQL driver and query layer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged. Quader no longer uses `LISTEN` (Q-ARCH-15), so `WaitForNotification` drops out of the rationale; pgx's exec modes now also let the `main` class run through a transaction-mode pooler (Q-ARCH-14).
 
@@ -6089,7 +6089,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-ARCH-3 · Migration runner
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6145,7 +6145,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-4 · S3 client library
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6181,7 +6181,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-5 · Job queue implementation
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged. A Valkey-based queue was added as option (c) and rejected. Only the `worker` role claims jobs, wake-ups come from Valkey with polling as the bound, and the release of running jobs on shutdown is spelled out.
 
@@ -6219,7 +6219,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-ARCH-6 · Cross-replica collapse holds a connection for the whole upstream transfer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice changed from (a), the PostgreSQL session advisory lock on a lock pool, to (d), a lock in Valkey with a TTL that the holder extends. No PostgreSQL connection is held during a fetch any more, and the lock pool is gone.
 
@@ -6266,7 +6266,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-ARCH-7 · Lock key form for cache fills
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the fetch lock moved to Valkey (Q-ARCH-6), so its key is now the full SHA-256 of the flight key in a Valkey key (option (c)). Option (a), the two-key form with a registered category, stays the rule for every remaining PostgreSQL advisory lock, and the category `fetch` is retired.
 
@@ -6300,7 +6300,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-ARCH-8 · NOTIFY on hot-path commits
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice changed from (a), a post-commit coalescer that sends `NOTIFY`, to (d), the same coalescer publishing to Valkey. Quader sends no `NOTIFY` at all now; administrative changes moved to the change log of Q-ARCH-15.
 
@@ -6345,7 +6345,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-ARCH-9 · Freshness of merged metadata for local members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged and gains weight, because requests now reach replicas at random and no signal is guaranteed. R-ARCH-015's acceptance criteria run with Valkey stopped instead of with the coalescer disabled.
 
@@ -6386,7 +6386,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 ### Q-ARCH-10 · Separate content origin for package content a browser can render
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 H-3 records that the UI and package content share one origin. The question is whether Quader should
 serve browser-renderable content from a separate, configurable content host: in the prototype,
@@ -6458,7 +6458,7 @@ package files.
 
 ### Q-ARCH-11 · URL layout and port numbers (INV-6)
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded in part by [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared): the project key precedes the repository key, `/api/<format>/<projectKey>/<repoKey>/…`; the format segment, `/api/v1/` and the ports stay.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared): the project key precedes the repository key, `/api/<format>/<projectKey>/<repoKey>/…`; the format segment, `/api/v1/` and the ports stay.
 
 A consistency review asked whether the package path layout `/api/<format>/<repoKey>/…` and the
 port pair 8080/8081 should change, so that Quader does not look like existing repository managers.
@@ -6512,7 +6512,7 @@ resemblance. The question is whether Quader keeps INV-6 or adopts a distinct lay
 
 ### Q-ARCH-12 · Repository-wide indexes: rendered per request or built by jobs, and does a publish wait?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The catalog computes format indexes asynchronously after a deploy, with delays from seconds to a
 minute, and leaves open whether any format holds the publish response until its index is updated
@@ -6557,7 +6557,7 @@ minute, and leaves open whether any format holds the publish response until its 
 
 ### Q-ARCH-13 · Valkey client library and supported Valkey versions
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 INV-3 and INV-12 make Valkey with Sentinel part of every production installation. The client must
 follow Sentinel failovers, speak TLS and ACL to the data nodes and to the Sentinels, and fit
@@ -6604,7 +6604,7 @@ lock needs a script.
 
 ### Q-ARCH-14 · PostgreSQL connection model for n replicas and transaction-mode poolers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 INV-12 says the load exceeds one replica, and PostgreSQL connections must not grow without bound
 with the replica count. Until 2026-10-28 every replica opened the main pool (20), the lease pool (4),
@@ -6676,7 +6676,7 @@ uses 20 `web` and 3 `worker` replicas plus one surge pod.
 
 ### Q-ARCH-15 · Cross-replica invalidation without LISTEN/NOTIFY
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Caches on n replicas must learn of changes within the bounds that pages promise, for example a
 revoked token rejected within 2 s (R-AUTH-023). INV-3 says that losing Valkey's data must not cost
@@ -6747,7 +6747,7 @@ replicas without session connections.
 
 ### Q-ARCH-16 · What Valkey may hold
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 INV-3 lists shared caches among Valkey's uses. The question is which caches, given that whoever can
 write to Valkey can change what a shared cache returns.
@@ -6786,7 +6786,7 @@ write to Valkey can change what a shared cache returns.
 
 ### Q-ARCH-17 · Rate-limit counters across replicas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-API-016, R-AUTH-038 and R-CI-021 keep their buckets in each replica's memory
 ([api-and-ui.md](api-and-ui.md) Q-API-3), so the cluster-wide budget is the configured value times
@@ -6829,7 +6829,7 @@ the degraded mode while Valkey is unavailable, which makes cluster-wide limits t
 
 ### Q-ARCH-18 · Transfers that outlast the termination grace period
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A node drain or a rollout sends `SIGTERM`. The grace period of [ha-and-helm.md](ha-and-helm.md)
 R-HA-011 (120 s by default for `web` pods) bounds how long a replica may finish its transfers. A
@@ -6872,7 +6872,7 @@ setup is sized for it.
 
 ### Q-ARCH-19 · Package-level state the state rule allows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6896,7 +6896,7 @@ of this block are stated.
 
 ### Q-ARCH-20 · Web build output in git and the placeholder
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6919,7 +6919,7 @@ without it.
 
 ### Q-ARCH-21 · Setup failures of the outbound factory and the object-store exception
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6950,7 +6950,7 @@ unchanged.
 
 ### Q-ARCH-22 · Sealed-column registry and the envelope format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6973,7 +6973,7 @@ choice of this block.
 
 ### Q-ARCH-23 · Query execution mode behind a transaction-mode pooler
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6995,7 +6995,7 @@ requirement text changed. The session-state refusal is not yet in R-ARCH-019 and
 
 ### Q-ARCH-24 · Opening the PostgreSQL pool, and a connection lost during COMMIT
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7017,7 +7017,7 @@ and no requirement text changed in this round.
 
 ### Q-ARCH-25 · READONLY replies and the circuit breaker
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7037,7 +7037,7 @@ the breaker treatment is the choice of this block.
 
 ### Q-ARCH-26 · Valkey key families, expiry and keyspace
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7061,7 +7061,7 @@ form and the `Key` call are stated; the keyspace derivation says that the dashes
 
 ### Q-ARCH-27 · Valkey connections: data, Pub/Sub and Sentinel probes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7081,7 +7081,7 @@ The naming of the Pub/Sub connection follows from the same choice; the subscript
 
 ### Q-ARCH-28 · Layering of the blob store, and where its garbage-collection job registers
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7118,7 +7118,7 @@ takes its other hooks as functions (`ServeOptions.Admit`, `Served`).
 
 ### Q-ARCH-29 · What the scheduler enqueues on each tick
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7137,7 +7137,7 @@ for example one that must process each day's data.
 
 ### Q-ARCH-30 · Fencing of singleton writes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-077](../decisions.md#adr-077--singleton-work-under-advisory-lock-leases-with-fencing).
 
@@ -7158,7 +7158,7 @@ No token is specified anywhere.
 
 ### Q-ARCH-31 · How TLS material is reloaded
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7176,7 +7176,7 @@ the interval must be below one second, which would move the check to a watcher o
 
 ### Q-ARCH-32 · Client certificates on Quader's client listener
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7194,7 +7194,7 @@ would revisit this when a proxy-to-Quader setup needs per-client identities, whi
 
 ### Q-ARCH-33 · One certificate pair for both listeners, or one pair each
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7212,7 +7212,7 @@ would revisit this when an installation has a monitoring CA that must not sign c
 
 ### Q-ARCH-34 · Key files: base64 text only, or raw bytes too
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7231,7 +7231,7 @@ before `TrimSpace` because a random key may begin or end with a white-space byte
 
 ### Q-ARCH-35 · Which forwarded header family does the edge rewrite?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-128](../decisions.md#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling).
 
@@ -7257,7 +7257,7 @@ acceptance case), [R-OPS-005](operations-and-observability.md#r-ops-005--externa
 
 ### Q-ARCH-36 · The ops listener before its certificate loads
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Under HTTPS probes the kubelet does not verify the certificate, but it needs a completed handshake. A listener that
 refuses every handshake until its pair loads fails the startup and liveness probes, and the container is restarted in a
@@ -7281,7 +7281,7 @@ credentials. The development agent would revisit this if the ops listener ever c
 
 ### Q-ARCH-37 · Who may build an endpoint, and what an endpoint answers outside its surface
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7303,7 +7303,7 @@ the last one. The development agent would revisit the trailing-dot refusal if an
 
 ### Q-ARCH-38 · The limiter is created from a set, not by a package function
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7320,7 +7320,7 @@ The verdict also gained fields (`Remaining`, `Reset`, `Window`, `Mode`, `Limit`)
 
 ### Q-ARCH-39 · The start-up canary of R-ARCH-021 is built with the key-ring status
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7335,7 +7335,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-45 · A limiter may divide its fallback share by its own count
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the endpoint rate-limit classes of [endpoints.md](endpoints.md) R-EP-015 divide the budget by the replicas that serve
 the endpoint, the replicas of a pool, while the set's count is the replicas of the role.
@@ -7354,7 +7354,7 @@ a limiter needed a share per bucket.
 
 ### Q-ARCH-40 · The lookup of an unknown key runs before the decision, and the decision waits for the grant index
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-ARCH-011 looks the repository up (step 2) before it authorizes (step 4); R-AUTHZ-016 asks for authorization before the existence lookup so that the answer and its time do not depend on existence.
 
@@ -7371,7 +7371,7 @@ R-ARCH-011 looks the repository up (step 2) before it authorizes (step 4); R-AUT
 
 ### Q-ARCH-41 · The content headers go on responses that carry content, not on problems
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-ARCH-007 says the wrapper sets the headers before the handler runs, "on every response whose body comes from package content".
 
@@ -7388,7 +7388,7 @@ R-ARCH-007 says the wrapper sets the headers before the handler runs, "on every 
 
 ### Q-ARCH-42 · Paths that ServeMux would redirect reach the files handler
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-GENERIC-002 answers 400 `invalid_path` for an empty or dot segment; `net/http.ServeMux` redirects a path such as `/files/r/a//b` to its cleaned form before any pattern is tried.
 
@@ -7405,7 +7405,7 @@ R-GENERIC-002 answers 400 `invalid_path` for an empty or dot segment; `net/http.
 
 ### Q-ARCH-43 · The files transfer is two packages: internal/files and internal/api/rawfiles
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-ARCH-003 names no package for the items and the raw transfer.
 
@@ -7424,7 +7424,7 @@ Superseded by [Q-ARCH-206](#q-arch-206--the-files-transfer-is-three-packages-the
 
 ### Q-ARCH-86 · The resource policy of content read with the session cookie
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The session cookie is `SameSite=Lax` and `/files/` accepts it for `GET`. A browser sends such a cookie with a subresource
 request from any page of the same site, so a page on a sibling host (`wiki.example.com` next to `quader.example.com`) could
@@ -7447,7 +7447,7 @@ The development agent would revisit (c) if Quader adds a route that serves packa
 
 ### Q-ARCH-76 · The pace of the download that a rollout restart must not break
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-ARCH-024's second criterion runs `kubectl rollout restart deployment/quader-web` during
 `curl --limit-rate 20M` of a 400 MiB file (about 20 s). The rollout replaces the three web pods one after the other and takes
@@ -7469,7 +7469,7 @@ The revisit condition is a rollout fast enough that 20 MB/s always overlaps it.
 
 ### Q-ARCH-147 · One replica count per pool for every limiter of the client listener
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The failure throttle and the API limits divided their fallback share by the live replicas of the role, the endpoint classes by those of
 the pool (Q-ARCH-45); both counted in goroutines on the bootstrap context, which ended first at shutdown.
@@ -7488,7 +7488,7 @@ agent would revisit this if a limiter guards a resource shared across pools.
 
 ### Q-ARCH-187 · A connection is held until the peer has taken its last bytes, and a cut is a reset
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the download of E1.13 through the edge fails in about half of the runs when the serving pod is replaced. The replica
 logs a complete `200` and exits 0.2 to 0.5 s later; the client has 396 to 399 MiB and waits about 80 s for the rest. At the
@@ -7515,7 +7515,7 @@ reader that is slower than the margin allows must be served to the end (then the
 
 ### Q-ARCH-188 · The format catalog is a leaf package that every consumer reads, not a copy in each layer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the facts of a format (classes, layout, pattern subject, package names, priority members, pins, caps) were declared in
 `formats.Descriptor` and mirrored three times: `repository.FormatInfo` with `repository.FormatCatalog` (and a second `Class` and
@@ -7545,7 +7545,7 @@ its stale remark. The contract sketch of R-ARCH-008 to R-ARCH-010 follows when t
 
 ### Q-ARCH-189 · Shared value types are declared once in a leaf and named by alias, never mirrored
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: besides the format facts, the token scope existed three times (`token.Scope`, `httpserver.Scope` and the conversion back to
 `token.Scope` in the subject), `authz.RequestKind` repeated `formats.RequestKind`, and `repository.Class` repeated `formats.Class`
@@ -7571,7 +7571,7 @@ revisit this if an alias causes a wrong import in a format package, which the ar
 
 ### Q-ARCH-190 · The M2 tables ship as three expand-only migrations before any package that uses them
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: milestone M2 adds the remote cache, the virtual repositories with claims and ownership, and the npm format, owned by about ten work packages that run in parallel. Each needs tables, the generated `q/models.go` changes with every schema change, and `RequiredSchema()` (R-HA-018) is the highest expand step, so each extra migration is another rolling-upgrade step.
 
@@ -7589,7 +7589,7 @@ Context: milestone M2 adds the remote cache, the virtual repositories with claim
 
 ### Q-ARCH-191 · Columns and tables the M2 schema leaves out or leaves without a constraint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: three sketches reach beyond M2. `package_owner.ci_issuer_id` ([authorization.md](authorization.md) R-AUTHZ-018) references `ci_issuers`, a table of M4 (R-CI-002). `npm_packages.search_vector` (R-NPM-006, R-NPM-024) serves the search of R-NPM-037, which is P1. The tables `remote_references`, `client_certificates`, `outbound_proxies` and `proxy_offline_switch` belong to P1 requirements (R-REPO-031, R-REPO-034, R-REPO-037).
 
@@ -7607,7 +7607,7 @@ Context: three sketches reach beyond M2. `package_owner.ci_issuer_id` ([authoriz
 
 ### Q-ARCH-192 · The per-caller virtual engine is a domain package of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-ARCH-003 puts "virtual resolver" into `internal/repository`. Resolution needs the caller's permissions (`authz`) and the remote engine (`proxy`) for tier checks, merged documents and the shadowing probe; `authz` already imports `repository` (the grant index reads the snapshot).
 
@@ -7624,7 +7624,7 @@ Context: R-ARCH-003 puts "virtual resolver" into `internal/repository`. Resoluti
 
 ### Q-ARCH-193 · A format reaches its own tables through a store port that a domain package implements
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: npm keeps `npm_packages`, `npm_versions`, `npm_tombstones` and the remote document records. Formats may not contain SQL or import the query package (R-ARCH-008, R-ARCH-002), yet the correctness rules of npm rest on constraints of those tables: `UNIQUE (repo_id, name_fold)` decides the look-alike race of R-NPM-007, the primary key of `npm_tombstones` refuses a republished version.
 
@@ -7642,7 +7642,7 @@ Context: npm keeps `npm_packages`, `npm_versions`, `npm_tombstones` and the remo
 
 ### Q-ARCH-194 · The areas of M2: claims, cache invalidation and upstream state are change areas, the merged-metadata eviction a signal
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the table of R-ARCH-018 lists `claims`, `cache_invalidation` and `upstream_state` as change areas and `metadata_changed` as a signal. Code needs the registrations and the `cluster_epoch` rows before a package writes or watches them.
 
@@ -7659,7 +7659,7 @@ Context: the table of R-ARCH-018 lists `claims`, `cache_invalidation` and `upstr
 
 ### Q-ARCH-195 · What a waiter learns when a flight ends
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-022](../decisions.md#adr-022--pull-through-proxy-semantics-inv-11).
 
@@ -7683,7 +7683,7 @@ Context: R-ARCH-033 has the holder publish `stored` or `failed` and has `Wait` r
 
 ### Q-ARCH-196 · The life of a hold, and what a failed call is
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-022](../decisions.md#adr-022--pull-through-proxy-semantics-inv-11).
 
@@ -7707,7 +7707,7 @@ Context: R-ARCH-033 has the hold extend its lock every third of the TTL while th
 
 ### Q-ARCH-197 · The negative store checks the form of an entry; the proxy judges its validity
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-022](../decisions.md#adr-022--pull-through-proxy-semantics-inv-11).
 
@@ -7730,7 +7730,7 @@ Context: R-REPO-028 has readers validate an entry (`c` within the repository's c
 
 ### Q-ARCH-198 · Source-address binding of a remote's connections
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-024 binds a remote's upstream connections to the first interface address inside `sourceNetwork`, enumerated at start and every 60 s, and forbids a fallback to the kernel's choice. The text leaves open who enumerates (a goroutine or the dial path), what a failing enumeration means, and what a replica does when the address it enumerated has gone.
 
@@ -7750,7 +7750,7 @@ Failure of the enumeration itself: the last good address is kept (a lister that 
 
 ### Q-ARCH-199 · Where the credential decision of each hop is made
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-033, R-REPO-036 and R-REPO-039 send credentials, custom headers and the client certificate only to the upstream origin and `sendCredentials` hosts, and to other origins of a redirect chain only with `forwardAuthOnRedirect`. `net/http` copies the headers of the first request to every redirect and strips only `Authorization`, `Cookie` and `WWW-Authenticate` when the domain changes; it also strips `Authorization` on a hop to another domain that is allowed to have it.
 
@@ -7770,7 +7770,7 @@ The client certificate is a connection property, not a header. A policy that als
 
 ### Q-ARCH-200 · The engine takes a format through its own Adapter and the populate check through an interface
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: The proxy is a domain package and cannot import the format contract (an edge package), the plan sketched `MayFill bool` computed by the host, and the refusal at step 9 has to be audited while the stale path must not audit.
 
@@ -7788,7 +7788,7 @@ Context: The proxy is a domain package and cannot import the format contract (an
 
 ### Q-ARCH-201 · An error carries response headers, so a refusal of the engine carries its Cache-Status
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-047 wants `Cache-Status` on every response of a remote repository; an error is rendered by the format's `WriteError`, which has no handle on the engine's status.
 
@@ -7806,7 +7806,7 @@ Context: R-REPO-047 wants `Cache-Status` on every response of a remote repositor
 
 ### Q-ARCH-202 · The engine is a wiring area of its own and a component that drains and quiesces
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: The plan sketched `StartDrain` and `CancelBefore(deadline)`; the composition root already has the optional phases `Drainer` and `Quiescer` (R-ARCH-024), and the engine needs the upstream clients, the invalidation set, the item store and the replica count.
 
@@ -7824,7 +7824,7 @@ Context: The plan sketched `StartDrain` and `CancelBefore(deadline)`; the compos
 
 ### Q-ARCH-203 · A fill commits through the blob commit and the item commit, and the entry is written in their transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-025 and R-ARCH-013 fix the order spool, blob, one short transaction, release; R-ARCH-019 forbids a transaction across a transfer; R-REPO-041 refuses a different digest for an artifact.
 
@@ -7842,7 +7842,7 @@ Context: R-REPO-025 and R-ARCH-013 fix the order spool, blob, one short transact
 
 ### Q-ARCH-204 · The proxy's security events: one transactional, four asynchronous and throttled
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-047 lists `proxy.upstream_gone`, `proxy.upstream_digest_changed`, `proxy.integrity_mismatch`, `proxy.tls_untrusted` and `proxy.egress_denied` and does not say how they are written; four of them concern a request that stores nothing.
 
@@ -7860,7 +7860,7 @@ Context: R-REPO-047 lists `proxy.upstream_gone`, `proxy.upstream_digest_changed`
 
 ### Q-ARCH-205 · One edge package for the conversions every HTTP entry point shares
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `v1.SubjectFrom` is the one place that builds an `authz.Subject`, and the raw `/files/` routes import the management API
 for it, for `CallerFrom` and for the JSON helpers. The format dispatcher will need the same conversion and the holder of a request's
@@ -7884,7 +7884,7 @@ by at least two entry points.
 
 ### Q-ARCH-206 · The files transfer is three packages: the item store, the generic layer and the raw routes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `internal/files` held the authorization of every operation, the repository resolution, the admission of the path, the spool, the
 commit and link protocol, the listing, the subtree delete, the delete job and the statistics. The proxy commits the artifact of a
@@ -7914,7 +7914,7 @@ the store takes grows past what a reader can hold in mind.
 
 ### Q-ARCH-207 · One commit in the item store: the item row, then the committer's write, then the format's hook, then the audit row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: three committers write an item. A client upload through the generic layer records the allowed write (R-AUTHZ-029) in the commit
 transaction. A format's publish commits the upload and runs its own hook. The proxy stores a remote artifact and upserts the cache entry that
@@ -7942,7 +7942,7 @@ rolled back with the item. The development agent would revisit it if a fourth co
 
 ### Q-ARCH-208 · A deploy decides again on a new index after its body arrived
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-015 says a request takes its index once (Q-AUTHZ-159) and, separately, that a write is evaluated again when it commits "against
 the grant index that the committing replica holds at that moment". The first would answer the re-check of a deploy on the index the request
@@ -7966,7 +7966,7 @@ long body.
 
 ### Q-ARCH-209 · What typed wiring makes a start-up error
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the composition root grew its steps as nil-tolerant functions that return without building anything when a part they need is
 absent. A `web` replica whose wiring misses the decision point or the object store therefore starts, turns ready and answers `503` on
@@ -7992,7 +7992,7 @@ that part then becomes an area of its own that the role enables or not, not a ni
 
 ### Q-ARCH-210 · How the step list binds types
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a step takes the results of earlier steps and returns its own. The list must tell what a step needs without running it, so that
 the role check can run in `New`, and adding an area has to be one file and one line.
@@ -8020,7 +8020,7 @@ area is its file and one line in the list.
 
 ### Q-ARCH-211 · The contract's names are made unambiguous, and `Match` stays one line in each format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the sketch of R-ARCH-008 spells `Delete` as a route kind and as an action, and `Metadata`, `Computed` and `Volatile` as route kinds and
 as path kinds. It cannot compile as written. It also gives `Base` a `Match` over `Routes()`, which an embedded struct cannot do: it does not see
@@ -8042,7 +8042,7 @@ way. The development agent would revisit this if a third meeting of two meanings
 
 ### Q-ARCH-212 · A storage hook holds the opaque transaction, a package writer and the data port; the writer raises the revision
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a hook must create package and version rows, lock the package, link items and, for npm, write side rows through its port, and every one of
 those changes must raise `packages.rev_seq` (R-ARCH-009). R-ARCH-008 forbids SQL in a format, and `meta.Tx` cannot run SQL by its own rule. The
@@ -8068,7 +8068,7 @@ transaction, which no ETag scheme wants.
 
 ### Q-ARCH-213 · `ContractVersion` stays 1 until the freeze
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-ARCH-025 says the version changes when a method changes meaning. E3.3 names 1 as the frozen version of the contract at the end of M3.
 Until then the contract changes with every format that lands, and at most two formats exist.
@@ -8087,7 +8087,7 @@ format on every change. The development agent would revisit this if a format is 
 
 ### Q-ARCH-214 · The refusals of the chain's stages on a package path are rendered by the format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-005 asks for npm's body and challenge on every error response of an npm endpoint. The `401`, `421`, `503 server_busy` and `429` of the chain are
 written by stages that run before the dispatcher and know no format.
@@ -8107,7 +8107,7 @@ development agent would revisit this if a family other than `/api/<id>/` needs a
 
 ### Q-ARCH-215 · Package ownership and the namespace auto claim are seams that refuse until they are bound
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a publish checks and records ownership in its commit transaction (R-AUTHZ-018, R-AUTHZ-015) and applies the auto claim of R-REPO-023. Both
 rules are written in a work package of their own that has not landed. The contract needs the call now, because the kit and the first format are
@@ -8129,7 +8129,7 @@ has no binding, allowing costs a hole nobody sees. The development agent would r
 
 ### Q-ARCH-216 · The conformance kit imports what the contract imports
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: check 7 of R-ARCH-010 asserts the content headers of a route's response, and R-ARCH-007 says the core, not the handler, sets them.
 The kit's in-memory `Host` also holds a subject, a request and an opaque transaction. The archtest allowlist of a format package refuses
@@ -8154,7 +8154,7 @@ kit import the wrapper alone.
 
 ### Q-ARCH-217 · The bounds R-ARCH-028 leaves without a number
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-ARCH-028 demands depth limits for JSON and XML and a bounded pass over archives that are only counted, and gives numbers for
 entries, bytes, ratio, manifest entry and deadline. The readers need a number for each of the others; a format may only tighten them.
@@ -8177,7 +8177,7 @@ development agent would revisit the value count when a format page shows a legit
 
 ### Q-ARCH-218 · Node.js 26 is the one Node.js of the repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `web/.nvmrc` and the digest-pinned clients image (`E2E_CLIENTS_NODE_IMAGE`, R-NPM-045) name one Node.js version, and the
 Renovate pull request for Node.js 26 moves both. The spec's npm page records Node.js 26 as the active LTS line from 2026-10-28
@@ -8203,7 +8203,7 @@ hold the pins; [docs/developer/e2e.md](../developer/e2e.md) and [perf/README.md]
 
 ### Q-ARCH-219 · Which PostgreSQL version does the integration tier and the dev profile run?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Renovate proposed PostgreSQL 18.6 for the integration stack (`docker.io/library/postgres`) and for the dev profile
 (`ghcr.io/cloudnative-pg/postgresql`). Both pins were 16.15, the floor of R-HA-013 (Q-HA-2). Three integration tests asserted
@@ -8278,7 +8278,7 @@ Changed for the p50 of P-14 by [Q-ARCH-468](#q-arch-468--the-per-change-check-of
 
 ### Q-ARCH-468 · The per-change check of P-14 is that the notification woke the job, and the p50 bound moves to the nightly run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `TestJobPickup` with Valkey failed in Test and Release 42894886354 (shard a) with `n=60 p50=221.889ms` against the per-change p50 bound of 100 ms of [Q-ARCH-220](#q-arch-220--p-13-starts-its-clock-at-the-commit-and-its-p99-is-enforced-in-the-nightly-performance-run), and was green on the same tree locally (p50 4.6 ms, p99 9.5 ms). The test runs the web and the worker replica, the database and the client in one process on a runner that other jobs share; when the runner is busy every stage of the path is late together, so a percentile of the pick-up measures the load. What the test is there to catch is a pick-up that no longer starts on the notification: with `jobs.poll_interval` at 5 s, only the notification can explain a pick-up inside a fraction of that.
 
@@ -8296,7 +8296,7 @@ Context: `TestJobPickup` with Valkey failed in Test and Release 42894886354 (sha
 
 ### Q-ARCH-469 · The login POST of a browser journey is awaited as a hang, and a missing request is told from a missing answer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: In `e2e (access-long)` of run 42894886354 the journey "R-AUTH-014 the local sign-in waits out the break-glass rotation hold" failed once with a timeout of `page.waitForResponse` for the login POST in `submitLocalForm` ([support.ts](../../web/e2e/support.ts)), after its two stubbed `503 break_glass_rotating` answers; green in the runs before. Read, not run (the journey needs the cluster): after a stubbed 503 the form is ready again, because `Login.submitLocal` ([login.ts](../../web/src/app/features/login/login.ts)) sets `busy` back in `finally` and the button stays in the DOM when the error line appears; the helper waits `Retry-After` plus 1 s (2 s) before it clicks again, and Playwright's click waits for the button to be enabled, so a click on a disabled button fails with a click timeout, not with the timeout of the response. The `.last()` locator names the one button of the form (a provider button is named by its provider). The HTTP layer repeats no POST on a 503 (`retryDelaySeconds` in [interceptors.ts](../../web/src/app/core/http/interceptors.ts)). What is left is the third request, the real one: it was awaited for 15 s, the default of a UI action, while the server verifies the password and writes its lockout and session rows, on a cluster that stalled for 10 s and more in the same family of runs.
 
@@ -8314,7 +8314,7 @@ Context: In `e2e (access-long)` of run 42894886354 the journey "R-AUTH-014 the l
 
 ### Q-ARCH-470 · A mirror test installs in the order of the client with the upstream cut
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: The mirror of an Ansible remote kept the version lists, the version documents and the archives but not the collection document that `ansible-galaxy` reads first (fixed in 8c7c926b); only the end-to-end set on kind found it, because the integration test requested the version list and the documents below it and counted the requests that reached the stub, and no request in the list was the collection document.
 
@@ -8331,7 +8331,7 @@ Context: The mirror of an Ansible remote kept the version lists, the version doc
 
 ### Q-ARCH-495 · The per-change check of P-13 is that the notification carried the change, and the p50 bound moves to the nightly run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `TestChangePropagation` with Valkey kept a p50 bound of 20 ms per change, the weakness `TestJobPickup` had before [Q-ARCH-468](#q-arch-468--the-per-change-check-of-p-14-is-that-the-notification-woke-the-job-and-the-p50-bound-moves-to-the-nightly-run): the test runs both replicas, the database and the observer in one process on a runner other jobs share, so a percentile of the path measures the load of the runner. Q-ARCH-468 left it as it was on the argument that the poll there is 2 s and a polled change misses 20 ms by a factor of a hundred. That argument is about the structure, and the structure can be asserted directly. Measured here with the poll at 2 s and Valkey: p50 1.3 ms, p99 6.3 ms of 200; without Valkey, where only the poll carries the change, p50 828 ms.
 
@@ -8349,7 +8349,7 @@ Context: `TestChangePropagation` with Valkey kept a p50 bound of 20 ms per chang
 
 ### Q-ARCH-496 · The acceptance of the cluster-wide limiter reads the bound from the time the burst took
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: The criterion of R-ARCH-034 is "1,000 requests sent within 2 s are admitted at most 300 times" for a limiter of rate 50 and burst 200. `TestClusterWideRateLimit` sends the burst from the process that also runs the three replicas and failed whenever the burst took longer than 2 s (finding H-823: 1.8 s on a loaded runner against 0.1 s elsewhere in the same test), a bound that measures the host and not the limiter. The 300 is the burst plus the rate times the 2 s; the limiter admits no more than burst + rate × t over any burst that takes t, with Valkey (the sliding window admits `burst` per window of `burst ÷ rate` and frees at most `rate × t` as it slides by `t`) and in the fallback (n buckets of `burst ÷ n`, each filling at `rate ÷ n`).
 
@@ -8367,7 +8367,7 @@ Context: The criterion of R-ARCH-034 is "1,000 requests sent within 2 s are admi
 
 ### Q-ARCH-497 · A closed connection that holds its pool is named and logged, and a close that reaches its deadline logs the goroutines
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Refines [Q-ARCH-461](#q-arch-461--the-goroutine-dump-of-an-overrun-names-every-stack-and-the-log-carries-the-pool-counts).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Refines [Q-ARCH-461](#q-arch-461--the-goroutine-dump-of-an-overrun-names-every-stack-and-the-log-carries-the-pool-counts).
 
 Context: H-822 (the control connection of a replica stayed unusable for 10 s and longer in the integration runs; closed by [Q-ARCH-498](#q-arch-498--a-connection-the-pool-gives-up-on-gives-its-place-back-at-once-its-cancel-request-goes-out-on-its-own)). Verified in the driver (pgx 5.11, puddle 2.2.3): a connection whose statement is cut by its context is closed, and on its release pgxpool destroys it; the destructor waits up to 15 s for the driver's cleanup (a cancel request over a new connection, the terminate message, reading until the server closes), and the pool counts the connection as acquired and keeps its place until then. The release has already removed the borrower, so the close error of Test and Release 43316531262 (`TestR_NPM_010`, 2026-11-12) read "control pool (1 connection held) by a connection under construction" for what can as well be such a cleanup, and the goroutine dump of Q-ARCH-461 was not written: the pools returned at the close deadline with an error and the close phase did not overrun. The dumps of the overruns of 2026-11-10 (run 42831867192, job 129884351119) show cleanups waiting in the cancel request's TCP connect to the database port and in the read for the server's close. Reproduced on the integration stack: a statement on the control connection cut while PostgreSQL is paused leaves the control pool handing out nothing for the 2 s an `Acquire` waited and for the 3 s the cleanup took.
 
@@ -8385,7 +8385,7 @@ Context: H-822 (the control connection of a replica stayed unusable for 10 s and
 
 ### Q-ARCH-498 · A connection the pool gives up on gives its place back at once; its cancel request goes out on its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Follows [Q-ARCH-497](#q-arch-497--a-closed-connection-that-holds-its-pool-is-named-and-logged-and-a-close-that-reaches-its-deadline-logs-the-goroutines).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows [Q-ARCH-497](#q-arch-497--a-closed-connection-that-holds-its-pool-is-named-and-logged-and-a-close-that-reaches-its-deadline-logs-the-goroutines).
 
 Context: H-822. Verified in the driver (pgx 5.11, puddle 2.2.3): a connection whose statement is cut by its context is closed, and its cleanup runs in the background, a cancel request on a new connection, the terminate message, and a read until the server closes, each bounded by 15 s; pgxpool's destructor waits for it, and the pool keeps the connection's place, counted as acquired, until then. The control connection is one connection on purpose (R-ARCH-019: a reservation inside `database.pool.max_conns` that request traffic cannot take; behind a transaction-mode pooler a control endpoint with a server pool of its own, [Q-HA-20](ha-and-helm.md#q-ha-20--control-connection-behind-a-transaction-mode-pooler)), so its pool hands out nothing for that time: the change-log poll, the heartbeat and the `database` and `schema` checks all wait. The first dump of a recurrence (Test and Release 44213944004, `TestR_VULN_004`, 2026-11-18) shows the cleanup in the read for the server's close, 8 s after the cut, against a healthy database, with the `database` check queued for the one place. Reproduced: with a proxy in front of PostgreSQL that stops forwarding, a cut control statement held the place for the whole stall.
 
@@ -8404,7 +8404,7 @@ Context: H-822. Verified in the driver (pgx 5.11, puddle 2.2.3): a connection wh
 
 ### Q-ARCH-499 · The close of the pools waits for borrowers only, not for the driver's own work
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `CloseContext` waited until every pool had closed, and a pool does not close before its discarded connections are cleaned up and its connections under construction are opened or failed (a construction for `min_conns` runs to `database.connect_timeout`, which the close does not cancel). In the recurrences of H-822 the stop took its whole budget (9.2 s in the integration setting) and ended in an error for a connection nobody held.
 
@@ -8419,7 +8419,7 @@ Context: `CloseContext` waited until every pool had closed, and a pool does not 
 
 ### Q-ARCH-500 · The kernel's share of the container holds the send buffers of the requests, and the guard charges and reads it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Extends [Q-ARCH-240](#q-arch-240--a-replica-admits-what-its-memory-holds-memory-slots-and-a-heap-gate-in-step-4) and [Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Extends [Q-ARCH-240](#q-arch-240--a-replica-admits-what-its-memory-holds-memory-slots-and-a-heap-gate-in-step-4) and [Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets).
 
 Context: in the nightly runs 44186978088 (2026-11-18, job 134406003231) and 43194646678 (2026-11-12) a `packages` pod of the dev profile (limit 1 GiB, `GOMAXPROCS` 1) was OOM-killed in `TestHAFaults_ValkeySlow` while its node was starved of CPU and the edge read nothing (813 connections per edge pod, idle 0 %), and its log had no line of the memory guard. The guard promises that a replica under overload answers `503` and is not killed, but it saw only the Go side: the charges and the live heap, against 0.8 × `L`, `L` being 0.85 of the container. A response whose client does not read waits in its connection's send buffer, which Linux autotunes up to `net.ipv4.tcp_wmem`'s 4 MiB, charges to the pod's cgroup as `sock`, and keeps after the handler has returned and the request's charge is gone. Forced on the integration stack with the binary in a container of 1 GiB (linux/arm64, `tcp_wmem` 4 MiB, MTU 1500 between the clients and the replica), the `packages` role, files of 1 to 5 MiB, and clients that read 64 KiB of a download and then stop for 45 s:
 - 300 such clients: the cgroup held 578 MiB, of it 131 MiB `sock`; the client connections' send queues held 133 MiB (445 KiB each), the object store's (HTTP/2, Q-ARCH-241) nothing.
@@ -8465,7 +8465,7 @@ The same reproduction after the change: 1,000 clients without a CPU limit, `memo
 
 ### Q-ARCH-226 · The host answers an early, read-only ownership question
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: C-14 lets a format ask the ownership rule only through `PackageWriter.Claim`, inside the commit transaction. A publish therefore read, spooled and validated a body before the rule could refuse it (S-4 of the security review).
 
@@ -8483,7 +8483,7 @@ Context: C-14 lets a format ask the ownership rule only through `PackageWriter.C
 
 ### Q-ARCH-227 · The reseal walk keeps its cursor and counts per attempt
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `ResealSecrets` advanced its cursor and its counters inside the closure of the batch transaction. `InTx` runs the closure again after a serialization failure or a deadlock, and the second attempt started after the last row the failed attempt had read, so the batch's values stayed under the old key, and the counts included rows that were rolled back. The task reported success with an inflated count, and only the status check of rotation step 4 would have shown the values left behind.
 
@@ -8500,7 +8500,7 @@ Context: `ResealSecrets` advanced its cursor and its counters inside the closure
 
 ### Q-ARCH-223 · `/files/` deploys only into a format whose protocol it is
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the generic layer had no say of the format for a folder, and npm's `OnCommit` refused files only after their body was
 spooled. `PUT /files/npm-local/@acme/ui/-/ui-2.0.0.tgz/` created a folder at the path of a tarball the owner had not published
@@ -8528,7 +8528,7 @@ then needs a descriptor fact ("takes raw deploys") instead of the protocol path.
 
 ### Q-ARCH-224 · Upstream credentials travel over https only, and an https upstream is never left for http
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the hop policy of a remote repository sent the credentials, the client certificate and the custom headers to every hop
 of a `sendCredentials` host and, with `forwardAuthOnRedirect`, to every redirect hop, whatever its scheme; and `Client.Allowed`
@@ -8554,7 +8554,7 @@ agent would revisit this if an ecosystem's public registry serves `http` downloa
 
 ### Q-ARCH-225 · A format's write is decided again when it commits
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-015 wants writes evaluated again at commit, on the index the committing replica holds then. `/files/` does it
 (Q-ARCH-208); npm's publish decided its write on the index the request began with, before a body of up to `npm.publish.max_tarball_size`
@@ -8578,7 +8578,7 @@ write that it did not ask the host about before (none does).
 
 ### Q-ARCH-228 · One request, one transaction: a commit carries the companion files of its lead
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-ARCH-009 says everything one client request writes goes through one transaction. The item store committed one file per transaction.
 npm's provenance publish therefore took two (Q-NPM-22 chose to commit the tarball first): the tarball's commit made the version visible, and a
@@ -8610,7 +8610,7 @@ leaves nothing: no item, no folder, no audit row; the digests that were written 
 
 ### Q-ARCH-229 · A format's settings schema is a catalog fact, and the repository service validates against it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `Descriptor.SettingsSchema` was declared (R-ARCH-008) and set by no format, read by nothing. The repository model that has to validate a document is a domain package and cannot
 import the format contract (edge). The management API refused a member named after a format, so npm's settings could be written only by SQL.
@@ -8638,7 +8638,7 @@ another repository (a list of repositories that must exist): a hook of the forma
 
 ### Q-ARCH-230 · A part the wiring needs is an input of its step, and a missing one stops the start-up
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-ARCH-209 made a part the wiring does not provide a start-up error, and four places still ran on convention: the package screens' services were assembled outside the step list and were
 the zero value (503) when a part was missing or the README renderer could not be built from `ui.readme.*`; the virtual engine read the item store from a `late` value and returned an empty
@@ -8662,7 +8662,7 @@ would revisit the component defaults if a production caller other than the compo
 
 ### Q-ARCH-231 · `late[T]` stays for job handlers and for the one reader the Host cannot avoid
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-ARCH-210 scoped `late[T]` to job handlers, whose registry is frozen before the areas are wired. The files seam also reads the Host at request time through `a.host`; the package services and the
 virtual engine did too, until Q-ARCH-230 gave them typed inputs.
@@ -8682,7 +8682,7 @@ virtual engine did too, until Q-ARCH-230 gave them typed inputs.
 
 ### Q-ARCH-232 · The rule against uploading derived metadata is a rule about `Upload` routes, and `Register` enforces it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-ARCH-012 said "No route accepts a write to a path that `Classify` marks `Computed`". npm's dist-tag routes match `-/package/...`, which `Classify` marks `Computed`, and nothing enforced the rule.
 
@@ -8700,7 +8700,7 @@ Context: R-ARCH-012 said "No route accepts a write to a path that `Classify` mar
 
 ### Q-ARCH-233 · A claim of the spec that the code does not meet yet is a status line with a milestone, not a silent claim
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the review of milestone M2 found places where the spec states what the contract will do for NuGet and the code of M2 does not do it: the pass-through of `Volatile` requests (R-ARCH-013 step 6), the use of the URL map for
 metadata (R-REPO-043), the narrowing of what a format can name (Q-ARCH-189), the configuration a format sees (R-ARCH-009), the rendition and its validator derived from one set of inputs (the doc of `RenditionKey`), and `Volatile` search that returns package metadata (R-ARCH-007).
@@ -8720,7 +8720,7 @@ changes in the spec in the change that drops it.
 
 ### Q-ARCH-234 · `Newest` resolves as `Merge` until the revalidation exists
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded by [Q-ARCH-257](#q-arch-257--a-minimal-contract-the-npm-concepts-leave-the-shared-types): the constant is removed.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded by [Q-ARCH-257](#q-arch-257--a-minimal-contract-the-npm-concepts-leave-the-shared-types): the constant is removed.
 
 Context: R-ARCH-008 says `Newest` is `Merge` with the remote members revalidated first. The engine resolves it as `Merge` and revalidates nothing; no format returns `Newest`.
 
@@ -8738,7 +8738,7 @@ Context: R-ARCH-008 says `Newest` is `Merge` with the remote members revalidated
 
 ### Q-ARCH-235 · The guide is a method of the format contract
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner requires a guide for every registry variant (api-and-ui.md Q-UI-83, R-UI-049), and NuGet joins in M3 without new screens. Who writes what each format's repositories do, and where is it checked that every format writes it?
 
@@ -8756,7 +8756,7 @@ Context: the owner requires a guide for every registry variant (api-and-ui.md Q-
 
 ### Q-ARCH-236 · Kit check 8 holds the guide to the rules of the setup templates
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: check 8 asked that every client have configure and install templates and that no template spell a credential (`token`, `password`, `_auth` outside the option names the fixture lists). A guide's prose must name tokens; its code blocks are what a reader pastes.
 
@@ -8774,7 +8774,7 @@ Context: check 8 asked that every client have configure and install templates an
 
 ### Q-ARCH-240 · A replica admits what its memory holds: memory slots and a heap gate in step 4
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded in part by [Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets): the slots count bytes, and a download that knows its size hands back what a large object would have held.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets): the slots count bytes, and a download that knows its size hands back what a large object would have held.
 
 Context: the leg `npm-ha` offered P-8's 1,000 requests/s of a 50 KiB tarball to one `web` pod of the dev profile (memory limit 1 GiB, CPU request 250m, `GOMAXPROCS` 1) on a CI runner. The pod served 587/s at a p50 of 3.7 s and was OOM-killed; k6 saw 1,998 unexpected ends of a connection and 761 refused connections. A slow replica keeps more requests in flight (587/s × 3.7 s ≈ 2,000, k6's virtual users), and nothing tied that number to memory: `server.max_in_flight` was 4,096, and a download held about 650 KiB (Q-ARCH-241). R-HA-036's `debug.SetMemoryLimit` was specified but not called, so the garbage collector did not work harder near the limit either. Measured with the binary on the integration stack, before this decision: a download held open costs 1.2 MiB of live heap; 800 of them took the heap to 960 MiB and what the runtime held from the system to 2 GiB.
 
@@ -8793,7 +8793,7 @@ Context: the leg `npm-ha` offered P-8's 1,000 requests/s of a 50 KiB tarball to 
 
 ### Q-ARCH-241 · A download holds one buffer of its own size, and the object store sends no more than one window ahead
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a heap profile of 400 downloads held open (1 MiB file, defaults) attributed the 1.2 MiB per download to four buffers: the verifying reader's read buffer (`storage.download.buffer_size`, 256 KiB, allocated at full size whatever the file's size), its working copy of the withheld tail and the new bytes (up to 320 KiB), the copy buffer of the response (another 256 KiB) and the HTTP/2 receive buffer of the object-store client, which accepts up to 4 MiB per stream ahead of the reader (237 KiB per download on average here; the S3 gateway of the stack speaks HTTP/2). None of the buffers was pooled: a 50 KiB download allocated 761 KiB.
 
@@ -8811,7 +8811,7 @@ Context: a heap profile of 400 downloads held open (1 MiB file, defaults) attrib
 
 ### Q-ARCH-242 · A closed heap gate runs a GC cycle when none came for a second
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the live heap is known only at the end of a GC cycle. Under load cycles come every few milliseconds, but once the load that closed the gate stops, a replica that sheds everything allocates nothing, no cycle runs, and the gate would see the old high value until the runtime's forced cycle two minutes later.
 
@@ -8829,7 +8829,7 @@ Context: the live heap is known only at the end of a GC cycle. Under load cycles
 
 ### Q-ARCH-243 · The memory slots leave the caches' byte budgets aside
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded in part by [Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets): the admission leaves aside the bytes the caches hold now, not their budgets; the budgets remain the floor the chart checks.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets): the admission leaves aside the bytes the caches hold now, not their budgets; the budgets remain the floor the chart checks.
 
 Context: the closing run of phase 3 (Actions run 41235811145, leg `npm-ha-closing`, two kind clusters on one runner) had `web` pods
 OOMKilled under the npm load although the memory guard of Q-ARCH-240 was on. The slots shared 80 % of the Go limit among requests, but the
@@ -8856,7 +8856,7 @@ need one) or if measurements show a cache's overhead well above its budget.
 
 ### Q-ARCH-250 · A p99 bound in microseconds is a nightly gate, and the per-change test asserts allocations and the median
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `TestR_EP_013_CeilingPerformance` (R-EP-013 "Performance", the 1 ms target of R-AUTHZ-015) failed in a full `go test ./...` with
 `p99 1.0995 ms` and passed three times alone. Go runs the tests of different packages in parallel processes, and the machine is shared. Measured on
@@ -8889,7 +8889,7 @@ Code: `TestR_EP_013_CeilingPerformance` and `BenchmarkCeilingDecide` in `interna
 
 ### Q-ARCH-251 · The coverage generator reads a requirement ID in a Go function name in its underscore form
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a Go function name cannot hold a hyphen, so 427 of the 961 test functions (unit and integration tier) carry their ID as `TestR_API_053_Name`, and the generator read hyphen IDs only
 (`R-API-053`). The tests passed and counted for nothing: R-API-053 and R-API-054 were missing from `docs/coverage/implemented.txt`. Reading the function
@@ -8917,7 +8917,7 @@ underscore form is ambiguous with trailing words, and tests move to the hyphen f
 
 ### Q-ARCH-252 · A member request is derived, and the addressed repository cannot be named by a format
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `formats.Request.Via` (the virtual repository the client addressed) was an exported, writable field. Two places built member requests by copying the request and setting `Repo` (`tiers.forMember` in `formathost/virtual.go`, and the audit forwarder and `virtualWriteDocument` of npm), and two places turned the field into `Coordinate.Addressed` (`populateCoordinate`; `coordinate()` did not, so the read check of the audit forwarder's member was decided without the addressed repository and a token scoped to the virtual repository by its exact key was refused, fail closed). Q-AUTHZ-165 named the revisit condition: "if member requests are built at more than one place". It was met (found in the architecture review of 2026-11-01).
 
@@ -8935,7 +8935,7 @@ Context: `formats.Request.Via` (the virtual repository the client addressed) was
 
 ### Q-ARCH-253 · The stored versions are a method of the view contract, and the source is built before the rule service
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-EP-61 made `Stored` an optional interface (`formats.StoredLister`) found by a type assertion in `internal/app`, bridged to `authz.StoredPackages` there and installed on the rule service afterwards (`SetStored`, an atomic pointer), because the formats were built after the rules. Q-ARCH-235 decided the opposite for `Guide`: a capability every format with the feature must have is a method of the contract, so the kit can fail a format that forgets it. The same review found that "newest" and "serves" were defined nowhere, that `Tags` was read for every format, and that a nil `MayRead` admitted everything.
 
@@ -8953,7 +8953,7 @@ Context: Q-EP-61 made `Stored` an optional interface (`formats.StoredLister`) fo
 
 ### Q-ARCH-254 · The written contract equals the code, and a capability is not found by a type assertion
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the R-ARCH-008 block lacked `CacheView`, `Log`, `HostState` and `VerifyAnnouncedDigests`, and the spec said "Action" where the field is `authz.Action`; nothing compared them. Two places in `formathost` asked a remote adapter what else it could do (`formats.ArtifactGate`, `formats.TypeExpecter`).
 
@@ -8971,7 +8971,7 @@ Context: the R-ARCH-008 block lacked `CacheView`, `Log`, `HostState` and `Verify
 
 ### Q-ARCH-255 · Shared code says tags, not dist-tags
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the exposure rules and the check use "dist-tags", an npm word, as a Go identifier in shared code (`authz.ExposureRuleInput.DistTags`, `ExposureCheckResult.DistTags`, `ruleDims.DistTags`, the fields of the management API's rule and check types), while the catalog speaks of `Exposure.Tags` and the API of `distTags`.
 
@@ -8989,7 +8989,7 @@ Context: the exposure rules and the check use "dist-tags", an npm word, as a Go 
 
 ### Q-ARCH-256 · The dormant methods leave the frozen contract, and the contract grows by optional interfaces
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: roadmap WP3.0j. Five parts of the contract of M2 have no caller in the core and cannot be implemented as written: `Format.Indexes` with `IndexBuilder`, `RebuildOptions` and `RebuildResult` (no format has a rebuildable index, Q-ARCH-12); `Format.RemoveVersion` and `Format.VersionGroup` with `VersionRef` (retention and caps do not exist); `Format.OnItemsRestored` (the trash can's restore does not exist, so the item store never calls it; only the kit did); `PackageWriter.Enqueue` with `JobSpec` (a job needs a handler, and a format has no way to register one); and `Descriptor.RepositoryIndex` (nothing reads it). The contract freezes at the end of M3 (E3.3).
 
@@ -9007,7 +9007,7 @@ Context: roadmap WP3.0j. Five parts of the contract of M2 have no caller in the 
 
 ### Q-ARCH-257 · A minimal contract: the npm concepts leave the shared types
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. **Revised on
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Revised on
 2026-11-25** by [Q-API-433](api-and-ui.md#q-api-433--a-format-says-which-of-its-versions-is-a-pre-release-where-it-says-its-order): which
 version is a pre-release is the view adapter's `Prerelease` again, beside the order, and the exposure adapter no longer says it; the
 catalog's `Versioning` takes it from the view adapter (contract version 13, ADR-282).
@@ -9028,7 +9028,7 @@ Context: roadmap WP3.0q. The shared types carry npm's vocabulary: `ExposureView.
 
 ### Q-ARCH-258 · A `Volatile` route returns package-derived content under the headers of `Metadata`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: roadmap WP3.0d. NuGet's search is a `Volatile` route (a query, passed through, never cached) whose answer carries titles, descriptions and icon URLs that an uploader chose. R-ARCH-007 called a `Volatile` route that returns package-derived bytes a contract violation, so the search could not be written.
 
@@ -9046,7 +9046,7 @@ Context: roadmap WP3.0d. NuGet's search is a `Volatile` route (a query, passed t
 
 ### Q-ARCH-259 · The package writer signals a raised package, and `Notify` is limited to declared areas
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: roadmap WP3.0k. Six call sites in npm attach `metadata_changed` with `PackageChanged(repoID, name)` after a change of a package's rows, by hand; a format that forgets one leaves a stale merged document until its entry expires. `PackageWriter.Notify(area, payload)` accepted any area the cluster knew, change areas included. The name of the signal and the payload function existed three times (`cluster`, `formats`, `virtual`).
 
@@ -9064,7 +9064,7 @@ Context: roadmap WP3.0k. Six call sites in npm attach `metadata_changed` with `P
 
 ### Q-ARCH-260 · A format names only its own repository: the request's scope, and a writer bound to its event
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: roadmap WP3.0e. `EnsureLocked`, `DeleteItems` and the read stores take a `RepoRef` that the format builds, so a format can name any repository by id; `rq.Repo` is the whole repository model, including `Members()`, which a search over members would iterate and so skip the per-member read check (R-AUTHZ-009 rule 2, R-NUGET-018).
 
@@ -9082,7 +9082,7 @@ Context: roadmap WP3.0e. `EnsureLocked`, `DeleteItems` and the read stores take 
 
 ### Q-ARCH-261 · The rendition ETag, the typed environment and the engine value types stay as they are across the freeze
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: roadmap WP3.0f, WP3.0i and WP3.0m. (f) The ETag of a rendered document is the format's own: it hashes the inputs it keeps and keeps them in step with `RenditionKey` by hand; the roadmap would derive one weak ETag from the key and a serving function that owns the conditional request, the cache, gzip and the headers. (i) `Bind(host, *config.Config, metrics)` is a duck-typed method on a process-wide format, which hands a format the whole configuration. (m) Digests, entry state, currency, cache status, URL mapping and the fill event are declared in `internal/formats` and mirrored by the engine; a repository's numeric id is parsed in several places. Each is a refactor of what sits behind the contract, not a change of what a format must implement.
 
@@ -9100,7 +9100,7 @@ Context: roadmap WP3.0f, WP3.0i and WP3.0m. (f) The ETag of a rendered document 
 
 ### Q-ARCH-262 · The remote configuration probe, the populate decision through a virtual repository and the defaults for missing dependencies are not contract changes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: roadmap WP3.0g (the part after the catalog fact), WP3.0s and WP3.0t. (g) A check of the probe's status and bounded body that the repository service runs on create, on update and on the upstream test, so that a NuGet remote whose service index lacks `PackageBaseAddress/3.0.0` is refused with 422. (s) The populate decision of a fill through a virtual repository is the decision that allowed the write, where the bridge builds an allow itself for the audit event (R-AUTHZ-029). (t) Components keep a default for a missing dependency (`proxy.New` without an invalidation matcher treats every entry as valid) that only tests use, and the files seam reads the Host at request time.
 
@@ -9118,7 +9118,7 @@ Context: roadmap WP3.0g (the part after the catalog fact), WP3.0s and WP3.0t. (g
 
 ### Q-ARCH-263 · A refusal learns the repository key and the base URL from the request it is rendered with
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: NuGet answers every unmatched path with 404 `nuget_v2_unsupported` and a message naming the absolute URL of the repository's service index, and a key of a repository of another format with a message saying that it is not a NuGet repository (R-NUGET-001). `Format.WriteError(w, r, err)` has neither a repository nor a link builder: the `Request` and the `Host` exist only after routing, and the chain's own refusals render before that. `Format.WriteError` is part of the frozen contract.
 
@@ -9136,7 +9136,7 @@ Context: NuGet answers every unmatched path with 404 `nuget_v2_unsupported` and 
 
 ### Q-ARCH-264 · The declared length of a spooled body is an option of the spool
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `Ingestor.Spool` took the declared length from `rq.ContentLength`. A body that is not the request body has another length: the decoded attachment of an npm publish (base64 inside JSON), one part of NuGet's `multipart/form-data` push. npm worked around it with `withoutLength`, a copy of the request that sets the length to -1; NuGet's part would have needed the same copy.
 
@@ -9154,7 +9154,7 @@ Context: `Ingestor.Spool` took the declared length from `rq.ContentLength`. A bo
 
 ### Q-ARCH-265 · The host begins a request through the Host interface and keeps its state in the request's context
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the dispatcher called `formathost.Prepare(rq)` and `formathost.Finish(rq)` on the concrete package, and the host kept its per-request state (the allowed write decisions, the spool files) in the untyped `Request.HostState` slot of the frozen contract. The dispatcher therefore imported the implementation, and the slot was a field every format could see and must not touch (E3.3).
 
@@ -9172,7 +9172,7 @@ Context: the dispatcher called `formathost.Prepare(rq)` and `formathost.Finish(r
 
 ### Q-ARCH-266 · A route declares that it accepts the API-key header
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: NuGet clients send the credential of a push, an unlist and a relist in `X-NuGet-ApiKey` (R-NUGET-012), on exactly four routes. The authentication stage has to know on which requests to examine the header, and it runs before the dispatcher routes.
 
@@ -9192,7 +9192,7 @@ declares it) in [identity-and-authentication.md](identity-and-authentication.md)
 
 ### Q-ARCH-267 · A format inspects a fetched artifact before it is stored, and no byte goes out before it did
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: NuGet parses every cached `.nupkg` like an upload and refuses one whose declared identity differs from the requested one with 502 `upstream_package_mismatch` (R-NUGET-015). The engine streamed the artifact to the leader's client while it spooled, withholding only the last 64 KiB until the commit (`internal/proxy/artifact.go`), so a refusal after the body arrived could no longer answer 502: the status line was out and the connection was cut. NuGet v3 announces no content digest (H-35), so the declared identity is the only check.
 
@@ -9210,7 +9210,7 @@ Context: NuGet parses every cached `.nupkg` like an upload and refuses one whose
 
 ### Q-ARCH-268 · Upstream addressing follows a discovery document the engine resolves, and the URL map holds metadata paths
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a NuGet remote addresses nothing by the repository URL and a path. Every resource URL comes from the upstream's service index (`PackageBaseAddress`, the registration hive), and a registration index names pages the engine cannot derive (R-NUGET-014, R-NUGET-015). The engine built every upstream URL from `UpstreamBase` alone and read the URL map for artifacts only (`internal/proxy/fetch.go`).
 
@@ -9228,7 +9228,7 @@ Context: a NuGet remote addresses nothing by the repository URL and a path. Ever
 
 ### Q-ARCH-269 · A format can declare that `checksumPolicy: require` is unsupported
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `require` refuses an artifact without an announced SHA-256 or stronger digest (R-REPO-041). NuGet v3 announces none until R-NUGET-029 (P1), so a NuGet remote with `require` would refuse every package at its first fetch with 502 `upstream_digest_missing`; the configuration was accepted and failed only at use.
 
@@ -9246,7 +9246,7 @@ Context: `require` refuses an artifact without an announced SHA-256 or stronger 
 
 ### Q-ARCH-270 · A pass-through answer is cached by the engine, per replica, in a registered cache the format only sizes by period
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-ARCH-013 step 6 says that a `Volatile` path passes through without being stored, and no code did it: the remote engine fetches artifacts and metadata documents only. NuGet's search (R-NUGET-016) forwards a query to the upstream and wants the answer kept for a short period, unfiltered, so that a claim or a grant change acts on cached results at once (Q-NUGET-8). Open were who owns the cache, what it is keyed by, who may make the engine contact the upstream, and what counts toward the memory budget.
 
@@ -9266,7 +9266,7 @@ Amended by [Q-NUGET-94](formats/nuget.md#q-nuget-94--a-forwarded-answer-fetched-
 
 ### Q-ARCH-271 · The fan-out over the members of a virtual repository is three methods of the Resolver
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: NuGet's merged search (R-NUGET-018) queries the members of a virtual repository itself, local members from their rows and remote members through `Query`. A format that reads `rq.Repo.Members()` would skip the per-member read check (R-AUTHZ-009 rule 2), the pin rules, the claims and the populate right, and could not tell which claims keep a search term away from a member (R-NUGET-016 withheld queries).
 
@@ -9284,7 +9284,7 @@ Context: NuGet's merged search (R-NUGET-018) queries the members of a virtual re
 
 ### Q-ARCH-272 · The virtual bridge knows no format layout, and the artifact gate is a method of the remote fetcher
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `formathost/virtual.go` derived the directory of a package's cached artifacts from the document path, with a case for a file called `index.json` (NuGet's version list), and reached the format's artifact gate through an anonymous interface asserted on whatever `Host.Remote()` returned. A wrapper around the fetcher would have dropped the gate without a compile error, and a withdrawn version would have been served from a cached tier.
 
@@ -9302,7 +9302,7 @@ Context: `formathost/virtual.go` derived the directory of a package's cached art
 
 ### Q-ARCH-273 · How is the OpenAPI breaking-change checker pinned and run?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded until the first stable release by [Q-ARCH-340](#q-arch-340--no-backward-compatibility-until-the-first-stable-release): the job that runs the check is switched off; the checker, its pin and its tests stay.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded until the first stable release by [Q-ARCH-340](#q-arch-340--no-backward-compatibility-until-the-first-stable-release): the job that runs the check is switched off; the checker, its pin and its tests stay.
 
 Context: R-ARCH-025 requires an OpenAPI breaking-change check of `api/openapi.yaml` against the latest release, with a pinned tool, one version of it (ADR-125). The repository runs its other Go-built tools (golangci-lint, gocyclo, actionlint) as binaries at a pin in `tools/versions.env`. The product module's `go.mod` must not take on the checker's requirements. A module install of oasdiff reports `main` from `--version`, so the version has to come from the build information.
 
@@ -9321,7 +9321,7 @@ Context: R-ARCH-025 requires an OpenAPI breaking-change check of `api/openapi.ya
 
 ### Q-ARCH-274 · What is the baseline, and what do the checks accept?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded until the first stable release by [Q-ARCH-340](#q-arch-340--no-backward-compatibility-until-the-first-stable-release): the job that runs both checks is switched off; the checks and their tests stay.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded until the first stable release by [Q-ARCH-340](#q-arch-340--no-backward-compatibility-until-the-first-stable-release): the job that runs both checks is switched off; the checks and their tests stay.
 
 Context: R-ARCH-025 and R-ARCH-026 promise compatibility with what users installed, and what they installed is a release tag. The baseline has to be a release and not a moving commit. The CI check runs on the release commit too, where HEAD carries the tag. R-ARCH-025 promises additive changes only within `/api/v1`, so a breaking change has no exception.
 
@@ -9341,7 +9341,7 @@ Context: R-ARCH-025 and R-ARCH-026 promise compatibility with what users install
 
 ### Q-ARCH-275 · How is the TypeScript 7 update held?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Renovate PR #42 proposes typescript 6.0.3 → 7.0.2 in `web/package.json`. Verified on 2026-11-01: the newest Angular 22 patches declare the peer range `typescript >=6.0 <6.1` (`@angular/compiler-cli` 22.2.4 and `@angular/build` 22.2.5, from `npm view`), and typescript-eslint 8.72.1 declares `>=4.8.4 <6.1.0`. A lock file resolved in a scratch copy takes 7.0.2 only by overriding those peer ranges (`npm install --package-lock-only` exits 0 with "overriding peer dependency" warnings). The package root of TypeScript 7.0.2 exports only the version (`lib/version.cjs`), and the bundles of `@angular/compiler-cli` 22.2.4 import the `typescript` module for `SyntaxKind`, `factory` and `Program`. Not verified: a build of the Angular workspace with 7.0.2, which was not run.
 
@@ -9360,7 +9360,7 @@ Context: Renovate PR #42 proposes typescript 6.0.3 → 7.0.2 in `web/package.jso
 
 ### Q-ARCH-276 · How does an e2e set that names no test pass, and when does it fail?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `deploy/dev/e2e.sh` fails a set whose `-run` expression matches no test, so that a mistyped set name cannot pass. The NuGet
 sets `nuget-closing` and `nuget-ha` run before any test of their name exists (the NuGet suite of this commit has `TestNuGetClients` only),
@@ -9389,7 +9389,7 @@ statement, `require_cluster` below it). Elsewhere: [e2e.md](../developer/e2e.md#
 
 ### Q-ARCH-277 · Which legs run the NuGet sets, in which jobs, on which ports?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: The NuGet sets are `nuget` (every change), `nuget-closing` (a closing dispatch) and `nuget-ha` (nightly, [Q-NUGET-34](formats/nuget.md#q-nuget-34--the-e2e-sets-of-the-nuget-tests)).
 The owner moved the HA legs out of Test and Release on 2026-11-01. Every kind leg needs a cluster name and an edge port of its own, distinct from
@@ -9420,7 +9420,7 @@ moves the NuGet closing legs to another workflow.
 
 ### Q-ARCH-278 · How is the NuGet fuzz run of the closing run laid out?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `make fuzz-nuget` runs the six targets of `NUGET_FUZZ_TARGETS` one after another. At 30 minutes each that is three hours, longer than any job
 of the workflow may run. The closing run has to fuzz the NuGet readers (`nupkg`, `nuspec`), which parse untrusted archives and XML, and the version and ID rules
@@ -9449,7 +9449,7 @@ Since 2026-11-22 the list holds eight pairs and names each package below `intern
 
 ### Q-ARCH-279 · How are the NuGet SDK pins and the reference solution kept in step?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Two lines of [tools/versions.env](../../tools/versions.env) pin the same .NET SDK image: `NUGETVECTORS_SDK_IMAGE` (the golden vectors)
 and `E2E_NUGETCLIENTS_SDK_IMAGE` (the clients image). The file takes literal values only, so one line cannot read the other. `make versions-check`
@@ -9480,7 +9480,7 @@ only guard; when the reference solution is generated by `go generate`, the step 
 
 ### Q-ARCH-280 · How is the frozen format contract guarded, so that no change passes without its ADR?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E3.3 freezes the format contract at the end of M3 and makes every later change an ADR. The tests in place at the
 freeze review (WP3.5, 2026-11-02) compared, member by member and in both directions, only the types the Go blocks of
@@ -9519,7 +9519,7 @@ version; an acceptance criterion). Code: [internal/formats/contract_spec_test.go
 
 ### Q-ARCH-281 · How does the conformance kit keep a format from passing a check it does not run?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E3.3 asks that both formats pass the conformance kit. Neither npm nor NuGet skips a check, but the freeze review
 found five ways a check passed without looking: (1) check 7 checks the content headers only on an answer below 400, and a
@@ -9557,7 +9557,7 @@ paragraph, an acceptance criterion). Code: `internal/formats/formattest/kit.go`,
 
 ### Q-ARCH-282 · How does the road of a pass-through query resolve the discovery document of a format that has one?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the engine resolves the discovery document of a `Discoverer` at the start of every fetch, before the slot, and
 hands the parsed form to every call of the fetch as `RemoteContext.Discovery` (Q-ARCH-268). The pass-through of a
@@ -9636,7 +9636,7 @@ does not allow.
 
 ### Q-ARCH-284 · The mirror's discovery meets the formats through a leaf contract
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the mirror engine of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 is a domain package whose
 passes run as jobs on the queue `mirror`; the formats are edge packages, and the format contract is frozen at version 1 (ADR-141). The engine needs, per
@@ -9662,7 +9662,7 @@ layout); [ADR-152](../decisions.md#adr-152--the-format-contract-gains-the-option
 
 ### Q-ARCH-285 · The mirror's jobs run in a queue of their own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the process topology may still change (more than the two Deployments `web` and `worker`). The mirror's passes must
 not depend on which process runs them.
@@ -9685,7 +9685,7 @@ R-REPO-053. Code: `internal/config/jobs.go` (`JobsWorkers.Mirror`), `internal/mi
 
 ### Q-ARCH-286 · Clients pre-empt the background across replicas through a signal area
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9704,7 +9704,7 @@ R-REPO-058. The area is registered in [internal/cluster/areas.go](../../internal
 
 ### Q-ARCH-287 · A pass is fenced by its job and the process that claimed it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a pass outlives its jobs (Q-REPO-135); a process that lost its lease may still be running when the next job takes the
 pass over.
@@ -9726,7 +9726,7 @@ are added by the engine's work package (Q-ARCH-288).
 
 ### Q-ARCH-288 · The seams of the mirror
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the contract wave of phase 6b lays only the shared pieces that bind no process topology and are cheap to change: the
 format's discovery interface, the typed rate-limit outcome, the fetch-slot priority, the configuration members with their
@@ -9762,7 +9762,7 @@ fact the leaf does not carry.
 
 ### Q-ARCH-290 · What does a download of a file of a virtual repository cost in statements?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a finding of the phase 6 work was that a download spent more statements than the budget of R-ARCH-027. The budget named a local download and a remote hit
 (1 each) and said nothing of a file of a virtual repository, whose resolution asks the members in order (R-REPO-019): the local members, then the
@@ -9791,7 +9791,7 @@ two as well, and the test keeps one format's walk since the tiers are the same f
 
 ### Q-ARCH-291 · How does a download read the rows its serve check decides on, without a statement of its own?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the serve-time check of a format (R-ARCH-008) decides on rows the item row does not carry: the tombstone of npm and NuGet versions, the
 NuGet version row, the facts of an npm remote version (the record of the version, the state of the package document's cache entry,
@@ -9827,7 +9827,7 @@ host method), so `ContractVersion` stays 1 (R-ARCH-025). Revisit when the statem
 
 ### Q-ARCH-292 · How does the cache entry of a remote hit join the item lookup?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a remote hit read the artifact's cache entry (`ProxyEntryGet`), then the item (`GetLiveItem`), then the facts of the format (Q-ARCH-291). The
 entry says that the item is a cache entry of this remote repository; the item carries the content.
@@ -9856,7 +9856,7 @@ statement in a profile.
 
 ### Q-ARCH-293 · Where a wall-clock target of a functional test is enforced
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: finding F-42. Beside the load of several agents on the shared integration stack, two per-change tests failed on
 wall-clock bounds. `TestR_NPM_010_ThousandVersions` took 403 ms against 200 ms on a miss and 41 ms against 10 ms from the cache;
@@ -9893,7 +9893,7 @@ in `test/integration/proxy/collapse_test.go`.
 
 ### Q-ARCH-294 · Which wiring areas the roles `api` and `packages` build
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: [ADR-155](../decisions.md#adr-155--three-roles-api-packages-and-worker-variants-are-pools) fixes the route families of
 each role and what `api` holds; [internal/app/steps.go](../../internal/app/steps.go) builds every listener area on `web`
@@ -9925,7 +9925,7 @@ role table); [coverage/roadmap.md](../coverage/roadmap.md#phase-6a--task-areas) 
 
 ### Q-ARCH-295 · What becomes of the role name `web`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Revised** on 2026-11-19 by [Q-HA-315](ha-and-helm.md#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the chart no longer renders `web`, because no Quader release
 precedes the cut; the binary keeps the role for development and as the replica of the integration tests.
 
@@ -9956,7 +9956,7 @@ release of Quader no longer supports an upgrade from a release before the cut.
 
 ### Q-ARCH-296 · The queues of the worker pools, the advisory sync's queue and the setting that restricts a process
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the queues today are `default`, `maintenance`, `index`, `delivery` and `mirror`
 ([internal/config/jobs.go](../../internal/config/jobs.go)), and every worker claims all of them. The three advisory-sync kinds
@@ -9988,7 +9988,7 @@ the criteria); [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-004
 
 ### Q-ARCH-304 · How a list-valued key reaches the process through its environment variable
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-HA-062 gives a worker pool `QUADER_JOBS_QUEUES` and the main worker `QUADER_JOBS_EXCLUDE_QUEUES`, both lists. Verified
 in the code: [internal/config/value.go](../../internal/config/value.go) (`parseText`) decodes the text of an environment
@@ -10013,7 +10013,7 @@ in container environments, which would justify (b) for every list of strings at 
 
 ### Q-ARCH-305 · Which rows a restricted worker claims, and in whose slots a row of a moved kind runs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the claim query filters by queue (`$1`) and by kind (`$2`). Before this change `$2` held every registered kind whose
 own queue had at least one slot. With `jobs.queues`, a kind's queue may not be among the process's queues, and a kind that
@@ -10036,7 +10036,7 @@ development agent would revisit it if a kind gets a handler that must not run ou
 
 ### Q-ARCH-297 · Which replicas share a remote repository's fetch budget after the cut
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040 shares `limits.maxConcurrentFetches` out as
 `ceil(budget ÷ n)` per replica, n being the live replicas "that serve client traffic (`web`, or `all`)" (Q-REPO-8, Q-REPO-97).
@@ -10064,7 +10064,7 @@ client-serving process is `packages`, the one that claims `mirror` a `worker`);
 
 ### Q-ARCH-298 · How a role restricts the routes of an endpoint
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: an endpoint's ServeMux registers only the families of its `surface` and answers every other path with the `404` of
 an unknown path ([endpoints.md](endpoints.md) R-EP-005, `NewEndpointRouter` and `CheckSurface` in
@@ -10087,7 +10087,7 @@ development agent would revisit this if a family ever has to be served by two ro
 
 ### Q-ARCH-299 · How phase 6a is cut into work packages
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: phase 6a changes the composition root, the job queue's claim, the chart, the registry and status, the UI's content
 transfers and the end-to-end profile. Several builders work in parallel; R-ARCH-001, R-ARCH-016, R-HA-002, R-HA-037, R-HA-042,
@@ -10108,7 +10108,7 @@ chart already renders.
 
 ### Q-ARCH-300 · How an area is built with or without a part of another area under typed wiring
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-ARCH-294 has `packages` build the authentication stage without the session store and `api` build the virtual
 engine without the remote engine. Typed wiring (Q-ARCH-209) gives a step exactly the results of the areas it lists, and
@@ -10137,7 +10137,7 @@ needs an optional input in a way the zero value cannot express (a part that has 
 
 ### Q-ARCH-301 · Which operations reach the engines on `api`, and what the files seam reads there
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-ARCH-294 left two facts open. Verified in the code: (1) the remote engine (`proxyEngineArea`) is taken by
 `wireVirtualEngine` and `wireFormatHost` only, and the virtual engine reaches the management API through
@@ -10167,7 +10167,7 @@ would revisit it when an operation of the management API other than the explanat
 
 ### Q-ARCH-302 · A route of a family the process does not serve is not reachable without a credential
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-EP-005 and R-ARCH-001 say a request of a family the role does not serve answers the `404` problem of an unknown
 path, so that nothing tells an outside audience which routes a process serves. Found by the integration test of the roles:
@@ -10200,7 +10200,7 @@ of `/api/v1/`, and the hard limit on an unsafe anonymous request to `/api/v1/`. 
 
 ### Q-ARCH-303 · The replica count of the limiters per role and pool, and the Bastion's forward marking on `packages`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: two facts left open by WP6a.1. (1) `replicaCount` divided the fallback share of every limiter by the live `web`
 replicas of the pool and every `all` replica (`EndpointsCountServingReplicas`); with `api` and `packages` in the same pool
@@ -10233,7 +10233,7 @@ if a limiter guards a resource that `api` and `packages` replicas both consume (
 
 ### Q-ARCH-306 · Every path rule of a chain stage applies only to a family the process serves
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-EP-005 and R-ARCH-001 say a request of a family the process does not serve is an unknown path, and Q-ARCH-302 made
 the routes that are open without a credential ask whether the family is served. The security review of phase 6a found the
@@ -10272,7 +10272,7 @@ R-AUTH-002, R-AUTH-037 are read through R-ARCH-001's bullet; their pages are not
 
 ### Q-ARCH-307 · The content routes answer a method they do not offer like an unknown path except to the session
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-API-025 says a request to a content route that the session cookie did not authenticate answers the `404` problem
 of an unknown path. The routes register `GET`, `HEAD` and `PUT`; for any other method the router's fallback probes the methods
@@ -10299,7 +10299,7 @@ then answers a token `404` from the handler like the other methods.
 
 ### Q-ARCH-308 · The mirror's host is built on first use; a process without the remote engine builds its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the passes run in whatever process claims the queue `mirror` (Q-ARCH-285), and `mirror.Host` (Q-ARCH-288) needs the remote
 engine and the format host. A client-serving process (`packages`, `web`, `all`) has both (R-ARCH-001); a `worker` has neither, and the
@@ -10321,7 +10321,7 @@ revisit (b) once the owner has settled the topology.
 
 ### Q-ARCH-309 · Every process that runs background fetches handles `mirror_yield`, the sender included
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10340,7 +10340,7 @@ Code: [internal/cluster/areas.go](../../internal/cluster/areas.go) (`AreaMirrorY
 
 ### Q-ARCH-310 · The yield window is 30 s from the last signal, read on the engine's clock and polled
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10357,7 +10357,7 @@ repositories cost measurable wake-ups.
 
 ### Q-ARCH-311 · A format's own requests during a pass are background requests because the context carries the pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a format's gate (`BeforeArtifact`) revalidates the package document through `Host.Remote()`, and the formats find their
 per-replica state by the identity of the `Host` they are handed (npm's `replicaOf`).
@@ -10379,7 +10379,7 @@ agent would revisit (c) if a format needs to know that it works for a pass.
 
 ### Q-ARCH-312 · The mirror engine is an area of the roles worker and all, built lazily at the first job
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Q-ARCH-285 puts the passes in a queue of their own run by whatever process claims it. The engine needs the repository snapshot and the database, which every role has, and a host, which needs the remote engine, which `worker` does not build today.
 
@@ -10397,7 +10397,7 @@ Q-ARCH-285 puts the passes in a queue of their own run by whatever process claim
 
 ### Q-ARCH-313 · A pass attempt that is released or whose lease is lost writes nothing, and the fence compares uuids
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-ARCH-024 cancels the handlers of the jobs 11 s before the shutdown deadline (Q-ARCH-329) and releases them; a lost lease cancels the handler with its own cause. A handler that wrote on its way out would write under a fence it may no longer hold.
 
@@ -10415,7 +10415,7 @@ R-ARCH-024 cancels the handlers of the jobs 11 s before the shutdown deadline (Q
 
 ### Q-ARCH-314 · The engine's time and randomness are interfaces of its options, and a test replaces the host through the composition root
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The back-offs, the waits and the window are specified in seconds and minutes; a test that runs them in real time would run for hours.
 
@@ -10433,7 +10433,7 @@ The back-offs, the waits and the window are specified in seconds and minutes; a 
 
 ### Q-ARCH-315 · The engine reaches PostgreSQL through a store port with one statement per step
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-053 asks for the claim as one statement and for the delete of a pending row and the counters in one transaction; the unit tests need the semantics of the fence without a database.
 
@@ -10451,7 +10451,7 @@ R-REPO-053 asks for the claim as one statement and for the delete of a pending r
 
 ### Q-ARCH-316 · The remote engine of a worker is an area of the role table
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-ARCH-308 let a `worker` build an engine and a format host of its own at the first job, outside the area table (R-ARCH-001),
 so that `App.Areas`, the role table test and the docs did not show it. The build also needed an invalidation set, which a worker does
@@ -10478,7 +10478,7 @@ own built at the first call ([remote-curation.md](remote-curation.md) Q-CUR-60).
 
 ### Q-ARCH-317 · The worker's background engine has small caches and a slot limit that does not divide
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the engine of a client replica has a 128 MiB metadata cache and 100,000 negative entries, and divides the repository's budget
 by the replicas that fill client misses (R-REPO-040). A worker is not one of them, and its limit is 1 GiB.
@@ -10499,7 +10499,7 @@ the pass's documents show hit rates that a larger cache would raise.
 
 ### Q-ARCH-318 · The job worker is quiesced before the engines, and a request the shutdown cancelled stops the pass
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the shutdown quiesces the components in reverse start order (R-ARCH-024 step 4). The remote engine starts after the job
 worker, so it was cancelled first: every fill returned `shutting_down` while the job's context was live, and the pass recorded
@@ -10527,7 +10527,7 @@ time was not in effect either (it applies when a component quiesces first): the 
 
 ### Q-ARCH-319 · The host is built in stages that are kept, and a build error is retried
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-ARCH-312 says that a failing host fails that job and the next one tries again. The first build kept its error behind a
 `sync.Once`, and a second attempt would have registered the engine's caches twice (a panic).
@@ -10548,7 +10548,7 @@ Test: `TestMirrorEngineArea`.
 
 ### Q-ARCH-320 · A request that the shutdown cancelled stops the pass without a write, and a host that is not ready fails the job
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The seam of the engine now names `ErrShuttingDown` (a request the process's shutdown cancelled) and `Host.Ready` (whether the host can serve passes in this process). The engine counted the first as a failed item and skipped every repository on the second.
 
@@ -10566,7 +10566,7 @@ The seam of the engine now names `ErrShuttingDown` (a request the process's shut
 
 ### Q-ARCH-321 · The dispatch runs on the maintenance queue
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The dispatch and the passes shared the two slots of the queue `mirror`; two passes of hours held both, and the one-minute task that enqueues the next passes (and so a pass after a failure, a deferral or a crash) waited behind them.
 
@@ -10584,7 +10584,7 @@ The dispatch and the passes shared the two slots of the queue `mirror`; two pass
 
 ### Q-ARCH-322 · The engine imports no proxy package: the background share comes through its options and the status of a rate limit through an interface
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The engine imported `internal/proxy` for `BackgroundShare` and `internal/proxy/upstream` for the status of a rate-limit error, which tied the engine to the remote engine's package although the seam (`mirror.Host`) exists to prevent that.
 
@@ -10602,7 +10602,7 @@ The engine imported `internal/proxy` for `BackgroundShare` and `internal/proxy/u
 
 ### Q-ARCH-323 · A wait that ends the attempt halts the window before it is visible, and a sleeping worker wakes with the halt
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A rate-limit answer with a wait over 300 s ends the attempt. The workers that were blocked behind the window woke after the answer, saw the new wait and slept it on the clock, past the halt that came after the state write: the job kept its slot, held by sleeping workers, for the length of the wait.
 
@@ -10620,7 +10620,7 @@ A rate-limit answer with a wait over 300 s ends the attempt. The workers that we
 
 ### Q-ARCH-324 · How is one leg of the nightly run dispatched?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `HA and Performance (nightly)` has eleven jobs and sixteen legs. A manual dispatch ran all of them, 38 to 53 minutes and up to six kind clusters at once, so a look at one leg paid for the rest. The owner asked for a dispatch that names the legs, and the schedule keeps running everything. GitHub expressions have no split function and no `matrix` context in a job's `if`, so the filter needs a step in each matrix job, or a matrix built by a job before it.
 
@@ -10639,7 +10639,7 @@ Context: `HA and Performance (nightly)` has eleven jobs and sixteen legs. A manu
 
 ### Q-ARCH-597 · A partial dispatch of the nightly starts only the jobs whose legs it names
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Amends
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Amends
 [Q-ARCH-324](#q-arch-324--how-is-one-leg-of-the-nightly-run-dispatched).
 
 Context: Q-ARCH-324 named its cost, a matrix job whose legs are all dropped still starts its runner pod; with twenty-two jobs beside `image`, all
@@ -10666,7 +10666,7 @@ jobs). Elsewhere: [releasing.md](../developer/releasing.md#dispatching-one-leg).
 
 ### Q-ARCH-325 · Where do the perf jobs run relative to the kind legs?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: The jobs `latency` (P-13 and P-14) and `vuln-perf` (R-VULN-028, V-1 to V-9) ran at the same time as the kind legs on the large class, which holds six pods, so each measured on a VM where the kind clusters of the same night were running. F-43 records V-4 (p99 bound 5 ms) and V-7b (300 ms) missed on some nights and met on others with the same code. Measured over the six nightly runs 41739280012 to 42126196109 (the table in [releasing.md](../developer/releasing.md#ci)): `latency` was green in six of six runs, `vuln-perf` red in six of six; V-1 did not finish in 41748522448 and 42002617340 (F-43).
 
@@ -10686,7 +10686,7 @@ Context: The jobs `latency` (P-13 and P-14) and `vuln-perf` (R-VULN-028, V-1 to 
 
 ### Q-ARCH-326 · Which runner class runs which leg? The runner review of the nightly run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: The nightly legs ran on three assignments in six runs: the CPU-limited self-hosted pods (41739280012, 41748522448, 41804996351), GitHub-hosted runners for every job (41902592855, 42002617340), and the assignment of the owner's note of 2026-11-05 (42126196109: large for the legs without the NuGet clients image, hosted for those with it). The table of leg by run, with the class and the result of each job, is in [releasing.md](../developer/releasing.md#ci). The code changed between the runs (the NuGet dump fix of 2026-11-05 in F-43, the drain per role added in 41902592855), so the class and the code cannot be separated with six nights. Per class over the six runs: self-hosted 20 of 33 jobs green, hosted 25 of 31, large 6 of 7 (its one red job is the perf job `vuln-perf`). `npm-ha` was red in all five runs off large and green once on large.
 
@@ -10706,7 +10706,7 @@ Context: The nightly legs ran on three assignments in six runs: the CPU-limited 
 
 ### Q-ARCH-327 · How do the legs that load both client images get them, and who builds them?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: The set `nuget-ha` now starts the npm client pods as well (the drain of R-HA-059 under the npm and NuGet load together), so job `e2e-nuget` needs both clients images, and so does the new job `e2e-upgrade`. Until now the nightly `e2e-nuget` let [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) build the NuGet image inside the set, and the npm-only legs (`npm-ha`, `drain-roles`) do the same for the npm image.
 
@@ -10728,7 +10728,7 @@ to 803 MB (gzip) as a cache entry.
 
 ### Q-ARCH-431 · How many large legs of the nightly run start at once, and in what order?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: The nightly run of 2026-11-09 (42571414393) started six `large` legs at 06:10: `npm-ha`, `mirror-long`, `nuget-ha`, `backup`, `mirror` and `drain-roles`. The class holds six pods, so the other large legs (`ha-suite`, `failover`, `npm-ha-soak`, `oci-long`, `vuln-pooler`) waited for a pod and started at 06:21 to 06:37. `drain-roles` and `npm-ha` failed with request timeouts and 502s that began before the first eviction (the k6 warm-up p99 was 34 s, [e14_drain_roles_test.go](../../test/e2e/e14_drain_roles_test.go)): six kind clusters on three worker nodes of 16 CPUs (a kind drain under the npm load needs about 12 cores, BETA phase 7, 2026-11-01). The legs that started later, with fewer neighbours, passed. The class is ARC pods on the owner's shared cluster, so the nightly must bound itself.
 
@@ -10748,7 +10748,7 @@ Context: The nightly run of 2026-11-09 (42571414393) started six `large` legs at
 
 ### Q-ARCH-432 · Does Test and Release bound its large legs the same way?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-119 (section 8 of the project plan) records 429 and 502 answers in the set `push` of Test and Release 42561072166 (2026-11-09). That run started at 04:18 UTC, and no nightly run was active at that time (the nightly of 2026-11-08 ended at 10:09 UTC), so the nightly is not its neighbour. Its large legs ran together: `e2e` push and access-long (two pods), `e2e-npm` (npm), `e2e-oci` and `e2e-deb`, five large pods of the class's six. In that run `e2e-oci` and `e2e-deb` took 28 seconds each: the path filter skipped their work for that diff, so the runner was taken for a short time only.
 
@@ -10764,7 +10764,7 @@ Context: F-119 (section 8 of the project plan) records 429 and 502 answers in th
 
 ### Q-ARCH-433 · Is the concurrency of the nightly run per workflow or per ref?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `performance.yml` had one concurrency group for the workflow, with `cancel-in-progress: false`. GitHub keeps one pending run per group, so a dispatch on a builder's branch (`gh workflow run "HA and Performance (nightly)" --ref <branch> -f sets=<set>`) replaced main's pending run instead of queuing beside it. The run of a branch and the run of main share the large class, and Q-ARCH-431 bounds each run, not the two together.
 
@@ -10780,7 +10780,7 @@ Context: `performance.yml` had one concurrency group for the workflow, with `can
 
 ### Q-ARCH-328 · Admission charges the bytes a request holds and the caches hold now, not a worst case per request and the caches' budgets
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded in part by [Q-ARCH-330](#q-arch-330--the-charge-of-a-request-is-the-overhead-and-the-readers-it-has-open-now): what a request is charged after it settles. Revises [Q-ARCH-240](#q-arch-240--a-replica-admits-what-its-memory-holds-memory-slots-and-a-heap-gate-in-step-4) and [Q-ARCH-243](#q-arch-243--the-memory-slots-leave-the-caches-byte-budgets-aside) in part.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-ARCH-330](#q-arch-330--the-charge-of-a-request-is-the-overhead-and-the-readers-it-has-open-now): what a request is charged after it settles. Revises [Q-ARCH-240](#q-arch-240--a-replica-admits-what-its-memory-holds-memory-slots-and-a-heap-gate-in-step-4) and [Q-ARCH-243](#q-arch-243--the-memory-slots-leave-the-caches-byte-budgets-aside) in part.
 
 Context: with the kind nodes held to 6 CPUs, the drain of the leg `npm-ha` got 1,062 `503 server_busy`, every one counted as `memory_slots`, on a `web` pod whose heap was 111 MB of a 1 GiB limit. Two things in Q-ARCH-240 and Q-ARCH-243 made the slots few: every request was charged a download of a large object (640 KiB), and the three caches' byte budgets (648 MiB with the defaults) were taken out of the 0.8 × `L` whether the caches held anything or not, which left 48 MiB, 77 slots, on a 1 GiB container.
 
@@ -10812,7 +10812,7 @@ A download of 1 to 5 MiB therefore holds 636 to 659 KiB whatever its size, again
 
 ### Q-ARCH-329 · The job worker is cancelled early enough that the release writes of its jobs get their whole settle deadline
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a job that ends writes its end with a fresh context of `jobs.SettleDeadline` (15 s), retries included: complete, fail, cancel and, at a shutdown, the release that returns it to the queue without counting the attempt (R-ARCH-016). The shutdown plan cancelled the handlers 5 s before the end of the server phase and waited for the worker until the close deadline, 4 s after it (5 s margin − 0.5 s slack − 0.5 s ops reserve). The release writes therefore had 9 s of their 15 s; a write that needed longer, as one does while PostgreSQL switches over, was abandoned with the process, and the job waited for its lease to expire and the reaper (R-HA-005) instead of returning at once. Reproduced by `TestShutdownReleaseWrites`: a release write of 1.8 s against a settle deadline of 2 s was cut by the close deadline.
 
@@ -10831,7 +10831,7 @@ Context: a job that ends writes its end with a fresh context of `jobs.SettleDead
 
 ### Q-ARCH-330 · The charge of a request is the overhead and the readers it has open now
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Revises [Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revises [Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets).
 
 Context: a code review of Q-ARCH-328 found that every `Settle` after the first added to the request's charge and was never taken off, and that a ranged read was charged as a read of the whole object. The NuGet package page reads a README through the ranged reader of `internal/app/wire_nuget_blobs.go`, one `Open` per `ReadAt`; the zip reader makes about 215 of them, at 512 KiB each about 107 MiB for one page view, so three to six views on a 1 GiB pod would have refused every download with `memory_slots`. The registration pages of NuGet and the merges of virtual metadata open one object after the other the same way. Separately, a flight that outlives its request (`endGone`, serve-stale) carries the request's context, so its `Open` settled the ticket of a request that had already released it: the bytes stayed charged for the life of the process.
 
@@ -10850,7 +10850,7 @@ Context: a code review of Q-ARCH-328 found that every `Settle` after the first a
 
 ### Q-ARCH-331 · The quiesce of the shutdown is stopped when the server phase ends, or waited for
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Revises [Q-ARCH-329](#q-arch-329--the-job-worker-is-cancelled-early-enough-that-the-release-writes-of-its-jobs-get-their-whole-settle-deadline).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revises [Q-ARCH-329](#q-arch-329--the-job-worker-is-cancelled-early-enough-that-the-release-writes-of-its-jobs-get-their-whole-settle-deadline).
 
 Context: the quiesce runs from a timer (`time.AfterFunc`) that was stopped only when `Shutdown` returned. With the worker cancelled 6 s earlier (Q-ARCH-329) a timer that came due after the server phase had ended, or a quiesce still running when it ended, could cancel handlers and engines while the components close, or after `Shutdown` returned.
 
@@ -10867,7 +10867,7 @@ Context: the quiesce runs from a timer (`time.AfterFunc`) that was stopped only 
 
 ### Q-ARCH-332 · Where the shared asset store of the UI sits in the code
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the shared asset store of [ha-and-helm.md](ha-and-helm.md#q-ha-120--how-a-replica-serves-a-hashed-ui-file-of-the-other-release)
 reads and writes PostgreSQL and the blob store, is used by the UI handler of `internal/webui`, and runs a publish at start-up and a loop.
@@ -10968,7 +10968,7 @@ document, so no migration and no database column changed.
 
 ### Q-ARCH-342 · `backup` is a command, `journal` is a domain package, and the lane's registries are listed as frozen state
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10983,7 +10983,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-344 · The runner's restore mode is a method of the restore session, not a flag of `quader migrate`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10995,7 +10995,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Applied:** R-ARCH-026 "Restore mode", R-BAK-021 step 2, R-BAK-023; `internal/meta/postgres/migrate.go` (`applyStep` takes the hook), `migrate_restore.go`.
 ### Q-ARCH-345 · Where the outbox implementation and the post-restore live
 
-Status: Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 | Option | Behaviour | Cost |
 |---|---|---|
@@ -11008,7 +11008,7 @@ Status: Decided by the development agent — selected from the options below; th
 
 ### Q-ARCH-347 · The restore builds its item store through a narrow constructor of `internal/app`, not through a replica
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11023,7 +11023,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-348 · `jsonb` parameters are `json.RawMessage`, so that exec mode sends them as text
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: behind a transaction-mode pooler the main pool runs in `QueryExecModeExec` (Q-ARCH-23). In that mode pgx sends the
 parameters without types and picks the encoding from the Go type; sqlc generates `[]byte` for `jsonb`, which pgx sends as `bytea`
@@ -11047,7 +11047,7 @@ a type that pgx sends as JSON without an override.
 
 ### Q-ARCH-343 · Ports of the backup lane that need the driver are adapted in `internal/backup`, and two files are named exceptions of the SQL rules
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11062,7 +11062,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-355 · How do the CI jobs get their pinned tools, without a live release-asset download per job?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Triage of 742 job logs of 2026-11-08: the 504 responses of GitHub's release host are in 35 jobs of exactly two runs (42464736969, 21 jobs; 42465102401, 14 jobs; window 08:52 to 09:41 UTC), on both runner classes (the self-hosted pods with workspace `/home/runner/_work/quader` and the `large` runners with `/home/runner/work/quader`), and in none of the other 21 runs. The outage was on GitHub's side, so the fix is resilience of the downloads, not a change of the runners' network. Nightly run 42465102401 lost almost every kind leg in the step "Set up Docker Buildx" (`docker/setup-buildx-action` at `BUILDX_VERSION`). Test and Release run 42464736969 is reported by the development agent's verification to have failed seven jobs on release-asset downloads, among them buildx steps and a Go toolchain download (`actions/setup-go` is used 43 times in the workflows; its log was not read for this decision). The host answered 504 for seven attempts over about two minutes from the development agent's machine as well, so the fault is the release host, not the runners alone. Two defects were verified in the log of job `e2e on kind (failover)` of run 42465102401. (1) The buildx action restored its binary from the cache entry `buildx-dl-bin-0.38.1-linux-x64`, and tar failed to extract it: `Cannot mkdir: No such file or directory` for `../../../../home/runner/.docker/buildx/.bin/0.38.1/linux-x64`. The cause is in the entry, not in the runner: the cache writer stores paths relative to `GITHUB_WORKSPACE`. The entry 9706648188 on `refs/heads/main` was saved on 2026-10-29 by job `image (host architecture, no push)` of run 40893965854, on runner `guided-traffic-runner-dkpps-p9zxc` whose workspace is `/runner/_work/quader/quader`, four levels below `/`. From that workspace `/home/runner/.docker/...` is `../../../../home/runner/.docker/...`. The restoring runner `wds18-large-runner-x2cf9` has the workspace `/home/runner/_work/quader/quader`, five levels deep, where the same entries resolve to `/home/home/runner/...`. The cache key carries no runner identity and no workspace, so every ref and runner that restores it gets the same broken entry; the action logs `Failed to restore` as a warning and downloads instead. (2) The fallback download got 504 three times and the step failed. The action retries only a few times with 10 to 17 s waits, so a release-host outage of a minute fails the job. `setup-go` shows the same host dependency: in the same run its download of `go-1.27.3-linux-x64.tar.gz` got 504 twice (19 s waits) and succeeded on the third attempt. The runner `wds18-large-runner-x2cf9` already had buildx v0.38.1 at `/usr/local/lib/docker/cli-plugins/docker-buildx`, which the action ignored because `version` was set. The buildx extraction error (`Cannot mkdir`) is in 145 of the 742 jobs, all on the self-hosted `_work` runners and non-fatal, so the cache never restores there and those jobs download buildx every time. (3) The chart path of `make dev-up`: `deploy/dev/up.sh` pulls its charts through `chart_tgz` (`deploy/dev/lib.sh`), and the archives of haproxy-ingress 0.16.3 and cloudnative-pg 0.29.1 are GitHub release assets, which the chart indexes point to. `chart_tgz` had no retry: in one job the haproxy pull failed after about one minute, and the cloudnative-pg pull failed after about 4 min 55 s (run 42465102401). Both failures were fatal for the job. (4) The container scan of run 42464736969: the SARIF step of `release.yml` is `if: always()`, so after a failed Trivy install it ran `trivy-action` with no binary on PATH and added exit 127 beside the install's own failure. Other downloads checked: the kubectl and Helm installs of `azure/setup-kubectl` (dl.k8s.io) and `azure/setup-helm` (get.helm.sh) show no failure in that run; `deploy/dev/lib.sh` `check_tools` only checks the tools and prints install hints; the Makefile's `promtool` and `trivy` downloads are the release assets of github.com, the Trivy one now with the same retry window; `kind`, `golangci-lint`, `govulncheck`, `gocyclo`, `oasdiff` and `osv-scanner` come from `go install` through the module proxy. Not checked: the host that `actions/setup-node`, `aquasecurity/trivy-action`, `anchore/sbom-action` and `docker/scout-action` fetch from.
 
@@ -11086,7 +11086,7 @@ Context: Triage of 742 job logs of 2026-11-08: the 504 responses of GitHub's rel
 
 ### Q-ARCH-356 · How do CI jobs download GitHub release assets while the release host is degraded?
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: On 2026-11-08 GitHub's release host timed out for unauthenticated requests, and GitHub reported an open incident for unauthenticated timeouts. Test and Release run 42472685769 on `main` went red (reported in the coordinator's triage) in `chart (E0.7)` (the promtool archive, `make promtool`: curl exit 28 after about six minutes of retries) and in `Container Scan` (the Trivy archive, `make trivy`). The development agent measured the same host on 2026-11-08 at about 11:00 UTC from the owner's machine: the unauthenticated request for the promtool archive `prometheus-3.15.1.linux-amd64.tar.gz` answered 503 after 39 seconds; the same URL with a bearer token answered 206 in 0.26 seconds, redirected to the storage host; the archive (111,690,181 bytes) downloaded in seconds through the authenticated path and matched the pinned SHA-256. A reviewer measured the release URL of `docker/buildx` v0.38.1 `checksums.txt` during the incident: without an Authorization header the request timed out or answered 503 after about 42 seconds; with `X-Foo: bar` it answered 503; with `Authorization: token ghs_000…` (a fake token of the installation-token shape), `Authorization: token not-a-token` and `Authorization: Bearer x` it answered 302 in 0.26 seconds. **github.com does not validate the Authorization header on this route**: any header of that name changed the answer, and the value did not matter. What the header changed is the routing of the request. The token is therefore not needed for the response; the decision keeps sending the real token, because the request is the same one `actions/setup-go` sends with its default token (`token ${token}` in its installer, verified in its source), and because the request keeps working if GitHub starts to check the header. `actions/setup-go` survived the same outage in the same runs.
 
@@ -11116,7 +11116,7 @@ The downloads that are GitHub release assets are: the buildx archive of [install
 
 ### Q-ARCH-350 · The tokens of upstream handshakes are a registered per-replica cache, never stored
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the remote engine carries out the token handshake of a format (R-OCI-021, R-REPO-033) and reuses the token until it expires.
 R-ARCH-032 lists every kind of per-replica state, and a package-level map is refused by the state rule.
@@ -11136,7 +11136,7 @@ sharing. The development agent would revisit it if a registry rates the token re
 
 ### Q-ARCH-390 · The route table checks what a router serves besides its patterns
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the route-table rule of R-ARCH-005 compared the text of the patterns. The router has three more ways to serve a path: the
 pattern text itself (ServeMux unescapes the literal segments of a pattern and matches a host-only pattern against every path of its
@@ -11160,7 +11160,7 @@ it if a second prefix needs the same protection (`/.well-known/` has its own exe
 
 ### Q-ARCH-381 · The item lookup reads the withheld mark of a Debian package file and the digest a Debian remote's parsed index announces
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a download costs one PostgreSQL statement (R-ARCH-027). Two checks of the Debian format decide on rows besides the item: the
 serve check of a local repository refuses a package file the journal replay withheld (R-DEB-032), and the artifact gate of a remote
@@ -11184,7 +11184,7 @@ entry are as current as the item. The development agent would revisit it if a th
 
 ### Q-ARCH-382 · The Debian package archive and its compressions are read by bounded readers of `untrusted`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote).
 
@@ -11205,7 +11205,7 @@ may be xz (R-DEB-023). R-ARCH-028 gives every untrusted input one bounded reader
 
 ### Q-ARCH-383 · The Debian rule libraries are leaves
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote).
 
@@ -11226,7 +11226,7 @@ Context: the deb822 parser and writer, the package archive reader, dpkg's versio
 
 ### Q-ARCH-384 · A coalesce enqueue adjusts the waiting job: an earlier run time moves it, a merge of arguments upgrades it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the Debian index build is a `coalesce` job enqueued with a delay (`deb.index_delay`, R-DEB-010). The insert kept the waiting job
 as it was, so a change that must be published at once (a key change, R-DEB-017) waited behind a delayed build, and a manual reindex
@@ -11252,7 +11252,7 @@ Tests: `TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob`.
 
 ### Q-ARCH-403 · The stall deadline runs only while bytes are expected from the peer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `track` set the read and write deadline at the start of every request and after every chunk. Once a request body is complete
 (or at once for a request without one), net/http reads the connection in the background to notice a client that left, and a timeout
@@ -11295,7 +11295,7 @@ for longer than that matters.
 
 ### Q-ARCH-415 · A plan stores through the host's artifact fill, the engine counts it through the plan's context, and the bounds reach the plan as an optional interface
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the plan of an OCI image has to read the manifests an index names before it can name their configurations and layers
 (R-OCI-026), and `discover.Upstream.Artifact` was a stub answering `not_implemented`. A manifest the plan reads is an artifact the pass
@@ -11322,7 +11322,7 @@ wants the engine to see the per-version items before it reads.
 
 ### Q-ARCH-420 · `SetupData` carries the project and the repository key apart
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `SetupData.Repository` is `<projectKey>/<repoKey>`. The setup of the Debian client names a key file and a source file per
 repository, and a path may not hold the slash: the name of the file needs the two halves separately. A template cannot split a string.
@@ -11342,7 +11342,7 @@ repository, and a path may not hold the slash: the name of the file needs the tw
 
 ### Q-ARCH-430 · The throttle of a pass is exported as a window for runs outside a pass, and the background upstream is built from the pass's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `Host.BackgroundUpstream` ([Q-REPO-272](repositories-and-proxy.md#q-repo-272--a-job-run-of-a-remote-repository-gets-an-upstream-outside-a-mirror-pass)) has to give a job the egress, credential, share and throttling rules of a pass. The
 first three live in the remote engine and in `passUpstream`; the throttle (R-REPO-054) was a type of the unexported pass.
@@ -11365,7 +11365,7 @@ second loop. The composition root exposes the format host to the integration tes
 
 ### Q-ARCH-425 · A format may import the OpenPGP library
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11381,7 +11381,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-426 · The reader of a Release is a leaf shared by the format, its jobs and the builds
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11397,7 +11397,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-427 · The jobs of a data port reach the remote engine through a one-method interface of the composition root
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11413,7 +11413,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-428 · The upstream of a pass names its repository by an optional capability
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Added with the Debian mirror (T-17 WP7).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11429,7 +11429,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-456 · The steps after the close phase each wait at most the ops reserve and log what they abandon, with the goroutines
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Refines R-ARCH-024 step 6 and [Q-ARCH-331](#q-arch-331--the-quiesce-of-the-shutdown-is-stopped-when-the-server-phase-ends-or-waited-for).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Refines R-ARCH-024 step 6 and [Q-ARCH-331](#q-arch-331--the-quiesce-of-the-shutdown-is-stopped-when-the-server-phase-ends-or-waited-for).
 
 Context: the plan reserves 0.5 s of the margin for the ops listener and the tracer (`OpsReserve`), but the ops listener, the wait for the background goroutines and the tracer were all bounded by the exit deadline, which lies 0.5 s before the end of the grace period. A peer on the ops listener that keeps a connection busy (one that does not read its response) therefore held the whole process until that deadline, 119.5 s of a grace period of 120 s, which leaves the kubelet's `SIGKILL` the same instant. The unit test `R-ARCH-024 R-HA-011 a peer on the ops listener that never reads its responses ...` shows it: before the change `Shutdown` ended exactly at the exit deadline. That this peer is what held the drained pods of the gap H-798 in the observed runs is not verified: the evidence of those runs (the ops listener refused connections from the end of the drain delay on while the process lived to the grace period) fits it, and the logs of the pods were lost with them. In the nightly 46340142915 no drained pod ran to its grace period ([Q-HA-509](ha-and-helm.md#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers)).
 
@@ -11447,7 +11447,7 @@ Context: the plan reserves 0.5 s of the margin for the ops listener and the trac
 
 ### Q-ARCH-460 · The drain step of the shutdown is bounded by the plan
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Refines R-ARCH-024 steps 1 and 2.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Refines R-ARCH-024 steps 1 and 2.
 
 Context: In the red integration runs of 2026-11-10 (runs 42788335321, 42793751322, 42831867192; tests `TestR_CI_009`, `TestR_REPO_056`, `TestR_NPM_010` and others) a replica's stop ended with `close phase overran its deadline` and a log in which `replica row not marked draining` came exactly 10 s after the start of the shutdown and `draining` followed at once (`web-a` of run 42831867192: `stopped` with `took` 10.307 s, the mark logged at 14:26:32.533, 10.0 s after the start at 14:26:22.531; the logs of `web-c` and `web-1` show the same failure of the mark 10 s before the dump, with the poll and the heartbeat failing at the same instant). Step 1 called `Drain` of every component one after the other against a context without a deadline, `Registry.Drain` waited on the control connection for its call timeout (10 s), and the plan, which is absolute, had its server phase and its close deadline behind it when step 2 began: the close phase was abandoned at once (`"at":null` in the log, the step the close phase was in: none had begun), and its flushes and stops ran against an expired context. Any component whose `Drain` touches the database or the lease pool could do the same; `Worker.Drain` releases the scheduler lease on the lease pool.
 
@@ -11463,7 +11463,7 @@ Context: In the red integration runs of 2026-11-10 (runs 42788335321, 4279375132
 
 ### Q-ARCH-461 · The goroutine dump of an overrun names every stack, and the log carries the pool counts
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Refines [Q-ARCH-456](#q-arch-456--the-steps-after-the-close-phase-each-wait-at-most-the-ops-reserve-and-log-what-they-abandon-with-the-goroutines).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Refines [Q-ARCH-456](#q-arch-456--the-steps-after-the-close-phase-each-wait-at-most-the-ops-reserve-and-log-what-they-abandon-with-the-goroutines).
 
 Context: The dump in the log of an overrun is cut at 256 KiB. An integration test binary holds several hundred goroutines (every replica, its pools, its HTTP clients), the dump of the run above held about 250 of them, an arbitrary part of the order, and the question those runs asked, what the connections of the control pool were doing, could not be answered from it: the goroutine that holds a connection may be the one that was cut.
 
@@ -11495,7 +11495,7 @@ wrote onto the branch `coverage`, without waiting for them and without a commit 
 
 ### Q-ARCH-594 · A run of `main` is never cancelled or replaced by a newer push; only the run at the tip releases
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Test and Release had one concurrency group per ref with `cancel-in-progress: true`, on `main` too, on the reasoning that a
 cancelled run loses nothing because the next green run releases every commit since the last tag. That holds for the release and not
@@ -11532,7 +11532,7 @@ landing show it. Revisit when actionlint knows `queue`, or when overlapping runs
 
 ### Q-ARCH-811 · The pipeline writes the evidence record and the coverage badge onto the branch `coverage`; `main` holds neither
 
-Status: **Decided by the development agent** (2026-11-23) — selected from the options below; the owner reviews it at the walkthrough. It
+Status: **Decided by the development agent** (2026-11-23) — selected from the options below; it stands until the owner objects. It
 changes the second half of the owner's decision of 2026-11-07 ([coverage.md](../developer/coverage.md#why-ci-writes-the-record): "CI writes
 the record, Semantic Release commits it; the check fails only on an unproven claim"): CI still writes the record, the release job now
 publishes it onto a branch of its own instead of committing it to `main`, and no check fails on a claim, because `main` holds none. Refines
@@ -11638,7 +11638,7 @@ table, which then needs a release that commits before it tags.
 
 ### Q-ARCH-1040 · A commit on the branch `coverage` holds the record and the badge alone
 
-Status: **Decided by the development agent** (2026-11-23) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-23) — selected from the options below; it stands until the owner objects.
 Refines [Q-ARCH-811](#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither).
 
 Context: the first publish of the record (Test and Release 45212749706, release 0.112.2, 2026-11-23) built its commit on the tree of the
@@ -11684,7 +11684,7 @@ case of [coverage_test.go](../../internal/tools/coverage/coverage_test.go). Else
 
 ### Q-ARCH-1060 · A push that touches one format runs that format's leg, and the tiers below it whole
 
-Status: **Decided by the development agent** (2026-11-24) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-24) — selected from the options below; it stands until the owner objects.
 Completes [Q-ARCH-540](#q-arch-540--a-formats-e2e-leg-runs-on-a-push-only-when-that-formats-own-code-changed) for the tiers below the
 kind legs.
 
@@ -11717,7 +11717,7 @@ section 14). **Applied in the spec:** nothing changes in the pipeline. Measureme
 
 ### Q-ARCH-1061 · The Actions cache writes zstd on every runner kind, from a zstd built at its pin
 
-Status: **Decided by the development agent** (2026-11-24) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-24) — selected from the options below; it stands until the owner objects.
 Refines [Q-ARCH-523](#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)
 and [Q-ARCH-638](#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it).
 
@@ -11753,7 +11753,7 @@ Elsewhere: [releasing.md, The caches](../developer/releasing.md#the-caches).
 
 ### Q-ARCH-1062 · A nightly leg records the jobs of Test and Release that ran beside it, and nothing holds a push
 
-Status: **Decided by the development agent** (2026-11-24) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-24) — selected from the options below; it stands until the owner objects.
 
 Context: F-164: ten kind legs of Test and Release beside a load leg of the nightly made it six to nine times slower; the latency
 conditions of the load legs are only as good as the runners are quiet. The owner's rules: a push is made at any time, and the run
@@ -11785,7 +11785,7 @@ Elsewhere: [releasing.md, A code push during a nightly](../developer/releasing.m
 
 ### Q-ARCH-1063 · Where the minutes of the suite are: each of the six ranked costs decided
 
-Status: **Decided by the development agent** (2026-11-24) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-24) — selected from the options below; it stands until the owner objects.
 
 Context: the measurement of 2026-11-20 ([test-cost.md, section 5](../developer/test-cost.md#5-the-largest-candidates)) ranked where the
 runner minutes are and designed nothing. The rule they are judged by is "Tests stay runnable": a format adds a small constant to each
@@ -11809,7 +11809,7 @@ holds the numbers it reads.
 
 ### Q-ARCH-446 · A response to a request whose body is unread is sent first, then the body is read and discarded within a bound
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-119 (2). In the nightly dispatch 42578594755, 7 of 16 early `429` answers to 256 KiB PUTs reached the client as `502` with the HAProxy flag `SH`, while a plain TLS client got the `429` in 320 of 320 attempts. Reproduced on 2026-11-09 with the real listener (TLS, HTTP/1.1) behind HAProxy 3.0 (`mode http`, `ssl verify none` to the server, 36 concurrent PUTs through the proxy to a handler that answers 429 without reading the body): 16 of 36 answers were `502 SH` at 256 KiB, 13 of 36 at 64 KiB, 23 of 36 at 1 MiB; the same handler with `io.Copy(io.Discard, r.Body)` first gave 36 of 36 `429`. On Linux the cause is the close of a connection whose receive buffer holds unread bytes: the kernel sends an RST, and the proxy, which is still writing the body to the pod, loses the connection before it has parsed the status line. `net/http` discards at most 256 KiB of an unread body (`maxPostHandlerReadBytes`) and closes; the half-close it uses against this (`closeWriteAndWait`) does not cover a body that keeps arriving. A direct client that reads while it writes never sees it, which is why the plain-client test passed.
 
@@ -11828,7 +11828,7 @@ Context: F-119 (2). In the nightly dispatch 42578594755, 7 of 16 early `429` ans
 
 ### Q-ARCH-501 · A job handler that only waits gives its job up at the drain
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-137 (`e2e (drain-load-b)` of the nightly 44233617621): the evicted worker finished its `gc-full` job itself instead of
 releasing it, and R-STOR-046's drain criterion wants the job to finish on another worker. Read from that run's artifacts and the code:
@@ -11857,7 +11857,7 @@ agent would revisit it if a kind's wait turns out to carry state that the next a
 
 ### Q-ARCH-502 · A worker stops when its jobs are released, and says what it waits for
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-146 and F-137 both read a worker that logged "shutting down", nothing for 35 s but the object-store probe, and "stopped" after
 35.0 s. Read from the code and the evidence: the job worker waited for its running jobs (two probe jobs of 150 steps in F-146) until
@@ -11881,7 +11881,7 @@ profile's worker in [shutdown_test.go](../../internal/app/shutdown_test.go).
 
 ### Q-ARCH-503 · A control loop stops between two statements, and a healthy stop cuts none
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-136, the trigger of H-822. In five integration runs (2026-11-12 to 2026-11-18) a web replica's control connection came back
 closed about 0.2 s after `shutting down`, on a database that answered. Read from the code: with the integration setting (drain delay
@@ -11939,7 +11939,7 @@ development agent would revisit the choice if a loop's statement were seen to ho
 Status: **Decided by the owner** (2026-11-19) that they run in CI: "Ja, die Renderprüfung soll auch in der CI laufen." That they
 gate nothing until the first stable release follows from the owner's rule of 2026-11-10
 ([Q-ARCH-457](#q-arch-457--until-the-first-stable-release-a-minimal-set-of-jobs-gates-semantic-release)); the place in the
-workflow is **decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+workflow is **decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `make ui-renders` with its layout checks ([R-UI-170 to R-UI-176](api-and-ui.md#r-ui-176--the-checks-of-a-controls-line-are-proven-on-their-own-pages-and-the-render-set-shows-every-row-with-a-control))
 ran on the development machine only; a defect the owner objected to more than once (W-23) landed between two local runs.
@@ -11962,7 +11962,7 @@ changes with it.
 
 ### Q-ARCH-511 · The layout checks run in one leg on the standard runners
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded by
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded by
 [Q-ARCH-1071](#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user): the one leg passed its 75 minutes on 2026-11-26, and the screens render in parallel legs; the class `self-hosted` stays.
 
 Context: a full run renders 331 screens and kinds (3 widths, 2 schemes, every tab and walk) with three browsers at a time against the
@@ -11985,7 +11985,7 @@ if a run is evicted or killed for memory.
 
 ### Q-ARCH-512 · A red run of the layout checks keeps its findings and the pictures of its failed screens for a week
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the renders are never committed. A red job must say what failed and show it, or the finding is reproduced locally first.
 
@@ -12003,7 +12003,7 @@ uploads its own, named by its part: `ui-layout-findings-<i>` and `ui-layout-repo
 
 ### Q-ARCH-513 · The download limits are an area of every role, and a domain package with an edge part
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -12014,7 +12014,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-514 · The counters of the download limits are a key family of their own; the limiter of R-ARCH-034 keeps its 12-hour window
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -12026,7 +12026,7 @@ R-ARCH-034.
 
 ### Q-ARCH-520 · The client images of the acceptance suites come from the GitHub Actions cache, as the tar of `docker save`, keyed by their inputs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-158 (Test and Release 44519652288, 2026-11-19): `e2e (nuget)` and `e2e (ci)` failed after ten minutes in the build of the
 NuGet clients image, because `archive.ubuntu.com` did not answer the package install inside the build. The five sets of client images
@@ -12064,7 +12064,7 @@ both workflows; [releasing.md](../developer/releasing.md#what-the-jobs-fetch-and
 
 ### Q-ARCH-521 · The key of a clients image: the build context, the pins the build reads, the forwarder binary, the script and the architecture
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a changed input must rebuild the images, and nothing else should, or the cache misses on every commit. The inputs of a set
 are its directory under `test/e2e` (the Dockerfiles, `build.sh`, entrypoints, lockfiles and constraint files), the pins of
@@ -12087,7 +12087,7 @@ which changes move the key.
 
 ### Q-ARCH-595 · The forwarder of a clients image's key is built without the VCS stamp
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Amends
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Amends
 [Q-ARCH-521](#q-arch-521--the-key-of-a-clients-image-the-build-context-the-pins-the-build-reads-the-forwarder-binary-the-script-and-the-architecture).
 
 Context: four pushes to `main` in a row on 2026-11-23 missed the cache of the clients images, and the legs of one nightly missed each
@@ -12118,7 +12118,7 @@ of a leg logs the restored key).
 
 ### Q-ARCH-596 · The images the chart runs are scanned in a job of their own that reports and gates nothing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the chart runs two images Quader does not build, the analyser's `TRIVY_IMAGE` (R-HA-070) and ClamAV's `CLAMAV_IMAGE`
 (R-MAL-027), and since the release image no longer carries the analyser nothing in the pipeline scanned either
@@ -12148,7 +12148,7 @@ test [trivyignore_test.go](../../internal/tools/ciworkflows/trivyignore_test.go)
 
 ### Q-ARCH-638 · A run builds each set of clients images once, in a job of its own, and the legs only load it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Amends
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Amends
 [Q-ARCH-520](#q-arch-520--the-client-images-of-the-acceptance-suites-come-from-the-github-actions-cache-as-the-tar-of-docker-save-keyed-by-their-inputs).
 
 Context: under Q-ARCH-520 every leg restored its sets of clients images and, on a miss, built them itself. A miss is what a changed
@@ -12197,7 +12197,7 @@ Elsewhere: [releasing.md](../developer/releasing.md#what-the-jobs-fetch-and-what
 
 ### Q-ARCH-639 · Every fetch of an image build has a bound and a retry of its own, and a failure names it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the Dockerfiles of the clients images ran `apt-get update` and `apt-get install`, `npm ci`, `pip install` and `curl` with
 the tools' own timeouts only. Those end a connection that sends nothing; a mirror that sends a byte now and then holds them. On
@@ -12237,7 +12237,7 @@ the `*-stub-image` targets of the [Makefile](../../Makefile). Elsewhere: [releas
 
 ### Q-ARCH-700 · A statement budget counts the statements that ran with the request's ID, not the database's log of a window
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the area `querybudget` (R-ARCH-027) measured a download's statements from the database's log: the statements of a window
 of 30 downloads that ran in nine of ten requests and spread over half of the window. On 2026-11-23, at a host load above 40, a
@@ -12267,7 +12267,7 @@ reads no log: `Stack.LogStatements`, `StatementLogSince`, the log's `PerRequest`
 
 ### Q-ARCH-701 · A check of a list or a convention runs where every builder runs it: the unit tier, or the area `conventions`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: four checks of a list stood in a format's or a component's integration area (section 12 A of the plan, 2026-11-21): the
 purge's two lists of tables (`upstream`), the formats' clients (`packages`), the registry of revision columns (`postgres`) and the count
@@ -12295,7 +12295,7 @@ milliseconds, the area seconds ([build-and-test.md](../developer/build-and-test.
 
 ### Q-ARCH-702 · A test waits for the state it stands for and does not depend on the host's speed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: on 2026-11-23 four builders' gates beside each other took the development machine to a load of 30 to 130, and integration
 and unit tests failed by it, each once or twice and green alone (the plan's section 8, package W4). Read in the code, each depended on
@@ -12335,7 +12335,7 @@ does a fixed number of rounds instead of running for a time.
 
 ### Q-ARCH-703 · A landing names the areas whose tests name a member the change made to an answer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: on 2026-11-23 at 13:08 `integration (shard b)` failed after a landing: the screens' first round had put `disabled` into the
 consumer view of a repository (6b8eae484), and `TestR_REPO_009_to_013_RepositoryLifecycle` of the area `transfer` still listed it among
@@ -12358,7 +12358,7 @@ ran.
 
 ### Q-ARCH-522 · The kind legs load the Quader image the job `image` of their run built, and need that job
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: every kind leg ran `make image` itself: the Containerfile pulls `node:<version>-alpine`, `golang:<version>-alpine` and
 Alpine from Docker Hub, runs `npm ci` of `web/` against the npm registry and `go mod download` against the module proxy inside the
@@ -12385,7 +12385,7 @@ network, and the whole if the legs' start after the job `image` costs more than 
 
 ### Q-ARCH-523 · The Go module cache: the download cache keyed by `go.sum`, completed by every job, saved by the first that missed
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: F-156 (Test and Release 44511234820, 2026-11-19): `actions/setup-go` restored its cache ("Cache hit") and the gating job
 `chart` still downloaded 75 modules; one download from `proxy.golang.org` sent nothing for 16 minutes and the job reached its limit.
@@ -12417,7 +12417,7 @@ before any step that runs make or go.
 
 ### Q-ARCH-524 · The module download is a step of its own, bounded at 300 s, and names the request that got no answer
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `go` has no overall bound on a module fetch: in F-156 one request waited 16 minutes for a byte. Before, the downloads happened
 inside the make targets of the gating jobs, which only the job's limit bounded. `GOPROXY=https://proxy.golang.org,direct` falls back to
@@ -12440,7 +12440,7 @@ bound is against a hang, as for the packages and the browser (F-150): an order a
 
 ### Q-ARCH-525 · The Go tools built with `go install` come from the cache, keyed by their pin and the Go version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: golangci-lint (the jobs `lint` and `gosec`), govulncheck, gocyclo, kind (every kind leg and `versions`) and actionlint are
 built with `go install <package>@<pin>` from the module proxy; their module graphs are not part of `go.sum`. Only `lint` cached its
@@ -12462,7 +12462,7 @@ gosec`, `make vuln` or `make cyclo` without the go-tool step of its binary befor
 
 ### Q-ARCH-526 · What stays fetched in every run, and why
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the inventory of [releasing.md](../developer/releasing.md#what-the-jobs-fetch-and-what-is-cached) lists every fetch of both
 workflows. Some are determined by pins and still not cached.
@@ -12484,7 +12484,7 @@ most. The development agent revisits an entry of this list when a run fails on i
 
 ### Q-ARCH-527 · The scanner builds no infrastructure area and resolves no secret file
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The role and that it
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The role and that it
 holds no secret of the database, the object store or Valkey are the owner's (2026-11-20, ADR-212).
 
 | Option | What it means | For | Against |
@@ -12500,7 +12500,7 @@ would revisit this if the scanner needs a shared state, which ADR-212 rules out.
 
 ### Q-ARCH-528 · The scanner's pull enters `packages` through a listener of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That the scanner
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the scanner
 pulls through `/v2/` on `packages` is the owner's.
 
 Its entry in the decision log: [ADR-213](../decisions.md#adr-213--a-scan-token-is-a-registry-token-a-worker-issues-for-one-manifest-used-only-on-the-scan-listener).
@@ -12519,7 +12519,7 @@ the registry, which would then use the same listener under its own token kind.
 
 ### Q-ARCH-529 · The links between Quader's pods authenticate both ends with the listener's pair against the chart's CA
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner's rule:
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner's rule:
 every listener and every link inside the chart speaks TLS, and certificates rotate without a restart. **Superseded** in its choice of the one
 pair by the owner's decision [Q-HA-345](ha-and-helm.md#q-ha-345--every-kind-of-pod-has-a-tls-pair-and-a-name-of-its-own-and-the-chart-issues-the-pairs)
 (2026-11-20), which takes (b): a pair per kind of pod, issued by the chart, with the names checked on each link (Q-ARCH-552). The listener's
@@ -12541,7 +12541,7 @@ this if a link must tell the calling role from another holder of the pair, which
 
 ### Q-ARCH-530 · The scanner ends every other process of its container when no analysis runs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-212](../decisions.md#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret).
 
@@ -12561,7 +12561,7 @@ namespace makes "everything else" exact. The development agent would revisit thi
 
 ### Q-ARCH-531 · In the role `all` the worker calls the scanner of its own process over loopback
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -12610,7 +12610,7 @@ about 308, and about 508 with 25 formats instead of 939. The nightly costs about
 
 ### Q-ARCH-541 · npm is the reference leg of shared code
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-ARCH-540 names npm; the choice is recorded with its reasons so that it can be revisited when the formats change.
 
@@ -12627,7 +12627,7 @@ which would leave the reference leg with the client cases only.
 
 ### Q-ARCH-542 · Shared code is every path that is no format's alone; a path on no list is shared
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the rule of Q-ARCH-540 needs a list one can check of what is a format's own and what is shared, and it must fail safe: a path
 that no list names must not start nothing.
@@ -12665,7 +12665,7 @@ their own `web/` paths. **Revisit** when a format's leg starts to exercise the U
 
 ### Q-ARCH-543 · One job on the standard runners decides which e2e legs run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -12688,7 +12688,7 @@ no e2e leg and not `e2e-scope`.
 
 ### Q-ARCH-544 · The integration shards are cut by a rule that spreads a format's areas over all three
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. Superseded in part by [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks): four shards; the rule on the area's name stays, the suffix decides first.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks): four shards; the rule on the area's name stays, the suffix decides first.
 
 Context: in Test and Release 44693590111 shard b ran 40.9 of its 45 minutes, a 34.8 and c 37.6 ([test-cost.md](../developer/test-cost.md#32-integration-shards-run-2-job-ids-package-level-the-1645-top-level-tests-are-in-dataintegration_tests_run2csv)),
 every new package landed in b, and an average format adds 6.0 minutes. A model from the package times (each job: about 205 s of stack and
@@ -12711,7 +12711,7 @@ would hold about 114 + 19 × 6 = 228 minutes.
 
 ### Q-ARCH-545 · The formats' sets run in lane 3 of the nightly, and NuGet outside the lanes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Q-ARCH-540 moves every format's set into the nightly, about 90.6 runner minutes. The nightly runs at most three large legs at
 once in three lanes ([Q-ARCH-431](#q-arch-431--how-many-large-legs-of-the-nightly-run-start-at-once-and-in-what-order)); from the nightly
@@ -12732,7 +12732,7 @@ more formats of the mean size before a night grows.
 
 ### Q-ARCH-550 · The scanner starts without the infrastructure at the unit tier
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-ARCH-036 asked for an integration test in `test/integration/roles`: a scanner replica becomes ready while the files of the
 database, Valkey and the object store do not exist, PostgreSQL's statement counter records no connection from it, and `ss` shows its two
@@ -12752,7 +12752,7 @@ reaches the stack for a reason of its own.
 
 ### Q-ARCH-551 · In the role `all` the scanner's check is reported, not gating
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The check is named
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The check is named
 `vulnScannerTrivy` since [operations-and-observability.md](operations-and-observability.md#q-ops-221--a-scanner-units-readiness-check-is-its-name-in-camel-case-the-same-in-the-process-that-calls-it)
 Q-OPS-221 (2026-11-21); the text below keeps the name of its day.
 
@@ -12778,7 +12778,7 @@ has no scanner's check to report, and the test named above goes with it.
 
 ### Q-ARCH-552 · Each end of a link requires one name, listed exactly in the other end's certificate
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's decision is that each link checks the name of the other side ([ha-and-helm.md](ha-and-helm.md) Q-HA-345). Until then the
 listeners of the links admitted any client certificate of the CA, and the clients verified the server by Go's hostname rules, which let a
@@ -12800,7 +12800,7 @@ policy (cert-manager's approver-policy) guarantees the names in the CA itself.
 
 ### Q-ARCH-553 · The role `all` keeps one pair; the integration harness issues one per role
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the role `all` (the UI development backend, the role `all` tests) runs the worker, `packages` and the scanner in one process with one
 `server.tls` block, and its links call its own listeners over loopback (Q-ARCH-531). The integration stack starts the roles as replicas in
@@ -12821,7 +12821,7 @@ than one replica that call each other.
 
 ### Q-ARCH-560 · A scanner is of a kind, image or malware, chosen by configuration
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The frame is the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The frame is the
 owner's (2026-11-20, [malware-scanning.md](malware-scanning.md) Q-MAL-6): a Deployment of its own of the role `scanner`, with a container
 `clamd` beside it. Its values `image` and `malware` are replaced by `trivy` and `clamav`
 ([Q-ARCH-561](#q-arch-561--processscanner_kind-names-the-tool-trivy-or-clamav), in the frame of the owner's
@@ -12839,7 +12839,7 @@ as a second process of the role `scanner` with `clamd` beside it. **Applied in t
 
 ### Q-ARCH-561 · `process.scanner_kind` names the tool: `trivy` or `clamav`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The frame is the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The frame is the
 owner's decision of 2026-11-21 ([ha-and-helm.md](ha-and-helm.md#q-ha-372--a-unit-that-runs-a-tool-carries-the-tools-name) Q-HA-372): a
 unit that runs a third-party tool carries the tool's name, so that a second tool can run beside the first. It replaces the values of
 [Q-ARCH-560](#q-arch-560--a-scanner-is-of-a-kind-image-or-malware-chosen-by-configuration); the key and the one role `scanner` stand.
@@ -12864,7 +12864,7 @@ R-HA-068; [malware-scanning.md](malware-scanning.md)'s configuration. Code: [pro
 
 ### Q-ARCH-562 · The updater is a kind of the role `scanner`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It follows the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It follows the
 owner's decision of 2026-11-21 that `freshclam` runs in a Deployment of its own.
 
 Context: the updater's pod needs a process beside `freshclam` that seeds its directory from Quader and serves it to the worker over mutual
@@ -12883,7 +12883,7 @@ unit that is no scanner needs the role, and then rename the role. **Applied in t
 
 ### Q-ARCH-563 · The role `all` builds no image scanner
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It follows the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It follows the
 owner's decision of 2026-11-21 that the analyser leaves every image but the scanner unit's
 ([ADR-229](../decisions.md#adr-229--the-scanner-unit-detects-as-well-and-the-analyser-comes-from-its-own-image)).
 
@@ -12911,7 +12911,7 @@ work needs scanning without a cluster, which the integration stack's scanner rep
 
 ### Q-ARCH-564 · The loader of the analyser's database is a kind of the role `scanner`, `trivy-db`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the database must be written by a process outside the scanner's container, so that the scanner's analysers can only read it
 ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-196). The process needs the pod's pair to read the scan listener, a TLS
@@ -12934,7 +12934,7 @@ development agent would revisit this together with Q-ARCH-562's condition, when 
 
 ### Q-ARCH-565 · The integration tests run in four shards, the fourth takes the virtual areas and the security checks
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: in Test and Release 44948103795 (2026-11-21, the day's last whole run) the shards of [Q-ARCH-544](#q-arch-544--the-integration-shards-are-cut-by-a-rule-that-spreads-a-formats-areas-over-all-three)
 ran 38.2, 43.4 and 42.1 of their 45 minutes (a, b, c; [test-cost.md](../developer/test-cost.md#8-integration-shards-on-2026-11-21-run-44948103795)).
@@ -12972,7 +12972,7 @@ the same rule when one of the four is stopped by its limit or passes 43.5 minute
 
 ### Q-ARCH-580 · A test process parses the API document for its response validators once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: almost every integration test builds an installation of its own (`testenv.NewStack`), and each installation built a
 response validator with `apitest.New`, which loads, validates and routes the 1.2 MB `api/openapi.yaml` with kin-openapi: 0.60 s of the
@@ -12999,7 +12999,7 @@ about 0.6 s (a runner: about 1.25 s) from every installation of the tier without
 
 ### Q-ARCH-581 · Every stack of the in-process harness is a clone of a migrated template, with identity rows of its own
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `testenv.NewStack` created an empty database for every installation and ran every migration step into it (109 when it was
 measured, 110 at this change): 0.57 to 0.69 s on the development workstation, about 0.55 s on a runner, in about a thousand tests
@@ -13058,7 +13058,7 @@ keeps an identity of its own, and the day in the name keeps what the migration w
 
 ### Q-ARCH-582 · A replica of the in-process harness drains for no time and serves the placeholder UI unless its test says otherwise
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the harness set `health.shutdown_drain_delay` to 200 ms for every replica, and a web replica sleeps that long when it stops
 (R-ARCH-024 step 2): 0.199 of the 0.22 s a stop took, at least once in every test with a replica. No edge routes to a replica of the
@@ -13085,7 +13085,7 @@ drain). `uiassets` passes its own trees and keeps testing the publication of a b
 
 ### Q-ARCH-583 · A process parses the management API document once, whatever number of Apps it runs
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: [Q-OPS-157](operations-and-observability.md#q-ops-157--the-start-up-renders-the-manual-on-the-first-request-and-parses-the-api-document-once)
 made the composition root parse the embedded document once per `App` (`App.apiDocument`, a `sync.Once` field), shared by the
@@ -13109,7 +13109,7 @@ Q-OPS-157.
 
 ### Q-ARCH-650 · Every statement of an HTTP request ends after the request's bound: SET LOCAL in a transaction, a deadline on a single read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough; the shape of a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects; the shape of a
 single read decided by the coordinator of the run on 2026-11-23. Found on 2026-11-23: R-ARCH-019 said that request-path transactions set
 `SET LOCAL statement_timeout` (5 s) and its acceptance criterion that a request-path query held up by `pg_sleep(10)` answers `503`
 `database_timeout` after 5 s, and [api-and-ui.md](api-and-ui.md) R-API-014 sizes the idempotency wait "below the 5 s statement timeout";
@@ -13156,7 +13156,7 @@ and `TestStatementBoundIsNoOutage` (unit).
 
 ### Q-ARCH-1041 · A statement whose cancel request is dropped ends when the server sees its client gone
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 Closes H-1662 of this page.
 
 Context: a read outside a transaction that passes the request's bound is ended by the driver with a cancel request to the address it
@@ -13194,7 +13194,7 @@ integration, `postgres`, about 2 s).
 
 ### Q-ARCH-1064 · The UI development profile runs the image scanner beside the backend
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It takes back
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It takes back
 [Q-ARCH-563](#q-arch-563--the-role-all-builds-no-image-scanner)'s "the profile runs none" for the UI development profile; the role `all`
 still builds no scanner. Found by the owner on 2026-11-25 on that profile: the tags of an image fetched through `upstream/docker-hub`
 read "not scanned" for good ("ich habe auch keine Ahnung ob hier eine geplant ist"), because the profile scanned nothing. What the owner
@@ -13296,7 +13296,7 @@ The details, decided by the development agent:
 ### Q-ARCH-1066 · The development profiles hand the owner's upstream accounts to Quader through the product's own mechanism
 
 Status: **Decided by the development agent** — selected from the options below as the plan of the upstream accounts' package (its cut P2)
-proposed it; the owner reviews it at the walkthrough. Context: an installation takes the account of a registry of the project `upstream`
+proposed it; it stands until the owner objects. Context: an installation takes the account of a registry of the project `upstream`
 from an existing Secret since [R-REPO-077](repositories-and-proxy.md) and R-HA-073 ([ha-and-helm.md](ha-and-helm.md)). The owner keeps his
 Docker Hub account for the profiles in `<main checkout>/.dev/credentials/upstream-registries.env` (`DOCKERHUB_USERNAME`,
 `DOCKERHUB_TOKEN`; mode `0600`, ignored by git and by the image build), and what only a development profile needs stays on the profile's
@@ -13330,7 +13330,7 @@ would revisit it if a profile had to declare a registry whose account is not a u
 ### Q-ARCH-1067 · A git worktree and an instance other than 1 read no account unless a variable names a file
 
 Status: **Decided by the development agent**, on the condition of the package's brief that a builder's instance never pulls with the
-owner's account by accident; the owner reviews it at the walkthrough. It takes back the plan's "a worktree's instance reads the same
+owner's account by accident; it stands until the owner objects. It takes back the plan's "a worktree's instance reads the same
 derived files". Context: the owner's file is in the main checkout only; the UI profile's instance 1 and the kind cluster `quader` are the
 main checkout's, the instances 2 to 8 and every worktree's cluster are builders' ([Q-UI-1044](api-and-ui.md#q-ui-1044--an-instance-of-the-ui-development-profile-is-claimed-not-chosen),
 [Q-HA-491](ha-and-helm.md#q-ha-491--a-worktrees-kind-cluster-its-edge-port-and-its-kubeconfig-are-its-own)).
@@ -13348,7 +13348,7 @@ what a builder's tree holds; `UPSTREAM_ACCOUNTS_FILE=/dev/null` turns the accoun
 
 ### Q-ARCH-1068 · The kind nodes take Docker Hub's account from the host's Docker first and from the profile's file second
 
-Status: **Decided by the development agent**, as the plan of the package proposed it; the owner reviews it at the walkthrough. Context: the
+Status: **Decided by the development agent**, as the plan of the package proposed it; it stands until the owner objects. Context: the
 nodes of the kind profile pull the operators' images from Docker Hub themselves, and `node_registry_credentials` of `up.sh` gave their
 kubelets the Docker Hub entry the host's Docker stores in `config.json` (CI's login step); on a Mac Docker Desktop keeps it in a credential
 store and none in the file, so the owner's nodes pulled without an account.
@@ -13371,7 +13371,7 @@ node.
 
 ### Q-ARCH-1069 · The kind profile names the account's Secret only while it exists, and the kubelet fills an optional source that appears later
 
-Status: **Decided by the development agent**; the owner reviews it at the walkthrough. It also answers the point the plan of the
+Status: **Decided by the development agent**; it stands until the owner objects. It also answers the point the plan of the
 upstream accounts left open for this cut: whether a kubelet fills the optional source of a Secret created after the pod started, on which
 R-HA-073's "that registry's fetches fail until it exists" and
 [Q-REPO-485](repositories-and-proxy.md#q-repo-485--a-missing-empty-or-wrong-file-fails-that-registrys-fetches-and-stops-nothing-else) rest.
@@ -13391,7 +13391,7 @@ value. Nothing asked Docker Hub.
 
 ### Q-ARCH-1070 · The role `api` writes what a format decides through a Host of its own with the virtual engine as its Resolver
 
-Status: **Decided by the development agent** on 2026-11-26; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26; it stands until the owner objects.
 
 Context: the deprecation of a version or a package (api-and-ui.md R-API-085) is an operation of the management API that its format
 decides and writes (`formats.Deprecator`): it authorizes with the Host, writes in `Host.Write`, and asks what the caller may read of the
@@ -13421,7 +13421,7 @@ deprecation asks no read scope (`formats.CallerVersions` is gone); the Host keep
 
 ### Q-ARCH-1071 · The layout checks render the screens in parallel legs, each every n-th pair of screen and kind of user
 
-Status: **Decided by the development agent** on 2026-11-26; the owner reviews it at the walkthrough. Supersedes
+Status: **Decided by the development agent** on 2026-11-26; it stands until the owner objects. Supersedes
 [Q-ARCH-511](#q-arch-511--the-layout-checks-run-in-one-leg-on-the-standard-runners).
 
 Context: the one leg of the layout checks (Q-ARCH-511, `self-hosted`, 75 minutes) was stopped by its timeout in every run of Test and
@@ -13476,7 +13476,7 @@ the thing to cut.
 
 ### Q-ARCH-1072 · The charge of a held download stays 640 KiB: its live cost is within it, and the garbage is the Go limit's
 
-Status: **Decided by the development agent** on 2026-11-27; the owner reviews it at the walkthrough. Confirms
+Status: **Decided by the development agent** on 2026-11-27; it stands until the owner objects. Confirms
 [Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets)'s
 128 KiB beside the buffer and the window (`requestOverhead`, [memory.go](../../internal/app/memory.go)).
 
@@ -13509,7 +13509,7 @@ more than 640 KiB at `GOGC=1`. `TestMemoryAdmission`'s container is 384 MiB sinc
 
 ### Q-ARCH-1073 · The memory admission test runs in a container of 384 MiB
 
-Status: **Decided by the development agent** on 2026-11-27; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-27; it stands until the owner objects.
 
 Context: `TestMemoryAdmission` ([overload_test.go](../../test/integration/overload/overload_test.go)) passed in CI with 1 to 3.5 % of room:
 the runtime held 247.0 to 253.6 MiB of its 256 MiB container in the nine runs that Q-ARCH-1072 read. What the replica holds beside the
@@ -13535,7 +13535,7 @@ was read by [Q-ARCH-1075](#q-arch-1075--the-memory-admission-test-tells-a-shed-f
 ### Q-ARCH-1074 · A memory limit that leaves the replica less than it holds itself is refused by the chart and named at start
 
 Status: **Decided by the development agent** on 2026-11-27 (batch H, the fourth finding of batch F; Q-ARCH-1073's option (d) as a
-check instead of a change of the arithmetic); the owner reviews it at the walkthrough.
+check instead of a change of the arithmetic); it stands until the owner objects.
 
 Context: the memory slots take 0.8 of the Go limit `L` (`memoryHighWater`), and the caches' budgets come out of that share; the 0.2 they
 leave hold what the replica holds beside its requests, 61 to 67 MiB measured idle with the caches off (Q-ARCH-1072, Q-ARCH-1073). At a
@@ -13555,7 +13555,7 @@ or 64 send buffers, which lets a limit as small as 137 MiB through with the cach
 
 ### Q-ARCH-1075 · The memory admission test tells a shed from a dependency's 503
 
-Status: **Decided by the development agent** on 2026-11-27 (batch H, the third finding of batch F); the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-27 (batch H, the third finding of batch F); it stands until the owner objects.
 
 Context: Q-ARCH-1073 (b). At 512 MiB, 557 slots, clients saw `503` with `Retry-After: 1` that `quader_http_requests_shed_total`
 did not count. `TestMemoryAdmission` took every `503` with `Retry-After: 1` for a shed, whatever its problem code.
@@ -13581,7 +13581,7 @@ since the guard admitted them. Which dependency failed in the first run was not 
 
 ### Q-ARCH-1077 · The docs are built and checked in existing jobs; no new job or leg
 
-Status: **Decided by the development agent on 2026-11-28** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 [R-UI-276](api-and-ui.md#r-ui-276--the-documentations-illustrations-stay-current).
 
 | Option | For | Against |
@@ -13612,7 +13612,7 @@ operator's values (Q-ARCH-1078); the owner's texts go into his deployment's valu
 
 ### Q-ARCH-1078 · The public documentation server is a program of its own, and its legal texts come from the deployment
 
-Status: **Decided by the development agent on 2026-11-29** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-29** — selected from the options below; it stands until the owner objects.
 [R-ARCH-039](#r-arch-039--each-release-publishes-its-documentation-as-a-container-of-its-own).
 
 | Question | Options | Choice and why |

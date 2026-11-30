@@ -2180,7 +2180,7 @@ repositories); Q-UI-321 (a note); ADR-277.
 
 ### Q-CUR-2 · The words: allow and block, two modes a plain user reads, no "release"
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: "release" is a gate's exception that only triage holders grant (R-SIG-070, R-MAL-021); the glossary renders exposure as
 `freigeben` and a gate's release as `zulassen`; the owner wrote "Whitelisting", "Blacklisting", "freigeben" and "disabled".
@@ -2201,7 +2201,7 @@ vulnerability block in practice.
 
 ### Q-CUR-3 · One rule model: the narrowest decides, a block wins at equal width, exact versions only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2228,7 +2228,7 @@ a rule compared on the normalized form would miss a request in the other case. T
 
 ### Q-CUR-4 · A remote's patterns become rules, and lose their hiding
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a remote's include and exclude patterns answer the question of the rules (what does the repository deliver), name-level only;
 they hide a package from every view (`internal/packages/view/service.go`, `internal/vuln/report/report.go`) because it is not served.
@@ -2248,7 +2248,7 @@ installation, and a reader of the repository may know what it holds and why it i
 
 ### Q-CUR-5 · The mirror's scope is its own member, and the rules filter it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the include patterns were a mirror's scope and its bound (R-REPO-051, R-REPO-052), frozen for an Owner (Q-REPO-193); with the
 patterns gone on a remote, the scope needs a home that a Maintainer's rules cannot widen without an administrator.
@@ -2267,7 +2267,7 @@ note).
 
 ### Q-CUR-6 · The rule's refusal is a delivery gate: before the fill, at the serve point, in documents
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The shape is the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The shape is the
 coordinator's D17 of 2026-11-23, from the research on examination.
 
 | Option | What it means | For | Against |
@@ -2285,7 +2285,7 @@ R-REPO-025.
 
 ### Q-CUR-7 · The rule's place in the serve decision: after what was found in the content, before what is missing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2300,7 +2300,7 @@ neither. The development agent would revisit it if the malware text for a not-al
 
 ### Q-CUR-8 · `403 not_allowed_in_repository`, a miss of a virtual member, and the answer when nothing serves
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2317,7 +2317,7 @@ with exposure rules (there the text names the virtual repository only, R-EP-018)
 
 ### Q-CUR-9 · Debian: the upstream's signed indexes pass unchanged; the filtered view is a virtual repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a Debian remote passes the upstream's `InRelease` byte for byte and never signs (Q-DEB-13); the hashes of the indexes are in the
 signed release, so a filtered `Packages` would fail every client's check. A virtual Debian repository merges its members' rows and signs
@@ -2337,7 +2337,7 @@ with its own key (R-DEB-025).
 
 ### Q-CUR-10 · OCI: a tag is the version; content by digest follows the image and the stored tags
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2353,7 +2353,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-CUR-11 · Who: the holders of `manage` and the administrator allow; the mode is configuration; triage stays separate
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The set of
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The set of
 deciders is the owner's words ("Ein Admin, Owner oder Maintainer").
 
 | Option | What it means | For | Against |
@@ -2371,7 +2371,7 @@ right (R-AUTHZ-012) and sets no rule.
 
 ### Q-CUR-12 · The catalogue is a declared part of the format contract; the contract version rises to 11
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2389,7 +2389,7 @@ lives and when `Register` checks the adapter is [Q-CUR-109](#q-cur-109--the-cata
 
 ### Q-CUR-13 · The catalogue stores nothing in the cache
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2403,7 +2403,7 @@ practice.
 
 ### Q-CUR-14 · Who browses what: signed-in readers; in mode `onlyAllowed` a reader sees what is delivered and looks up by name
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2417,7 +2417,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-CUR-15 · Second hosts come from the preset, and Docker Hub's undocumented search is used with a fallback
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2431,7 +2431,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-CUR-16 · Debian: Quader searches the indexes it read, by words, as `apt search` does
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2451,7 +2451,7 @@ a description row names its `index_path`, whose foreign key to `deb_remote_index
 
 ### Q-CUR-17 · One version is charged to the person; a bulk is bounded system work by a project's decider
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-LIM-037 charges a probe's download to its caller; Q-LIM-19 records system work and limits nothing; Q-REPO-142 kept the mirror,
 which decides on everything, an installation's decision.
@@ -2468,7 +2468,7 @@ which decides on everything, an installation's decision.
 
 ### Q-CUR-18 · The queue is a table whose rows run as one-attempt jobs, and nothing is refused because others run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2487,7 +2487,7 @@ Q-REPO-363 (notes).
 ### Q-CUR-19 · A client's failed fetch is a row of the queue, aggregated and bounded
 
 Status: **Decided by the development agent; revised on 2026-11-26 by the owner's rule of that day (W31)** — selected from the options below;
-the owner reviews it at the walkthrough.
+it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2504,7 +2504,7 @@ failing upstream's writes show in the database's load.
 
 ### Q-CUR-20 · A failure is a class, a step, a code, the address without its query, the status and an excerpt
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2519,7 +2519,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-CUR-21 · An examination stores whatever the rules say; the vulnerability miss gate still refuses what it knows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner's words
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner's words
 of 13:01; the coordinator's D16, D18 and D19.
 
 | Option | What it means | For | Against |
@@ -2534,7 +2534,7 @@ already name malicious.
 
 ### Q-CUR-22 · A fill without a client refused by the miss gate is no refused download
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: today `Fill` calls `GateMiss`, whose `Refuse` counts `quader_vuln_downloads_blocked_total` and writes
 `vulnerability.download_blocked` for a mirror's or a background download's fill, with the system as actor (`internal/proxy/fill.go`,
@@ -2552,7 +2552,7 @@ figure of its own.
 
 ### Q-CUR-23 · A request is one entry per subject, starts the examination at once, and an allow downloads what was asked
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. The owner's
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner's
 words of 12:57 and 13:01 ("klingt auch gut").
 
 | Option | What it means | For | Against |
@@ -2567,7 +2567,7 @@ words of 12:57 and 13:01 ("klingt auch gut").
 
 ### Q-CUR-24 · What was fetched for examination is discarded on a decision or after 30 days
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2581,7 +2581,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-CUR-25 · Future versions: a rule allows them, the mirror keeps them fetched
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2594,7 +2594,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-CUR-26 · A stored version the rules do not deliver is listed, marked, with no install command
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. R-API-081 is the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-API-081 is the
 owner's decision of 2026-11-19 (W-24, "Option A": what was fetched is listed, every cell true); it stands.
 
 | Option | What it means | For | Against |
@@ -2608,7 +2608,7 @@ owner's decision of 2026-11-19 (W-24, "Option A": what was fetched is listed, ev
 
 ### Q-CUR-27 · A download ahead is an explicit act of the management API, outside the session cookie's refusal
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTHZ-008 refuses the populate check to the session cookie, because the cookie accompanies a link's navigation and an image's
 load, which could make an administrator's browser bring a package into a frozen mirror; R-REPO-024 said "nothing else is fetched ahead"
@@ -2632,7 +2632,7 @@ development agent would revisit it if a cross-site way to send the CSRF token we
 
 ### Q-CUR-28 · The upstream is another surface: the protocol routes keep what they serve
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-037 (a remote's search never sends the query upstream), R-OCI-017 (the catalog lists cached names), R-ANS-017 (no browsing of
 uncached content; "the mirror is the only thing that reads the index"), R-NUGET-016 (the forwarded search) and R-API-081 (the owner's: a
@@ -2653,8 +2653,8 @@ as it filtered by the patterns; R-API-081 lists a stored version the rules refus
 
 ### Q-CUR-109 · The catalogue's browsing calls live in the leaf discover, and Register's adapter check lands with the adapters
 
-Status: **Decided by the development agent** — selected from the options below while building the contracts package; the owner reviews it
-at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the contracts package; it stands until the
+owner objects.
 
 Context: R-CUR-007 put the interface `Catalogue` and its types in `internal/formats/catalogue.go`. The catalogue's engine
 (`internal/remotecuration/catalogue`) and the expansion of a bulk (`internal/remotecuration/queue`) call it, and both are domain packages,
@@ -2679,8 +2679,8 @@ C and R3).
 
 ### Q-CUR-110 · The ports of the domain package speak in a repository's ID, and the decider reads no database
 
-Status: **Decided by the development agent** — selected from the options below while building the contracts package; the owner reviews it
-at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the contracts package; it stands until the
+owner objects.
 
 Context: the developer page named the ports `rules.Decider` (`Decide(repo, name, version)`, `Package(repo, name)`), `queue.Lookup` and
 `requests.Lookup` without saying what `repo` is. The repository model will hold the compiled rule set in its snapshot (R-CUR-006) and so
@@ -2700,8 +2700,8 @@ development agent would revisit the second lookup if it shows at the serve point
 
 ### Q-CUR-111 · The purge of a retired repository removes its queue and examinations and keeps its rules and requests
 
-Status: **Decided by the development agent** — selected from the options below while building the contracts package; the owner reviews it
-at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the contracts package; it stands until the
+owner objects.
 
 Context: a well-known repository the product no longer declares is retired: disabled, its row kept as a tombstone, its content purged by
 `upstream_repository_purge`, which content goes and which configuration stays decided per table and held to the schema's cascading keys by
@@ -2726,8 +2726,8 @@ step 5 (a sentence); the function in [00114_remote_curation.sql](../../internal/
 
 ### Q-CUR-40 · A refusal's count is summed on the replica and written every five seconds
 
-Status: **Decided by the development agent** — selected from the options below while building the delivery rules (package R2); the
-owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the delivery rules (package R2); it
+stands until the owner objects.
 
 Context: R-CUR-004 said the count of a client's refusals in the request list is "written with the event's throttle", once a minute per
 repository, package, version and client address. Its acceptance criterion counts two refusals within a minute as 2, which a write once a
@@ -2746,8 +2746,8 @@ point of the throttle. The development agent would revisit the period if the req
 
 ### Q-CUR-41 · The vocabulary and the compiled rules are leaves; the contract hands a format the rules; the Host records a refusal
 
-Status: **Decided by the development agent** — selected from the options below while building the delivery rules (package R2); the
-owner reviews it at the walkthrough. It changes the layering the contracts package chose (R-ARCH-002, Q-CUR-110).
+Status: **Decided by the development agent** — selected from the options below while building the delivery rules (package R2); it
+stands until the owner objects. It changes the layering the contracts package chose (R-ARCH-002, Q-CUR-110).
 
 Context: a format filters its documents by the rules of the request's repository (R-CUR-003 point 3) and refuses a package whole at its
 document, and a format may import only leaves besides the contract (R-ARCH-008). The contracts package registered `internal/remotecuration`
@@ -2768,8 +2768,8 @@ names); `internal/archtest/layers.go`, `internal/archtest/imports.go`.
 
 ### Q-CUR-42 · The places the rules decide, as built; kit check 23; OCI and Debian in the kit
 
-Status: **Decided by the development agent** — selected from the options below while building the delivery rules (package R2); the
-owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the delivery rules (package R2); it
+stands until the owner objects.
 
 Context: R-CUR-003 names three places; building them showed four details the page left open: where step 5a stands for a document, how a
 system read and the documents an artifact's gate reads are treated, how OCI's tags list is filtered, and what kit check 22 (now 23) holds
@@ -2820,7 +2820,7 @@ refused package if serving it stale were wanted.
 
 ### Q-CUR-43 · A mirror without its bound does not run, and says so
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: with R-CUR-017 a mirror's scope moved from the repository's `includePatterns` to `remote.mirror.include`, and a remote's stored
 patterns are no longer read (no migration, by the stage's rule). The bound of R-REPO-052 was checked only when a mirror was saved, and a
@@ -2843,7 +2843,7 @@ installation than one that fills.
 
 ### Q-CUR-44 · A Bastion keeps no refusal of the rules: an allow reaches its clients at once
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a Bastion keeps the main installation's `403` as the caller's URL answer for the answer period (`bastion.answers.period`, 5 min by
 default, R-BAS-020), and a feed entry ends it early: a token, principal or grants entry, or the `content` entry of a narrowing. The refusal
@@ -2865,7 +2865,7 @@ through Bastions showed in the main installation's load.
 
 ### Q-CUR-45 · A remote's stored patterns are not read into its document either
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a remote stored with include or exclude patterns (every remote saved before the rules, and `upstream/scanner-trivy`, whose
 product pattern was `aquasec/trivy-db`) kept them in its document while the snapshot ignored them. An update starts from the stored
@@ -2906,8 +2906,8 @@ that takes room without being the screen's job. The development agent would revi
 
 ### Q-CUR-131 · The tab's filters are the states as pressed buttons with their counts, and Failure as a select, in the address
 
-Status: **Decided by the development agent** — selected from the options below while building the tab Downloads (R5a); the owner reviews
-it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the tab Downloads (R5a); it stands until the
+owner objects.
 
 Context: R-CUR-018 asks for "the counts by state as filters" and "the filter **Failure** by class". The head of other lists is
 `<quader-list-head>` with a drawer of filters and chips (R-UI-100); the usage screens choose their period with pressed buttons in the
@@ -2927,8 +2927,8 @@ and the screen sends it as the API's `class`. **Rationale:** the development age
 
 ### Q-CUR-132 · A row offers Retry or Cancel by its state to whom the API lets change it, and a bulk's line stands over its rows
 
-Status: **Decided by the development agent** — selected from the options below while building the tab Downloads (R5a); the owner reviews
-it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the tab Downloads (R5a); it stands until the
+owner objects.
 
 Context: R-CUR-005 lets the person who started a row, the holders of `manage` and the administrator retry or cancel it, and a row a probe
 or a client caused whoever may fill that version; the server decides each call. A row has no member that says what the caller may do,
@@ -2950,8 +2950,8 @@ a bulk that failed before its first row was reached from nowhere.
 
 ### Q-CUR-133 · The tab reads the queue again while the repository has a row that waits or runs, keeping what is shown
 
-Status: **Decided by the development agent** — selected from the options below while building the tab Downloads (R5a); the owner reviews
-it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the tab Downloads (R5a); it stands until the
+owner objects.
 
 Context: R-CUR-018 refreshes the tab every 5 s "while something waits or runs", with **Pause automatic refresh**. The jobs list starts its
 list again at every refresh (`PagedResource.start`), which drops what **Load more** added and closes nothing because it opens nothing.
@@ -2969,7 +2969,7 @@ development agent would revisit the cap if a refresh of 500 rows shows in the AP
 
 ### Q-CUR-134 · A failure's class and step stand in words, with their value in a muted line of code below
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the opened row of the tab Downloads showed the class and the step of a failure each in words with its value beside them,
 "Step  The answer's status `status`" and "Class  Upstream error `upstream_error`": where the words and the value share a word, the line
@@ -2991,8 +2991,8 @@ development agent would revisit it if a reader asks for the values to be hidden 
 
 ### Q-CUR-150 · The strip holds the content, Upstream and Downloads for every signed-in reader; the strip counts the open requests itself
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); the
-owner reviews it at the walkthrough. It replaces Q-CUR-130.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); it
+stands until the owner objects. It replaces Q-CUR-130.
 
 Context: R-CUR-018 gives the label **Upstream** the count of open requests for those who may set rules. The API counts them in the
 capabilities (`GET …/upstream`, `openRequests`), which asks the format's catalogue and can reach the upstream (once per cache period) and
@@ -3013,8 +3013,8 @@ entries of a repository exceed a page often.
 
 ### Q-CUR-151 · One field searches and looks up; the address holds the query; the levels are a breadcrumb and links
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); the
-owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); it
+stands until the owner objects.
 
 Context: R-CUR-018 wants a search where the upstream answers one, the lookup by exact name where only that works (said plainly), and in
 mode `onlyAllowed` the lookup for a reader whose search withholds hits. R-CUR-004's refusal links `…/upstream?name=<name>`.
@@ -3039,8 +3039,8 @@ sub-section rules are written in the rule list (Q-CUR-153). **Read the index** w
 ### Q-CUR-152 · A version's acts are a word for a reader and a menu for those who decide; the rule is a column, the verdicts a word or a link
 
 Status: **Superseded by [Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands) (W-28, 2026-11-25).** Decided by the
-development agent on 2026-11-24 — selected from the options below while building the tab Upstream (R5b); the
-owner reviews it at the walkthrough.
+development agent on 2026-11-24 — selected from the options below while building the tab Upstream (R5b); it
+stands until the owner objects.
 
 Context: R-CUR-018's drawing shows a version's acts as buttons side by side ([Allow][Discard]). R-UI-163 gives a row with one action its
 word and a row with several a menu, and the layout checks refuse a table whose action cells are built two ways. Those who decide have
@@ -3065,8 +3065,8 @@ that the list is a table at 1,024 px; the badge stays its cell's first line, whi
 
 ### Q-CUR-153 · The requests panel answers by a row's menu and dialogs; the rule list is a dialog that adds sub-sections
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); the
-owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); it
+stands until the owner objects.
 
 Context: R-CUR-018 sets the requests apart with **Allow** and **Decline**; R-CUR-015's allow takes `as` and `downloadEveryVersion`, a decline
 a reason and `discard`. The rule list is "a dialog or a page section". The examined versions' verdicts are read where every stored
@@ -3088,7 +3088,7 @@ version's are (Q-CUR-146).
 ### Q-CUR-154 · The section Delivery saves `remote.delivery` alone and leads to the rules on the tab Upstream
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the settings' section (R5b);
-the owner reviews it at the walkthrough.
+it stands until the owner objects.
 
 Context: R-CUR-018 puts the mode, **Fetch for examination when someone asks** and the days of the retention into a closed section
 **Delivery** of the settings page; the mode is configuration (`repositories:write-config` or the project's Owner, R-CUR-005), the rules
@@ -3106,8 +3106,8 @@ are `manage`'s. The page's other sections save through the form's model (`settin
 
 ### Q-CUR-155 · The catalogue's own states are sentences of the screen; the upstream's own sentences stand as the upstream wrote them
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); the
-owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); it
+stands until the owner objects.
 
 Context: R-CUR-018 names the sentences of the upstream down ("until 10:42"), the budget used up ("try again in 40 s"), a document too
 large and a format without search. The API answers `503 upstream_assumed_offline`, `429 catalogue_budget_exhausted` and
@@ -3130,7 +3130,7 @@ as codes. Revisited for the sentence under the search field by [Q-CUR-166](#q-cu
 ### Q-CUR-156 · An OCI remote's stored tags are the tags its package screens list
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below when R5b's renders showed the tags an OCI
-remote had pulled as not stored; the owner reviews it at the walkthrough.
+remote had pulled as not stored; it stands until the owner objects.
 
 Context: `stored` (R-CUR-009, Q-CUR-61) was read from the live rows of `package_versions`. An OCI remote writes none: a tag it holds is
 its cache entry `<name>/_tags/<tag>` (R-OCI-036, Q-OCI-121), listed by the view `oci_remote_tags` when a client fetched it, a download
@@ -3155,7 +3155,7 @@ entry.
 ### Q-CUR-157 · A package's versions are three columns: the facts under the version, the rule under the delivery, the verdicts under the cache
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below when R5b's renders showed a package's
-versions as blocks at 1,024 px; the owner reviews it at the walkthrough.
+versions as blocks at 1,024 px; it stands until the owner objects.
 
 Context: the list of a package's versions on the tab Upstream had seven columns and the acts (**Version**, **Published**, **Size**,
 **Delivery**, **Rule**, **Cache**, **Verdicts**, Q-CUR-152). Their least widths with a cell's padding of 16 px on each side need more
@@ -3190,7 +3190,7 @@ The development agent would revisit (c) if a person asks to sort or scan by the 
 ### Q-CUR-160 · An OCI referrers tag is no version: it follows its subject
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below when the end-to-end case of the leg `oci`
-(R6) found it; the owner reviews it at the walkthrough.
+(R6) found it; it stands until the owner objects.
 
 Context: with the tag `3` of an image allowed in mode `onlyAllowed`, `docker pull` (Docker 29 with the containerd image store) fetched the
 index, the platform manifest and its layers, then asked the referrers API for the platform manifest's digest; the upstream answered 404,
@@ -3218,8 +3218,8 @@ rules: those stay versions here, since no client of the legs asks for them on a 
 
 ### Q-CUR-161 · Each format's end-to-end case is the remote's own refusal, an allow and a download ahead; what the clients print is measured
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building R6; the owner reviews it
-at the walkthrough.
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building R6; it stands until the
+owner objects.
 
 Context: R-CUR-022 named what each format's leg shows: a range resolved from a filtered document (npm, NuGet), `denied:` of `docker
 pull`, apt through the virtual repository, the newest allowed version of `ansible-galaxy`. The virtual repository's filtered Debian index
@@ -3242,7 +3242,7 @@ behaviour through a virtual repository differs from its behaviour through the re
 ### Q-CUR-162 · A Debian index APT fetched by its hash is parsed
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below when the end-to-end case of the leg `deb`
-(R6) found it; the owner reviews it at the walkthrough.
+(R6) found it; it stands until the owner objects.
 
 Context: R-DEB-023 says every `Packages` index a remote stores is parsed. The parse was enqueued only by the fill of an index at its plain
 path; APT 3.0 fetches every index by its hash when the release says `Acquire-By-Hash: yes` (the test upstream's, Debian's and Ubuntu's
@@ -3266,7 +3266,7 @@ large archive's second fetch per release shows in the upstream's quota.
 ### Q-CUR-163 · The background engine of the role api shares the caches of its read-only view
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below when the journey of the tab Upstream
-(R6) found it on the kind cluster; the owner reviews it at the walkthrough.
+(R6) found it on the kind cluster; it stands until the owner objects.
 
 Context: Q-CUR-60 lets the role `api` build a background engine at the first catalogue call. That role has built, at its start, the
 read-only view of the remote members for the explanation of a resolution (Q-ARCH-294), on the same engine code, which registers the
@@ -3292,7 +3292,7 @@ development agent would revisit it if the role `api` gets the remote engine of t
 ### Q-CUR-164 · The catalogue keeps a page that found nothing only when it asked the upstream
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below after R6's builder recorded that a Debian
-lookup made before the remote's index was parsed stayed empty for up to five minutes; the owner reviews it at the walkthrough.
+lookup made before the remote's index was parsed stayed empty for up to five minutes; it stands until the owner objects.
 
 Context: the catalogue kept every page for `proxy.catalogue.cache_ttl` (300 s) per replica (R-CUR-008), a not-found as well. The period
 protects the upstream's budget: a second identical call sends no request. A Debian remote's catalogue sends none at all; it answers from
@@ -3319,7 +3319,7 @@ on the catalogue) and by the leg `deb` (`TestDebCuration_R_CUR_004_…`, which w
 ### Q-CUR-165 · A level the upstream does not have says so, with the format's naming rule and one suggestion built from it
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below after the owner's report of 08:05 ("Die
-Suche nach meinem namespace scheitert."); the owner reviews it at the walkthrough.
+Suche nach meinem namespace scheitert."); it stands until the owner objects.
 
 Context: on the owner's installation the tab **Upstream** of the Docker Hub remote, at the namespace entered by name `guided-traffic`,
 said "This level lists no package." Docker Hub's namespace is `guidedtraffic`: its namespaces hold no hyphen, and its listing
@@ -3374,7 +3374,7 @@ R-ANS-047, [formats/debian.md](formats/debian.md) R-DEB-036; [architecture.md](a
 ### Q-CUR-166 · The hint under the upstream search is a code the screen says in its language
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below after its own look at the renders of the
-unknown level (09:10); the owner reviews it at the walkthrough.
+unknown level (09:10); it stands until the owner objects.
 
 Context: under "Upstream durchsuchen" the German screen of a Docker Hub remote read "Docker Hub's repository search, which its operator
 does not document; an official image is library/<name>." The capabilities carried `searchNote` and `searchReason`, English sentences
@@ -3437,7 +3437,7 @@ R-DEB-036; the API's `UpstreamCatalogue.searchHint`. Code: `SearchHint` in
 ### Q-CUR-167 · A bulk's expansion reaches the hosts the catalogue reaches; a row's fetch reaches no more
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below after the owner's report of 11:05 on the
-UI development profile; the owner reviews it at the walkthrough.
+UI development profile; it stands until the owner objects.
 
 Context: the owner started "Download every version…" of `guidedtraffic/valkey-operator` on `upstream/docker-hub`. The preview listed 100
 versions; the bulk failed within seconds with `foreign_host_denied` at the step `status`: "The upstream document points to the host
@@ -3470,7 +3470,7 @@ way; the development agent would revisit (b) if bulks are found to load an upstr
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below after the owner's report of 11:05; it
 revisits (c) of [Q-CUR-132](#q-cur-132--a-row-offers-retry-or-cancel-by-its-state-to-whom-the-api-lets-change-it-and-a-bulks-line-stands-over-its-rows).
-The owner reviews it at the walkthrough.
+It stands until the owner objects.
 
 Context: the owner's bulk failed before it queued a row. The tab showed "There is no download yet.", the top bar's panel "Running (0)",
 and the notice of the start had promised "its rows wait in the tab Downloads". A bulk was reachable only from a row's origin **Bulk**,
@@ -3501,7 +3501,7 @@ must find it whatever happened to it; the development agent would revisit (b) if
 ### Q-CUR-169 · A download failure is said in the screen's language from its code; the server's English sentence folds under it
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below after its own look at the renders of
-Q-CUR-168 (12:10); the owner reviews it at the walkthrough.
+Q-CUR-168 (12:10); it stands until the owner objects.
 
 Context: the German tab Downloads read, under "Die Versionsliste von npm public registry konnte nicht gelesen werden", "Unerwartete
 Antwort des Upstreams: The download failed at the step status. The upstream document points to the host
@@ -3591,7 +3591,7 @@ R-CUR-018 (the opened row and bulk, the dash); the API's `RemoteDownloadFailure.
 
 ### Q-CUR-170 · A rate-limited attempt hands its row back, and the upstream's limit holds the repository's queue
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's report of 2026-11-25 (06:31, the bulk "Every version of guidedtraffic/s3-encryption-proxy", 315 versions, on a remote
 of Docker Hub without a credential): "Ich glaube der Download ist fertig aber das UI für Downloads spiegelt das nicht." The tab was not
@@ -3624,7 +3624,7 @@ pass shares the hold (Q-CUR-173, revisited).
 
 ### Q-CUR-171 · A run waits out a limit of at most 10 s; a longer one ends its attempt
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3643,7 +3643,7 @@ belongs to the queue, which spaces it out.
 
 ### Q-CUR-172 · The limit's time is the upstream's, else the queue's back-off; then one row asks first
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Docker Hub counts the pulls of a caller without an account per address over a rolling window; on 2026-11-25 it reported the
 development machine's address at 0 of 100 pulls per hour (`ratelimit-limit: 100;w=3600`), and its `429` named no time that Quader reads
@@ -3665,7 +3665,7 @@ revisit the cap of an hour if the owner wants the queue to resume sooner after a
 
 ### Q-CUR-173 · The limit is a row per repository of a table of its own, transient, and apart from the mirror's
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3686,7 +3686,7 @@ starts no pass while the row's `until` lies ahead. A repository without a mirror
 
 ### Q-CUR-174 · A limit's failure keeps the upstream's answer and the headers of the limit, and no other
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the failure of a rate limit carried its class, its code and a `Retry-After` only; the address, the status, the body and the
 headers of the answer were dropped, so the screen could not show the upstream's own words. Docker Hub documents `RateLimit-Limit`,
@@ -3707,7 +3707,7 @@ agent would add a header to the list when a registry's own header of its limit i
 
 ### Q-CUR-175 · The list answers the limit beside its counts, for every reader
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3723,7 +3723,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-CUR-176 · The top bar's panel lists the queues a limit holds, from the limits' rows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the panel of T-26 lists the downloads whose bodies are in flight (R-OPS-049); a queue a limit holds has none, so it said "No
 download from an upstream is running" while 206 rows waited, which read as "done".
@@ -3744,7 +3744,7 @@ development agent would revisit (b) if a queue that waits for a place is ever mi
 
 ### Q-CUR-180 · Docker Hub's and Quay's tags are listed in the tag order
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. It answers the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It answers the
 owner's word of 2026-11-25 ("ich wünsche, dass unsere Software automatisch erkennt, dass 4.16.6 höher ist als 4.2.8, die Darstellung von
 Versionen ist default von der neusten zur ältesten") for the tab Upstream and a bulk, and revises the catalogue's "Docker Hub and Quay as the
 API answers them" of R-OCI-038.
@@ -3769,7 +3769,7 @@ tags but tells nothing else. **Applied in the spec:** R-CUR-007, R-CUR-010, [for
 
 ### Q-CUR-181 · A bulk's rows are listed in the order they run
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the tab Downloads lists the rows newest first, by their creation time and then by their id descending. A bulk's rows share one
 creation time (in the owner's installation all 315 rows of the bulk had one), so they were listed by id descending: the reverse of the order
@@ -3786,8 +3786,8 @@ Code: `RemoteDownloadList` in [remote_downloads.sql](../../internal/meta/postgre
 
 ### Q-CUR-182 · The version filter of the catalogue finds a version by the name of its tag
 
-Status: **Decided by the development agent** (2026-11-25), on the owner's finding at the tab Upstream; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent** (2026-11-25), on the owner's finding at the tab Upstream; it stands until the
+owner objects.
 
 Context: the owner opened `@firebase/ai` on the tab Upstream of `upstream/npmjs` and found a run of muted names and versions above its
 versions (`caching-fdc 2.3.0-caching-fdc.9f17eac6e · canary 2.10.0-canary.bfb9accdc · … · latest 3.1.0 · next 3.1.0-2026…`): "Was soll
@@ -3813,8 +3813,8 @@ badge on the row of the version it names…` ([remote-upstream.spec.ts](../../we
 
 ### Q-CUR-190 · A package's bulk takes a range of versions by two bounds in the format's own order
 
-Status: **Decided by the development agent** (2026-11-25, working paper W-28, package 3) — selected from the options below; the owner
-reviews it at the walkthrough. It answers the owner's words "Es muss möglich sein, nur einfach alle versionen herunterzuladen, sondern alle
+Status: **Decided by the development agent** (2026-11-25, working paper W-28, package 3) — selected from the options below; it stands until the
+owner objects. It answers the owner's words "Es muss möglich sein, nur einfach alle versionen herunterzuladen, sondern alle
 Versionen ab einer bestimmten Version" and "ggf. AB einer bestimmten Version, oder bis zu einer bestimmten Version".
 
 Context: a bulk of a package took the newest `maxVersions`, without and with pre-releases; nothing bounded it by version. Every format
@@ -3839,7 +3839,7 @@ edge; no function of the frozen format contract is added).
 
 ### Q-CUR-191 · The range is applied first, then the pre-releases, then the newest maxVersions, then maxBytes
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
 Context: the planner of a worker applied the pre-releases and `maxVersions` while it paged the catalogue, the expansion `maxBytes`; the
 preview counted one page of `maxVersions`. The range's versions may lie past the newest `maxVersions` (the oldest of a long list). R-CUR-010
@@ -3860,7 +3860,7 @@ named a bound `newest (all)` that the API never had as a member: it is `maxVersi
 
 ### Q-CUR-192 · A bound is a version the format ranks; a string that is no version lies outside every range
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
 Context: a bound need not be listed by the upstream (a person types "from 5.0" before 5.0.0 exists, or below a major that is not out),
 but it must have a place in the order. OCI's canon (R-CUR-006) accepts every tag, `latest` and `main` among them, which the tag order
@@ -3880,7 +3880,7 @@ ranks (R-API-029). **Applied in the spec:** R-CUR-010; [api/openapi.yaml](../../
 
 ### Q-CUR-193 · The bulk keeps its range, and the tab Downloads says it in the bulk's line
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
 Context: a bulk is expanded step by step by the dispatch (R-CUR-010), so the range must outlive the `POST`; the tab Downloads lists a
 person's bulks and starts a failed one again (Q-CUR-168).
@@ -3899,7 +3899,7 @@ R-CUR-010, R-CUR-011 (the table), R-CUR-012 (`bounds`), R-CUR-018; [database.md]
 
 ### Q-CUR-194 · The preview offers the opened package's versions for the two bounds and takes any version typed
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
 Context: the dialog **Download every version…** is opened from the head of an opened package (`upstream-package.ts`), which lists the
 newest 100 versions; another package of work rebuilds that head, so the dialog is opened as before, with the package's name alone.
@@ -3988,7 +3988,7 @@ up a sync that stores nothing. **Applied in the spec:** R-CUR-014 stays; R-CUR-0
 
 ### Q-CUR-244 · A sync's run leaves out what is stored as a version row; an OCI tag is queued again
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
 Context: a repeated bulk re-plans every version: each row's run reads the package document again (one conditional request per version
 and run for npm, NuGet, Ansible Galaxy). A version row's content does not change once stored; an OCI tag is a cache entry that can move.
@@ -4017,7 +4017,7 @@ Test: `TestR_CUR_027_ASyncFetchesATagThatMovedAgain`.
 
 ### Q-CUR-246 · A repository's syncs stop at a byte bound of their own
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
 Context: no repository-wide byte bound applies to queue work (quotas, R-STOR-029, are not built: H-506); `remote.mirror.maxBytes` is the
 mirror's, frozen for an Owner (Q-REPO-142).
@@ -4033,7 +4033,7 @@ mirror's, frozen for an Owner (Q-REPO-142).
 
 ### Q-CUR-247 · A sync's bulks and rows carry the origin sync, ranked with a bulk's
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4045,7 +4045,7 @@ Status: **Decided by the development agent** (2026-11-25) — selected from the 
 
 ### Q-CUR-248 · A sync is not edited; one sync per subject
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
 **Choice:** a sync is paused, resumed, run and removed; to change its bounds it is removed and set up again from the preview, which shows
 what the new one would fetch. One sync per level and subject (`remote_download_syncs_subject`); a second answers `409 already_synced`
@@ -4054,7 +4054,7 @@ agent would revisit an edit once a person keeps many syncs whose bounds change o
 
 ### Q-CUR-249 · Syncs are data; a retired repository keeps them and they do not run
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4066,7 +4066,7 @@ spec:** R-CUR-021. Code: [tables_remote_curation.go](../../internal/meta/postgre
 
 ### Q-CUR-250 · The tab Downloads lists the syncs over the bulks; the bulk dialog offers Once and Keep in sync
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4083,7 +4083,7 @@ R-CUR-027. Code: [download-preview-dialog.ts](../../web/src/app/features/reposit
 
 ### Q-CUR-260 · The README is a call of its own; the facts ride on the lookup
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4099,7 +4099,7 @@ filter, which would repeat the README's request, so it is a call of its own. **A
 
 ### Q-CUR-261 · The README is of the version the facts name
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4114,7 +4114,7 @@ pick asks that version's README (one catalogue request, charged to the budget). 
 
 ### Q-CUR-262 · Debian shows the short description the parse keeps, and no more
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4128,7 +4128,7 @@ is not written (Q-CUR-62). **Applied in the spec:** R-CUR-028, R-DEB-036. Gap: H
 
 ### Q-CUR-263 · An image shows no README, and nothing is fetched for one
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4140,7 +4140,7 @@ README lives in its layer and is not fetched. **Applied in the spec:** R-CUR-028
 
 ### Q-CUR-264 · npm's README is handed over by the lookup
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4151,7 +4151,7 @@ Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected 
 
 ### Q-CUR-265 · A README on a host the repository does not reach is an answer, not a failure
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4164,7 +4164,7 @@ one unit of the catalogue's budget, as every refused catalogue request does (H-2
 
 ### Q-CUR-266 · The wiki check of the README is the handler's
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4175,7 +4175,7 @@ Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected 
 
 ### Q-CUR-267 · A package the rules block still shows its documentation
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4223,8 +4223,8 @@ revises [Q-CUR-157](#q-cur-157--a-packages-versions-are-three-columns-the-facts-
 
 ### Q-CUR-202 · The switch is one operation of the server
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below while building W-28's switches; the owner
-reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below while building W-28's switches; it stands until the
+owner objects.
 
 Context: what a subject inherits is known only against the rules as stored; the screen's copy can lag the snapshot, and a second person
 can decide meanwhile.
@@ -4242,7 +4242,7 @@ that every rule write takes. A switch to the state its subject has already, with
 
 ### Q-CUR-203 · The package's switch asks Keep or Reset when its versions have rules
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4257,8 +4257,8 @@ most cases. **Applied in the spec:** R-CUR-024.
 
 ### Q-CUR-204 · A change to onlyAllowed offers the stored packages the mode decides; the server writes them before the mode
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below, under the owner's d1 = b; the owner
-reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below, under the owner's d1 = b; it stands until the
+owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4272,7 +4272,7 @@ a failed `PATCH` after `allow-stored` is seen. **Applied in the spec:** R-CUR-02
 
 ### Q-CUR-205 · The offer names the first six and allows all or none
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4285,7 +4285,7 @@ R-CUR-025. Code: [delivery-mode-dialog.ts](../../web/src/app/features/repositori
 
 ### Q-CUR-206 · A writer of the configuration who may not write rules changes the mode without the offer
 
-Status: **Decided by the development agent on 2026-11-25**; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25**; it stands until the owner objects.
 
 The mode is configuration (`repositories:write-config`, the project's Owner) and the rules are `manage`'s (R-CUR-005); a
 `repository-admin` sets the mode and no rule. Such a caller reads the summary (`GET delivery-rules/summary` admits the writers of the
@@ -4294,8 +4294,8 @@ R-CUR-005, R-CUR-025.
 
 ### Q-CUR-207 · max_rules 50,000; a package's version rules a sorted slice; the store compiles only what can decide the subject
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below and held by a measurement; the owner
-reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below and held by a measurement; it stands until the
+owner objects.
 
 Context: `allow-stored` writes a rule per stored package, so `max_rules` bounds how large a cache can change to `onlyAllowed` with its
 packages kept. Every rule write compiled the repository's whole rule set inside its transaction, and the first version rule of a package
@@ -4314,7 +4314,7 @@ ms; of 50,000 version rules on as many packages 6.56 MB plus the names; `allow-s
 
 ### Q-CUR-208 · Every rule of a bulk write records its own event
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4326,7 +4326,7 @@ of a large `allow-stored` are seen to lag. **Applied in the spec:** R-CUR-019, R
 
 ### Q-CUR-209 · A change to allExceptBlocked is a confirmation with the counts of the rules
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4351,8 +4351,8 @@ spec:** R-CUR-001, R-CUR-026. Code: [rules.go](../../internal/remotecuration/rul
 
 ### Q-CUR-221 · The bounds are compared in the format's order; the catalog hands it to the rules
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below while building W-28's range; the owner
-reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below while building W-28's range; it stands until the
+owner objects.
 
 Context: the rules' store, the replica's rule set and the replay of a restore must compare versions without importing the format
 registry; P3's range of a bulk compares with the view adapter's `Compare` through `queue.Order`.
@@ -4371,7 +4371,7 @@ spec:** R-CUR-026; [decisions.md](../decisions.md) ADR-283. Code: [version_range
 
 ### Q-CUR-222 · Outside the range is a reason of its own
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4397,7 +4397,7 @@ spec:** R-CUR-026. Code: [version_range.go](../../internal/remotecuration/versio
 
 ### Q-CUR-224 · The package's decision of a ranged allow is delivered
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4409,7 +4409,7 @@ R-CUR-026. Code: [range.go](../../internal/remotecuration/rules/range.go) `Empty
 
 ### Q-CUR-225 · A narrowed range is journaled, and the replay keeps the narrower
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4421,7 +4421,7 @@ Status: **Decided by the development agent on 2026-11-25** — selected from the
 
 ### Q-CUR-226 · The mirror keeps its newest versions among what the rules deliver
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4435,7 +4435,7 @@ Status: **Decided by the development agent on 2026-11-25** — selected from the
 
 ### Q-CUR-227 · Debian: the remote's guide names the virtual repository whenever rules can refuse a version
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 Context: R-DEB-036 said the client setup of a Debian remote in mode `onlyAllowed` names the virtual repository; no setup or guide said
 it. A range refuses versions in mode `allExceptBlocked` too.
@@ -4450,7 +4450,7 @@ it. A range refuses versions in mode `allExceptBlocked` too.
 
 ### Q-CUR-228 · The range is set in a dialog under the package's switch, with the download dialog's fields
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4464,7 +4464,7 @@ Status: **Decided by the development agent on 2026-11-25** — selected from the
 
 ### Q-CUR-229 · A bound is the canonical text, and the refusals are the bulk's
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4477,7 +4477,7 @@ Ansible Galaxy); NuGet's canon has none. **Applied in the spec:** R-CUR-026. Cod
 
 ### Q-CUR-230 · An image with a range routes a manifest by digest through its delivered tags
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4490,8 +4490,8 @@ version rules. **Applied in the spec:** R-CUR-026; [formats/oci.md](formats/oci.
 
 ### Q-CUR-80 · A download of one version runs before the catalogue: the call that names its files is a contract interface of its own
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); the owner reviews
-it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+owner objects.
 
 Context: R-CUR-011's run starts from the row's probe, else from the format's `Catalogue.VersionProbe` (Q-CUR-109), and a bulk is
 expanded through the catalogue's interface. The catalogue's package (R3) is not built: no format's adapter implements `formats.Catalogue`,
@@ -4516,8 +4516,8 @@ R-ARCH-008 (the contract block); [../developer/remote-curation.md](../developer/
 
 ### Q-CUR-81 · The step of a failure is the exchange's where an exchange failed
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); the owner reviews
-it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+owner objects.
 
 Context: R-CUR-011 lists `plan` (reading the documents that name the files) beside the steps of one exchange (`resolve`, `connect`,
 `tls`, `request`, `status`, `body`) and its acceptance wants a 503 of the stub shown as step `status`. The first attempt of a version reads
@@ -4537,8 +4537,8 @@ status, the excerpt, the Retry-After) and `proxy.Describe` maps any error of a f
 
 ### Q-CUR-82 · The bound of running rows holds across replicas by the repository's row lock
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); the owner reviews
-it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+owner objects.
 
 Context: R-CUR-011 starts rows at an insert, at the end of another row's run and in the dispatch task, on any replica, at most
 `proxy.downloads.per_repository` at once. Transactions run in READ COMMITTED: two starts that count the running rows at once would both
@@ -4556,8 +4556,8 @@ start one.
 
 ### Q-CUR-83 · A probe without a version is a row named by its file; a run that reaches its timeout is a bound
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); the owner reviews
-it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+owner objects.
 
 Context: `remote_download_one_active` keeps one waiting or running row per repository, name and version, and an OCI blob's HEAD names a
 file of no version (`version` ''). Two blobs of one image would be one row. Separately, a run is a job of 30 minutes (R-REPO-065's bound),
@@ -4576,8 +4576,8 @@ by default.
 
 ### Q-CUR-84 · A client's failed fetch is recorded on the fetch's own failure, once per flight
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); the owner reviews
-it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+owner objects.
 
 Context: Q-CUR-19 records a client's failed fetch as a row of origin `client`, at most once per repository and download per replica and
 minute.
@@ -4595,8 +4595,8 @@ collapsed waiter that receives the leader's result.
 
 ### Q-CUR-85 · The usage store records a bulk under `system`; the person is the row's and the event's
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); the owner reviews
-it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+owner objects.
 
 Context: R-CUR-010 records a bulk "under the subject `system` with the person named in the row and the usage store's `startedBy`". The
 usage store (`usage_bucket`) has no such column; a background request without a charge is recorded under `system` already (Q-LIM-19).
@@ -4615,7 +4615,7 @@ revisit it if an administrator needs the usage overview to name who caused syste
 ### Q-CUR-140 · An examination row names the files its runs stored; a discard removes what belongs to the version alone
 
 Status: **Decided by the development agent** — selected from the options below while building the requests and the examination (R2b);
-the owner reviews it at the walkthrough.
+it stands until the owner objects.
 
 Context: a discard and the retention task remove "the stored files of a version" (R-CUR-016) for every format with a remote class. The
 generic package rows link a version to its items for npm, NuGet, Debian and Ansible Galaxy; an OCI remote writes no version rows (a tag is
@@ -4635,8 +4635,8 @@ no tag needs any more.
 
 ### Q-CUR-141 · The newest versions of a package are named by a bulk of the request or of the allow
 
-Status: **Decided by the development agent** — selected from the options below while building the requests (R2b); the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the requests (R2b); it stands until the
+owner objects.
 
 Context: a request for a package examines its newest versions that are no prereleases, and an allow of a package without
 `downloadEveryVersion` downloads its newest version (R-CUR-015). The catalogue (R3) is not built, and only a worker holds the upstream
@@ -4660,8 +4660,8 @@ the catalogue's; naming the version at the ask stays the revisit above.
 
 ### Q-CUR-142 · A write that widens the rules removes the examination rows it comes to deliver; the task catches the rest
 
-Status: **Decided by the development agent** — selected from the options below while building the examination (R2b); the owner reviews it
-at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the examination (R2b); it stands until the
+owner objects.
 
 Context: an examination row goes "when the rules come to deliver the version" (R-CUR-016). A rule's subject can be narrower or wider than
 the rows it touches: a package allow beside a version block keeps that version refused, and a section allow covers many names. The mode is
@@ -4679,8 +4679,8 @@ written by the repository service, which knows nothing of examinations.
 
 ### Q-CUR-143 · A decline discards what its own examination stored and cancels what it still fetches
 
-Status: **Decided by the development agent** — selected from the options below while building the requests (R2b); the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the requests (R2b); it stands until the
+owner objects.
 
 Context: a decline with `discard` discards "what was stored for its examination" (R-CUR-015). A package's entry is one subject among others:
 a version of the same package may be examined for another entry, or have been fetched by a client before a rule refused it.
@@ -4696,8 +4696,8 @@ a version of the same package may be examined for another entry, or have been fe
 
 ### Q-CUR-144 · The replay of a discard makes the rows due and queues the retention task; it removes nothing itself
 
-Status: **Decided by the development agent** — selected from the options below while building the retention (R2b); the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the retention (R2b); it stands until the
+owner objects.
 
 Context: a restore replays `remote.examination.discarded` so that content discarded after the restore point does not come back
 (R-CUR-016). A replay handler runs in a transaction of the restored database while no replica serves, holds no item store, no format hook and
@@ -4715,7 +4715,7 @@ no snapshot of the rules, and never deletes content (R-HA-054).
 ### Q-CUR-145 · Until the catalogue is wired, an ask is not checked against the upstream
 
 Status: **Decided by the development agent** — selected from the options below while building the requests (R2b), before the catalogue
-(R3) lands; the owner reviews it at the walkthrough.
+(R3) lands; it stands until the owner objects.
 
 Context: the subject of an ask is checked by the catalogue's lookup, so a typo cannot become a request (`404 catalogue_not_found`,
 R-CUR-015). The catalogue is built beside R2b.
@@ -4735,8 +4735,8 @@ cannot be asked answers the catalogue's error (`catalogueLookup` in [wire_upstre
 
 ### Q-CUR-146 · The list names the versions an entry's examination stored; their verdicts are the stored versions'
 
-Status: **Decided by the development agent** — selected from the options below while building the requests' list (R2b); the owner reviews
-it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the requests' list (R2b); it stands until the
+owner objects.
 
 Context: the list of R-CUR-015 carried a member `verdicts`. The verdicts of a stored version (vulnerability findings, the malware verdict,
 the signatures) are answered by their own services for every stored version (R-API-081, R-VULN-019, R-MAL-022, R-SIG-034), each with its
@@ -4753,8 +4753,8 @@ visibility.
 
 ### Q-CUR-147 · The mirror's admission asks the rules for a pass, never for a row of the queue
 
-Status: **Decided by the development agent** while building the examination (R2b): a defect of how R2 and R4 met; the owner reviews it at the
-walkthrough.
+Status: **Decided by the development agent** while building the examination (R2b): a defect of how R2 and R4 met; it stands until the
+owner objects.
 
 Context: the admission of a background fill (`MirrorHost.admitted`) asked the delivery rules for every fill, so a row of the download queue
 of a version the rules do not deliver ended `refused` and stored nothing, against R-CUR-014 ("A download ahead does not depend on the
@@ -4770,8 +4770,8 @@ rules"). It was found by the examination's integration case.
 
 ### Q-CUR-148 · Every person's ask is recorded; the last asker who withdraws ends an entry no client was refused
 
-Status: **Decided by the development agent** — selected from the options below while building the requests (R2b); the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the requests (R2b); it stands until the
+owner objects.
 
 Context: R-CUR-019 names `remote.request.created` and `remote.request.withdrawn`; R-CUR-015 names the state `withdrawn` and says that an
 entry with no asker and no refusal is removed after `request_retention`.
@@ -4787,8 +4787,8 @@ entry with no asker and no refusal is removed after `request_retention`.
 
 ### Q-CUR-60 · The catalogue's upstream is lent by the mirror host, which the roles of the management API now build
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+owner objects.
 
 Context: R-CUR-008 wants every catalogue request to go through the repository's upstream client with its egress rules, credential policy,
 circuit and a background slot, and a document answered from the stored copy or read without storing. The developer page put the lent
@@ -4811,8 +4811,8 @@ development agent would revisit (b) if the background engine's memory shows on `
 
 ### Q-CUR-61 · A row's stored state is what the repository holds; the stored version's verdicts stay the version view's
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+owner objects.
 
 Context: R-CUR-009 lists `stored` (`none`, `partial`, `whole`, for OCI the platforms held) and the stored version's gate verdicts (malware,
 vulnerabilities, signatures) on every row. Whether a version is held whole needs the upstream's list of its files, and the three verdicts
@@ -4830,8 +4830,8 @@ can open it. The development agent would revisit (b) when R5b's screen needs the
 
 ### Q-CUR-62 · Debian searches the name, Provides and the short description; the long descriptions and "Read the index" wait
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+owner objects.
 
 Context: R-DEB-036 searches the long descriptions of `i18n/Translation-en` too, parsed as an index of their own, and offers **Read the
 index**, a queue row that downloads a suite's release and indexes. Both change what the remote's parse and its queue run walk: every place
@@ -4852,8 +4852,8 @@ own areas. The development agent would revisit it with R5b, whose Debian screen 
 
 ### Q-CUR-63 · The levels a repository has: a registry's catalog is a root of packages; a namespace or a project is entered by name
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+owner objects.
 
 Context: `CatalogueCaps.Levels` names the kinds of levels above a package. An OCI registry without a preset lists its images at its root
 (`_catalog`), with no level above an image; Docker Hub's and Quay's namespaces, npm's scopes and GitLab's projects are not listable
@@ -4873,8 +4873,8 @@ if a second registry kind needs it.
 
 ### Q-CUR-64 · A document is read whole up to the bound; a cursor travels base64url; the preview and the bulk read larger pages
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+owner objects.
 
 Context: R-CUR-008 says a document is at most `proxy.catalogue.max_document_bytes` and parsed as a stream. The engine's request reads a
 body into memory up to its bound, and the formats' parsers take bytes.
@@ -4891,8 +4891,8 @@ development agent would revisit (b) when a replica's memory shows it.
 
 ### Q-CUR-65 · A bulk and a preview read the catalogue; a preview is one page of the bulk's bound
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); the owner reviews it at
-the walkthrough.
+Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+owner objects.
 
 Context: R4 expanded a package's bulk through the format's mirror plan (Q-CUR-80) and answered a section `400 catalogue_not_offered`;
 R-CUR-007 says a bulk expands through `Package` and `Children`, never a second lister.

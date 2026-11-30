@@ -2476,11 +2476,11 @@ Acceptance criteria:
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the owner reviews the choices at the walkthrough.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
 
 ### Q-ANS-1 · One format `ansible` at `/api/ansible/`, on the page `formats/ansible.md` with the prefix `R-ANS`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2498,7 +2498,7 @@ became publishable (then they would be their own package kind inside the same fo
 
 ### Q-ANS-2 · What this work builds and what stays
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2513,7 +2513,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-3 · The protocol routes are below the repository URL itself; the root answers the discovery document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2531,7 +2531,7 @@ trailing component (the e2e set proves 2.17.14 and 2.21.6).
 
 ### Q-ANS-4 · The authorization scheme `Token` is accepted on the routes that declare it
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2551,7 +2551,7 @@ a second format needs a non-standard scheme (then the flag would name the scheme
 
 ### Q-ANS-5 · Collection names are lower case, versions are semantic versions, the archive has one canonical path
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2568,7 +2568,7 @@ exact. The development agent would revisit it when a real source holds a name ou
 
 ### Q-ANS-6 · Roles are served by translation from a remote only; collections are the stored artifact
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2587,7 +2587,7 @@ specified.
 
 ### Q-ANS-7 · Role archives are pulled from the hosts of the role's versions and cached without a digest
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2604,7 +2604,7 @@ bytes prove unstable for a tag (then a cached copy diverges from the source; H-8
 
 ### Q-ANS-8 · A publish is processed in the request; the import task is a stored record
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2621,7 +2621,7 @@ would revisit it when archives routinely take longer than the request timeout.
 
 ### Q-ANS-9 · A published version is immutable; a deleted one leaves a tombstone
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2638,7 +2638,7 @@ number reuse (then a policy flag).
 
 ### Q-ANS-10 · The version document leaves out the plugin listing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2655,7 +2655,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-11 · The upstream URL is an API root, and the adapter reads it as a discovery document
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2671,7 +2671,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-12 · A remote stores the version list in pages of 100 and cuts the client's page when it serves
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2687,7 +2687,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-13 · The announced SHA-256 is always verified; the first recorded digest stays
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2703,7 +2703,7 @@ Revisit if the engine gains a per-path announced-digest store.
 
 ### Q-ANS-14 · Signatures pass through; Quader signs nothing and verifies nothing
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded in part** on 2026-11-21 by the owner's decisions on signatures: Quader verifies and shows the signatures, and a local
 version accepts them through the management API ([signatures.md](../signatures.md) R-SIG-031,
 [Q-SIG-37](../signatures.md#q-sig-37--ansible-signatures-of-a-local-version-arrive-through-the-management-api)); it still signs
@@ -2726,7 +2726,7 @@ sets `--keyring`.
 
 ### Q-ANS-15 · No vulnerability adapter; the state is `not_covered`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2742,7 +2742,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-16 · A mirror of the collection index is offered; it keeps what the patterns select
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2759,7 +2759,7 @@ measured.
 
 ### Q-ANS-17 · The hub token exchange is a separate optional interface, built after the core class
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2776,7 +2776,7 @@ Red Hat account allows a run against the service.
 
 ### Q-ANS-18 · The virtual merge unions the versions and lets the first tier win per version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2792,7 +2792,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-19 · Role ids in a virtual repository name their member
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2806,7 +2806,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-20 · The import task of a publish through a virtual repository is read through the virtual repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2819,7 +2819,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-21 · The Galaxy import is one more `Format` of the importer, collections only
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2835,7 +2835,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-22 · The setup writes the token as an environment variable, not into `ansible.cfg`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2849,7 +2849,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-23 · The test strategy: a counting stub, integration areas per class, and an e2e set `ansible` with two client images
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2863,7 +2863,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-24 · The format has four tables and a configuration section
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2876,7 +2876,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-25 · No exposure rules, no Bastion and no vulnerability matching for the format in this phase
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2894,7 +2894,7 @@ Q-BAS-175; built). The statements about exposure rules and vulnerability matchin
 
 ### Q-ANS-26 · The reindex of a local repository is a job that reads the two documents of each archive
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2907,7 +2907,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-27 · Errors are rendered in the Galaxy shape by route
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2920,7 +2920,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-28 · A collection archive is validated for consistency, not only for identity
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2934,7 +2934,7 @@ is refused (the e2e images build one).
 
 ### Q-ANS-29 · The Galaxy error shape renders the registry code without its prefix
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2951,7 +2951,7 @@ client reads `code`.
 
 ### Q-ANS-30 · A collection archive is read in one pass under the core's bounds
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2970,7 +2970,7 @@ the crafted inputs of the kit are streams. Revisit if a real collection is refus
 
 ### Q-ANS-31 · The tables carry no revision column; the ETag follows the generic package row
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2984,7 +2984,7 @@ a document is rendered from a row that no package change touches.
 
 ### Q-ANS-32 · The reindex is an optional interface of the data port, not a hook of the contract
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3000,7 +3000,7 @@ format needs the same shape.
 
 ### Q-ANS-33 · The data port speaks repository ids and the values of a rows leaf
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3015,7 +3015,7 @@ can write its event (R-ANS-018). Revisit never: the rule is architectural.
 
 ### Q-ANS-34 · A collection is published through the Galaxy route only; a raw body is the scripted form
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3029,7 +3029,7 @@ for. The screens (R-ANS-026) show the publish command instead of a dialog. Revis
 
 ### Q-ANS-35 · A document is computed per request and its validator is a digest of its bytes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3043,7 +3043,7 @@ once per command. Revisit if a list of a very large collection shows up in a pro
 
 ### Q-ANS-36 · A role is a package of the core's name machinery, named role/ and its id
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3065,7 +3065,7 @@ the package by its display name `<owner>.<name>`, say which name the rules see, 
 
 ### Q-ANS-37 · A fetched archive is held to the identity of its path; `requires_ansible` is not compared
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3080,7 +3080,7 @@ the contract hands the fill hook a read port.
 
 ### Q-ANS-38 · The first digest of a version stays only while its archive is cached
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3098,7 +3098,7 @@ Revisit if the audit shows an upstream that republishes versions as a habit.
 
 ### Q-ANS-39 · A remote reads the version list at the upstream's page size, starting with the first page
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3112,7 +3112,7 @@ variant space stays bounded: offsets below 51,200 (512 pages of 100), a page num
 
 ### Q-ANS-40 · The role host rule is applied twice: when a version list is stored and when it is served
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3127,7 +3127,7 @@ bytes), from the configuration of the replica that was bound last ([H-858](#h-85
 
 ### Q-ANS-41 · A restore without remote caches deletes the recorded digests with the cache
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3140,7 +3140,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-42 · The gate of an archive reads the recorded digest through the port, without the facts of the item lookup
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3154,7 +3154,7 @@ budget test of the Galaxy downloads shows the statement (the integration area `q
 
 ### Q-ANS-43 · The roles of the source are reported once per run, with the first collection
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3169,7 +3169,7 @@ source and not to a package: a run-level note then earns the report field of (b)
 
 ### Q-ANS-44 · A merge that could not ask a member fails instead of serving a partial list
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3184,7 +3184,7 @@ H-348): a local-first repository would then serve the members that answered.
 
 ### Q-ANS-45 · The digest conflict is looked for in the versions a local and a remote member share
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3200,7 +3200,7 @@ the one of a version read at least once ([H-861](#h-861--the-digest-conflict-cou
 
 ### Q-ANS-46 · A publish through a virtual repository runs the local handler on the target and rewrites the task address
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3215,7 +3215,7 @@ rewrite fails then.
 
 ### Q-ANS-47 · The conflict counter's label is `repo`, and the format has one `Bind`
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3229,7 +3229,7 @@ add their families to that one function (`virtual_metrics.go` registers the virt
 
 ### Q-ANS-48 · The setup snippets: ids by the core's convention, a `hostname` template function, and PowerShell and cmd forms of the token variable
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3246,7 +3246,7 @@ format needs a host-bound credential in a form `hostname` cannot give.
 
 ### Q-ANS-49 · The client images: the Python each release supports, every dependency pinned, no credential and no CA baked in
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3262,7 +3262,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-50 · The client pods: the dev CA by environment variable, every command in a clean home
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3277,7 +3277,7 @@ scenario needs the public store (a client that reaches a host outside the cluste
 
 ### Q-ANS-51 · The hub exchange is the optional interface CredentialExchanger, and the engine sends the exchanged token and never the credential
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3296,7 +3296,7 @@ a credential exchange: the interface is not Galaxy-specific.
 
 ### Q-ANS-52 · The mirror lists by offset and plans from the version lists, and the version bounds cut before documents are read
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3312,7 +3312,7 @@ The role index is never read. The hub's index is listed with the exchanged token
 
 ### Q-ANS-53 · A file part with Content-Transfer-Encoding base64 is decoded while it is spooled
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3328,7 +3328,7 @@ quoted-printable by itself).
 
 ### Q-ANS-54 · The netrc snippet is a command that appends the line
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3343,7 +3343,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-56 · Quader stores and shows the documentation of a collection: generated for a local publish, kept as received for a remote
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: task T-19 (owner, 2026-11-11). galaxy_ng shows the README, the modules, the plugins and the roles of a collection with their pages. The
 documentation is not in the archive as such: galaxy-importer builds `docs_blob` at import, by running `ansible-doc` (Client and library behaviour
@@ -3365,7 +3365,7 @@ owner finds generated pages too thin for his collections (then fragments, H-891)
 
 ### Q-ANS-57 · The documentation of a publish is generated in the inspection pass and written in the commit transaction
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3382,7 +3382,7 @@ collection comes near the deadline in practice (then (b) for the bounds above a 
 
 ### Q-ANS-58 · The generator scans the Python source for its documentation strings and decodes them as YAML nodes; it runs no ansible-doc
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3398,7 +3398,7 @@ when an owner collection uses fragments for its parameters.
 
 ### Q-ANS-59 · The documentation is derived tables, one row per entry, not a document per version
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3416,7 +3416,7 @@ the whole public Galaxy are measured to cost too much (H-890).
 
 ### Q-ANS-60 · A remote's documentation is an ordinary metadata document of the engine, filled by the route and by a job; a screen never queries the upstream
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Verified in this repository: a format cannot enqueue a job (R-ARCH-008), but its data port can, in the fill transaction (`Reindex` of the Debian port
 does); `MirrorHost.Background(ctx, repoID)` returns the upstream a data port's job uses, and its `Document` is the engine's metadata fetch with
@@ -3437,7 +3437,7 @@ documentation is measured (H-890) or the public Galaxy is found to rate limit `d
 
 ### Q-ANS-61 · A virtual repository shows the winner's documentation; the screen names the repository
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3451,7 +3451,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-62 · The documentation is served at `docs-blob/` and the version document keeps leaving the plugin listing out
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3466,7 +3466,7 @@ serving it separately costs a route and keeps Q-ANS-10's reason intact. Revisit 
 
 ### Q-ANS-63 · The screens read three operations: a tree per version, a page per entry, a file per document; the search is a parameter of the tree
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3482,7 +3482,7 @@ over one version's rows, so it can match descriptions and parameter names withou
 
 ### Q-ANS-64 · Plugin prose is the Ansible markup converted by Quader; Markdown goes through the README renderer; reStructuredText is not rendered
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3499,7 +3499,7 @@ the owner's collections use reStructuredText. Where the sanitizer is reachable f
 
 ### Q-ANS-65 · Bounds: entries, bytes and files per version, and a bound crossed never fails the publish
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3514,7 +3514,7 @@ collection hits one.
 
 ### Q-ANS-66 · The Host gains a `Markup` capability, because a format may import neither the renderer nor bluemonday
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Verified in this repository: `internal/archtest/imports.go` (`formatAllowed`) lets a format import the contract, its catalog, the untrusted-content leaf, the
 error kinds, configuration, observability and a few leaves; `internal/packages/readme` and every third-party HTML library are outside it. The README is rendered in
@@ -3534,7 +3534,7 @@ untrusted HTML is exactly the thing that must not exist twice. Revisit if a seco
 
 ### Q-ANS-67 · The search runs in SQL: substring on the name, prefix on a `simple` text-search vector, every term must match
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3549,7 +3549,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-68 · For a virtual repository the wiki check is asked for the repository addressed and for the winning member
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3563,7 +3563,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-69 · The wiki of the format `ansible` is the documentation and the README; the version document is not wiki
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3577,7 +3577,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-70 · The end-to-end rows are one per class in the set `ansible`, with a real collection and a browser journey each
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3591,7 +3591,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-71 · The renderer of the protocol document takes its own two-method Markup interface, which the Host's value satisfies
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3605,7 +3605,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-72 · The tree the port reads carries the counts per type before the search
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3619,7 +3619,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-73 · The address of the documentation is the URL-map row of the version document's fill, and a recorded none keeps the route from asking again
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3633,7 +3633,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-74 · The virtual route walks the plan itself, local members first, and a member without documentation falls through to the next
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3647,7 +3647,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-75 · The README of a generated set is named README.md and the generator reads the README at the root or in docs/
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3661,7 +3661,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-264 · The documentation operations resolve the repository from the version details, and `metadata.docs` is added by the details handler
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3674,7 +3674,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-76 · A remote repository's cache is listed by the generic rows and described by a row of the manifest that the commit of a fill writes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3688,7 +3688,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-77 · A virtual repository lists the collections of its remote members through the rows of the members
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3699,7 +3699,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-78 · A remote version is listed when its archive is cached, not when its version document is filled
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3710,7 +3710,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-79 · The eviction of a cached archive removes the generic version as the core does and leaves the format's documentation rows
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3721,7 +3721,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-80 · The version document and a HEAD of an archive are probes
 
-Status: **Decided by the development agent** — selected from the options below; the owner reviews it at the walkthrough. That a request
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a request
 naming exactly one version without fetching it starts its download is the owner's (2026-11-19, W-25,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065).
 
@@ -3744,7 +3744,7 @@ archive, and a `HEAD` of a role's archive the probe of the member its id names (
 ### Q-ANS-91 · A symbolic link that stays inside a collection is admitted and never followed
 
 Status: **Decided by the coordinator of the run** (2026-11-23: admitted where it stays inside the collection, never followed); the details
-by the development agent. The owner reviews it at the walkthrough. Closes H-1620, which is removed.
+by the development agent. It stands until the owner objects. Closes H-1620, which is removed.
 
 Context: the read of the public Galaxy on 2026-11-23 ([ansible-remote.md](../../developer/ansible-remote.md#a-read-of-the-public-galaxy-2026-11-23-a-measurement))
 found that `ansible.posix` 2.2.2, one of the most used collections, could not be fetched through a remote: its archive holds ten symbolic
@@ -3797,7 +3797,7 @@ and the integration cases in [ansiblelocal/links_test.go](../../../test/integrat
 
 ### Q-ANS-92 · A collection version with a pre-release part is a pre-release on the screens
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 It applies [api-and-ui.md](../api-and-ui.md) Q-API-433 to the format.
 
 Context: the screens took "is a pre-release" from the exposure adapter, which the format does not have, so `1.0.0-beta.1` was never a
@@ -3818,7 +3818,7 @@ the exact version.
 
 ### Q-ANS-93 · An anchor is parameter- or return- and the path of names, and a generated version_added counts in its own collection
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Context: R-ANS-048 gives every option an anchor, and a link of the documentation site to an option (`…/mount_module.html#parameter-src`) should
 read the same in Quader. The site writes two anchors per row: `parameter-<path>` (the path joined by `/`) and a long one that repeats the
@@ -3837,7 +3837,7 @@ it does the same; an upstream's document was made by ansible-doc already and is 
 
 ### Q-ANS-94 · A link to the documentation is a page-relative address the server builds from names it found
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Context: the prose of an entry is untrusted content of an uploaded or fetched archive, converted on the server and sanitized there
 (R-ANS-039) and again in the browser. A link from `M()`, `P()`, `O()` or `RV()` must open an entry or an option of the same version, and
@@ -3857,7 +3857,7 @@ version page. **Applied in the spec:** R-ANS-039, R-ANS-048. Code: `docgen.PageL
 
 ### Q-ANS-95 · Examples are highlighted by a tokenizer of the web application, not a library
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3871,7 +3871,7 @@ spec:** R-ANS-050.
 
 ### Q-ANS-96 · A fragment of the collection is merged as ansible-doc merges it, from the literal of its class
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: Q-ANS-58 left fragments unmerged and named option (c) of it for later; W-30 (the owner's "Galaxy vollständig und ebenbürdig
 ersetzen") makes the documentation site the measure, which merges them. A fragment is a Python class whose attributes are YAML strings.
@@ -3888,7 +3888,7 @@ version question). **Applied in the spec:** R-ANS-034, R-ANS-051; H-891 narrowed
 
 ### Q-ANS-97 · A role's entry points are groups of its page, with the tables of a plugin's options
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3902,7 +3902,7 @@ too long to read. **Applied in the spec:** R-ANS-036, R-ANS-048 (H-2102 closed),
 
 ### Q-ANS-98 · The changelog is read from the archive into a table of its own, and changelog.yaml is rendered as escaped Markdown
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3915,7 +3915,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-ANS-99 · The task describe queues the reindex of what an older generator made
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: `docgen.Version` 3 changes what a local version's documentation holds, and no cached archive has a changelog row before this
 change. Until now a raised generator took effect at the next reindex an operator started (R-REPO-016) or a restore queued. The task
@@ -3961,7 +3961,7 @@ If his teams still publish roles to a hub of their own, (c) comes back to him as
 
 ### Q-ANS-111 · A role's README is fetched by the documentation job once per commit of a role with a page
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Context: the Galaxy answers a role's README at `v1/roles/<id>/content/` as the HTML it rendered (R-ANS-056). A fill may not ask the upstream
 inside its transaction (R-ARCH-019), and a screen never makes Quader query an upstream (R-ANS-039).
@@ -3977,7 +3977,7 @@ installed. Revisit if the Galaxy answers a README's own validator. **Applied in 
 
 ### Q-ANS-112 · Role search passes through and keeps what the caller may see
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3989,7 +3989,7 @@ Status: **Decided by the development agent** on 2026-11-25 — selected from the
 
 ### Q-ANS-113 · A role cached before is named by its next lookup, and no pass fills it
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Context: before R-ANS-056, a cached role archive got no package (R-ANS-020 recorded none), and nothing kept a lookup's facts. Quader has no
 installation that must keep working (pre-alpha). The task `describe` describes npm and Debian versions cached earlier from what is
@@ -4004,7 +4004,7 @@ stored; a role's facts are the upstream's lookup, which a maintenance task would
 
 ### Q-ANS-114 · A role's install snippets are its own and name it by its display name
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Context: the server owns the snippets (R-API-030), and the install command of a version's page is the first install snippet of the
 client. `ansible-galaxy role install` names a role `<owner>.<name>`, which is the display name of the package `role/<id>`.
@@ -4018,7 +4018,7 @@ client. `ansible-galaxy role install` names a role `<owner>.<name>`, which is th
 
 ### Q-ANS-115 · A role is looked up in the tab Upstream by the name the rules see
 
-Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
 Context: the refusal of a rule names `role/<id>` and sends the person to the tab Upstream (`…/upstream?name=role%2F16`), whose lookup
 answered "not found" for a role.
@@ -4032,7 +4032,7 @@ answered "not found" for a role.
 
 ### Q-ANS-120 · A collection is found by the full-text configuration of the documentation search
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4046,7 +4046,7 @@ then a bound of the matches ranked (H-2157). **Applied in the spec:** R-ANS-057.
 
 ### Q-ANS-121 · The package list ranks by the name first and by the format's rank within it
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4059,7 +4059,7 @@ npm's) ranks by downloads. **Applied in the spec:** R-ANS-057, R-API-029.
 
 ### Q-ANS-122 · Signed is a verified signature of the latest version
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4072,7 +4072,7 @@ the untrusted state found too. **Applied in the spec:** R-ANS-057; H-2153.
 
 ### Q-ANS-123 · A hit's tags are links that filter by one
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4086,7 +4086,7 @@ spec:** R-ANS-057.
 
 ### Q-ANS-124 · The filter deprecated is the deprecation's, and reads the same latest as signed
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 First decided as "not built until a stored collection has a deprecated state"; revised the same day when that state (R-ANS-060) landed.
 
 | Option | What it means | For | Against |
@@ -4111,7 +4111,7 @@ Status: **Decided by the owner** on 2026-11-25 (working paper W-30, d3 = b: "üb
 
 ### Q-ANS-126 · The wiki gate is decided per version before an entry is read
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4122,7 +4122,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-ANS-127 · The search starts at the index of the entries; no new storage
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4135,7 +4135,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-ANS-128 · A hit opens the entry in the newest version, and the name ranks first
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4146,7 +4146,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-ANS-129 · The upstream's tags, downloads and signed state are optional members of every format's catalogue
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4158,7 +4158,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-ANS-140 · The screens' publish sends the archive to the client's publish route with a token the management API issues
 
-Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough. Context: the package A5 of W-30
+Decided by the development agent — selected from the options below; it stands until the owner objects. Context: the package A5 of W-30
 asked for an upload on the screen that runs the same checks as the Galaxy route with the reader's principal. The chart runs the management
 API on the role `api` and the protocols on the role `packages` (R-ARCH-001); `api` builds no format host and asks no upstream, and the
 shadowing probes of a first version are `packages`' ([architecture.md](../architecture.md) Q-ARCH-294; Q-ARCH-301: an operation that
@@ -4180,7 +4180,7 @@ before it landed; the integration replicas run `web`).
 
 ### Q-ANS-141 · The dialog reads the task through the management API, and reads a Galaxy refusal as a problem
 
-Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough.
+Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4191,7 +4191,7 @@ Decided by the development agent — selected from the options below; the owner 
 
 ### Q-ANS-142 · The name and the version come from the manifest, and the file name is not compared
 
-Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough. Context: Galaxy's upload refuses a
+Decided by the development agent — selected from the options below; it stands until the owner objects. Context: Galaxy's upload refuses a
 file name that is not `namespace-name-version` in the browser, and its importer refuses a file name that disagrees with the manifest.
 
 | Option | What it means | For | Against |
@@ -4203,7 +4203,7 @@ file name that is not `namespace-name-version` in the browser, and its importer 
 
 ### Q-ANS-143 · The import warns of what Galaxy's importer checks without running a program, and refuses nothing for it
 
-Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough. Context: the owner's task of
+Decided by the development agent — selected from the options below; it stands until the owner objects. Context: the owner's task of
 2026-11-25 ("die Galaxy vollständig und ebenbürdig zu ersetzen") and the package A5 of W-30, which asked for the changelog's warning and for
 the importer's other checks that are one line each. galaxy-importer (read on 2026-11-26) warns of a missing changelog and refuses an archive
 without a README (where it runs ansible-doc), without `requires_ansible` and without a licence.
@@ -4220,7 +4220,7 @@ be a setting of the repository, in the detail view. **Applied in the spec:** R-A
 
 ### Q-ANS-144 · A changelog in docs/ is a changelog, and the generator version is 4
 
-Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough. Context: galaxy-importer finds a
+Decided by the development agent — selected from the options below; it stands until the owner objects. Context: galaxy-importer finds a
 changelog also as `docs/CHANGELOG.md` and `docs/CHANGELOG.rst`; the finder of R-ANS-053 looked at the root and `changelogs/` only, so the warning
 of R-ANS-062 would have named a collection whose changelog Galaxy finds.
 
@@ -4236,7 +4236,7 @@ spec:** R-ANS-053, R-ANS-062.
 
 ### Q-ANS-145 · The screens' publish takes no signature; a gated repository's version is signed afterwards
 
-Decided by the development agent — selected from the options below; the owner reviews it at the walkthrough. Context: the signature gate of a
+Decided by the development agent — selected from the options below; it stands until the owner objects. Context: the signature gate of a
 repository (R-SIG-061) acts at download and never refuses an upload (Q-SIG-79); `ansible-galaxy collection publish` sends no signature; a
 detached signature of `MANIFEST.json` is posted with the operation of R-SIG-031.
 
@@ -4249,7 +4249,7 @@ detached signature of `MANIFEST.json` is posted with the operation of R-SIG-031.
 
 ### Q-ANS-130 · A collection's deprecation carries a message for Quader's screens only
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: Galaxy's collection document carries the flag alone; npm's and NuGet's deprecations carry a message that says what to use instead.
 
@@ -4262,7 +4262,7 @@ Context: Galaxy's collection document carries the flag alone; npm's and NuGet's 
 
 ### Q-ANS-131 · A remote takes its upstream's flag from the collection document it fills, a virtual its first member's
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it at the walkthrough.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
