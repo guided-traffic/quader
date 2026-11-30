@@ -96,6 +96,8 @@ type decision struct {
 	rows      []store.TrustRow
 	integrity signatures.State
 	reason    string
+	// keyIDs are the identifiers the anchors' keys that verified the signature add to its key_ids (R-SIG-066).
+	keyIDs []string
 }
 
 // decide judges a signature in the installation's scope and in the scope of each project that reaches it (R-SIG-008). The integrity
@@ -122,6 +124,11 @@ func decide(sig trust.Signature, sc *scopes, reach []string) decision {
 		}
 	}
 	for _, x := range all {
+		for _, id := range x.v.KeyIDs {
+			if !slices.Contains(d.keyIDs, id) {
+				d.keyIDs = append(d.keyIDs, id)
+			}
+		}
 		d.rows = append(d.rows, store.TrustRow{
 			SignatureID: sig.ID, Project: x.project, State: x.v.State, AnchorIDs: x.v.AnchorIDs, BlockID: x.v.BlockID,
 		})
@@ -168,6 +175,11 @@ func applyTrust(ctx context.Context, tx meta.Tx, st Store, sc *scopes, ids []int
 					}
 				}
 				continue
+			}
+		}
+		if len(d.keyIDs) > 0 {
+			if err := st.AddKeyIDs(ctx, tx, s.ID, d.keyIDs); err != nil {
+				return err
 			}
 		}
 		rows = append(rows, d.rows...)

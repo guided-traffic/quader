@@ -12,6 +12,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const signatureAddKeyIDs = `-- name: SignatureAddKeyIDs :exec
+UPDATE signatures
+   SET key_ids = key_ids || ARRAY(SELECT k FROM unnest($1::text[]) WITH ORDINALITY AS u(k, n)
+                                   WHERE NOT (k = ANY(key_ids)) ORDER BY n)
+ WHERE id = $2::bigint AND NOT (key_ids @> $1::text[])
+`
+
+type SignatureAddKeyIDsParams struct {
+	KeyIds []string
+	ID     int64
+}
+
+// The identifiers the keys of anchors that verified a signature in the trust step add to its key_ids (R-SIG-066), in the order given and
+// after those it holds; one it holds already is not added again.
+func (q *Queries) SignatureAddKeyIDs(ctx context.Context, arg SignatureAddKeyIDsParams) error {
+	_, err := q.db.Exec(ctx, signatureAddKeyIDs, arg.KeyIds, arg.ID)
+	return err
+}
+
 const signatureAddParts = `-- name: SignatureAddParts :execrows
 INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role, content_sha256, content_locator, signed_digest,
                         digest_alg, priority)

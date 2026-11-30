@@ -79,6 +79,7 @@ type Store interface {
 	WriteTrust(ctx context.Context, tx meta.Tx, epoch int64, signatureIDs []int64, rows []store.TrustRow) error
 	DeleteTrust(ctx context.Context, tx meta.Tx, signatureIDs []int64) error
 	SetIntegrity(ctx context.Context, tx meta.Tx, id int64, state signatures.State, reason string) (bool, error)
+	AddKeyIDs(ctx context.Context, tx meta.Tx, id int64, keyIDs []string) error
 	DropOtherTrust(ctx context.Context, limit int) (int64, error)
 	TrustPending(ctx context.Context) (bool, error)
 

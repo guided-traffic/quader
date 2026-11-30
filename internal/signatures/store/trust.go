@@ -240,6 +240,20 @@ func (s *Store) SetIntegrity(ctx context.Context, tx meta.Tx, id int64, state si
 	return n > 0, err
 }
 
+// AddKeyIDs adds, in tx, the identifiers of the keys of anchors that verified a signature in the trust step to its key_ids (R-SIG-066):
+// the gate matches a block newer than the trust row against key_ids, so a key the trust step learnt is blocked at once as one the check
+// read. An identifier the row holds already is not added twice.
+func (s *Store) AddKeyIDs(ctx context.Context, tx meta.Tx, id int64, keyIDs []string) error {
+	if len(keyIDs) == 0 {
+		return nil
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	return qs.SignatureAddKeyIDs(ctx, q.SignatureAddKeyIDsParams{ID: id, KeyIds: keyIDs})
+}
+
 // DropOtherTrust removes, in its own transaction, at most limit trust rows of signatures in a state without a trust step, and answers
 // how many (R-SIG-008: anchors never repair the bytes).
 func (s *Store) DropOtherTrust(ctx context.Context, limit int) (int64, error) {

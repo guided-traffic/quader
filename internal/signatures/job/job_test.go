@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
+	"github.com/guided-traffic/quader/internal/signatures/gate"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
@@ -57,6 +58,7 @@ type fakeStore struct {
 	trustRows []store.TrustRow
 	deleted   []int64
 	integrity map[int64]signatures.State
+	keyIDs    map[int64][]string
 	sigs      map[int64]trust.Signature
 	reach     map[int64][]string
 	failed    []string
@@ -65,7 +67,7 @@ type fakeStore struct {
 
 func newFake() *fakeStore {
 	return &fakeStore{
-		results: map[int64]signatures.Result{}, parts: map[int64]int{}, integrity: map[int64]signatures.State{},
+		results: map[int64]signatures.Result{}, parts: map[int64]int{}, integrity: map[int64]signatures.State{}, keyIDs: map[int64][]string{},
 		sigs: map[int64]trust.Signature{}, reach: map[int64][]string{},
 	}
 }
@@ -161,6 +163,11 @@ func (f *fakeStore) DeleteTrust(_ context.Context, _ meta.Tx, ids []int64) error
 func (f *fakeStore) SetIntegrity(_ context.Context, _ meta.Tx, id int64, state signatures.State, _ string) (bool, error) {
 	f.integrity[id] = state
 	return true, nil
+}
+
+func (f *fakeStore) AddKeyIDs(_ context.Context, _ meta.Tx, id int64, keyIDs []string) error {
+	f.keyIDs[id] = append(f.keyIDs[id], keyIDs...)
+	return nil
 }
 
 func (f *fakeStore) TrustRootFailed(_ context.Context, code, _ string) error {
@@ -466,6 +473,42 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce: a raw signature of cosign sign-blob carries no key ID and reads no_key at its
+// check; the trust step verifies it with an installation anchor's key, makes it valid and adds the key's SHA-256 to its key IDs in the
+// same write, so that a block of that key created after the trust row makes the gate's subtraction refuse it before the trust job runs
+// again. Without the added identifier the subtraction kept it internal (the security read before the beta). Unit, milliseconds.
+func TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	key, anchor := ecdsaAnchor(t, 21, anchors.ScopeInstallation)
+	sc := buildScopes(store.TrustMaterial{Epoch: 4, Anchors: []store.ScopedAnchor{{Anchor: anchor}}}, log)
+	sig := noKey(t, 7, key, "m")
+	d := sha256.Sum256([]byte("m"))
+	sig.SignedDigest, sig.KeyIDs, sig.Scheme = d[:], nil, signatures.SchemePublicKey
+	sig.Evidence.Key.KeyID = ""
+	f := newFake()
+	f.sigs[7] = sig
+	if err := applyTrust(context.Background(), nil, f, sc, []int64{7}, nil); err != nil {
+		t.Fatal(err)
+	}
+	keySHA := anchor.Parsed.Public[0].SHA256
+	if f.integrity[7] != signatures.StateValid || !slices.Contains(f.keyIDs[7], keySHA) {
+		t.Fatalf("integrity %v, key IDs added %v, want valid with %s", f.integrity[7], f.keyIDs[7], keySHA)
+	}
+	snap := &gate.Snapshot{
+		Anchors: map[int64]gate.Anchor{21: {ID: 21, Scope: anchors.ScopeInstallation, Key: "k", Enabled: true}},
+		Blocks:  []gate.Block{{ID: 1, Kind: signatures.BlockFingerprint, Value: keySHA, Epoch: 5}},
+	}
+	row := gate.Row{ID: 7, State: signatures.StateValid, KeyIDs: f.keyIDs[7], HasTrust: true, TrustState: gate.TrustInternal,
+		TrustAnchors: []int64{21}, TrustEpoch: 4}
+	if state, _ := snap.Subtract(row); state != gate.TrustBlocked {
+		t.Errorf("a block of the learnt key after the trust row: %s, want blocked", state)
+	}
+	row.KeyIDs = nil
+	if state, _ := snap.Subtract(row); state != gate.TrustInternal {
+		t.Errorf("the row without the learnt key reads %s; the test no longer shows what the stored key IDs change", state)
+	}
 }
 
 // TestR_SIG_017_TheTrustRootTask: the task is skipped while refresh is off; a failure is kept and the run ends without an error; a

@@ -117,6 +117,10 @@ type Verdict struct {
 	// the signature is then its ReceivedAt (R-SIG-007).
 	ProvenAt  time.Time
 	TimeProof string
+	// KeyIDs are the identifiers of the keys of anchors that verified the signature which its stored key IDs do not hold yet, sorted (an
+	// OpenPGP primary key's fingerprint, a public key's SHA-256 and keyid). They are facts of the bytes like the integrity verdict: the
+	// caller adds them to the signature's key_ids, where the gate matches a block newer than the trust row (R-SIG-066).
+	KeyIDs []string
 }
 
 // Judge judges sig in sc under blocks (R-SIG-008): a block matching one of its key IDs or its identity makes it blocked whatever anchor
@@ -131,13 +135,13 @@ func Judge(sig Signature, sc *Scope, blocks []Block) Verdict {
 	for _, a := range j.anchors {
 		j.judge(a)
 	}
-	v := Verdict{ProvenAt: j.proven, TimeProof: j.proof}
+	v := Verdict{ProvenAt: j.proven, TimeProof: j.proof, KeyIDs: j.learned()}
 	if sig.State == signatures.StateNoKey {
 		switch {
 		case j.keyVerified:
 			v.Integrity = signatures.StateValid
 		case j.keyFailed:
-			v.Integrity, v.Reason, v.State = signatures.StateInvalid, signatures.ReasonSignatureMismatch, StateUntrusted
+			v.Integrity, v.Reason, v.State, v.KeyIDs = signatures.StateInvalid, signatures.ReasonSignatureMismatch, StateUntrusted, nil
 			return v
 		}
 	}
@@ -174,6 +178,18 @@ type judgement struct {
 	internal, public bool
 	// keyVerified and keyFailed are what the anchors' keys said of a keyless signature.
 	keyVerified, keyFailed bool
+}
+
+// learned are the identifiers a key of an anchor added to the stored key IDs, sorted.
+func (j *judgement) learned() []string {
+	var out []string
+	for id := range j.ids {
+		if id != "" && !slices.Contains(j.sig.KeyIDs, id) {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 func newJudgement(sig Signature, sc *Scope) *judgement {

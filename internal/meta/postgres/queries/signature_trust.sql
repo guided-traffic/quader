@@ -440,6 +440,14 @@ DELETE FROM signature_trust t
 UPDATE signatures SET state = sqlc.arg(state)::text, reason = NULLIF(sqlc.arg(reason)::text, ''), checked_at = now()
  WHERE id = sqlc.arg(id)::bigint AND state = 'no_key';
 
+-- name: SignatureAddKeyIDs :exec
+-- The identifiers the keys of anchors that verified a signature in the trust step add to its key_ids (R-SIG-066), in the order given and
+-- after those it holds; one it holds already is not added again.
+UPDATE signatures
+   SET key_ids = key_ids || ARRAY(SELECT k FROM unnest(sqlc.arg(key_ids)::text[]) WITH ORDINALITY AS u(k, n)
+                                   WHERE NOT (k = ANY(key_ids)) ORDER BY n)
+ WHERE id = sqlc.arg(id)::bigint AND NOT (key_ids @> sqlc.arg(key_ids)::text[]);
+
 -- name: SignatureTrustBacklog :one
 -- Whether the trust step has work: a valid or no_key signature without an installation row at the epoch, or a trust row of a
 -- signature in another state.

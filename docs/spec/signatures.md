@@ -596,7 +596,9 @@ artifact is read again.
   notifies the change area `signature_anchors` and wakes the job `signature-trust` (queue `signatures`, `coalesce`).
 - **The run** works the signatures whose trust rows were computed under an older epoch, in batches of 10,000 in ID order, one transaction
   each: it builds the scopes once per run, judges each signature from its stored fields (the chain, `key_ids`, `signed_digest`, the
-  times) and writes its rows; a `no_key` signature an added key verifies becomes `valid` or `invalid` here. It reads no blob, no item and
+  times) and writes its rows; a `no_key` signature an added key verifies becomes `valid` or `invalid` here, and the identifiers of an
+  anchor's key that verified it (an OpenPGP primary key's fingerprint, a public key's SHA-256 and keyid) join its `key_ids` in the same
+  write, so that the gate's subtraction (R-SIG-066) matches a later block of that key as one the check read. It reads no blob, no item and
   no upstream.
 - **Until a run reaches a row** the screens show the row computed under the older epoch, and an answer of the API says
   `"stale": true` for it ([H-1175](../security/artifact-signatures.md#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)).
@@ -3149,7 +3151,9 @@ away or adds a block, which needs no cryptography, so the gate applies it itself
 - **A widening waits for the recomputation:** an anchor added or switched on, a block lifted, the switch turned on reach the gate when the
   trust job has written the rows (R-SIG-012).
 - The gate's statement reads of each trust row `state`, `anchor_ids` and `anchor_epoch`, and of its signature `key_ids`, the issuer and the identity
-  (R-SIG-005); nothing else.
+  (R-SIG-005); nothing else. `key_ids` holds what the check read and what the trust step learnt of an anchor's key that verified the
+  signature (R-SIG-012); until 2026-11-30 the second was missing, and a block of a key only the trust step knew reached the gate only
+  with the recomputation (the security read before the beta).
 
 Built (package 1): the two columns (migration 00102); `UpdateAnchor` sets `narrowed_epoch` for a switch off or any change of material,
 and `quader migrate` for a shipped or declared anchor whose material changed
@@ -3164,6 +3168,9 @@ Acceptance criteria:
   it.
 - Integration (area `signatures`, `TestR_SIG_066_…`, about 2 s, the trust job held by the test): with the gate on `files-internal`, a block of
   the release key's fingerprint through replica A refuses its signed file on the next request through replica B, before a trust row changed.
+- Unit (`internal/signatures/job`, `TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce`, milliseconds): a raw `cosign sign-blob`
+  signature without a key ID that an installation anchor's key verifies in the trust step gets the key's SHA-256 in its `key_ids`, and a
+  block of it created after the trust row makes the subtraction answer `blocked`.
 
 ### R-SIG-067 · Pending: the priority work and the bounded wait
 Priority: **P1** · Covers: BEYOND-019
