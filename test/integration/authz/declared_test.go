@@ -135,6 +135,9 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 		if g, err := manager.GetGroup(ctx, "gh-ops"); err != nil || fmt.Sprint(g.DeclaredRoles) != "[admin]" {
 			t.Errorf("the group's declared roles = %v, %v", g.DeclaredRoles, err)
 		}
+		if u, err := manager.GetUser(ctx, "bob"); err != nil || fmt.Sprint(u.DeclaredRoles) != "[auditor]" {
+			t.Errorf("the user's declared roles = %v, %v", u.DeclaredRoles, err)
+		}
 	})
 
 	t.Run("R-AUTHZ-022 PUT of a configuration binding answers 200 and leaves it to the configuration", func(t *testing.T) {
@@ -177,6 +180,10 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 		}
 		if got := bindingsBy(t, f); got["auditor/sa:ci-bot"] != "configuration" {
 			t.Fatalf("bindings %v", got)
+		}
+		manager := principal.NewManager(principal.ManagerOptions{DB: f.a.DB, Notifier: f.a.Changes, Recorder: f.a.Audit})
+		if sa, err := manager.GetServiceAccount(ctx, "ci-bot"); err != nil || fmt.Sprint(sa.DeclaredRoles) != "[auditor]" {
+			t.Errorf("the account's declared roles = %v, %v", sa.DeclaredRoles, err)
 		}
 		if n := f.e.Number(`SELECT count(*) FROM audit_event WHERE action = 'authz.role.bound' AND actor_type = 'system'
 		                     AND details->>'principal' = 'sa:ci-bot' AND details->>'previousSource' = 'api'`); n != 1 {

@@ -347,7 +347,7 @@ Priority: **MVP** · Covers: DIST-025
 | `PATCH /api/v1/bastions/{name}` `{"description", "disabled"}` | `endpoints:write` | `200`; `disabled` is `soft`, `hard` or `null` (R-BAS-133) |
 | `DELETE /api/v1/bastions/{name}` | `endpoints:write` | `204`; revokes its tokens (`token.revoked`, journaled) |
 | `POST /api/v1/bastions/{name}/tokens` `{"description", "ttlSeconds"}` | `endpoints:write`; a session needs a recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) | `201` with the token secret, once (R-AUTH-022); `409 managed_by_config` for a declared registration (R-BAS-133) |
-| `DELETE /api/v1/bastions/{name}/tokens/{id}` | `endpoints:write` or `tokens:revoke` | `204`; `token.revoked`, journaled (R-HA-054); the declared token's too (R-BAS-133) |
+| `DELETE /api/v1/bastions/{name}/tokens/{id}` | `endpoints:write` or `tokens:revoke` | `204`; `token.revoked`, journaled (R-HA-054); `409 managed_by_config` for the declared token of R-BAS-127 (Q-BAS-517) |
 
 - `quader admin bastion create <name>`, `quader admin bastion disable <name> [--hard]`, `quader admin bastion enable <name>`
   (R-BAS-133), `quader admin bastion token create <name> --ttl <duration>` and
@@ -7997,9 +7997,10 @@ Priority: **MVP** · Covers: DIST-025
   `details.mode` and the journal entry `{principalId, name, mode}`; `bastion.enabled` none. The replay of `bastion.disabled` disables
   the registration in the entry's way and never more lightly than it is (a hard one stays hard); the replay of `bastion.deleted` disables
   it hard, and the deletion's own `token.revoked` entries revoke its tokens. An enable after the restore point is not replayed.
-- **The token is not the Bastion** ([Q-BAS-517](#q-bas-517--the-declared-token-is-invalidated-on-the-api-and-no-token-is-issued-beside-it)).
-  A disabled registration's token stays valid. Revoking a token is the last resort and works on every token, the declared one of
-  R-BAS-127 included; a declared registration gets no token issued on the API (`409 managed_by_config`).
+- **The token is not the Bastion** ([Q-BAS-517](#q-bas-517--the-declared-token-is-not-invalidated-on-the-api-and-no-token-is-issued-beside-it)).
+  A disabled registration's token stays valid. Revoking a token issued on the screen ends it; the declared token of R-BAS-127 is the
+  values file's and answers `409 managed_by_config`, by ID and by value, and a declared registration gets no token issued on the API
+  either: a new value in its Secret replaces it at the next rollout.
 - **The fallback while the connection is down.** Nothing reaches a Bastion that cannot reach the main installation: it is unreachable
   already (R-BAS-027), serves its cache for its grace period and then nothing; the disable is stored on the registration and applied at
   its first handshake, before it serves a request through the main installation, which refuses those anyway. The state reads
@@ -8017,7 +8018,7 @@ Priority: **MVP** · Covers: DIST-025
 [bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go); the commands of
 [admin_bastion.go](../../cmd/quader/admin_bastion.go). *Built on 2026-11-27 (W-41's C1), the card:* the state's badge with its tooltip,
 "3 downloads still running" after **Disabling**, **Disable…** with its dialog of the two ways, **Disable hard…** while a soft disable
-drains, **Enable**, and **Invalidate** on every token, the declared one included (api-and-ui.md R-UI-240,
+drains, **Enable**, and **Invalidate** on every token, the declared one's unavailable with its reason (Q-BAS-517; api-and-ui.md R-UI-240,
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts),
 [bastion-disable-dialog.ts](../../web/src/app/features/bastions/bastion-disable-dialog.ts)); the list reads every few seconds while a
 card is disabling or not confirmed.
@@ -8033,7 +8034,7 @@ Acceptance criteria:
   `TestR_BAS_015_TheMappingTableOfTheFeed`.
 - Integration (area `bastionreg`, rows, about 3 s): `TestR_BAS_133_ADisableIsToldOverTheConnection` (`PATCH disabled soft` → the event
   with its way, the revision, the feed's `settings` entry, the snapshot's configuration the handshake answers, the token still valid on
-  two replicas; `null` → enabled); `TestR_BAS_004_PatchDisableAndTheRevision`; the declared token's invalidation in
+  two replicas; `null` → enabled); `TestR_BAS_004_PatchDisableAndTheRevision`; the declared token's refused invalidation in
   `TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase`. Area `backup`: `TestR_BAS_004_ADisabledOrDeletedRegistrationStaysDisabledAfterARestore`.
 - Unit, the Bastion (milliseconds, a few KiB held open): [disable_test.go](../../internal/bastion/engine/disable_test.go)
   `TestR_BAS_133_ADisabledReplicaAnswers503InTheFormatsShape` (problem details, NuGet's capped wait, the registry root's errors),
@@ -8346,10 +8347,10 @@ The chart renders the map from `bastions.declared` of its values, a list of `{na
   to [Q-UI-1499](api-and-ui.md#q-ui-1499--the-declared-token-reads-never-under-expires-and-in-the-configuration-under-its-name-with-no-revoke)): the
   registration carries `declared: {since, secretName}` (null otherwise; the Secret's name as the configuration of the replica that answers
   names it) and each token `declared`; `expiresAt` is null for the declared token. A `PATCH` that changes `description` or `egress` of a
-  declared registration, a token issued for it and its deletion answer `409 managed_by_config`. *Amended on 2026-11-27 (W-41's A1,
-  R-BAS-133, [Q-BAS-517](#q-bas-517--the-declared-token-is-invalidated-on-the-api-and-no-token-is-issued-beside-it)):* the declared
-  token's revocation is admitted, the last resort against a leaked one, and the next run refuses its revoked value until the Secret holds
-  a new one; a token issued on the API for a declared registration is refused, the Secret being the one source of its credential.
+  declared registration, a token issued for it, the declared token's revocation (also by value, `POST /api/v1/tokens/revoke`, which
+  answers an administrator `409` and every other caller `202`) and its deletion answer `409 managed_by_config`: the Secret is the one
+  source of its credential, and the values file rules it ([Q-BAS-517](#q-bas-517--the-declared-token-is-not-invalidated-on-the-api-and-no-token-is-issued-beside-it), revised on 2026-11-30 by the owner's rule of
+  Q-AUTHZ-235). A leaked declared token is replaced by a new value in its Secret; the next migration stores it and revokes the old one.
   *Amended on 2026-11-27 (W-39, [Q-UI-1629](api-and-ui.md#q-ui-1629--a-declared-bastion-registration-shows-a-badge-helm-configuration-with-its-help)):* the
   card's head carries the mark **Helm configuration** (a lock and the words) with its help ("Its description, its addresses and one token are set in
   bastions.declared of the Helm configuration and changed there. To delete the Bastion, remove it there first."); the declared token is
@@ -8379,8 +8380,8 @@ Acceptance criteria:
   second run records nothing and keeps the revision; the API reads it declared with the Secret's name and refuses the declared members,
   a token issued beside the declared one and the deletion with `409 managed_by_config` while it takes a switch; a new value replaces the
   token and the old one is refused within the revocation bound; the revoked value back in the file stops the run naming the entry and not
-  the value; a value issued on the screen before the declaration is taken; the declared token is revoked on the API and its value stops the
-  next run (R-BAS-133); a run without the declaration releases the registration and keeps it and its issued token.
+  the value; a network the journal removed is declared again; a value issued on the screen before the declaration is taken; the
+  declared token's revocation answers `409 managed_by_config` by ID and by value is not revoked (Q-BAS-517); a run without the declaration releases the registration and keeps it and its issued token.
 - Chart: `TestR_BAS_127_TheDeclaredBastionsReachTheMigrationJobAlone`. Web: the card's case of `bastions.spec.ts`.
 
 ## Deferred
@@ -16578,22 +16579,27 @@ walkthrough.
 **Choice:** (a). Q-BAS-145 is amended: its replay sets the disable, not the principal's status. **Applied in the spec:** R-BAS-004,
 R-BAS-133; code: `replayDisable` of [state.go](../../internal/bastionmain/state.go), [admin_bastion.go](../../cmd/quader/admin_bastion.go).
 
-### Q-BAS-517 · The declared token is invalidated on the API, and no token is issued beside it
+### Q-BAS-517 · The declared token is not invalidated on the API, and no token is issued beside it
 
-Status: **Decided by the development agent** on 2026-11-27 (plan W-41, D10) — selected from the options below; the owner reviews it at the
-walkthrough.
+Status: **Decided by the owner on 2026-11-30** — option (b), replacing the development agent's (a) of 2026-11-27 (plan W-41, D10) by his
+rule for everything the values file declares ([authorization.md](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)
+Q-AUTHZ-235): "Die Values Datei gewinnt immer! Was in der Values Datei steht, kann in der UI und im Backend nicht verändert werden.
+Values Datei rules them all!"
 
 Context: R-BAS-127 answered the declared token's revocation `409 managed_by_config`. With a disable no longer refusing tokens
 (Q-BAS-512), a leaked declared token would have no act on the screen left.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The declared token's revocation is admitted, the last resort (the next `quader migrate` refuses the revoked value until the Secret holds a new one); a declared registration gets no token issued on the API, `409 managed_by_config` (chosen) | The Secret is the one source of a declared Bastion's credential | A leaked token is ended at once; no second credential beside the declaration | The rollout after an invalidation stops at its migration until the Secret is changed, which is what an invalidation asks for |
-| (b) Keep the 409 on the revocation | The declaration decides alone | — | No way to end a leaked declared token without a rollout |
+| (a) The declared token's revocation is admitted, the last resort (the next `quader migrate` refuses the revoked value until the Secret holds a new one); a declared registration gets no token issued on the API, `409 managed_by_config` | The Secret is the one source of a declared Bastion's credential | A leaked token is ended at once; no second credential beside the declaration | The API changes what the values file declares |
+| (b) The 409 on the revocation, by ID and by value, as on every declared member (chosen) | The declaration decides alone | What the values file declares holds | A leaked declared token ends with the rollout of a new value, not at once |
 
-**Choice:** (a). A value issued on the screen before the declaration still becomes the declared token (Q-BAS-466). **Applied in the
-spec:** R-BAS-004, R-BAS-127, R-BAS-133; code: [bastion.go](../../internal/auth/token/bastion.go),
-[registrations.go](../../internal/bastionmain/registrations.go).
+**Choice:** (b). A leaked declared token is replaced by a new value in its Secret; the migration of the next rollout stores it and
+revokes the old one with the reason `rotated`. Until then a hard disable stops the registration's forwards, checks and catalogue at once
+(R-BAS-133); what the token still gives is on [the security page](../security/bastion.md#a-registration-the-configuration-declares). A
+value issued on the screen before the declaration still becomes the declared token (Q-BAS-466). **Applied:** R-BAS-004, R-BAS-127,
+R-BAS-133; `RevokeBastionToken` and `RevokeByValue` of [bastion.go](../../internal/auth/token/bastion.go) and
+[revoke.go](../../internal/auth/token/revoke.go), the card's **Invalidate** ([bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts)).
 
 ### Q-BAS-518 · A registration disabled by its principal's status becomes disabled hard
 

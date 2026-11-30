@@ -733,7 +733,10 @@ WITH RECURSIVE roots(id) AS (
 SELECT EXISTS (SELECT 1 FROM up JOIN roots ON roots.id = up.id)::boolean AS descends;
 
 -- name: IdentityTokenBySecretForRevoke :many
-SELECT t.id::text AS id, t.principal_id::text AS owner_id, p.name AS owner_name, p.kind AS owner_kind
+-- declared says the value is a Bastion registration's declared token, which the values file rules and a report by value does not
+-- revoke (R-BAS-127, Q-AUTHZ-235).
+SELECT t.id::text AS id, t.principal_id::text AS owner_id, p.name AS owner_name, p.kind AS owner_kind,
+       EXISTS (SELECT 1 FROM bastion b WHERE b.declared_token = t.id)::boolean AS declared
   FROM api_token t JOIN principal p ON p.id = t.principal_id
  WHERE t.secret_sha256 = sqlc.arg(secret_sha256)::bytea;
 

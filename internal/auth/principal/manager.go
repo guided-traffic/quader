@@ -183,6 +183,9 @@ type User struct {
 	// names and what is public.
 	IsExternal  bool
 	ExternalVia []string
+	// DeclaredRoles are the system roles authz.role_bindings of the values file binds to the user itself (R-AUTHZ-010): while one
+	// is there, the user is not deleted through the API (Q-AUTHZ-235). Filled by GetUser and GetUserByID.
+	DeclaredRoles []string
 }
 
 // setExternal fills the user's own flag and the derived status from its row.
@@ -379,11 +382,16 @@ func (m *Manager) GetUserByID(ctx context.Context, id string) (User, error) {
 	return u, DBErr("principal.GetUserByID", err)
 }
 
-// finishUser adds the identities, memberships, administrator flags and avatar to a user row.
+// finishUser adds the identities, memberships, administrator flags, declared roles and avatar to a user row.
 func finishUser(ctx context.Context, qs *q.Queries, u *User) error {
 	if err := fillUser(ctx, qs, u); err != nil {
 		return err
 	}
+	declared, err := qs.IdentityDeclaredRoles(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	u.DeclaredRoles = orEmpty(declared)
 	one := []User{*u}
 	if err := fillAdmin(ctx, qs, one); err != nil {
 		return err

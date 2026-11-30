@@ -58,8 +58,9 @@ func tokenFile(t *testing.T, dir, name, value string) string {
 // of the handshake, with no expiry; a second run writes nothing; the card's API reads it declared with the Secret's name and its
 // token declared without an expiry, and refuses a new description, new networks, a token issued beside the declared one (R-BAS-133) and
 // the deletion (409 managed_by_config) while it takes the switches; a new value in the file replaces the token (the old one refused
-// within the revocation bound), a value issued on the screen before the declaration is taken as the declared one, the declared token is
-// invalidated on the API as the last resort and its revoked value stops the next run (R-BAS-133), and a run without the declaration
+// within the revocation bound), a network the journal removes is declared again by the next run, a value issued on the screen before the
+// declaration is taken as the declared one, the declared token is not invalidated on the API, by ID or by value (409 managed_by_config,
+// Q-BAS-517), and a run without the declaration
 // releases the registration: unmarked, its declared token revoked, the registration and its issued tokens kept. About 3 s, bytes.
 func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 	e := newEnv(t)
@@ -206,15 +207,22 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 		}
 	})
 
-	t.Run("R-BAS-133 the declared token is invalidated as the last resort, and its value stops the next run", func(t *testing.T) {
+	t.Run("R-BAS-133 the declared token is not invalidated on the API, by ID or by value: the values file rules it", func(t *testing.T) {
 		id := e.text(`SELECT coalesce(declared_token::text, '') FROM bastion b JOIN principal p ON p.id = b.principal_id WHERE p.name = 'partners'`)
-		want(t, r.call("DELETE", bastions+"/partners/tokens/"+id, c.admin, nil), http.StatusNoContent, "")
-		waitFor(t, "the invalidated declared token refused", revocationBound+2*time.Second, func() bool {
-			_, err := r.auth.Authenticate(ctx, declaredValue)
-			return err != nil
-		})
-		if err := e.declare(map[string]config.DeclaredBastion{"partners": entry}); err == nil || !strings.Contains(err.Error(), "revoked") {
-			t.Errorf("the invalidated value still in the file: %v", err)
+		want(t, r.call("DELETE", bastions+"/partners/tokens/"+id, c.admin, nil), http.StatusConflict, "managed_by_config")
+		want(t, r.call("DELETE", bastions+"/partners/tokens/"+id, c.revokeOnly, nil), http.StatusConflict, "managed_by_config")
+		res, err := r.tokens.RevokeByValue(ctx, systemCaller, declaredValue)
+		if err != nil || !res.Found || !res.Declared || len(res.Revoked) != 0 {
+			t.Fatalf("a report of the declared value = %+v, %v; want found, declared and nothing revoked", res, err)
+		}
+		if n := e.number(`SELECT count(*) FROM api_token WHERE id = $1::uuid AND revoked_at IS NULL`, id); n != 1 {
+			t.Fatal("the declared token was revoked")
+		}
+		if _, err := r.auth.Authenticate(ctx, declaredValue); err != nil {
+			t.Errorf("the declared token is refused: %v", err)
+		}
+		if err := e.declare(map[string]config.DeclaredBastion{"partners": entry}); err != nil {
+			t.Errorf("the next run with the same value: %v", err)
 		}
 	})
 

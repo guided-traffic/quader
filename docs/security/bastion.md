@@ -113,8 +113,8 @@ that owns it:
   security administrator can end a leaked token without managing endpoints. Every operation is an audit event with `resource_type`
   `bastion`, a revocation is journaled, and deleting a registration revokes its tokens first.
 - **Disabling is not revoking.** A disable is a member of the registration's configuration ([Disabling a Bastion](#disabling-a-bastion)):
-  its tokens stay valid, so the Bastion keeps its line and learns the disable within seconds. Revoking a token is the act that ends it,
-  the last resort, and works on every token, the declared one included; nothing is deleted by a disable.
+  its tokens stay valid, so the Bastion keeps its line and learns the disable within seconds. Revoking a token issued on the screen is the
+  act that ends it; the declared token is the values file's and is replaced through its Secret; nothing is deleted by a disable.
 
 ### A registration the configuration declares
 
@@ -132,15 +132,30 @@ fresh database:
 - **Who can change it.** Whoever writes the Secret in the main installation's namespace (and whoever writes the values in Git) decides the
   Bastion's credential at the next rollout: they can rotate it, or put in the value of another Bastion they hold, which makes that
   Bastion speak as this registration. That is the right to write a Secret of the namespace, which already decides the database's and the
-  key ring's credentials. On the API the declared members (description, networks), a token issued beside the declared one and the
-  deletion answer `409 managed_by_config`: the Secret is the one source of the Bastion's credential. An administrator keeps the switches,
-  the limits and the disable, and may revoke the declared token as the last resort against a leak (R-BAS-133): the next rollout then stops
-  at its migration until the Secret holds a new value, so the revoked value does not come back.
+  key ring's credentials. On the API the declared members (description, networks), a token issued beside the declared one, the declared
+  token's revocation (by ID, and by value, which answers everyone but an administrator `202`) and the deletion answer `409
+  managed_by_config`: the Secret is the one source of the Bastion's credential, and the values file rules it (the owner's rule,
+  [Q-BAS-517](../spec/bastion.md#q-bas-517--the-declared-token-is-not-invalidated-on-the-api-and-no-token-is-issued-beside-it)). An
+  administrator keeps the switches, the limits and the disable.
+- **A leaked declared token, until the rollout.** It is replaced by a new value in the Secret; the migration of that rollout stores the new
+  value and revokes the old one (`rotated`), and every replica refuses it within the revocation bound. Until then its holder can do on the
+  interface what the Bastion can ([R-BAS-005](../spec/bastion.md#r-bas-005--what-the-bastion-token-can-do), verified against
+  [routes.go](../../internal/bastion/iface/routes.go)), and nothing more: no package is read on it, no write is admitted, and the decision
+  point gives it the level `public` alone. It can handshake and learn the registration's configuration
+  ([H-2307](#h-2307--a-bastions-configuration-tells-its-holder-the-rules-and-networks-of-its-place)); read the feed's token and principal IDs
+  and repository names; ask the check about a credential it holds, the throttle counting against an address it names, and add download
+  events in the registration's name ([H-386](../spec/bastion.md#h-386--whoever-holds-the-bastion-token-can-test-credentials-name-client-addresses-and-add-download-events));
+  read the public catalogue while the web interface is on; forward requests, anonymous ones reading what is public, with a stolen caller's
+  credential what that caller reads, the caller addresses it names believed only from the declared networks; and, while the registration's
+  handover is on, collect the data keys of the encrypted blobs it fetches cold ([H-1340](bastion-handover.md#h-1340--a-taken-over-bastion-collects-the-data-keys-of-the-encrypted-blobs-filled-through-it)).
+  It does not displace the genuine Bastion: the main installation answers every holder alike, and the card lists the extra replica with
+  its client address. A hard disable (the administrator's, R-BAS-133) refuses its forwards, checks and catalogue within 2 s; the
+  handshake, the feed and the download intake stay open ([H-2443](#h-2443--a-disabled-bastions-token-still-answers-the-handshake-the-feed-and-the-download-intake)).
 - **The values win after a restore** ([Q-AUTHZ-235](../spec/authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)).
   A network the journal's replay removes from a declared registration is declared again by the next `quader migrate`: the networks are
   narrowed in the values file, and an older values file brings back the networks it lists.
-- **What it does not loosen.** A revoked, expired or another registration's value stops the run: a token revoked because it leaked does not
-  come back by configuration. The value must be a Bastion token in the issued format, so the routing by prefix (R-BAS-005), the Bastion's
+- **What it does not loosen.** A revoked, expired or another registration's value stops the run: a value the values file itself
+  retired (by a rotation, or by taking the declaration out) does not come back by configuration. The value must be a Bastion token in the issued format, so the routing by prefix (R-BAS-005), the Bastion's
   own check and the log redaction hold for it as for every Bastion token.
 - **It does not expire** ([H-2366](#h-2366--a-declared-bastion-token-does-not-expire)), and a restore can leave the Bastion refused until the
   next migration when `migrations.mode` is `disabled` ([H-2367](#h-2367--with-migrationsmode-disabled-a-restored-installation-holds-the-restore-points-declared-token-until-quader-migrate-runs)).
@@ -1576,7 +1591,9 @@ anything a caller's address decides (R-BAS-017). Rotating the Secret on a schedu
 Stage: R-BAS-127, R-HA-054, [backup-and-restore.md](../spec/backup-and-restore.md). Subject: a registration the configuration declares, after
 a restore. The restore Job applies no declaration: the registration, its mark and its declared token are the restore point's, and the
 journal's replay revokes a declared token a rotation revoked after that point. Only `quader migrate` stores the Secret's current value
-([declared.go](../../internal/bastionmain/declared.go)), and a value that was revoked stops it, naming the entry (Q-BAS-468). Dormant under
+([declared.go](../../internal/bastionmain/declared.go)). Since no API act revokes a declared token (Q-BAS-517), a declared value is revoked
+only when the values file retired it (a new value in the Secret, the declaration taken out); such a value written back, as an older
+Secret restored with older values would, stops the migration naming the entry (Q-BAS-468). Dormant under
 `migrations.mode: hook`, the default: the migration Job is a `pre-install,pre-upgrade` hook, and the chart refuses every replica while
 `restore.enabled` or the post-restore is set, so after either kind of restore the migration runs with the values in force before a replica
 serves. Live with `migrations.mode: disabled` (R-HA-019) between the replicas' start and the operator's `quader migrate up`: a restore of the

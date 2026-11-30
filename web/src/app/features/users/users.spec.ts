@@ -153,6 +153,24 @@ describe('User detail (R-UI-024)', () => {
     expect(root.textContent).toContain('cannot disable or delete your own account');
   });
 
+  it('R-UI-270 R-AUTHZ-010 a user the Helm configuration binds to a role keeps Delete, unavailable with the key; a click does nothing', async () => {
+    const { fixture, root, get } = await renderScreen(UserDetail, {
+      inputs: { username: 'bob' },
+      setup: (get) => {
+        const api = get(IdentityApi) as FakeIdentityApi;
+        api.userList = api.userList.map((u) => (u.username === 'bob' ? { ...u, declaredRoles: ['auditor'] } : u));
+      },
+    });
+    const reason = (el: Element): string | undefined => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? undefined;
+    const remove = buttonByText(root, 'Delete');
+    expect(remove.getAttribute('aria-disabled')).toBe('true');
+    expect(reason(remove)).toBe('Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.');
+    remove.click();
+    await settle(fixture);
+    expect(document.querySelector('.cdk-overlay-container quader-confirm-dialog')).toBeNull();
+    expect((get(IdentityApi) as FakeIdentityApi).calls.filter((c) => c.startsWith('deleteUser'))).toEqual([]);
+  });
+
   it('R-UI-024 identity-provider memberships are read only; a manual one can be removed', async () => {
     const { fixture, root, get } = await renderScreen(UserDetail, { inputs: { username: 'alice' } });
     const rows = [...root.querySelectorAll('quader-disclosure tbody tr')];

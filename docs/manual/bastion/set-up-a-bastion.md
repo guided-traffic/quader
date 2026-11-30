@@ -37,8 +37,8 @@ bastions:
 The migration Job creates the registration or brings it in line; a missing Secret or a wrong value stops it before any pod rolls.
 
 The card marks such a registration **Helm configuration**: its description, addresses, token and **Delete** are greyed out, each
-naming `bastions.declared`. The declared token never expires; **Rotate token** is unavailable. **Invalidate** stops a leaked token; the next
-upgrade then stops at its migration Job until the Secret holds a new value. Switches and limits stay yours, but a fresh database resets them.
+naming `bastions.declared`. The declared token never expires; **Rotate token** and its **Invalidate** are unavailable. A leaked one is
+replaced by rotating it (below); meanwhile **Disable hard** stops its forwards. Switches and limits stay yours, but a fresh database resets them.
 
 **Rotate** by putting a new value into both Secrets, the Bastion's first, and rolling out the main installation: its Job revokes the
 old value at once, for good. **Take a declaration out** to manage the registration on the screen: the next Job revokes its token and

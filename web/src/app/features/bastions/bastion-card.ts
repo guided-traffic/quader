@@ -349,9 +349,16 @@ export function stateBadge(state: Bastion['state']): StateBadge {
                       }
                     </td>
                     <td class="actions">
-                      <!-- Every token, the declared one included: the last resort of a leak (R-BAS-133, Q-UI-1642). -->
+                      <!-- Every token; the declared one's unavailable with its reason: the values file rules it (Q-BAS-517, R-UI-270). -->
                       @if (canRevoke()) {
-                        <button class="btn btn-tertiary" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="invalidate(t)">
+                        <button
+                          class="btn btn-tertiary"
+                          type="button"
+                          [disabled]="busy()"
+                          [quaderBusy]="busy()"
+                          [quaderUnavailable]="t.declared ? rotateReason : ''"
+                          (click)="invalidate(t)"
+                        >
                           <ng-container i18n="@@bastion.token.invalidate">Invalidate</ng-container>
                           <span class="visually-hidden" translate="no"> {{ tokenName(t) }}</span>
                         </button>
@@ -603,7 +610,7 @@ export class BastionCard {
   protected readonly declaredHelp = $localize`:@@bastion.source.helm-help:Its description, its addresses and its token are set in bastions.declared of the Helm configuration and changed there.`;
   /** Why a declared registration's Delete cannot act (R-UI-270, Q-UI-1636). */
   protected readonly deleteReason = $localize`:@@bastion.delete.helm:Set in bastions.declared of the Helm configuration: remove it there first, then delete it here.`;
-  /** Why a declared registration's token is not issued or rotated here (R-BAS-133, Q-BAS-517). */
+  /** Why a declared registration's token is not issued, rotated or invalidated here (R-BAS-133, Q-BAS-517). */
   protected readonly rotateReason = $localize`:@@bastion.token.rotate.helm:Its token is set in bastions.declared of the Helm configuration: put a new value into its Secret.`;
   /** The rows the section Projects shows at most (Q-UI-1637). */
   protected readonly cardProjects = CARD_PROJECTS;
@@ -941,15 +948,12 @@ export class BastionCard {
     await this.act(() => this.api.delete(name), $localize`:@@bastion.deleted:Bastion deleted.`);
   }
 
-  /** **Invalidate** a token, the declared one included (R-BAS-133): it stops working at once, for good. */
+  /** **Invalidate** a token issued on the screen (R-BAS-133): it stops working at once, for good. The declared one's is unavailable. */
   protected async invalidate(t: BastionTokenSummary): Promise<void> {
     const description = this.tokenName(t);
     const lines = [
       $localize`:@@bastion.invalidate-text:“${description}:description:” stops working at once on every replica, for good. A replica that still uses it can no longer reach the main installation.`,
     ];
-    if (t.declared) {
-      lines.push($localize`:@@bastion.invalidate-helm:The next rollout stops at its migration until the Secret of bastions.declared holds a new value.`);
-    }
     const answer = await this.confirmer.ask({
       title: $localize`:@@bastion.invalidate-title:Invalidate this token?`,
       lines,

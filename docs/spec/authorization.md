@@ -1324,8 +1324,10 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
     service account holding `admin` while the break-glass administrator is disabled stops it (`last_admin`), naming the
     binding. Deleting a principal that a configuration binding names, and renaming such a group, answers 409
     `role_binding_managed_by_configuration` through the API and the commands alike (`guardDeclaredBinding`), so the binding
-    never goes with the principal's row or its name; the entry is removed from the configuration first. A group reads its
-    configuration roles as `declaredRoles`, and its screen offers the name and **Delete group** unavailable (R-UI-270).
+    never goes with the principal's row or its name; the entry is removed from the configuration first. A group, a user and an
+    instance-wide service account read their configuration roles as `declaredRoles`, and their screens offer **Delete** (a group's
+    name too) unavailable with the key (R-UI-270). A user's name stays its identity provider's: a rename there moves the binding
+    with the principal, and the next `quader migrate` stops, naming the declared name that no longer exists.
   - The values file wins at every run ([Q-AUTHZ-235](#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)):
     a declared binding a journal replay removed after a restore, by an unbinding or with its group, is bound again (the group
     created again) by the next `quader migrate`.
@@ -6243,13 +6245,14 @@ description, networks and token), the accounts of `repositories.upstream_account
 setting, no hold, no confirming command and no mark overrides a declaration. The journal replay still acts between a restore and the
 next migration; the migration then restores the values' state. A restore runs with the values in force, so a revocation made in the
 values after the restore point holds; something revoked in a hurry (a compromised GitLab, a leaked key) is taken out of the values
-file too. One exception stays, built before and kept by the same rule's reading: a Bastion token value that was revoked stops the
-migration (R-BAS-127, Q-BAS-468), because the value lives in a Secret, not in the values file, and a revoked value never becomes valid
-again.
+file too. No API act revokes a declared Bastion token either ([bastion.md](bastion.md) Q-BAS-517, revised the same day): its value
+is revoked only when the values file retires it, by a new value in its Secret or by taking the declaration out, and a retired value
+written back stops the migration (R-BAS-127, Q-BAS-468).
 **Applied:** `ApplyDeclared` of [declared.go](../../internal/authz/declared.go) consults no mark; the replay of `authz.role.unbound`
 and `group.deleted` writes none; a group that a declared binding names is neither renamed nor deleted through the API (`409
 role_binding_managed_by_configuration`, [guards.go](../../internal/auth/principal/guards.go)) and the group screen offers its name and
-**Delete group** unavailable with the key (R-UI-270). Tests: `TestR_AUTHZ_010_TheValuesBindAgainWhatAReplayRemoved` (area `backup`),
+**Delete group** unavailable with the key, the screens of a user and a service account that one names their **Delete** (R-UI-270); the
+declared Bastion token is not revoked on the API (Q-BAS-517). Tests: `TestR_AUTHZ_010_TheValuesBindAgainWhatAReplayRemoved` (area `backup`),
 the replayed cases of `TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration` (`ci`),
 `TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase` (`bastionreg`) and
 `TestR_SIG_018_TheConfigurationsAnchorsAreAppliedByTheMigration` (`signatures`).

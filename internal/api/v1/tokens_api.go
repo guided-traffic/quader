@@ -739,6 +739,12 @@ func (s *Server) RevokeTokenByValue(w http.ResponseWriter, r *http.Request) {
 	}
 	if res.Found {
 		if admin, err := s.holds(ctx, "role:admin"); err == nil && admin {
+			if res.Declared {
+				// Only an administrator learns that the value is a declared Bastion token, which is not revoked (Q-BAS-517).
+				httpserver.Problem(w, r, errs.E(errs.Conflict, errs.CodeManagedByConfig, "The value is the token of "+res.Owner+
+					" declared in bastions.declared of the Helm configuration: put a new value into its Secret and roll out; the migration then revokes this one."))
+				return
+			}
 			writeJSON(w, r, http.StatusOK, gen.RevokedToken{Id: uuidOf(res.ID), Owner: res.Owner})
 			return
 		}

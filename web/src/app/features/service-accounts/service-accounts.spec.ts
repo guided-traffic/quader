@@ -90,6 +90,21 @@ describe('Service accounts (R-UI-026, R-UI-181)', () => {
     expect(text(root)).toContain('Disabled');
   });
 
+  it('R-UI-270 R-AUTHZ-010 an account the Helm configuration binds to a role keeps Delete, unavailable with the key; a click does nothing', async () => {
+    const { fixture, root, get } = await renderScreen(ServiceAccountDetail, {
+      inputs: { name: 'ci-bot' },
+      setup: (get) => void ((get(IdentityApi) as FakeIdentityApi).accounts = [sampleAccount({ isAdmin: false, declaredRoles: ['auditor'] })]),
+    });
+    const reason = (el: Element): string | undefined => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? undefined;
+    const remove = buttonByText(root, 'Delete');
+    expect(remove.getAttribute('aria-disabled')).toBe('true');
+    expect(reason(remove)).toBe('Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.');
+    remove.click();
+    await settle(fixture);
+    expect(overlay().querySelector('quader-confirm-dialog')).toBeNull();
+    expect((get(IdentityApi) as FakeIdentityApi).calls.filter((c) => c.startsWith('deleteServiceAccount'))).toEqual([]);
+  });
+
   it('R-API-012 saving the description sends If-Match; a 412 opens the conflict dialog', async () => {
     const { fixture, root, get } = await renderScreen(ServiceAccountDetail, { inputs: { name: 'ci-bot' } });
     const api = get(IdentityApi) as FakeIdentityApi;

@@ -204,6 +204,9 @@ func tokenRevoke(args []string, s streams) error {
 			if !res.Found {
 				return errors.New("no token has this value")
 			}
+			if res.Declared {
+				return fmt.Errorf("the value is the token of %s declared in bastions.declared of the Helm configuration; it is not revoked: put a new value into its Secret and roll out", res.Owner)
+			}
 			_, err = fmt.Fprintf(s.stdout, "%d tokens revoked\n", len(res.Revoked))
 			return err
 		}

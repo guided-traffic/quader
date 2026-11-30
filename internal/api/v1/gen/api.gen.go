@@ -18600,10 +18600,13 @@ type SecretReference struct {
 // unique among the accounts of the repository, of the project, or among the instance-wide accounts (Q-AUTHZ-209).
 type ServiceAccount struct {
 	// Actions The actions a repository's account holds on its repository (R-AUTHZ-039), in the order read, annotate, deploy, overwrite, delete, manage; `null` for every other account, whose rights come from policies.
-	Actions     *[]ServiceAccountActions `json:"actions"`
-	CreatedAt   time.Time                `json:"createdAt"`
-	Description string                   `json:"description"`
-	Id          openapi_types.UUID       `json:"id"`
+	Actions   *[]ServiceAccountActions `json:"actions"`
+	CreatedAt time.Time                `json:"createdAt"`
+
+	// DeclaredRoles The system roles `authz.role_bindings` of the Helm configuration binds to the account (R-AUTHZ-010); empty on the list and for an account of a project or a repository. While one is listed, a deletion answers `409 role_binding_managed_by_configuration` (Q-AUTHZ-235). Present only beside `isAdmin` (Q-AUTH-428).
+	DeclaredRoles *[]string          `json:"declaredRoles,omitempty"`
+	Description   string             `json:"description"`
+	Id            openapi_types.UUID `json:"id"`
 
 	// IsAdmin Whether the account holds the administrator role now, by a binding on the account (Q-AUTH-209). Always `false` for an account of a project or a repository, which holds no system role (R-AUTHZ-026). A token of the account carries administrator power only with `scope.admin` and only while this is `true` (R-AUTH-024). Present only for a caller who holds `identities:read`; absent for an Owner of the project who reads its accounts without it (Q-AUTH-428).
 	IsAdmin *bool               `json:"isAdmin,omitempty"`
@@ -22134,7 +22137,8 @@ type UsageUtilisation struct {
 	Ratio float32    `json:"ratio"`
 }
 
-// User A user (R-AUTH-016). `isAdmin`, `adminVia`, `isExternal`, `externalVia` and `lockedUntil` are derived and read only.
+// User A user (R-AUTH-016). `isAdmin`, `adminVia`, `isExternal`, `externalVia`, `declaredRoles` and `lockedUntil` are derived and
+// read only.
 type User struct {
 	// AdminVia Why the user is an administrator: `direct`, `group:<name>` or `break-glass`.
 	AdminVia []string `json:"adminVia"`
@@ -22144,6 +22148,9 @@ type User struct {
 	// avatar does.
 	AvatarUrl *string   `json:"avatarUrl"`
 	CreatedAt time.Time `json:"createdAt"`
+
+	// DeclaredRoles The system roles `authz.role_bindings` of the Helm configuration binds to the user itself (R-AUTHZ-010); empty on the list. While one is listed, a deletion answers `409 role_binding_managed_by_configuration` (Q-AUTHZ-235).
+	DeclaredRoles []string `json:"declaredRoles"`
 
 	// DisabledReason `admin`, `dormant` or `scim` while the user is disabled.
 	DisabledReason *string `json:"disabledReason"`

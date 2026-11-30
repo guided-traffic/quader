@@ -280,7 +280,7 @@
       }
       @if (canWrite() && editable()) {
         <p class="muted" i18n="@@user.delete-note">Deleting the user removes their tokens and sessions. This cannot be undone.</p>
-        <button class="btn btn-danger" type="button" [disabled]="isSelf() || busy()" [quaderBusy]="busy()" [attr.aria-describedby]="isSelf() ? 'self-guard' : null" (click)="remove()" i18n="@@user.delete">Delete</button>
+        <button class="btn btn-danger" type="button" [disabled]="isSelf() || busy()" [quaderBusy]="busy()" [attr.aria-describedby]="isSelf() ? 'self-guard' : null" [quaderUnavailable]="deleteReason()" (click)="remove()" i18n="@@user.delete">Delete</button>
       }
       @if (isSelf()) {
         <p id="self-guard" class="muted" i18n="@@user.self-guard">You cannot disable or delete your own account.</p>

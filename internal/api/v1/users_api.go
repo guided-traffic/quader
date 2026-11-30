@@ -24,6 +24,7 @@ func toUser(u principal.User) gen.User {
 		IsAdmin: u.IsAdmin, AdminVia: orEmptyStrings(u.AdminVia), Identities: []gen.UserIdentity{}, Groups: []gen.UserGroupMembership{},
 		LockedUntil: optTime(u.LockedUntil), LastLoginAt: optTime(u.LastLoginAt), CreatedAt: utc(u.CreatedAt),
 		AvatarUrl: avatarURL(u.AvatarSHA256), External: u.External, IsExternal: u.IsExternal, ExternalVia: orEmptyStrings(u.ExternalVia),
+		DeclaredRoles: orEmptyStrings(u.DeclaredRoles),
 	}
 	for _, i := range u.Identities {
 		out.Identities = append(out.Identities, gen.UserIdentity{Provider: i.Provider, Linked: i.Linked})
@@ -222,6 +223,7 @@ type userPatchBody struct {
 	DisabledReason    json.RawMessage `json:"disabledReason"`
 	IsAdmin           json.RawMessage `json:"isAdmin"`
 	AdminVia          json.RawMessage `json:"adminVia"`
+	DeclaredRoles     json.RawMessage `json:"declaredRoles"`
 	Groups            json.RawMessage `json:"groups"`
 	GroupClaimMissing json.RawMessage `json:"groupClaimMissing"`
 	LockedUntil       json.RawMessage `json:"lockedUntil"`

@@ -41,6 +41,9 @@ type ServiceAccount struct {
 	Actions []string
 	// TechnicalTokens counts the account's technical tokens, ended ones included (R-AUTH-045).
 	TechnicalTokens int64
+	// DeclaredRoles are the system roles authz.role_bindings of the values file binds to the account (R-AUTHZ-010): while one is
+	// there, the account is not deleted through the API (Q-AUTHZ-235). Filled by GetServiceAccount; empty for a project's account.
+	DeclaredRoles []string
 }
 
 // The levels of a service account (R-AUTH-020, R-AUTH-046).
@@ -260,7 +263,12 @@ func (m *Manager) getAccount(ctx context.Context, o qname.Object) (ServiceAccoun
 			return err
 		}
 		held, err := adminHolders(ctx, qs, []string{sa.ID})
+		if err != nil {
+			return err
+		}
 		sa.IsAdmin = held[sa.ID]
+		declared, err := qs.IdentityDeclaredRoles(ctx, sa.ID)
+		sa.DeclaredRoles = orEmpty(declared)
 		return err
 	})
 	if err == ErrNotFound { //nolint:errorlint // sentinel returned unwrapped by loadAccountOf

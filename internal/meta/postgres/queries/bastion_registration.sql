@@ -222,7 +222,7 @@ SELECT t.principal_id::text AS bastion_id, t.id::text AS id, t.hint, t.descripti
 -- name: BastionTokenOwner :many
 -- The registration a token belongs to, for the revocation of one token by ID (R-BAS-004): no row when the
 -- token is not a Bastion token of that registration. declared says it is the token the registration's configuration declares
--- (R-BAS-127), whose revocation the API admits as the last resort and names in the event (R-BAS-133).
+-- (R-BAS-127), which the API does not revoke: the values file rules it (Q-BAS-517).
 SELECT t.id::text AS id, t.principal_id::text AS bastion_id, t.revoked_at,
        EXISTS (SELECT 1 FROM bastion b WHERE b.declared_token = t.id)::boolean AS declared
   FROM api_token t JOIN principal p ON p.id = t.principal_id

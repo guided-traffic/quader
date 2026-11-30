@@ -132,6 +132,9 @@ type ByValue struct {
 	// Owner is the owner's reference (username or sa:<name>).
 	Owner   string
 	Revoked []Revoked
+	// Declared is set for a Bastion registration's declared token, which is not revoked: the values file rules it, and a new
+	// value in its Secret replaces it at the next rollout (R-BAS-127, Q-BAS-517). Callers other than administrators must not learn it.
+	Declared bool
 }
 
 // RevokeByValue revokes by the token value, for finders of a leaked token
@@ -160,6 +163,10 @@ func (s *Service) RevokeByValue(ctx context.Context, c principal.Caller, raw str
 		r := rows[0]
 		out.Found, out.ID, out.OwnerID = true, r.ID, r.OwnerID
 		out.Owner = Owner{ID: r.OwnerID, Kind: principal.KindFromRow(r.OwnerKind, false), Name: r.OwnerName}.Ref()
+		if r.Declared {
+			out.Declared = true
+			return nil
+		}
 		out.Revoked, err = s.revokeTree(ctx, tx, qs, c, r.ID, ReasonLeaked, true)
 		return err
 	})

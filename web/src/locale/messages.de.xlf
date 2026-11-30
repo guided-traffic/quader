@@ -6507,7 +6507,7 @@
     </unit>
     <unit id="bastion.token.invalidate">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:355,356</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:362,363</note>
       </notes>
       <segment>
         <source>Invalidate</source>
@@ -6516,7 +6516,7 @@
     </unit>
     <unit id="bastion.source.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:602</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:609</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -6525,7 +6525,7 @@
     </unit>
     <unit id="bastion.source.helm-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:603</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:610</note>
       </notes>
       <segment>
         <source>Its description, its addresses and its token are set in bastions.declared of the Helm configuration and changed there.</source>
@@ -6534,7 +6534,7 @@
     </unit>
     <unit id="bastion.delete.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:605</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:612</note>
       </notes>
       <segment>
         <source>Set in bastions.declared of the Helm configuration: remove it there first, then delete it here.</source>
@@ -6543,7 +6543,7 @@
     </unit>
     <unit id="bastion.token.rotate.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:607</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:614</note>
       </notes>
       <segment>
         <source>Its token is set in bastions.declared of the Helm configuration: put a new value into its Secret.</source>
@@ -6552,7 +6552,7 @@
     </unit>
     <unit id="bastion.token.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:611</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:618</note>
       </notes>
       <segment>
         <source>Token of the Helm configuration</source>
@@ -6561,7 +6561,7 @@
     </unit>
     <unit id="bastion.contacts-caption">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:617</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:624</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -6570,7 +6570,7 @@
     </unit>
     <unit id="bastion.tokens-caption">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:618</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:625</note>
       </notes>
       <segment>
         <source>Tokens of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -6579,7 +6579,7 @@
     </unit>
     <unit id="bastion.col.replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:630</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:637</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -6588,7 +6588,7 @@
     </unit>
     <unit id="bastion.help.replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:631</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:638</note>
       </notes>
       <segment>
         <source>Under its name: the address the main installation saw it connect from, and its version.</source>
@@ -6597,7 +6597,7 @@
     </unit>
     <unit id="bastion.col.time">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:635</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:642</note>
       </notes>
       <segment>
         <source>Last contact</source>
@@ -6606,7 +6606,7 @@
     </unit>
     <unit id="bastion.col.token">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:640</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:647</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -6615,7 +6615,7 @@
     </unit>
     <unit id="bastion.col.expires">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:643</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:650</note>
       </notes>
       <segment>
         <source>Expires</source>
@@ -6624,7 +6624,7 @@
     </unit>
     <unit id="bastion.col.last-used">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:646</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:653</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -6633,7 +6633,7 @@
     </unit>
     <unit id="bastion.help.last-used">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:647</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:654</note>
       </notes>
       <segment>
         <source>The last time the token authenticated a request. When you rotate, invalidate the old token once the new one shows a recent time.</source>
@@ -6642,7 +6642,7 @@
     </unit>
     <unit id="bastion.col.actions">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:650</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:657</note>
         <note category="location">src/app/features/bastions/bastion-projects.ts:272</note>
       </notes>
       <segment>
@@ -6652,7 +6652,7 @@
     </unit>
     <unit id="bastion.state.lost-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:675</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:682</note>
       </notes>
       <segment>
         <source>No replica has made contact for <ph id="0" equiv="duration" disp="this.duration(newest.contactAt)"/>.</source>
@@ -6661,7 +6661,7 @@
     </unit>
     <unit id="bastion.state.disabled-hard-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:683</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:690</note>
       </notes>
       <segment>
         <source>Hard, since <ph id="0" equiv="time" disp="since"/></source>
@@ -6670,7 +6670,7 @@
     </unit>
     <unit id="bastion.state.disabled-soft-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:684</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:691</note>
       </notes>
       <segment>
         <source>Soft, since <ph id="0" equiv="time" disp="since"/></source>
@@ -6679,7 +6679,7 @@
     </unit>
     <unit id="bastion.state.unconfirmed-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:687</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:694</note>
       </notes>
       <segment>
         <source>No replica has confirmed it yet. The main installation refuses its requests; its replicas serve from their cache until their next contact, at most their grace period.</source>
@@ -6688,7 +6688,7 @@
     </unit>
     <unit id="bastion.state.running-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:697</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:704</note>
       </notes>
       <segment>
         <source>1 download still running</source>
@@ -6697,7 +6697,7 @@
     </unit>
     <unit id="bastion.state.running">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:698</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:705</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="b.running"/> downloads still running</source>
@@ -6706,7 +6706,7 @@
     </unit>
     <unit id="bastion.replicas.shared-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:717</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:724</note>
       </notes>
       <segment>
         <source>The replicas count every limit and block together, through the Bastion&apos;s own Valkey.</source>
@@ -6715,7 +6715,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:719</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:726</note>
       </notes>
       <segment>
         <source>Without Valkey each replica counts alone: each figure divided by <ph id="0" equiv="count" disp="s.replicas"/> replicas, and a block holds only on the replica that set it. A Valkey of the Bastion&apos;s own shares them.</source>
@@ -6724,7 +6724,7 @@
     </unit>
     <unit id="bastion.replicas.unavailable-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:721</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:728</note>
       </notes>
       <segment>
         <source>While the Bastion&apos;s Valkey cannot be reached, each replica counts alone at its share of each figure.</source>
@@ -6733,7 +6733,7 @@
     </unit>
     <unit id="bastion.replicas.refused-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:723</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:730</note>
       </notes>
       <segment>
         <source>A Bastion never uses the main installation&apos;s Valkey: give it a Valkey of its own. Until then each replica counts alone.</source>
@@ -6742,7 +6742,7 @@
     </unit>
     <unit id="bastion.replicas.silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:766</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:773</note>
       </notes>
       <segment>
         <source>No replica has made contact for <ph id="0" equiv="duration" disp="this.duration(h.since)"/>.</source>
@@ -6751,7 +6751,7 @@
     </unit>
     <unit id="bastion.replicas.quiet">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:767</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:774</note>
       </notes>
       <segment>
         <source>Last contact <ph id="0" equiv="time" disp="this.ago(h.since)"/></source>
@@ -6760,7 +6760,7 @@
     </unit>
     <unit id="bastion.replicas.releases">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:771</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:778</note>
       </notes>
       <segment>
         <source>The replicas run different versions: <ph id="0" equiv="versions" disp="h.releases.join(&apos;, &apos;)"/>.</source>
@@ -6769,7 +6769,7 @@
     </unit>
     <unit id="bastion.replicas.address-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:774</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:781</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="d.host"/>: no contact for <ph id="1" equiv="duration" disp="this.duration(d.since)"/>.</source>
@@ -6778,7 +6778,7 @@
     </unit>
     <unit id="bastion.replicas.valkey-unavailable">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:778</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:785</note>
       </notes>
       <segment>
         <source>Valkey unreachable: the replicas count their limits alone.</source>
@@ -6787,7 +6787,7 @@
     </unit>
     <unit id="bastion.replicas.valkey-refused">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:780</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:787</note>
       </notes>
       <segment>
         <source>The configured Valkey is the main installation&apos;s; this Bastion does not use it.</source>
@@ -6796,7 +6796,7 @@
     </unit>
     <unit id="bastion.replicas.shared">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:784</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:791</note>
       </notes>
       <segment>
         <source>limits shared through Valkey</source>
@@ -6805,7 +6805,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:785</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:792</note>
       </notes>
       <segment>
         <source>limits per replica</source>
@@ -6814,7 +6814,7 @@
     </unit>
     <unit id="bastion.tokens.expired">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:797</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:804</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="this.tokenName(h.token)"/>” has expired.</source>
@@ -6823,7 +6823,7 @@
     </unit>
     <unit id="bastion.tokens.soon">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:799</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:806</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="this.tokenName(h.token)"/>” expires <ph id="1" equiv="time" disp="this.ago(h.token.expiresAt!)"/>.</source>
@@ -6832,7 +6832,7 @@
     </unit>
     <unit id="bastion.tokens.never">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:802</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:809</note>
       </notes>
       <segment>
         <source>None expires</source>
@@ -6841,7 +6841,7 @@
     </unit>
     <unit id="bastion.tokens.next">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:803</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:810</note>
       </notes>
       <segment>
         <source>The next expires <ph id="0" equiv="time" disp="this.ago(h.next)"/></source>
@@ -6850,7 +6850,7 @@
     </unit>
     <unit id="bastion.draft-restored">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:816</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:823</note>
       </notes>
       <segment>
         <source>Your entries were restored. Issue the token again.</source>
@@ -6859,7 +6859,7 @@
     </unit>
     <unit id="bastion.replicas.ok-half">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:840</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:847</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · each holds half of the ceiling, slots and throughput · last contact <ph id="1" equiv="time" disp="ago"/> · version <ph id="2" equiv="release" disp="h.release"/></source>
@@ -6868,7 +6868,7 @@
     </unit>
     <unit id="bastion.replicas.ok-part">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:843</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:850</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · each holds 1/<ph id="1" equiv="share" disp="h.sharing"/> of the ceiling, slots and throughput · last contact <ph id="2" equiv="time" disp="ago"/> · version <ph id="3" equiv="release" disp="h.release"/></source>
@@ -6877,7 +6877,7 @@
     </unit>
     <unit id="bastion.replicas.ok-many">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:846</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:853</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · last contact <ph id="1" equiv="time" disp="ago"/> · version <ph id="2" equiv="release" disp="h.release"/></source>
@@ -6886,7 +6886,7 @@
     </unit>
     <unit id="bastion.replicas.ok">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:847</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:854</note>
       </notes>
       <segment>
         <source>Last contact <ph id="0" equiv="time" disp="ago"/> · version <ph id="1" equiv="release" disp="h.release"/></source>
@@ -6895,7 +6895,7 @@
     </unit>
     <unit id="bastion.replicas.no-base-url">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:852</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:859</note>
       </notes>
       <segment>
         <source>No base URL reported</source>
@@ -6904,7 +6904,7 @@
     </unit>
     <unit id="bastion.replicas.group-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:854</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:861</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="host"/> · 1 replica</source>
@@ -6913,7 +6913,7 @@
     </unit>
     <unit id="bastion.replicas.group">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:855</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:862</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="host"/> · <ph id="1" equiv="count" disp="d.contacts.length"/> replicas</source>
@@ -6922,7 +6922,7 @@
     </unit>
     <unit id="bastion.secret-note">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:876</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:883</note>
       </notes>
       <segment>
         <source>For <ph id="0" equiv="name" disp="this.bastion().name"/>: <ph id="1" equiv="description" disp="s.description"/></source>
@@ -6931,8 +6931,8 @@
     </unit>
     <unit id="bastion.disabled-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:900</note>
-        <note category="location">src/app/features/bastions/bastion-card.ts:917</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:907</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:924</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is being disabled.</source>
@@ -6941,7 +6941,7 @@
     </unit>
     <unit id="bastion.disable-hard-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:908</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:915</note>
       </notes>
       <segment>
         <source>Disable <ph id="0" equiv="name" disp="name"/> hard?</source>
@@ -6950,7 +6950,7 @@
     </unit>
     <unit id="bastion.disable-hard-text-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:911</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:918</note>
       </notes>
       <segment>
         <source>1 running download is cut.</source>
@@ -6959,7 +6959,7 @@
     </unit>
     <unit id="bastion.disable-hard-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:912</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:919</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="running"/> running downloads are cut.</source>
@@ -6968,7 +6968,7 @@
     </unit>
     <unit id="bastion.disable-hard-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:914</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:921</note>
       </notes>
       <segment>
         <source>Disable hard</source>
@@ -6977,7 +6977,7 @@
     </unit>
     <unit id="bastion.enabled-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:922</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:929</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is enabled.</source>
@@ -6986,7 +6986,7 @@
     </unit>
     <unit id="bastion.delete-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:935</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:942</note>
       </notes>
       <segment>
         <source>Delete this Bastion?</source>
@@ -6995,7 +6995,7 @@
     </unit>
     <unit id="bastion.delete-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:936</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:943</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> and its tokens are removed; the tokens stop working at once. This cannot be undone.</source>
@@ -7004,7 +7004,7 @@
     </unit>
     <unit id="bastion.delete-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:937</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:944</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -7013,7 +7013,7 @@
     </unit>
     <unit id="bastion.deleted">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:941</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:948</note>
       </notes>
       <segment>
         <source>Bastion deleted.</source>
@@ -7022,25 +7022,16 @@
     </unit>
     <unit id="bastion.invalidate-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:948</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:955</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="description"/>” stops working at once on every replica, for good. A replica that still uses it can no longer reach the main installation.</source>
         <target>„<ph id="0" equiv="description" disp="description"/>“ funktioniert sofort auf keinem Replikat mehr, endgültig. Ein Replikat, das es noch verwendet, erreicht die Hauptinstallation nicht mehr.</target>
       </segment>
     </unit>
-    <unit id="bastion.invalidate-helm">
-      <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:951</note>
-      </notes>
-      <segment>
-        <source>The next rollout stops at its migration until the Secret of bastions.declared holds a new value.</source>
-        <target>Der nächste Rollout hält bei seiner Migration an, bis das Secret aus bastions.declared einen neuen Wert enthält.</target>
-      </segment>
-    </unit>
     <unit id="bastion.invalidate-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:954</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:958</note>
       </notes>
       <segment>
         <source>Invalidate this token?</source>
@@ -7049,7 +7040,7 @@
     </unit>
     <unit id="bastion.invalidate-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:956</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:960</note>
       </notes>
       <segment>
         <source>Invalidate</source>
@@ -7058,7 +7049,7 @@
     </unit>
     <unit id="bastion.invalidated">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:959</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:963</note>
       </notes>
       <segment>
         <source>Token invalidated.</source>
@@ -14781,7 +14772,7 @@
     <unit id="group.name">
       <notes>
         <note category="location">src/app/features/groups/group-detail.html:36</note>
-        <note category="location">src/app/features/groups/group-detail.ts:276</note>
+        <note category="location">src/app/features/groups/group-detail.ts:281</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -14809,7 +14800,7 @@
     <unit id="group.description">
       <notes>
         <note category="location">src/app/features/groups/group-detail.html:40</note>
-        <note category="location">src/app/features/groups/group-detail.ts:277</note>
+        <note category="location">src/app/features/groups/group-detail.ts:282</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -14819,7 +14810,7 @@
     <unit id="group.auto-join">
       <notes>
         <note category="location">src/app/features/groups/group-detail.html:42,43</note>
-        <note category="location">src/app/features/groups/group-detail.ts:278</note>
+        <note category="location">src/app/features/groups/group-detail.ts:283</note>
       </notes>
       <segment>
         <source>Every user joins this group automatically</source>
@@ -14839,7 +14830,7 @@
     <unit id="group.members-external">
       <notes>
         <note category="location">src/app/features/groups/group-detail.html:62,63</note>
-        <note category="location">src/app/features/groups/group-detail.ts:112</note>
+        <note category="location">src/app/features/groups/group-detail.ts:117</note>
       </notes>
       <segment>
         <source>Members are external</source>
@@ -15100,7 +15091,7 @@
     </unit>
     <unit id="group.members-external-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:113</note>
+        <note category="location">src/app/features/groups/group-detail.ts:118</note>
       </notes>
       <segment>
         <source>Every member is an external user: sees only the projects it is a member of, what a policy grants it, and what is public. A user is external if any of its groups says so or its own flag is set.</source>
@@ -15109,7 +15100,7 @@
     </unit>
     <unit id="group.name.helm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:131</note>
+        <note category="location">src/app/features/groups/group-detail.ts:136</note>
       </notes>
       <segment>
         <source>Its name is declared in config.authz.role_bindings of the Helm configuration: change it there.</source>
@@ -15118,7 +15109,7 @@
     </unit>
     <unit id="group.delete.helm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:136</note>
+        <note category="location">src/app/features/groups/group-detail.ts:141</note>
       </notes>
       <segment>
         <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.</source>
@@ -15127,7 +15118,7 @@
     </unit>
     <unit id="group.role.helm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:139</note>
+        <note category="location">src/app/features/groups/group-detail.ts:144</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -15136,7 +15127,7 @@
     </unit>
     <unit id="group.role.helm-help">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:140</note>
+        <note category="location">src/app/features/groups/group-detail.ts:145</note>
       </notes>
       <segment>
         <source>This role is bound to the group in config.authz.role_bindings of the Helm configuration and changed there.</source>
@@ -15145,7 +15136,7 @@
     </unit>
     <unit id="group.source.all">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:150</note>
+        <note category="location">src/app/features/groups/group-detail.ts:155</note>
       </notes>
       <segment>
         <source>All sources</source>
@@ -15154,7 +15145,7 @@
     </unit>
     <unit id="group.source.manual">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:151</note>
+        <note category="location">src/app/features/groups/group-detail.ts:156</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -15163,7 +15154,7 @@
     </unit>
     <unit id="group.source.auto">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:152</note>
+        <note category="location">src/app/features/groups/group-detail.ts:157</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -15172,8 +15163,8 @@
     </unit>
     <unit id="group.saved">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:260</note>
-        <note category="location">src/app/features/groups/group-detail.ts:288</note>
+        <note category="location">src/app/features/groups/group-detail.ts:265</note>
+        <note category="location">src/app/features/groups/group-detail.ts:293</note>
       </notes>
       <segment>
         <source>Group saved.</source>
@@ -15182,7 +15173,7 @@
     </unit>
     <unit id="group.delete-title">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:303</note>
+        <note category="location">src/app/features/groups/group-detail.ts:308</note>
       </notes>
       <segment>
         <source>Delete this group?</source>
@@ -15191,7 +15182,7 @@
     </unit>
     <unit id="group.delete-text">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:304</note>
+        <note category="location">src/app/features/groups/group-detail.ts:309</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="group" disp="this.name()"/> and its memberships are removed. Policies and roles that name it stop applying.</source>
@@ -15200,7 +15191,7 @@
     </unit>
     <unit id="group.delete-confirm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:305</note>
+        <note category="location">src/app/features/groups/group-detail.ts:310</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -15209,7 +15200,7 @@
     </unit>
     <unit id="group.deleted">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:311</note>
+        <note category="location">src/app/features/groups/group-detail.ts:316</note>
       </notes>
       <segment>
         <source>Group deleted.</source>
@@ -15218,7 +15209,7 @@
     </unit>
     <unit id="group.member-added">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:325</note>
+        <note category="location">src/app/features/groups/group-detail.ts:330</note>
       </notes>
       <segment>
         <source>Member added.</source>
@@ -15227,7 +15218,7 @@
     </unit>
     <unit id="group.member-removed">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:331</note>
+        <note category="location">src/app/features/groups/group-detail.ts:336</note>
       </notes>
       <segment>
         <source>Member removed.</source>
@@ -15236,7 +15227,7 @@
     </unit>
     <unit id="group.src.manual">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:360</note>
+        <note category="location">src/app/features/groups/group-detail.ts:365</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -15245,7 +15236,7 @@
     </unit>
     <unit id="group.src.auto">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:361</note>
+        <note category="location">src/app/features/groups/group-detail.ts:366</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -15254,7 +15245,7 @@
     </unit>
     <unit id="group.src.provider">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:363</note>
+        <note category="location">src/app/features/groups/group-detail.ts:368</note>
       </notes>
       <segment>
         <source>Identity provider</source>
@@ -37636,7 +37627,7 @@
     <unit id="sa-rights.legend">
       <notes>
         <note category="location">src/app/features/service-accounts/account-rights.ts:37,38</note>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:294</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:301</note>
       </notes>
       <segment>
         <source>Rights on this repository</source>
@@ -37726,7 +37717,7 @@
     </unit>
     <unit id="sa.heading">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:36,37</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:37,38</note>
       </notes>
       <segment>
         <source>Service account</source>
@@ -37735,7 +37726,7 @@
     </unit>
     <unit id="sa.repository">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:40,41</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:41,42</note>
       </notes>
       <segment>
         <source>Service account of repository</source>
@@ -37744,7 +37735,7 @@
     </unit>
     <unit id="sa.project">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:45,46</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:46,47</note>
       </notes>
       <segment>
         <source>Service account of project</source>
@@ -37753,8 +37744,8 @@
     </unit>
     <unit id="sa.description">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:64</note>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:292</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:65</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:299</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -37763,7 +37754,7 @@
     </unit>
     <unit id="sa.id">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:65</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:66</note>
       </notes>
       <segment>
         <source>ID</source>
@@ -37772,7 +37763,7 @@
     </unit>
     <unit id="sa.save-changes">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:71,73</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:72,74</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -37781,7 +37772,7 @@
     </unit>
     <unit id="sa.details">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:75</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:76</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -37790,7 +37781,7 @@
     </unit>
     <unit id="sa.status">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:77,79</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:78,80</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -37799,7 +37790,7 @@
     </unit>
     <unit id="sa.active">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:80,81</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:81,82</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -37808,7 +37799,7 @@
     </unit>
     <unit id="sa.disabled">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:82,83</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:83,84</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -37817,7 +37808,7 @@
     </unit>
     <unit id="sa.reference">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:85,86</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:86,87</note>
       </notes>
       <segment>
         <source>Reference</source>
@@ -37826,7 +37817,7 @@
     </unit>
     <unit id="sa.admin">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:88,89</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:89,90</note>
       </notes>
       <segment>
         <source>Administrator role</source>
@@ -37835,7 +37826,7 @@
     </unit>
     <unit id="sa.admin.yes">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:91,92</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:92,93</note>
       </notes>
       <segment>
         <source>Held by this account</source>
@@ -37844,7 +37835,7 @@
     </unit>
     <unit id="sa.admin.no">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:93,94</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:94,95</note>
       </notes>
       <segment>
         <source>Not held</source>
@@ -37853,7 +37844,7 @@
     </unit>
     <unit id="sa.created">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:97,98</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:98,99</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -37862,7 +37853,7 @@
     </unit>
     <unit id="sa.technical-tokens">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:109,110</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:110,111</note>
       </notes>
       <segment>
         <source>Technical tokens</source>
@@ -37871,7 +37862,7 @@
     </unit>
     <unit id="sa.technical-tokens-hint">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:111,112</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:112,113</note>
       </notes>
       <segment>
         <source>One token for each system that uses this account, each with a limit of its own.</source>
@@ -37880,7 +37871,7 @@
     </unit>
     <unit id="sa.tokens-denied">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:117,119</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:118,120</note>
       </notes>
       <segment>
         <source>You need the permission to read identities to manage the tokens of this account.</source>
@@ -37889,7 +37880,7 @@
     </unit>
     <unit id="sa.advanced">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:124,125</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:125,126</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -37898,7 +37889,7 @@
     </unit>
     <unit id="tokens.revoke-all-note">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:128,130</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:129,131</note>
         <note category="location">src/app/features/tokens/token-manager.ts:140,142</note>
         <note category="location">src/app/features/users/user-detail.html:262,264</note>
       </notes>
@@ -37909,7 +37900,7 @@
     </unit>
     <unit id="tokens.revoke-all">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:130,132</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:131,133</note>
         <note category="location">src/app/features/tokens/token-manager.ts:142,144</note>
         <note category="location">src/app/features/users/user-detail.html:264,267</note>
       </notes>
@@ -37920,7 +37911,7 @@
     </unit>
     <unit id="sa.disable-note">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:136,137</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:137,138</note>
       </notes>
       <segment>
         <source>A disabled account can no longer authenticate; you can also revoke its tokens.</source>
@@ -37929,7 +37920,7 @@
     </unit>
     <unit id="sa.enable-note">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:138,139</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:139,140</note>
       </notes>
       <segment>
         <source>The account is disabled and cannot authenticate. Enabling it lets its tokens work again.</source>
@@ -37938,7 +37929,7 @@
     </unit>
     <unit id="sa.disable">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:143,144</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:144,145</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -37947,7 +37938,7 @@
     </unit>
     <unit id="sa.enable">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:145,146</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:146,147</note>
       </notes>
       <segment>
         <source>Enable</source>
@@ -37956,7 +37947,7 @@
     </unit>
     <unit id="sa.delete-note">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:148,149</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:149,150</note>
       </notes>
       <segment>
         <source>Deleting the account removes it and its tokens. This cannot be undone.</source>
@@ -37965,7 +37956,7 @@
     </unit>
     <unit id="sa.delete">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:149,151</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:150,152</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -37974,7 +37965,7 @@
     </unit>
     <unit id="sa.loading">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:155,157</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:156,158</note>
       </notes>
       <segment>
         <source>Loading the service account.</source>
@@ -37983,7 +37974,7 @@
     </unit>
     <unit id="sa.details-hint">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:207</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:208</note>
       </notes>
       <segment>
         <source>Status, administrator role and when the account was created.</source>
@@ -37992,7 +37983,7 @@
     </unit>
     <unit id="sa.details-hint-place">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:208</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:209</note>
       </notes>
       <segment>
         <source>Status, reference and when the account was created.</source>
@@ -38001,7 +37992,7 @@
     </unit>
     <unit id="sa.advanced-hint-tokens">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:212</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:213</note>
       </notes>
       <segment>
         <source>Revoke all tokens, disable or delete this account.</source>
@@ -38010,16 +38001,25 @@
     </unit>
     <unit id="sa.advanced-hint">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:213</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:214</note>
       </notes>
       <segment>
         <source>Disable or delete this account.</source>
         <target>Dieses Konto deaktivieren oder löschen.</target>
       </segment>
     </unit>
+    <unit id="sa.delete.helm">
+      <notes>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:221</note>
+      </notes>
+      <segment>
+        <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.</source>
+        <target>In config.authz.role_bindings der Helm-Konfiguration festgelegt: Entfernen Sie die Zuweisung zuerst dort, dann löschen Sie das Servicekonto hier.</target>
+      </segment>
+    </unit>
     <unit id="sa.saved">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:302</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:309</note>
       </notes>
       <segment>
         <source>Service account saved.</source>
@@ -38028,7 +38028,7 @@
     </unit>
     <unit id="sa.disable-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:312</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:319</note>
       </notes>
       <segment>
         <source>Disable this service account?</source>
@@ -38037,7 +38037,7 @@
     </unit>
     <unit id="sa.disable-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:313</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:320</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="account" disp="this.name()"/> can no longer authenticate.</source>
@@ -38046,7 +38046,7 @@
     </unit>
     <unit id="sa.disable-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:314</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:321</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -38055,7 +38055,7 @@
     </unit>
     <unit id="sa.disable-revoke">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:315</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:322</note>
       </notes>
       <segment>
         <source>Also revoke all tokens of this account</source>
@@ -38064,7 +38064,7 @@
     </unit>
     <unit id="sa.disabled-done">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:322</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:329</note>
       </notes>
       <segment>
         <source>Service account disabled.</source>
@@ -38073,7 +38073,7 @@
     </unit>
     <unit id="sa.enabled-done">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:329</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:336</note>
       </notes>
       <segment>
         <source>Service account enabled.</source>
@@ -38082,7 +38082,7 @@
     </unit>
     <unit id="sa.delete-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:334</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:341</note>
       </notes>
       <segment>
         <source>Delete this service account?</source>
@@ -38091,7 +38091,7 @@
     </unit>
     <unit id="sa.delete-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:335</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:342</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="account" disp="this.name()"/> and its tokens are removed. This cannot be undone.</source>
@@ -38100,7 +38100,7 @@
     </unit>
     <unit id="sa.delete-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:336</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:343</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -38109,7 +38109,7 @@
     </unit>
     <unit id="sa.deleted">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:342</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:349</note>
       </notes>
       <segment>
         <source>Service account deleted.</source>
@@ -38118,7 +38118,7 @@
     </unit>
     <unit id="tokens.revoke-all-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:360</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:367</note>
         <note category="location">src/app/features/tokens/token-manager.ts:317</note>
       </notes>
       <segment>
@@ -38128,7 +38128,7 @@
     </unit>
     <unit id="tokens.revoke-all-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:361</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:368</note>
         <note category="location">src/app/features/tokens/token-manager.ts:318</note>
       </notes>
       <segment>
@@ -38138,7 +38138,7 @@
     </unit>
     <unit id="tokens.revoke-all-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:362</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:369</note>
         <note category="location">src/app/features/tokens/token-manager.ts:319</note>
       </notes>
       <segment>
@@ -38148,7 +38148,7 @@
     </unit>
     <unit id="tokens.revoked-all">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:368</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:375</note>
         <note category="location">src/app/features/tokens/token-manager.ts:326</note>
       </notes>
       <segment>
@@ -54371,7 +54371,7 @@
     <unit id="user.display-name">
       <notes>
         <note category="location">src/app/features/users/user-detail.html:20</note>
-        <note category="location">src/app/features/users/user-detail.ts:206</note>
+        <note category="location">src/app/features/users/user-detail.ts:213</note>
       </notes>
       <segment>
         <source>Display name</source>
@@ -54381,7 +54381,7 @@
     <unit id="user.email">
       <notes>
         <note category="location">src/app/features/users/user-detail.html:21</note>
-        <note category="location">src/app/features/users/user-detail.ts:205</note>
+        <note category="location">src/app/features/users/user-detail.ts:212</note>
       </notes>
       <segment>
         <source>Email</source>
@@ -54410,8 +54410,8 @@
     <unit id="user.external">
       <notes>
         <note category="location">src/app/features/users/user-detail.html:43,44</note>
-        <note category="location">src/app/features/users/user-detail.ts:231</note>
-        <note category="location">src/app/features/users/user-detail.ts:394</note>
+        <note category="location">src/app/features/users/user-detail.ts:238</note>
+        <note category="location">src/app/features/users/user-detail.ts:401</note>
       </notes>
       <segment>
         <source>External user</source>
@@ -54888,7 +54888,7 @@
     </unit>
     <unit id="user.advanced-hint-tokens">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:86</note>
+        <note category="location">src/app/features/users/user-detail.ts:87</note>
       </notes>
       <segment>
         <source>Revoke all tokens, disable, unlock or delete this account.</source>
@@ -54897,7 +54897,7 @@
     </unit>
     <unit id="user.advanced-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:87</note>
+        <note category="location">src/app/features/users/user-detail.ts:88</note>
       </notes>
       <segment>
         <source>Disable, unlock or delete this account.</source>
@@ -54906,7 +54906,7 @@
     </unit>
     <unit id="user.sessions-caption">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:98</note>
+        <note category="location">src/app/features/users/user-detail.ts:99</note>
       </notes>
       <segment>
         <source>Open sessions of this user</source>
@@ -54915,7 +54915,7 @@
     </unit>
     <unit id="user.session.created">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:101</note>
+        <note category="location">src/app/features/users/user-detail.ts:102</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -54924,7 +54924,7 @@
     </unit>
     <unit id="user.session.last-seen">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:102</note>
+        <note category="location">src/app/features/users/user-detail.ts:103</note>
       </notes>
       <segment>
         <source>Last seen</source>
@@ -54933,7 +54933,7 @@
     </unit>
     <unit id="user.session.address">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:103</note>
+        <note category="location">src/app/features/users/user-detail.ts:104</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -54942,16 +54942,25 @@
     </unit>
     <unit id="user.session.agent">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:106</note>
+        <note category="location">src/app/features/users/user-detail.ts:107</note>
       </notes>
       <segment>
         <source>Browser</source>
         <target>Browser</target>
       </segment>
     </unit>
+    <unit id="user.delete.helm">
+      <notes>
+        <note category="location">src/app/features/users/user-detail.ts:125</note>
+      </notes>
+      <segment>
+        <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.</source>
+        <target>In config.authz.role_bindings der Helm-Konfiguration festgelegt: Entfernen Sie die Zuweisung zuerst dort, dann löschen Sie den Benutzer hier.</target>
+      </segment>
+    </unit>
     <unit id="user.external-system">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:142</note>
+        <note category="location">src/app/features/users/user-detail.ts:149</note>
       </notes>
       <segment>
         <source>The break-glass account is never external.</source>
@@ -54960,7 +54969,7 @@
     </unit>
     <unit id="user.saved">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:215</note>
+        <note category="location">src/app/features/users/user-detail.ts:222</note>
       </notes>
       <segment>
         <source>User saved.</source>
@@ -54969,7 +54978,7 @@
     </unit>
     <unit id="user.external-saved">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:241</note>
+        <note category="location">src/app/features/users/user-detail.ts:248</note>
       </notes>
       <segment>
         <source>External flag saved.</source>
@@ -54978,7 +54987,7 @@
     </unit>
     <unit id="user.disable-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:247</note>
+        <note category="location">src/app/features/users/user-detail.ts:254</note>
       </notes>
       <segment>
         <source>Disable this user?</source>
@@ -54987,7 +54996,7 @@
     </unit>
     <unit id="user.disable-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:248</note>
+        <note category="location">src/app/features/users/user-detail.ts:255</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> can no longer sign in, and their sessions end.</source>
@@ -54996,7 +55005,7 @@
     </unit>
     <unit id="user.disable-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:249</note>
+        <note category="location">src/app/features/users/user-detail.ts:256</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -55005,7 +55014,7 @@
     </unit>
     <unit id="user.disable-revoke">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:250</note>
+        <note category="location">src/app/features/users/user-detail.ts:257</note>
       </notes>
       <segment>
         <source>Also revoke all tokens of this user</source>
@@ -55014,7 +55023,7 @@
     </unit>
     <unit id="user.disabled">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:256</note>
+        <note category="location">src/app/features/users/user-detail.ts:263</note>
       </notes>
       <segment>
         <source>User disabled.</source>
@@ -55023,7 +55032,7 @@
     </unit>
     <unit id="user.enabled">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:261</note>
+        <note category="location">src/app/features/users/user-detail.ts:268</note>
       </notes>
       <segment>
         <source>User enabled.</source>
@@ -55032,7 +55041,7 @@
     </unit>
     <unit id="user.unlocked">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:265</note>
+        <note category="location">src/app/features/users/user-detail.ts:272</note>
       </notes>
       <segment>
         <source>Account unlocked.</source>
@@ -55041,7 +55050,7 @@
     </unit>
     <unit id="user.remove-avatar-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:271</note>
+        <note category="location">src/app/features/users/user-detail.ts:278</note>
       </notes>
       <segment>
         <source>Remove the avatar of this user?</source>
@@ -55050,7 +55059,7 @@
     </unit>
     <unit id="user.remove-avatar-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:273</note>
+        <note category="location">src/app/features/users/user-detail.ts:280</note>
       </notes>
       <segment>
         <source>The avatar of <ph id="0" equiv="user" disp="this.username()"/> is removed and replaced by the generated one. The user can upload a new one.</source>
@@ -55059,7 +55068,7 @@
     </unit>
     <unit id="user.remove-avatar-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:275</note>
+        <note category="location">src/app/features/users/user-detail.ts:282</note>
       </notes>
       <segment>
         <source>Remove avatar</source>
@@ -55068,7 +55077,7 @@
     </unit>
     <unit id="user.avatar-removed">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:278</note>
+        <note category="location">src/app/features/users/user-detail.ts:285</note>
       </notes>
       <segment>
         <source>Avatar removed.</source>
@@ -55077,7 +55086,7 @@
     </unit>
     <unit id="user.delete-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:283</note>
+        <note category="location">src/app/features/users/user-detail.ts:290</note>
       </notes>
       <segment>
         <source>Delete this user?</source>
@@ -55086,7 +55095,7 @@
     </unit>
     <unit id="user.delete-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:284</note>
+        <note category="location">src/app/features/users/user-detail.ts:291</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> and their tokens and sessions are removed. This cannot be undone.</source>
@@ -55095,7 +55104,7 @@
     </unit>
     <unit id="user.delete-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:285</note>
+        <note category="location">src/app/features/users/user-detail.ts:292</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -55104,7 +55113,7 @@
     </unit>
     <unit id="user.deleted">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:291</note>
+        <note category="location">src/app/features/users/user-detail.ts:298</note>
       </notes>
       <segment>
         <source>User deleted.</source>
@@ -55113,7 +55122,7 @@
     </unit>
     <unit id="user.group-added">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:309</note>
+        <note category="location">src/app/features/users/user-detail.ts:316</note>
       </notes>
       <segment>
         <source>Group membership added.</source>
@@ -55122,7 +55131,7 @@
     </unit>
     <unit id="user.group-removed">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:317</note>
+        <note category="location">src/app/features/users/user-detail.ts:324</note>
       </notes>
       <segment>
         <source>Group membership removed.</source>
@@ -55131,7 +55140,7 @@
     </unit>
     <unit id="user.end-sessions-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:323</note>
+        <note category="location">src/app/features/users/user-detail.ts:330</note>
       </notes>
       <segment>
         <source>End all sessions of this user?</source>
@@ -55140,7 +55149,7 @@
     </unit>
     <unit id="user.end-sessions-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:324</note>
+        <note category="location">src/app/features/users/user-detail.ts:331</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> is signed out of every browser at once.</source>
@@ -55149,7 +55158,7 @@
     </unit>
     <unit id="user.end-sessions-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:325</note>
+        <note category="location">src/app/features/users/user-detail.ts:332</note>
       </notes>
       <segment>
         <source>End sessions</source>
@@ -55158,7 +55167,7 @@
     </unit>
     <unit id="user.sessions-ended">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:334</note>
+        <note category="location">src/app/features/users/user-detail.ts:341</note>
       </notes>
       <segment>
         <source>Sessions ended.</source>
@@ -55167,7 +55176,7 @@
     </unit>
     <unit id="user.source.manual">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:344</note>
+        <note category="location">src/app/features/users/user-detail.ts:351</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -55176,7 +55185,7 @@
     </unit>
     <unit id="user.source.auto">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:345</note>
+        <note category="location">src/app/features/users/user-detail.ts:352</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -55185,7 +55194,7 @@
     </unit>
     <unit id="user.source.provider">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:347</note>
+        <note category="location">src/app/features/users/user-detail.ts:354</note>
       </notes>
       <segment>
         <source>Identity provider</source>
@@ -55194,7 +55203,7 @@
     </unit>
     <unit id="user.claim-reason.wrong-type">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:352</note>
+        <note category="location">src/app/features/users/user-detail.ts:359</note>
       </notes>
       <segment>
         <source>a group claim of the wrong type</source>
@@ -55203,7 +55212,7 @@
     </unit>
     <unit id="user.claim-reason.overage">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:353</note>
+        <note category="location">src/app/features/users/user-detail.ts:360</note>
       </notes>
       <segment>
         <source>too many groups for the token</source>
@@ -55212,7 +55221,7 @@
     </unit>
     <unit id="user.claim-reason.absent">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:354</note>
+        <note category="location">src/app/features/users/user-detail.ts:361</note>
       </notes>
       <segment>
         <source>no group claim</source>
@@ -55221,7 +55230,7 @@
     </unit>
     <unit id="user.external-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:395</note>
+        <note category="location">src/app/features/users/user-detail.ts:402</note>
       </notes>
       <segment>
         <source>Sees only the projects it is a member of, what a policy grants it, and what is public. Internal projects and repositories stay hidden.</source>

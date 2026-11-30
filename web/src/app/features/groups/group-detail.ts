@@ -73,17 +73,10 @@ import { Unavailable } from '../../shared/ui/unavailable';
       color: var(--quader-text-muted);
       font: var(--quader-type-body-small);
     }
-    /* The mark of a role the Helm configuration binds, muted as the issuer's and the Bastion's (Q-UI-1629). */
+    /* The mark of a role the Helm configuration binds, muted as the issuer's and the Bastion's (Q-UI-1629), in the line of its role. */
     .source {
-      display: inline-flex;
-      align-items: center;
       margin-inline-start: var(--quader-space-2);
-      vertical-align: middle;
       color: var(--quader-text-muted);
-      font-size: var(--quader-text-muted-size);
-    }
-    .source > .material-icons.inline {
-      margin-block: 0;
     }
   `,
 })

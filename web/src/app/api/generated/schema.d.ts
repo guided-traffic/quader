@@ -1552,7 +1552,8 @@ export interface paths {
          *     (R-AUTH-029, Q-AUTH-6). The reason is recorded as `leaked`, with the caller's address, and the revocation
          *     follows `derived_from` and `rotated_from`. The answer does not tell whether the token existed, except to an
          *     administrator, who receives `200` with the token's `id` and `owner`. A value that fails the syntax check
-         *     answers `400`. Rate-limited per R-AUTH-038.
+         *     answers `400`. Rate-limited per R-AUTH-038. The declared token of a Bastion registration (R-BAS-127) is not revoked:
+         *     the values file rules it (Q-BAS-517); an administrator receives `409 managed_by_config`, every other caller `202`.
          */
         post: operations["revokeTokenByValue"];
         delete?: never;
@@ -5478,9 +5479,8 @@ export interface paths {
          * @description Revokes one token of the registration; `204` for a token that is revoked already. The handler requires `endpoints:write`
          *     or `tokens:revoke` (Q-BAS-24), so a security administrator can revoke a leaked token without managing endpoints; the
          *     declaration is the coarse `authenticated` form for that reason. Records `token.revoked` with `resource_type: bastion`,
-         *     journaled (R-HA-054). The token the registration's configuration declares (`declared: true`, R-BAS-127) is revoked as well,
-         *     the last resort against a leaked one (R-BAS-133): the next run of `quader migrate` refuses the revoked value until its Secret
-         *     holds a new one.
+         *     journaled (R-HA-054). The token the registration's configuration declares (`declared: true`, R-BAS-127) answers
+         *     `409 managed_by_config`: the values file rules it (Q-BAS-517), and a new value in its Secret replaces it at the next rollout.
          */
         delete: operations["revokeBastionToken"];
         options?: never;
@@ -11007,7 +11007,8 @@ export interface components {
             onMissingClaim: "clear" | "keep";
         };
         /**
-         * @description A user (R-AUTH-016). `isAdmin`, `adminVia`, `isExternal`, `externalVia` and `lockedUntil` are derived and read only.
+         * @description A user (R-AUTH-016). `isAdmin`, `adminVia`, `isExternal`, `externalVia`, `declaredRoles` and `lockedUntil` are derived and
+         *     read only.
          * @example {
          *       "id": "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10",
          *       "username": "alice",
@@ -11042,6 +11043,8 @@ export interface components {
          *     }
          */
         User: {
+            /** @description The system roles `authz.role_bindings` of the Helm configuration binds to the user itself (R-AUTHZ-010); empty on the list. While one is listed, a deletion answers `409 role_binding_managed_by_configuration` (Q-AUTHZ-235). */
+            declaredRoles: string[];
             /** Format: uuid */
             id: string;
             username: string;
@@ -11973,6 +11976,8 @@ export interface components {
         ServiceAccount: {
             /** Format: uuid */
             id: string;
+            /** @description The system roles `authz.role_bindings` of the Helm configuration binds to the account (R-AUTHZ-010); empty on the list and for an account of a project or a repository. While one is listed, a deletion answers `409 role_binding_managed_by_configuration` (Q-AUTHZ-235). Present only beside `isAdmin` (Q-AUTH-428). */
+            declaredRoles?: string[];
             /** @description Whether the account holds the administrator role now, by a binding on the account (Q-AUTH-209). Always `false` for an account of a project or a repository, which holds no system role (R-AUTHZ-026). A token of the account carries administrator power only with `scope.admin` and only while this is `true` (R-AUTH-024). Present only for a caller who holds `identities:read`; absent for an Owner of the project who reads its accounts without it (Q-AUTH-428). */
             isAdmin?: boolean;
             /** @description The name within its place; the stored name is `<project>/<name>` for a project's account and `<project>/<repository>/<name>` for a repository's. */
@@ -24522,6 +24527,7 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             429: components["responses"]["TooManyRequests"];
@@ -33146,6 +33152,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             501: components["responses"]["NotImplemented"];

@@ -112,8 +112,8 @@ Its pods stay ready and its cache stays. The head says **Disabling** while downl
 **Disable not confirmed** after 15 seconds without confirmation: the Bastion then serves its cache for the grace period and applies the
 disable at its next contact. A disable survives a restore to an earlier point. **Enable** reverses it.
 
-If you suspect it was taken over, also **Invalidate** its tokens and stop its deployment: a Bastion that ignores the disable serves on
-what it holds.
+If you suspect it was taken over, also **Invalidate** its tokens (a declared token: put a new value into its Secret and roll out) and
+stop its deployment: a Bastion that ignores the disable serves on what it holds.
 
 **Delete** asks for the name, removes the registration and revokes its tokens; take a declared one out of the values first. Then
 `helm uninstall` the Bastion and remove its address from `server.additional_base_urls`.

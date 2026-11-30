@@ -950,7 +950,7 @@ describe('A registration the configuration declares (R-BAS-127)', () => {
       ],
     });
 
-  it('R-BAS-127 R-UI-270 the card shows Helm configuration in its head with its help; Delete and Rotate token stand unavailable with their reasons; every token is invalidated', async () => {
+  it('R-BAS-127 R-UI-270 the card shows Helm configuration in its head with its help; Delete, Rotate token and Invalidate of the declared token stand unavailable with their reasons; an issued token is invalidated', async () => {
     const { root } = await renderScreen(BastionList, {
       setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [declared()]),
     });
@@ -971,6 +971,10 @@ describe('A registration the configuration declares (R-BAS-127)', () => {
     expect(unavailableReason(rotate)).toBe('Its token is set in bastions.declared of the Helm configuration: put a new value into its Secret.');
     const buttons = [...partners.querySelectorAll('button')].map((b) => text(b)).filter((t) => !/^info$/.test(t));
     expect(buttons.filter((b) => b.startsWith('Invalidate'))).toEqual(['Invalidate Token of the Helm configuration', 'Invalidate partners 2026']);
+    // The values file rules the declared token (Q-BAS-517): its Invalidate stays, unavailable, with the reason of Rotate token.
+    const [helmInvalidate, issuedInvalidate] = [...partners.querySelectorAll<HTMLButtonElement>('button')].filter((b) => text(b).startsWith('Invalidate'));
+    expect(unavailableReason(helmInvalidate!)).toBe('Its token is set in bastions.declared of the Helm configuration: put a new value into its Secret.');
+    expect(issuedInvalidate!.getAttribute('aria-disabled')).toBeNull();
     const rows = partners.querySelectorAll('table')[1]!.querySelectorAll('tbody tr');
     expect(text(rows[0]!)).toContain('Never');
     // The networks are the configuration's (R-UI-270): their field and Add address unavailable with where they are set, no Remove,
@@ -986,31 +990,18 @@ describe('A registration the configuration declares (R-BAS-127)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-BAS-127 R-UI-270 Delete and Rotate token of a declared registration act on nothing; a tap pins the reason', async () => {
+  it('R-BAS-127 R-UI-270 Delete, Rotate token and the declared token\'s Invalidate act on nothing; a tap pins the reason', async () => {
     const { fixture, root, get } = await renderScreen(BastionList, {
       setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [declared()]),
     });
     const partners = card(root, 'partners');
     partners.querySelector<HTMLButtonElement>('[data-testid="bastion-delete"]')!.click();
     partners.querySelector<HTMLButtonElement>('[data-testid="bastion-rotate"]')!.click();
+    buttonByText(partners, 'Invalidate Token of the Helm configuration').click();
     await sleep(fixture, 100);
     expect(overlay().querySelector('quader-confirm-dialog, quader-bastion-token-dialog')).toBeNull();
-    expect((get(BastionsApi) as FakeBastionsApi).calls.filter((c) => /^(delete|createToken)/.test(c))).toEqual([]);
+    expect((get(BastionsApi) as FakeBastionsApi).calls.filter((c) => /^(delete|createToken|invalidateToken)/.test(c))).toEqual([]);
     expect(overlay().querySelector('quader-tooltip')).toBeTruthy();
-  });
-
-  it('R-BAS-133 invalidating the declared token says the next rollout stops until its Secret holds a new value', async () => {
-    const { fixture, root, get } = await renderScreen(BastionList, {
-      setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [declared()]),
-    });
-    buttonByText(card(root, 'partners'), 'Invalidate Token of the Helm configuration').click();
-    await settle(fixture);
-    const dialog = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
-    expect(text(dialog)).toContain('“Token of the Helm configuration” stops working at once on every replica, for good.');
-    expect(text(dialog)).toContain('The next rollout stops at its migration until the Secret of bastions.declared holds a new value.');
-    buttonByText(dialog, 'Invalidate').click();
-    await sleep(fixture, 100);
-    expect((get(BastionsApi) as FakeBastionsApi).calls).toContain('invalidateToken partners t-declared');
   });
 
   it('R-BAS-127 R-UI-270 the offer of a contact\'s address on a declared registration stays, unavailable, and sends nothing', async () => {

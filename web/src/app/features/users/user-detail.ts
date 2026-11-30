@@ -1,3 +1,4 @@
+import { Unavailable } from '../../shared/ui/unavailable';
 import { TimePipe } from '../../shared/time-pipe';
 import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -35,7 +36,7 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'quader-user-detail',
-  imports: [Loading, Busy, PageHeader, DataTable, TimePipe, RouterLink, Checkbox, ErrorNotice, Needs, PrincipalField, PrincipalRoles, Disclosure, TextField, TokenManager, QuaderAvatar],
+  imports: [Loading, Busy, Unavailable, PageHeader, DataTable, TimePipe, RouterLink, Checkbox, ErrorNotice, Needs, PrincipalField, PrincipalRoles, Disclosure, TextField, TokenManager, QuaderAvatar],
   templateUrl: './user-detail.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -118,6 +119,12 @@ export class UserDetail {
   protected readonly originLabel = originLabel;
   protected readonly scope = computed<TokenOwnerScope>(() => ({ kind: 'user', name: this.username() }));
   protected readonly isSelf = computed(() => this.session.whoami()?.principal.name === this.username());
+  /** A role of authz.role_bindings is bound to the user itself: its deletion is the Helm configuration's (Q-AUTHZ-235, R-UI-270). */
+  protected readonly deleteReason = computed(() =>
+    (this.user()?.declaredRoles.length ?? 0) > 0
+      ? $localize`:@@user.delete.helm:Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.`
+      : '',
+  );
   protected readonly canWrite = computed(() => this.session.has('identities:write'));
   protected readonly locked = computed(() => {
     const u = this.user();

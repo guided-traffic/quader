@@ -10692,8 +10692,8 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   (within 30 days), "“partners 2026” has expired.". Inside, **Rotate token** (a new token beside the old one for the overlap; unavailable
   on a declared registration, its reason "Its token is set in bastions.declared of the Helm configuration: put a new value into its
   Secret."), then the table **Token**, **Expires** (its relative time and, within 30 days, the mark **Expires soon**, past it
-  **Expired**), **Last used**, and **Invalidate** on every token, the declared one included (its dialog adds that the next rollout stops
-  at its migration until the Secret holds a new value). The declared token is named "Token of the Helm configuration" with "Secret
+  **Expired**), **Last used**, and **Invalidate** on every token; the declared one's is unavailable with the reason of **Rotate token**
+  ([bastion.md](bastion.md) Q-BAS-517, R-UI-270). The declared token is named "Token of the Helm configuration" with "Secret
   quader-bastion-token" beside its hint. Without a token, "No token yet." and **Issue token** in the section's place.
 - A section that turns into a warning opens by itself on that change; a live read never closes what the viewer opened, and the screen
   never closes a section.
@@ -12086,12 +12086,13 @@ zurückgeholt, ausgegraut und mit diesem Tooltip versehen. Ich weiß nicht wie d
   |---|---|---|
   | **System roles**, a binding of the Helm configuration | **Unbind** | "Declared in config.authz.role_bindings of the Helm configuration: remove it there." |
   | **System roles**, the last administrator's binding | **Unbind** | "The last administrator binding cannot be removed." |
+  | A **user** or an instance-wide **service account** a binding of the Helm configuration names ([Q-AUTHZ-235](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)) | **Delete** | "Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here." |
   | A **group** a binding of the Helm configuration names ([Q-AUTHZ-235](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)); its role carries the mark **Helm configuration** | the name, **Delete group** | "Its name is declared in config.authz.role_bindings of the Helm configuration: change it there."; "Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here." |
   | A **CI issuer** of the Helm configuration, **Settings › Advanced** | **Delete issuer** | "Declared in config.ci.issuers of the Helm configuration: remove it there first, then delete it here." |
   | An **upstream registry**'s account of the Helm configuration | **Remove account** | "Set in secrets.upstreamAccounts of the Helm configuration: change or remove it there." |
   | **Settings › Signatures**, the signing identity the Helm configuration names | **Replace**, **Remove**; **Create signing key** while no pair of its files passed | "Set in signing.identity of the Helm configuration: change or remove it there." |
   | A declared **Bastion**'s networks | **Add 198.51.100.21** (the offer of a contact's address), the fields of **Addresses this Bastion connects from**, **Add address** | "Set in bastions.declared of the Helm configuration." |
-  | A declared **Bastion**'s head and tokens | **Delete**, **Rotate token** | "Set in bastions.declared of the Helm configuration: remove it there first, then delete it here."; "Its token is set in bastions.declared of the Helm configuration: put a new value into its Secret." |
+  | A declared **Bastion**'s head and tokens | **Delete**, **Rotate token**, the declared token's **Invalidate** | "Set in bastions.declared of the Helm configuration: remove it there first, then delete it here."; "Its token is set in bastions.declared of the Helm configuration: put a new value into its Secret." |
   | **Settings › Signatures › Trust anchors**, an anchor of the Helm configuration ([Q-UI-1654](#q-ui-1654--the-last-places-of-r-ui-270-the-helm-configurations-trust-anchor-the-last-project-owner-and-the-boxes-that-said-why-they-are-off)) | its switch, **Remove** | "Set in signatures.anchors of the Helm configuration: change it there."; "Declared in signatures.anchors of the Helm configuration: remove it there." |
   | A project's **Members**, the last Owner, for an Owner (R-UI-005, Q-AUTHZ-217; an administrator keeps both) | the role, **Remove** | "A project keeps at least one Owner. Make another member an Owner first." |
   | A repository's **Malware scan** | the box | "The installation lets only checked artifacts be downloaded."; "Only an administrator or someone who triages vulnerabilities can switch this off." |
@@ -31345,7 +31346,8 @@ text at 390 px. The declared token is named "Token of the Helm configuration" by
 
 *Amended on 2026-11-27 (W-41's C1, R-UI-270):* the rule to delete leaves the help ("Its description, its addresses and its token are set
 in bastions.declared of the Helm configuration and changed there."): **Delete** is back, unavailable, with it as its tooltip; the
-declared token has **Invalidate** ([bastion.md](bastion.md) Q-BAS-517), and **Rotate token** is unavailable with its reason.
+declared token's **Invalidate** and **Rotate token** are unavailable with its reason ([bastion.md](bastion.md) Q-BAS-517, revised on
+2026-11-30 by the owner's rule of Q-AUTHZ-235).
 
 ### Q-UI-1627 · The Bastions page's paragraph becomes the header's one sentence
 
@@ -33567,10 +33569,9 @@ sollte wohl besser „Token erneuern" oder „rotieren" heißen."
 | (c) Keep **Issue token** in the head | | One click from the head | The owner: the token's acts are not the Bastion's |
 
 **Choice:** (a). **Rotate token**'s dialog: "The new token works beside the old one. Put it into the Bastion's Secret, and invalidate the old
-one once the new one shows a recent Last used." **Invalidate** works on every token, the declared one included
-([bastion.md](bastion.md) Q-BAS-517): with the disable no longer refusing the token it is the last resort of a leak; the declared token's
-dialog adds "The next rollout stops at its migration until the Secret of bastions.declared holds a new value." A declared registration's
-**Rotate token** (or **Issue token**) is unavailable with "Its token is set in bastions.declared of the Helm configuration: put a new
+one once the new one shows a recent Last used." **Invalidate** works on every token issued on the screen; the declared token's is
+unavailable with the reason below, the values file ruling it ([bastion.md](bastion.md) Q-BAS-517, revised on 2026-11-30). A declared
+registration's **Rotate token** (or **Issue token**) is unavailable with "Its token is set in bastions.declared of the Helm configuration: put a new
 value into its Secret." (R-UI-270), as the API refuses the issue there. **Applied in the spec:** R-UI-240, R-UI-270; code:
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-dialogs.ts](../../web/src/app/features/bastions/bastion-dialogs.ts).
 

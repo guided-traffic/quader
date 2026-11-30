@@ -905,8 +905,8 @@ func (r *Registrations) CreateToken(ctx context.Context, c principal.Caller, nam
 	return created, nil
 }
 
-// RevokeToken revokes one token of a registration (R-BAS-004), the declared one included (R-BAS-133); a token that is revoked already
-// is not an error.
+// RevokeToken revokes one token of a registration (R-BAS-004); a token that is revoked already is not an error, the declared one
+// answers 409 managed_by_config (Q-BAS-517).
 func (r *Registrations) RevokeToken(ctx context.Context, c principal.Caller, name, id string) error {
 	return r.o.Tokens.RevokeBastionToken(ctx, c, name, id)
 }

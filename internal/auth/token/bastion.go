@@ -97,9 +97,8 @@ func (s *Service) bastionTTL(ttl time.Duration) (time.Duration, error) {
 
 // RevokeBastionToken revokes one token of a registration (R-BAS-004): token.revoked with resource_type bastion
 // and the journal entry (R-HA-054). A token that is revoked already, or has expired, ends nothing and
-// succeeds; a token that is no Bastion token of that registration is a 404. The token the registration's configuration declares is
-// revoked as well (R-BAS-133): the last resort against a leaked one, after which quader migrate refuses the revoked value until its
-// Secret holds a new one (R-BAS-127).
+// succeeds; a token that is no Bastion token of that registration is a 404. The token the registration's configuration declares
+// answers 409 managed_by_config: the values file rules it (Q-AUTHZ-235, Q-BAS-517), and a new value in its Secret replaces it.
 func (s *Service) RevokeBastionToken(ctx context.Context, c principal.Caller, bastion, id string) error {
 	if !principal.IsID(id) {
 		return principal.NotFound("The token")
@@ -112,6 +111,12 @@ func (s *Service) RevokeBastionToken(ctx context.Context, c principal.Caller, ba
 		}
 		if len(rows) == 0 {
 			return principal.NotFound("The token")
+		}
+		if rows[0].Declared {
+			// What the values file declares is not changed through the API (Q-AUTHZ-235, Q-BAS-517): a new value in the Secret
+			// replaces the declared token at the next rollout, whose migration revokes this one.
+			return errs.E(errs.Conflict, errs.CodeManagedByConfig, "The token of "+bastion+
+				" is declared in bastions.declared of the Helm configuration: put a new value into its Secret and roll out; the migration then revokes this one.")
 		}
 		_, err = s.revokeTree(ctx, tx, qs, c, id, ReasonAdmin, false)
 		return err

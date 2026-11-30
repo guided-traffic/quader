@@ -96,7 +96,7 @@ import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, fac
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
 import { bareRole, blockedRole, pipRole } from './roles';
 import { accountOfferWalk, registryAccountWalk } from './upstream-accounts';
-import { helmGroup, helmIssuer, helmRoleBinding } from './helm-fixed';
+import { helmGroup, helmIssuer, helmRoleBinding, helmServiceAccount, helmUser } from './helm-fixed';
 import {
   ansibleFind,
   deepImagePath,
@@ -4060,6 +4060,8 @@ export const screens: readonly Screen[] = [
   // The break-glass account: no Advanced action, so the page asks the token list whether it offers Revoke all.
   { id: 'admin-user-break-glass', path: '/ui/admin/users/admin', kinds: admins },
   { id: 'admin-user-advanced', path: '/ui/admin/users/sam', kinds: admins, walk: advancedOpen },
+  // A user a binding of the Helm configuration names: Delete unavailable, the reason tapped (Q-AUTHZ-235, R-UI-270).
+  { id: 'admin-user-helm', path: '/ui/admin/users/sam', kinds: ['admin'], walk: helmUser, de: true, states: overlays('delete') },
   { id: 'admin-groups', path: '/ui/admin/groups', kinds: admins, walk: filtersOpen() },
   { id: 'admin-group', path: `/ui/admin/groups/${group}`, kinds: admins, walk: principalSearch('Add a member', 'ad') },
   // A group that marks its members external (R-AUTH-044): the switch on; its member's page names it under the box.
@@ -4070,6 +4072,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-service-accounts', path: '/ui/admin/service-accounts', kinds: admins, walk: searched('release') },
   { id: 'admin-service-account', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: admins, walk: technicalTokens },
   { id: 'admin-service-account-menu', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: ['admin'], walk: rowMenuOpen },
+  // An account a binding of the Helm configuration names: Delete unavailable, the reason tapped (Q-AUTHZ-235, R-UI-270).
+  { id: 'admin-service-account-helm', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: ['admin'], walk: helmServiceAccount, de: true, states: overlays('delete') },
   { id: 'admin-permissions', path: '/ui/admin/permissions', kinds: admins, walk: filtersOpen() },
   { id: 'admin-permission-new', path: '/ui/admin/permissions/new', kinds: admins },
   { id: 'admin-roles', path: '/ui/admin/roles', kinds: admins, walk: principalSearch('Bind to', 'sa') },

@@ -121,6 +121,7 @@ type groupPatchBody struct {
 	Origin      json.RawMessage `json:"origin"`
 	MemberCount json.RawMessage `json:"memberCount"`
 	Roles       json.RawMessage `json:"roles"`
+	Declared    json.RawMessage `json:"declaredRoles"`
 	CreatedAt   json.RawMessage `json:"createdAt"`
 }
 
@@ -267,6 +268,8 @@ func toServiceAccount(a principal.ServiceAccount, showRole bool) gen.ServiceAcco
 	}
 	if showRole {
 		out.IsAdmin = &a.IsAdmin
+		declared := orEmptyStrings(a.DeclaredRoles)
+		out.DeclaredRoles = &declared
 	}
 	if a.Repository != "" {
 		acts := make([]gen.ServiceAccountActions, 0, len(a.Actions))
@@ -376,6 +379,7 @@ type serviceAccountPatchBody struct {
 	Project         json.RawMessage `json:"project"`
 	Repository      json.RawMessage `json:"repository"`
 	IsAdmin         json.RawMessage `json:"isAdmin"`
+	DeclaredRoles   json.RawMessage `json:"declaredRoles"`
 	TechnicalTokens json.RawMessage `json:"technicalTokens"`
 	Version         json.RawMessage `json:"version"`
 	// Actions are the actions of a repository's account (R-AUTHZ-039): read-only here, writable on its own route.

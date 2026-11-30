@@ -1,3 +1,4 @@
+import { Unavailable } from '../../shared/ui/unavailable';
 import { TimePipe } from '../../shared/time-pipe';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -30,7 +31,7 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'quader-service-account-detail',
-  imports: [Loading, Busy, AccountRights, PageHeader, TimePipe, ErrorNotice, Needs, PrincipalRoles, Disclosure, RouterLink, TextField, TechnicalTokens],
+  imports: [Loading, Busy, Unavailable, AccountRights, PageHeader, TimePipe, ErrorNotice, Needs, PrincipalRoles, Disclosure, RouterLink, TextField, TechnicalTokens],
   template: `
     <quader-page-header [heading]="name()" [name]="true">
       <span meta class="badge" i18n="@@sa.heading">Service account</span>
@@ -146,7 +147,7 @@ import { Loading } from '../../shared/ui/loading';
                 }
               </p>
               <p class="muted" i18n="@@sa.delete-note">Deleting the account removes it and its tokens. This cannot be undone.</p>
-              <button class="btn btn-danger" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="remove()" i18n="@@sa.delete">Delete</button>
+              <button class="btn btn-danger" type="button" [disabled]="busy()" [quaderBusy]="busy()" [quaderUnavailable]="deleteReason()" (click)="remove()" i18n="@@sa.delete">Delete</button>
             }
           </quader-disclosure>
         }
@@ -214,6 +215,12 @@ export class ServiceAccountDetail {
   );
 
   protected readonly account = signal<ServiceAccount | null>(null);
+  /** A role of authz.role_bindings is bound to the account: its deletion is the Helm configuration's (Q-AUTHZ-235, R-UI-270). */
+  protected readonly deleteReason = computed(() =>
+    (this.account()?.declaredRoles?.length ?? 0) > 0
+      ? $localize`:@@sa.delete.helm:Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.`
+      : '',
+  );
   /** The `ETag` the record was read with; every write sends it as `If-Match` (Q-API-42). */
   private etag = '';
   protected readonly loadError = signal<ApiError | null>(null);

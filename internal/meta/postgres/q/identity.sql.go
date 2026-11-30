@@ -3436,7 +3436,8 @@ func (q *Queries) IdentityTokenBySecret(ctx context.Context, secretSha256 []byte
 }
 
 const identityTokenBySecretForRevoke = `-- name: IdentityTokenBySecretForRevoke :many
-SELECT t.id::text AS id, t.principal_id::text AS owner_id, p.name AS owner_name, p.kind AS owner_kind
+SELECT t.id::text AS id, t.principal_id::text AS owner_id, p.name AS owner_name, p.kind AS owner_kind,
+       EXISTS (SELECT 1 FROM bastion b WHERE b.declared_token = t.id)::boolean AS declared
   FROM api_token t JOIN principal p ON p.id = t.principal_id
  WHERE t.secret_sha256 = $1::bytea
 `
@@ -3446,8 +3447,11 @@ type IdentityTokenBySecretForRevokeRow struct {
 	OwnerID   string
 	OwnerName string
 	OwnerKind string
+	Declared  bool
 }
 
+// declared says the value is a Bastion registration's declared token, which the values file rules and a report by value does not
+// revoke (R-BAS-127, Q-AUTHZ-235).
 func (q *Queries) IdentityTokenBySecretForRevoke(ctx context.Context, secretSha256 []byte) ([]IdentityTokenBySecretForRevokeRow, error) {
 	rows, err := q.db.Query(ctx, identityTokenBySecretForRevoke, secretSha256)
 	if err != nil {
@@ -3462,6 +3466,7 @@ func (q *Queries) IdentityTokenBySecretForRevoke(ctx context.Context, secretSha2
 			&i.OwnerID,
 			&i.OwnerName,
 			&i.OwnerKind,
+			&i.Declared,
 		); err != nil {
 			return nil, err
 		}

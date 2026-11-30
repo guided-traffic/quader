@@ -640,7 +640,7 @@ function stateRegistrations(): { items: Json[] } {
  * **Admin area › Bastions** with several Bastions (W-41, R-UI-240): the page as it opens, every card folded to its head (Q-UI-1665), the
  * warning states in their badge and `dmz-dresden`'s token about to expire named in its head; `dmz-dresden` opened (`warning-open`), its
  * section **Tokens** open by itself; `artifacts` opened, the healthy card whose default lines W-41's 3.1 counts; its **Disable…** dialog
- * with the two ways, cancelled; the declared `partners`' **Delete** tapped, its reason pinned (R-UI-270). Locators are the markup's: the
+ * with the two ways, cancelled; the declared `partners`' **Delete** and its declared token's **Invalidate** tapped, each reason pinned (R-UI-270). Locators are the markup's: the
  * walk renders in German too. The viewer's folds are cleared first, so every run opens on the page's rule. Nothing is saved.
  */
 export async function* bastionStates(page: Page): AsyncGenerator<string> {
@@ -680,6 +680,17 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
   await remove.click({ force: true });
   await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
   yield 'declared';
+  await page.keyboard.press('Escape');
+  // The declared token's Invalidate: unavailable, the values file ruling it (Q-BAS-517); tapped, its reason pinned.
+  await openCards(page, 'partners');
+  const tokens = named('partners').locator('[data-testid="bastion-tokens"] button[aria-expanded]');
+  if ((await tokens.getAttribute('aria-expanded')) !== 'true') await tokens.click();
+  await expect(tokens).toHaveAttribute('aria-expanded', 'true');
+  const invalidate = named('partners').locator('[data-testid="bastion-tokens"] td.actions button[aria-disabled="true"]');
+  await invalidate.scrollIntoViewIfNeeded();
+  await invalidate.click({ force: true });
+  await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
+  yield 'declared-token';
   await page.keyboard.press('Escape');
   await clearFolds(page);
   await page.unroute('**/api/v1/bastions');

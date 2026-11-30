@@ -95,6 +95,7 @@ export function sampleUser(over: Partial<User> = {}): User {
     disabledReason: null,
     isAdmin: true,
     adminVia: ['direct'],
+    declaredRoles: [],
     identities: [{ provider: 'corp', linked: true }],
     groups: [
       { name: 'team-web', source: 'oidc:corp' },

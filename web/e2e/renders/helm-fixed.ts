@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { ciIssuer, group } from './seed';
+import { ciIssuer, group, serviceAccount } from './seed';
 
 /**
  * The controls the Helm configuration fixes, offered unavailable with their reason as the tooltip (api-and-ui.md R-UI-270), where the
@@ -98,3 +98,28 @@ export async function* helmGroup(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
+
+/**
+ * A user or an instance-wide service account a binding of the Helm configuration names (Q-AUTHZ-235): the page as it reads, then
+ * **Advanced** opened and **Delete** tapped, its reason pinned.
+ */
+function helmBoundPrincipal(path: string): (page: Page) => AsyncGenerator<string> {
+  return async function* (page: Page): AsyncGenerator<string> {
+    await answerWith(page, path, (body) => ({ ...body, declaredRoles: ['auditor'] }));
+    yield '';
+    const advanced = page.locator('main quader-disclosure button[aria-expanded]').last();
+    if ((await advanced.getAttribute('aria-expanded')) !== 'true') await advanced.click();
+    await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await tapped(page, page.locator('main button.btn-danger[aria-disabled="true"]'));
+    yield 'delete';
+    await page.keyboard.press('Escape');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  };
+}
+
+/** The seed's user sam as one a binding of the Helm configuration names. */
+export const helmUser = helmBoundPrincipal('/api/v1/users/sam');
+
+/** The seed's instance-wide service account as one a binding of the Helm configuration names. */
+export const helmServiceAccount = helmBoundPrincipal(`/api/v1/service-accounts/${serviceAccount}`);
