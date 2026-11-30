@@ -37,7 +37,8 @@ markup converter), [internal/formats/ansible](../../internal/formats/ansible) (`
 | An example, a sample, a default | JSON text | The UI binds it as text in a code block; it is never highlighted or evaluated |
 
 `docs-blob/` carries a validator computed from the rows and the Host's markup policy before anything is rendered, so a revalidation costs no
-rendering, and a changed policy never confirms an answer sanitized under the old one. The format cannot sanitize on its own (R-ARCH-008 refuses it the renderer): the Host hands it the one implementation ([Q-ANS-66](../spec/formats/ansible.md#q-ans-66--the-host-gains-a-markup-capability-because-a-format-may-import-neither-the-renderer-nor-bluemonday)),
+rendering, and a changed policy never confirms an answer sanitized under the old one. A remote's rows are its stored document, read and
+parsed for every request ([H-2473](#h-2473--every-request-for-a-remotes-docs-blob-reads-and-parses-the-stored-document-and-a-full-answer-is-up-to-42-mb)). The format cannot sanitize on its own (R-ARCH-008 refuses it the renderer): the Host hands it the one implementation ([Q-ANS-66](../spec/formats/ansible.md#q-ans-66--the-host-gains-a-markup-capability-because-a-format-may-import-neither-the-renderer-nor-bluemonday)),
 so there is one policy, and a policy change applies to stored upstream documents at once because nothing sanitized is stored.
 
 ## What an upstream can make Quader do
@@ -79,6 +80,17 @@ request the document of any version the remote's version document names; the eng
 one-flight rule, the negative entry, the circuit and the rate limit apply, and `fetchDocumentation: false` closes the route, but there is no per-caller
 budget for large documents. Live for a public remote of an upstream that serves large documents (fortinet.fortios 2.6.0: 6.5 MB); dormant for a repository
 that requires authentication. What makes it real: an anonymous reader walking the versions of a large collection.
+
+### H-2473 · Every request for a remote's `docs-blob/` reads and parses the stored document, and a full answer is up to 42 MB
+
+Stage: `remoteDocSet` and `serveDocs` of the remote class ([handlers_remote_docs.go](../../internal/formats/ansible/handlers_remote_docs.go),
+[handlers_docs.go](../../internal/formats/ansible/handlers_docs.go)). Subject: the CPU and heap of the `packages` replica. Live for every
+remote that fetches documentation, anonymous where the repository and its wiki are public. The renderer keeps each rendered text, and a
+revalidation is answered `304` without a rendering, but the validator is computed from the parsed rows: each request, a revalidation
+included, reads the stored document (up to 16 MiB) and parses it (about 40 ms at 16 MiB), and a request without a validator builds the
+whole answer again, about 42 MB for a document of 16 MiB of links and images (measured on 2026-11-30 before the renderer's cache; the
+answer's size does not depend on it). What makes it real: many such requests in parallel for a large document; whether the format routes'
+anonymous request limits bound them is not verified.
 
 ### H-896 · The jobs that fetch documentation are not capped per repository
 

@@ -46,7 +46,7 @@ resolved in the event's repository only, so a signature in one repository can ne
 
 The worker's exposure is kept small by three things the specification fixes: the bounds of R-SIG-013 sit outside the libraries (an object
 of at most 256 KiB, chains of eight certificates, JSON scanned for depth and count before any decoder, ASN.1 and CBOR nesting of at most 32
-levels, a check bounded to 5 s, a panic recovered per check, [all.go](../../internal/signatures/scheme/all/all.go)); the libraries are
+levels, a check's answer bounded to 5 s, a panic recovered per check, [all.go](../../internal/signatures/scheme/all/all.go)); the libraries are
 memory-safe Go (R-SIG-014), reached only from `internal/signatures` (`TestR_SIG_014_OnlyTheSignaturesTreeImportsTheVerificationLibraries` in
 [internal/archtest](../../internal/archtest/signatures_test.go)); and the content a keyless scheme or NuGet reads is streamed from the blob
 store and hashed, never written to disk or parsed beyond what the scheme needs.
@@ -240,7 +240,9 @@ digitorus/pkcs7 and digitorus/timestamp (a Sigstore bundle's timestamps), go-cry
 its timestamps since [Q-SIG-216](../spec/signatures.md#q-sig-216--quader-reads-nugets-cms-itself-and-a-signer-named-by-its-key), CBOR,
 protobuf JSON, OpenPGP packets, zip offsets for NuGet). A flaw that
 turns a crafted object into more than a refusal (a memory blow-up past the bounds, a hang the deadline does not reach, a logic flaw in a
-verifier) runs in the worker. What bounds it: the refusals of R-SIG-013, tested with crafted objects at the unit tier; the heap bound
+verifier) runs in the worker. The deadline of 5 s bounds the answer, not the work: `all.Check` returns at it while the verifier's goroutine
+runs on, once per attempt (five by default), as long as the library does not watch the context; nothing short of a process of its own
+would stop it. What bounds it: the refusals of R-SIG-013, tested with crafted objects at the unit tier; the heap bound
 of 64 MiB that R-SIG-013's criterion names is not asserted by a test. What makes it real: a library flaw of that kind and a push or an
 upstream that delivers the object; the owner chose the worker over a unit without secrets (Q-SIG-5).
 
@@ -253,6 +255,28 @@ on. An Owner, or whoever takes over an Owner's account, adds a CA, a key or a Si
 knows reads **Verified · internal** in that project, public images through its virtual repository included. The details name the anchor, its
 scope "project" and who added it; no other project and no direct read of `upstream` is affected. What makes it real: a compromised Owner
 account or a careless Owner, and readers who take the badge for the company's statement.
+
+### H-2476 · A project's anchors are not counted, and each costs the installation's one trust job
+
+Component: project anchors (R-SIG-019, [anchors.go](../../internal/signatures/store/anchors.go) `CreateAnchor`) and the trust job
+([trust.go](../../internal/signatures/job/trust.go)). Subject: the recomputation of trust rows for every project. Dormant until the
+administrator switches project anchors on. An anchor's material is at most 1 MiB, but a project may hold any number. Since project anchors
+left the integrity check (R-SIG-016) they no longer cost a check its 5 s; each run of the trust job still parses every Sigstore root once
+and, for each signature that reaches the project, every OpenPGP certificate again (`VerifyDigest` reads the armored text per call). One
+Owner's hundreds of anchors make the installation's trust runs slower, and every project waits longer for a recomputation
+([H-1175](#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)). What makes it real: a careless or hostile Owner while the
+switch is on.
+
+### H-2477 · An installation's own trust root that knows the public timestamp authority under another chain turns its timestamps invalid
+
+Component: the save check of a Sigstore anchor's own root ([sigstore.go](../../internal/signatures/anchors/sigstore.go) `logIDsMatch`) and
+the timestamp proof of the integrity check ([proofs.go](../../internal/signatures/scheme/sigstore/proofs.go) `proveStamp`). Subject: every
+Sigstore bundle with an RFC 3161 timestamp in the installation. Live for anchors of the installation: an administrator's
+(`security-settings:write`) and the Helm values'. A root that knows a timestamp authority decides it: when one root names the public
+authority's leaf with a chain of its own, the authority's timestamps do not verify against it and the signature reads `invalid
+(timestamp_invalid)` in every project. At save a root's transparency logs are checked against their keys, its timestamp authorities are
+not. Removing or changing the anchor checks its invalid verdicts again. What makes it real: a mistaken root pasted by an administrator, or
+an administrator's account taken over.
 
 ### H-1168 · A revoked certificate stays verified until an administrator blocks its signer
 
@@ -268,6 +292,14 @@ a timestamp of an untrusted authority). Live from stage 1. Without a proof the t
 expired before Quader saw it reads as not valid at its time, and a signature made with a key after its expiry but before Quader's receipt of
 the key's anchor is judged by the key's validity at the receipt. Quader errs to the strict side here; what it does not do is prove a time it
 did not witness. What makes it real: a remote created long after the upstream signed its content.
+
+### H-2478 · A Notation signature's signed expiry is shown and never judged
+
+Component: the Notation schemes (`readSignerInfo` of [notation.go](../../internal/signatures/scheme/notation/notation.go)) and the trust
+step. Subject: readers and gates of signatures of `notation-jws` and `notation-cose`. Live from stage 1. The signed attribute `expiry` is
+stored for the details and read by nothing that decides: a signature its signer declared expired stays **Verified** and passes a gate, where
+`notation verify` refuses it. Q-SIG-7 decides about a certificate's expiry, not this attribute. What makes it real: a signer that limits
+its signatures' life by `--expiry` and relies on it.
 
 ### H-1170 · Without internet the public Sigstore root is the release's snapshot
 

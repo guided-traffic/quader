@@ -17155,7 +17155,8 @@ Stage: R-BAS-032 and R-BAS-034. Subject: what the Bastion serves to whom, and th
 Dormant until phase 5b; then live on every Bastion with the bucket backend or Valkey. The signing key is a Secret every replica
 mounts. Whoever holds it and can write the Bastion's Valkey can store a signed `full` answer for a credential of their choice and
 read every cached artifact with it; whoever holds it and can write the bucket can point an entry at bytes of their choice, which
-the Bastion then serves under a URL clients trust. Write access without the key only deletes (performance). What makes it real: a
+the Bastion then serves under a URL clients trust. Write access without the key deletes (performance), or puts back a record signed
+earlier, which a replica that restarts during an outage applies ([H-2479](../security/bastion.md#h-2479--a-writer-of-the-cache-store-can-put-back-an-older-stored-configuration)). What makes it real: a
 compromise of the Bastion's namespace, where the key, the Valkey credentials and the bucket credentials live together. With a cache key
 (R-BAS-061) an entry in the bucket is an object of the stored format bound to its name, so pointing one at other bytes needs the cache key as
 well; the answers in Valkey are signed only.

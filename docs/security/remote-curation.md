@@ -38,7 +38,9 @@ who can make Quader download how much, and what is kept of content that no clien
   internal name that a block protects is not sent upstream by a search (R-CUR-002, as R-NUGET-016 withholds a term an exclude pattern
   covered). The catalogue's search asks it of the whole query and of each word before the upstream is asked, and a withheld search
   answers an empty page with a note; the same decision guards a virtual repository's forwarded search and NuGet's remote search
-  (`Routing.KeepsAway`). A lookup by exact name sends the name.
+  (`Routing.KeepsAway`). A lookup by exact name sends the name; so does the listing of a level, unguarded
+  ([H-2469](#h-2469--the-listing-of-a-level-sends-the-level-a-person-chooses-to-the-upstream-unguarded)), and a block of a namespace's names
+  does not withhold the namespace alone ([H-2470](#h-2470--a-block-of-a-namespaces-names-does-not-withhold-a-search-for-the-namespace)).
 - With an upstream credential the catalogue shows what that credential sees: a private registry's packages to every signed-in reader of
   the repository in mode `allExceptBlocked`, to its deciders in mode `onlyAllowed`, and by exact name to every reader in either mode
   ([H-1722](#h-1722--the-catalogue-shows-what-the-upstream-credential-sees), [H-1721](#h-1721--a-reader-of-a-remote-that-delivers-only-what-is-allowed-can-look-up-names-one-by-one)).
@@ -122,7 +124,8 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   `content` entry of `repository.narrowed` (R-CUR-004).
 - A file is held against the version the rules hold, never a spelling of it: a Debian pool file's name has no epoch, so it is decided
   by the version with epoch its parsed index or its version row names, and refused with a 404 while neither does and its package's
-  decision depends on the version (R-DEB-036).
+  decision depends on the version (R-DEB-036). A pool file whose name does not parse as a package's has no package, and no rule decides
+  it ([H-2468](#h-2468--a-debian-pool-file-whose-name-does-not-parse-is-decided-by-no-rule)).
 - A rule is no security check: it says what a repository delivers, not that delivered content is safe. The malware gate, the
   vulnerability block and the signature gate judge a delivered version as before, and an allow lifts none of them (R-CUR-014).
 - What a rule does not reach: content by digest of an image whose tags are partly allowed ([H-1724](#h-1724--a-blob-of-a-refused-tag-can-be-fetched-by-its-digest-when-the-image-is-partly-allowed));
@@ -344,3 +347,30 @@ Component: the list's `limit` and a row's failure ([Q-CUR-174](../spec/remote-cu
 use of an upstream. Live. The headers of a limit (`RateLimit-Limit: 100;w=3600`, `RateLimit-Remaining: 0`) and the time the queue waits
 show every reader of the repository the quota of the installation's address and that it is used up; the address itself is not kept. What
 makes it real: an upstream account whose quota is a commercial figure.
+
+### H-2468 · A Debian pool file whose name does not parse is decided by no rule
+
+Component: the delivery decision of a file of a remote (`undeliveredFile` of [delivery_file.go](../../internal/formathost/delivery_file.go))
+and the Debian path classification ([paths.go](../../internal/formats/deb/paths.go) `classifyFile`). Subject: a Debian remote with delivery
+rules, mode `onlyAllowed` included. A file name that is not `<package>_<version>_<arch>.<ext>` gives a routing name and no package, and a
+path without a package is decided by no rule, so an upstream that serves a package's file under another spelling (`Hello_1.0_amd64.deb`,
+`hello_1.0_amd64.DEB` on a server that ignores case) delivers it past every rule. Dormant against the Debian and Ubuntu archives, whose
+servers are case-sensitive and whose pool names follow the form. What makes it real: an upstream that answers such spellings, and a client
+that asks for them.
+
+### H-2469 · The listing of a level sends the level a person chooses to the upstream unguarded
+
+Component: the catalogue's `Children` ([catalogue.go](../../internal/remotecuration/catalogue/catalogue.go)) and the formats' level
+listings. Subject: the names an installation protects with blocking rules. Live for every remote whose upstream lists levels: a Docker Hub
+or Quay namespace, a GitLab project, an npm scope (to the registry's replication host), an Ansible Galaxy namespace. The search guard asks the rules
+before a search leaves; the listing of a level sends the level's name without asking them, so a reader who opens `acme` or `@acme`
+tells the upstream's operator that name, from Quader's address and, where the host receives it, with the repository's credential. What
+makes it real: a namespace of the company's own names that a block keeps from the upstream, and an operator that logs what is asked.
+
+### H-2470 · A block of a namespace's names does not withhold a search for the namespace
+
+Component: the search guard (`Routing.KeepsAway` of [withheld.go](../../internal/repository/withheld.go), `rules.Set.KeepsAway`).
+Subject: a remote with a block of a namespace's or a scope's names (`acme/*`, `@acme/*`). Live. The guard withholds a term a block matches
+and the stem of a blocked prefix followed by `.`, `-` or `_`. The namespace alone (`acme`) is matched by no block of `acme/*` and is sent
+in mode `allExceptBlocked`; npm's scope alone (`@acme`) is no package name, and a term that is no name is withheld in no mode,
+`onlyAllowed` included. What makes it real: a person who searches for the company's scope rather than a package of it.

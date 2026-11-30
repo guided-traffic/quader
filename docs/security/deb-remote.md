@@ -60,7 +60,8 @@ verified for a directory, rises only, and survives the removal of the key that v
 older than the floor leaves the stored document where it is and counts in `quader_deb_release_rollbacks_total`, so a validly signed old
 release replayed by a mirror or an attacker, also one signed by a key that stays in the set, never replaces a newer one. Between
 unverified releases (no keys) the received copy replaces the stored one by fetch time, and the 10-minute bound on `Date` keeps a forged
-far-future date from freezing the remote. Integration tests: `TestR_DEB_020_ARepositoryWithKeysStoresAReleaseOnlyWhenAKeyOfTheSetVerifiesIt`,
+far-future date from freezing the remote; a `Release` and `Release.gpg` the engine serves without storing them, while the object store is
+unavailable, pass the floor unchecked ([H-2467](#h-2467--a-release-pair-served-during-an-outage-of-the-object-store-is-not-held-to-the-floor)). Integration tests: `TestR_DEB_020_ARepositoryWithKeysStoresAReleaseOnlyWhenAKeyOfTheSetVerifiesIt`,
 `TestR_DEB_019_AnOlderReleaseDoesNotReplaceAVerifiedOneButReplacesAnUnverifiedOne`.
 
 ## Keys: saving, rotating, removing
@@ -177,3 +178,12 @@ A suite of the scope with no stored usable release, or with indexes that are not
 settles it, and runs only on a replica that claims jobs. In an installation without a worker the check stays undetermined and an upload
 of a new name answers 503 `shadow_check_unavailable` for a caller without `manage`. Live for a virtual repository with a Debian remote
 member; real for an installation that runs only the web role.
+
+### H-2467 · A Release pair served during an outage of the object store is not held to the floor
+
+Stage: `verifyPair` of [handlers_remote.go](../../internal/formats/deb/handlers_remote.go), which records the verified `Release` and ignores
+the decision `RolledBack` the record answers. Subject: the APT clients of a Debian remote with keys that read `Release` and `Release.gpg`.
+Dormant while the object store takes fills: the engine then serves the stored, newer document. While it cannot, the engine serves a fetched
+document without storing it ([metadata.go](../../internal/proxy/metadata.go) `unstoredDocument`), and an older pair, validly signed and
+within its `Valid-Until`, is served past the anti-rollback floor. `InRelease` is not affected: it is served only while its stored record verifies. What makes it real:
+an upstream, or a party on its path, that replays an old signed release during an outage of the object store.

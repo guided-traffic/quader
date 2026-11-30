@@ -42,7 +42,8 @@ name a realm of its choosing for itself; the documentation calls that mode devel
 A registry token is `qdr_rgt_` + base64url(`2:<opaque key id>:<readable claims as JSON>:<sealed claims>`) + `.` +
 base64url(HMAC-SHA-256(key, the part before the dot)), at most 4 KiB ([token.go](../../internal/auth/registrytoken/token.go)); the
 readable claims are the anonymity, the expiry and the grant, every other claim is sealed (see [Keys](#keys)). A token of version 1,
-`1:<key id>:<claims as JSON>` with every claim readable, issued before version 2, is verified until it expires. The claims are:
+`1:<key id>:<claims as JSON>` with every claim readable, issued before version 2, is still verified
+([H-2463](#h-2463--registry-tokens-of-payload-version-1-are-still-verified)). The claims are:
 
 | Claim | Content | Why |
 |---|---|---|
@@ -203,7 +204,9 @@ by the coarse check of R-OCI-006 ([grantor.go](../../internal/api/registry/grant
 no audit event (Q-OCI-55). A repository the caller cannot see, that does not exist, is of another format, disabled or being deleted grants
 nothing, and the answer is the same 200 with a smaller grant in every case, so the token service tells a caller nothing it could not learn
 from a request. An entry the grammar does not admit is skipped. On a host whose root is bound to a repository, an entry names the image
-without the repository's prefix; an entry for a cache view (`<key>~cache`) is granted under the base repository.
+without the repository's prefix; an entry for a cache view (`<key>~cache`) is granted under the base repository. Every repository an
+entry names is looked up before the grant, the unknown ones in PostgreSQL
+([H-2464](#h-2464--one-anonymous-token-request-makes-a-replica-look-up-to-16-unknown-repository-names-in-postgresql)).
 
 The grant is a ceiling: `push` covers `overwrite`, and the decision point still requires `overwrite` for a moved tag (Q-OCI-6).
 
@@ -332,3 +335,22 @@ and use each from the scanner's pod, the one place that reaches the scan listene
 
 What makes it real: a parser flaw of the analyser reachable by an image. Such an analyser already holds the image of its call; what the token
 adds is the blobs of the same name that it can name by digest, for minutes.
+
+### H-2463 · Registry tokens of payload version 1 are still verified
+
+Stage: step 1 of the verification ([token.go](../../internal/auth/registrytoken/token.go) `Verify`, `decodeV1`). Subject: every endpoint
+that accepts registry tokens. Live. No replica issues version 1 any more, and none it issued can still be valid (an hour at most, `MaxLifetime`),
+yet the verifier reads it: with its key ID in clear and every claim readable. Only a holder of the key ring can mint one
+([H-579](../spec/formats/oci.md#h-579--a-holder-of-the-stored-secret-key-ring-can-mint-registry-tokens)), so the branch grants nothing a
+version-2 token of the same holder would not; what it keeps alive is a second reader of authenticated claims, and a key ID in clear in
+every such token. What makes it real: a flaw in that reader, reachable only after the MAC verified.
+
+### H-2464 · One anonymous token request makes a replica look up to 16 unknown repository names in PostgreSQL
+
+Stage: the token service's grant ([token.go](../../internal/api/registry/token.go) `grant`, `edge.Begin`) and the decision point's catch-up
+of a key its index lacks ([catchup.go](../../internal/authz/catchup.go)). Subject: the database and the replica that serves `/v2/_token`.
+Live. Every scope entry names a repository, and one the index does not hold is a lookup until the negative cache keeps it
+(`cache.unknown_repo_keys`, 10,000 per replica by default): 16 new names per request cost 16 lookups where every other route costs one
+([H-155](file-transfer.md#h-155--the-first-request-for-an-unknown-repository-key-costs-a-query-that-a-known-key-does-not)). Bounded by the
+anonymous rate-limit class and the address's bucket ([H-650](#h-650--token-requests-count-in-the-bucket-of-the-client-address-whatever-the-principals-rate-limit-class)).
+What makes it real: an anonymous client that sends token requests with random names from many addresses.

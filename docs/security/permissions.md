@@ -328,7 +328,8 @@ Who decides, and what makes it real:
 - A declared group that does not exist is created as a local group without members, so it holds nobody until the sync or an
   administrator adds one.
 - A declared user is named by its username, so whoever the identity provider lets sign in first with that username claim is the
-  user the declaration binds; declare a user only once that person has signed in. From then on the role stays with that
+  user the declaration binds; declare a user only once that person has signed in
+  ([H-2475](#h-2475--a-user-declared-before-anyone-signed-in-is-bound-to-whoever-signs-in-first-with-that-username)). From then on the role stays with that
   principal: a sign-in does not rename a user a declaration binds (it keeps the declared name and records `user.rename_conflict`
   with the reason `declared`, [provisioner.go](../../internal/auth/principal/provisioner.go)), so the name never comes free for a
   second identity; and a binding keeps the name it was declared for (`declared_name`), so `quader migrate` refuses
@@ -568,3 +569,12 @@ Q-NUGET-74); H-299 is the same cost for the package list. Through a virtual repo
 cache-only search included, share the one budget of
 200,000 packages, and at most four members are asked at once ([search_virtual.go](../../internal/formats/nuget/search_virtual.go), Q-NUGET-76),
 so a request holds at most four database connections and looks at no more packages than one repository may, whatever the number of members.
+
+### H-2475 · A user declared before anyone signed in is bound to whoever signs in first with that username
+
+Stage: `quader migrate` resolving `authz.role_bindings` ([declared.go](../../internal/authz/declared.go) `resolveOne`) and the creation of a
+principal at the first sign-in (R-AUTH-007). Subject: the system role a declaration names, `admin` included. Dormant until a declaration
+names a user who has not signed in: the migration stops, naming the user that does not exist, until someone signs in with that username
+claim; the next migration binds the role to that principal and keeps it there (`declared_name`). Who that is, the identity provider decides.
+What makes it real: a provider whose users choose their own username claim (`preferred_username` by default), and an operator who declares
+a user ahead of that person's first sign-in.

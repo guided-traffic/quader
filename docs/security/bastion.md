@@ -360,7 +360,8 @@ These are properties of [internal/bastion/engine](../../internal/bastion/engine)
 Artifacts are stored under their SHA-256, verified when they are filled (the withheld tail of R-REPO-041) and again while they are
 served (R-STOR-013's verifying reader): a replaced object aborts the transfer and is removed (R-BAS-032). Entries, negative entries
 and answers in the bucket and in Valkey are signed with HMAC-SHA-256; write access to either without the key deletes, or puts back a
-record signed earlier (shown for the stored configuration on 2026-11-30), and forges nothing. With the key, it forges (H-387).
+record signed earlier (the stored configuration: [H-2479](#h-2479--a-writer-of-the-cache-store-can-put-back-an-older-stored-configuration)),
+and forges nothing. With the key, it forges (H-387).
 
 What each layer of the cache holds, and what protects it, without a cache key (the default; with one, [below](#with-a-cache-key)):
 
@@ -742,7 +743,7 @@ H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
 and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453; and of the deployments' share of a registration's
-figures (R-BAS-138, Bastion Valkey P5 and P6), H-2454 to H-2456;
+figures (R-BAS-138, Bastion Valkey P5 and P6), H-2454 to H-2456; and of the security pass before the beta, H-2479 to H-2481;
 those of a Bastion's budgets are on [usage-and-limits.md](usage-and-limits.md#what-this-does-not-cover) (H-2284, H-2286 to H-2288, H-2368, H-2369). Numbers
 marked [derived] are calculated from the defaults, not measured.
 
@@ -1166,6 +1167,16 @@ for the token service granted, which a pull with the token tells as well; the Ba
 ([Q-BAS-388](../spec/bastion.md#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)); a
 token of version 1, every claim readable, issued before the upgrade, is accepted until it expires, at most `oci.token_lifetime` later.
 
+### H-2481 · A read shape is kept under the Bastion's caller without checking that the marking names that caller
+
+Stage: `recordAnswers` of [forward.go](../../internal/bastion/engine/forward.go). Subject: the cached content of a repository, for the
+anonymous callers of a Bastion. Dormant. The shape the main installation marks is kept under the key of the caller the Bastion read whenever
+the marking's subject is a token or anonymous, so a marking that names a token's `full` shape for a request the Bastion took for anonymous
+becomes the shape of every anonymous caller until the answer expires (shown by the security pass in a unit test). No divergence exists
+today: both sides read the first `Authorization` line only, and the Bastion forwards every line. What makes it real: something between the
+Bastion and the main installation that drops an empty first header line (the main installation's ingress; not verified for HAProxy), or a
+credential the main installation reads from a header the Bastion forwards and does not read.
+
 ### H-2323 · A 4xx text written later reaches a forward as written until it is given its forward text
 
 Stage: R-BAS-114 (W-35's P8). Subject: the problems of a status below 500 that the main installation's formats and core write on the
@@ -1509,6 +1520,19 @@ at its first handshake, before it serves a request through the main installation
 link; the state reads `disableUnconfirmed` meanwhile. What would close it: nothing on the main installation's side; an act on the Bastion's
 deployment.
 
+### H-2479 · A writer of the cache store can put back an older stored configuration
+
+Stage: the stored configuration (R-BAS-093, Q-BAS-327; `LoadStored` of [holder.go](../../internal/bastion/settings/holder.go), the record's
+signature in [store.go](../../internal/bastion/cache/store.go) and [sign.go](../../internal/bastion/cache/sign.go)). Subject: the figures,
+exempt networks and switches of a replica that restarts while the main installation cannot be reached. Live with the bucket backend and
+with a volume that outlives a restart. The signature covers the domain, the fixed name and the configuration, not a time or the revision
+last applied, so a copy kept from before an administrator's change (a disable, tighter figures, the web interface off, a narrowed exempt
+network) verifies when it is put back; a replica that restarts during an outage applies it until its first handshake, where
+[H-2442](#h-2442--a-replica-restarted-during-an-outage-without-its-stored-configuration-does-not-know-it-was-disabled) applies the
+built-in one. Confirmed by the security pass on 2026-11-30, signed and sealed alike. The public catalogue's state record is built the same
+way (not tested). What makes it real: a writer of the bucket or the volume without the signing key (the store's operator, a leaked bucket
+credential), and an outage at a restart.
+
 ### H-2442 · A replica restarted during an outage without its stored configuration does not know it was disabled
 
 Stage: the stored configuration (R-BAS-093, R-BAS-133), the extension of
@@ -1663,6 +1687,19 @@ busy deployment. Every deployment heard within 3 minutes counts the same, so an 
 refuses at its own; an administrator who raises the figure for the busy one raises the idle one's too. Live for every registration with
 more than one deployment. What makes it real: a pair whose load is lopsided, a main site and a
 standby, for example.
+
+### H-2480 · A stolen Bastion token counts as one more deployment through another base URL of the main installation
+
+Stage: the count of live deployments (`BastionLiveDeployments` of [bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql))
+and the contact a handshake records ([bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go),
+[contact.go](../../internal/bastionmain/contact.go)). Subject: the anonymous ceiling, the slots and the throughput of a registration's real
+deployments. Live. A deployment is a distinct response base URL among the registration's contacts of the last 3 minutes: the base URL of
+the main installation the handshake arrived by (`server.base_url` or one of `server.additional_base_urls`, as the trusted edge forwards
+it). The contact is recorded from any address, the registration's networks or not, so a holder of the token who handshakes by another base
+URL than the real deployment's adds a deployment, and the real Bastion's next handshake divides its figures by one more. Bounded by the
+number of the main installation's base URLs the holder reaches. What makes it real: a stolen Bastion token
+([H-386](../spec/bastion.md#h-386--whoever-holds-the-bastion-token-can-test-credentials-name-client-addresses-and-add-download-events)), and a
+main installation with more than one base URL or a deployment that uses another than the public one.
 
 ### H-2455 · For about one feed poll after a deployment joins, the registration's figures may be passed by its share
 

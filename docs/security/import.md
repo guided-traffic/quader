@@ -59,7 +59,8 @@ The source's documents are untrusted input. The importer bounds and checks them:
   as `%2f` in the one path segment npm uses.
 - **Sizes.** A package document is read up to 256 MiB (a Galaxy document up to 32 MiB), a search page up to 32 MiB, a registration document up to 64 MiB, and a file
   up to `--max-package-bytes` (512 MiB by default); the declared length is checked before the body is read and the stream is cut at
-  the limit. A redirect chain is at most five hops and never from `https` to `http`.
+  the limit. A redirect chain is at most five hops and never from `https` to `http`. A document is decoded whole once read, with no
+  bound on its members ([H-2465](#h-2465--a-sources-package-document-of-up-to-256-mib-is-decoded-with-no-bound-on-its-members)).
 - **The number of requests.** One document per package and one request per file. A source with a search endpoint can list at most
   400 pages (npm), 1,000 pages (NuGet) or 10,000 pages (Ansible Galaxy collections) of results.
 - **The bytes.** A file is written to a temporary file with mode 0600 in `--spool-dir` while its SHA-512, SHA-384, SHA-256 and SHA-1
@@ -132,3 +133,11 @@ new versions of all of them for as long as the token lives. The command also doe
 publishes every name the token may publish that the operator lists. What makes it real: a long-lived token left over from a
 migration. The remedy is the operator's: a service account with a short-lived token for the import, revoked afterwards
 ([manual](../manual/administer/import.md)), and the ownership of the names moved to their teams.
+
+### H-2465 · A source's package document of up to 256 MiB is decoded with no bound on its members
+
+Component: `SourceClient.GetJSON` of [client.go](../../internal/importer/client.go). Subject: the memory of the host that runs
+`quader admin import`, not a replica. Live for every import. The document is read within its limit and handed to `json.Unmarshal`, with no
+check of depth or member count before it, so a hostile source can make one document cost the process a multiple of its 256 MiB
+(not measured). What makes it real: an
+import from a source an attacker controls; the run ends, nothing reaches the target.

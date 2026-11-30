@@ -44,7 +44,8 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 6. Every config, layer and index entry must be stored under the same name (`MANIFEST_BLOB_UNKNOWN` otherwise): bytes that another name or
    repository holds do not count, and each must have the size its descriptor declares (`MANIFEST_INVALID` otherwise), so a screen never
    sums a claimed size of a stored blob. A foreign layer (one with `urls` or a non-distributable media type) and the `subject` are not
-   required. An index entry the replay withheld is refused the same way.
+   required. An index entry the replay withheld is refused the same way. The answers name the first reference missing, and the stored size of one whose size differs
+   ([H-2466](#h-2466--a-holder-of-deploy-without-read-learns-from-a-manifest-push-which-blobs-an-image-holds-and-their-sizes)).
 7. The shadowing check of R-REPO-048 runs while the name has no live version.
 8. The commit (below).
 
@@ -103,3 +104,12 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 This page does not cover the uploads that put the blobs a manifest names ([oci-uploads.md](oci-uploads.md)), the removal and the sweep
 ([oci-content.md](oci-content.md)), or the fill of a remote and the resolution of a virtual repository, which serve manifests from other
 sources ([oci-remote.md](oci-remote.md), [oci-virtual.md](oci-virtual.md)).
+
+### H-2466 · A holder of `deploy` without `read` learns from a manifest push which blobs an image holds and their sizes
+
+Stage: step 6 of a push (`checkReferences` of [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go)). Subject: the
+digests and sizes stored under an image name, for a principal that may push to it but not pull it (a write-only drop box). Live. The refusal
+names the first reference the name does not hold, and a reference whose size differs names the size it is stored with; a manifest of
+guessed digests tells such a principal which are stored and how large each is. It is the registry's form of
+[H-209](file-transfer.md#h-209--a-holder-of-deploy-without-read-learns-whether-a-file-exists), harmless wherever `deploy` comes with
+`read`. What makes it real: a repository whose depositors must not confirm what others deposited.

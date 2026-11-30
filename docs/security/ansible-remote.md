@@ -29,7 +29,7 @@ The address of an archive is the `download_url` of its version document, kept as
 document's own collection and version, and only when its host name is the upstream's or an `extraHosts` entry: a version document that names
 its archive on another host is refused whole (502). The format compares host names only, so an address on such a host at another port, or
 over `http` under an `https` upstream, is stored; the engine's check at the fetch (step 4) refuses `http` under `https` and the upstream's host
-at another port, so no request is sent and no credential leaves. An `extraHosts` entry matches a host name at any port, here and at the fetch.
+at another port, so no request is sent and no credential leaves ([H-2471](#h-2471--an-archive-or-documentation-address-at-another-port-or-over-http-is-stored-and-refused-only-at-the-fetch)). An `extraHosts` entry matches a host name at any port, here and at the fetch.
 
 ## What is read of an upstream document
 
@@ -151,3 +151,12 @@ Stage: the data port queues `proxy.upstream_digest_changed` (an asynchronous eve
 Live today, with a narrow effect. A fill whose transaction fails afterwards has queued the event already, and the fill is repeated by the next
 request, which queues it again; the audit trail may name a changed digest twice. It never hides one. Closing it moves the event to a hook that runs
 after the commit, which the contract's `OnFill` does not offer.
+
+### H-2471 · An archive or documentation address at another port or over http is stored and refused only at the fetch
+
+Stage: `collectionHostAllowed` of [remote_docs.go](../../internal/formats/ansible/remote_docs.go), used for a version document's
+`download_url` (`checkVersion`) and its documentation's `href` (`docsAddress`). Subject: the versions and documentation of an Ansible
+remote. Live. The format compares host names only, so a version document naming the upstream's host at another port, or `http` under an
+`https` upstream, is stored with its URL-map row instead of being refused whole as an address on another host is; the engine's
+`Client.Allowed` refuses the fetch, so no request leaves and the credential stays. What a client meets: a version listed whose archive or
+documentation is never fetched. What makes it real: an upstream, or whoever changes its documents, naming such an address.
