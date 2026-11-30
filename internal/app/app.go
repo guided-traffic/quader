@@ -1004,7 +1004,7 @@ func (a *App) poolCounts() string {
 // shutdownTail is what follows the close phase: the ops listener, the background goroutines and the tracer. Each step
 // waits for at most the ops reserve and never past the exit deadline, whatever the close phase left: a connection that
 // does not finish, a goroutine that does not end or a collector that does not answer must not keep a drained pod to the
-// end of its grace period (R-ARCH-024 step 6, H-798, Q-HA-280). What is still open at its bound is reset or abandoned
+// end of its grace period (R-ARCH-024 step 6, Q-HA-280). What is still open at its bound is reset or abandoned
 // and logged with the goroutines of the process.
 func (a *App) shutdownTail(ctx context.Context, plan shutdownPlan) {
 	if a.ops != nil {

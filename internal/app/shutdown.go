@@ -114,7 +114,7 @@ func planShutdown(start time.Time, drain, timeout time.Duration, b shutdownBudge
 // opsBy is when the ops listener stops waiting for its connections and resets the ones that are still open. The ops
 // listener serves probes and scrapes, whose answers are a few KiB: it gets OpsReserve from the end of the close phase, not
 // the time up to the exit deadline, so one peer that does not take its response cannot keep a drained pod running to the
-// end of its grace period (H-798, Q-HA-280). It is never later than the exit deadline.
+// end of its grace period (Q-HA-280). It is never later than the exit deadline.
 func (p shutdownPlan) opsBy(now time.Time, b shutdownBudget) time.Time {
 	by := now.Add(b.OpsReserve)
 	if by.After(p.ExitBy) {

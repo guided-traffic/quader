@@ -13630,7 +13630,7 @@ exit 137 (the gap H-798). The nightly 46340142915 closed that gap by its own rul
 | (c) Keep variant D out of the set (chosen) | The quiet scenario keeps variants A, B, C and E | The set keeps the installation the chart renders by default | No Prometheus watches a drain of a pooler instance |
 
 **Choice:** (c). Variant D's own conditions (no failed request, no SIGKILL, the drain within its bound) stay with `TestDrainLoadPooler`
-(set `drain-load-pooler`) and `vuln-pooler`. Not verified, and this is the gap: whether a drain of a pooler instance fires an alert of
+(set `drain-load-pooler`) and `vuln-pooler`. Not verified, and this is the gap ([H-2461](#h-2461--no-prometheus-watches-a-drain-of-a-pooler-instance)): whether a drain of a pooler instance fires an alert of
 R-HA-045. **Applied in the spec:** R-HA-052 (the row "Maintenance stays quiet"), R-OPS-046's evidence. Code: the set `alerts` in
 [e2e.sh](../../deploy/dev/e2e.sh).
 
@@ -13801,3 +13801,13 @@ an existing index: an index ordered by the old rules then misses or duplicates r
 (`REINDEX`). Project and repository keys and item paths are `COLLATE "C"` since migration 00165. Closing it changes the columns of
 unique constraints first; changing `packages.name` also changes the package list's order (case before bytes), which is the owner's
 decision.
+
+### H-2461 · No Prometheus watches a drain of a pooler instance
+
+Component: the set `alerts` of the end-to-end tests (`TestAlerts_MaintenanceStaysQuiet`). Subject: drain variant D of R-HA-059, the
+drain of a node that holds a pooler instance. Live on an installation that runs the chart's poolers: the scenario "Maintenance stays
+quiet" drains variants A, B, C and E with a Prometheus scraping, and variant D runs only without one (`TestDrainLoadPooler`, the set
+`vuln-pooler`), because the set `alerts` runs without the poolers
+([Q-HA-509](#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers)). An alert that fires only while a
+pooler instance leaves would page during planned maintenance and no test would show it. Removed when the scenario drains variant D
+with the poolers installed.
