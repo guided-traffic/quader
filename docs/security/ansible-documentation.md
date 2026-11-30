@@ -8,7 +8,7 @@ neither is trusted: a **publisher** (the plugin sources and fragments, a role's 
 archive, read at publish) and an **upstream Galaxy** (the `docs-blob/` document of a remote repository, and the changelog of the archive it served, read at
 the fill under the archive reader's bounds). The reader is any caller who may read the repository, and a browser on Quader's own origin. The archive
 reader's bounds are on [ansible.md](ansible.md); the remote engine's checks on [remote-repositories.md](remote-repositories.md) and
-[ansible-remote.md](ansible-remote.md); the README renderer's policy is the one of [R-UI-008](../spec/api-and-ui.md); who may read the wiki part is
+[ansible-remote.md](ansible-remote.md); the README renderer's policy is the one of [R-UI-008](../spec/api-and-ui.md), its bounds on [untrusted-markup.md](untrusted-markup.md); who may read the wiki part is
 decided by [permissions.md](permissions.md) (R-AUTHZ-034). The code is `internal/formats/ansible/docgen` (the generator and the
 markup converter), [internal/formats/ansible](../../internal/formats/ansible) (`wikigate.go`, the route and the fill), the data port
 [internal/formatdata/ansible](../../internal/formatdata/ansible) and the operations in [internal/api/v1](../../internal/api/v1).
@@ -30,10 +30,10 @@ markup converter), [internal/formats/ansible](../../internal/formats/ansible) (`
 
 | Text | Path | Control |
 |---|---|---|
-| A generated README or `docs/` file, a changelog in Markdown | Markdown row, rendered per request | goldmark and the README allowlist, link and image rules of R-UI-008 |
+| A generated README or `docs/` file, a changelog in Markdown | Markdown row, rendered when an answer needs it, once per text, policy and replica | goldmark and the README allowlist, link and image rules of R-UI-008 |
 | A changelog in reStructuredText | Text row | Escaped into a `pre` element, then the same allowlist |
 | The prose of a plugin or of a role's entry point | Ansible markup in the row | `docgen.RenderMarkup` escapes all text first and recognizes a fixed macro set, links only for `http` and `https` and to addresses of `docgen.PageLink` built from names the server found; then the same allowlist |
-| An upstream's `html`, `readme_html` | Stored as received, sanitized **on every serving**, by `docs-blob/` and by the file operation | `Host.Markup().SanitizeHTML`, the allowlist of R-UI-008 |
+| An upstream's `html`, `readme_html` | Stored as received, sanitized when an answer needs it (once per text, policy and replica), by `docs-blob/` and by the file operation | `Host.Markup().SanitizeHTML`, the allowlist of R-UI-008 |
 | An example, a sample, a default | JSON text | The UI binds it as text in a code block; it is never highlighted or evaluated |
 
 The format cannot sanitize on its own (R-ARCH-008 refuses it the renderer): the Host hands it the one implementation ([Q-ANS-66](../spec/formats/ansible.md#q-ans-66--the-host-gains-a-markup-capability-because-a-format-may-import-neither-the-renderer-nor-bluemonday)),

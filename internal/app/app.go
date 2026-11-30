@@ -43,6 +43,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/observability/health"
+	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/packages/remotedescribe"
 	"github.com/guided-traffic/quader/internal/packages/sortkey"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
@@ -108,6 +109,9 @@ type App struct {
 	// bastionMetrics (wire_bastion.go).
 	bastionMx     *bastionmain.Metrics
 	bastionMxOnce sync.Once
+	// markup is the shared state of the replica's README renderers, built once by markupWork (wire_markup.go).
+	markup     *readme.Work
+	markupOnce sync.Once
 	// backupMx are the families of the backup lane on this replica's registry (wire_backup_gauges.go).
 	backupMx backupMetrics
 	// budget splits the margin after the server phase (shutdown.go); tests scale it.

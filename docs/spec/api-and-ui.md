@@ -1759,8 +1759,8 @@ remain as their owners define them.)
 - The package summary, the version details and the README carry a strong `ETag` (a hash of the representation sent
   for the details and the summary, so two callers who see different versions never share one) and answer `304`
   for `If-None-Match`. The README tag is computed from its source, the renderer version and the hash of the
-  origin list before the rendering, so a request that holds it costs no rendering; each replica keeps the rendered answer by that tag,
-  so a request without it renders only on a miss (Q-API-167).
+  origin list before the rendering, so a request that holds it costs no rendering; each replica keeps the rendering by the same inputs
+  (R-UI-008), so a request without it renders only on a miss (Q-API-167).
 - README answer: `{"contentType": "text/markdown", "html": "<h1>…</h1>", "truncated": false, "externalImagesBlocked": 2}`;
   `contentType` is `text/html` for a README that is an upstream's HTML (an Ansible role's, [ansible.md](formats/ansible.md) R-ANS-056,
   ADR-285), sanitized by the same policy and not rendered; 404 when the version has none, with the answer of a version that is not visible, and the same 404 when the caller may read
@@ -1791,7 +1791,7 @@ remain as their owners define them.)
 `versionCount` and `downloadCount` count visible versions only (Q-API-159).
 
 Data model (not built: the README is rendered on demand, its tag is computed from the three inputs below and each replica keeps the
-answer by its tag in memory, Q-API-167; the table is added when a profile asks for it):
+rendering by the same inputs in memory, Q-API-167; the table is added when a profile asks for it):
 
 ```sql
 CREATE TABLE package_readme_cache (
@@ -4284,9 +4284,22 @@ client.
   Everything else is removed: `script`, `style`, `iframe`, `object`, `embed`, `form`, `input` (except
   the checkboxes above), `svg`, `math`, `base`, `meta`, `link`, `style` attributes, event-handler
   attributes, and `javascript:`, `vbscript:` and `data:` URLs.
-- Limits: source at most `ui.readme.max_source_bytes`, rendered HTML at most 1 MiB, rendering at most
-  2 seconds; beyond that the README is truncated with a notice. These limits come on top of the
-  limits for untrusted package content of R-ARCH-028.
+- Limits: source at most `ui.readme.max_source_bytes`, rendered HTML at most 1 MiB, a caller waits at most
+  2 seconds for a rendering; beyond that the README is truncated with a notice (the escaped source in a
+  `pre` element). These limits come on top of the limits for untrusted package content of R-ARCH-028.
+- The work of a replica's renderings is bounded, since goldmark cannot be stopped once it runs
+  ([untrusted-markup.md](../security/untrusted-markup.md)):
+  - a source whose estimated quadratic work for goldmark is above a quarter second is not rendered
+    (`shapeCost`: the bytes link destinations read, closers times the delimiters of their paragraph, the
+    square of the container markers that open a line). Measured worst case: at most 0.25 s for a known
+    slow shape at the bound, 0.7 s for a 512 KiB source holding one (one core of an Apple M1 Ultra at a
+    load average of 50), where `[a](` repeated took 2 min 15 s before;
+  - at most half the replica's processors (at least one) render at once; a rendering keeps its slot
+    until goldmark returns, also after its caller stopped waiting;
+  - every finished rendering, the fallback of a refused or abandoned one included, is kept in the
+    replica's cache `readme_renderings` (32 MiB, 15 minutes) under the kind of call, `PolicyHash` and the
+    input's digest, and concurrent callers of one input share one rendering. The fallback of an abandoned
+    rendering is replaced by its result when goldmark returns.
 - The client binds the HTML with `[innerHTML]`, so Angular's sanitizer runs a second time; the
   Trusted Types CSP of R-UI-001 is the third layer. That second layer removes every `id` and `name`
   and does not know `vbscript:`; the component therefore finishes the job after binding: it drops a link
@@ -15184,10 +15197,11 @@ R-API-029 puts the README renderer on the server and sketches a table `package_r
 
 **Applied in the spec:** R-API-029 (the data model block is marked as not built), R-UI-008 (configuration, the origin check).
 
-**Amended (H-298 narrowed):** a step short of the table, each replica keeps the rendered answer by its tag in the memory cache
-`api_readme_answers` (32 MiB, 15 minutes; `v1.ReadmeAnswers`), and concurrent misses of one tag render once. The tag is
-content-addressed, so nothing invalidates an entry; the time bounds only how long the fallback of a rendering that ran over its
-time is served. The table stays for when a profile shows the first renderings per replica matter.
+**Amended (H-298 narrowed):** a step short of the table, the README renderer keeps every finished rendering in the replica's cache
+`readme_renderings` (32 MiB, 15 minutes; `readme.Work`), for every caller of the renderer and not only the README operation, and
+concurrent callers of one input render once. The key is content-addressed, so nothing invalidates an entry; the time bounds only how
+long the fallback of a rendering that ran over its time is served when its own result never replaced it. The table stays for when a
+profile shows the first renderings per replica matter.
 
 ### Q-API-168 · Client setup: templates produce the structure, the API produces the credential mode, the package and the quoting
 

@@ -39,19 +39,19 @@ func (a *App) wirePackagesAPI(_ context.Context, in infra, az authzArea, repo re
 		MaxSourceBytes: int(a.cfg.UI.Readme.MaxSourceBytes),
 		ImageOrigins:   a.cfg.UI.Readme.ExternalImageOrigins,
 		OwnOrigins:     a.ownOrigins(),
+		Work:           a.markupWork(in.caches),
 	})
 	if err != nil {
 		return packagesAPIArea{}, fmt.Errorf("%s: the README renderer: %w", AreaPackagesAPI, err)
 	}
 	// The guides are the formats' own text, not untrusted content: ui.readme.max_source_bytes
 	// (as low as 1 KiB) must not cut them, and they carry no images.
-	guides, err := readme.New(readme.Options{MaxSourceBytes: guideMaxSourceBytes, OwnOrigins: a.ownOrigins()})
+	guides, err := readme.New(readme.Options{MaxSourceBytes: guideMaxSourceBytes, OwnOrigins: a.ownOrigins(), Work: a.markupWork(in.caches)})
 	if err != nil {
 		return packagesAPIArea{}, fmt.Errorf("%s: the guide renderer: %w", AreaPackagesAPI, err)
 	}
 	return packagesAPIArea{services: v1.PackageServices{
-		View: svc, Decider: az.engine, Scoper: authz.ReadScoper(az.engine), Reader: repo.reader, Readme: rd,
-		ReadmeAnswers: v1.NewReadmeAnswers(in.caches), Guides: guides,
+		View: svc, Decider: az.engine, Scoper: authz.ReadScoper(az.engine), Reader: repo.reader, Readme: rd, Guides: guides,
 		TokenEnvVar: a.cfg.UI.ClientSetup.TokenEnvVar, TokenTTL: a.cfg.UI.ClientSetup.TokenTTL,
 		Bastions: bastionBaseURLs{db: in.db}, AdditionalBaseURLs: a.cfg.Server.AdditionalBaseURLs,
 	}}, nil

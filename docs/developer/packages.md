@@ -274,11 +274,22 @@ grant, no scope element, an endpoint in mode `all`), because a repository wrongl
 
 `readme.Renderer.Render` runs goldmark (CommonMark, tables, strikethrough, autolinks, task lists, raw HTML), bluemonday with the allowlist of R-UI-008, and
 `finish`, a pass over the parsed fragment that applies what an allowlist cannot say: link targets and `rel`, the image policy, disabled checkboxes and
-the `user-content-<slug>` heading anchors. The limits are the source (cut), the HTML (re-rendered from a proportionally shorter source) and two seconds
-(abandoned for the escaped text); each sets `truncated`. The ETag is computed from the source, `readme.Version` and `PolicyHash()` before rendering;
-`v1.ReadmeAnswers` ([readme_answers.go](../../internal/api/v1/readme_answers.go)) keeps the answer under it, so a request without the tag renders
-only on a miss, and concurrent misses once. Raise
-`Version` whenever a change makes a source render differently. `HeadingSlug` implements JavaScript's `trim`, `\s` and `toLowerCase` on purpose (Q-UI-76).
+the `user-content-<slug>` heading anchors. Every renderer of a replica shares one `readme.Work` (`App.markupWork`,
+[wire_markup.go](../../internal/app/wire_markup.go)):
+
+| Step | Where | What it bounds |
+|---|---|---|
+| The source is cut at its bound | `render` | the input |
+| The answer of the same input is taken from the cache `readme_renderings`, or from the rendering of it in flight | `Work.bounded` | one rendering per input, policy and replica |
+| A free slot is waited for, up to the time limit (two seconds); half the processors, at least one | `Work.bounded` | the processors renderings take, an abandoned one included |
+| A source whose estimate of goldmark's quadratic work (`shapeCost`) is above a quarter second is not rendered | `passes`, [shape.go](../../internal/packages/readme/shape.go) | the known slow shapes |
+| goldmark, bluemonday, `finish`; again from a shorter source while the HTML is over 1 MiB | `passes` | the HTML |
+
+A caller who waits past the time limit gets the escaped text (`truncated`). The rendering runs on in its slot, its fallback is kept until
+its own result replaces it. `SanitizeHTML` and `RenderHTML` are kept in the same cache and need no slot. The README operation's ETag is
+computed from the source, `readme.Version` and `PolicyHash()` before rendering. Raise `Version` whenever a change makes a source render
+differently. `HeadingSlug` implements JavaScript's `trim`, `\s` and `toLowerCase` on purpose (Q-UI-76). What the renderer does against
+hostile input is on [untrusted-markup.md](../security/untrusted-markup.md).
 
 ## Client setup
 
@@ -417,7 +428,7 @@ the reads.
 
 ## What is not built
 
-- The README cache table of R-API-029; the replica's memory cache stands in (Q-API-167, [H-298](../security/api-edge.md#h-298--a-readme-is-rendered-once-per-replica-and-cache-life-and-a-rendering-that-runs-over-its-time-limit-is-not-stopped)).
+- The README cache table of R-API-029; the replica's cache of renderings stands in (Q-API-167, [H-298](../security/untrusted-markup.md#h-298--a-rendering-over-its-time-limit-runs-to-its-end-in-its-slot)).
 - Images of files embedded in a package (P1, R-ARCH-029).
 - CI snippets: no format supplies one; the npm templates are configure, install and publish, and the API renders the publish template only
   for a caller who may publish.

@@ -28,7 +28,9 @@ Each text is rendered once at start by an instance of the README renderer of its
 bluemonday's allowlist, then the finisher. An operator's Markdown is not trusted more than a package author's README.
 
 - **Size.** At most 64 KiB per page and language: a longer text stops the start (the binary counts bytes) and the chart's schema refuses
-  it (it counts characters). The renderer's own limits (1 MiB of HTML, 2 s) hold as for a README.
+  it (it counts characters). The renderer's own bounds hold as for a README ([untrusted-markup.md](untrusted-markup.md)): 1 MiB of
+  HTML; a text of a shape that would cost goldmark more than a quarter second is shown as its escaped text; the 2 s bound the wait for a
+  rendering, not the rendering, which runs to its end in one of the replica's slots.
 - **Dropped with their content:** `script`, `style`, `iframe`, `object`, `embed`, `svg`, `math`, `noscript`, `template`, `form`,
   `select`, `textarea`, `title`. Every attribute outside the allowlist goes, `style` and every event handler with it.
 - **Links** keep `http`, `https` and `mailto` targets and get `rel="nofollow noopener noreferrer"`; a `javascript:` or any other scheme

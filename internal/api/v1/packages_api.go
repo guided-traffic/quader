@@ -49,9 +49,8 @@ type PackageServices struct {
 	// Reader is the snapshot of the repositories: the topology (which virtual
 	// repository contains which) and the format and class of one repository.
 	Reader repository.Reader
-	// Readme renders the README of a version; ReadmeAnswers keeps the rendered answers by their tag (nil renders every request).
-	Readme        *readme.Renderer
-	ReadmeAnswers *ReadmeAnswers
+	// Readme renders the README of a version; it keeps what it rendered in the replica's cache of renderings (R-UI-008).
+	Readme *readme.Renderer
 	// Guides renders the guides of the formats (R-API-053): the same renderer and
 	// sanitizer, without the operator's source limit for untrusted READMEs.
 	Guides *readme.Renderer
@@ -833,7 +832,7 @@ func (s *Server) GetPackageVersionReadme(w http.ResponseWriter, r *http.Request,
 	if NotModified(w, r, tag) {
 		return
 	}
-	b := ps.ReadmeAnswers.answer(tag, func() []byte { return renderReadme(ps.Readme, rd) })
+	b := renderReadme(ps.Readme, rd)
 	if b == nil {
 		httpserver.Problem(w, r, errs.E(errs.Internal, errs.CodeInternal, "The README answer could not be written."))
 		return
@@ -842,7 +841,7 @@ func (s *Server) GetPackageVersionReadme(w http.ResponseWriter, r *http.Request,
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(b)
+	_, _ = w.Write(b) //nolint:gosec // G705: application/json; the HTML member is the output of the README sanitizer (R-UI-008)
 }
 
 // renderReadme renders a README answer, its JSON with the closing newline; nil if it cannot be marshalled. An upstream's HTML (an

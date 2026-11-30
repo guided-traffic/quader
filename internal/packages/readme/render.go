@@ -26,13 +26,14 @@ import (
 // Version is the renderer version. It is part of the ETag of a README answer
 // (R-API-029) and is raised whenever the renderer or the sanitizer policy changes
 // what a source renders to.
-const Version = 2
+const Version = 3
 
 // The limits of R-UI-008 that are not configuration.
 const (
 	// MaxHTMLBytes is the largest rendered document.
 	MaxHTMLBytes = 1 << 20
-	// RenderTimeout is the longest a rendering may take.
+	// RenderTimeout is the longest a caller waits for a slot and a rendering. goldmark cannot be stopped: a rendering over it runs to
+	// its end in its slot (Work).
 	RenderTimeout = 2 * time.Second
 )
 
@@ -54,6 +55,9 @@ type Options struct {
 	// the viewer's browser send authenticated requests to package or file endpoints
 	// (R-AUTHZ-008).
 	OwnOrigins []string
+	// Work is the replica's shared state of its renderers: the slots of the renderings that run at once and the Store of finished
+	// ones. nil gives the renderer a Work of its own without a Store.
+	Work *Work
 }
 
 // Renderer renders READMEs. It is safe for concurrent use.
@@ -64,6 +68,7 @@ type Renderer struct {
 	policy    *bluemonday.Policy
 	md        goldmark.Markdown
 	hash      string
+	work      *Work
 	// timeout is RenderTimeout; a test of the size limit gives a slow machine more.
 	timeout time.Duration
 }
@@ -73,7 +78,10 @@ func New(o Options) (*Renderer, error) {
 	if o.MaxSourceBytes < 1 {
 		return nil, fmt.Errorf("readme: max source bytes must be positive, got %d", o.MaxSourceBytes)
 	}
-	r := &Renderer{maxSource: o.MaxSourceBytes, allowed: map[string]bool{}, own: map[string]bool{}, timeout: RenderTimeout}
+	r := &Renderer{maxSource: o.MaxSourceBytes, allowed: map[string]bool{}, own: map[string]bool{}, work: o.Work, timeout: RenderTimeout}
+	if r.work == nil {
+		r.work = NewWork(WorkOptions{})
+	}
 	for _, s := range o.ImageOrigins {
 		origin, err := ExactOrigin(s)
 		if err != nil {
@@ -145,16 +153,17 @@ func (r *Renderer) PolicyHash() string { return r.hash }
 type Result struct {
 	// HTML is sanitized.
 	HTML string
-	// Truncated is true when the source or the rendered HTML exceeded a limit, or
-	// the rendering took too long.
+	// Truncated is true when the source or the rendered HTML exceeded a limit, the
+	// source's shape would take goldmark too long, or the caller waited too long.
 	Truncated bool
 	// ExternalImagesBlocked counts the images replaced by links.
 	ExternalImagesBlocked int32
 }
 
 // Render renders a Markdown source. It always returns sanitized HTML: a source above
-// the limit is cut, and a rendering that is too large or too slow falls back to the
-// escaped text, with Truncated set.
+// the limit is cut, and a rendering that is too large, of a shape too slow for goldmark
+// (shapeCost) or not done within RenderTimeout falls back to the escaped text, with
+// Truncated set. A finished rendering is kept in the Work's Store.
 func (r *Renderer) Render(source string) Result {
 	return r.render(source, nil)
 }
@@ -166,8 +175,10 @@ func (r *Renderer) SanitizeHTML(src string) string {
 	if len(src) > MaxHTMLBytes {
 		return plain(src)
 	}
-	out, _ := r.finish(r.policy.SanitizeBytes([]byte(src)), nil)
-	return out
+	return r.work.cached(key(kindSanitize, r.hash, src), func() Result {
+		out, _ := r.finish(r.policy.SanitizeBytes([]byte(src)), nil)
+		return Result{HTML: out}
+	}).HTML
 }
 
 // SanitizeHTMLLinked is [Renderer.SanitizeHTML] for HTML whose relative links point at pages the caller knows, such as the links the
@@ -188,8 +199,10 @@ func (r *Renderer) RenderHTML(src string) Result {
 	if len(src) > MaxHTMLBytes {
 		return Result{HTML: plain(cutRunes(src, MaxHTMLBytes)), Truncated: true}
 	}
-	out, blocked := r.finish(r.policy.SanitizeBytes([]byte(src)), nil)
-	return Result{HTML: out, ExternalImagesBlocked: blocked}
+	return r.work.cached(key(kindHTML, r.hash, src), func() Result {
+		out, blocked := r.finish(r.policy.SanitizeBytes([]byte(src)), nil)
+		return Result{HTML: out, ExternalImagesBlocked: blocked}
+	})
 }
 
 // Links resolves the target of a link that is neither an absolute http, https or
@@ -206,16 +219,31 @@ func (r *Renderer) RenderLinked(source string, links Links) Result {
 }
 
 func (r *Renderer) render(source string, links Links) Result {
-	truncated := false
+	cut := false
 	if len(source) > r.maxSource {
-		source, truncated = cutRunes(source, r.maxSource), true
+		source, cut = cutRunes(source, r.maxSource), true
 	}
+	// A source with links of the caller's is rendered for that call alone: what the links make of it is not part of the key.
+	k := ""
+	if links == nil {
+		k = key(kindMarkdown, r.hash, source)
+	}
+	fallback := func() Result { return Result{HTML: plain(source), Truncated: true} }
+	res := r.work.bounded(k, r.timeout, fallback, func() Result { return r.passes(source, links) })
+	res.Truncated = res.Truncated || cut
+	return res
+}
+
+// passes renders source, and again from a proportionally shorter source while the HTML is over its limit. A source whose shape would
+// cost goldmark more than the time limit allows is not rendered (shapeCost).
+func (r *Renderer) passes(source string, links Links) Result {
+	if shapeCost(source) > maxShapeCost {
+		return Result{HTML: plain(source), Truncated: true}
+	}
+	truncated := false
 	for range 8 {
-		res, ok := r.renderWithin(source, links)
-		switch {
-		case !ok:
-			return Result{HTML: plain(source), Truncated: true}
-		case len(res.HTML) <= MaxHTMLBytes:
+		res := r.pipeline(source, links)
+		if len(res.HTML) <= MaxHTMLBytes {
 			res.Truncated = res.Truncated || truncated
 			return res
 		}
@@ -224,21 +252,6 @@ func (r *Renderer) render(source string, links Links) Result {
 		source, truncated = cutRunes(source, int(int64(len(source))*MaxHTMLBytes/int64(len(res.HTML))*9/10)), true
 	}
 	return Result{HTML: plain(source), Truncated: true}
-}
-
-// renderWithin runs the pipeline with the time limit. A rendering that takes longer
-// is abandoned and ok is false.
-func (r *Renderer) renderWithin(source string, links Links) (Result, bool) {
-	done := make(chan Result, 1)
-	go func() { done <- r.pipeline(source, links) }()
-	t := time.NewTimer(r.timeout)
-	defer t.Stop()
-	select {
-	case res := <-done:
-		return res, true
-	case <-t.C:
-		return Result{}, false
-	}
 }
 
 func (r *Renderer) pipeline(source string, links Links) Result {
