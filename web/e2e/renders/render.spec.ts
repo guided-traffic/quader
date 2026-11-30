@@ -146,6 +146,10 @@ for (const screen of locale === 'de' ? screens.filter((s) => s.de) : screens) {
         const told = String(e instanceof Error ? e.message : e).split('\n').map((l) => l.trim()).filter((l) => l !== '');
         failures.notices.push(`stopped at ${width} px: ${told.slice(0, 12).join(' | ').slice(0, 1200)}`);
       }
+      // A walk's handler that stays for the whole screen (a version of the thirty read as the seed's newest, version-heads.ts) may
+      // still fetch when the test ends; its error then fell outside every test and failed the run with a screen not run (CI run
+      // 46336572471, part 4). The screen's pictures are taken: what is still in flight is dropped.
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
       for (const shot of shots) {
         const where = `${shot.width} px, ${shot.scheme}${shot.tab ? `, ${shot.tab}` : ''}`;
         failures.notices.push(...shot.findings.map((f) => findingLine(f, where)));
