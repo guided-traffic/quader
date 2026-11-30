@@ -642,6 +642,18 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   render pass compares the English docs shots (`bastion-card`: "Connected" against "Verbunden"; two builders saw it); at 390 px a
   technical token's name in a service account's list stands in a column of about 100 px beside Rotate, Revoke and the menu and breaks
   at every hyphen.
+- **The README landed as a billboard, 12:3x** (four commits after this entry): the banner as Cogpit's (the mark, "Quader", the slogan
+  "Keep and fetch every artifact, on your own cluster.", light and dark, `make readme-banner` from the web app's mark and Inter outlines,
+  oxipng pinned), the pitch, 16 feature lines, one table of 50 registries (7 supported, 3 first after the beta, 5 next, 35 later; the
+  later rows' clients filled where the plan names none), the Helm install, the Bastion's summary, goals and install, the links. 4,178
+  lines became about 250; every section moved into docs/ or was found there (new: `docs/developer/naming-conventions.md`,
+  `command-line.md`, `api-walkthrough.md`, `repository-documents.md`, `built-features.md`, `docs/security/settings.md`). Found on the way:
+  the Helm values reference showed an empty list's commented example as the next value's text (fixed, a unit test); the R-HA-045 alert
+  count test read the README (pointed at the naming conventions). Gate green (unit, lint, web, chart-test after the test's fix, 0 broken
+  links of 45,336); the README rendered through GitHub's markdown API at 1,440 and 390 in both schemes and looked at. **Open, for the
+  owner:** the chart repository is still GitHub Pages (`guided-traffic.github.io/quader`, the release workflow's `gh-pages` branch),
+  against his wish to depend less on GitHub; FULL.md's F5 (Helm charts as OCI artifacts) is open there though OCI serves Helm already
+  (FULL.md left untouched by his rule).
 
 **Every package carries his documentation rule** (in its brief and in `.dev/briefs/common.md`): the docs up to date in the same change,
 "so lang wie nötig, so kurz wie möglich", and illustrations (a table or a diagram where a page explains a flow or a structure).
