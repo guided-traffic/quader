@@ -379,6 +379,31 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (`.dev/briefs/beta-security-fix-5.md`) started at 18:18: a rendering bounded in work, rendered once, a byte budget for what the
   generator keeps, and the same look at every other format's ingest. **The pass in sum: four blockers, twelve defects, seventeen
   hardening points.** Seven builders run; `make lint` is serial across the worktrees and is what two of them wait for.
+- **Package A landed at 18:23, six commits (`3e085945e` to `d20bdb980`), pushed; `Test and Release` 46472855070.** Its gates on its
+  final commit: the thirteen, and the areas `bastion` (360 s), `roles`, `valkey` ok; on the landed stack: build, the touched packages'
+  unit tests, the coverage check and links. What it found: `TestR_BAS_097` was the test's fault (the pacer's clock ran on real time
+  while only the sleep was recorded; it runs on the package's clock now and asserts a wait of a whole slice); `TestR_BAS_104` was
+  wrong against R-OPS-019 (a queued run answers 409); **the stack's Sentinels never took a rotated certificate** (a Sentinel has no
+  `CONFIG SET`, and the client exits 0 on an error reply: the script reported success; they restart one at a time now and every
+  reply must be `OK`); an ended session on `/docs` gets the page "Your session has ended" with 401 instead of a problem body, never
+  an anonymous page (R-AUTH-001; renders of both schemes at 1,440 and 390 px looked at by the development agent); the 27 copies of
+  the cluster-state loop are one script that reads the namespaces from the cluster, held by
+  `TestALegsClusterStateIsCollectedByTheScriptAlone`. Not verified: that script on a kind cluster (its first failed leg is its first
+  real run). Left: on `/docs` an error other than 401 still answers as a problem body. Package 4 started at 18:19 in the freed slot.
+- **`Test and Release` 46466641778 (the repair of `main`), read at 18:24:** every job done is green, the layout checks and the e2e
+  legs among them; shards a and c still run.
+- **The manual and the closed gaps landed at 18:32** (three commits of the writer and one of the landing): H-795, H-798 and H-799
+  left `ha-and-helm.md`, `operations-and-observability.md`, `architecture.md`, `e2e.md` and the comments that named them, with the
+  nightly's figures in their place. **Decided by the writer, taken by the development agent: drain variant D stays out of the set
+  `alerts`** (Q-HA-509: the whole set on the pooler path would test what the chart does not install by default; a switch of the
+  overlay inside the set has never run on that leg's hosted runner); the gap that remains has its number from the landing, **H-2461:
+  no Prometheus watches a drain of a pooler instance**. The manual's limitations: the stale row on secret routing gone, eight rows
+  added (each checked against code or spec by the writer), a part "Not verified" (Windows clients and Visual Studio 2022, a sign-in
+  provider other than the tests', a restore from an older release), one sentence to the security pages' "What this does not cover".
+  The install page lists the five scanner and updater pods of a default installation; the chart's description is one true sentence;
+  the design-language page says which contrast checks run. Its gates: build, vet, lint, `chart-lint`, `chart-test`,
+  `generate-check`, the coverage check and links, the manual's tests; the landing ran the coverage check, the links and the
+  generators again. Not re-read by the writer: the limitations page's rows on backup, audit and storage.
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 
