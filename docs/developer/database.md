@@ -472,7 +472,7 @@ Every other operand that meets a key is a parameter, a literal or the other key,
 | `authz_policy_selector` | Repository selectors (R-AUTHZ-004) | `(policy_id, ordinal)`, `kind` (`key`, `pattern`, `class`), `repository_id` (to `repositories`, cascade), `key_pattern`, `repo_class`, `format` | data |
 | `authz_policy_pattern` | Package-name and path patterns (R-AUTHZ-005) | `(policy_id, dimension, mode, pattern)` | data |
 | `authz_policy_entry` | Grants: a principal and its expanded actions | `(policy_id, principal_id)`, `actions text[]` of the six actions | data |
-| `authz_role_binding` | A system role bound to a user, group or service account (R-AUTHZ-022) | `(role, principal_id)`, `granted_by`, `source`, `declared_name` (the name `authz.role_bindings` declared, set exactly for `source = 'configuration'`; R-AUTHZ-010, 00168) | data |
+| `authz_role_binding` | A system role bound to a user, group or service account (R-AUTHZ-022) | `(role, principal_id)`, `granted_by`, `source`, `declared_name` (the name `authz.role_bindings` declared, set exactly for `source = 'configuration'`; R-AUTHZ-010, 00169) | data |
 
 There is no epoch table: the authorization epoch is the `authz` row of `cluster_epoch`. The role `admin` of the
 break-glass account has no row (R-AUTH-014).
