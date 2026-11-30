@@ -92,7 +92,7 @@ func helmGroups(raw []byte) ([]helmGroup, error) {
 		chunks := splitBanners(rawCommentLines(k.HeadComment))
 		keyDoc := ""
 		for _, ch := range chunks {
-			doc, examples := splitExamples(ch.lines, "")
+			doc, examples := splitExamples(ch.lines, "", listAbove(top, i, ""))
 			if ch.title == "" {
 				// The comment of a key under no banner of its own is the key's; text above a banner closes the group before it.
 				if len(groups) == 0 {
@@ -160,24 +160,54 @@ func rawCommentLines(c string) []string {
 // exampleStart is the first line of a commented-out block: a key without a value on the same line.
 var exampleStart = regexp.MustCompile(`^[A-Za-z_][\w.-]*:\s*(#.*)?$`)
 
-// splitExamples splits a comment's lines into its text and its commented-out blocks: a block starts with a key of its own and runs
-// over the indented lines below it; the text right above a block belongs to the block, the text after the last block is the comment's.
-// A block's path is the key below prefix.
-func splitExamples(lines []string, prefix string) (doc string, examples []helmExample) {
+// elementStart is the first line of a commented-out entry of an empty list or map, indented below its value (`  - key: value`,
+// `  name:`). yaml.v3 hangs the comment below such a value (`storageConnections: []  # … example:`) on the key that follows it, so
+// the block is the example of that value.
+var elementStart = regexp.MustCompile(`^ +(- )?[A-Za-z_][\w.-]*:`)
+
+// listAbove is the path of the value before the i-th key of the map m when that value is a list or an empty map, else "": the value
+// a commented entry in the key's head comment belongs to.
+func listAbove(m *yaml.Node, i int, prefix string) string {
+	if i < 2 {
+		return ""
+	}
+	if above := m.Content[i-1]; above.Kind != yaml.SequenceNode && (above.Kind != yaml.MappingNode || len(above.Content) > 0) {
+		return ""
+	}
+	return strings.TrimPrefix(prefix+"."+m.Content[i-2].Value, ".")
+}
+
+// splitExamples splits a comment's lines into its text and its commented-out blocks: a block starts with a key of its own, or with an
+// element of a list when list names the list value above the comment, and runs over the indented lines below it; the text right above
+// a block belongs to the block, the text after the last block is the comment's. A block's path is the key below prefix, an element's
+// the list's path.
+func splitExamples(lines []string, prefix, list string) (doc string, examples []helmExample) {
 	var text []string
 	for i := 0; i < len(lines); {
 		l := lines[i]
-		if !exampleStart.MatchString(l) {
+		element := list != "" && elementStart.MatchString(l)
+		if !element && !exampleStart.MatchString(l) {
 			text = append(text, strings.TrimSpace(l))
 			i++
 			continue
 		}
 		j := i + 1
-		for j < len(lines) && (strings.HasPrefix(lines[j], " ") || strings.HasPrefix(lines[j], "-")) {
+		if element {
+			// The entry runs over the lines indented as far as its first one or further: its own lines and its siblings.
+			indent := len(l) - len(strings.TrimLeft(l, " "))
+			for j < len(lines) && len(lines[j])-len(strings.TrimLeft(lines[j], " ")) >= indent {
+				j++
+			}
+		}
+		for !element && j < len(lines) && (strings.HasPrefix(lines[j], " ") || strings.HasPrefix(lines[j], "-")) {
 			j++
 		}
-		key, _, _ := strings.Cut(l, ":")
-		examples = append(examples, helmExample{path: strings.TrimPrefix(prefix+"."+key, "."), doc: strings.Join(text, " "), yaml: dedent(lines[i:j])})
+		path := list
+		if !element {
+			key, _, _ := strings.Cut(l, ":")
+			path = strings.TrimPrefix(prefix+"."+key, ".")
+		}
+		examples = append(examples, helmExample{path: path, doc: strings.Join(text, " "), yaml: dedent(lines[i:j])})
 		text = nil
 		i = j
 	}
@@ -193,7 +223,7 @@ func walkValues(g *helmGroup, path string, k, v *yaml.Node, head string) {
 		}
 		for i := 0; i+1 < len(v.Content); i += 2 {
 			ck, cv := v.Content[i], v.Content[i+1]
-			childDoc, examples := splitExamples(rawCommentLines(ck.HeadComment), path)
+			childDoc, examples := splitExamples(rawCommentLines(ck.HeadComment), path, listAbove(v, i, path))
 			g.examples = append(g.examples, examples...)
 			walkValues(g, path+"."+ck.Value, ck, cv, childDoc)
 		}

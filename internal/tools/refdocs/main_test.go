@@ -146,6 +146,37 @@ endpoints: {}                           # example:
 	loads(t, "helm-values.md", text)
 }
 
+// TestR_UI_050_AnExampleOfAnEmptyListOrMapInsideAMapIsThatValues: yaml.v3 hangs the comment below an empty list or map inside a map on
+// the key that follows it; its commented entries are that value's example, not the next key's description (the chart's
+// secrets.storageConnections, secrets.oidc and secrets.upstreamAccounts were rendered as the text of the value after them).
+func TestR_UI_050_AnExampleOfAnEmptyListOrMapInsideAMapIsThatValues(t *testing.T) {
+	values := `secrets:
+  connections: []                       # example:
+  #  - id: default
+  #    existingSecret: s3
+  #  - id: second
+  accounts: {}                          # example:
+  #  hub:
+  #    existingSecret: hub
+  valkey:
+    existingSecret: ""                  # required
+`
+	text, err := helmValuesPage([]chart{{name: "demo", values: []byte(values)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantAll(t, text,
+		"| `secrets.accounts` | `{}`; example: |",
+		"| `secrets.valkey.existingSecret` | `\"\"`; required |",
+		"An example of `secrets.connections`:\n\n```yaml\n- id: default\n  existingSecret: s3\n- id: second\n```",
+		"An example of `secrets.accounts`:\n\n```yaml\nhub:\n  existingSecret: hub\n```")
+	for _, wrong := range []string{"| `secrets.accounts` | `{}`; - id", "| `secrets.valkey` |"} {
+		if strings.Contains(string(text), wrong) {
+			t.Errorf("an example is the text of the value after it: %q", wrong)
+		}
+	}
+}
+
 // TestR_UI_050_TheAPIReference: the operations by tag in the order of the document's tags, each with its permission in words; a form
 // of the declaration the generator does not know, and a tag the document does not list, stop it.
 func TestR_UI_050_TheAPIReference(t *testing.T) {

@@ -148,7 +148,7 @@ match.
 | Page | Source | One row per |
 |---|---|---|
 | `configuration.md` | `internal/config/schema.json`, `bastion.schema.json` | key: type with its bounds, default, variable, `doc` tag; a closed group per top-level key |
-| `helm-values.md` | `values.yaml` of both charts | value: default as YAML, its line and head comment; a group per banner `# ── Title ──`, commented-out blocks as examples |
+| `helm-values.md` | `values.yaml` of both charts | value: default as YAML, its line and head comment; a group per banner `# ── Title ──`, commented-out blocks as examples (the entries commented out below an empty list or map are that value's example) |
 | `api.md` | `api/openapi.yaml` | operation: method and path, summary, `x-quader-permission` in words; a group per tag |
 | `error-codes.md` | `errs.Codes()` | code: title, meaning; a group per status |
 | `audit-events.md` | `audit.Types()` | stored event type: how it is recorded, the members of its details; a group per category |

@@ -535,7 +535,7 @@ Every kind of pod (api, packages, worker, vuln-scanner-trivy, malware-scanner-cl
 </details>
 
 <details>
-<summary>Existing Secrets (the chart never creates one) · 42 values</summary>
+<summary>Existing Secrets (the chart never creates one) · 40 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -554,7 +554,6 @@ Every kind of pod (api, packages, worker, vuln-scanner-trivy, malware-scanner-cl
 | `secrets.databaseClientCert.certKey` | `tls.crt` |
 | `secrets.databaseClientCert.keyKey` | `tls.key` |
 | `secrets.storageConnections` | `[]`; The Secrets of the object-store connections: one entry per connection of config.storage.connections that needs one, by its id. Each field mounts a projection of its Secret at /var/run/secrets/quader/s3-\<id\>\[-location\|-ca\|-backup\|-journal\]/ in the pods that read it and sets the element's \*\_file keys, which config must then not set. no Secret: workload identity, the bucket in config; example: |
-| `secrets.valkey` | - connectionId: default # the id of an element of config.storage.connections existingSecret: quader-s3 # the static keys (credentials\_source static), or an S3 provisioner's Secret when a \*Key is set; api, packages, worker, restore and post-restore pods accessKeyIdKey: access-key-id # example (provisioner Secret): AWS\_ACCESS\_KEY\_ID secretAccessKeyKey: secret-access-key # example (provisioner Secret): AWS\_SECRET\_ACCESS\_KEY sessionTokenKey: "" # empty = no session token bucketKey: "" # example (provisioner Secret): S3\_BUCKET; set = the element's bucket\_file, and the element has no bucket regionKey: "" # example: S3\_REGION; set = region\_file endpointKey: "" # example: S3\_ENDPOINT (a host without scheme, which Quader reaches over https); set = endpoint\_file ca: # the connection's ca\_file, its whole trust store; empty = the outbound trust store, or trustedCA with useForObjectStore existingSecret: "" # example: internal-truststore key: ca.crt backupSource: # the backup pods only, in place of existingSecret: a login that may only read this connection (s3:GetObject, s3:ListBucket), its element of backup.source.connections; required with credentials\_source static while backup.enabled existingSecret: "" # example: quader-s3-read accessKeyIdKey: access-key-id secretAccessKeyKey: secret-access-key journalReader: # the restore and post-restore Jobs only, with their journalCredentials.source static: a login that lists the object versions of this connection (s3:ListBucketVersions); required then in the entry of every connection without drain existingSecret: "" # example: quader-s3-versions accessKeyIdKey: access-key-id secretAccessKeyKey: secret-access-key |
 | `secrets.valkey.existingSecret` | `""`; required; example: quader-valkey |
 | `secrets.valkey.usernameKey` | `username`; empty = the "default" user, the file is not mounted |
 | `secrets.valkey.passwordKey` | `password` |
@@ -573,14 +572,55 @@ Every kind of pod (api, packages, worker, vuln-scanner-trivy, malware-scanner-cl
 | `secrets.valkeyClientCert.certKey` | `tls.crt` |
 | `secrets.valkeyClientCert.keyKey` | `tls.key` |
 | `secrets.oidc` | `[]`; no client secrets; mounted in api pods only. Each entry mounts the Secret at /var/run/secrets/quader/oidc-\<providerId\>/ and renders client\_secret\_file of that provider; the provider itself is config.auth.oidc.providers.\<providerId\> |
-| `secrets.upstreamAccounts` | `{}`; - providerId: corp # the ID of a provider in config.auth.oidc.providers (\[a-z0-9-\], at most 32) existingSecret: quader-oidc-corp key: client-secret The accounts of the registries of the built-in project upstream, by the key Admin area › Upstream registries shows (docker-hub, quay, ghcr, gitlab, npmjs, ..., scanner-trivy). Each entry projects its Secret into the api, packages and worker pods at /var/run/secrets/quader/upstream-accounts/\<key\>/ and renders config.repositories.upstream\_accounts.\<key\>, which the migration Job applies and the admin page shows read-only. The files are read at every use, so a changed Secret reaches every pod within 2 minutes without a restart; a Secret or key that does not exist fails that registry's fetches with 502 upstream\_secret\_unavailable and starts every pod. Whoever can read the registry pulls with its account: give it one that reads public content only. no account from the values; example: |
-| `secrets.breakGlass` | docker-hub: existingSecret: quader-upstream-docker-hub authMode: basic # default; basic: a username and a password or access token (the OCI registries) \| bearer: a token alone (npm) usernameKey: username # default; basic only passwordKey: token # default password; the password or the access token |
+| `secrets.upstreamAccounts` | `{}`; The accounts of the registries of the built-in project upstream, by the key Admin area › Upstream registries shows (docker-hub, quay, ghcr, gitlab, npmjs, ..., scanner-trivy). Each entry projects its Secret into the api, packages and worker pods at /var/run/secrets/quader/upstream-accounts/\<key\>/ and renders config.repositories.upstream\_accounts.\<key\>, which the migration Job applies and the admin page shows read-only. The files are read at every use, so a changed Secret reaches every pod within 2 minutes without a restart; a Secret or key that does not exist fails that registry's fetches with 502 upstream\_secret\_unavailable and starts every pod. Whoever can read the registry pulls with its account: give it one that reads public content only. no account from the values; example: |
 | `secrets.breakGlass.existingSecret` | `""`; empty = config.auth.break\_glass.enabled false; example: quader-break-glass. api pods only |
 | `secrets.breakGlass.key` | `password`; plaintext (at least 20 characters) or an Argon2id PHC hash |
 | `secrets.encryption.existingSecret` | `""`; required; example: quader-encryption-keys |
 | `secrets.encryption.keys` | `[]`; required; ordered, first = active; example: \[2026-10.key, 2026-04.key\] |
 | `secrets.metricsToken.existingSecret` | `""`; needed with config.metrics.auth static |
 | `secrets.metricsToken.key` | `token` |
+
+An example of `secrets.storageConnections`:
+
+```yaml
+- connectionId: default            # the id of an element of config.storage.connections
+  existingSecret: quader-s3        # the static keys (credentials_source static), or an S3 provisioner's Secret when a *Key is set; api, packages, worker, restore and post-restore pods
+  accessKeyIdKey: access-key-id    # example (provisioner Secret): AWS_ACCESS_KEY_ID
+  secretAccessKeyKey: secret-access-key   # example (provisioner Secret): AWS_SECRET_ACCESS_KEY
+  sessionTokenKey: ""              # empty = no session token
+  bucketKey: ""                    # example (provisioner Secret): S3_BUCKET; set = the element's bucket_file, and the element has no bucket
+  regionKey: ""                    # example: S3_REGION; set = region_file
+  endpointKey: ""                  # example: S3_ENDPOINT (a host without scheme, which Quader reaches over https); set = endpoint_file
+  ca:                              # the connection's ca_file, its whole trust store; empty = the outbound trust store, or trustedCA with useForObjectStore
+    existingSecret: ""             # example: internal-truststore
+    key: ca.crt
+  backupSource:                    # the backup pods only, in place of existingSecret: a login that may only read this connection (s3:GetObject, s3:ListBucket, R-BAK-015), its element of backup.source.connections; required with credentials_source static while backup.enabled
+    existingSecret: ""             # example: quader-s3-read
+    accessKeyIdKey: access-key-id
+    secretAccessKeyKey: secret-access-key
+  journalReader:                   # the restore and post-restore Jobs only, with their journalCredentials.source static: a login that lists the object versions of this connection (s3:ListBucketVersions, R-HA-023); required then in the entry of every connection without drain
+    existingSecret: ""             # example: quader-s3-versions
+    accessKeyIdKey: access-key-id
+    secretAccessKeyKey: secret-access-key
+```
+
+An example of `secrets.oidc`:
+
+```yaml
+- providerId: corp                 # the ID of a provider in config.auth.oidc.providers ([a-z0-9-], at most 32)
+  existingSecret: quader-oidc-corp
+  key: client-secret
+```
+
+An example of `secrets.upstreamAccounts`:
+
+```yaml
+docker-hub:
+  existingSecret: quader-upstream-docker-hub
+  authMode: basic                  # default; basic: a username and a password or access token (the OCI registries) | bearer: a token alone (npm)
+  usernameKey: username            # default; basic only
+  passwordKey: token               # default password; the password or the access token
+```
 
 </details>
 
