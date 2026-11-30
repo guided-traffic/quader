@@ -46,7 +46,7 @@ func listed(t *testing.T, r *replica, name string) bool {
 // TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut: the scenario of the package P7 in one world.
 func TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut(t *testing.T) {
 	w := newWorld(t, worldOptions{
-		Role: "all", Egress: []string{"127.0.0.1/32"},
+		Role:     "all",
 		Switches: func(string) iface.Switches { return iface.Switches{GUI: true, Docs: true} },
 	})
 	w.anonymousPolicy()

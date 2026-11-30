@@ -280,8 +280,8 @@ func TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch(t *testing.T) 
 	gui.Store(true)
 	docsOn.Store(true)
 	w := newWorld(t, worldOptions{
-		Role: "all", Egress: []string{"127.0.0.1/32"},
-		Env: []string{`QUADER_SERVER_ADDITIONAL_BASE_URLS=["` + baseURL + `","` + mirrorURL + `"]`},
+		Role: "all",
+		Env:  []string{`QUADER_SERVER_ADDITIONAL_BASE_URLS=["` + baseURL + `","` + mirrorURL + `"]`},
 		Switches: func(string) iface.Switches {
 			return iface.Switches{GUI: gui.Load(), Docs: docsOn.Load(), HideRepositories: hide.Load()}
 		},

@@ -16,8 +16,7 @@ import (
 // figures are read from the replicas' metrics. No data; about 4 s beside the world's set-up.
 func TestR_BAS_138_ASecondDeploymentHalvesTheFiguresOfTheFirstWithinAFeedPoll(t *testing.T) {
 	w := newWorld(t, worldOptions{
-		Egress: []string{"127.0.0.1/32"},
-		Env:    []string{`QUADER_SERVER_ADDITIONAL_BASE_URLS=["` + baseURL + `","` + mirrorURL + `"]`},
+		Env: []string{`QUADER_SERVER_ADDITIONAL_BASE_URLS=["` + baseURL + `","` + mirrorURL + `"]`},
 	})
 	type figures struct{ deployments, slots, bytes float64 }
 	read := func(r *replica) figures {

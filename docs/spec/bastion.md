@@ -1097,7 +1097,8 @@ bastions:                              # the main installation's section (the Ba
 
 Acceptance criteria:
 
-- With `audit.record_downloads: true`, a warm `npm ci` of 20 tarballs through the Bastion yields 20 `artifact.downloaded`
+- With `audit.record_downloads: true` and the Bastion's address in its registration's `egress`, a warm `npm ci` of 20 tarballs
+  through the Bastion yields 20 `artifact.downloaded`
   events with `origin: bastion`, the callers' token ID and client address, within two `flush_interval`s; the cold run's 20 were
   recorded by the main installation without `origin`.
 - A batch with `"dropped": 7` yields one `bastion.downloads.dropped` event with count 7.

@@ -33,6 +33,9 @@ const (
 	// baseHost is the host the Bastion answers for; the main installation lists it in server.additional_base_urls.
 	baseHost = "packages.example.com"
 	baseURL  = "https://" + baseHost
+	// bastionEgress is the network the stack's Bastion connects from, as the main installation's stage 5 resolves its requests: the
+	// front's loopback address, which reaches the main replica without a forwarded header of its own.
+	bastionEgress = "127.0.0.1/32"
 )
 
 // The repositories of the main installation.
@@ -98,8 +101,9 @@ type worldOptions struct {
 	Seed func(w *world)
 	// MainEnv is further environment of the main replica alone, made after Seed (an encrypted connection on the stack's prefix).
 	MainEnv func(w *world) []string
-	// Egress are the networks the registration partners lists as the addresses its Bastion connects from (R-BAS-017); none by
-	// default, so nothing a Bastion forwards counts.
+	// Egress are the networks the registration partners lists as the addresses its Bastion connects from (R-BAS-017). nil lists
+	// bastionEgress, as the manual sets a registration up; an empty list lists none, and then the main installation takes no
+	// caller's address from the Bastion's reports and checks (Q-BAS-430, Q-BAS-432).
 	Egress []string
 	// Switches answers the registrations' switches gui and docs (app.Options.BastionSwitches); nil keeps them off.
 	Switches func(name string) iface.Switches
@@ -189,7 +193,11 @@ func newWorld(t *testing.T, o worldOptions) *world {
 	w.main = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Endpoints: o.Endpoints, Role: o.Role, Env: mainEnv, BastionSwitches: o.Switches})
 	w.front = newFront(t, dir, w.main.Addr("default"))
 
-	w.registerBastion("partners", o.Egress...)
+	egress := o.Egress
+	if egress == nil {
+		egress = []string{bastionEgress}
+	}
+	w.registerBastion("partners", egress...)
 	w.distribute("partners")
 	return w
 }
