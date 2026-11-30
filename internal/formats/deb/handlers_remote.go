@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -335,32 +334,35 @@ func (f *Format) serveIndex(ctx context.Context, rq *formats.Request, w http.Res
 	return writeDoc(rq, w, v, body, contentTypeOf(p))
 }
 
-// exchangeIndex reads the index the stored release lists straight from the upstream, outside the cache, when the stored document is
-// another file (it is older than the release, or the other way round): the file is served when it is the listed one and verified
-// against its hash, and the stored document is replaced when its period ends. The upstream's file that is not the listed one is the
-// inconsistent upstream of R-DEB-021.
+// exchangeIndex reads the index the stored release lists from the upstream, outside the cache, when the stored document is another file
+// (it is older than the release, or the other way round): the file is served when it is the listed one and verified against its hash,
+// and the stored document is replaced when its period ends. The read is the engine's pass-through (Query): it takes a fetch slot and
+// passes the circuit, concurrent reads of one path share one upstream request, and it is not made for the cache view, for
+// Cache-Control: only-if-cached, offline, or for a caller who may not populate the repository (R-REPO-032, R-AUTHZ-008), who get the
+// 502 of the window. At most maxIndexReads such bodies are held in a replica at once. The upstream's file that is not the listed one is
+// the inconsistent upstream of R-DEB-021.
 func (f *Format) exchangeIndex(ctx context.Context, rq *formats.Request, p string, listed rows.ReleaseFile) (docView, []byte, error) {
 	mismatch := errs.E(errs.UpstreamFailed, errs.CodeDebIndexMismatch,
-		"The upstream served an index that is not the file its release lists; nothing is stored.")
-	resp, err := rq.Host.Remote().Exchange(ctx, rq, formats.Exchange{Method: http.MethodGet, Path: p, Header: http.Header{"Accept-Encoding": {"identity"}}})
-	if err != nil {
-		if errors.Is(err, formats.ErrOffline) {
-			return docView{}, nil, mismatch
+		"The upstream served an index that is not the file its release lists, or may not be asked for it now; nothing is stored.")
+	if gate := f.replicaOf(rq.Host).indexReads; gate != nil {
+		select {
+		case gate <- struct{}{}:
+			defer func() { <-gate }()
+		case <-ctx.Done():
+			return docView{}, nil, ctx.Err()
 		}
+	}
+	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{Path: formats.Path{Path: p}})
+	switch {
+	case errors.Is(err, formats.ErrOffline), errs.KindOf(err) == errs.NotFound:
+		return docView{}, nil, mismatch
+	case err != nil:
 		return docView{}, nil, err
 	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
+	if (listed.Size > 0 && int64(len(res.Body)) != listed.Size) || sha256.Sum256(res.Body) != listed.SHA256 {
 		return docView{}, nil, mismatch
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxDocumentBytes+1))
-	if err != nil {
-		return docView{}, nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index cannot be read.", errs.WithCause(err))
-	}
-	if len(body) > MaxDocumentBytes || sha256.Sum256(body) != listed.SHA256 {
-		return docView{}, nil, mismatch
-	}
-	return docView{sum: listed.SHA256, fetchedAt: time.Now()}, body, nil
+	return docView{sum: listed.SHA256, fetchedAt: res.FetchedAt}, res.Body, nil
 }
 
 // discoverRelease finds the release directory of a path no directory has a stored release for: it asks for the release of each

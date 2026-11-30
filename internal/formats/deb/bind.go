@@ -15,7 +15,14 @@ import (
 // the process; the composition root binds it to each Host it builds (Bind), and a request finds its replica by its Host.
 type replica struct {
 	met *metrics
+	// indexReads lets maxIndexReads reads of a listed index outside the cache hold their bodies in memory at a time (R-DEB-021); nil for
+	// a Host nobody bound.
+	indexReads chan struct{}
 }
+
+// maxIndexReads bounds the reads of a listed index outside the cache that hold their bodies in memory at once in one replica: two
+// indexes at the format's 128 MiB, a few MiB for the indexes real archives list in the window (R-DEB-021).
+const maxIndexReads = 2
 
 // metrics are the families the remote class exports. The label that R-OPS-007 calls repository is "repo", capped by the repository
 // limit of the metrics section.
@@ -62,7 +69,7 @@ func (m *metrics) unverifiedFill(repo string) {
 // and must be called once per Host, before the replica serves. The data port of the Host is remembered for the parts of a fill that
 // have no Host (the revalidation of a release, which asks whether the stored one is verified).
 func (f *Format) Bind(h formats.Host, _ *config.Config, m *observability.Metrics) {
-	r := &replica{}
+	r := &replica{indexReads: make(chan struct{}, maxIndexReads)}
 	if m != nil {
 		r.met = newMetrics(m)
 	}

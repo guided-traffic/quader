@@ -150,9 +150,12 @@ serves pdiffs; real for upstreams that serve wrong patches.
 
 When the stored index document is another file than the stored release lists (the release was refreshed and the document has not
 expired yet, or the other way round), the listed file is read from the upstream outside the cache for every request until the document
-is replaced (Q-DEB-80). The bytes are verified against the listed hash, so the answer is right, but each such request is a request to the
-upstream that the cache does not absorb. Live in the seconds between a refreshed release and the expiry of its index documents in an
-archive without by-hash; real for many clients updating in that window against a rate-limiting upstream.
+is replaced (Q-DEB-80). The bytes are verified against the listed size and hash, so the answer is right, but each such request is a
+request to the upstream that the cache does not absorb; concurrent requests for one path share one, and the read is the engine's
+pass-through, so it takes a fetch slot, passes the circuit and the download limits, and is refused to the cache view, `only-if-cached`
+and a caller who may not populate. Live for up to the remote's metadata period (600 s by default) after the upstream publishes, since an
+index document fetched after its release expires after it, in an archive without by-hash; real for many clients updating in that
+window against a rate-limiting upstream, at most two index bodies of up to 128 MiB held per replica meanwhile.
 
 ### H-741 · A plain index path no release lists any more stays in the cache until the unused-retention period
 

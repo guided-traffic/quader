@@ -147,6 +147,15 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
+// UpstreamQuery maps the read of a listed index outside the cache (exchangeIndex) to its upstream request, the request UpstreamRequest
+// makes for the path (R-DEB-021). Nothing else of a Debian remote is passed through.
+func (a remoteAdapter) UpstreamQuery(ctx context.Context, rc formats.RemoteContext, q formats.Query) (*http.Request, error) {
+	if analyzeRemote(q.Path.Path).kind != rkIndex || len(q.Params) != 0 {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The Debian remote passes the read of a listed index through and nothing else.")
+	}
+	return a.UpstreamRequest(ctx, rc, q.Path, "")
+}
+
 // AcceptResponse bounds what is read before a byte is stored: a release document is at most 16 MiB (R-DEB-019, R-DEB-034).
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if rp := analyzeRemote(p.Path); rp.kind == rkRelease {

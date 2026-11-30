@@ -1031,8 +1031,12 @@ Every index file a client fetches after a release document must be the file that
   conditional request), and a mismatch after that answers 502 `deb_index_mismatch` (the upstream is inconsistent) and stores
   nothing new. The fill of an index checks the fetched document against the listed hash in its own transaction and stores nothing
   on a mismatch; a stored document that is another file than the stored release lists is not served: the listed file is read from
-  the upstream outside the cache, verified against its hash and served without being stored (Q-DEB-80,
+  the upstream outside the cache, verified against its size and hash and served without being stored (Q-DEB-80,
   [H-740](../../security/deb-remote.md#h-740--an-index-in-the-window-between-a-refreshed-release-and-its-stored-document-costs-an-upstream-request-per-client-request)).
+  That read is the engine's pass-through (`Query`, nothing kept): it takes a fetch slot, passes the circuit and the download limits,
+  and concurrent reads of one path share one upstream request; it is not made for the cache view, `Cache-Control: only-if-cached`,
+  an offline repository or a caller who may not populate it (R-REPO-032, R-AUTHZ-008), who get 502 `deb_index_mismatch` until the
+  stored document is the listed file; at most two such bodies are held in a replica at once.
 - A path below `dists/<suite>/` (or an index name in a flat directory) that the stored release does not list answers 404
   `deb_not_in_release` without an upstream request; files below a `*.diff/` directory (pdiff patches, which the release lists
   only through their `Index`) are passed through as content.
