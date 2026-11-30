@@ -486,6 +486,64 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     **Left:** usage-only batches are charged to no budget; the spec's H-387 still says write access without the key only deletes.
   - The landing's checks: build, the touched packages' unit tests, the coverage check and links; then the full unit run and lint on
     the stack, the host being free again.
+- **Packages 3 and 1 landed at 20:07, thirteen commits, pushed (`d3c6abdfc`): every repair of the security pass is on `main`.**
+  - **Package 3 (Debian and fetches; its blocker landed at 19:05).** A key import reads the protection's parameters before it
+    derives anything and refuses Argon2 above 256 MiB, 8 passes or 16 lanes with the figures, outside the row's transaction, one
+    derivation at a time; the installation's PKCS#8 import had the same shape (PBKDF2 iterations and scrypt figures from the file)
+    and is bounded too. A Debian pool file is decided by the version its index lists, with the epoch; a file no index lists, under
+    version rules, answers 404 (**the builder's choice against the reader's: right after an index changed, such a package answers
+    404 for the seconds until the index is parsed**, instead of a comparison that is wrong for mixed epochs). The catalogue search
+    asks the same guard as a forwarded search. `exchangeIndex` reads through the engine's pass-through under every check a fill
+    passes. Every other format's remote was read for a number of upstream requests the caller chooses: none. Its areas:
+    `debremote`, `debvirtual`, `debkeys`, `signing`, `querybudget`, `files`.
+  - **Package 1 (S4-1, S4-2, S1 D-1, D-2).** S4-1 was confirmed first by an integration test on the unrepaired code (the role
+    moved). A user a declaration binds keeps its name at a sign-in (`user.rename_conflict`, reason `declared`), and `quader migrate`
+    stops with `declaration_moved` when a declared name resolves to another principal than the one it bound (the column
+    `authz_role_binding.declared_name`, **migration 00169**: its builder wrote it as 00168, the number the signature gate's
+    migration had taken an hour before; renumbered at the landing). A GET or HEAD of the content route is charged like a `/files/`
+    download. A link takes only what a download of the source serves at that moment (`Host.linkable`, contract code, every format
+    that links); **a consequence: a mount from a source whose malware or signature check is still pending is uploaded again instead
+    of linked.** Its areas: `identity`, `backup`, `limits` whole, six more targeted.
+  - **The landing's gate on the final stack, all exit 0:** build, vet (also with the integration tag), the full unit run,
+    `generate-check`, the coverage check and links, `make lint` (0 issues), `make cyclo`, and the areas `postgres` and `conventions`.
+- **20:10, the sweep of the walkthrough's status lines** (one commit of documents, 28 files, 4,702 lines): "the owner reviews it at
+  the walkthrough" and its forms read "it stands until the owner objects" (4,048 places); the definition of the status in
+  `decisions.md` says that no guided walkthrough confirms a choice. About a hundred sentences still name a walkthrough as the
+  occasion at which a choice is looked at again; they mean the owner's walk of the screens, which goes on, and stay.
+- **20:11, started: the security pass's hardening points as gaps on their pages** (`.dev/briefs/beta-security-gaps.md`, documents
+  only, H-2462 to H-2490 given), with what the repairs' builders left open and three rows for the manual's limitations.
+- **Still to do in this run:** land that package; read the runs of the pushes; in the window from 22:00 dispatch the nightly with
+  every leg, `Test and Release` with `closing=true` and `upgrade-release` on the closing commit, and write the runs into BETA.md;
+  read the owner's installation after the last release (migration 00169 on his stored bindings).
+- **CI read at 20:12: `integration (shard d)` red in run 46484014711 (the signatures' package), caused by that package.** The
+  subtest it added to `TestR_SIG_011_…` ("R-SIG-016 removing the anchor leaves the integrity and drops the trust") waited for an
+  invalid verdict to be computed again after an anchor's removal and still read `signature_mismatch`; its builder had run the area
+  green once. A builder reads whether the removal fails to make the verdict due (a race with a run in flight) or the test races
+  with a job, and repairs the cause (started 20:14). The release of the 19:05 landing's successor is cut meanwhile (the gating
+  jobs green); the runs of 19:55 and 20:07 are queued.
+- **The gaps of the security pass stand on their pages (landed locally at 20:25, one commit of documents; pushed with the next code
+  commit, so that the release of the 20:07 push is not lost).** Twenty gaps, H-2462 to H-2481, on thirteen pages, each checked
+  against the code first. Changed by that check: S5's point on anchors no longer holds as written after today's repair (what is
+  left: a project's anchors are not counted, H-2476); S6's "one more deployment" is counted by the base URL, not by the network
+  (H-2480); the docs-blob point is sharper (a revalidation also parses the stored document, H-2473); a namespace-only npm term is
+  withheld in no mode (H-2470). Dropped: usage-only batches, which H-2282 and H-2354 name already. The manual's limitations carry
+  three more rows (the Bastion card and the browser's clock, a mount while a check is pending, a Debian package under version rules
+  right after an index changed). **Found by the writer:** the gap index of `docs/security/README.md` is written by hand and was
+  stale (the Bastion's row listed one of its 74 gaps); the thirteen rows it touched are rebuilt, the others may still be stale, and
+  nothing checks them. **Not confirmed:** whether a push through a virtual repository while a member's check is pending ends in
+  `MANIFEST_BLOB_UNKNOWN` (read, not run).
+- **The red signatures test was a defect of the product, repaired and landed at 20:50 (two commits).** Removing or changing an
+  anchor made the invalid verdicts due and started only the trust job; nothing started `signature-verify`, the one job that takes
+  due rows, so a verdict waited for the scheduled run, up to five minutes (`quader migrate`'s store had no such wake at all). The
+  test passed locally because an upload's own check happened to start after the removal. Shown both ways: with the wake off the
+  subtest fails with CI's message, with it on it passes in half a second; the subtest now waits until no check is queued or running
+  before it removes the anchor, so only the removal's own wake can satisfy it. **A second window of the same promise closed with
+  it:** a check in flight during a removal wrote a verdict made with the removed key, for good; both jobs now end a writing
+  transaction by reading the anchor epoch under a lock and roll back when it moved. Unit tests
+  `TestR_SIG_016_AnInvalidVerdictMadeDueAgainWakesTheCheck` and `TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten`; its
+  gates all green, the area `signatures` once (40 s). **Not verified:** the lock order's freedom from deadlock is reasoned, not shown
+  against PostgreSQL. **Left:** a refreshed public root raises the epoch and computes no `log_entry_invalid` verdict again; a check
+  that names a block being removed at that moment fails on the foreign key and is retried.
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 

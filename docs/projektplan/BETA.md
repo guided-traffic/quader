@@ -1174,11 +1174,21 @@ no test shows is written down as not verified. The owner's walk of the screens g
     ([Q-UI-130](../spec/api-and-ui.md#q-ui-130--the-auditor-has-an-instance-wide-vulnerability-dashboard-under-your-work),
     [Q-UI-165](../spec/api-and-ui.md#q-ui-165--the-security-dashboard-is-a-projects-report-mounted-a-second-time-with-its-own-links-and-the-project-as-a-filter))
 - 🟡 All exit checks green again. The audit of every exit criterion of the [roadmap](../coverage/roadmap.md) on 2026-11-30: M0, M1, M4, M4b,
-  M13, 6a and 6b shown by green legs; M5's E5.1, E5.2, E5.5, E5.9 to E5.11 and E5.13 green in the nightly run 46340142915. In work: E5.6 (20 of
-  746 MVP requirements had no passing test naming them), E5.7 (the security pass before the beta: six reading packages over what was built
-  since 2026-11-08), the roadmap brought in line with what was built, and one closing run on the commit that closes this plan (`Test and
-  Release` with `closing=true` for the runs against the public registries, with Valkey stopped and the fuzz legs of E2.1, E2.2, E2.6, E3.1,
-  E3.2 and E3.6, which last ran on 2026-10-31; `upgrade-release` for E5.4)
+  M13, 6a and 6b shown by green legs; M5's E5.1, E5.2, E5.5, E5.9 to E5.11 and E5.13 green in the nightly run 46340142915; the roadmap says
+  per criterion where it runs and what replaced it.
+  - 🟢 E5.6, every MVP requirement named by a passing test: 19 of the 20 that were missing have their test since 2026-11-30. **Not met:
+    R-HA-049** (the platform matrix installs the chart and runs no smoke subset, H-805); its status line says "Partly built"
+  - 🟢 E5.7, the security pass before the beta (2026-11-30): six readers, one theme each, over what was built since 2026-11-08, each with
+    throwaway tests to confirm a suspicion. Four blockers and twelve defects found, all repaired on that day, each first confirmed by a
+    test where one could show it: a runnable image passed a signature gate by posing as a signature; one request made a Debian remote ask
+    its upstream thousands of times; a crafted README kept a replica's processors busy for minutes; one publish of a collection held
+    gigabytes. The seventeen hardening points stand as open gaps on their security pages. Each reader read a third to a half of its
+    package's lines and named what it did not read; a second pass over the rest is not part of the beta
+  - 🟡 The closing run on the commit that closes this plan: `Test and Release` with `closing=true` (the runs against the public registries,
+    with Valkey stopped, and the fuzz legs of E2.1, E2.2, E2.6, E3.1, E3.2, E3.6, which last ran on 2026-10-31), `HA and Performance
+    (nightly)` with every leg, and `upgrade-release` for E5.4. Dispatched in the night of 2026-11-30; the runs are noted here
+  - Without a test, written down as such: the fifteen minutes of E0.3, a drain during a cold install (E2.9), the backup CronJob firing by
+    its own schedule, and the detached fetch and the stream to the leader of R-LIM-006
 - 🟢 Beta documentation: installation guide, configuration reference, known limitations. The [manual](../manual/README.md) was rewritten
   on 2026-11-29 (55 pages, 61,100 words, 19 diagrams, 45 screenshots held fresh by a check), is served by the `api` role under `/docs` and as a
   container of its own (R-API-054, R-ARCH-039); the references of every configuration key, Helm value, API operation, error code and audit
