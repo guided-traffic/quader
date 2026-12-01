@@ -251,7 +251,7 @@ SELECT a.id, a.scope, COALESCE(a.project_id::text, '')::text AS project_id, COAL
    AND ($2::text = '' OR a.project_id::text = $2::text)
    AND ($1::bigint <> 0 OR $2::text <> ''
         OR ($3::text = '' AND a.scope <> 'project') OR a.scope = $3::text)
- ORDER BY CASE a.scope WHEN 'shipped' THEN 0 WHEN 'configuration' THEN 1 WHEN 'installation' THEN 2 ELSE 3 END, lower(a.title), a.id
+ ORDER BY CASE a.scope WHEN 'shipped' THEN 0 WHEN 'configuration' THEN 1 WHEN 'installation' THEN 2 ELSE 3 END, a.id
 `
 
 type SignatureAnchorsParams struct {
@@ -279,7 +279,7 @@ type SignatureAnchorsRow struct {
 }
 
 // Anchors by id (0: any), by scope (”: every scope but project; 'project': every project's; else that scope) and by project (”: any),
-// in scope order and then by title, with the project's key, the creator's name and the number of signatures the anchor knows: in the
+// in scope order and then by id (the caller orders a scope's anchors by their folded title, Q-HA-511), with the project's key, the creator's name and the number of signatures the anchor knows: in the
 // installation's scope, or for a project anchor in its project's.
 func (q *Queries) SignatureAnchors(ctx context.Context, arg SignatureAnchorsParams) ([]SignatureAnchorsRow, error) {
 	rows, err := q.db.Query(ctx, signatureAnchors, arg.ID, arg.ProjectID, arg.Scope)
@@ -825,8 +825,8 @@ SELECT f.signature_id, f.kind, f.scheme, f.role, f.reason, f.signer, f.subject_s
                 WHERE a.signature_id = f.signature_id
                   AND ($2::boolean OR a.repo_id = ANY($3::bigint[]))
                   AND ($4::bigint = 0 OR a.repo_id = $4::bigint))
-   AND ($5::text = '' OR strpos(lower(COALESCE(f.signer::text, '')), lower($5::text)) > 0
-        OR EXISTS (SELECT 1 FROM unnest(f.key_ids) k WHERE strpos(lower(k), lower($5::text)) > 0))
+   AND ($5::text = '' OR COALESCE(f.signer::text, '') ~ $5::text
+        OR EXISTS (SELECT 1 FROM unnest(f.key_ids) k WHERE k ~ $5::text))
    AND ($6::text = ''
         OR (f.found_at, f.signature_id) < (NULLIF($6::text, '')::timestamptz, $7::bigint))
  ORDER BY f.found_at DESC, f.signature_id DESC
@@ -859,7 +859,7 @@ type SignatureFindingsRow struct {
 
 // One page of findings, newest first (R-SIG-038): invalid signatures with an attachment, found when they were checked, and signatures
 // whose installation trust row is blocked, found when it was computed; within the repositories asked (all_repos, or repo_ids), one
-// repository (repo_id, 0 none), a fragment of the signer's text or a key ID (q), after the cursor (after_at, after_id).
+// repository (repo_id, 0 none), a fragment of the signer's text or a key ID in any case (q, textfold.Pattern of it, Q-HA-511), after the cursor (after_at, after_id).
 func (q *Queries) SignatureFindings(ctx context.Context, arg SignatureFindingsParams) ([]SignatureFindingsRow, error) {
 	rows, err := q.db.Query(ctx, signatureFindings,
 		arg.Kinds,

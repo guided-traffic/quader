@@ -2458,7 +2458,7 @@ callers, its minimum of 2 characters, its limit of 20 and the rate limit of its 
 
 | Parameter | Meaning |
 |---|---|
-| `q` | Required. 2 to 128 characters after trimming; compared lower-cased as the start of the name or of one of its words, never as a pattern (`422 prefix_too_short`, `prefix_too_long`) |
+| `q` | Required. 2 to 128 characters after trimming; folded ([ha-and-helm.md](ha-and-helm.md) Q-HA-511) and compared as the start of the name or of one of its words in any case, never as an operator (`422 prefix_too_short`, `prefix_too_long`) |
 | `kind` | `user`, `group`, `service_account`; repeated or comma-separated; every kind when absent (`422 invalid_kind` for another) |
 | `limit` | 1 to 20, default 20 (`422 invalid_limit`) |
 
@@ -3065,13 +3065,14 @@ external with `read` on `npm-private`; Frank internal without grants):
 ### R-API-062 · How a suggestion matches and is ranked
 Priority: **MVP** · Covers: quader-only
 
-`q` is trimmed and lower-cased (Unicode simple case folding); its **terms** are its parts between white space.
+`q` is trimmed and folded (NFC and Unicode simple case folding, [ha-and-helm.md](ha-and-helm.md) Q-HA-511), so a letter outside ASCII
+matches in either case; its **terms** are its parts between white space.
 
 | Kind | Matches when | Rank, best first | Then by |
 |---|---|---|---|
 | repository | every term is part of `<project>/<key>` | 0 the key or `<project>/<key>` equals `q`; 1 the key starts with `q`; 2 `<project>/<key>` starts with `q`; 3 any other | `<project>/<key>`, byte order |
 | project | every term is part of the key or of the display name | 0 the key equals `q`; 1 the key starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | key |
-| package | the name starts with `q`, or every **word** of `q` begins a word of the name; a word is a run of `a` to `z` and `0` to `9` ([Q-API-274](#q-api-274--package-names-a-whole-name-prefix-on-a-c-collation-b-tree-and-word-prefixes-on-a-gin-tsvector-without-pg_trgm)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words | the name, byte order; then the format |
+| package | the folded name starts with `q`, or every **word** of `q` begins a word of the name; a word is a run of letters, marks and digits of the folded text (`textfold.Words`, [Q-API-274](#q-api-274--package-names-a-whole-name-prefix-on-a-c-collation-b-tree-and-word-prefixes-on-a-gin-tsvector-without-pg_trgm)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words | the name, byte order; then the format |
 | user | every term is part of the username or of the display name | 0 the username equals `q`; 1 the username starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | username |
 | group | every term is part of the name | 0 equal; 1 starts with `q`; 3 any other | name |
 | service account | every term is part of the stored name; active accounts only (R-API-078) | 0 equal; 1 starts with `q`; 3 any other | name |
@@ -3110,25 +3111,17 @@ Acceptance criteria:
 Priority: **MVP** · Covers: quader-only
 
 Data model ([Q-API-274](#q-api-274--package-names-a-whole-name-prefix-on-a-c-collation-b-tree-and-word-prefixes-on-a-gin-tsvector-without-pg_trgm)),
-in migration `00076_search.sql`, and the words of a display name that is more than the name's casing in `00135_packages_display_words.sql`
-([Q-UI-1261](#q-ui-1261--a-packages-address-is-its-key-its-title-its-name-and-the-search-finds-the-name)):
+in migration `00172_case_fold.sql`: the writer of a package stores its name and display name folded and the words of both
+([ha-and-helm.md](ha-and-helm.md) Q-HA-511, `packages.Folds`), so a letter outside ASCII matches in either case; the words of a display
+name that is more than the name's casing (an Ansible role's `<owner>.<name>`,
+[Q-UI-1261](#q-ui-1261--a-packages-address-is-its-key-its-title-its-name-and-the-search-finds-the-name)) are among them.
 
 ```sql
-ALTER TABLE packages
-    ADD COLUMN name_words tsvector GENERATED ALWAYS AS
-        (to_tsvector('simple'::regconfig, regexp_replace(lower(name), '[^a-z0-9]+', ' ', 'g'))) STORED;
+ALTER TABLE packages ADD COLUMN name_fold text COLLATE "C", ADD COLUMN display_fold text COLLATE "C", ADD COLUMN search_words text;
+ALTER TABLE packages ADD COLUMN name_words tsvector GENERATED ALWAYS AS (to_tsvector('simple'::regconfig, COALESCE(search_words, ''))) STORED;
 CREATE INDEX packages_name_words ON packages USING gin (name_words);
-CREATE INDEX packages_name_lower ON packages ((lower(name) COLLATE "C"));
--- 00135, one statement without a transaction:
-CREATE INDEX CONCURRENTLY IF NOT EXISTS packages_display_words ON packages
-    USING gin ((to_tsvector('simple'::regconfig, regexp_replace(lower(display_name), '[^a-z0-9]+', ' ', 'g'))))
-    WHERE lower(display_name) <> lower(name);
+CREATE INDEX packages_name_fold ON packages (name_fold);
 ```
-
-The display words' index holds only the rows whose display name is more than the name's casing: the packages of Ansible roles a remote
-read today, at most one row per role and repository (a NuGet ID differs only in case and is found by its name). Its step writes no row
-of `packages` and does not block its writes; it reads the table once to build the index, as every index step does. Statement B matches
-a word in `name_words` or, for such a row, in the display name.
 
 How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the-requests-grant-index-and-projects-over-their-rows-without-an-index)):
 
@@ -3136,11 +3129,12 @@ How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the
 |---|---|---|---|
 | repository | the repositories of the request's grant index, in memory; no statement | — | every active repository, 10,000 in the reference environment ([architecture.md](architecture.md) R-ARCH-027 P-15) |
 | project | one statement over `project`, as the project list | none | every project |
-| package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= lower(p.name) COLLATE "C" < high`, where `low` is `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Both run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan` | A: `packages_name_lower`; B: `packages_name_words` | 400 candidate rows, one served-version check each |
-| user, group, service account | one statement each over `principal` with `app_user` (and `user_avatars` for the avatar), `user_group` or `service_account`, `kind` fixed, `strpos` on the lower-cased columns, ranked in the statement and cut at `limit + 1` | none (`principal` is unique on `kind, name`) | every user, group or service account |
+| package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= p.name_fold < high`, where `low` is the folded `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names or display names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Both run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan` | A: `packages_name_fold`; B: `packages_name_words` | 400 candidate rows, one served-version check each |
+| user, group, service account | one statement each over `principal` with `app_user` (and `user_avatars` for the avatar), `user_group` or `service_account`, `kind` fixed: a name (no capital letter by its rule) by `strpos` of the folded terms, a user's display name by `textfold.Pattern` of each term (Q-HA-511), ranked in the statement and cut at `limit + 1` | none (`principal` is unique on `kind, name`) | every user, group or service account |
 
-- The words of a tsquery are runs of `a` to `z` and `0` to `9` taken from `q`, so no operator of the tsquery syntax reaches the
-  database; the name prefix is two bound values, not a pattern, so no character of `q` is an operator there either.
+- The words of a tsquery are the folded words of `q` (letters, marks and digits, `textfold.Words`), so no operator of the tsquery
+  syntax reaches the database; the name prefix is two bound values, not a pattern, and a display name's pattern writes every code
+  point as an escape, so no character of `q` is an operator there either.
 - Each package statement is planned for its text
   ([Q-API-283](#q-api-283--the-package-statements-take-the-name-prefix-as-two-bounds-and-are-planned-for-their-text)): a
   prepared statement may otherwise take a generic plan after its fifth run,
@@ -3154,7 +3148,9 @@ How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the
 
 Acceptance criteria:
 
-- With `SET enable_seqscan = off`, `EXPLAIN` of statement A shows `packages_name_lower` and of statement B `packages_name_words`.
+- With `SET enable_seqscan = off`, `EXPLAIN` of statement A shows `packages_name_fold` and of statement B `packages_name_words`.
+- A package whose name holds `Ö` and a person named `Hans Ölmann` are suggested for `ölmann` and for `ÖLMANN` (integration area
+  `search`, `TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase`).
 - A request with the five kinds costs the same number of statements with 10 and with 10,000 matching packages (integration area
   `querybudget`).
 - The plans of statements A and B check the served version per candidate (a subplan), and a text that few names start with or that no
@@ -21044,7 +21040,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (c) The name prefix only | One B-tree | Smallest | Misses every scoped npm name and every dotted NuGet ID by its last part |
 
 **Choice:** (a). **Rationale:** it follows NuGet's search (Q-NUGET-12) and Quader's rule against the extension. The development agent
-revisits (b) if Quader ever requires `pg_trgm` for another reason.
+revisits (b) if Quader ever requires `pg_trgm` for another reason. Since migration 00172 the B-tree is `packages_name_fold` on the
+folded name and the vector holds the folded words of the name and the display name ([ha-and-helm.md](ha-and-helm.md) Q-HA-511).
 
 **Applied in the spec:** R-API-062, R-API-064.
 

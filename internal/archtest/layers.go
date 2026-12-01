@@ -68,6 +68,9 @@ func layerTable() []layerRule {
 		// The one write of a large local file, flushed every 32 MiB (vulnerability-scanning.md Q-VULN-225, storage.md Q-STOR-486):
 		// standard library only, so the scanner units, the upload spool and the Bastion write their files the same way.
 		{"internal/syncwrite", layerLeaf},
+		// The one case fold of text (ha-and-helm.md R-HA-013, Q-HA-511): standard library and golang.org/x/text only, so that the
+		// writers that store a folded column, the searches that fold a question and the migration Job's fill fold alike.
+		{"internal/textfold", layerLeaf},
 		// The OpenPGP signer and verifier of the Debian repositories (R-DEB-015, R-DEB-016, R-DEB-020, Q-ARCH-383): with the verifier of
 		// OpenPGP signatures on artifacts (internal/signatures/scheme/openpgp, signatures.md R-SIG-006) the only importer
 		// of the OpenPGP module, standard library otherwise. A leaf so that the format (edge), its data port (domain) and the
@@ -81,7 +84,7 @@ func layerTable() []layerRule {
 		// The renderer of the status badges (api-and-ui.md R-API-087): the standard library only, a pure function of a state, so that
 		// the main installation's address and a Bastion's draw the same pictures and the Bastion imports nothing of the main installation.
 		{"internal/statusbadge", layerLeaf},
-		// The main installation's kept badges (00170): the table's one door, below the renderer it stores the pictures of.
+		// The main installation's kept badges (00172): the table's one door, below the renderer it stores the pictures of.
 		{"internal/statusbadge/store", layerDomain},
 		// The rows a serve-time check decides on, read by the item lookup (R-ARCH-027): plain types, no imports. A leaf so that
 		// the item store, the format contract and the remote engine spell one type.

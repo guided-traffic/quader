@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The reading of a package file's data archive (R-DEB-039, Q-DEB-140): the job deb-contents reads, for every live package file of a
@@ -175,7 +176,7 @@ func (s viewStore) ContentsFiles(ctx context.Context, itemID int64, needle strin
 	var out rows.ContentsPage
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
 		list, err := qs.DebContentsFileList(ctx, q.DebContentsFileListParams{
-			ItemID: itemID, Needle: needle, RowOffset: int64(offset), RowLimit: int64(limit),
+			ItemID: itemID, Needle: textfold.Pattern(needle), RowOffset: int64(offset), RowLimit: int64(limit),
 		})
 		if err != nil {
 			return err

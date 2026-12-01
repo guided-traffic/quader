@@ -56,6 +56,7 @@ func TestMeasureUsedBy(t *testing.T) {
 	           FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id`)
 	st.Exec(`INSERT INTO package_dependency_reads (version_id, reader) SELECT id, 1 FROM package_versions`)
 	st.Exec(`ANALYZE packages, package_versions, package_dependencies, package_dependency_reads`)
+	st.FoldText() // the rows went in by SQL: `quader migrate` folds their names (Q-HA-511)
 	r := st.Start(t, testenv.ReplicaOptions{Name: "web-measure"})
 
 	// median reads a path 12 times after a first read, so that the statements run past the fifth execution of a prepared statement,

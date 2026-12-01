@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // Group is the group record of R-AUTH-018. The role bindings of the group
@@ -200,7 +201,7 @@ func (m *Manager) ListGroups(ctx context.Context, f GroupFilter) ([]Group, error
 	var out []Group
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		rows, err := q.New(db).IdentityListGroups(ctx, q.IdentityListGroupsParams{
-			After: f.After, Query: f.Query, Origin: f.Origin, MaxRows: int32(clampLimit(f.Limit)), //nolint:gosec // bounded
+			After: f.After, Query: textfold.Pattern(f.Query), Origin: f.Origin, MaxRows: int32(clampLimit(f.Limit)), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err

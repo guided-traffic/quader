@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The statements of the manifests a push writes and of the checks and reads around them (internal/meta/postgres/queries/
@@ -154,7 +155,7 @@ func (s *Store) ViewDeprecated(ctx context.Context, repos []string, limit int) (
 func (s *Store) ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error) {
 	var out []int64
 	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
-		out, err = qs.OCIFindVersions(ctx, q.OCIFindVersionsParams{Repos: repos, Needle: text, MaxRows: int32(min(limit, 1<<20))}) //nolint:gosec // bounded above
+		out, err = qs.OCIFindVersions(ctx, q.OCIFindVersionsParams{Repos: repos, Needle: textfold.Pattern(text), MaxRows: int32(min(limit, 1<<20))}) //nolint:gosec // bounded above
 		return err
 	})
 	return out, err

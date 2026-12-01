@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // viewStore is the group of the data port that the package screens read (R-DEB-030).
@@ -100,7 +101,7 @@ func (s viewStore) Find(ctx context.Context, repos []string, text string, limit 
 		return nil, nil
 	}
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		ids, err := qs.DebFindVersions(ctx, q.DebFindVersionsParams{Repos: repos, Needle: text, MaxRows: int64(limit)})
+		ids, err := qs.DebFindVersions(ctx, q.DebFindVersionsParams{Repos: repos, Needle: textfold.Pattern(text), MaxRows: int64(limit)})
 		for _, id := range ids {
 			if id.Valid {
 				out = append(out, id.Int64)

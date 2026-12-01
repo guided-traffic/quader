@@ -8,30 +8,15 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
-// How a suggestion matches and is ranked (R-API-062). The text is q trimmed and lower-cased; its terms are its parts between
-// white space; its words are its runs of a to z and 0 to 9. A kind ranks its readable matches and cuts them at the limit, so the
-// filter always runs before the cut (Q-API-276).
+// How a suggestion matches and is ranked (R-API-062). The text is q trimmed and folded (textfold.Fold, Q-HA-511); its terms are
+// its parts between white space; its words are textfold.Words of it. A kind ranks its readable matches and cuts them at the limit,
+// so the filter always runs before the cut (Q-API-276).
 
 // suggestTerms are the parts of the text between white space.
 func suggestTerms(text string) []string { return strings.Fields(text) }
-
-// suggestWords are the runs of a to z and 0 to 9 of the text, the words a package name is matched by (Q-API-274). The
-// generated column packages.name_words takes the words of a name by the same rule.
-func suggestWords(text string) []string {
-	return strings.FieldsFunc(text, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
-}
-
-// suggestTSQuery is the to_tsquery text of the words, each a prefix and all of them required: 'w1':* & 'w2':*. A word holds only
-// a to z and 0 to 9, so no operator of the tsquery syntax reaches the database from a request (R-API-064). "" for no word.
-func suggestTSQuery(words []string) string {
-	parts := make([]string, 0, len(words))
-	for _, w := range words {
-		parts = append(parts, "'"+w+"':*")
-	}
-	return strings.Join(parts, " & ")
-}
 
 // prefixBounds are the bounds of the names that start with the text in byte order: low is the text, high the least string
 // above every string that starts with it, the text with its last character raised by one (a character above which none
@@ -106,7 +91,7 @@ func repositoryRank(text string, terms []string, name qname.Repo) int {
 // projectRank is the rank of a project (R-API-062): 0 the key equals the text; 1 the key starts with it; 2 the display name or
 // one of its words starts with it; 3 any other match. -1 when not every term is part of the key or of the display name.
 func projectRank(text string, terms []string, key, displayName string) int {
-	display := strings.ToLower(displayName)
+	display := textfold.Fold(displayName)
 	switch {
 	case !containsAll(terms, key, display):
 		return -1

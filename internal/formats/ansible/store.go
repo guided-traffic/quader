@@ -91,7 +91,7 @@ type ViewStore interface {
 	// ViewDetails reads the stored metadata of the given generic versions and, with readme, the text of their README.
 	ViewDetails(ctx context.Context, ids []int64, readme bool) ([]rows.ViewDetail, error)
 	// ViewFind returns at most limit generic versions of the repositories (by key) with their rank: with query (a to_tsquery text of
-	// prefix words, rows.ViewQuery), those whose namespace, name, tags or description hold every word, ranked by the full-text
+	// prefix words, textfold.PrefixQuery), those whose namespace, name, tags or description hold every word, ranked by the full-text
 	// configuration of the documentation search; with keyword, those whose tags contain it exactly, ranked 0 (R-ANS-057). Exactly one of
 	// the two is set.
 	ViewFind(ctx context.Context, repos []string, query, keyword string, limit int) ([]rows.Found, error)

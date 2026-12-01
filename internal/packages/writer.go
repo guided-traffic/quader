@@ -138,7 +138,10 @@ func (w *Writer) EnsureLocked(ctx context.Context, repoID int64, name, displayNa
 	if displayName == "" {
 		displayName = name
 	}
-	n, err := w.qs.InsertPackage(ctx, q.InsertPackageParams{RepoID: repoID, Name: name, DisplayName: displayName})
+	nameFold, displayFold, words := Folds(name, displayName)
+	n, err := w.qs.InsertPackage(ctx, q.InsertPackageParams{
+		RepoID: repoID, Name: name, DisplayName: displayName, NameFold: nameFold, DisplayFold: displayFold, SearchWords: words,
+	})
 	if err != nil {
 		return Ref{}, false, err
 	}
@@ -235,7 +238,10 @@ func (w *Writer) SetDisplayName(ctx context.Context, repoID int64, name, display
 	if displayName == "" {
 		return false, nil
 	}
-	ids, err := w.qs.SetPackageDisplayName(ctx, q.SetPackageDisplayNameParams{RepoID: repoID, Name: name, DisplayName: displayName})
+	_, displayFold, words := Folds(name, displayName)
+	ids, err := w.qs.SetPackageDisplayName(ctx, q.SetPackageDisplayNameParams{
+		RepoID: repoID, Name: name, DisplayName: displayName, DisplayFold: displayFold, SearchWords: words,
+	})
 	if err != nil || len(ids) == 0 {
 		return false, err
 	}

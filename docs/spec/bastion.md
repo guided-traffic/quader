@@ -7561,7 +7561,7 @@ Priority: **P1** · Covers: quader-only
   newest version (the index's `latestVersion`, the version the package's page opens on, R-UI-218) in the main installation's shape of
   `GET /api/v1/search/documentation` (`DocumentationHit`: format, package ID, the package's name, version, project, repository, type, name,
   short description, the package's deprecation) in a list of R-API-010, pages of 50, at most 100. A hit is an entry each of whose words of
-  the text (the runs of `a` to `z` and `0` to `9`, `rows.ViewQuery`'s) begins a word of its `searchWords`; the best first: a name equal to
+  the text (its folded words, `textfold.Words`, [ha-and-helm.md](ha-and-helm.md) Q-HA-511) begins a word of its `searchWords`; the best first: a name equal to
   the text, then one that starts with it, then one that holds it, then a match of the words elsewhere, within that by the entry's name,
   the package, the repository and the type. A text of 2 to 100 characters after its control characters are taken out; any other parameter,
   text or limit is `400 malformed_request`. A hit is found only while `docs` is on and the repository its tree was read from is public

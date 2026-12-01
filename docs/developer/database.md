@@ -191,7 +191,8 @@ live replica runs a release below its `requires-app` (the contract guard), and o
 3. A table with a blob reference: column `blob_sha256`, FK to `blobs`, index, both triggers
    (`TestBlobReferenceRules`).
 4. Backfills are background data migrations (R-HA-022), not migration steps; the first is `data_migration_nuget_semver2`
-   ([nuget.md](nuget.md#the-recomputation-of-is_semver2-q-nuget-93)).
+   ([nuget.md](nuget.md#the-recomputation-of-is_semver2-q-nuget-93)). The one exception is the fill of folded text, which
+   `quader migrate` runs after its steps (rule 8).
 5. A step may drop, rename or tighten what it needs; nothing has to stay for the previous release. Mark it
    `-- quader:phase contract` with `requires-app` only when the runner shall refuse it while older replicas are live.
    A contract step that removes what a background data migration converts names it with `requires-background <name>`; the
@@ -203,6 +204,12 @@ live replica runs a release below its `requires-app` (the contract guard), and o
 7. `quader migrate up` checks the migrated schema against the table registry of its own binary
    (`postgres.VerifyTableRegistry`, exit 3 naming the table); [cmd/quader/registry.go](../../cmd/quader/registry.go)
    links every package that owns tables. A new owning package is added there.
+8. **Case is folded in Go, never in SQL** ([ha-and-helm.md](../spec/ha-and-helm.md) Q-HA-511). A column a search compares in any
+   case, or a text vector, holds text folded by [textfold](../../internal/textfold/textfold.go) (`Fold`, or `WordText` for a
+   vector's words), written by the row's writer; the query folds its question the same way. A filter over a column that is not
+   stored folded takes `textfold.Pattern` with `~`. No `lower()`, `upper()`, `ILIKE`, `~*`, letter class or `jsonb_to_tsvector`
+   in a query or a new migration: `TestRealTree` names it (R-HA-013). A folded column a step adds starts empty; its fill goes into
+   `textFolds` of [text_folds.go](../../internal/app/text_folds.go), which `quader migrate` runs after the steps on every run.
 
 ### How to fix a migration that is on `main`
 
@@ -589,8 +596,8 @@ Q-API-280), without the extension `pg_trgm` (00017):
 
 | Object | What it holds |
 |---|---|
-| `packages.name_words`, `packages_name_words` | A generated `tsvector` of the words of the lower-cased name (runs of `a` to `z` and `0` to `9`, the `simple` configuration) and its GIN index, which statement B of [search.sql](../../internal/meta/postgres/queries/search.sql) reads with `to_tsquery('simple', 'w1:* & w2:*')`. A backup leaves the generated column out of its column list, as every stored generated column |
-| `packages_name_lower` | A B-tree on `lower(name) COLLATE "C"`, which statement A reads as the range `[low, high)` of the names that start with the text, in byte order, and which orders its rows |
+| `packages.name_words`, `packages_name_words` | A generated `tsvector` of the words of the lower-cased name (runs of `a` to `z` and `0` to `9`, the `simple` configuration; since 00172 of `search_words`, the folded words of the name and the display name) and its GIN index, which statement B of [search.sql](../../internal/meta/postgres/queries/search.sql) reads with `to_tsquery('simple', 'w1:* & w2:*')`. A backup leaves the generated column out of its column list, as every stored generated column |
+| `packages_name_lower` | A B-tree on `lower(name) COLLATE "C"`, which statement A reads as the range `[low, high)` of the names that start with the text, in byte order, and which orders its rows; replaced by `packages_name_fold` on the folded name (00172) |
 | `user_preferences.keyboard_shortcuts` | Default `true`; every stored `false` is set to `true` with its revision moved, because no shortcut existed before the step |
 
 The package statements run after `SET LOCAL plan_cache_mode = force_custom_plan` (`SearchCustomPlans`): a prepared statement's generic
@@ -957,7 +964,8 @@ The rows are content: `upstream_repository_purge` is replaced again, the body of
 transaction: the partial GIN index `packages_display_words` on the words of the lower-cased display name, `WHERE lower(display_name) <>
 lower(name)`, built `CONCURRENTLY`, so the search field's suggestions find a role by its owner (R-API-064, Q-UI-1261). It holds only
 the rows whose display name is more than the name's casing (Ansible roles today) and writes no row; `name_words` stays the name's, since
-a stored generated column that took the display name would rewrite every package.
+a stored generated column that took the display name would rewrite every package. 00172 drops it: the folded words of the display name
+are in `search_words`, of which `name_words` is built.
 [00162_packages_name_bytes](../../internal/meta/postgres/migrations/00162_packages_name_bytes.sql) is one statement without a transaction
 as well: `packages_name_bytes` on `packages ((name COLLATE "C"))`, built `CONCURRENTLY`. The package list compares names bytewise; the walk
 of a page in the order of the name and the lookups of the page's packages by their names read it ([packages.md](packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured),
@@ -980,8 +988,26 @@ which the read walks for the repositories the caller may read alone (Q-API-458).
 [00138_ansible_collection_search](../../internal/meta/postgres/migrations/00138_ansible_collection_search.sql) adds the GIN index
 `ansible_collection_versions_search` over an expression of `ansible_collection_versions`: the `simple` vector of the namespace and name
 (weight A), the tags (`jsonb_to_tsvector` of `collection_info.tags`, B) and the description (C) ([formats/ansible.md](../spec/formats/ansible.md)
-R-ANS-057, Q-ANS-120). One statement, `CREATE INDEX CONCURRENTLY` in a step run outside a transaction; no row is written. `AnsibleViewFind`
-repeats the expression word for word; a change of the one changes the other. Expand phase only.
+R-ANS-057, Q-ANS-120). One statement, `CREATE INDEX CONCURRENTLY` in a step run outside a transaction; no row is written. 00172 replaces
+the expression, whose dictionary lowered ASCII letters only, with the stored column `search`.
+
+## Case is folded by Quader (00172)
+
+[00172_case_fold](../../internal/meta/postgres/migrations/00172_case_fold.sql) moves every case fold out of the schema
+([ha-and-helm.md](../spec/ha-and-helm.md) Q-HA-511):
+
+| Table | Added | Written by | Read by |
+|---|---|---|---|
+| `packages` | `name_fold`, `display_fold`, `search_words`; `name_words` rebuilt of `search_words`; `packages_name_fold` | `packages.Folds` in the writer | the suggestions' statements A and B, the package list's `q` and `name_prefix` |
+| `ansible_collection_versions` | `search` (weighted vector), `ansible_collection_versions_search` on it | `CollectionSearch` in the upsert and the reindex | `AnsibleViewFind` |
+| `ansible_roles` | `search` | `RoleSearch` in `AnsibleRolesPut` | `AnsibleRoleViewFind` |
+| `nuget_version` | `search_fields` (the folded words of title, tags, authors, description and summary) | `foldSearch` in `InsertVersion`, which also folds the parts of `search_doc` | the field terms of the NuGet search |
+
+`oci_tag_sort_key` and `oci_tag_prerelease` match a pre-release suffix letter by letter in both cases (`[aA][lL]…`) instead of through
+`lower()`; the suffix is ASCII, so no stored key changes. The columns start empty: `quader migrate` fills every row without them after
+the steps (`app.TextFolds`, batches of 500, one transaction each), on every run, so rows a replica of an older release writes are filled
+by the next. `TestR_HA_013_NoIndexOrStoredColumnFoldsCase` (integration area `search`) reads the migrated schema; a test fixture that
+inserts rows by SQL calls `Stack.FoldText`.
 
 ## The rows of changes in the audit log (00144)
 

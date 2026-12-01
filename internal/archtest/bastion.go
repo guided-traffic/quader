@@ -50,6 +50,8 @@ func bastionAllowed() []string {
 		"internal/tlsfiles", "internal/outbound",
 		"internal/httpserver", "internal/httpserver/content",
 		"internal/syncwrite",
+		// The one case fold of text: the catalogue's search folds as the main installation's does (ha-and-helm.md Q-HA-511).
+		"internal/textfold",
 	}
 }
 

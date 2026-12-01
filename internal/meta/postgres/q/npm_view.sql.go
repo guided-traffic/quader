@@ -150,7 +150,7 @@ SELECT nv.version_id
   JOIN project rp ON rp.id = r.project_id
  WHERE pv.trashed_at IS NULL
    AND (rp.key || '/' || r.key) = ANY($1::text[])
-   AND (($2::text <> '' AND position(lower($2::text) in lower(COALESCE(nv.manifest ->> 'description', ''))) > 0)
+   AND (($2::text <> '' AND COALESCE(nv.manifest ->> 'description', '') ~ $2::text)
      OR ($3::text <> '' AND jsonb_typeof(nv.manifest -> 'keywords') = 'array'
          AND (nv.manifest -> 'keywords') @> to_jsonb($3::text)))
  ORDER BY nv.version_id
@@ -165,7 +165,7 @@ type NPMViewFindParams struct {
 }
 
 // Versions of the given repositories (qualified names, <project>/<key>) whose description contains the text
-// (case-insensitively) or whose keywords contain the keyword. One of text and
+// in any case (text is textfold.Pattern of it, Q-HA-511) or whose keywords contain the keyword. One of text and
 // keyword is set. At most max_rows rows; the caller asks for one more than it
 // accepts. The caller intersects the ids with what the subject may read.
 func (q *Queries) NPMViewFind(ctx context.Context, arg NPMViewFindParams) ([]int64, error) {

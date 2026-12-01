@@ -45,17 +45,18 @@ SELECT source, generator, entry_count, total_bytes, truncated, warnings, built_a
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
 
 -- name: AnsibleDocsTree :many
--- The entries of a version in type and name order. With has_terms every term must match the name (a case-insensitive substring) or a word of
--- the search vector (a prefix of the term reduced to letters and digits). The terms are parameters and are validated by the caller; nothing
--- of a term is ever put into query text (Q-ANS-67).
+-- The entries of a version in type and name order. With has_terms every term must match the name (a substring in any case: patterns holds
+-- textfold.Pattern of each term) or a word of the search vector (word_queries: the to_tsquery text of the term's folded letters and
+-- digits as one prefix, '' for a term without one). Terms, patterns and queries side by side are parameters built by the caller; nothing
+-- of a term is ever put into query text (Q-ANS-67, Q-HA-511).
 SELECT content_type, content_name, short_description, has_docs
   FROM ansible_doc_entries
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
    AND (NOT sqlc.arg(has_terms)::boolean OR NOT EXISTS (
-         SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) AS t(term)
-          WHERE NOT (strpos(lower(content_name), lower(t.term)) > 0
-                     OR (regexp_replace(t.term, '[^[:alnum:]]', '', 'g') <> ''
-                         AND search @@ to_tsquery('simple', regexp_replace(t.term, '[^[:alnum:]]', '', 'g') || ':*')))))
+         SELECT 1 FROM generate_series(1, cardinality(sqlc.arg(patterns)::text[])) AS i
+          WHERE NOT (content_name ~ (sqlc.arg(patterns)::text[])[i]
+                     OR ((sqlc.arg(word_queries)::text[])[i] <> ''
+                         AND search @@ to_tsquery('simple', (sqlc.arg(word_queries)::text[])[i])))))
  ORDER BY content_type, content_name
  LIMIT 5000;
 
@@ -199,7 +200,8 @@ SELECT u.name, u.version
 -- name: AnsibleDocsCandidates :many
 -- The first step of the documentation searched across collections (R-ANS-058, Q-ANS-127): the versions of the repositories asked that
 -- hold an entry every word of the query begins a word of (its name, short description, options, return values: the search vector of
--- R-ANS-036), through the index ansible_doc_entries_search. query is a to_tsquery text of runs of a to z and 0 to 9 ('w1':* & 'w2':*).
+-- R-ANS-036), through the index ansible_doc_entries_search. query is a to_tsquery text of the folded words of the text
+-- (textfold.PrefixQuery: 'w1':* & 'w2':*); the search text was folded when the entry was stored (Q-HA-511).
 -- The caller keeps the newest version of each collection the reader may read the wiki of, then reads their entries
 -- (AnsibleDocsSearch); a version without a matching entry is never read.
 SELECT DISTINCT e.repo_id, (e.name COLLATE "C")::text AS name, (e.version COLLATE "C")::text AS version
@@ -212,7 +214,8 @@ SELECT DISTINCT e.repo_id, (e.name COLLATE "C")::text AS name, (e.version COLLAT
 -- The documentation searched across collections (R-ANS-058, Q-ANS-125 to Q-ANS-128): the entries of the given versions (repo_ids, names
 -- and versions side by side: the newest version of every collection with a match whose documentation the caller may read, which the
 -- caller decided from AnsibleDocsCandidates) every word of the query begins a word of the search vector. tier ranks the name against
--- the whole text: 0 it equals the text, 1 it starts with it, 2 it holds it, 3 a match of the words elsewhere. Keyset order: tier, the
+-- the whole text in any case (text_pattern, textfold.Pattern of the text, Q-HA-511): 0 it equals the text, 1 it starts with it, 2 it
+-- holds it, 3 a match of the words elsewhere. Keyset order: tier, the
 -- entry's name, the collection, the repository and the type; after_* is the last entry of the previous page. The versions' entries are
 -- read through the primary key and the vector's match, so the cost grows with the entries of the versions that match. deprecated and
 -- deprecation_message are the collection's deprecation in its repository (R-ANS-060), read for the page's hits by their key.
@@ -221,9 +224,9 @@ WITH k AS (
          unnest(sqlc.arg(versions)::text[]) AS version
 ), hits AS (
   SELECT e.repo_id, e.name, e.version, e.content_type, e.content_name, e.short_description,
-         (CASE WHEN lower(e.content_name) = sqlc.arg(text)::text THEN 0
-               WHEN starts_with(lower(e.content_name), sqlc.arg(text)::text) THEN 1
-               WHEN strpos(lower(e.content_name), sqlc.arg(text)::text) > 0 THEN 2
+         (CASE WHEN e.content_name ~ ('^' || sqlc.arg(text_pattern)::text || '$') THEN 0
+               WHEN e.content_name ~ ('^' || sqlc.arg(text_pattern)::text) THEN 1
+               WHEN e.content_name ~ sqlc.arg(text_pattern)::text THEN 2
                ELSE 3 END)::integer AS tier
     FROM k
     JOIN ansible_doc_entries e ON e.repo_id = k.repo_id AND e.name = k.name AND e.version = k.version

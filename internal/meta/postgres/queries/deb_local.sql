@@ -161,14 +161,14 @@ SELECT pv.id
                       AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = i.repo_id AND t.path = i.path));
 
 -- name: DebFindVersions :many
--- The versions of the repositories whose control data contains the text.
+-- The versions of the repositories whose control data contains the text in any case (needle is textfold.Pattern of it, Q-HA-511).
 SELECT DISTINCT i.version_id
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
   JOIN repositories r ON r.id = b.repo_id
   JOIN project rp ON rp.id = r.project_id
  WHERE (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[]) AND i.trashed_at IS NULL AND i.version_id IS NOT NULL
-   AND strpos(lower(b.control), lower(sqlc.arg(needle)::text)) > 0
+   AND b.control ~ sqlc.arg(needle)::text
  ORDER BY i.version_id
  LIMIT sqlc.arg(max_rows)::bigint;
 

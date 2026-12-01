@@ -92,11 +92,11 @@ entry in the scope's repositories (`AnsibleDocsCandidates` through `ansible_doc_
 their entries (`AnsibleDocsSearch` through `SearchDocs`). `querybudget`'s `TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements`
 holds the count, `search`'s `TestR_ANS_057_R_ANS_058_TheSearchOfCollectionsAndOfTheirDocumentationUsesItsIndexes` the indexes.
 
-The find of collections (`AnsibleViewFind`, R-ANS-057) reads the expression index `ansible_collection_versions_search` (migration 00138)
-first, in a `MATERIALIZED` step, and joins the matches to the repositories asked; the statement repeats the index's expression word for
-word, which the planner needs to use it. The roles a remote read (`AnsibleRoleViewFind`, R-ANS-056) follow with the rows the limit leaves,
-by the same rule over owner and name, tags and description; they have no index and build each role's vector, since a remote holds only the
-roles a client looked up. A role's display name `<owner>.<name>` is matched by the list's substring and counts for the relevance like the
+The find of collections (`AnsibleViewFind`, R-ANS-057) reads the index `ansible_collection_versions_search` on the stored vector `search`
+(migration 00172: folded words, `CollectionSearch`, Q-HA-511) first, in a `MATERIALIZED` step, and joins the matches to the repositories
+asked. The roles a remote read (`AnsibleRoleViewFind`, R-ANS-056) follow with the rows the limit leaves, by the same rule over owner and
+name, tags and description; they have no index and read each role's stored vector (`RoleSearch`), since a remote holds only the roles a
+client looked up. A role's display name `<owner>.<name>` is matched by the list's substring and counts for the relevance like the
 name (`PackageViewList`).
 
 **Measured once** (2026-11-26, `TestMeasureTheSearchOfCollections` in `querybudget`, run with `QUADER_TEST_MEASURE_FIND=1`; tiny rows, one
@@ -249,8 +249,8 @@ R-HA-022) fills them:
 ([http-api.md](http-api.md#the-suggestions-of-the-search-field-r-api-060-to-r-api-064)) without the list's aggregation and without
 `PackageViewCandidates`: it classifies the physical repositories of formats with an adapter as the list's `Scope` does (`ReadAll` without
 patterns is read whole, every other shape but `ReadNone` in part), asks the adapters for their withheld versions, and in one transaction
-runs `SearchCustomPlans` (each statement planned for its text), statement A `SearchPackagesByPrefix` (the names in `[low, high)` of
-`packages_name_lower`) and, while A found no more than `limit` readable packages, statement B `SearchPackagesByWords` (the word prefixes
+runs `SearchCustomPlans` (each statement planned for its text), statement A `SearchPackagesByPrefix` (the folded names in `[low, high)` of
+`packages_name_fold`) and, while A found no more than `limit` readable packages, statement B `SearchPackagesByWords` (the word prefixes
 on `packages_name_words`, without A's rows), each at most `SuggestCandidates` (200) rows with a live, served version
 ([search.sql](../../internal/meta/postgres/queries/search.sql)). A row of a repository read in part is decided on the package's
 document, `ReadScope.MayRead(repo, name, "")`, and the repository's patterns, `Topology.Admits` (Q-API-275). A package held by several
@@ -418,7 +418,7 @@ The causes, read from the plans (`EXPLAIN (ANALYZE, BUFFERS)` of the statements 
 - **B for a word of nearly every name** reads the index of the names in order and stops at 200 candidates when the statistics know the word:
   with the first measurement's names, seven words and a number, PostgreSQL kept too few words in `most_common_elems` and estimated every
   prefix query at 2 % of the table, and B read and sorted all 50,000 matches (76 ms). With 300 more words in the names the estimate of
-  `'plugin':*` is the whole table and B walks `packages_name_lower` and reads 201 rows (2.5 ms). The names of a public registry have many thousand words.
+  `'plugin':*` is the whole table and B walks `packages_name_lower` (since 00172 `packages_name_fold`) and reads 201 rows (2.5 ms). The names of a public registry have many thousand words.
 
 `sort=createdAt`, `sort=updatedAt`, `sort=relevance` and the filters that are decided on a package's versions (`q`, `keyword`, `deprecated`,
 `signed`, `dependsOn`, `createdFrom`, `createdTo`) and a name prefix (`namespace`) still aggregate every visible version of the scope, and so does

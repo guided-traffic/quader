@@ -171,7 +171,7 @@ export const DOCS_SEARCH_FIXTURE: DocsSearchFixture = {
               {
                 "hasDocs": true,
                 "name": "copy_file",
-                "searchWords": "as backup copies copy dest did file host keep old one the to v1.2.3 where",
+                "searchWords": "2 3 as backup copies copy dest did file host keep old one the to v1 where",
                 "shortDescription": "Copies a file to a host, as v1.2.3 did",
                 "type": "module"
               },

@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/textfold"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -1045,7 +1046,7 @@ func (s *Service) List(ctx context.Context, f ListFilter) (ListResult, error) {
 	if err != nil {
 		return ListResult{}, err
 	}
-	needle := strings.ToLower(f.Query)
+	needle := textfold.Fold(f.Query)
 	var res ListResult
 	for _, row := range rows {
 		project := projects[row.ProjectID.String()]
@@ -1091,10 +1092,10 @@ func (s *Service) List(ctx context.Context, f ListFilter) (ListResult, error) {
 }
 
 // queryMatches is the filter q of the list (R-REPO-012, Q-API-279): a case-insensitive substring of <project>/<key>, which
-// holds the key, or of the description. needle is lower-cased; "" matches every repository.
+// holds the key, or of the description. needle is folded (textfold.Fold, Q-HA-511); "" matches every repository.
 func queryMatches(needle, project, key, description string) bool {
-	return needle == "" || strings.Contains(strings.ToLower(project+"/"+key), needle) ||
-		strings.Contains(strings.ToLower(description), needle)
+	return needle == "" || strings.Contains(textfold.Fold(project+"/"+key), needle) ||
+		strings.Contains(textfold.Fold(description), needle)
 }
 
 // afterRepo reports whether the repository (project, key) sorts after the cursor, byte by byte as the

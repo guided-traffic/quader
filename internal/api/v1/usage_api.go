@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/limits/usage"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The usage overview, the blocks, the explanation and the suggestions of subjects (usage-and-limits.md R-LIM-029,
@@ -593,12 +594,12 @@ func (s *Server) ciSuggestions(ctx context.Context, l LimitsServices, text, proj
 	if err != nil {
 		return items, err
 	}
-	needle := strings.ToLower(text)
+	needle := textfold.Fold(text)
 	sort.Slice(rows, func(i, j int) bool { return rows[i].Ref < rows[j].Ref })
 	for _, u := range rows {
 		rep := s.subjectRep(ctx, l, n, u.Kind, u.Ref)
 		path, _ := rep["projectPath"].(string)
-		if needle != "" && !strings.Contains(strings.ToLower(path), needle) && rep["projectId"] != text {
+		if needle != "" && !strings.Contains(textfold.Fold(path), needle) && rep["projectId"] != text {
 			continue
 		}
 		items = append(items, rep)
@@ -645,7 +646,7 @@ func parseUsageQuery(r *http.Request) (usageQuery, error) {
 	if len(uq.kinds) == 0 {
 		uq.kinds = []limits.SubjectKind{limits.KindUser, limits.KindTechnicalToken, limits.KindCI, limits.KindAnonymous, limits.KindSystem}
 	}
-	uq.state, uq.q = v.Get("state"), strings.ToLower(v.Get("q"))
+	uq.state, uq.q = v.Get("state"), textfold.Fold(v.Get("q"))
 	switch st := uq.state; st {
 	case "", "close", "limitReached", "wouldBeLimited", "blocked":
 	default:
@@ -707,7 +708,7 @@ func subjectNames(rep map[string]any) (name, text string) {
 	default:
 		name = str("id")
 	}
-	return name, strings.ToLower(strings.Join([]string{name, str("id"), str("displayName"), str("account"), str("address")}, "\x00"))
+	return name, textfold.Fold(strings.Join([]string{name, str("id"), str("displayName"), str("account"), str("address")}, "\x00"))
 }
 
 // usageRows reads, names and states the rows of a scope (R-LIM-034).

@@ -140,6 +140,80 @@ func (q *Queries) AnsibleCollectionDeprecation(ctx context.Context, arg AnsibleC
 	return items, nil
 }
 
+const ansibleCollectionSearchPending = `-- name: AnsibleCollectionSearchPending :many
+SELECT repo_id, (name COLLATE "C")::text AS name, (version COLLATE "C")::text AS version, collection_info
+  FROM ansible_collection_versions
+ WHERE search IS NULL
+ ORDER BY repo_id, name, version
+ LIMIT $1::int
+`
+
+type AnsibleCollectionSearchPendingRow struct {
+	RepoID         int64
+	Name           string
+	Version        string
+	CollectionInfo json.RawMessage
+}
+
+// The collection versions stored without their search vector (before migration 00172), at most max_rows: the migration Job's fill
+// (TextFolds, Q-HA-511) folds their words in Go and writes them with AnsibleCollectionSearchSet.
+func (q *Queries) AnsibleCollectionSearchPending(ctx context.Context, maxRows int32) ([]AnsibleCollectionSearchPendingRow, error) {
+	rows, err := q.db.Query(ctx, ansibleCollectionSearchPending, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleCollectionSearchPendingRow{}
+	for rows.Next() {
+		var i AnsibleCollectionSearchPendingRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.Name,
+			&i.Version,
+			&i.CollectionInfo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ansibleCollectionSearchSet = `-- name: AnsibleCollectionSearchSet :exec
+UPDATE ansible_collection_versions v
+   SET search = setweight(to_tsvector('simple'::regconfig, f.a_words), 'A') || setweight(to_tsvector('simple'::regconfig, f.b_words), 'B')
+                || setweight(to_tsvector('simple'::regconfig, f.c_words), 'C')
+  FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name,
+               unnest($3::text[]) AS version, unnest($4::text[]) AS a_words,
+               unnest($5::text[]) AS b_words, unnest($6::text[]) AS c_words) f
+ WHERE v.repo_id = f.repo_id AND v.name = f.name AND v.version = f.version
+`
+
+type AnsibleCollectionSearchSetParams struct {
+	RepoIds  []int64
+	Names    []string
+	Versions []string
+	AWords   []string
+	BWords   []string
+	CWords   []string
+}
+
+// The search vectors of the versions by key, built of the folded words side by side (a: namespace and name, b: tags, c: description).
+func (q *Queries) AnsibleCollectionSearchSet(ctx context.Context, arg AnsibleCollectionSearchSetParams) error {
+	_, err := q.db.Exec(ctx, ansibleCollectionSearchSet,
+		arg.RepoIds,
+		arg.Names,
+		arg.Versions,
+		arg.AWords,
+		arg.BWords,
+		arg.CWords,
+	)
+	return err
+}
+
 const ansibleCollectionSummary = `-- name: AnsibleCollectionSummary :one
 SELECT count(*)::bigint AS versions,
        COALESCE((extract(epoch FROM min(published_at)) * 1000000)::bigint, 0)::bigint AS created_us,
@@ -408,15 +482,30 @@ type AnsibleGetVersionParams struct {
 	Version string
 }
 
-func (q *Queries) AnsibleGetVersion(ctx context.Context, arg AnsibleGetVersionParams) ([]AnsibleCollectionVersion, error) {
+type AnsibleGetVersionRow struct {
+	RepoID          int64
+	Name            string
+	Version         string
+	SortKey         []byte
+	ItemID          int64
+	Sha256          []byte
+	Size            int64
+	RequiresAnsible string
+	Dependencies    json.RawMessage
+	CollectionInfo  json.RawMessage
+	PublishedBy     string
+	PublishedAt     time.Time
+}
+
+func (q *Queries) AnsibleGetVersion(ctx context.Context, arg AnsibleGetVersionParams) ([]AnsibleGetVersionRow, error) {
 	rows, err := q.db.Query(ctx, ansibleGetVersion, arg.RepoID, arg.Name, arg.Version)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []AnsibleCollectionVersion{}
+	items := []AnsibleGetVersionRow{}
 	for rows.Next() {
-		var i AnsibleCollectionVersion
+		var i AnsibleGetVersionRow
 		if err := rows.Scan(
 			&i.RepoID,
 			&i.Name,
@@ -510,15 +599,19 @@ func (q *Queries) AnsibleInsertTombstone(ctx context.Context, arg AnsibleInsertT
 
 const ansibleInsertVersionFromItem = `-- name: AnsibleInsertVersionFromItem :exec
 INSERT INTO ansible_collection_versions (repo_id, name, version, sort_key, item_id, sha256, size, requires_ansible, dependencies,
-                                         collection_info, published_by, published_at)
+                                         collection_info, published_by, published_at, search)
 SELECT i.repo_id, $1::text, $2::text, $3::bytea, i.id, i.blob_sha256, COALESCE(i.size, 0),
        $4::text, $5::jsonb, $6::jsonb,
-       COALESCE(i.created_by::text, '00000000-0000-0000-0000-000000000000'), i.created_at
+       COALESCE(i.created_by::text, '00000000-0000-0000-0000-000000000000'), i.created_at,
+       setweight(to_tsvector('simple'::regconfig, $7::text), 'A')
+       || setweight(to_tsvector('simple'::regconfig, $8::text), 'B')
+       || setweight(to_tsvector('simple'::regconfig, $9::text), 'C')
   FROM items i
- WHERE i.id = $7::bigint AND i.blob_sha256 IS NOT NULL
+ WHERE i.id = $10::bigint AND i.blob_sha256 IS NOT NULL
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET sort_key = EXCLUDED.sort_key, item_id = EXCLUDED.item_id, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       requires_ansible = EXCLUDED.requires_ansible, dependencies = EXCLUDED.dependencies, collection_info = EXCLUDED.collection_info
+       requires_ansible = EXCLUDED.requires_ansible, dependencies = EXCLUDED.dependencies, collection_info = EXCLUDED.collection_info,
+       search = EXCLUDED.search
 `
 
 type AnsibleInsertVersionFromItemParams struct {
@@ -528,6 +621,9 @@ type AnsibleInsertVersionFromItemParams struct {
 	RequiresAnsible string
 	Dependencies    json.RawMessage
 	CollectionInfo  json.RawMessage
+	SearchA         string
+	SearchB         string
+	SearchC         string
 	ItemID          int64
 }
 
@@ -541,6 +637,9 @@ func (q *Queries) AnsibleInsertVersionFromItem(ctx context.Context, arg AnsibleI
 		arg.RequiresAnsible,
 		arg.Dependencies,
 		arg.CollectionInfo,
+		arg.SearchA,
+		arg.SearchB,
+		arg.SearchC,
 		arg.ItemID,
 	)
 	return err
@@ -720,8 +819,23 @@ type AnsibleListVersionsParams struct {
 	RowLimit  int32
 }
 
+type AnsibleListVersionsRow struct {
+	RepoID          int64
+	Name            string
+	Version         string
+	SortKey         []byte
+	ItemID          int64
+	Sha256          []byte
+	Size            int64
+	RequiresAnsible string
+	Dependencies    json.RawMessage
+	CollectionInfo  json.RawMessage
+	PublishedBy     string
+	PublishedAt     time.Time
+}
+
 // The versions of a collection newest first by precedence (R-ANS-004).
-func (q *Queries) AnsibleListVersions(ctx context.Context, arg AnsibleListVersionsParams) ([]AnsibleCollectionVersion, error) {
+func (q *Queries) AnsibleListVersions(ctx context.Context, arg AnsibleListVersionsParams) ([]AnsibleListVersionsRow, error) {
 	rows, err := q.db.Query(ctx, ansibleListVersions,
 		arg.RepoID,
 		arg.Name,
@@ -732,9 +846,9 @@ func (q *Queries) AnsibleListVersions(ctx context.Context, arg AnsibleListVersio
 		return nil, err
 	}
 	defer rows.Close()
-	items := []AnsibleCollectionVersion{}
+	items := []AnsibleListVersionsRow{}
 	for rows.Next() {
-		var i AnsibleCollectionVersion
+		var i AnsibleListVersionsRow
 		if err := rows.Scan(
 			&i.RepoID,
 			&i.Name,
@@ -842,8 +956,11 @@ func (q *Queries) AnsibleReplayRepository(ctx context.Context, repoID int64) ([]
 const ansibleRewriteVersion = `-- name: AnsibleRewriteVersion :execrows
 UPDATE ansible_collection_versions
    SET sort_key = $1::bytea, requires_ansible = $2::text,
-       dependencies = $3::jsonb, collection_info = $4::jsonb
- WHERE item_id = $5::bigint
+       dependencies = $3::jsonb, collection_info = $4::jsonb,
+       search = setweight(to_tsvector('simple'::regconfig, $5::text), 'A')
+        || setweight(to_tsvector('simple'::regconfig, $6::text), 'B')
+        || setweight(to_tsvector('simple'::regconfig, $7::text), 'C')
+ WHERE item_id = $8::bigint
    AND (sort_key, requires_ansible, dependencies, collection_info)
        IS DISTINCT FROM ($1::bytea, $2::text, $3::jsonb, $4::jsonb)
 `
@@ -853,6 +970,9 @@ type AnsibleRewriteVersionParams struct {
 	RequiresAnsible string
 	Dependencies    json.RawMessage
 	CollectionInfo  json.RawMessage
+	SearchA         string
+	SearchB         string
+	SearchC         string
 	ItemID          int64
 }
 
@@ -863,6 +983,9 @@ func (q *Queries) AnsibleRewriteVersion(ctx context.Context, arg AnsibleRewriteV
 		arg.RequiresAnsible,
 		arg.Dependencies,
 		arg.CollectionInfo,
+		arg.SearchA,
+		arg.SearchB,
+		arg.SearchC,
 		arg.ItemID,
 	)
 	if err != nil {
@@ -917,13 +1040,17 @@ func (q *Queries) AnsibleSweepTasks(ctx context.Context, keepSeconds float64) (i
 const ansibleUpsertVersion = `-- name: AnsibleUpsertVersion :exec
 
 INSERT INTO ansible_collection_versions (repo_id, name, version, sort_key, item_id, sha256, size, requires_ansible, dependencies,
-                                         collection_info, published_by, published_at)
+                                         collection_info, published_by, published_at, search)
 VALUES ($1::bigint, $2::text, $3::text, $4::bytea, $5::bigint,
         $6::bytea, $7::bigint, $8::text, $9::jsonb,
-        $10::jsonb, $11::text, $12)
+        $10::jsonb, $11::text, $12,
+        setweight(to_tsvector('simple'::regconfig, $13::text), 'A')
+        || setweight(to_tsvector('simple'::regconfig, $14::text), 'B')
+        || setweight(to_tsvector('simple'::regconfig, $15::text), 'C'))
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET sort_key = EXCLUDED.sort_key, item_id = EXCLUDED.item_id, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       requires_ansible = EXCLUDED.requires_ansible, dependencies = EXCLUDED.dependencies, collection_info = EXCLUDED.collection_info
+       requires_ansible = EXCLUDED.requires_ansible, dependencies = EXCLUDED.dependencies, collection_info = EXCLUDED.collection_info,
+       search = EXCLUDED.search
 `
 
 type AnsibleUpsertVersionParams struct {
@@ -939,12 +1066,16 @@ type AnsibleUpsertVersionParams struct {
 	CollectionInfo  json.RawMessage
 	PublishedBy     string
 	PublishedAt     time.Time
+	SearchA         string
+	SearchB         string
+	SearchC         string
 }
 
 // The statements of the Ansible Galaxy format's local class (R-ANS-008 to R-ANS-012, R-ANS-029). The tables are 00068_ansible_collections and
 // 00069_ansible_import_tasks; the queries of the remote class are queries/ansible_remote.sql.
 // The row of a stored version. A row of the same number is replaced by the one the commit under the package row lock decided on; the
-// time and the principal of the first publish stay.
+// time and the principal of the first publish stay. search_a, search_b and search_c are the folded words of the namespace and name, of
+// the tags and of the description (CollectionSearch, Q-HA-511), of which the row's search vector is built (R-ANS-057).
 func (q *Queries) AnsibleUpsertVersion(ctx context.Context, arg AnsibleUpsertVersionParams) error {
 	_, err := q.db.Exec(ctx, ansibleUpsertVersion,
 		arg.RepoID,
@@ -959,6 +1090,9 @@ func (q *Queries) AnsibleUpsertVersion(ctx context.Context, arg AnsibleUpsertVer
 		arg.CollectionInfo,
 		arg.PublishedBy,
 		arg.PublishedAt,
+		arg.SearchA,
+		arg.SearchB,
+		arg.SearchC,
 	)
 	return err
 }
@@ -1045,18 +1179,10 @@ WITH m AS MATERIALIZED (
   -- The matching rows through the index alone, before any join: a join that led from the repositories would read every version.
   -- The name in the collation of packages.name, so that the join below reads packages_repo_id_name_key by both columns.
   SELECT v.repo_id, (v.name COLLATE "default") AS name, v.version,
-         least(999, floor(1000 * ts_rank((setweight(to_tsvector('simple'::regconfig, translate(v.name, '._', '  ')), 'A')
-         || setweight(jsonb_to_tsvector('simple'::regconfig,
-              CASE WHEN jsonb_typeof(v.collection_info -> 'tags') = 'array' THEN v.collection_info -> 'tags' ELSE '[]'::jsonb END, '["string"]'), 'B')
-         || setweight(to_tsvector('simple'::regconfig, COALESCE(v.collection_info ->> 'description', '')), 'C')),
-               to_tsquery('simple', $2::text))))::integer AS rank
+         least(999, floor(1000 * ts_rank(v.search, to_tsquery('simple', $2::text))))::integer AS rank
     FROM ansible_collection_versions v
    WHERE $2::text <> ''
-     AND (setweight(to_tsvector('simple'::regconfig, translate(v.name, '._', '  ')), 'A')
-         || setweight(jsonb_to_tsvector('simple'::regconfig,
-              CASE WHEN jsonb_typeof(v.collection_info -> 'tags') = 'array' THEN v.collection_info -> 'tags' ELSE '[]'::jsonb END, '["string"]'), 'B')
-         || setweight(to_tsvector('simple'::regconfig, COALESCE(v.collection_info ->> 'description', '')), 'C'))
-         @@ to_tsquery('simple', $2::text)
+     AND v.search @@ to_tsquery('simple', $2::text)
 )
 SELECT pv.id AS version_id, m.rank
   FROM m
@@ -1094,11 +1220,12 @@ type AnsibleViewFindRow struct {
 // The generic versions of the repositories (by key) that match, each with its rank (0 to 999): with a query, every word of it begins a
 // word of the collection's namespace and name (weight A), of its tags (B) or of its description (C), the full-text configuration of
 // the documentation search ('simple', R-ANS-036), ranked by ts_rank (R-ANS-057, Q-ANS-120); with a keyword, its tags hold it (rank
-// 0). query is a to_tsquery text built of runs of a to z and 0 to 9 only ('w1':* & 'w2':*), so no operator of the tsquery syntax
-// reaches it from a request. The vector is the expression of the index ansible_collection_versions_search (migration 00138), written
-// here word for word, and reads the matching rows through the index first (MATERIALIZED), then joins them to the repositories asked:
-// the vector built per row took 447 ms with 50,000 collections (the measurement in docs/developer/packages.md). The two branches are apart (UNION ALL), so
-// the query's branch keeps the index in a generic plan; an empty query or keyword switches its branch off.
+// 0). query is a to_tsquery text of the folded words of the text (textfold.PrefixQuery: 'w1':* & 'w2':*), so no operator of the tsquery
+// syntax reaches it from a request. The vector is the row's search column, built of folded words when the row was written (Q-HA-511),
+// and the matching rows are read through its index ansible_collection_versions_search first (MATERIALIZED), then joined to the
+// repositories asked: the vector built per row took 447 ms with 50,000 collections (the measurement in docs/developer/packages.md). The
+// two branches are apart (UNION ALL), so the query's branch keeps the index in a generic plan; an empty query or keyword switches its
+// branch off.
 func (q *Queries) AnsibleViewFind(ctx context.Context, arg AnsibleViewFindParams) ([]AnsibleViewFindRow, error) {
 	rows, err := q.db.Query(ctx, ansibleViewFind,
 		arg.RowLimit,

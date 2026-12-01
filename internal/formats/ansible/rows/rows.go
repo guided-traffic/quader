@@ -12,7 +12,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 )
 
@@ -210,30 +209,4 @@ type ViewDetail struct {
 type Found struct {
 	ID   int64
 	Rank int
-}
-
-// ViewQuery is the to_tsquery text of a search of the package list (R-ANS-057, Q-ANS-120): the runs of a to z and 0 to 9 of the
-// lower-cased text, each a prefix and all of them required ('w1':* & 'w2':*). A word holds no operator of the tsquery syntax, so
-// nothing of a request reaches the database as an operator. "" for a text without such a run.
-func ViewQuery(text string) string {
-	var parts []string
-	var word strings.Builder
-	flush := func() {
-		if word.Len() > 0 {
-			parts = append(parts, "'"+word.String()+"':*")
-			word.Reset()
-		}
-	}
-	for _, r := range text {
-		switch {
-		case r >= 'A' && r <= 'Z':
-			word.WriteRune(r - 'A' + 'a')
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			word.WriteRune(r)
-		default:
-			flush()
-		}
-	}
-	flush()
-	return strings.Join(parts, " & ")
 }

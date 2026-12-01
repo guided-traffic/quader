@@ -4,19 +4,24 @@
 -- name: AnsibleRolesPut :exec
 -- Records the facts of the roles of a lookup in the transaction that stores it. A role with a row keeps its README and the state of
 -- it; a lookup that names another commit than the one the README was fetched for leaves the state as it is, and the format asks again.
+-- a_words, b_words and c_words are the folded words of the owner and name, of the tags and of the description (RoleSearch, Q-HA-511),
+-- of which the row's search vector is built (R-ANS-057).
 INSERT INTO ansible_roles (repo_id, role_id, owner, name, description, github_user, github_repo, github_branch, tags, dependencies,
-                           downloads, commit_sha, imported_at)
+                           downloads, commit_sha, imported_at, search)
 SELECT sqlc.arg(repo_id)::bigint, (sqlc.arg(ids)::bigint[])[i], (sqlc.arg(owners)::text[])[i], (sqlc.arg(names)::text[])[i],
        (sqlc.arg(descriptions)::text[])[i], (sqlc.arg(github_users)::text[])[i], (sqlc.arg(github_repos)::text[])[i],
        (sqlc.arg(github_branches)::text[])[i], ((sqlc.arg(tags)::text[])[i])::jsonb, ((sqlc.arg(dependencies)::text[])[i])::jsonb,
        NULLIF((sqlc.arg(downloads)::bigint[])[i], -1), (sqlc.arg(commits)::text[])[i],
-       NULLIF((sqlc.arg(imported)::text[])[i], '')::timestamptz
+       NULLIF((sqlc.arg(imported)::text[])[i], '')::timestamptz,
+       setweight(to_tsvector('simple'::regconfig, (sqlc.arg(a_words)::text[])[i]), 'A')
+       || setweight(to_tsvector('simple'::regconfig, (sqlc.arg(b_words)::text[])[i]), 'B')
+       || setweight(to_tsvector('simple'::regconfig, (sqlc.arg(c_words)::text[])[i]), 'C')
   FROM generate_series(1, cardinality(sqlc.arg(ids)::bigint[])) AS i
 ON CONFLICT (repo_id, role_id) DO UPDATE
    SET owner = EXCLUDED.owner, name = EXCLUDED.name, description = EXCLUDED.description, github_user = EXCLUDED.github_user,
        github_repo = EXCLUDED.github_repo, github_branch = EXCLUDED.github_branch, tags = EXCLUDED.tags,
        dependencies = EXCLUDED.dependencies, downloads = EXCLUDED.downloads, commit_sha = EXCLUDED.commit_sha,
-       imported_at = EXCLUDED.imported_at, recorded_at = now();
+       imported_at = EXCLUDED.imported_at, recorded_at = now(), search = EXCLUDED.search;
 
 -- name: AnsibleRoleGet :many
 -- The facts of a role, and whether the repository has the role's package (a version of it was cached).
@@ -51,29 +56,38 @@ SELECT pv.id AS version_id, pk.name AS package, r.role_id, r.owner, r.name, r.de
 -- name: AnsibleRoleViewFind :many
 -- The generic versions of roles of the repositories (by key) that match, each with its rank (0 to 999), by the rule of AnsibleViewFind
 -- (R-ANS-057): with a query, every word of it begins a word of the role's owner and name (weight A), of its tags (B) or of its
--- description (C), ranked by ts_rank; with a keyword, its tags hold it (rank 0). The vector is built per row of the repositories asked:
--- a remote holds the rows of the roles a client looked up, no index of the upstream's, so they are few beside its collections.
+-- description (C), ranked by ts_rank; with a keyword, its tags hold it (rank 0). The vector is the row's search column, built of folded
+-- words when the row was written (Q-HA-511); a remote holds the rows of the roles a client looked up, no index of the upstream's, so they
+-- are few beside its collections.
 SELECT pv.id AS version_id,
        (CASE WHEN sqlc.arg(query)::text = '' THEN 0
-             ELSE least(999, floor(1000 * ts_rank(
-                    setweight(to_tsvector('simple'::regconfig, translate(ro.owner || ' ' || ro.name, '._', '  ')), 'A')
-                    || setweight(jsonb_to_tsvector('simple'::regconfig, ro.tags, '["string"]'), 'B')
-                    || setweight(to_tsvector('simple'::regconfig, ro.description), 'C'),
-                    to_tsquery('simple', sqlc.arg(query)::text)))) END)::integer AS rank
+             ELSE least(999, floor(1000 * ts_rank(ro.search, to_tsquery('simple', sqlc.arg(query)::text)))) END)::integer AS rank
   FROM ansible_roles ro
   JOIN repositories r ON r.id = ro.repo_id
   JOIN project p ON p.id = r.project_id
   JOIN packages pk ON pk.repo_id = ro.repo_id AND pk.name = 'role/' || ro.role_id::text
   JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
  WHERE (p.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
-   AND ((sqlc.arg(query)::text <> ''
-         AND (setweight(to_tsvector('simple'::regconfig, translate(ro.owner || ' ' || ro.name, '._', '  ')), 'A')
-              || setweight(jsonb_to_tsvector('simple'::regconfig, ro.tags, '["string"]'), 'B')
-              || setweight(to_tsvector('simple'::regconfig, ro.description), 'C'))
-             @@ to_tsquery('simple', sqlc.arg(query)::text))
+   AND ((sqlc.arg(query)::text <> '' AND ro.search @@ to_tsquery('simple', sqlc.arg(query)::text))
         OR (sqlc.arg(keyword)::text <> '' AND ro.tags ? sqlc.arg(keyword)::text))
  ORDER BY pv.id
  LIMIT sqlc.arg(row_limit)::int;
+
+-- name: AnsibleRoleSearchPending :many
+-- The roles recorded without their search vector (before migration 00172), at most max_rows: the migration Job's fill (TextFolds,
+-- Q-HA-511) folds their words in Go and writes them with AnsibleRoleSearchSet.
+SELECT repo_id, role_id, owner, name, description, tags FROM ansible_roles WHERE search IS NULL ORDER BY repo_id, role_id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: AnsibleRoleSearchSet :exec
+-- The search vectors of the roles by key, built of the folded words side by side (a: owner and name, b: tags, c: description).
+UPDATE ansible_roles ro
+   SET search = setweight(to_tsvector('simple'::regconfig, f.a_words), 'A') || setweight(to_tsvector('simple'::regconfig, f.b_words), 'B')
+                || setweight(to_tsvector('simple'::regconfig, f.c_words), 'C')
+  FROM (SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(role_ids)::bigint[]) AS role_id,
+               unnest(sqlc.arg(a_words)::text[]) AS a_words, unnest(sqlc.arg(b_words)::text[]) AS b_words,
+               unnest(sqlc.arg(c_words)::text[]) AS c_words) f
+ WHERE ro.repo_id = f.repo_id AND ro.role_id = f.role_id;
 
 -- name: AnsibleRolesPurge :execrows
 -- The facts of one remote repository's roles (R-BAK-008): they go with its cache entries.

@@ -52,8 +52,11 @@ what the browser keeps.
   leaves room, statement B ([search.sql](../../internal/meta/postgres/queries/search.sql);
   `TestR_API_064_ASuggestionCostsAFixedNumberOfStatements` counts them with 10 and with 10,000 matches). Each package statement
   reads at most 200 rows, and each row one served-version check. The repositories are matched over the grant index in memory.
-- No character of the text is an operator: the name prefix is two bound values (`low <= name < high`), not a pattern, and the
-  tsquery is built from runs of `a` to `z` and `0` to `9` of the text only (`suggestWords`, `suggestTSQuery`).
+- No character of the text is an operator: the name prefix is two bound values (`low <= name_fold < high`), not a pattern, and the
+  tsquery is built of the folded words of the text only: letters, marks and digits ([textfold.go](../../internal/textfold/textfold.go)
+  `PrefixQuery`). A filter over a column that is not stored folded gets `textfold.Pattern`: every code point an escape in a bracket of
+  its case variants, so the regular expression holds no operator, no repetition and no alternation, and its work grows with the
+  length of the text and of the column only (Q-HA-511).
 - The package statements are planned for their text (`SET LOCAL plan_cache_mode = force_custom_plan` in their transaction): a
   generic plan of a prepared statement walked every package for a rare word.
 

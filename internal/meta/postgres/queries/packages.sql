@@ -11,9 +11,11 @@
 
 -- name: InsertPackage :execrows
 -- A package that exists is left as it is; the caller locks it next. The count says
--- whether this statement created it.
-INSERT INTO packages (repo_id, name, display_name)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(display_name)::text)
+-- whether this statement created it. name_fold, display_fold and search_words are the
+-- folds and the words of the names (textfold, Q-HA-511), which the search reads.
+INSERT INTO packages (repo_id, name, display_name, name_fold, display_fold, search_words)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(display_name)::text,
+        sqlc.arg(name_fold)::text, sqlc.arg(display_fold)::text, sqlc.arg(search_words)::text)
 ON CONFLICT (repo_id, name) DO NOTHING;
 
 -- name: LockPackage :many
@@ -78,9 +80,23 @@ SELECT rev_seq, clock_timestamp()::timestamptz AS at
 -- name: SetPackageDisplayName :many
 -- Gives an existing package another display name (the name the screens show, never the one a rule or a grant decides on); a package
 -- that does not exist, or has the name already, is left alone and nothing comes back.
-UPDATE packages SET display_name = sqlc.arg(display_name)::text
+UPDATE packages SET display_name = sqlc.arg(display_name)::text, display_fold = sqlc.arg(display_fold)::text,
+                    search_words = sqlc.arg(search_words)::text
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND display_name <> sqlc.arg(display_name)::text
 RETURNING id;
+
+-- name: PackageFoldsPending :many
+-- The packages whose folds are not written yet (stored before migration 00172, or by a replica of an older release), at most max_rows
+-- in id order: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go and writes them with SetPackageFolds.
+SELECT id, name, display_name FROM packages WHERE name_fold IS NULL ORDER BY id LIMIT sqlc.arg(max_rows)::int;
+
+-- name: SetPackageFolds :exec
+-- The folds and the words of the packages by id, the arrays side by side.
+UPDATE packages p
+   SET name_fold = f.name_fold, display_fold = f.display_fold, search_words = f.search_words
+  FROM (SELECT unnest(sqlc.arg(ids)::bigint[]) AS id, unnest(sqlc.arg(name_folds)::text[]) AS name_fold,
+               unnest(sqlc.arg(display_folds)::text[]) AS display_fold, unnest(sqlc.arg(words)::text[]) AS search_words) f
+ WHERE p.id = f.id;
 
 -- name: SetPackageAttributes :execrows
 UPDATE packages SET attributes = sqlc.arg(attributes)::text::jsonb

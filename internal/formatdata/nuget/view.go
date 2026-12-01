@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The reads of the package view (R-API-029, R-EP-016, Q-NUGET-48): what the screens show of a
@@ -178,7 +179,7 @@ func (s *Store) ViewFind(ctx context.Context, repos []string, text, keyword stri
 		if err != nil {
 			return err
 		}
-		out, err = qs.NuGetViewFind(ctx, q.NuGetViewFindParams{Repos: repos, Text: text, Keyword: keyword, MaxRows: int32(min(max(limit, 0), math.MaxInt32))})
+		out, err = qs.NuGetViewFind(ctx, q.NuGetViewFindParams{Repos: repos, Text: textfold.Pattern(text), Keyword: keyword, MaxRows: int32(min(max(limit, 0), math.MaxInt32))})
 		return err
 	})
 	return out, err

@@ -26,6 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
 
@@ -268,7 +269,7 @@ func (s *Server) GetPackageVersionDocs(w http.ResponseWriter, r *http.Request, i
 // matchesChangelog is the rule of a file's title for the changelog (R-ANS-036): every term is a substring of "changelog", whatever the case.
 func matchesChangelog(q *rows.DocQuery) bool {
 	for _, t := range q.Terms {
-		if !strings.Contains(rows.ChangelogFile, strings.ToLower(t)) {
+		if !strings.Contains(rows.ChangelogFile, textfold.Fold(t)) {
 			return false
 		}
 	}

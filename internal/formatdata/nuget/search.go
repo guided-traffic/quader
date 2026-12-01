@@ -6,13 +6,13 @@ import (
 	"math"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The search read of local repositories (R-NUGET-010): the statements are in
@@ -52,11 +52,11 @@ func termsJSON(terms []rows.SearchTerm) (string, error) {
 
 // tsQuery turns the text of a term into a tsquery text: its words, as prefixes, one after
 // the other (the phrase operator), limited to a weight when one is given. The words are
-// the runs of letters and digits, folded to lower case like the 'simple' configuration
-// folds the document; no other character reaches the text, so the query cannot be
+// the folded words of the text (textfold.Words, Q-HA-511), as the stored search_doc and
+// search_fields hold them; no other character reaches the text, so the query cannot be
 // malformed or carry an operator of the user's. "" means the term holds no word.
 func tsQuery(value, weight string) string {
-	words := strings.FieldsFunc(strings.ToLower(value), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	words := textfold.Words(value)
 	if len(words) == 0 {
 		return ""
 	}

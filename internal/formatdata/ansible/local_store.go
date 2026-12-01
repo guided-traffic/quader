@@ -67,7 +67,7 @@ func digestOf(b []byte) (d [32]byte) {
 	return d
 }
 
-func versionRow(r q.AnsibleCollectionVersion) rows.VersionRow {
+func versionRow(r q.AnsibleGetVersionRow) rows.VersionRow {
 	v := rows.VersionRow{
 		RepoID: r.RepoID, Name: r.Name, Version: r.Version, SortKey: r.SortKey, ItemID: r.ItemID, SHA256: digestOf(r.Sha256), Size: r.Size,
 		RequiresAnsible: r.RequiresAnsible, CollectionInfo: r.CollectionInfo, PublishedBy: r.PublishedBy, PublishedAt: r.PublishedAt.UTC(),
@@ -138,10 +138,11 @@ func (s localStore) PutVersion(ctx context.Context, tx meta.Tx, v rows.VersionRo
 	if len(v.CollectionInfo) == 0 {
 		v.CollectionInfo = json.RawMessage(`{}`)
 	}
+	sa, sb, sc := CollectionSearch(v.Name, v.CollectionInfo)
 	if err := qs.AnsibleUpsertVersion(ctx, q.AnsibleUpsertVersionParams{
 		RepoID: v.RepoID, Name: v.Name, Version: v.Version, SortKey: v.SortKey, ItemID: v.ItemID, Sha256: v.SHA256[:], Size: v.Size,
 		RequiresAnsible: v.RequiresAnsible, Dependencies: depsJSON, CollectionInfo: v.CollectionInfo, PublishedBy: v.PublishedBy,
-		PublishedAt: stamp(v.PublishedAt),
+		PublishedAt: stamp(v.PublishedAt), SearchA: sa, SearchB: sb, SearchC: sc,
 	}); err != nil {
 		return err
 	}
@@ -245,7 +246,7 @@ func (s localStore) Versions(ctx context.Context, repoID int64, name string, lim
 			return err
 		}
 		for _, r := range list {
-			out = append(out, versionRow(r))
+			out = append(out, versionRow(q.AnsibleGetVersionRow(r)))
 		}
 		return nil
 	})

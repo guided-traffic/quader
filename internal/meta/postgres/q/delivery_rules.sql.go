@@ -559,7 +559,7 @@ SELECT r.id, r.kind, r.pattern, r.name, r.version, r.effect, r.from_version, r.t
  WHERE r.repo_id = $1::bigint
    AND ($2::text = '' OR r.kind = $2::text)
    AND ($3::text = '' OR r.effect = $3::text)
-   AND ($4::text = '' OR strpos(lower(COALESCE(r.pattern, r.name || COALESCE('@' || r.version, ''))), lower($4::text)) > 0)
+   AND ($4::text = '' OR COALESCE(r.pattern, r.name || COALESCE('@' || r.version, '')) ~ $4::text)
    AND ($5::text = ''
         OR (r.created_at, r.id) < ($5::text::timestamptz, $6::text::uuid))
  ORDER BY r.created_at DESC, r.id DESC
@@ -593,8 +593,8 @@ type DeliveryRulesListRow struct {
 	CreatedByName string
 }
 
-// One page of a repository's rules, newest first (R-CUR-006): the optional kind and effect, q a substring of the subject, and the
-// keyset of the previous page (created_at, id). The creator's name is joined.
+// One page of a repository's rules, newest first (R-CUR-006): the optional kind and effect, q a substring of the subject in any case
+// (textfold.Pattern of it, Q-HA-511), and the keyset of the previous page (created_at, id). The creator's name is joined.
 func (q *Queries) DeliveryRulesList(ctx context.Context, arg DeliveryRulesListParams) ([]DeliveryRulesListRow, error) {
 	rows, err := q.db.Query(ctx, deliveryRulesList,
 		arg.RepoID,

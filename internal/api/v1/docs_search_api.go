@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The documentation searched across collections (formats/ansible.md R-ANS-058, Q-ANS-125 to Q-ANS-128): the modules, plugins and roles of
@@ -43,7 +44,7 @@ func docsTooBroad() error {
 		"The search text matches the documentation of more collections than one request decides; type more of it.")
 }
 
-// docSearchText reads the text: trimmed, control characters removed, 2 to 100 characters, lower-cased, at most 8 terms of at most 64
+// docSearchText reads the text: trimmed, control characters removed, 2 to 100 characters, folded (textfold.Fold), at most 8 terms of at most 64
 // characters each (R-ANS-036's rule for a term), joined by one space.
 func docSearchText(raw string) (text string, ok bool) {
 	text = strings.TrimSpace(strings.Map(func(r rune) rune {
@@ -58,7 +59,7 @@ func docSearchText(raw string) (text string, ok bool) {
 	if n := utf8.RuneCountInString(text); n < docSearchMinText || n > docSearchMaxText {
 		return "", false
 	}
-	terms := strings.Fields(strings.ToLower(text))
+	terms := strings.Fields(textfold.Fold(text))
 	if len(terms) > maxQueryTerms {
 		terms = terms[:maxQueryTerms]
 	}
@@ -77,7 +78,7 @@ func (s *Server) docSearch(r *http.Request, text, project string, after *rows.Do
 		return nil, nil, err
 	}
 	st := s.o.Ansible
-	query := rows.ViewQuery(text)
+	query := textfold.PrefixQuery(text)
 	if st == nil || query == "" {
 		return nil, nil, nil // no Ansible Galaxy data port, or a text without a letter or a digit: nothing to find
 	}

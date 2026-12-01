@@ -193,26 +193,27 @@ SELECT t.id::text AS id, t.name, p.name AS account
  WHERE t.id = ANY(sqlc.arg(ids)::text[]::uuid[]);
 
 -- name: LimitSearchTechnicalTokens :many
--- Technical tokens for the rule dialog (R-LIM-034): by the token's or its account's name; a project narrows to the accounts of
--- the project and of its repositories.
+-- Technical tokens for the rule dialog (R-LIM-034): by the token's or its account's name in any case (q is textfold.Pattern of the
+-- text, Q-HA-511); a project narrows to the accounts of the project and of its repositories.
 SELECT t.id::text AS id, t.name, p.name AS account
   FROM technical_token t
   JOIN principal p ON p.id = t.service_account_id
- WHERE (sqlc.arg(q)::text = '' OR strpos(lower(t.name), lower(sqlc.arg(q)::text)) > 0
-        OR strpos(lower(p.name), lower(sqlc.arg(q)::text)) > 0)
+ WHERE (sqlc.arg(q)::text = '' OR t.name ~ sqlc.arg(q)::text
+        OR p.name ~ sqlc.arg(q)::text)
    AND (sqlc.arg(project)::text = '' OR p.name LIKE sqlc.arg(project)::text || '/%')
  ORDER BY t.name COLLATE "C", p.name COLLATE "C"
  LIMIT sqlc.arg(row_limit);
 
 -- name: LimitCIProjects :many
 -- The CI projects that tokens were issued for (R-LIM-034), with the project path the newest issuance named: by issuer and
--- project ID, or by a text in the path or equal to the ID. refs narrows to issuer:project pairs when not empty.
+-- project ID, or by a text in the path in any case (q_pattern, textfold.Pattern of q, Q-HA-511) or equal to the ID. refs narrows to
+-- issuer:project pairs when not empty.
 SELECT DISTINCT ON (i.issuer_id, i.project_id)
        i.issuer_id::text AS issuer_id, c.name AS issuer, i.project_id, COALESCE(i.project_path, '')::text AS project_path
   FROM ci_token_issuances i
   JOIN ci_issuers c ON c.id = i.issuer_id
  WHERE (cardinality(sqlc.arg(refs)::text[]) = 0 OR i.issuer_id::text || ':' || i.project_id = ANY(sqlc.arg(refs)::text[]))
-   AND (sqlc.arg(q)::text = '' OR strpos(lower(COALESCE(i.project_path, '')), lower(sqlc.arg(q)::text)) > 0
+   AND (sqlc.arg(q)::text = '' OR COALESCE(i.project_path, '') ~ sqlc.arg(q_pattern)::text
         OR i.project_id = sqlc.arg(q)::text)
  ORDER BY i.issuer_id, i.project_id, i.issued_at DESC
  LIMIT sqlc.arg(row_limit);

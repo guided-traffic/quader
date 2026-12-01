@@ -38,6 +38,7 @@ func TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements(t *testin
 	}
 	seed(1, 10)
 	rt := testenv.NewRequestTransactions()
+	st.FoldText() // the rows went in by SQL: `quader migrate` folds their names (Q-HA-511)
 	r := st.Start(t, testenv.ReplicaOptions{Name: "web-docs", Database: []postgres.Option{rt.Option()}})
 	const path = "/api/v1/search/documentation?q=budget&limit=25"
 

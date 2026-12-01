@@ -178,12 +178,17 @@ func (s *Store) InsertVersion(ctx context.Context, tx meta.Tx, in rows.VersionIn
 	if len(in.PackageTypes) == 0 {
 		in.PackageTypes = []string{"dependency"}
 	}
+	w := foldSearch(in.IDTokens, in.Title, in.Tags, in.Authors, in.Summary, in.Description)
+	fields, err := w.fields()
+	if err != nil {
+		return err
+	}
 	if err := qs.NuGetInsertVersion(ctx, q.NuGetInsertVersionParams{
 		VersionID: in.VersionID, RepositoryID: in.RepoID, LowerID: in.LowerID, DeclaredID: in.DeclaredID,
 		OriginalVersion: in.OriginalVersion, SortKey: in.SortKey, IsPrerelease: in.IsPrerelease, IsSemver2: in.IsSemver2,
 		PublishedAt: stamp(in.PublishedAt), PackageTypes: in.PackageTypes, Metadata: string(in.Metadata),
-		IDTokens: cut(in.IDTokens), Title: cut(in.Title), Tags: cut(in.Tags), Authors: cut(in.Authors), Summary: cut(in.Summary),
-		Description: cut(in.Description), Origin: in.Origin,
+		IDTokens: w.ID, Title: w.Title, Tags: w.Tags, Authors: w.Authors, Summary: w.Summary, Description: w.Description,
+		Origin: in.Origin, SearchFields: fields,
 	}); err != nil {
 		return err
 	}

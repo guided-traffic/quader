@@ -33,6 +33,7 @@ func TestR_API_064_ASuggestionCostsAFixedNumberOfStatements(t *testing.T) {
 	}
 	seed(1, 10)
 	rt := testenv.NewRequestTransactions()
+	st.FoldText() // the rows went in by SQL: `quader migrate` folds their names (Q-HA-511)
 	r := st.Start(t, testenv.ReplicaOptions{Name: "web-search", Database: []postgres.Option{rt.Option()}})
 	const path = "/api/v1/search/suggestions?q=budget&kind=repository,package,project,user,group&limit=5"
 

@@ -16,7 +16,7 @@ WITH terms AS MATERIALIZED (
       FROM jsonb_array_elements($5::text::jsonb) AS e
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
-           nv.lower_id, nv.package_types, nv.search_doc, nv.metadata
+           nv.lower_id, nv.package_types, nv.search_doc, nv.metadata, nv.search_fields
       FROM nuget_version nv
       JOIN package_versions pv ON pv.id = nv.version_id
      WHERE nv.repository_id = $2::bigint
@@ -40,11 +40,11 @@ SELECT count(*)::bigint AS total
                       AND v.listed AND p.trashed_at IS NULL AND p.version = t.value
                       AND ($3::boolean OR NOT v.is_prerelease)
                       AND ($4::boolean OR NOT v.is_semver2))
-              WHEN 'title' THEN to_tsvector('simple', COALESCE(l.metadata ->> 'title', '')) @@ t.tsq
-              WHEN 'tags' THEN to_tsvector('simple', COALESCE(l.metadata ->> 'tags', '')) @@ t.tsq
-              WHEN 'author' THEN to_tsvector('simple', COALESCE(l.metadata ->> 'authors', '')) @@ t.tsq
-              WHEN 'description' THEN to_tsvector('simple', COALESCE(l.metadata ->> 'description', '')) @@ t.tsq
-              WHEN 'summary' THEN to_tsvector('simple', COALESCE(l.metadata ->> 'summary', '')) @@ t.tsq
+              WHEN 'title' THEN to_tsvector('simple', COALESCE(l.search_fields ->> 'title', '')) @@ t.tsq
+              WHEN 'tags' THEN to_tsvector('simple', COALESCE(l.search_fields ->> 'tags', '')) @@ t.tsq
+              WHEN 'author' THEN to_tsvector('simple', COALESCE(l.search_fields ->> 'authors', '')) @@ t.tsq
+              WHEN 'description' THEN to_tsvector('simple', COALESCE(l.search_fields ->> 'description', '')) @@ t.tsq
+              WHEN 'summary' THEN to_tsvector('simple', COALESCE(l.search_fields ->> 'summary', '')) @@ t.tsq
               ELSE false
               END, false))
 `
@@ -72,7 +72,8 @@ type NuGetSearchCountParams struct {
 //
 // A free-text term matches when the ID contains it, or search_doc has the words as ID
 // token prefixes, title, tags, authors, summary or description (Q-NUGET-12, Q-NUGET-46). A
-// field term reads the same field of the metadata object. 'owner' and any other field
+// field term reads the same field of search_fields, the folded words of the metadata's
+// fields; search_doc is built of folded words too (Q-HA-511). 'owner' and any other field
 // match nothing: a local package has no owners to match (Q-NUGET-46).
 //
 // The rank is the best tier over the free-text terms: the ID equals the term (0), the ID
@@ -102,7 +103,7 @@ WITH terms AS MATERIALIZED (
       FROM jsonb_array_elements($5::text::jsonb) AS e
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
-           nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types, nv.search_doc, nv.metadata,
+           nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types, nv.search_doc, nv.metadata, nv.search_fields,
            nv.is_prerelease, nv.is_semver2, nv.published_at, pv.version AS lower_version, pv.display_version,
            pk.display_name
       FROM nuget_version nv
@@ -114,7 +115,7 @@ WITH terms AS MATERIALIZED (
        AND ($4::boolean OR NOT nv.is_semver2)
      ORDER BY nv.lower_id, nv.sort_key DESC
 ), ranked AS (
-    SELECT l.version_id, l.lower_id, l.declared_id, l.sort_key, l.package_types, l.search_doc, l.metadata, l.is_prerelease, l.is_semver2, l.published_at, l.lower_version, l.display_version, l.display_name,
+    SELECT l.version_id, l.lower_id, l.declared_id, l.sort_key, l.package_types, l.search_doc, l.metadata, l.search_fields, l.is_prerelease, l.is_semver2, l.published_at, l.lower_version, l.display_version, l.display_name,
            COALESCE((SELECT min(CASE
                           WHEN l.lower_id = t.value THEN 0
                           WHEN starts_with(l.lower_id, t.value) THEN 1
@@ -135,11 +136,11 @@ WITH terms AS MATERIALIZED (
                           AND v.listed AND p.trashed_at IS NULL AND p.version = t.value
                           AND ($3::boolean OR NOT v.is_prerelease)
                           AND ($4::boolean OR NOT v.is_semver2))
-                  WHEN 'title' THEN to_tsvector('simple', COALESCE(l.metadata ->> 'title', '')) @@ t.tsq
-                  WHEN 'tags' THEN to_tsvector('simple', COALESCE(l.metadata ->> 'tags', '')) @@ t.tsq
-                  WHEN 'author' THEN to_tsvector('simple', COALESCE(l.metadata ->> 'authors', '')) @@ t.tsq
-                  WHEN 'description' THEN to_tsvector('simple', COALESCE(l.metadata ->> 'description', '')) @@ t.tsq
-                  WHEN 'summary' THEN to_tsvector('simple', COALESCE(l.metadata ->> 'summary', '')) @@ t.tsq
+                  WHEN 'title' THEN to_tsvector('simple', COALESCE(l.search_fields ->> 'title', '')) @@ t.tsq
+                  WHEN 'tags' THEN to_tsvector('simple', COALESCE(l.search_fields ->> 'tags', '')) @@ t.tsq
+                  WHEN 'author' THEN to_tsvector('simple', COALESCE(l.search_fields ->> 'authors', '')) @@ t.tsq
+                  WHEN 'description' THEN to_tsvector('simple', COALESCE(l.search_fields ->> 'description', '')) @@ t.tsq
+                  WHEN 'summary' THEN to_tsvector('simple', COALESCE(l.search_fields ->> 'summary', '')) @@ t.tsq
                   ELSE false
                   END, false))
      ORDER BY tier, l.lower_id COLLATE "C"
@@ -247,11 +248,11 @@ WITH terms AS MATERIALIZED (
                       WHEN '' THEN strpos(nv.lower_id, t.value) > 0 OR nv.search_doc @@ t.tsq
                       WHEN 'id' THEN strpos(nv.lower_id, t.value) > 0
                       WHEN 'packageid' THEN nv.lower_id = t.value
-                      WHEN 'title' THEN to_tsvector('simple', COALESCE(nv.metadata ->> 'title', '')) @@ t.tsq
-                      WHEN 'tags' THEN to_tsvector('simple', COALESCE(nv.metadata ->> 'tags', '')) @@ t.tsq
-                      WHEN 'author' THEN to_tsvector('simple', COALESCE(nv.metadata ->> 'authors', '')) @@ t.tsq
-                      WHEN 'description' THEN to_tsvector('simple', COALESCE(nv.metadata ->> 'description', '')) @@ t.tsq
-                      WHEN 'summary' THEN to_tsvector('simple', COALESCE(nv.metadata ->> 'summary', '')) @@ t.tsq
+                      WHEN 'title' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'title', '')) @@ t.tsq
+                      WHEN 'tags' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'tags', '')) @@ t.tsq
+                      WHEN 'author' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'authors', '')) @@ t.tsq
+                      WHEN 'description' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'description', '')) @@ t.tsq
+                      WHEN 'summary' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'summary', '')) @@ t.tsq
                       ELSE false
                       END, false)) AS matched
       FROM nuget_version nv

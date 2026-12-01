@@ -217,6 +217,9 @@ func formatAllowed() []string {
 		// The encoding of a version's stored sort key, a leaf: a format's view adapter gives the key of its order of versions
 		// (api-and-ui.md R-API-029, Q-API-429).
 		"internal/formats/versionkey",
+		// The one case fold of text, a leaf: a format folds the words of its search and the question it hands the data port
+		// (ha-and-helm.md R-HA-013, Q-HA-511).
+		"internal/textfold",
 	}
 }
 

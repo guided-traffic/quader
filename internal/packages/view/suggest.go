@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The package suggestions of the search field (R-API-061, R-API-062, R-API-064). They are read without the aggregation of the
@@ -228,11 +229,11 @@ func (s *Service) markDeprecated(ctx context.Context, topo Topology, out []Sugge
 // computed on the name and not on the statement that found it, so a name that statement A left out for its bound and statement
 // B found ranks as it should.
 func suggestionRank(text, name string) int {
-	lower := strings.ToLower(name)
+	folded := textfold.Fold(name)
 	switch {
-	case lower == text:
+	case folded == text:
 		return 0
-	case strings.HasPrefix(lower, text):
+	case strings.HasPrefix(folded, text):
 		return 1
 	}
 	return 2

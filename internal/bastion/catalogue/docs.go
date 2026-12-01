@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The documentation of the catalogue across packages (R-BAS-125; formats/ansible.md R-ANS-058 at the Bastion): the entries (modules,
@@ -36,7 +37,7 @@ type DocHit struct {
 	ShortDescription string          `json:"shortDescription"`
 	Deprecation      json.RawMessage `json:"deprecation,omitempty"`
 
-	// words are the entry's search words (the tree's searchWords, R-BAS-124), lower is its name in lower case.
+	// words are the entry's search words (the tree's searchWords, R-BAS-124), lower is its name folded (textfold.Fold, Q-HA-511).
 	words []string
 	lower string
 }
@@ -174,7 +175,7 @@ func (c *Catalogue) docsOf(ctx context.Context, next, cur *snapshot, idx *index)
 			out.hits = append(out.hits, &DocHit{
 				Format: e.Format, PackageID: e.ID, Package: e.Name, Version: e.LatestVersion, Project: project, Repository: repository,
 				Type: en.typ, Name: en.name, ShortDescription: en.short, Deprecation: deprecation,
-				words: en.words, lower: strings.ToLower(en.name),
+				words: en.words, lower: textfold.Fold(en.name),
 			})
 		}
 	}
@@ -260,32 +261,11 @@ func docText(raw string) (string, bool) {
 	if n := utf8.RuneCountInString(text); n < docTextMin || n > docTextMax {
 		return "", false
 	}
-	return strings.Join(strings.Fields(strings.ToLower(text)), " "), true
+	return strings.Join(strings.Fields(textfold.Fold(text)), " "), true
 }
 
-// docWords are the words of a text the search matches (rows.ViewQuery's): the runs of a to z and 0 to 9, upper case read as lower.
-func docWords(text string) []string {
-	var out []string
-	var w strings.Builder
-	flush := func() {
-		if w.Len() > 0 {
-			out = append(out, w.String())
-			w.Reset()
-		}
-	}
-	for _, r := range text {
-		switch {
-		case r >= 'A' && r <= 'Z':
-			w.WriteRune(r - 'A' + 'a')
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			w.WriteRune(r)
-		default:
-			flush()
-		}
-	}
-	flush()
-	return out
-}
+// docWords are the words of a text the search matches: the folded words of the main installation's search (textfold.Words, Q-HA-511).
+func docWords(text string) []string { return textfold.Words(text) }
 
 // hitMatches reports whether every word begins a word of the entry's search words (the vector's prefix match).
 func (h *DocHit) hitMatches(words []string) bool {

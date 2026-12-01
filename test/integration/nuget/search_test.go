@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/nuget/search"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -60,24 +61,34 @@ func insert(st *testenv.Stack, repo string, p seedPackage) {
 	if err != nil {
 		panic(err)
 	}
+	fields, err := json.Marshal(map[string]string{
+		"title": textfold.WordText(p.title), "tags": textfold.WordText(p.tags), "authors": textfold.WordText(p.authors),
+		"description": textfold.WordText(p.description), "summary": textfold.WordText(p.summary),
+	})
+	if err != nil {
+		panic(err)
+	}
 	for _, sv := range p.versions {
 		v := version.MustParse(sv.v)
 		key, pre := st.VersionKey("nuget", v.URLForm())
 		st.Exec(`INSERT INTO package_versions (package_id, version, display_version, trashed_at, sort_key, prerelease)
 		         SELECT p.id, $3, $4, CASE WHEN $5::boolean THEN now() END, $6, $7 FROM packages p JOIN repositories r ON r.id = p.repo_id
 		          WHERE r.key = $1 AND p.name = $2`, repo, lower, v.URLForm(), v.FullNormalized(), sv.trashed, key, pre)
+		// The parts and search_fields are the folded words NuGetInsertVersion stores (Q-HA-511).
 		st.Exec(`INSERT INTO nuget_version (version_id, repository_id, lower_id, declared_id, original_version, sort_key,
-		                                    is_prerelease, is_semver2, listed, published_at, package_types, metadata, search_doc, origin)
+		                                    is_prerelease, is_semver2, listed, published_at, package_types, metadata, search_doc, origin,
+		                                    search_fields)
 		         SELECT pv.id, r.id, $2, $3, $4, $5, $6, $7, $8, now(), $9, $10::text::jsonb,
 		                setweight(to_tsvector('simple', $11::text), 'A')
 		                || setweight(to_tsvector('simple', $12::text || ' ' || $13::text), 'B')
 		                || setweight(to_tsvector('simple', $14::text || ' ' || $15::text), 'C')
 		                || setweight(to_tsvector('simple', $16::text), 'D'),
-		                'push'
+		                'push', $18::text::jsonb
 		           FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
 		          WHERE r.key = $1 AND p.name = $2 AND pv.version = $17`,
 			repo, lower, p.display, sv.v, v.SortKey(), v.IsPrerelease(), v.IsSemver2(), !sv.unlisted, lowerAll(types), string(md),
-			search.IDTokens(p.display), p.title, p.tags, p.authors, p.summary, p.description, v.URLForm())
+			textfold.WordText(search.IDTokens(p.display)), textfold.WordText(p.title), textfold.WordText(p.tags),
+			textfold.WordText(p.authors), textfold.WordText(p.summary), textfold.WordText(p.description), v.URLForm(), string(fields))
 	}
 }
 

@@ -464,15 +464,16 @@ SELECT DISTINCT ON (i.issuer_id, i.project_id)
   FROM ci_token_issuances i
   JOIN ci_issuers c ON c.id = i.issuer_id
  WHERE (cardinality($1::text[]) = 0 OR i.issuer_id::text || ':' || i.project_id = ANY($1::text[]))
-   AND ($2::text = '' OR strpos(lower(COALESCE(i.project_path, '')), lower($2::text)) > 0
+   AND ($2::text = '' OR COALESCE(i.project_path, '') ~ $3::text
         OR i.project_id = $2::text)
  ORDER BY i.issuer_id, i.project_id, i.issued_at DESC
- LIMIT $3
+ LIMIT $4
 `
 
 type LimitCIProjectsParams struct {
 	Refs     []string
 	Q        string
+	QPattern string
 	RowLimit int32
 }
 
@@ -484,9 +485,15 @@ type LimitCIProjectsRow struct {
 }
 
 // The CI projects that tokens were issued for (R-LIM-034), with the project path the newest issuance named: by issuer and
-// project ID, or by a text in the path or equal to the ID. refs narrows to issuer:project pairs when not empty.
+// project ID, or by a text in the path in any case (q_pattern, textfold.Pattern of q, Q-HA-511) or equal to the ID. refs narrows to
+// issuer:project pairs when not empty.
 func (q *Queries) LimitCIProjects(ctx context.Context, arg LimitCIProjectsParams) ([]LimitCIProjectsRow, error) {
-	rows, err := q.db.Query(ctx, limitCIProjects, arg.Refs, arg.Q, arg.RowLimit)
+	rows, err := q.db.Query(ctx, limitCIProjects,
+		arg.Refs,
+		arg.Q,
+		arg.QPattern,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -720,8 +727,8 @@ const limitSearchTechnicalTokens = `-- name: LimitSearchTechnicalTokens :many
 SELECT t.id::text AS id, t.name, p.name AS account
   FROM technical_token t
   JOIN principal p ON p.id = t.service_account_id
- WHERE ($1::text = '' OR strpos(lower(t.name), lower($1::text)) > 0
-        OR strpos(lower(p.name), lower($1::text)) > 0)
+ WHERE ($1::text = '' OR t.name ~ $1::text
+        OR p.name ~ $1::text)
    AND ($2::text = '' OR p.name LIKE $2::text || '/%')
  ORDER BY t.name COLLATE "C", p.name COLLATE "C"
  LIMIT $3
@@ -739,8 +746,8 @@ type LimitSearchTechnicalTokensRow struct {
 	Account string
 }
 
-// Technical tokens for the rule dialog (R-LIM-034): by the token's or its account's name; a project narrows to the accounts of
-// the project and of its repositories.
+// Technical tokens for the rule dialog (R-LIM-034): by the token's or its account's name in any case (q is textfold.Pattern of the
+// text, Q-HA-511); a project narrows to the accounts of the project and of its repositories.
 func (q *Queries) LimitSearchTechnicalTokens(ctx context.Context, arg LimitSearchTechnicalTokensParams) ([]LimitSearchTechnicalTokensRow, error) {
 	rows, err := q.db.Query(ctx, limitSearchTechnicalTokens, arg.Q, arg.Project, arg.RowLimit)
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -100,8 +101,10 @@ func (f *fixture) levels(key, artifacts, wiki string) {
 func (f *fixture) pkg(repo, name string) {
 	f.t.Helper()
 	project, key, _ := strings.Cut(repo, "/")
-	id := f.st.Number(`INSERT INTO packages (repo_id, name, display_name)
-		SELECT r.id, $3, $3 FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2 RETURNING id`, project, key, name)
+	nameFold, displayFold, words := packages.Folds(name, name)
+	id := f.st.Number(`INSERT INTO packages (repo_id, name, display_name, name_fold, display_fold, search_words)
+		SELECT r.id, $3, $3, $4, $5, $6 FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2
+		RETURNING id`, project, key, name, nameFold, displayFold, words)
 	vkey, pre := f.st.VersionKey(f.st.Text(`SELECT format FROM repositories WHERE id = (SELECT repo_id FROM packages WHERE id = $1)`, id), "1.0.0")
 	f.st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease) VALUES ($1, '1.0.0', '1.0.0', $2, $3)`, id, vkey, pre)
 }

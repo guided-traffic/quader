@@ -43,6 +43,7 @@ func TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMay
 	st.Exec(`INSERT INTO package_dependencies (version_id, repo_id, name, kind, range)
 	         SELECT pv.id, p.repo_id, CASE WHEN p.id % 10 = 0 THEN 'lib' ELSE 'other-' || (p.id % 50) END, 'dependencies', '^1.0.0'
 	           FROM package_versions pv JOIN packages p ON p.id = pv.package_id`)
+	st.FoldText()
 	st.Exec(`ANALYZE packages, package_versions, package_dependencies`)
 	one := st.Text(`SELECT '{' || id || '}' FROM repositories WHERE key = 'npm-a'`)
 

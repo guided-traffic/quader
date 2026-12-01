@@ -137,25 +137,90 @@ func (q *Queries) AnsibleRoleReadmeSet(ctx context.Context, arg AnsibleRoleReadm
 	return result.RowsAffected(), nil
 }
 
+const ansibleRoleSearchPending = `-- name: AnsibleRoleSearchPending :many
+SELECT repo_id, role_id, owner, name, description, tags FROM ansible_roles WHERE search IS NULL ORDER BY repo_id, role_id
+ LIMIT $1::int
+`
+
+type AnsibleRoleSearchPendingRow struct {
+	RepoID      int64
+	RoleID      int64
+	Owner       string
+	Name        string
+	Description string
+	Tags        json.RawMessage
+}
+
+// The roles recorded without their search vector (before migration 00172), at most max_rows: the migration Job's fill (TextFolds,
+// Q-HA-511) folds their words in Go and writes them with AnsibleRoleSearchSet.
+func (q *Queries) AnsibleRoleSearchPending(ctx context.Context, maxRows int32) ([]AnsibleRoleSearchPendingRow, error) {
+	rows, err := q.db.Query(ctx, ansibleRoleSearchPending, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleRoleSearchPendingRow{}
+	for rows.Next() {
+		var i AnsibleRoleSearchPendingRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.RoleID,
+			&i.Owner,
+			&i.Name,
+			&i.Description,
+			&i.Tags,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ansibleRoleSearchSet = `-- name: AnsibleRoleSearchSet :exec
+UPDATE ansible_roles ro
+   SET search = setweight(to_tsvector('simple'::regconfig, f.a_words), 'A') || setweight(to_tsvector('simple'::regconfig, f.b_words), 'B')
+                || setweight(to_tsvector('simple'::regconfig, f.c_words), 'C')
+  FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::bigint[]) AS role_id,
+               unnest($3::text[]) AS a_words, unnest($4::text[]) AS b_words,
+               unnest($5::text[]) AS c_words) f
+ WHERE ro.repo_id = f.repo_id AND ro.role_id = f.role_id
+`
+
+type AnsibleRoleSearchSetParams struct {
+	RepoIds []int64
+	RoleIds []int64
+	AWords  []string
+	BWords  []string
+	CWords  []string
+}
+
+// The search vectors of the roles by key, built of the folded words side by side (a: owner and name, b: tags, c: description).
+func (q *Queries) AnsibleRoleSearchSet(ctx context.Context, arg AnsibleRoleSearchSetParams) error {
+	_, err := q.db.Exec(ctx, ansibleRoleSearchSet,
+		arg.RepoIds,
+		arg.RoleIds,
+		arg.AWords,
+		arg.BWords,
+		arg.CWords,
+	)
+	return err
+}
+
 const ansibleRoleViewFind = `-- name: AnsibleRoleViewFind :many
 SELECT pv.id AS version_id,
        (CASE WHEN $1::text = '' THEN 0
-             ELSE least(999, floor(1000 * ts_rank(
-                    setweight(to_tsvector('simple'::regconfig, translate(ro.owner || ' ' || ro.name, '._', '  ')), 'A')
-                    || setweight(jsonb_to_tsvector('simple'::regconfig, ro.tags, '["string"]'), 'B')
-                    || setweight(to_tsvector('simple'::regconfig, ro.description), 'C'),
-                    to_tsquery('simple', $1::text)))) END)::integer AS rank
+             ELSE least(999, floor(1000 * ts_rank(ro.search, to_tsquery('simple', $1::text)))) END)::integer AS rank
   FROM ansible_roles ro
   JOIN repositories r ON r.id = ro.repo_id
   JOIN project p ON p.id = r.project_id
   JOIN packages pk ON pk.repo_id = ro.repo_id AND pk.name = 'role/' || ro.role_id::text
   JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
  WHERE (p.key || '/' || r.key) = ANY($2::text[])
-   AND (($1::text <> ''
-         AND (setweight(to_tsvector('simple'::regconfig, translate(ro.owner || ' ' || ro.name, '._', '  ')), 'A')
-              || setweight(jsonb_to_tsvector('simple'::regconfig, ro.tags, '["string"]'), 'B')
-              || setweight(to_tsvector('simple'::regconfig, ro.description), 'C'))
-             @@ to_tsquery('simple', $1::text))
+   AND (($1::text <> '' AND ro.search @@ to_tsquery('simple', $1::text))
         OR ($3::text <> '' AND ro.tags ? $3::text))
  ORDER BY pv.id
  LIMIT $4::int
@@ -175,8 +240,9 @@ type AnsibleRoleViewFindRow struct {
 
 // The generic versions of roles of the repositories (by key) that match, each with its rank (0 to 999), by the rule of AnsibleViewFind
 // (R-ANS-057): with a query, every word of it begins a word of the role's owner and name (weight A), of its tags (B) or of its
-// description (C), ranked by ts_rank; with a keyword, its tags hold it (rank 0). The vector is built per row of the repositories asked:
-// a remote holds the rows of the roles a client looked up, no index of the upstream's, so they are few beside its collections.
+// description (C), ranked by ts_rank; with a keyword, its tags hold it (rank 0). The vector is the row's search column, built of folded
+// words when the row was written (Q-HA-511); a remote holds the rows of the roles a client looked up, no index of the upstream's, so they
+// are few beside its collections.
 func (q *Queries) AnsibleRoleViewFind(ctx context.Context, arg AnsibleRoleViewFindParams) ([]AnsibleRoleViewFindRow, error) {
 	rows, err := q.db.Query(ctx, ansibleRoleViewFind,
 		arg.Query,
@@ -292,18 +358,21 @@ func (q *Queries) AnsibleRolesPurge(ctx context.Context, repoID int64) (int64, e
 const ansibleRolesPut = `-- name: AnsibleRolesPut :exec
 
 INSERT INTO ansible_roles (repo_id, role_id, owner, name, description, github_user, github_repo, github_branch, tags, dependencies,
-                           downloads, commit_sha, imported_at)
+                           downloads, commit_sha, imported_at, search)
 SELECT $1::bigint, ($2::bigint[])[i], ($3::text[])[i], ($4::text[])[i],
        ($5::text[])[i], ($6::text[])[i], ($7::text[])[i],
        ($8::text[])[i], (($9::text[])[i])::jsonb, (($10::text[])[i])::jsonb,
        NULLIF(($11::bigint[])[i], -1), ($12::text[])[i],
-       NULLIF(($13::text[])[i], '')::timestamptz
+       NULLIF(($13::text[])[i], '')::timestamptz,
+       setweight(to_tsvector('simple'::regconfig, ($14::text[])[i]), 'A')
+       || setweight(to_tsvector('simple'::regconfig, ($15::text[])[i]), 'B')
+       || setweight(to_tsvector('simple'::regconfig, ($16::text[])[i]), 'C')
   FROM generate_series(1, cardinality($2::bigint[])) AS i
 ON CONFLICT (repo_id, role_id) DO UPDATE
    SET owner = EXCLUDED.owner, name = EXCLUDED.name, description = EXCLUDED.description, github_user = EXCLUDED.github_user,
        github_repo = EXCLUDED.github_repo, github_branch = EXCLUDED.github_branch, tags = EXCLUDED.tags,
        dependencies = EXCLUDED.dependencies, downloads = EXCLUDED.downloads, commit_sha = EXCLUDED.commit_sha,
-       imported_at = EXCLUDED.imported_at, recorded_at = now()
+       imported_at = EXCLUDED.imported_at, recorded_at = now(), search = EXCLUDED.search
 `
 
 type AnsibleRolesPutParams struct {
@@ -320,12 +389,17 @@ type AnsibleRolesPutParams struct {
 	Downloads      []int64
 	Commits        []string
 	Imported       []string
+	AWords         []string
+	BWords         []string
+	CWords         []string
 }
 
 // The statements of the facts of the roles a remote Ansible Galaxy repository read (internal/formatdata/ansible; R-ANS-056): the table
 // ansible_roles of migration ansible_roles. A time travels as the column's own type: the table is read and written by this package alone.
 // Records the facts of the roles of a lookup in the transaction that stores it. A role with a row keeps its README and the state of
 // it; a lookup that names another commit than the one the README was fetched for leaves the state as it is, and the format asks again.
+// a_words, b_words and c_words are the folded words of the owner and name, of the tags and of the description (RoleSearch, Q-HA-511),
+// of which the row's search vector is built (R-ANS-057).
 func (q *Queries) AnsibleRolesPut(ctx context.Context, arg AnsibleRolesPutParams) error {
 	_, err := q.db.Exec(ctx, ansibleRolesPut,
 		arg.RepoID,
@@ -341,6 +415,9 @@ func (q *Queries) AnsibleRolesPut(ctx context.Context, arg AnsibleRolesPutParams
 		arg.Downloads,
 		arg.Commits,
 		arg.Imported,
+		arg.AWords,
+		arg.BWords,
+		arg.CWords,
 	)
 	return err
 }

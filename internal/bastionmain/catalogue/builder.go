@@ -22,6 +22,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastion/cataloguebounds"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // CodeBaseURLUnknown is why the builder stops for a registration whose reported base URL is no entry of
@@ -1215,13 +1216,13 @@ func TreeWithSearchWords(tree []byte, words map[string][]string) ([]byte, error)
 	return json.Marshal(m)
 }
 
-// SearchWords are the words of an entry's search vector as the catalogue keeps them (R-BAS-124): lower case, each once, without a
-// word that begins another, sorted, joined by a space.
+// SearchWords are the words of an entry's search vector as the catalogue keeps them (R-BAS-124): folded (textfold.Fold, ha-and-helm.md
+// Q-HA-511), each once, without a word that begins another, sorted, joined by a space.
 func SearchWords(lexemes []string) string {
 	seen := map[string]bool{}
 	var list []string
 	for _, w := range lexemes {
-		w = strings.ToLower(strings.TrimSpace(w))
+		w = textfold.Fold(strings.TrimSpace(w))
 		if w == "" || seen[w] {
 			continue
 		}

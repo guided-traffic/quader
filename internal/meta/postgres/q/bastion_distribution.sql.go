@@ -233,8 +233,7 @@ SELECT p.key, p.display_name, bp.allowed_at,
   FROM bastion_project bp JOIN project p ON p.id = bp.project_id
  WHERE bp.bastion_id = $1::text::uuid
    AND p.key > $2::text
-   AND ($3::text = '' OR strpos(lower(p.key), lower($3::text)) > 0
-        OR strpos(lower(p.display_name), lower($3::text)) > 0)
+   AND ($3::text = '' OR p.key ~ $3::text OR p.display_name ~ $3::text)
  ORDER BY p.key
  LIMIT $4::int
 `
@@ -256,7 +255,8 @@ type BastionProjectListRow struct {
 
 // One page of the projects a Bastion allows, by project key after the cursor's key: each with its display name, since when and by whom
 // it is allowed (the actor's name where the reference is a principal that exists), and the keys of its repositories that chose the
-// Bastion. A query matches the key or the display name, case-insensitively.
+// Bastion. A query matches the key or the display name in any case: query is textfold.Pattern of the text (Q-HA-511), each of its code
+// points a bracket of escapes.
 func (q *Queries) BastionProjectList(ctx context.Context, arg BastionProjectListParams) ([]BastionProjectListRow, error) {
 	rows, err := q.db.Query(ctx, bastionProjectList,
 		arg.BastionID,

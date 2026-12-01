@@ -13,10 +13,12 @@
 -- here from the parts the format hands over, with the 'simple' configuration (no
 -- stemming, no stop words: package IDs and tags are not prose) and the weights of the
 -- ranking: ID tokens A, title and tags B, authors and summary C, description D
--- (R-NUGET-010). id_tokens is the ID split at its separators, space separated.
+-- (R-NUGET-010). id_tokens is the ID split at its separators, space separated. Every part
+-- is the folded words of its text (textfold.WordText, Q-HA-511), and search_fields holds the
+-- same words of each field for the field terms of a search.
 INSERT INTO nuget_version (version_id, repository_id, lower_id, declared_id, original_version, sort_key,
                            is_prerelease, is_semver2, listed, published_at, package_types, metadata,
-                           search_doc, origin)
+                           search_doc, origin, search_fields)
 VALUES (sqlc.arg(version_id)::bigint, sqlc.arg(repository_id)::bigint, sqlc.arg(lower_id)::text,
         sqlc.arg(declared_id)::text, sqlc.arg(original_version)::text, sqlc.arg(sort_key)::bytea,
         sqlc.arg(is_prerelease)::boolean, sqlc.arg(is_semver2)::boolean, true,
@@ -26,7 +28,23 @@ VALUES (sqlc.arg(version_id)::bigint, sqlc.arg(repository_id)::bigint, sqlc.arg(
         || setweight(to_tsvector('simple', sqlc.arg(title)::text || ' ' || sqlc.arg(tags)::text), 'B')
         || setweight(to_tsvector('simple', sqlc.arg(authors)::text || ' ' || sqlc.arg(summary)::text), 'C')
         || setweight(to_tsvector('simple', sqlc.arg(description)::text), 'D'),
-        sqlc.arg(origin)::text);
+        sqlc.arg(origin)::text, NULLIF(sqlc.arg(search_fields)::text, '')::jsonb);
+
+-- name: NuGetSearchFieldsPending :many
+-- The versions stored without search_fields (before migration 00172): the migration Job's fill (TextFolds, Q-HA-511) folds the words of
+-- their ID and metadata in Go and writes search_doc and search_fields with NuGetSearchFieldsSet. At most max_rows.
+SELECT version_id, lower_id, metadata FROM nuget_version WHERE search_fields IS NULL ORDER BY version_id LIMIT sqlc.arg(max_rows)::int;
+
+-- name: NuGetSearchFieldsSet :exec
+-- search_doc and search_fields of the versions by id, from the folded words side by side, weighted as NuGetInsertVersion weights them.
+UPDATE nuget_version nv
+   SET search_doc = setweight(to_tsvector('simple', f.id_words), 'A') || setweight(to_tsvector('simple', f.b_words), 'B')
+                    || setweight(to_tsvector('simple', f.c_words), 'C') || setweight(to_tsvector('simple', f.d_words), 'D'),
+       search_fields = f.fields::jsonb
+  FROM (SELECT unnest(sqlc.arg(version_ids)::bigint[]) AS version_id, unnest(sqlc.arg(id_words)::text[]) AS id_words,
+               unnest(sqlc.arg(b_words)::text[]) AS b_words, unnest(sqlc.arg(c_words)::text[]) AS c_words,
+               unnest(sqlc.arg(d_words)::text[]) AS d_words, unnest(sqlc.arg(fields)::text[]) AS fields) f
+ WHERE nv.version_id = f.version_id;
 
 -- name: NuGetVersionFacts :many
 -- What the immutability and the acknowledged-retry rules read of a stored version: the

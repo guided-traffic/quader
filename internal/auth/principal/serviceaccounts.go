@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // ServiceAccount is the record of R-AUTH-020.
@@ -326,7 +327,7 @@ func (m *Manager) ListServiceAccounts(ctx context.Context, query, project, after
 	var out []ServiceAccount
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		rows, err := q.New(db).IdentityListServiceAccounts(ctx, q.IdentityListServiceAccountsParams{
-			After: after, Query: query, Project: project, MaxRows: int32(clampLimit(limit)), //nolint:gosec // bounded
+			After: after, Query: textfold.Pattern(query), Project: project, MaxRows: int32(clampLimit(limit)), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err

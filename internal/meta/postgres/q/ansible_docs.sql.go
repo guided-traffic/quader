@@ -282,7 +282,8 @@ type AnsibleDocsCandidatesRow struct {
 
 // The first step of the documentation searched across collections (R-ANS-058, Q-ANS-127): the versions of the repositories asked that
 // hold an entry every word of the query begins a word of (its name, short description, options, return values: the search vector of
-// R-ANS-036), through the index ansible_doc_entries_search. query is a to_tsquery text of runs of a to z and 0 to 9 ('w1':* & 'w2':*).
+// R-ANS-036), through the index ansible_doc_entries_search. query is a to_tsquery text of the folded words of the text
+// (textfold.PrefixQuery: 'w1':* & 'w2':*); the search text was folded when the entry was stored (Q-HA-511).
 // The caller keeps the newest version of each collection the reader may read the wiki of, then reads their entries
 // (AnsibleDocsSearch); a version without a matching entry is never read.
 func (q *Queries) AnsibleDocsCandidates(ctx context.Context, arg AnsibleDocsCandidatesParams) ([]AnsibleDocsCandidatesRow, error) {
@@ -727,9 +728,9 @@ WITH k AS (
          unnest($10::text[]) AS version
 ), hits AS (
   SELECT e.repo_id, e.name, e.version, e.content_type, e.content_name, e.short_description,
-         (CASE WHEN lower(e.content_name) = $11::text THEN 0
-               WHEN starts_with(lower(e.content_name), $11::text) THEN 1
-               WHEN strpos(lower(e.content_name), $11::text) > 0 THEN 2
+         (CASE WHEN e.content_name ~ ('^' || $11::text || '$') THEN 0
+               WHEN e.content_name ~ ('^' || $11::text) THEN 1
+               WHEN e.content_name ~ $11::text THEN 2
                ELSE 3 END)::integer AS tier
     FROM k
     JOIN ansible_doc_entries e ON e.repo_id = k.repo_id AND e.name = k.name AND e.version = k.version
@@ -752,18 +753,18 @@ SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.sho
 `
 
 type AnsibleDocsSearchParams struct {
-	HasAfter   bool
-	AfterTier  int32
-	AfterEntry string
-	AfterName  string
-	AfterRepo  int64
-	AfterType  string
-	MaxRows    int32
-	RepoIds    []int64
-	Names      []string
-	Versions   []string
-	Text       string
-	Query      string
+	HasAfter    bool
+	AfterTier   int32
+	AfterEntry  string
+	AfterName   string
+	AfterRepo   int64
+	AfterType   string
+	MaxRows     int32
+	RepoIds     []int64
+	Names       []string
+	Versions    []string
+	TextPattern string
+	Query       string
 }
 
 type AnsibleDocsSearchRow struct {
@@ -781,7 +782,8 @@ type AnsibleDocsSearchRow struct {
 // The documentation searched across collections (R-ANS-058, Q-ANS-125 to Q-ANS-128): the entries of the given versions (repo_ids, names
 // and versions side by side: the newest version of every collection with a match whose documentation the caller may read, which the
 // caller decided from AnsibleDocsCandidates) every word of the query begins a word of the search vector. tier ranks the name against
-// the whole text: 0 it equals the text, 1 it starts with it, 2 it holds it, 3 a match of the words elsewhere. Keyset order: tier, the
+// the whole text in any case (text_pattern, textfold.Pattern of the text, Q-HA-511): 0 it equals the text, 1 it starts with it, 2 it
+// holds it, 3 a match of the words elsewhere. Keyset order: tier, the
 // entry's name, the collection, the repository and the type; after_* is the last entry of the previous page. The versions' entries are
 // read through the primary key and the vector's match, so the cost grows with the entries of the versions that match. deprecated and
 // deprecation_message are the collection's deprecation in its repository (R-ANS-060), read for the page's hits by their key.
@@ -797,7 +799,7 @@ func (q *Queries) AnsibleDocsSearch(ctx context.Context, arg AnsibleDocsSearchPa
 		arg.RepoIds,
 		arg.Names,
 		arg.Versions,
-		arg.Text,
+		arg.TextPattern,
 		arg.Query,
 	)
 	if err != nil {
@@ -945,20 +947,21 @@ SELECT content_type, content_name, short_description, has_docs
   FROM ansible_doc_entries
  WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
    AND (NOT $4::boolean OR NOT EXISTS (
-         SELECT 1 FROM unnest($5::text[]) AS t(term)
-          WHERE NOT (strpos(lower(content_name), lower(t.term)) > 0
-                     OR (regexp_replace(t.term, '[^[:alnum:]]', '', 'g') <> ''
-                         AND search @@ to_tsquery('simple', regexp_replace(t.term, '[^[:alnum:]]', '', 'g') || ':*')))))
+         SELECT 1 FROM generate_series(1, cardinality($5::text[])) AS i
+          WHERE NOT (content_name ~ ($5::text[])[i]
+                     OR (($6::text[])[i] <> ''
+                         AND search @@ to_tsquery('simple', ($6::text[])[i])))))
  ORDER BY content_type, content_name
  LIMIT 5000
 `
 
 type AnsibleDocsTreeParams struct {
-	RepoID   int64
-	Name     string
-	Version  string
-	HasTerms bool
-	Terms    []string
+	RepoID      int64
+	Name        string
+	Version     string
+	HasTerms    bool
+	Patterns    []string
+	WordQueries []string
 }
 
 type AnsibleDocsTreeRow struct {
@@ -968,16 +971,18 @@ type AnsibleDocsTreeRow struct {
 	HasDocs          bool
 }
 
-// The entries of a version in type and name order. With has_terms every term must match the name (a case-insensitive substring) or a word of
-// the search vector (a prefix of the term reduced to letters and digits). The terms are parameters and are validated by the caller; nothing
-// of a term is ever put into query text (Q-ANS-67).
+// The entries of a version in type and name order. With has_terms every term must match the name (a substring in any case: patterns holds
+// textfold.Pattern of each term) or a word of the search vector (word_queries: the to_tsquery text of the term's folded letters and
+// digits as one prefix, ” for a term without one). Terms, patterns and queries side by side are parameters built by the caller; nothing
+// of a term is ever put into query text (Q-ANS-67, Q-HA-511).
 func (q *Queries) AnsibleDocsTree(ctx context.Context, arg AnsibleDocsTreeParams) ([]AnsibleDocsTreeRow, error) {
 	rows, err := q.db.Query(ctx, ansibleDocsTree,
 		arg.RepoID,
 		arg.Name,
 		arg.Version,
 		arg.HasTerms,
-		arg.Terms,
+		arg.Patterns,
+		arg.WordQueries,
 	)
 	if err != nil {
 		return nil, err

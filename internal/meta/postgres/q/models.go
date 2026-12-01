@@ -45,6 +45,7 @@ type AnsibleCollectionVersion struct {
 	CollectionInfo  json.RawMessage
 	PublishedBy     string
 	PublishedAt     time.Time
+	Search          interface{}
 }
 
 type AnsibleDocEntry struct {
@@ -114,6 +115,7 @@ type AnsibleRole struct {
 	ReadmeHtml   string
 	ReadmeCommit string
 	RecordedAt   pgtype.Timestamptz
+	Search       interface{}
 }
 
 type AnsibleTombstone struct {
@@ -1224,6 +1226,7 @@ type NugetVersion struct {
 	Metadata        json.RawMessage
 	SearchDoc       interface{}
 	Origin          string
+	SearchFields    json.RawMessage
 }
 
 type OciManifest struct {
@@ -1295,6 +1298,9 @@ type Package struct {
 	Attributes  json.RawMessage
 	RevSeq      int64
 	CreatedAt   pgtype.Timestamptz
+	NameFold    pgtype.Text
+	DisplayFold pgtype.Text
+	SearchWords pgtype.Text
 	NameWords   interface{}
 }
 

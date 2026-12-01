@@ -206,8 +206,9 @@ func (q *Queries) InsertItemProperties(ctx context.Context, arg InsertItemProper
 
 const insertPackage = `-- name: InsertPackage :execrows
 
-INSERT INTO packages (repo_id, name, display_name)
-VALUES ($1::bigint, $2::text, $3::text)
+INSERT INTO packages (repo_id, name, display_name, name_fold, display_fold, search_words)
+VALUES ($1::bigint, $2::text, $3::text,
+        $4::text, $5::text, $6::text)
 ON CONFLICT (repo_id, name) DO NOTHING
 `
 
@@ -215,6 +216,9 @@ type InsertPackageParams struct {
 	RepoID      int64
 	Name        string
 	DisplayName string
+	NameFold    string
+	DisplayFold string
+	SearchWords string
 }
 
 // The statements of the generic package rows (internal/packages; R-ARCH-009,
@@ -228,9 +232,17 @@ type InsertPackageParams struct {
 // package's writer calls it once per package per transaction, whatever the number
 // of writes (R-ARCH-009).
 // A package that exists is left as it is; the caller locks it next. The count says
-// whether this statement created it.
+// whether this statement created it. name_fold, display_fold and search_words are the
+// folds and the words of the names (textfold, Q-HA-511), which the search reads.
 func (q *Queries) InsertPackage(ctx context.Context, arg InsertPackageParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertPackage, arg.RepoID, arg.Name, arg.DisplayName)
+	result, err := q.db.Exec(ctx, insertPackage,
+		arg.RepoID,
+		arg.Name,
+		arg.DisplayName,
+		arg.NameFold,
+		arg.DisplayFold,
+		arg.SearchWords,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -520,6 +532,38 @@ func (q *Queries) LockPackage(ctx context.Context, arg LockPackageParams) ([]Loc
 	return items, nil
 }
 
+const packageFoldsPending = `-- name: PackageFoldsPending :many
+SELECT id, name, display_name FROM packages WHERE name_fold IS NULL ORDER BY id LIMIT $1::int
+`
+
+type PackageFoldsPendingRow struct {
+	ID          int64
+	Name        string
+	DisplayName string
+}
+
+// The packages whose folds are not written yet (stored before migration 00172, or by a replica of an older release), at most max_rows
+// in id order: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go and writes them with SetPackageFolds.
+func (q *Queries) PackageFoldsPending(ctx context.Context, maxRows int32) ([]PackageFoldsPendingRow, error) {
+	rows, err := q.db.Query(ctx, packageFoldsPending, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PackageFoldsPendingRow{}
+	for rows.Next() {
+		var i PackageFoldsPendingRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const readPackageRevision = `-- name: ReadPackageRevision :one
 SELECT rev_seq, clock_timestamp()::timestamptz AS at
   FROM packages
@@ -622,13 +666,16 @@ func (q *Queries) SetPackageAttributes(ctx context.Context, arg SetPackageAttrib
 }
 
 const setPackageDisplayName = `-- name: SetPackageDisplayName :many
-UPDATE packages SET display_name = $1::text
- WHERE repo_id = $2::bigint AND name = $3::text AND display_name <> $1::text
+UPDATE packages SET display_name = $1::text, display_fold = $2::text,
+                    search_words = $3::text
+ WHERE repo_id = $4::bigint AND name = $5::text AND display_name <> $1::text
 RETURNING id
 `
 
 type SetPackageDisplayNameParams struct {
 	DisplayName string
+	DisplayFold string
+	SearchWords string
 	RepoID      int64
 	Name        string
 }
@@ -636,7 +683,13 @@ type SetPackageDisplayNameParams struct {
 // Gives an existing package another display name (the name the screens show, never the one a rule or a grant decides on); a package
 // that does not exist, or has the name already, is left alone and nothing comes back.
 func (q *Queries) SetPackageDisplayName(ctx context.Context, arg SetPackageDisplayNameParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, setPackageDisplayName, arg.DisplayName, arg.RepoID, arg.Name)
+	rows, err := q.db.Query(ctx, setPackageDisplayName,
+		arg.DisplayName,
+		arg.DisplayFold,
+		arg.SearchWords,
+		arg.RepoID,
+		arg.Name,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -653,6 +706,32 @@ func (q *Queries) SetPackageDisplayName(ctx context.Context, arg SetPackageDispl
 		return nil, err
 	}
 	return items, nil
+}
+
+const setPackageFolds = `-- name: SetPackageFolds :exec
+UPDATE packages p
+   SET name_fold = f.name_fold, display_fold = f.display_fold, search_words = f.search_words
+  FROM (SELECT unnest($1::bigint[]) AS id, unnest($2::text[]) AS name_fold,
+               unnest($3::text[]) AS display_fold, unnest($4::text[]) AS search_words) f
+ WHERE p.id = f.id
+`
+
+type SetPackageFoldsParams struct {
+	Ids          []int64
+	NameFolds    []string
+	DisplayFolds []string
+	Words        []string
+}
+
+// The folds and the words of the packages by id, the arrays side by side.
+func (q *Queries) SetPackageFolds(ctx context.Context, arg SetPackageFoldsParams) error {
+	_, err := q.db.Exec(ctx, setPackageFolds,
+		arg.Ids,
+		arg.NameFolds,
+		arg.DisplayFolds,
+		arg.Words,
+	)
+	return err
 }
 
 const setPackageVersionAttributes = `-- name: SetPackageVersionAttributes :many

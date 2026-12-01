@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -85,7 +86,7 @@ func (m *Manager) ListProjectServiceAccounts(ctx context.Context, project, query
 	var out []ServiceAccount
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		rows, err := q.New(db).IdentityListProjectServiceAccounts(ctx, q.IdentityListProjectServiceAccountsParams{
-			Project: project, After: after, Query: query, MaxRows: int32(clampLimit(limit)), //nolint:gosec // bounded
+			Project: project, After: after, Query: textfold.Pattern(query), MaxRows: int32(clampLimit(limit)), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err

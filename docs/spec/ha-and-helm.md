@@ -1971,9 +1971,11 @@ Routing reads to replicas is Deferred.
   the server's time zone setting does not matter.
 - Every text column orders by bytes, because the database does: an update of the server's collation library cannot reorder an
   index under its rows. The columns declared `COLLATE "C"` (project and repository keys, item paths, migration 00165) say so twice;
-  a new column needs no collation of its own. `lower()`, `ILIKE` and the text search parser change only ASCII letters, so a search
-  matches a capital non-ASCII letter only as typed (Q-HA-510). Case-insensitive matching of NuGet IDs uses normalized columns
-  computed in Go, not the database.
+  a new column needs no collation of its own.
+- Case is folded by Quader, never by the database ([Q-HA-511](#q-ha-511--case-is-folded-by-quader-nfc-and-simple-case-folding-stored-folded)):
+  an index or a stored column holds text folded in Go (NFC and simple case folding), a search folds its question the same way, and
+  the database compares bytes. Under C, `lower()`, `ILIKE` and the dictionary's lower case change only ASCII letters; no index,
+  stored column, function or query uses them (an architecture test and a test of the migrated schema hold that).
 - **Network locality (HA-008).** The database MUST be in the same region as the replicas. Each
   request makes several sequential round trips, so the round-trip time to the primary adds
   directly to request latency. Below 2 ms is recommended. Cross-region primaries are not
@@ -13672,7 +13674,8 @@ verified; `C` costs nothing when the database is created.
 
 Measured on 2026-12-01 with the pinned image of PostgreSQL 18.6, one database per row of the table: `lower('ÖLMANN')` is `Ölmann`
 under `C` and `ölmann` under `en_US.utf8`, ICU, `C.UTF-8` and `PG_UNICODE_FAST`; `'Ölmann' ILIKE 'öl%'` is false under `C`;
-`to_tsvector('simple', 'Ölmann')` keeps `Ölmann` as a word, unlowered.
+`to_tsvector('simple', 'Ölmann')` keeps `Ölmann` as a word, unlowered. Since migration 00172 ([Q-HA-511](#q-ha-511--case-is-folded-by-quader-nfc-and-simple-case-folding-stored-folded)) no
+index or stored column folds case; the stored vectors still split their text with the parser, which is why `LC_CTYPE` stays checked.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13703,6 +13706,64 @@ command that replaces it. Tests: `TestR_HA_013_ADatabaseStartsOnlyWhenItOrdersAn
 unit, milliseconds, 15 rows of PostgreSQL 16 to 19), `TestR_HA_013_AReplicaRefusesADatabaseThatDoesNotOrderTextLikeC`
 ([collation_test.go](../../test/integration/postgres/collation_test.go), integration, `postgres`, 0.3 s, two empty databases: the
 unit test cannot show that the server's row, the provider included, reaches the decision).
+
+### Q-HA-511 · Case is folded by Quader: NFC and simple case folding, stored folded
+
+Status: **Decided by the development agent on 2026-12-01** — selected from the options below; it stands until the owner objects.
+
+Context: under C ([Q-HA-510](#q-ha-510--quader-starts-only-on-a-database-that-orders-and-classifies-text-like-c)) `lower()`, `ILIKE`
+and the `simple` dictionary of the text search change ASCII letters only, so every search that left the fold to the database missed
+`Ölmann` for `ölmann`, the owner's installation included. A Unicode character type in the database would bring back the corruption
+Q-HA-510 closes. So Quader folds, once, in Go ([textfold.go](../../internal/textfold/textfold.go)), the way NuGet's IDs always were: a
+stored column holds the folded text, the question is folded the same way, and the database compares bytes.
+
+What each candidate does, measured with Go 1.27.4 (Unicode 17.0.0) and `golang.org/x/text` v0.44.0:
+
+| Option | `ß`, `ẞ` | `İ` (dotted capital I) | `ΣΟΦΟΣ`, `σοφος` | `o` + combining `◌̈` | A text's code points |
+|---|---|---|---|---|---|
+| (a) `strings.ToLower` | `ß`, `ß` | `i` | `σοφοσ` and `σοφος`: no match | stays two code points: no `ö` | One for one |
+| (b) `cases.Fold` (full case folding) | `ss`, `ss` | `i̇` (`i` and a combining dot) | `σοφοσ` both | stays two code points | Change: `ß` is `ss`, `ﬁ` is `fi` |
+| (c) NFC, then `cases.Fold` | `ss`, `ss` | `i̇` | `σοφοσ` both | `ö` | Change |
+| (d) NFC, then simple case folding: every code point to the lower-case member of its class of `unicode.SimpleFold` (chosen) | `ß`, `ß` | `İ`, a class of its own | `σοφοσ` both | `ö` | One for one |
+
+**Choice:** (d). **Rationale:** one class per code point makes the fold an equivalence of code points, so a filter over a column that is
+not stored folded is answered by the same rule: `textfold.Pattern` writes each code point of the folded question as a bracket of its
+class (`[öÖ]`), and the database matches code points it is given with `~`. (a) is no fold (`ς` stays `ς`, `İ` becomes `i` beside a
+class that does not hold it); (b) and (c) change a text's length, which no per-code-point pattern can follow. NFC makes a decomposed
+umlaut the composed one. Cost: `strasse` does not find `Straße`, and `istanbul` does not find `İstanbul` (no option above does).
+
+| Kind of place | How it folds |
+|---|---|
+| Indexed, ranked or full-text text: package names and display names, the words of the search vectors (Ansible collections and roles, NuGet `search_doc` and `search_fields`, the documentation's `search_text`) | Stored folded by its writer; the question folded; the vectors are built of `textfold.Words` (letters, marks and digits, one space apart), so the parser, which reads every code point above ASCII as a letter under C, never splits a folded word, and the dictionary's lower case changes nothing. `simple` has no stemming and no stop words |
+| A filter over a page of a column that is not stored folded (the lists of the admin area, descriptions, paths, signers) | `textfold.Pattern` and `~`; a column stored decomposed (`o` + `◌̈`) is not found by `ö` |
+| A name whose rule allows no capital letter (usernames, groups, service accounts, project and repository keys) | Compared as stored with the folded question |
+| A protocol's own rule | Stands: NuGet IDs are folded in ASCII only (`id.Lower`, R-NUGET-003); npm, OCI and Debian names are lower case by rule |
+
+- **Rows stored before.** Migration 00172 adds the folded columns empty: `quader migrate` fills every row without them after the steps
+  (`MigrateOptions.Folds`, [text_folds.go](../../internal/app/text_folds.go)), in batches of 500, and does so on every run, so a row a
+  replica of an older release writes is filled by the next one. A restore of an older backup leaves the rows to the next run of
+  `quader migrate`. It is no background data migration (R-HA-022): until a row is filled every search misses it, and the fill is
+  short (the whole test `TestR_API_064_ThePackageStatementsUseTheirIndexes`, which folds 6,003 packages, took 0.52 s on the
+  integration stack on 2026-12-01). The documentation's stored `search_text` is folded when a version's documentation is built again.
+- **Uniqueness.** No unique constraint was case-insensitive in the database: usernames, group and service-account names, project and
+  repository keys hold no capital letter by their `CHECK`s, so two rows that differ only in the case of a letter cannot exist, and the
+  e-mail address carries no unique constraint. The migration has nothing to report.
+- **Unicode's next version** adds classes only for characters it adds (its case-folding stability); a text a binary with older tables
+  stored keeps such a character as it was.
+- **Not yet:** the filters of the vulnerability lists (`vuln_api.sql`, read by `internal/vuln/store`) fold ASCII letters only; the
+  architecture test allows their 26 database folds by count.
+
+**Applied in the spec:** R-HA-013 (the paragraph below its table), R-API-062 and R-API-064 ([api-and-ui.md](api-and-ui.md), Q-API-274),
+R-ANS-036 and R-ANS-057 ([ansible.md](formats/ansible.md)), R-NUGET-010 ([nuget.md](formats/nuget.md), Q-NUGET-18), R-AUTH-007
+([identity-and-authentication.md](identity-and-authentication.md)). Code: [textfold.go](../../internal/textfold/textfold.go), migration
+[00172_case_fold.sql](../../internal/meta/postgres/migrations/00172_case_fold.sql). Tests: `TestR_HA_013_FoldFoldsCaseOnceTheSameForEveryScript`,
+`TestR_HA_013_FoldIsTheEquivalenceOfSimpleCaseFolding`, `TestR_HA_013_WordsAreTheRunsOfLettersAndDigitsOfTheFoldedText`,
+`TestR_HA_013_PatternMatchesEveryCaseOfTheQuestion` ([textfold_test.go](../../internal/textfold/textfold_test.go), unit, 0.03 s);
+`TestR_HA_013_ANewDatabaseFoldFailsWithTheRule` and the subtest `R-HA-013 case is folded by Quader, not by the database` of `TestRealTree`
+([casefold.go](../../internal/archtest/casefold.go): no fold function, `ILIKE`, `~*`, letter class or vector of unfolded text in a
+query or a migration after 00169); `TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase` and
+`TestR_HA_013_NoIndexOrStoredColumnFoldsCase` ([casefold_test.go](../../test/integration/search/casefold_test.go), integration,
+`search`, about 4 s).
 
 ### H-37 · A database restore revives revoked credentials and removed grants
 

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The users, groups and service accounts of the search field's suggestions (R-API-060 to R-API-062) and of the fields of the
@@ -23,12 +24,18 @@ type GroupSuggestion struct {
 	Name, Description string
 }
 
-// SuggestUsers returns at most limit users of which every term is part of the lower-cased username or display name, best
-// first, and whether another one matches. text is the lower-cased text, terms its parts between white space.
+// SuggestUsers returns at most limit users of which every term is part of the username or of the display name in any case, best
+// first, and whether another one matches. text is the folded text (textfold.Fold), terms its parts between white space.
 func (m *Manager) SuggestUsers(ctx context.Context, text string, terms []string, limit int) ([]UserSuggestion, bool, error) {
 	var out []UserSuggestion
+	patterns := make([]string, len(terms))
+	for i, t := range terms {
+		patterns[i] = textfold.Pattern(t)
+	}
 	err := m.db.Read(ctx, func(db q.DBTX) error {
-		rows, err := q.New(db).SearchUsers(ctx, q.SearchUsersParams{Terms: terms, Text: text, MaxRows: int32(min(limit, 100) + 1)}) //nolint:gosec // bounded
+		rows, err := q.New(db).SearchUsers(ctx, q.SearchUsersParams{
+			Terms: terms, Patterns: patterns, Text: text, TextPattern: textfold.Pattern(text), MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
+		})
 		if err != nil {
 			return err
 		}
@@ -44,7 +51,7 @@ func (m *Manager) SuggestUsers(ctx context.Context, text string, terms []string,
 	return out[:min(limit, len(out))], len(out) > limit, nil
 }
 
-// SuggestGroups returns at most limit groups of which every term is part of the lower-cased name, best first, and whether
+// SuggestGroups returns at most limit groups of which every folded term is part of the name, best first, and whether
 // another one matches.
 func (m *Manager) SuggestGroups(ctx context.Context, text string, terms []string, limit int) ([]GroupSuggestion, bool, error) {
 	var out []GroupSuggestion
@@ -73,7 +80,7 @@ type ServiceAccountSuggestion struct {
 	Project string
 }
 
-// SuggestServiceAccounts returns at most limit active service accounts of which every term is part of the lower-cased name,
+// SuggestServiceAccounts returns at most limit active service accounts of which every folded term is part of the name,
 // best first, and whether another one matches.
 func (m *Manager) SuggestServiceAccounts(ctx context.Context, text string, terms []string, limit int) ([]ServiceAccountSuggestion, bool, error) {
 	var out []ServiceAccountSuggestion

@@ -34,6 +34,7 @@ func pageFixture(t *testing.T) (*testenv.Stack, string, string, string) {
 	st.Exec(`UPDATE package_versions SET trashed_at = now()
 	          WHERE package_id IN (SELECT p.id FROM packages p JOIN repositories r ON r.id = p.repo_id
 	                                WHERE r.key = 'npm-a' AND substr(p.name, 5)::int % 7 = 0)`)
+	st.FoldText()
 	st.Exec(`ANALYZE packages, package_versions`)
 	id := func(key string) string { return st.Text(`SELECT id::text FROM repositories WHERE key = $1`, key) }
 	return st, id("npm-a"), id("npm-b"), id("nuget-a")

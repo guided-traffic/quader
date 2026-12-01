@@ -55,6 +55,7 @@ func TestMeasureTheSearchOfCollections(t *testing.T) {
 		                'measure'
 		           FROM repositories r CROSS JOIN generate_series($1::int, $2::int) n JOIN items i ON i.repo_id = r.id AND i.path = 'c' || n
 		          WHERE r.key = 'ansible-local'`, from, to, key)
+		st.FoldText() // the rows went in by SQL: `quader migrate` writes their folded search vectors (Q-HA-511)
 		st.Exec(`ANALYZE items, packages, package_versions, ansible_collection_versions`)
 	}
 	plan := func(sql string) (string, float64) {

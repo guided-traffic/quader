@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // Caller is who acts and from where. It is the actor and source of the audit
@@ -525,7 +526,7 @@ func (m *Manager) ListUsers(ctx context.Context, f UserFilter) ([]User, error) {
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		qs := q.New(db)
 		rows, err := qs.IdentityListUsers(ctx, q.IdentityListUsersParams{
-			After: f.After, Query: f.Query, Status: f.Status, Origin: f.Origin, GroupName: f.Group, ExternalFilter: f.External, Admin: f.Admin, MaxRows: int32(clampLimit(f.Limit)), //nolint:gosec // bounded
+			After: f.After, Query: textfold.Pattern(f.Query), Status: f.Status, Origin: f.Origin, GroupName: f.Group, ExternalFilter: f.External, Admin: f.Admin, MaxRows: int32(clampLimit(f.Limit)), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err

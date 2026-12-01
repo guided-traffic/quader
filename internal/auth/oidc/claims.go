@@ -6,12 +6,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // maxGroupValues is how many values of the group claim are read (R-AUTH-008).
@@ -115,15 +117,21 @@ func (p *Provider) mapClaims(v validated, userinfo claims, breakGlass string) (m
 	return m, nil
 }
 
-// normalizeUsername is the username rule of R-AUTH-007: Unicode NFC, lower
-// case, the prefix, then the pattern and the reserved names, the break-glass
-// username among them.
+// normalizeUsername is the username rule of R-AUTH-007: Unicode NFC, ASCII
+// only, folded (textfold.Fold, the one fold of Q-HA-511, which for ASCII is
+// lower case), the prefix, then the pattern and the reserved names, the
+// break-glass username among them. A claim that holds a character outside ASCII
+// after NFC is refused before the fold, so no other letter becomes an ASCII one
+// ("ſ" is no "s", "İ" no "i").
 func normalizeUsername(raw any, prefix, breakGlass string) (string, bool) {
 	s, ok := raw.(string)
 	if !ok || s == "" {
 		return "", false
 	}
-	name := prefix + strings.ToLower(norm.NFC.String(s))
+	if s = norm.NFC.String(s); strings.ContainsFunc(s, func(r rune) bool { return r > unicode.MaxASCII }) {
+		return "", false
+	}
+	name := prefix + textfold.Fold(s)
 	if !config.ValidUsername(name) || name == breakGlass {
 		return "", false
 	}

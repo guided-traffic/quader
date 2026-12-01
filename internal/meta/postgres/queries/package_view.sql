@@ -27,7 +27,8 @@
 -- format matched (a package matches when one of its visible versions is among them). The text matches the name and the display
 -- name (an Ansible role's <owner>.<name> for its package role/<id>, R-ANS-056); q_ranks holds the rank the format gave each of q_ids
 -- (0 to 999, a format that does not rank gives 0). The relevance of a package (R-ANS-057, Q-ANS-121) is 3000 when its name or display
--- name is q, 2000 when one starts with q, 1000 when one holds q, plus the highest rank of its matched versions; relevance sorts the
+-- name is q, 2000 when one starts with q, 1000 when one holds q, plus the highest rank of its matched versions; q and name_prefix are
+-- folded by the caller and compared with the folded names (name_fold, display_fold, Q-HA-511); relevance sorts the
 -- highest first, and -relevance the lowest. deprecated keeps the packages whose latest visible version is among deprecated_ids, the
 -- versions the formats call deprecated (R-API-085); signed those whose latest visible version carries a verified signature. Both read
 -- one latest (latest_vid) by the rule of latestOf: a release before a pre-release before a version the format does not rank, the
@@ -93,7 +94,7 @@ WITH walk AS (
     LIMIT sqlc.arg(max_rows)::int)
 ), vis AS (
   SELECT pv.id AS vid, pv.version, pv.created_at, (p.name COLLATE "C")::text AS name, p.display_name, r.format, pv.sort_key,
-         COALESCE(pv.prerelease, false) AS prerelease
+         COALESCE(pv.prerelease, false) AS prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold
     FROM package_version_listing pv
     JOIN packages p ON p.id = pv.package_id
     JOIN repositories r ON r.id = p.repo_id
@@ -101,7 +102,7 @@ WITH walk AS (
      AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
      AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
      AND (NOT sqlc.arg(has_repos)::boolean OR p.repo_id = ANY(sqlc.arg(repos)::bigint[]))
-     AND (sqlc.arg(name_prefix)::text = '' OR starts_with(lower(p.name), lower(sqlc.arg(name_prefix)::text)))
+     AND (sqlc.arg(name_prefix)::text = '' OR starts_with(p.name_fold, sqlc.arg(name_prefix)::text))
      AND (sqlc.arg(exact_name)::text = '' OR (r.format = sqlc.arg(exact_format)::text AND (p.name COLLATE "C") = sqlc.arg(exact_name)::text))
      AND (NOT sqlc.arg(walk)::boolean OR (p.name COLLATE "C") = ANY(ARRAY(SELECT w.name FROM walk w)))
      AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
@@ -114,13 +115,13 @@ WITH walk AS (
          min(v.created_at)::timestamptz AS created_at, max(v.created_at)::timestamptz AS updated_at,
          count(DISTINCT v.version)::bigint AS version_count,
          (CASE WHEN sqlc.arg(q)::text = '' THEN 0
-               ELSE GREATEST((CASE WHEN lower(v.name) = lower(sqlc.arg(q)::text) THEN 3000
-                                   WHEN starts_with(lower(v.name), lower(sqlc.arg(q)::text)) THEN 2000
-                                   WHEN position(lower(sqlc.arg(q)::text) in lower(v.name)) > 0 THEN 1000
+               ELSE GREATEST((CASE WHEN min(v.name_fold) = sqlc.arg(q)::text THEN 3000
+                                   WHEN starts_with(min(v.name_fold), sqlc.arg(q)::text) THEN 2000
+                                   WHEN strpos(min(v.name_fold), sqlc.arg(q)::text) > 0 THEN 1000
                                    ELSE 0 END),
-                             (CASE WHEN lower(min(v.display_name)) = lower(sqlc.arg(q)::text) THEN 3000
-                                   WHEN starts_with(lower(min(v.display_name)), lower(sqlc.arg(q)::text)) THEN 2000
-                                   WHEN position(lower(sqlc.arg(q)::text) in lower(min(v.display_name))) > 0 THEN 1000
+                             (CASE WHEN min(v.display_fold) = sqlc.arg(q)::text THEN 3000
+                                   WHEN starts_with(min(v.display_fold), sqlc.arg(q)::text) THEN 2000
+                                   WHEN strpos(min(v.display_fold), sqlc.arg(q)::text) > 0 THEN 1000
                                    ELSE 0 END)) + COALESCE(max(qr.rank), 0) END)::bigint AS relevance,
          (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                         WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
@@ -131,8 +132,8 @@ WITH walk AS (
     FROM vis v
     LEFT JOIN qr ON qr.id = v.vid
    GROUP BY v.format, v.name
-  HAVING (sqlc.arg(q)::text = '' OR position(lower(sqlc.arg(q)::text) in lower(v.name)) > 0
-          OR position(lower(sqlc.arg(q)::text) in lower(min(v.display_name))) > 0 OR bool_or(qr.id IS NOT NULL))
+  HAVING (sqlc.arg(q)::text = '' OR strpos(min(v.name_fold), sqlc.arg(q)::text) > 0
+          OR strpos(min(v.display_fold), sqlc.arg(q)::text) > 0 OR bool_or(qr.id IS NOT NULL))
      AND (sqlc.arg(keyword)::text = '' OR bool_or(v.vid = ANY(sqlc.arg(keyword_ids)::bigint[])))
      AND (NOT sqlc.arg(depends)::boolean OR bool_or(v.vid = ANY(sqlc.arg(depends_ids)::bigint[])))
      AND (NOT sqlc.arg(has_from)::boolean OR min(v.created_at) >= NULLIF(sqlc.arg(created_from)::text, '')::timestamptz)
@@ -903,7 +904,7 @@ SELECT p.repo_id, p.name, pv.version
  WHERE pv.trashed_at IS NULL
    AND p.repo_id = ANY(sqlc.arg(keys)::bigint[])
    AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
-   AND (sqlc.arg(name_prefix)::text = '' OR starts_with(lower(p.name), lower(sqlc.arg(name_prefix)::text)))
+   AND (sqlc.arg(name_prefix)::text = '' OR starts_with(p.name_fold, sqlc.arg(name_prefix)::text))
    AND (sqlc.arg(exact_name)::text = '' OR p.name = sqlc.arg(exact_name)::text)
  ORDER BY p.repo_id, p.name, pv.version
  LIMIT sqlc.arg(max_rows)::int;

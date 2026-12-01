@@ -617,8 +617,9 @@ CREATE TABLE nuget_version (
     published_at     timestamptz NOT NULL,
     package_types    text[]      NOT NULL DEFAULT '{dependency}',  -- lowercased names
     metadata         jsonb       NOT NULL,         -- table above
-    search_doc       tsvector    NOT NULL,         -- 'simple' configuration, weighted: ID tokens A, title and tags B, authors and summary C, description D (Q-NUGET-18)
-    origin           text        NOT NULL CHECK (origin IN ('push', 'upload', 'copy', 'cache'))
+    search_doc       tsvector    NOT NULL,         -- 'simple' configuration, weighted: ID tokens A, title and tags B, authors and summary C, description D (Q-NUGET-18), of folded words
+    origin           text        NOT NULL CHECK (origin IN ('push', 'upload', 'copy', 'cache')),
+    search_fields    jsonb                         -- the folded words of title, tags, authors, description, summary (migration 00172)
 );
 CREATE INDEX nuget_version_latest ON nuget_version (repository_id, lower_id, sort_key DESC) WHERE listed;
 CREATE INDEX nuget_version_search ON nuget_version USING gin (search_doc);
@@ -1062,7 +1063,9 @@ value is dropped. Every term must match (AND). A free-text term matches when it 
 lower-case ID, or when its words, as prefixes in the order written, are found in `search_doc`: an ID
 token (tokens split at `.`, `-`, `_` and at lower-to-upper case changes of the display name, so
 `Newtonsoft.Json` and `NewtonsoftJson` are found by `json`), title, tags, authors, summary or
-description. A package matches by its **latest visible version** (the highest listed, untrashed
+description. The words are folded (NFC and simple case folding, [ha-and-helm.md](../ha-and-helm.md) Q-HA-511) when the row is
+stored and in the question, so a letter outside ASCII matches in either case; a field term reads the same words of its field
+(`search_fields`). The ID's own comparisons keep NuGet's rule: ASCII letters only (`id.Lower`, R-NUGET-003). A package matches by its **latest visible version** (the highest listed, untrashed
 version under `prerelease` and `semVerLevel`): terms and `packageType` are tested against that
 version's row, so what matches is what the result shows (Q-NUGET-46). For a caller who may read
 only some versions, that is the latest version the caller may read: a version the caller may not
@@ -3615,7 +3618,8 @@ for a word form of a description is asked for; an additional vector column with 
 configuration, ranked below the ID, would then be an expand step.
 
 **Applied in the spec:** R-NUGET-005: the comment on `search_doc`. The statement is in
-`internal/meta/postgres/queries/nuget_local.sql`.
+`internal/meta/postgres/queries/nuget_local.sql`. Since migration 00172 the parts reach it folded by the data port
+(`textfold.WordText`), because the `simple` dictionary lowers ASCII letters only ([ha-and-helm.md](../ha-and-helm.md) Q-HA-511).
 
 ### Q-NUGET-19 · One schema step for the whole NuGet format, with indexes and CHECKs beyond the sketch
 

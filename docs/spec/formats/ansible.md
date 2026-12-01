@@ -1452,11 +1452,12 @@ plan of R-ANS-022. The answer names the repository it was read from.
   the group **before** `q` filtered them, so the counts of the tree do not change while one searches (the owner's screen: "Modules 8",
   "Plugins 24"); `matchCount` (only with `q`) is the number of entries left. `warnings` only for a caller who holds `deploy` on the
   repository (they describe the publisher's sources). The answer is at most 5,000 entries and about 1 MB.
-- **Search** (`q`): the text is split on white space into at most 8 terms of at most 64 characters; control characters are removed; a text of
-  fewer than 2 characters is `422 invalid_query`. An entry matches when **every** term matches its name (case-insensitive substring) or its
-  `search` vector (prefix match of a term over the words of short description, description, option names and return names; the terms are
-  reduced to letters and digits for the vector, never put into a query text). Matching entries keep the order above; a `files` item
-  matches by its title. `q` is evaluated in SQL over the rows of one version (at most 5,000), no index is needed beyond the primary key and the
+- **Search** (`q`): the text is split on white space into at most 8 terms of at most 64 characters; control characters are removed; a text
+  of fewer than 2 characters is `422 invalid_query`. An entry matches when **every** term matches its name (a substring in any case: the
+  term folded, [ha-and-helm.md](../ha-and-helm.md) Q-HA-511) or its `search` vector (prefix match of a term over the words of short
+  description, description, option names and return names; the terms are reduced to their folded letters and digits for the vector, whose
+  search text was folded when stored, never put into a query text). Matching entries keep the order above; a `files` item matches by its
+  title. `q` is evaluated in SQL over the rows of one version (at most 5,000), no index is needed beyond the primary key and the
   vector's own. The search is **inside the documentation of one version**; Quader has no search across collections here. *At a Bastion*
   (amended on 2026-11-26 by W-35's P11, [bastion.md](../bastion.md) R-BAS-124, R-BAS-125): the catalogue's tree carries each entry's
   lexemes as `searchWords`, and the browser narrows the tree by this rule (`narrowDocTree`); a fixture written against PostgreSQL holds
@@ -2224,16 +2225,17 @@ Priority: **P1** · Covers: quader-only
   version both filters read ([Q-ANS-124](#q-ans-124--the-filter-deprecated-is-the-deprecations-and-reads-the-same-latest-as-signed)). A hit,
   a row of the page of a name and an entry of the documentation search carry the mark Deprecated beside the collection's name.
 - **The cost** (measured once on the integration stack, 2026-11-26, `TestMeasureTheSearchOfCollections`, which runs only with
-  `QUADER_TEST_MEASURE_FIND` set): the find reads the matching versions through the expression index
-  `ansible_collection_versions_search` (migration 00138) and only then joins them to the repositories asked. A word that 1 % of the
+  `QUADER_TEST_MEASURE_FIND` set): the find reads the matching versions through the index `ansible_collection_versions_search`
+  (migration 00138; since 00172 on the stored vector `search`, built of words Quader folded, [ha-and-helm.md](../ha-and-helm.md)
+  Q-HA-511) and only then joins them to the repositories asked. A word that 1 % of the
   collections hold: 0.4 ms with 1,000 collections, 2.5 ms with 10,000, 8.1 ms with 50,000 (447 ms with 50,000 before the index, when
   the statement built every version's vector); the list that asks it 24, 55 and 150 ms, of which the list itself, without a text, takes
   21, 45 and 132 ms (the list's aggregate over every visible version of the scope, R-API-029). A word that every collection holds costs in
   proportion to its matches: 14, 153 and 391 ms for the find (the rank of each match), 88, 156 and 717 ms for the list
   ([H-2157](#h-2157--a-word-that-nearly-every-row-holds-costs-the-search-in-proportion-to-its-matches)). The roles have no index: the
-  statement builds the vector of each role of the repositories asked, of which a remote holds only those a client looked up. The top
-  bar's suggestions do not run the find: their package statements read the name's indexes and, for a role, `packages_display_words`
-  (R-API-064, migration 00135).
+  statement reads the stored vector of each role of the repositories asked, of which a remote holds only those a client looked up. The
+  top bar's suggestions do not run the find: their package statements read the name's indexes, whose words hold a role's display name
+  (R-API-064, migration 00172).
 
 Acceptance criteria:
 
@@ -4042,7 +4044,9 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 | (d) A stored generated vector column with its index | A column of every row | One expression | A rewrite of the table for what an expression index gives |
 
 **Choice:** (a); (b) was the first build and its measurement decided it. **Revisit** when a word that most collections hold must be fast:
-then a bound of the matches ranked (H-2157). **Applied in the spec:** R-ANS-057.
+then a bound of the matches ranked (H-2157). **Applied in the spec:** R-ANS-057. **Since migration 00172** the vector is (d): the
+`simple` dictionary lowers ASCII letters only, so the vector is built of words Quader folded and stored with the row
+([ha-and-helm.md](../ha-and-helm.md) Q-HA-511); the index reads the column.
 
 ### Q-ANS-121 · The package list ranks by the name first and by the format's rank within it
 

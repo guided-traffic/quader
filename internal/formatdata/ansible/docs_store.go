@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // docsStore is the documentation group of the data port (R-ANS-033 to R-ANS-036, the interface ansible.DocsStore): the statements on
@@ -66,7 +67,7 @@ func (s docsStore) PutDocs(ctx context.Context, tx meta.Tx, repoID int64, name, 
 		for _, e := range d.Entries {
 			if err := qs.AnsibleDocsInsertEntry(ctx, q.AnsibleDocsInsertEntryParams{
 				RepoID: repoID, Name: name, Version: version, ContentType: e.Type, ContentName: e.Name, ShortDescription: e.ShortDescription,
-				HasDocs: e.HasDocs, Doc: string(e.Doc), ReadmeMd: e.ReadmeMD, ReadmeHtml: e.ReadmeHTML, SearchText: e.SearchText,
+				HasDocs: e.HasDocs, Doc: string(e.Doc), ReadmeMd: e.ReadmeMD, ReadmeHtml: e.ReadmeHTML, SearchText: textfold.WordText(e.SearchText),
 			}); err != nil {
 				return err
 			}
@@ -188,8 +189,15 @@ func (s docsStore) DocTree(ctx context.Context, repoID int64, name, version stri
 		if query != nil {
 			terms = query.Terms
 		}
+		patterns, wordQueries := make([]string, len(terms)), make([]string, len(terms))
+		for i, t := range terms {
+			patterns[i] = textfold.Pattern(t)
+			if w := strings.Join(textfold.Words(t), ""); w != "" {
+				wordQueries[i] = "'" + w + "':*"
+			}
+		}
 		ents, err := qs.AnsibleDocsTree(ctx, q.AnsibleDocsTreeParams{
-			RepoID: repoID, Name: name, Version: version, HasTerms: len(terms) > 0, Terms: terms,
+			RepoID: repoID, Name: name, Version: version, HasTerms: len(terms) > 0, Patterns: patterns, WordQueries: wordQueries,
 		})
 		if err != nil {
 			return err
@@ -234,10 +242,10 @@ func (s docsStore) DocTree(ctx context.Context, repoID int64, name, version stri
 	return tree, err
 }
 
-// matchTitle is the rule for a file: every term is a case-insensitive substring of the title (R-ANS-036).
+// matchTitle is the rule for a file: every term is a substring of the title in any case (R-ANS-036, Q-HA-511).
 func matchTitle(title string, terms []string) bool {
-	lower := strings.ToLower(title)
-	return !slices.ContainsFunc(terms, func(t string) bool { return !strings.Contains(lower, strings.ToLower(t)) })
+	folded := textfold.Fold(title)
+	return !slices.ContainsFunc(terms, func(t string) bool { return !strings.Contains(folded, textfold.Fold(t)) })
 }
 
 func entryOf(typ, name, short string, hasDocs bool, doc json.RawMessage, md, html, search string) rows.DocEntry {
@@ -410,7 +418,7 @@ func (s docsStore) SearchDocs(ctx context.Context, in rows.DocSearch) ([]rows.Do
 	}
 	p := q.AnsibleDocsSearchParams{
 		RepoIds: make([]int64, len(in.Versions)), Names: make([]string, len(in.Versions)), Versions: make([]string, len(in.Versions)),
-		Text: in.Text, Query: in.Query, MaxRows: int32(min(in.Limit, 1<<20)), //nolint:gosec // bounded above
+		TextPattern: textfold.Pattern(in.Text), Query: in.Query, MaxRows: int32(min(in.Limit, 1<<20)), //nolint:gosec // bounded above
 	}
 	for i, k := range in.Versions {
 		p.RepoIds[i], p.Names[i], p.Versions[i] = k.RepoID, k.Name, k.Version

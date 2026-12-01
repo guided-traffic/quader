@@ -716,6 +716,14 @@ func TestRealTree(t *testing.T) {
 		}
 		wantClean(t, vs)
 	})
+	t.Run("R-HA-013 case is folded by Quader, not by the database", func(t *testing.T) {
+		root, _, _ := realTree(t)
+		vs, err := CheckCaseFold(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantClean(t, vs)
+	})
 	t.Run("R-ARCH-032 no package-level map, slice, pointer or sync.Map outside the allowed packages", func(t *testing.T) {
 		root, module, _ := realTree(t)
 		pkgs, err := LoadTyped(root)
@@ -839,4 +847,36 @@ func TestSQLSourceRules(t *testing.T) {
 			t.Errorf("internal/proxy/build.go has %d violations, want 3", n)
 		}
 	})
+}
+
+// TestR_HA_013_ANewDatabaseFoldFailsWithTheRule: the rule of Q-HA-511 names a fold function, ILIKE, ~*, a letter class and a vector of
+// text the database folds, in a query, in a migration after the baseline and in a Go literal that is SQL; a comment, a migration of the
+// history, a fold in Go and a vector of folded words pass.
+func TestR_HA_013_ANewDatabaseFoldFailsWithTheRule(t *testing.T) {
+	vs, err := CheckCaseFold(fixtureDir(t, "casefold"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ file, offence string }{
+		{"internal/meta/postgres/queries/people.sql", "lower("},
+		{"internal/meta/postgres/queries/people.sql", "ILIKE"},
+		{"internal/meta/postgres/queries/people.sql", "~*"},
+		{"internal/meta/postgres/queries/people.sql", "[[:alpha:]]"},
+		{"internal/meta/postgres/queries/people.sql", "to_tsvector('simple', COALESCE(metadata"},
+		{"internal/meta/postgres/queries/people.sql", "jsonb_to_tsvector("},
+		{"internal/meta/postgres/migrations/00200_new.sql", "upper("},
+		{"internal/proxy/users.go:5", "ILIKE"},
+	} {
+		if !hasViolation(vs, "R-HA-013", c.file, c.offence) {
+			t.Errorf("no violation naming %s and %q in:\n%s", c.file, c.offence, strings.Join(Strings(vs), "\n"))
+		}
+	}
+	if len(vs) != 8 {
+		t.Errorf("%d violations, want 8:\n%s", len(vs), strings.Join(Strings(vs), "\n"))
+	}
+	for _, v := range vs {
+		if !strings.Contains(v.Detail, "case is folded by Quader, not by the database (R-HA-013, Q-HA-511)") {
+			t.Errorf("%s does not name the rule", v)
+		}
+	}
 }

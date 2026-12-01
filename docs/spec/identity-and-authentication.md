@@ -556,7 +556,7 @@ Two provider entries with the same issuer resolve to the same user.
 
 | Quader attribute | Default claim | Rule |
 |---|---|---|
-| Username | `preferred_username` | The value goes through Unicode NFC, then lower case, then `username_prefix` is prepended. The result must match `^[a-z0-9][a-z0-9._@+-]{0,127}$` and must not be reserved (`anonymous`, `authenticated`, `system`, `me`, the break-glass username; see below). Otherwise the login fails with `username_invalid`. |
+| Username | `preferred_username` | The value goes through Unicode NFC; a value that then holds a character outside ASCII is refused, so no other letter becomes an ASCII one (`ſam` is no `sam`, `İsmail` no `ismail`); then it is folded to lower case (the one fold of [ha-and-helm.md](ha-and-helm.md) Q-HA-511) and `username_prefix` is prepended. The result must match `^[a-z0-9][a-z0-9._@+-]{0,127}$` and must not be reserved (`anonymous`, `authenticated`, `system`, `me`, the break-glass username; see below). Otherwise the login fails with `username_invalid`. |
 | Email | `email` | Stored together with `email_verified`. It is never used for matching. |
 | Display name | `name` | Free text, at most 256 characters. |
 | Groups | `groups` | See R-AUTH-008. |
@@ -4860,7 +4860,7 @@ decide what it writes (R-AUTH-007, R-AUTH-008).
 **Choice:** (b). This block states the one contract of the seam; Q-AUTH-36 only says where the mapping runs.
 
 - `LoginClaims`: `Provider`, `Issuer`, `Subject` (the identity key is `(Issuer, Subject)`), `Username` (mapped:
-  NFC, lower case, prefix applied), `Email`, `EmailVerified`, `DisplayName`, `Groups` (Quader group names, valid under
+  NFC, ASCII only, folded, prefix applied), `Email`, `EmailVerified`, `DisplayName`, `Groups` (Quader group names, valid under
   R-AUTH-018), `GroupSync` (bool: `group_sync.enabled`), `ClaimState` (`""` usable, or `absent`, `wrong_type`,
   `overage`), `KeepOnMissing` (`on_missing_claim: keep`), `CreateGroups`, `JIT`, `SyncUsername` and `Source`
   (`audit.Source`). The deny policy and the gates are the login's: it never calls the provisioner for them.

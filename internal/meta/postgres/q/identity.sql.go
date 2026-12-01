@@ -1552,7 +1552,7 @@ SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.
        (SELECT count(DISTINCT m.member_id) FROM group_membership m WHERE m.group_id = p.id) AS member_count
   FROM principal p JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group' AND p.name > $1::text
-   AND ($2::text = '' OR p.name ILIKE '%' || $2::text || '%')
+   AND ($2::text = '' OR p.name ~ $2::text)
    AND ($3::text = '' OR g.origin = $3::text)
  ORDER BY p.name
  LIMIT $4::int
@@ -1622,7 +1622,7 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.descripti
   JOIN project pr ON pr.id = s.project_id
  WHERE p.kind = 'service_account' AND pr.key = $1::text AND s.repository_id IS NULL
    AND p.name > $2::text
-   AND ($3::text = '' OR substr(p.name, char_length(pr.key) + 2) ILIKE '%' || $3::text || '%')
+   AND ($3::text = '' OR substr(p.name, char_length(pr.key) + 2) ~ $3::text)
  ORDER BY p.name
  LIMIT $4::int
 `
@@ -1693,7 +1693,7 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.descripti
  WHERE p.kind = 'service_account' AND s.repository_id = $1::bigint
    AND p.name > $2::text
    AND ($3::text = ''
-        OR substr(p.name, char_length(pr.key) + char_length(r.key) + 3) ILIKE '%' || $3::text || '%')
+        OR substr(p.name, char_length(pr.key) + char_length(r.key) + 3) ~ $3::text)
  ORDER BY p.name
  LIMIT $4::int
 `
@@ -1768,7 +1768,7 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.descripti
   LEFT JOIN repositories r ON r.id = s.repository_id
   LEFT JOIN service_account_repository_grant g ON g.service_account_id = p.id
  WHERE p.kind = 'service_account' AND p.name > $1::text
-   AND ($2::text = '' OR p.name ILIKE '%' || $2::text || '%')
+   AND ($2::text = '' OR p.name ~ $2::text)
    AND ($3::text = '' OR pr.key = $3::text)
  ORDER BY p.name
  LIMIT $4::int
@@ -1982,7 +1982,7 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
           u.external OR (NOT u.is_break_glass AND EXISTS (
             SELECT 1 FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id
              WHERE m.member_id = p.id AND ug.members_external))))
-   AND ($3::text = '' OR p.name ILIKE '%' || $3::text || '%' OR u.email ILIKE '%' || $3::text || '%')
+   AND ($3::text = '' OR p.name ~ $3::text OR u.email ~ $3::text)
    AND ($4::text = ''
         OR ($4::text = 'locked' AND u.is_break_glass
             AND EXISTS (SELECT 1 FROM auth_lockout l WHERE l.account_key = 'break-glass' AND l.locked_until > now()))
@@ -2035,7 +2035,8 @@ type IdentityListUsersRow struct {
 // while its lockout is in force, R-AUTH-038) or ”; origin and group are ” for any;
 // external_filter is 'true', 'false' or ” and compares the user's status (its own flag or a group that marks its members
 // external, R-AUTH-044); admin is 'true', 'false' or ” (the user holds the role admin directly or through
-// a group, or is the break-glass account).
+// a group, or is the break-glass account). query, here and in the other lists of principals, is textfold.Pattern of the text
+// (Q-HA-511): a fragment of the name, or here of the e-mail address, in any case, each code point a bracket of escapes.
 func (q *Queries) IdentityListUsers(ctx context.Context, arg IdentityListUsersParams) ([]IdentityListUsersRow, error) {
 	rows, err := q.db.Query(ctx, identityListUsers,
 		arg.After,

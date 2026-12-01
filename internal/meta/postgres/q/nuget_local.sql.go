@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -140,7 +141,7 @@ const nuGetInsertVersion = `-- name: NuGetInsertVersion :exec
 
 INSERT INTO nuget_version (version_id, repository_id, lower_id, declared_id, original_version, sort_key,
                            is_prerelease, is_semver2, listed, published_at, package_types, metadata,
-                           search_doc, origin)
+                           search_doc, origin, search_fields)
 VALUES ($1::bigint, $2::bigint, $3::text,
         $4::text, $5::text, $6::bytea,
         $7::boolean, $8::boolean, true,
@@ -150,7 +151,7 @@ VALUES ($1::bigint, $2::bigint, $3::text,
         || setweight(to_tsvector('simple', $13::text || ' ' || $14::text), 'B')
         || setweight(to_tsvector('simple', $15::text || ' ' || $16::text), 'C')
         || setweight(to_tsvector('simple', $17::text), 'D'),
-        $18::text)
+        $18::text, NULLIF($19::text, '')::jsonb)
 `
 
 type NuGetInsertVersionParams struct {
@@ -172,6 +173,7 @@ type NuGetInsertVersionParams struct {
 	Summary         string
 	Description     string
 	Origin          string
+	SearchFields    string
 }
 
 // The statements of the NuGet format's local repositories that the data port needs at
@@ -187,7 +189,9 @@ type NuGetInsertVersionParams struct {
 // here from the parts the format hands over, with the 'simple' configuration (no
 // stemming, no stop words: package IDs and tags are not prose) and the weights of the
 // ranking: ID tokens A, title and tags B, authors and summary C, description D
-// (R-NUGET-010). id_tokens is the ID split at its separators, space separated.
+// (R-NUGET-010). id_tokens is the ID split at its separators, space separated. Every part
+// is the folded words of its text (textfold.WordText, Q-HA-511), and search_fields holds the
+// same words of each field for the field terms of a search.
 func (q *Queries) NuGetInsertVersion(ctx context.Context, arg NuGetInsertVersionParams) error {
 	_, err := q.db.Exec(ctx, nuGetInsertVersion,
 		arg.VersionID,
@@ -208,6 +212,7 @@ func (q *Queries) NuGetInsertVersion(ctx context.Context, arg NuGetInsertVersion
 		arg.Summary,
 		arg.Description,
 		arg.Origin,
+		arg.SearchFields,
 	)
 	return err
 }
@@ -324,6 +329,71 @@ func (q *Queries) NuGetRegistration(ctx context.Context, arg NuGetRegistrationPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const nuGetSearchFieldsPending = `-- name: NuGetSearchFieldsPending :many
+SELECT version_id, lower_id, metadata FROM nuget_version WHERE search_fields IS NULL ORDER BY version_id LIMIT $1::int
+`
+
+type NuGetSearchFieldsPendingRow struct {
+	VersionID int64
+	LowerID   string
+	Metadata  json.RawMessage
+}
+
+// The versions stored without search_fields (before migration 00172): the migration Job's fill (TextFolds, Q-HA-511) folds the words of
+// their ID and metadata in Go and writes search_doc and search_fields with NuGetSearchFieldsSet. At most max_rows.
+func (q *Queries) NuGetSearchFieldsPending(ctx context.Context, maxRows int32) ([]NuGetSearchFieldsPendingRow, error) {
+	rows, err := q.db.Query(ctx, nuGetSearchFieldsPending, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NuGetSearchFieldsPendingRow{}
+	for rows.Next() {
+		var i NuGetSearchFieldsPendingRow
+		if err := rows.Scan(&i.VersionID, &i.LowerID, &i.Metadata); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nuGetSearchFieldsSet = `-- name: NuGetSearchFieldsSet :exec
+UPDATE nuget_version nv
+   SET search_doc = setweight(to_tsvector('simple', f.id_words), 'A') || setweight(to_tsvector('simple', f.b_words), 'B')
+                    || setweight(to_tsvector('simple', f.c_words), 'C') || setweight(to_tsvector('simple', f.d_words), 'D'),
+       search_fields = f.fields::jsonb
+  FROM (SELECT unnest($1::bigint[]) AS version_id, unnest($2::text[]) AS id_words,
+               unnest($3::text[]) AS b_words, unnest($4::text[]) AS c_words,
+               unnest($5::text[]) AS d_words, unnest($6::text[]) AS fields) f
+ WHERE nv.version_id = f.version_id
+`
+
+type NuGetSearchFieldsSetParams struct {
+	VersionIds []int64
+	IDWords    []string
+	BWords     []string
+	CWords     []string
+	DWords     []string
+	Fields     []string
+}
+
+// search_doc and search_fields of the versions by id, from the folded words side by side, weighted as NuGetInsertVersion weights them.
+func (q *Queries) NuGetSearchFieldsSet(ctx context.Context, arg NuGetSearchFieldsSetParams) error {
+	_, err := q.db.Exec(ctx, nuGetSearchFieldsSet,
+		arg.VersionIds,
+		arg.IDWords,
+		arg.BWords,
+		arg.CWords,
+		arg.DWords,
+		arg.Fields,
+	)
+	return err
 }
 
 const nuGetServeState = `-- name: NuGetServeState :one

@@ -134,9 +134,11 @@ func (s localStore) rebuildOne(ctx context.Context, repoID int64, a q.AnsibleArc
 		if len(info) == 0 {
 			info = []byte(`{}`)
 		}
+		sa, sb, sc := CollectionSearch(name, info)
 		if a.HasRow {
 			n, err := qs.AnsibleRewriteVersion(ctx, q.AnsibleRewriteVersionParams{
 				SortKey: version.SortKey(sv), RequiresAnsible: facts.RequiresAnsible, Dependencies: deps, CollectionInfo: info, ItemID: a.ItemID,
+				SearchA: sa, SearchB: sb, SearchC: sc,
 			})
 			if err != nil || n == 0 {
 				return err
@@ -145,7 +147,7 @@ func (s localStore) rebuildOne(ctx context.Context, repoID int64, a q.AnsibleArc
 		} else {
 			if err := qs.AnsibleInsertVersionFromItem(ctx, q.AnsibleInsertVersionFromItemParams{
 				Name: name, Version: facts.Version, SortKey: version.SortKey(sv), RequiresAnsible: facts.RequiresAnsible, Dependencies: deps,
-				CollectionInfo: info, ItemID: a.ItemID,
+				CollectionInfo: info, ItemID: a.ItemID, SearchA: sa, SearchB: sb, SearchC: sc,
 			}); err != nil {
 				return err
 			}

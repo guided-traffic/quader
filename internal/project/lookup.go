@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The principal lookup of a project (Q-AUTHZ-182, R-API-077): how an Owner of a project, who does not hold identities:read,
@@ -98,7 +99,7 @@ func (s *service) LookupPrincipals(ctx context.Context, query Lookup) ([]Found, 
 	if limit == 0 || limit > MaxLookup {
 		limit = MaxLookup
 	}
-	text := strings.ToLower(strings.TrimSpace(query.Prefix))
+	text := textfold.Fold(strings.TrimSpace(query.Prefix))
 	var out []Found
 	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
 		var err error
@@ -116,7 +117,7 @@ func lookupKinds(ctx context.Context, qs *q.Queries, query Lookup, text string, 
 	wants := func(k PrincipalKind) bool { return len(query.Kinds) == 0 || slices.Contains(query.Kinds, k) }
 	var out []Found
 	if wants(KindUser) {
-		users, err := qs.ProjectLookupUsers(ctx, q.ProjectLookupUsersParams{Text: text, MaxRows: rows})
+		users, err := qs.ProjectLookupUsers(ctx, q.ProjectLookupUsersParams{Text: text, TextPattern: textfold.Pattern(text), MaxRows: rows})
 		if err != nil {
 			return nil, err
 		}

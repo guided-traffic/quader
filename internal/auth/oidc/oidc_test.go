@@ -129,6 +129,19 @@ func TestR_AUTH_007_ClaimMapping(t *testing.T) {
 		}
 	})
 
+	t.Run("R-AUTH-007 a letter outside ASCII never becomes an ASCII one: a long s and a dotted capital I are username_invalid", func(t *testing.T) {
+		for _, n := range []string{"\u017fam", "\u0130smail"} {
+			if _, lerr := p.mapClaims(base(func(c claims) { c["preferred_username"] = n }), nil, "admin"); lerr == nil || lerr.reason != ReasonUsernameInvalid {
+				t.Errorf("%q: %v", n, lerr)
+			}
+		}
+		// The Kelvin sign is a K by canonical equivalence (NFC), so it is the ASCII letter it always was.
+		m, lerr := p.mapClaims(base(func(c claims) { c["preferred_username"] = "\u212aim" }), nil, "admin")
+		if lerr != nil || m.claims.Username != "kim" {
+			t.Fatalf("%+v %v", m.claims, lerr)
+		}
+	})
+
 	t.Run("R-AUTH-007 a reserved name, the break-glass username and an invalid name are username_invalid", func(t *testing.T) {
 		for _, n := range []string{"me", "Anonymous", "authenticated", "system", "admin", "-x", "a b", ""} {
 			_, lerr := p.mapClaims(base(func(c claims) { c["preferred_username"] = n }), nil, "admin")

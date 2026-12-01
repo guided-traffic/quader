@@ -72,7 +72,9 @@ func migrateCmd(args []string, s streams) error {
 		// authz.role_bindings, applied after the steps under the migration lock in
 		// one transaction (R-AUTHZ-010, Q-AUTHZ-170); `status` never calls it.
 		Declared: app.DeclaredState(cfg, instanceName(s.environ), log),
-		Log:      log,
+		// The folded text of the rows stored without it (Q-HA-511), after the steps.
+		Folds: app.TextFolds(log),
+		Log:   log,
 	}
 	switch action {
 	case "status":

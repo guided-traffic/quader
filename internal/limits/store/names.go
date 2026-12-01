@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The names the pages of the limits and the usage show for the references the store keeps (R-LIM-032, R-LIM-034): a user's
@@ -123,7 +124,7 @@ func (s *Store) Names(ctx context.Context, refs NameRefs) (Names, error) {
 func (s *Store) SearchTechnicalTokens(ctx context.Context, text, project string, limit int) ([]TokenName, error) {
 	var out []TokenName
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
-		rows, err := qs.LimitSearchTechnicalTokens(ctx, q.LimitSearchTechnicalTokensParams{Q: text, Project: project, RowLimit: int32(min(limit, 200))}) //nolint:gosec // at most 200
+		rows, err := qs.LimitSearchTechnicalTokens(ctx, q.LimitSearchTechnicalTokensParams{Q: textfold.Pattern(text), Project: project, RowLimit: int32(min(limit, 200))}) //nolint:gosec // at most 200
 		for _, r := range rows {
 			out = append(out, TokenName{ID: r.ID, Name: r.Name, Account: r.Account})
 		}
@@ -136,7 +137,7 @@ func (s *Store) SearchTechnicalTokens(ctx context.Context, text, project string,
 func (s *Store) SearchCIProjects(ctx context.Context, text string, limit int) ([]CIProject, error) {
 	var out []CIProject
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
-		rows, err := qs.LimitCIProjects(ctx, q.LimitCIProjectsParams{Refs: []string{}, Q: text, RowLimit: int32(min(limit, 200))}) //nolint:gosec // at most 200
+		rows, err := qs.LimitCIProjects(ctx, q.LimitCIProjectsParams{Refs: []string{}, Q: text, QPattern: textfold.Pattern(text), RowLimit: int32(min(limit, 200))}) //nolint:gosec // at most 200
 		for _, r := range rows {
 			out = append(out, CIProject{IssuerID: r.IssuerID, Issuer: r.Issuer, ProjectID: r.ProjectID, ProjectPath: r.ProjectPath})
 		}

@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The upstream catalogue of a Debian remote (remote-curation.md R-CUR-007, formats/debian.md R-DEB-036). The archive format has no search
@@ -37,11 +38,8 @@ type CatalogueStore interface {
 
 var _ formats.Catalogue = remoteAdapter{}
 
-// CataloguePattern is the ILIKE pattern of a word: a substring, with the pattern's own wildcards and its escape escaped.
-func CataloguePattern(word string) string {
-	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-	return "%" + r.Replace(word) + "%"
-}
+// CataloguePattern is the pattern of a word: the word anywhere, in any case (textfold.Pattern, ha-and-helm.md Q-HA-511).
+func CataloguePattern(word string) string { return textfold.Pattern(word) }
 
 func (a remoteAdapter) catalogueStore(u discover.Upstream) (CatalogueStore, int64, error) {
 	ider, ok := u.(discover.RepositoryIDer)

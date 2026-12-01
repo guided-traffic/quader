@@ -39,7 +39,8 @@ RETURNING project_id::text AS project_id;
 -- name: BastionProjectList :many
 -- One page of the projects a Bastion allows, by project key after the cursor's key: each with its display name, since when and by whom
 -- it is allowed (the actor's name where the reference is a principal that exists), and the keys of its repositories that chose the
--- Bastion. A query matches the key or the display name, case-insensitively.
+-- Bastion. A query matches the key or the display name in any case: query is textfold.Pattern of the text (Q-HA-511), each of its code
+-- points a bracket of escapes.
 SELECT p.key, p.display_name, bp.allowed_at,
        COALESCE((SELECT a.name FROM principal a WHERE a.id::text = bp.allowed_by), bp.allowed_by)::text AS allowed_by,
        COALESCE((SELECT array_agg(r.key ORDER BY r.key)
@@ -48,8 +49,7 @@ SELECT p.key, p.display_name, bp.allowed_at,
   FROM bastion_project bp JOIN project p ON p.id = bp.project_id
  WHERE bp.bastion_id = sqlc.arg(bastion_id)::text::uuid
    AND p.key > sqlc.arg(after)::text
-   AND (sqlc.arg(query)::text = '' OR strpos(lower(p.key), lower(sqlc.arg(query)::text)) > 0
-        OR strpos(lower(p.display_name), lower(sqlc.arg(query)::text)) > 0)
+   AND (sqlc.arg(query)::text = '' OR p.key ~ sqlc.arg(query)::text OR p.display_name ~ sqlc.arg(query)::text)
  ORDER BY p.key
  LIMIT sqlc.arg(max_rows)::int;
 

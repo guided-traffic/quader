@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -63,14 +64,14 @@ func toProject(p project.Project, role authz.ProjectRole) gen.Project {
 
 func projectHref(r *http.Request, key string) string { return location(r, "/api/v1/projects/"+key) }
 
-// projectMatches is the filter q of the list: a case-insensitive substring of the
-// key or the display name.
+// projectMatches is the filter q of the list: a substring of the key or of the display
+// name in any case (textfold.Fold, Q-HA-511).
 func projectMatches(p project.Project, q string) bool {
 	if q == "" {
 		return true
 	}
-	q = strings.ToLower(q)
-	return strings.Contains(p.Key, q) || strings.Contains(strings.ToLower(p.DisplayName), q)
+	q = textfold.Fold(q)
+	return strings.Contains(p.Key, q) || strings.Contains(textfold.Fold(p.DisplayName), q)
 }
 
 // ListProjects implements GET /api/v1/projects (R-AUTHZ-026). The page is built from

@@ -477,15 +477,16 @@ SELECT p.id::text AS id, p.name, coalesce(u.display_name, '')::text AS display_n
   LEFT JOIN user_avatars a ON a.user_id = p.id
  WHERE p.kind = 'user' AND p.status = 'active' AND NOT u.is_break_glass
    AND (starts_with(p.name, $1::text)
-        OR strpos(' ' || regexp_replace(lower(coalesce(u.display_name, '')), '\s+', ' ', 'g'), ' ' || $1::text) > 0
+        OR coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || $2::text)
         OR strpos(' ' || regexp_replace(p.name, '[^a-z0-9]+', ' ', 'g'), ' ' || $1::text) > 0)
  ORDER BY rank, p.name COLLATE "C"
- LIMIT $2::int
+ LIMIT $3::int
 `
 
 type ProjectLookupUsersParams struct {
-	Text    string
-	MaxRows int32
+	Text        string
+	TextPattern string
+	MaxRows     int32
 }
 
 type ProjectLookupUsersRow struct {
@@ -498,12 +499,14 @@ type ProjectLookupUsersRow struct {
 
 // The users of the principal lookup of a project (Q-AUTHZ-182, R-API-077): the active users, without the break-glass account,
 // whose username starts with the text, or one of whose words (the display name split at white space, the username split at every
-// character that is no letter or digit) starts with it; the text is lower-cased by the caller. rank 0 the username equals the
-// text, 1 it starts with it, 2 a word does. The text is a value of strpos and starts_with, never a pattern. The answer holds what
+// character that is no letter or digit) starts with it; the text is folded by the caller (textfold.Fold, Q-HA-511) and compared with
+// the username, which holds no capital letter (R-AUTH-007), and text_pattern (textfold.Pattern of the text, each of its code points a
+// bracket of escapes, so nothing of it is an operator) finds a word of the display name in any case. rank 0 the username equals the
+// text, 1 it starts with it, 2 a word does. The answer holds what
 // a member's row shows: the ID (the seed of the generated avatar), the username, the display name and the avatar's digest; never
 // the e-mail address, the status, the origin or a sign-in time (H-392). At most max_rows; the caller asks for one more.
 func (q *Queries) ProjectLookupUsers(ctx context.Context, arg ProjectLookupUsersParams) ([]ProjectLookupUsersRow, error) {
-	rows, err := q.db.Query(ctx, projectLookupUsers, arg.Text, arg.MaxRows)
+	rows, err := q.db.Query(ctx, projectLookupUsers, arg.Text, arg.TextPattern, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

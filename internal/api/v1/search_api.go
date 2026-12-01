@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -93,7 +94,7 @@ func parseSuggest(params gen.GetSearchSuggestionsParams) (suggestRequest, error)
 	if n := utf8.RuneCountInString(text); n < suggestMinText || n > suggestMaxText {
 		return suggestRequest{}, suggestParamError("q", "length", "must hold 2 to 100 characters after trimming")
 	}
-	text = strings.ToLower(text)
+	text = textfold.Fold(text)
 	sr := suggestRequest{text: text, terms: suggestTerms(text), kinds: map[string]bool{}, limit: suggestDefaultLimit}
 	asked := defaultSuggestKinds()
 	if params.Kind != nil {
@@ -323,7 +324,7 @@ func (s *Server) suggestPackages(ctx context.Context, acc *edge.Access, sr sugge
 	}
 	low, high, ok := prefixBounds(sr.text)
 	got, more, err := ps.View.Suggest(ctx, rs, topo, view.SuggestQuery{
-		Text: sr.text, Low: low, High: high, HasHigh: ok, TSQuery: suggestTSQuery(suggestWords(sr.text)), Limit: sr.limit,
+		Text: sr.text, Low: low, High: high, HasHigh: ok, TSQuery: textfold.PrefixQuery(sr.text), Limit: sr.limit,
 	})
 	if err != nil {
 		return nil, err

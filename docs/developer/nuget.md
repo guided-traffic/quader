@@ -432,8 +432,8 @@ it applies the `packageType` filter to the latest readable one, counts them and 
 The endpoint's exposure rules need no code of their own here: the shape and `MayRead` already contain the endpoint's ceiling, and through a virtual repository `MayRead` decides as a read through it (`rq.Addressed()`, Q-AUTHZ-168).
 
 **What the statements do.** One row per package: the latest visible version (listed, not trashed, under `prerelease` and `semVerLevel`), picked by `DISTINCT ON (lower_id)` over `nuget_version_latest`. The terms are tested on that row:
-free text by `strpos` on `lower_id` or by the term's tsquery on `search_doc`; `id` and `packageid` on `lower_id`; `title`, `tags`, `author`, `description` and `summary` on that key of `nuget_version.metadata`; `version` over the package's visible versions; every
-other field never. The tsquery text is built in `search.go` from letters and digits only (`'acme':* <-> 'widgets':*`), so no operator of the query language reaches PostgreSQL; the weight-A variant ranks an ID-token match.
+free text by `strpos` on `lower_id` or by the term's tsquery on `search_doc`; `id` and `packageid` on `lower_id`; `title`, `tags`, `author`, `description` and `summary` on that key of `nuget_version.search_fields` (the field's folded words, Q-HA-511); `version` over the package's visible versions; every
+other field never. The tsquery text is built in `search.go` from the folded words only (`textfold.Words`: `'acme':* <-> 'widgets':*`), so no operator of the query language reaches PostgreSQL; the weight-A variant ranks an ID-token match.
 Ranking is the best tier over the free-text terms (exact ID 0, ID prefix 1, ID substring or token 2, other fields 3), then `lower_id COLLATE "C"`.
 `NuGetSearchScan` tests the same predicate on the row of every listed visible version instead (without `version:`), returns the versions of a candidate with the flag `m`, and ranks by the tier of the latest visible version, so the scan's order is the page's (H-345 for what that costs).
 

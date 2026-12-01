@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // What a Bastion may distribute (R-BAS-134, Q-BAS-519): an administrator allows projects per Bastion, a new Bastion allows none, and a
@@ -148,7 +149,7 @@ func (r *Registrations) Projects(ctx context.Context, name, after, query string,
 			return notFound()
 		}
 		id := regs[0].ID
-		rows, err := qs.BastionProjectList(ctx, q.BastionProjectListParams{BastionID: id, After: after, Query: strings.TrimSpace(query), MaxRows: int32(limit + 1)}) //nolint:gosec // a page size of the API (at most api.page_size_max)
+		rows, err := qs.BastionProjectList(ctx, q.BastionProjectListParams{BastionID: id, After: after, Query: textfold.Pattern(strings.TrimSpace(query)), MaxRows: int32(limit + 1)}) //nolint:gosec // a page size of the API (at most api.page_size_max)
 		if err != nil {
 			return err
 		}

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // viewAdapter is the format's part of the package screens (R-ANS-026, R-API-029): the description, the tags, the licenses, the README and
@@ -117,7 +118,7 @@ func (viewAdapter) FindRanked(ctx context.Context, ports formats.DataPorts, f fo
 	}
 	query := ""
 	if f.Text != "" {
-		if query = rows.ViewQuery(f.Text); query == "" {
+		if query = textfold.PrefixQuery(f.Text); query == "" {
 			return nil, nil
 		}
 	}

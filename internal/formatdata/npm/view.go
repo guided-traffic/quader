@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The reads of the package view (R-API-029): what the screens show of an npm version
@@ -208,7 +209,7 @@ func (s *Store) ViewFind(ctx context.Context, repos []string, text, keyword stri
 		if err != nil {
 			return err
 		}
-		out, err = qs.NPMViewFind(ctx, q.NPMViewFindParams{Repos: repos, Text: text, Keyword: keyword, MaxRows: int32(min(max(limit, 0), math.MaxInt32))})
+		out, err = qs.NPMViewFind(ctx, q.NPMViewFindParams{Repos: repos, Text: textfold.Pattern(text), Keyword: keyword, MaxRows: int32(min(max(limit, 0), math.MaxInt32))})
 		return err
 	})
 	return out, err

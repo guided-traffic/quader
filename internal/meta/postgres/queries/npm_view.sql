@@ -61,7 +61,7 @@ SELECT nv.version_id,
 
 -- name: NPMViewFind :many
 -- Versions of the given repositories (qualified names, <project>/<key>) whose description contains the text
--- (case-insensitively) or whose keywords contain the keyword. One of text and
+-- in any case (text is textfold.Pattern of it, Q-HA-511) or whose keywords contain the keyword. One of text and
 -- keyword is set. At most max_rows rows; the caller asks for one more than it
 -- accepts. The caller intersects the ids with what the subject may read.
 SELECT nv.version_id
@@ -72,7 +72,7 @@ SELECT nv.version_id
   JOIN project rp ON rp.id = r.project_id
  WHERE pv.trashed_at IS NULL
    AND (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
-   AND ((sqlc.arg(text)::text <> '' AND position(lower(sqlc.arg(text)::text) in lower(COALESCE(nv.manifest ->> 'description', ''))) > 0)
+   AND ((sqlc.arg(text)::text <> '' AND COALESCE(nv.manifest ->> 'description', '') ~ sqlc.arg(text)::text)
      OR (sqlc.arg(keyword)::text <> '' AND jsonb_typeof(nv.manifest -> 'keywords') = 'array'
          AND (nv.manifest -> 'keywords') @> to_jsonb(sqlc.arg(keyword)::text)))
  ORDER BY nv.version_id

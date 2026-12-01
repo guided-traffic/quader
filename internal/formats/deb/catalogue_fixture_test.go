@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -64,10 +65,9 @@ func (t *catalogueTwin) CatalogueSuites(context.Context, int64) ([]rows.Catalogu
 	return []rows.CatalogueSuite{{Dir: t.dir, Indexes: []string{t.index}}, {Dir: "dists/bookworm"}}, nil
 }
 
-// word undoes CataloguePattern.
-func word(pattern string) string {
-	p := strings.TrimSuffix(strings.TrimPrefix(pattern, "%"), "%")
-	return strings.NewReplacer(`\%`, `%`, `\_`, `_`, `\\`, `\`).Replace(p)
+// matcher reads a pattern of CataloguePattern as PostgreSQL's ~ does: its \uXXXX and \UXXXXXXXX escapes become Go's \x{...}.
+func matcher(pattern string) *regexp.Regexp {
+	return regexp.MustCompile(regexp.MustCompile(`\\[uU]([0-9a-f]+)`).ReplaceAllString(pattern, `\x{$1}`))
 }
 
 func (t *catalogueTwin) CatalogueSearch(_ context.Context, q rows.CatalogueQuery) ([]rows.CatalogueHit, error) {
@@ -78,9 +78,8 @@ func (t *catalogueTwin) CatalogueSearch(_ context.Context, q rows.CatalogueQuery
 		}
 		ok := true
 		for _, p := range q.Patterns {
-			w := strings.ToLower(word(p))
-			in := strings.Contains(e.Package, w) || strings.Contains(t.provides[e.Package], w) ||
-				(!q.NamesOnly && strings.Contains(strings.ToLower(t.desc[e.Package]), w))
+			m := matcher(p)
+			in := m.MatchString(e.Package) || m.MatchString(t.provides[e.Package]) || (!q.NamesOnly && m.MatchString(t.desc[e.Package]))
 			ok = ok && in
 		}
 		if !ok {

@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/textfold"
 
 	"github.com/google/uuid"
 
@@ -557,7 +558,7 @@ func (s *Store) List(ctx context.Context, repoID int64, f ListFilter, afterAt, a
 			return err
 		}
 		rows, err := qs.DeliveryRulesList(ctx, q.DeliveryRulesListParams{
-			RepoID: repoID, Kind: f.Kind, Effect: f.Effect, Q: f.Q, AfterAt: afterAt, AfterID: afterID, RowLimit: int32(min(limit, 1<<20)), //nolint:gosec // bounded
+			RepoID: repoID, Kind: f.Kind, Effect: f.Effect, Q: textfold.Pattern(f.Q), AfterAt: afterAt, AfterID: afterID, RowLimit: int32(min(limit, 1<<20)), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err

@@ -113,7 +113,7 @@ SELECT nv.version_id
  WHERE pv.trashed_at IS NULL
    AND (rp.key || '/' || r.key) = ANY($1::text[])
    AND (($2::text <> ''
-         AND position(lower($2::text) in lower(COALESCE(NULLIF(btrim(nv.metadata ->> 'description'), ''), nv.metadata ->> 'summary', ''))) > 0)
+         AND COALESCE(NULLIF(btrim(nv.metadata ->> 'description'), ''), nv.metadata ->> 'summary', '') ~ $2::text)
      OR ($3::text <> '' AND jsonb_typeof(nv.metadata -> 'tags') = 'array'
          AND (nv.metadata -> 'tags') @> to_jsonb($3::text)))
  ORDER BY nv.version_id
@@ -128,7 +128,7 @@ type NuGetViewFindParams struct {
 }
 
 // Versions of the given repositories (qualified names, <project>/<key>) whose description (the summary when there is none)
-// contains the text, case-insensitively, or whose tags contain the keyword. One of text and
+// contains the text in any case (text is textfold.Pattern of it, Q-HA-511), or whose tags contain the keyword. One of text and
 // keyword is set. At most max_rows rows; the caller asks for one more than it accepts and
 // intersects the ids with what the subject may read.
 func (q *Queries) NuGetViewFind(ctx context.Context, arg NuGetViewFindParams) ([]int64, error) {

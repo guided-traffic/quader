@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -188,7 +189,7 @@ func (m *Manager) ListRepositoryServiceAccounts(ctx context.Context, repo qname.
 			return NotFound("The repository")
 		}
 		rows, err := qs.IdentityListRepositoryServiceAccounts(ctx, q.IdentityListRepositoryServiceAccountsParams{
-			RepositoryID: active[0], After: after, Query: query, MaxRows: int32(clampLimit(limit)), //nolint:gosec // bounded
+			RepositoryID: active[0], After: after, Query: textfold.Pattern(query), MaxRows: int32(clampLimit(limit)), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err

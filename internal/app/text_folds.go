@@ -1,0 +1,63 @@
+package app
+
+import (
+	"context"
+	"log/slog"
+
+	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
+	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages"
+)
+
+// textFoldBatch is how many rows one transaction of a fill folds.
+const textFoldBatch = 500
+
+// textFold is one fill of TextFolds: a batch writes the folded text of at most limit rows stored without it and returns how many.
+type textFold struct {
+	what  string
+	batch func(ctx context.Context, tx meta.Tx, limit int) (int, error)
+}
+
+// textFolds are the columns whose text Quader folds in Go (ha-and-helm.md Q-HA-511), each with the fill of the rows stored without
+// it. The composition root alone imports a format's data package, so the list is here.
+func textFolds() []textFold {
+	return []textFold{
+		{"package names", packages.FillFolds},
+		{"Ansible collection search vectors", ansibledata.FillCollectionSearch},
+		{"Ansible role search vectors", ansibledata.FillRoleSearch},
+		{"NuGet search fields", nugetdata.FillSearchFields},
+	}
+}
+
+// TextFolds is MigrateOptions.Folds: every run of `quader migrate` writes the folded text of the rows a step added a folded column
+// to, or that a replica of an older release wrote without it, in batches of textFoldBatch rows, one transaction each, under the
+// migration lock (Q-HA-511). A run with nothing to fill reads one empty batch per column.
+func TextFolds(log *slog.Logger) func(ctx context.Context, s *postgres.MigrationSession) error {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	return func(ctx context.Context, s *postgres.MigrationSession) error {
+		for _, f := range textFolds() {
+			total := 0
+			for {
+				var n int
+				if err := s.InTx(ctx, func(tx meta.Tx) (err error) {
+					n, err = f.batch(ctx, tx, textFoldBatch)
+					return err
+				}); err != nil {
+					return err
+				}
+				total += n
+				if n < textFoldBatch {
+					break
+				}
+			}
+			if total > 0 {
+				log.Info("folded the stored text", "what", f.what, "rows", total)
+			}
+		}
+		return nil
+	}
+}

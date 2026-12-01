@@ -19,7 +19,7 @@ SELECT p.repo_id, p.name, pv.version
  WHERE pv.trashed_at IS NULL
    AND p.repo_id = ANY($1::bigint[])
    AND (cardinality($2::text[]) = 0 OR r.format = ANY($2::text[]))
-   AND ($3::text = '' OR starts_with(lower(p.name), lower($3::text)))
+   AND ($3::text = '' OR starts_with(p.name_fold, $3::text))
    AND ($4::text = '' OR p.name = $4::text)
  ORDER BY p.repo_id, p.name, pv.version
  LIMIT $5::int
@@ -969,7 +969,7 @@ WITH walk AS (
     LIMIT $10::int)
 ), vis AS (
   SELECT pv.id AS vid, pv.version, pv.created_at, (p.name COLLATE "C")::text AS name, p.display_name, r.format, pv.sort_key,
-         COALESCE(pv.prerelease, false) AS prerelease
+         COALESCE(pv.prerelease, false) AS prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold
     FROM package_version_listing pv
     JOIN packages p ON p.id = pv.package_id
     JOIN repositories r ON r.id = p.repo_id
@@ -977,7 +977,7 @@ WITH walk AS (
      AND NOT (pv.id = ANY($6::bigint[]))
      AND (cardinality($12::text[]) = 0 OR r.format = ANY($12::text[]))
      AND (NOT $13::boolean OR p.repo_id = ANY($14::bigint[]))
-     AND ($15::text = '' OR starts_with(lower(p.name), lower($15::text)))
+     AND ($15::text = '' OR starts_with(p.name_fold, $15::text))
      AND ($16::text = '' OR (r.format = $17::text AND (p.name COLLATE "C") = $16::text))
      AND (NOT $3::boolean OR (p.name COLLATE "C") = ANY(ARRAY(SELECT w.name FROM walk w)))
      AND (p.repo_id = ANY($7::bigint[])
@@ -990,13 +990,13 @@ WITH walk AS (
          min(v.created_at)::timestamptz AS created_at, max(v.created_at)::timestamptz AS updated_at,
          count(DISTINCT v.version)::bigint AS version_count,
          (CASE WHEN $20::text = '' THEN 0
-               ELSE GREATEST((CASE WHEN lower(v.name) = lower($20::text) THEN 3000
-                                   WHEN starts_with(lower(v.name), lower($20::text)) THEN 2000
-                                   WHEN position(lower($20::text) in lower(v.name)) > 0 THEN 1000
+               ELSE GREATEST((CASE WHEN min(v.name_fold) = $20::text THEN 3000
+                                   WHEN starts_with(min(v.name_fold), $20::text) THEN 2000
+                                   WHEN strpos(min(v.name_fold), $20::text) > 0 THEN 1000
                                    ELSE 0 END),
-                             (CASE WHEN lower(min(v.display_name)) = lower($20::text) THEN 3000
-                                   WHEN starts_with(lower(min(v.display_name)), lower($20::text)) THEN 2000
-                                   WHEN position(lower($20::text) in lower(min(v.display_name))) > 0 THEN 1000
+                             (CASE WHEN min(v.display_fold) = $20::text THEN 3000
+                                   WHEN starts_with(min(v.display_fold), $20::text) THEN 2000
+                                   WHEN strpos(min(v.display_fold), $20::text) > 0 THEN 1000
                                    ELSE 0 END)) + COALESCE(max(qr.rank), 0) END)::bigint AS relevance,
          (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                         WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
@@ -1007,8 +1007,8 @@ WITH walk AS (
     FROM vis v
     LEFT JOIN qr ON qr.id = v.vid
    GROUP BY v.format, v.name
-  HAVING ($20::text = '' OR position(lower($20::text) in lower(v.name)) > 0
-          OR position(lower($20::text) in lower(min(v.display_name))) > 0 OR bool_or(qr.id IS NOT NULL))
+  HAVING ($20::text = '' OR strpos(min(v.name_fold), $20::text) > 0
+          OR strpos(min(v.display_fold), $20::text) > 0 OR bool_or(qr.id IS NOT NULL))
      AND ($23::text = '' OR bool_or(v.vid = ANY($24::bigint[])))
      AND (NOT $25::boolean OR bool_or(v.vid = ANY($26::bigint[])))
      AND (NOT $27::boolean OR min(v.created_at) >= NULLIF($28::text, '')::timestamptz)
@@ -1205,7 +1205,8 @@ type PackageViewListRow struct {
 // format matched (a package matches when one of its visible versions is among them). The text matches the name and the display
 // name (an Ansible role's <owner>.<name> for its package role/<id>, R-ANS-056); q_ranks holds the rank the format gave each of q_ids
 // (0 to 999, a format that does not rank gives 0). The relevance of a package (R-ANS-057, Q-ANS-121) is 3000 when its name or display
-// name is q, 2000 when one starts with q, 1000 when one holds q, plus the highest rank of its matched versions; relevance sorts the
+// name is q, 2000 when one starts with q, 1000 when one holds q, plus the highest rank of its matched versions; q and name_prefix are
+// folded by the caller and compared with the folded names (name_fold, display_fold, Q-HA-511); relevance sorts the
 // highest first, and -relevance the lowest. deprecated keeps the packages whose latest visible version is among deprecated_ids, the
 // versions the formats call deprecated (R-API-085); signed those whose latest visible version carries a verified signature. Both read
 // one latest (latest_vid) by the rule of latestOf: a release before a pre-release before a version the format does not rank, the

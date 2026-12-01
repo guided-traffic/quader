@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // TestR_API_062_RepositoriesAndProjectsAreRankedByTheirNames: the ranks of R-API-062 with the rows of its acceptance criteria.
@@ -90,11 +91,12 @@ func TestR_API_062_PackageTextsAreWordsAndBounds(t *testing.T) {
 		{"microsoft.extensions.logging", "microsoft extensions logging", "'microsoft':* & 'extensions':* & 'logging':*"},
 		{"'x' & y2", "x y2", "'x':* & 'y2':*"},
 		{"@/-", "", ""},
+		{"Ölmann-Werkzeuge", "ölmann werkzeuge", "'ölmann':* & 'werkzeuge':*"},
 	} {
 		t.Run("R-API-064 the tsquery of "+c.text, func(t *testing.T) {
-			words := suggestWords(c.text)
-			if strings.Join(words, " ") != c.words || suggestTSQuery(words) != c.query {
-				t.Fatalf("words %q query %q, want %q %q", words, suggestTSQuery(words), c.words, c.query)
+			words := textfold.Words(c.text)
+			if strings.Join(words, " ") != c.words || textfold.PrefixQuery(c.text) != c.query {
+				t.Fatalf("words %q query %q, want %q %q", words, textfold.PrefixQuery(c.text), c.words, c.query)
 			}
 		})
 	}

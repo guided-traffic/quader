@@ -59,6 +59,12 @@ type MigrateOptions struct {
 	// the runner's connection; its error fails the run (exit status 1). Nil skips
 	// it (tests with their own steps).
 	Declared func(ctx context.Context, s *MigrationSession) error
+	// Folds writes the folded text of the rows stored without it (ha-and-helm.md
+	// Q-HA-511: case is folded in Go, so a step that adds a folded column cannot fill
+	// it). Every run calls it, applied or not, after the steps and before Declared,
+	// under the migration lock and on the runner's connection; its error fails the
+	// run. The composition root passes app.TextFolds; nil skips it.
+	Folds func(ctx context.Context, s *MigrationSession) error
 	// Log receives the progress lines; nil discards them.
 	Log *slog.Logger
 }
@@ -293,7 +299,8 @@ func Migrate(ctx context.Context, cfg config.Database, opts MigrateOptions) (Res
 }
 
 // finish is the part of every run, applied or not, that follows the steps: the
-// audit policy, the privileges of the backup role (R-BAK-015), then the declared
+// audit policy, the privileges of the backup role (R-BAK-015), the folds of the rows
+// stored without them (Q-HA-511), then the declared
 // state of the configuration, which writes audit events into the partitions the
 // first made sure of.
 func finish(ctx context.Context, conn *pgx.Conn, cfg config.Database, opts MigrateOptions, log *slog.Logger) error {
@@ -302,6 +309,11 @@ func finish(ctx context.Context, conn *pgx.Conn, cfg config.Database, opts Migra
 	}
 	if err := grantBackupRole(ctx, conn, cfg.Schema, cfg.BackupRole, log); err != nil {
 		return err
+	}
+	if opts.Folds != nil {
+		if err := opts.Folds(ctx, &MigrationSession{conn: conn}); err != nil {
+			return fmt.Errorf("fold the stored text: %w", err)
+		}
 	}
 	return applyDeclared(ctx, conn, opts)
 }

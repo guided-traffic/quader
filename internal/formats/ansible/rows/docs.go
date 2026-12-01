@@ -189,7 +189,7 @@ type DocHit struct {
 }
 
 // DocSearch asks the search across collections for one page (R-ANS-058): the versions to read, the whole text lower-cased, its
-// to_tsquery text of prefix words ([ViewQuery]), the hit after which the page starts (nil for the first), and the rows to answer.
+// to_tsquery text of folded prefix words (textfold.PrefixQuery), the hit after which the page starts (nil for the first), and the rows to answer.
 type DocSearch struct {
 	Versions []DocVersionKey
 	Text     string

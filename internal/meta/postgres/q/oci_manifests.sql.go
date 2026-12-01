@@ -288,7 +288,7 @@ SELECT t.id::bigint AS version_id
   JOIN project rp ON rp.id = r.project_id
   JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = t.manifest_sha256
  WHERE (rp.key || '/' || r.key) = ANY($1::text[])
-   AND strpos(lower(COALESCE(
+   AND COALESCE(
          NULLIF(btrim(m.annotations->>'org.opencontainers.image.description'), ''),
          (SELECT c.annotations->>'org.opencontainers.image.description'
             FROM oci_references ref
@@ -297,7 +297,7 @@ SELECT t.id::bigint AS version_id
              AND COALESCE(ref.platform, '') <> 'unknown/unknown'
            ORDER BY COALESCE(ref.platform, '') = '', COALESCE(ref.platform, ''), c.digest
            LIMIT 1),
-         '')), lower($2::text)) > 0
+         '') ~ $2::text
  ORDER BY 1
  LIMIT $3::int
 `
@@ -309,7 +309,7 @@ type OCIFindVersionsParams struct {
 }
 
 // The tags of the given repositories (qualified names), stored ones and a remote's, whose image description contains the text, whatever
-// the case (R-OCI-039, the package search): the annotation org.opencontainers.image.description of the tag's manifest, or, where that is
+// the case (R-OCI-039, the package search; needle is textfold.Pattern of the text, Q-HA-511): the annotation org.opencontainers.image.description of the tag's manifest, or, where that is
 // empty, of an index's first platform child the repository holds (the order of OCITagFacts, an attestation's entry skipped), as the
 // screens read it. A description that only a configuration's label carries is not searched (Q-OCI-273). At most max_rows; the caller
 // intersects them with what the subject may read.

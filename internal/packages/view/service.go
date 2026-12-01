@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The bounds of what one request decides or matches in process. A request above a
@@ -214,7 +215,7 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 	var cands []q.PackageViewCandidatesRow
 	err := s.read(ctx, func(qs *q.Queries) (err error) {
 		cands, err = qs.PackageViewCandidates(ctx, q.PackageViewCandidatesParams{
-			Keys: ids(rowIDs), Formats: keys(formats), NamePrefix: r.NamePrefix, ExactName: r.ExactName, MaxRows: rows32(s.maxRows + 1),
+			Keys: ids(rowIDs), Formats: keys(formats), NamePrefix: textfold.Fold(r.NamePrefix), ExactName: r.ExactName, MaxRows: rows32(s.maxRows + 1),
 		})
 		return err
 	})
@@ -434,8 +435,8 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 	p := q.PackageViewListParams{
 		Sort: o.Sort, Descending: o.Desc, MaxRows: rows32(limit + 1), Walk: walk, WalkRepos: ids(walkRepos),
 		Withheld: ids(withheld), Formats: keys(formats), HasRepos: f.HasRepositories, Repos: ids(repos),
-		NamePrefix: f.NamePrefix, Whole: ids(sc.whole), Rows: keys(sc.rows),
-		Q: f.Q, QIds: ids(qIDs), QRanks: ranks(qRanks), Keyword: f.Keyword, KeywordIds: ids(kwIDs), Signed: f.Signed,
+		NamePrefix: textfold.Fold(f.NamePrefix), Whole: ids(sc.whole), Rows: keys(sc.rows),
+		Q: textfold.Fold(f.Q), QIds: ids(qIDs), QRanks: ranks(qRanks), Keyword: f.Keyword, KeywordIds: ids(kwIDs), Signed: f.Signed,
 		Deprecated: f.Deprecated, DeprecatedIds: ids(depIDs), Depends: f.DependsOn != "", DependsIds: ids(dependIDs),
 		HasFrom: f.CreatedFrom != nil, CreatedFrom: stamp(f.CreatedFrom),
 		HasTo: f.CreatedTo != nil, CreatedTo: stamp(f.CreatedTo),

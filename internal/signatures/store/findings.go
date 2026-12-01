@@ -6,6 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // kindsOf is the kinds of findings asked; none is both.
@@ -58,7 +59,7 @@ func (s *Store) Findings(ctx context.Context, fq signatures.FindingsQuery) ([]si
 	}
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
 		rows, err := qs.SignatureFindings(ctx, q.SignatureFindingsParams{
-			Kinds: kindsOf(fq.Kinds), AllRepos: fq.RepoIDs == nil, RepoIds: repoIDs, RepoID: fq.RepoID, Q: fq.Q,
+			Kinds: kindsOf(fq.Kinds), AllRepos: fq.RepoIDs == nil, RepoIds: repoIDs, RepoID: fq.RepoID, Q: textfold.Pattern(fq.Q),
 			AfterAt: rfc3339(fq.AfterAt), AfterID: fq.AfterID, MaxRows: int32(min(limit, 1000) + 1), //nolint:gosec // bounded
 		})
 		if err != nil || len(rows) == 0 {

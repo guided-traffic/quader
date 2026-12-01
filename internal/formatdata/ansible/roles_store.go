@@ -40,6 +40,7 @@ func (s roleStore) PutRoles(ctx context.Context, tx meta.Tx, repoID int64, roles
 		RepoID: repoID, Ids: make([]int64, n), Owners: make([]string, n), Names: make([]string, n), Descriptions: make([]string, n),
 		GithubUsers: make([]string, n), GithubRepos: make([]string, n), GithubBranches: make([]string, n), Tags: make([]string, n),
 		Dependencies: make([]string, n), Downloads: make([]int64, n), Commits: make([]string, n), Imported: make([]string, n),
+		AWords: make([]string, n), BWords: make([]string, n), CWords: make([]string, n),
 	}
 	for i, r := range roles {
 		tags, err := json.Marshal(nonNil(r.Tags))
@@ -53,6 +54,7 @@ func (s roleStore) PutRoles(ctx context.Context, tx meta.Tx, repoID int64, roles
 		p.Ids[i], p.Owners[i], p.Names[i], p.Descriptions[i] = r.ID, r.Owner, r.Name, r.Description
 		p.GithubUsers[i], p.GithubRepos[i], p.GithubBranches[i] = r.GitHubUser, r.GitHubRepo, r.GitHubBranch
 		p.Tags[i], p.Dependencies[i], p.Downloads[i], p.Commits[i] = string(tags), string(deps), r.Downloads, r.Commit
+		p.AWords[i], p.BWords[i], p.CWords[i] = RoleSearch(r.Owner, r.Name, r.Tags, r.Description)
 		if !r.Imported.IsZero() {
 			p.Imported[i] = r.Imported.UTC().Format(time.RFC3339Nano)
 		}

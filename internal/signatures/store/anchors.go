@@ -1,9 +1,11 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -11,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // AnchorRemovedEntry is the journal entry of signature.anchor.removed (Q-SIG-42): the anchor of the id, scope and key goes again.
@@ -92,7 +95,25 @@ func (s *Store) anchorRecords(ctx context.Context, qs *q.Queries, id int64, scop
 		rec.ProjectID = r.ProjectID
 		out = append(out, rec)
 	}
+	// In scope order, and within a scope by the title in any case (ha-and-helm.md Q-HA-511), then by id as the statement read them.
+	slices.SortStableFunc(out, func(a, b signatures.AnchorRecord) int {
+		return cmp.Or(cmp.Compare(anchorScopeRank(a.Scope), anchorScopeRank(b.Scope)),
+			strings.Compare(textfold.Fold(a.Title), textfold.Fold(b.Title)))
+	})
 	return out, nil
+}
+
+// anchorScopeRank is the order of the scopes in a list of anchors: shipped, configuration, installation, then project.
+func anchorScopeRank(scope string) int {
+	switch scope {
+	case "shipped":
+		return 0
+	case "configuration":
+		return 1
+	case "installation":
+		return 2
+	}
+	return 3
 }
 
 // CreateAnchor validates and stores an anchor of scope installation or project (R-SIG-015, R-SIG-019): a refused member is Invalid

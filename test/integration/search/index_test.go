@@ -11,12 +11,12 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// TestR_API_064_ThePackageStatementsUseTheirIndexes: statement A of the suggestions reads packages_name_lower and statement B
-// packages_name_words (migration 00076), and for a word of a display name that is more than the name's casing packages_display_words
-// (00135, an Ansible role's <owner>.<name>), with enable_seqscan off as R-API-064 states it, on a table of several thousand names of
-// which few match. The plans are those the server runs: a prepared statement under plan_cache_mode = force_custom_plan, which
-// SearchCustomPlans sets for the transaction of the package statements. The generated column holds the words of the lower-cased
-// name.
+// TestR_API_064_ThePackageStatementsUseTheirIndexes: statement A of the suggestions reads packages_name_fold and statement B
+// packages_name_words (migration 00172), for a word of the name and of a display name that is more than the name's casing (an
+// Ansible role's <owner>.<name>), with enable_seqscan off as R-API-064 states it, on a table of several thousand names of which few
+// match. The plans are those the server runs: a prepared statement under plan_cache_mode = force_custom_plan, which
+// SearchCustomPlans sets for the transaction of the package statements. The generated column holds the folded words of the name and
+// of the display name (Q-HA-511), which the fill of `quader migrate` writes for rows stored by SQL.
 func TestR_API_064_ThePackageStatementsUseTheirIndexes(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "searchindex"})
 	st.Repository("npm-a", "local", "npm", `{}`)
@@ -30,10 +30,11 @@ func TestR_API_064_ThePackageStatementsUseTheirIndexes(t *testing.T) {
 	st.Exec(`INSERT INTO packages (repo_id, name, display_name) SELECT r.id, 'role/16', 'geerlingguy.pip' FROM repositories r WHERE r.key = 'npm-a'`)
 	key, _ := testenv.VersionKey(t, "npm", "1.0.0")
 	st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease) SELECT id, '1.0.0', '1.0.0', $1, false FROM packages`, key)
+	st.FoldText()
 	st.Exec(`ANALYZE packages`)
 	st.Exec(`ANALYZE package_versions`)
 
-	t.Run("R-API-064 the generated column holds the words of the lower-cased name", func(t *testing.T) {
+	t.Run("R-API-064 the generated column holds the folded words of the name", func(t *testing.T) {
 		if got := st.Text(`SELECT name_words::text FROM packages WHERE name = 'microsoft.extensions.logging'`); got != `'extensions':2 'logging':3 'microsoft':1` {
 			t.Fatalf("name_words = %s", got)
 		}
@@ -70,9 +71,9 @@ func TestR_API_064_ThePackageStatementsUseTheirIndexes(t *testing.T) {
 	for _, c := range []struct {
 		name, statement, index, values string
 	}{
-		{"statement A", "SearchPackagesByPrefix", "packages_name_lower", `'` + repos + `', '@acme/ui', '@acme/uj', '{}', 201`},
+		{"statement A", "SearchPackagesByPrefix", "packages_name_fold", `'` + repos + `', '@acme/ui', '@acme/uj', '{}', 201`},
 		{"statement B", "SearchPackagesByWords", "packages_name_words", `'` + repos + `', '''kit'':*', '{}', '{}', 201`},
-		{"statement B by a display name's word", "SearchPackagesByWords", "packages_display_words", `'` + repos + `', '''geerlingguy'':*', '{}', '{}', 201`},
+		{"statement B by a display name's word", "SearchPackagesByWords", "packages_name_words", `'` + repos + `', '''geerlingguy'':*', '{}', '{}', 201`},
 	} {
 		text := statementText(t, c.statement)
 		t.Run("R-API-064 "+c.name+" reads "+c.index, func(t *testing.T) {
@@ -82,9 +83,7 @@ func TestR_API_064_ThePackageStatementsUseTheirIndexes(t *testing.T) {
 		})
 	}
 	t.Run("R-API-064 a display name that is more than the name's casing is found by its words", func(t *testing.T) {
-		got := st.Text(`SELECT string_agg(name, ',') FROM packages
-		                 WHERE to_tsvector('simple'::regconfig, regexp_replace(lower(display_name), '[^a-z0-9]+', ' ', 'g')) @@ to_tsquery('simple', 'geerlingguy:*')
-		                   AND lower(display_name) <> lower(name)`)
+		got := st.Text(`SELECT string_agg(name, ',') FROM packages WHERE name_words @@ to_tsquery('simple', 'geerlingguy:*')`)
 		if got != "role/16" {
 			t.Fatalf("matched %q", got)
 		}

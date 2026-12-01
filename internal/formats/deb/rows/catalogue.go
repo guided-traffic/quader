@@ -15,7 +15,7 @@ type CatalogueSuite struct {
 // CatalogueQuery asks the parsed binary indexes for names.
 type CatalogueQuery struct {
 	RepoID int64
-	// Patterns are the query's words as ILIKE patterns with their wildcards escaped by "\" (CataloguePattern); every one must match.
+	// Patterns are the query's words as patterns that find them in any case (CataloguePattern); every one must match.
 	// None lists every name.
 	Patterns []string
 	// NamesOnly matches the name and Provides only (apt-cache --names-only).

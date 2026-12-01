@@ -56,12 +56,12 @@ SELECT b.architecture, b.item_id, COALESCE(c.state, '')::text AS state, COALESCE
  ORDER BY b.architecture;
 
 -- name: DebContentsFileList :many
--- A page of the kept file list of a package file, in the archive's order, the entries whose path contains the text (compared without
--- case; an empty text matches every entry), each with the number of entries that match.
+-- A page of the kept file list of a package file, in the archive's order, the entries whose path contains the text (in any case:
+-- needle is textfold.Pattern of it, Q-HA-511; an empty text matches every entry), each with the number of entries that match.
 SELECT f.value::text AS entry, count(*) OVER ()::bigint AS matched
   FROM deb_contents c, jsonb_array_elements(c.files) WITH ORDINALITY AS f(value, ord)
  WHERE c.item_id = sqlc.arg(item_id)::bigint
-   AND (sqlc.arg(needle)::text = '' OR strpos(lower(f.value->>'p'), lower(sqlc.arg(needle)::text)) > 0)
+   AND (sqlc.arg(needle)::text = '' OR f.value->>'p' ~ sqlc.arg(needle)::text)
  ORDER BY f.ord
 OFFSET sqlc.arg(row_offset)::bigint
  LIMIT sqlc.arg(row_limit)::bigint;

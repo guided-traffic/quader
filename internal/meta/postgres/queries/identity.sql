@@ -102,7 +102,8 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
 -- while its lockout is in force, R-AUTH-038) or ''; origin and group are '' for any;
 -- external_filter is 'true', 'false' or '' and compares the user's status (its own flag or a group that marks its members
 -- external, R-AUTH-044); admin is 'true', 'false' or '' (the user holds the role admin directly or through
--- a group, or is the break-glass account).
+-- a group, or is the break-glass account). query, here and in the other lists of principals, is textfold.Pattern of the text
+-- (Q-HA-511): a fragment of the name, or here of the e-mail address, in any case, each code point a bracket of escapes.
 SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
        u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
@@ -117,7 +118,7 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
           u.external OR (NOT u.is_break_glass AND EXISTS (
             SELECT 1 FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id
              WHERE m.member_id = p.id AND ug.members_external))))
-   AND (sqlc.arg(query)::text = '' OR p.name ILIKE '%' || sqlc.arg(query)::text || '%' OR u.email ILIKE '%' || sqlc.arg(query)::text || '%')
+   AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text OR u.email ~ sqlc.arg(query)::text)
    AND (sqlc.arg(status)::text = ''
         OR (sqlc.arg(status)::text = 'locked' AND u.is_break_glass
             AND EXISTS (SELECT 1 FROM auth_lockout l WHERE l.account_key = 'break-glass' AND l.locked_until > now()))
@@ -293,7 +294,7 @@ SELECT p.id::text AS id, p.name, g.description, g.auto_join, g.sync_detached, g.
        (SELECT count(DISTINCT m.member_id) FROM group_membership m WHERE m.group_id = p.id) AS member_count
   FROM principal p JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group' AND p.name > sqlc.arg(after)::text
-   AND (sqlc.arg(query)::text = '' OR p.name ILIKE '%' || sqlc.arg(query)::text || '%')
+   AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text)
    AND (sqlc.arg(origin)::text = '' OR g.origin = sqlc.arg(origin)::text)
  ORDER BY p.name
  LIMIT sqlc.arg(max_rows)::int;
@@ -446,7 +447,7 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.descripti
   LEFT JOIN repositories r ON r.id = s.repository_id
   LEFT JOIN service_account_repository_grant g ON g.service_account_id = p.id
  WHERE p.kind = 'service_account' AND p.name > sqlc.arg(after)::text
-   AND (sqlc.arg(query)::text = '' OR p.name ILIKE '%' || sqlc.arg(query)::text || '%')
+   AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text)
    AND (sqlc.arg(project)::text = '' OR pr.key = sqlc.arg(project)::text)
  ORDER BY p.name
  LIMIT sqlc.arg(max_rows)::int;
@@ -462,7 +463,7 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.descripti
   JOIN project pr ON pr.id = s.project_id
  WHERE p.kind = 'service_account' AND pr.key = sqlc.arg(project)::text AND s.repository_id IS NULL
    AND p.name > sqlc.arg(after)::text
-   AND (sqlc.arg(query)::text = '' OR substr(p.name, char_length(pr.key) + 2) ILIKE '%' || sqlc.arg(query)::text || '%')
+   AND (sqlc.arg(query)::text = '' OR substr(p.name, char_length(pr.key) + 2) ~ sqlc.arg(query)::text)
  ORDER BY p.name
  LIMIT sqlc.arg(max_rows)::int;
 
@@ -479,7 +480,7 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.descripti
  WHERE p.kind = 'service_account' AND s.repository_id = sqlc.arg(repository_id)::bigint
    AND p.name > sqlc.arg(after)::text
    AND (sqlc.arg(query)::text = ''
-        OR substr(p.name, char_length(pr.key) + char_length(r.key) + 3) ILIKE '%' || sqlc.arg(query)::text || '%')
+        OR substr(p.name, char_length(pr.key) + char_length(r.key) + 3) ~ sqlc.arg(query)::text)
  ORDER BY p.name
  LIMIT sqlc.arg(max_rows)::int;
 

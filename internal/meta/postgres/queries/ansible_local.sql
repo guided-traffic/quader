@@ -3,21 +3,29 @@
 
 -- name: AnsibleUpsertVersion :exec
 -- The row of a stored version. A row of the same number is replaced by the one the commit under the package row lock decided on; the
--- time and the principal of the first publish stay.
+-- time and the principal of the first publish stay. search_a, search_b and search_c are the folded words of the namespace and name, of
+-- the tags and of the description (CollectionSearch, Q-HA-511), of which the row's search vector is built (R-ANS-057).
 INSERT INTO ansible_collection_versions (repo_id, name, version, sort_key, item_id, sha256, size, requires_ansible, dependencies,
-                                         collection_info, published_by, published_at)
+                                         collection_info, published_by, published_at, search)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(sort_key)::bytea, sqlc.arg(item_id)::bigint,
         sqlc.arg(sha256)::bytea, sqlc.arg(size)::bigint, sqlc.arg(requires_ansible)::text, sqlc.arg(dependencies)::jsonb,
-        sqlc.arg(collection_info)::jsonb, sqlc.arg(published_by)::text, sqlc.arg(published_at))
+        sqlc.arg(collection_info)::jsonb, sqlc.arg(published_by)::text, sqlc.arg(published_at),
+        setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_a)::text), 'A')
+        || setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_b)::text), 'B')
+        || setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_c)::text), 'C'))
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET sort_key = EXCLUDED.sort_key, item_id = EXCLUDED.item_id, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       requires_ansible = EXCLUDED.requires_ansible, dependencies = EXCLUDED.dependencies, collection_info = EXCLUDED.collection_info;
+       requires_ansible = EXCLUDED.requires_ansible, dependencies = EXCLUDED.dependencies, collection_info = EXCLUDED.collection_info,
+       search = EXCLUDED.search;
 
 -- name: AnsibleRewriteVersion :execrows
 -- The reindex rewrites what the archive says (R-ANS-012); the item, the digest, the time and the principal are the item's.
 UPDATE ansible_collection_versions
    SET sort_key = sqlc.arg(sort_key)::bytea, requires_ansible = sqlc.arg(requires_ansible)::text,
-       dependencies = sqlc.arg(dependencies)::jsonb, collection_info = sqlc.arg(collection_info)::jsonb
+       dependencies = sqlc.arg(dependencies)::jsonb, collection_info = sqlc.arg(collection_info)::jsonb,
+       search = setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_a)::text), 'A')
+        || setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_b)::text), 'B')
+        || setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_c)::text), 'C')
  WHERE item_id = sqlc.arg(item_id)::bigint
    AND (sort_key, requires_ansible, dependencies, collection_info)
        IS DISTINCT FROM (sqlc.arg(sort_key)::bytea, sqlc.arg(requires_ansible)::text, sqlc.arg(dependencies)::jsonb, sqlc.arg(collection_info)::jsonb);
@@ -26,15 +34,19 @@ UPDATE ansible_collection_versions
 -- The reindex creates the row of an archive that has none from the archive's manifest and from the item: its blob, its size, its time
 -- and its principal (R-ANS-012).
 INSERT INTO ansible_collection_versions (repo_id, name, version, sort_key, item_id, sha256, size, requires_ansible, dependencies,
-                                         collection_info, published_by, published_at)
+                                         collection_info, published_by, published_at, search)
 SELECT i.repo_id, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(sort_key)::bytea, i.id, i.blob_sha256, COALESCE(i.size, 0),
        sqlc.arg(requires_ansible)::text, sqlc.arg(dependencies)::jsonb, sqlc.arg(collection_info)::jsonb,
-       COALESCE(i.created_by::text, '00000000-0000-0000-0000-000000000000'), i.created_at
+       COALESCE(i.created_by::text, '00000000-0000-0000-0000-000000000000'), i.created_at,
+       setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_a)::text), 'A')
+       || setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_b)::text), 'B')
+       || setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_c)::text), 'C')
   FROM items i
  WHERE i.id = sqlc.arg(item_id)::bigint AND i.blob_sha256 IS NOT NULL
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET sort_key = EXCLUDED.sort_key, item_id = EXCLUDED.item_id, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       requires_ansible = EXCLUDED.requires_ansible, dependencies = EXCLUDED.dependencies, collection_info = EXCLUDED.collection_info;
+       requires_ansible = EXCLUDED.requires_ansible, dependencies = EXCLUDED.dependencies, collection_info = EXCLUDED.collection_info,
+       search = EXCLUDED.search;
 
 -- name: AnsibleGetVersion :many
 SELECT repo_id, name, version, sort_key, item_id, sha256, size, requires_ansible, dependencies, collection_info, published_by, published_at
@@ -194,27 +206,20 @@ SELECT pv.id AS version_id
 -- The generic versions of the repositories (by key) that match, each with its rank (0 to 999): with a query, every word of it begins a
 -- word of the collection's namespace and name (weight A), of its tags (B) or of its description (C), the full-text configuration of
 -- the documentation search ('simple', R-ANS-036), ranked by ts_rank (R-ANS-057, Q-ANS-120); with a keyword, its tags hold it (rank
--- 0). query is a to_tsquery text built of runs of a to z and 0 to 9 only ('w1':* & 'w2':*), so no operator of the tsquery syntax
--- reaches it from a request. The vector is the expression of the index ansible_collection_versions_search (migration 00138), written
--- here word for word, and reads the matching rows through the index first (MATERIALIZED), then joins them to the repositories asked:
--- the vector built per row took 447 ms with 50,000 collections (the measurement in docs/developer/packages.md). The two branches are apart (UNION ALL), so
--- the query's branch keeps the index in a generic plan; an empty query or keyword switches its branch off.
+-- 0). query is a to_tsquery text of the folded words of the text (textfold.PrefixQuery: 'w1':* & 'w2':*), so no operator of the tsquery
+-- syntax reaches it from a request. The vector is the row's search column, built of folded words when the row was written (Q-HA-511),
+-- and the matching rows are read through its index ansible_collection_versions_search first (MATERIALIZED), then joined to the
+-- repositories asked: the vector built per row took 447 ms with 50,000 collections (the measurement in docs/developer/packages.md). The
+-- two branches are apart (UNION ALL), so the query's branch keeps the index in a generic plan; an empty query or keyword switches its
+-- branch off.
 WITH m AS MATERIALIZED (
   -- The matching rows through the index alone, before any join: a join that led from the repositories would read every version.
   -- The name in the collation of packages.name, so that the join below reads packages_repo_id_name_key by both columns.
   SELECT v.repo_id, (v.name COLLATE "default") AS name, v.version,
-         least(999, floor(1000 * ts_rank((setweight(to_tsvector('simple'::regconfig, translate(v.name, '._', '  ')), 'A')
-         || setweight(jsonb_to_tsvector('simple'::regconfig,
-              CASE WHEN jsonb_typeof(v.collection_info -> 'tags') = 'array' THEN v.collection_info -> 'tags' ELSE '[]'::jsonb END, '["string"]'), 'B')
-         || setweight(to_tsvector('simple'::regconfig, COALESCE(v.collection_info ->> 'description', '')), 'C')),
-               to_tsquery('simple', sqlc.arg(query)::text))))::integer AS rank
+         least(999, floor(1000 * ts_rank(v.search, to_tsquery('simple', sqlc.arg(query)::text))))::integer AS rank
     FROM ansible_collection_versions v
    WHERE sqlc.arg(query)::text <> ''
-     AND (setweight(to_tsvector('simple'::regconfig, translate(v.name, '._', '  ')), 'A')
-         || setweight(jsonb_to_tsvector('simple'::regconfig,
-              CASE WHEN jsonb_typeof(v.collection_info -> 'tags') = 'array' THEN v.collection_info -> 'tags' ELSE '[]'::jsonb END, '["string"]'), 'B')
-         || setweight(to_tsvector('simple'::regconfig, COALESCE(v.collection_info ->> 'description', '')), 'C'))
-         @@ to_tsquery('simple', sqlc.arg(query)::text)
+     AND v.search @@ to_tsquery('simple', sqlc.arg(query)::text)
 )
 SELECT pv.id AS version_id, m.rank
   FROM m
@@ -235,6 +240,25 @@ SELECT pv.id, 0
    AND v.collection_info -> 'tags' ? sqlc.arg(keyword)::text
  ORDER BY 1
  LIMIT sqlc.arg(row_limit)::int;
+
+-- name: AnsibleCollectionSearchPending :many
+-- The collection versions stored without their search vector (before migration 00172), at most max_rows: the migration Job's fill
+-- (TextFolds, Q-HA-511) folds their words in Go and writes them with AnsibleCollectionSearchSet.
+SELECT repo_id, (name COLLATE "C")::text AS name, (version COLLATE "C")::text AS version, collection_info
+  FROM ansible_collection_versions
+ WHERE search IS NULL
+ ORDER BY repo_id, name, version
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: AnsibleCollectionSearchSet :exec
+-- The search vectors of the versions by key, built of the folded words side by side (a: namespace and name, b: tags, c: description).
+UPDATE ansible_collection_versions v
+   SET search = setweight(to_tsvector('simple'::regconfig, f.a_words), 'A') || setweight(to_tsvector('simple'::regconfig, f.b_words), 'B')
+                || setweight(to_tsvector('simple'::regconfig, f.c_words), 'C')
+  FROM (SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(names)::text[]) AS name,
+               unnest(sqlc.arg(versions)::text[]) AS version, unnest(sqlc.arg(a_words)::text[]) AS a_words,
+               unnest(sqlc.arg(b_words)::text[]) AS b_words, unnest(sqlc.arg(c_words)::text[]) AS c_words) f
+ WHERE v.repo_id = f.repo_id AND v.name = f.name AND v.version = f.version;
 
 -- name: AnsibleViewStored :many
 -- The versions a local repository serves of a collection, newest first by precedence.

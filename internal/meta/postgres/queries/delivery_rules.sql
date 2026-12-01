@@ -54,8 +54,8 @@ SELECT p.name
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: DeliveryRulesList :many
--- One page of a repository's rules, newest first (R-CUR-006): the optional kind and effect, q a substring of the subject, and the
--- keyset of the previous page (created_at, id). The creator's name is joined.
+-- One page of a repository's rules, newest first (R-CUR-006): the optional kind and effect, q a substring of the subject in any case
+-- (textfold.Pattern of it, Q-HA-511), and the keyset of the previous page (created_at, id). The creator's name is joined.
 SELECT r.id, r.kind, r.pattern, r.name, r.version, r.effect, r.from_version, r.to_version, r.to_inclusive, r.note, r.request_id,
        r.created_by, r.created_at, COALESCE(p.name, '')::text AS created_by_name
   FROM remote_delivery_rules r
@@ -63,7 +63,7 @@ SELECT r.id, r.kind, r.pattern, r.name, r.version, r.effect, r.from_version, r.t
  WHERE r.repo_id = sqlc.arg(repo_id)::bigint
    AND (sqlc.arg(kind)::text = '' OR r.kind = sqlc.arg(kind)::text)
    AND (sqlc.arg(effect)::text = '' OR r.effect = sqlc.arg(effect)::text)
-   AND (sqlc.arg(q)::text = '' OR strpos(lower(COALESCE(r.pattern, r.name || COALESCE('@' || r.version, ''))), lower(sqlc.arg(q)::text)) > 0)
+   AND (sqlc.arg(q)::text = '' OR COALESCE(r.pattern, r.name || COALESCE('@' || r.version, '')) ~ sqlc.arg(q)::text)
    AND (sqlc.arg(after_at)::text = ''
         OR (r.created_at, r.id) < (sqlc.arg(after_at)::text::timestamptz, sqlc.arg(after_id)::text::uuid))
  ORDER BY r.created_at DESC, r.id DESC

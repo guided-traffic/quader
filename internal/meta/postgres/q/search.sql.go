@@ -32,9 +32,9 @@ SELECT p.name, g.description
   FROM principal p
   JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group'
-   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(lower(p.name), t) = 0)
- ORDER BY CASE WHEN lower(p.name) = $2::text THEN 0
-               WHEN starts_with(lower(p.name), $2::text) THEN 1
+   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(p.name, t) = 0)
+ ORDER BY CASE WHEN p.name = $2::text THEN 0
+               WHEN starts_with(p.name, $2::text) THEN 1
                ELSE 3 END,
           p.name COLLATE "C"
  LIMIT $3::int
@@ -51,8 +51,9 @@ type SearchGroupsRow struct {
 	Description string
 }
 
-// The groups of which every term is part of the lower-cased name, best first: 0 the name equals the text, 1 it starts with it,
-// 3 any other; then by name. At most max_rows.
+// The groups of which every term is part of the name, best first: 0 the name equals the text, 1 it starts with it, 3 any other; then
+// by name. A group's name holds no capital letter (R-AUTH-018), so the folded terms and text are compared as they are. At most
+// max_rows.
 func (q *Queries) SearchGroups(ctx context.Context, arg SearchGroupsParams) ([]SearchGroupsRow, error) {
 	rows, err := q.db.Query(ctx, searchGroups, arg.Terms, arg.Text, arg.MaxRows)
 	if err != nil {
@@ -78,11 +79,11 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id
  WHERE p.repo_id = ANY($1::bigint[])
-   AND lower(p.name) COLLATE "C" >= $2::text
-   AND lower(p.name) COLLATE "C" < $3::text
+   AND p.name_fold >= $2::text
+   AND p.name_fold < $3::text
    AND EXISTS (SELECT 1 FROM package_version_listing pv
                 WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY($4::bigint[])) OFFSET 0)
- ORDER BY lower(p.name) COLLATE "C", r.format, p.repo_id
+ ORDER BY p.name_fold, r.format, p.repo_id
  LIMIT $5::int
 `
 
@@ -102,12 +103,12 @@ type SearchPackagesByPrefixRow struct {
 	Format      string
 }
 
-// Statement A of R-API-064: the packages whose lower-cased name starts with the text, in the repositories the caller reads whole
-// or in part, in the order of packages_name_lower. low is the text and high the least string above every string that starts with
-// it: in byte order a name starts with the text exactly when it lies in [low, high), and the bounds are values, not a pattern, so
-// the B-tree serves a generic plan too and no character of the text is an operator. A package needs a live version its format
-// serves (withheld are the versions the formats do not serve, as on GET /api/v1/packages), checked per candidate: OFFSET 0 keeps the
-// EXISTS a check per row, which the planner otherwise flattened into a join that read every version of the installation and every
+// Statement A of R-API-064: the packages whose folded name starts with the folded text (name_fold, Q-HA-511), in the repositories the
+// caller reads whole or in part, in the order of packages_name_fold. low is the text and high the least string above every string that
+// starts with it: in byte order a name starts with the text exactly when it lies in [low, high), and the bounds are values, not a
+// pattern, so the B-tree serves a generic plan too and no character of the text is an operator. A package needs a live version its
+// format serves (withheld are the versions the formats do not serve, as on GET /api/v1/packages), checked per candidate: OFFSET 0 keeps
+// the EXISTS a check per row, which the planner otherwise flattened into a join that read every version of the installation and every
 // package by its id before the first candidate (about 100 ms with 50,000 packages, whatever the text).
 func (q *Queries) SearchPackagesByPrefix(ctx context.Context, arg SearchPackagesByPrefixParams) ([]SearchPackagesByPrefixRow, error) {
 	rows, err := q.db.Query(ctx, searchPackagesByPrefix,
@@ -146,14 +147,11 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id
  WHERE p.repo_id = ANY($1::bigint[])
-   AND (p.name_words @@ to_tsquery('simple'::regconfig, $2::text)
-        OR (lower(p.display_name) <> lower(p.name)
-            AND to_tsvector('simple'::regconfig, regexp_replace(lower(p.display_name), '[^a-z0-9]+', ' ', 'g'))
-                @@ to_tsquery('simple'::regconfig, $2::text)))
+   AND p.name_words @@ to_tsquery('simple'::regconfig, $2::text)
    AND NOT (p.id = ANY($3::bigint[]))
    AND EXISTS (SELECT 1 FROM package_version_listing pv
                 WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY($4::bigint[])) OFFSET 0)
- ORDER BY lower(p.name) COLLATE "C", r.format, p.repo_id
+ ORDER BY p.name_fold, r.format, p.repo_id
  LIMIT $5::int
 `
 
@@ -173,13 +171,12 @@ type SearchPackagesByWordsRow struct {
 	Format      string
 }
 
-// Statement B of R-API-064: the packages each of whose query words begins a word of the name (packages_name_words) or of a display
-// name that is more than the name's casing (packages_display_words, 00135: an Ansible role's <owner>.<name>), in the same
-// repositories, without the packages of statement A (skip). query is a to_tsquery text built from runs of a to z and 0 to 9 of
-// the text only ('w1':* & 'w2':*), so no operator of the tsquery syntax reaches it from a request. It runs after
-// SearchCustomPlans: planned for its text, it reads packages_name_words for a rare word and may walk packages_name_lower for a
-// word so common that the first max_rows names in order hold enough matches. Its check of a served version is statement A's, per
-// candidate.
+// Statement B of R-API-064: the packages each of whose query words begins a word of the name or of the display name (packages.name_words,
+// the vector of search_words: the folded words of both, Q-HA-511; an Ansible role's display name is <owner>.<name>), in the same
+// repositories, without the packages of statement A (skip). query is a to_tsquery text of the folded words of the text
+// (textfold.PrefixQuery: 'w1':* & 'w2':*), so no operator of the tsquery syntax reaches it from a request. It runs after
+// SearchCustomPlans: planned for its text, it reads packages_name_words for a rare word and may walk packages_name_fold for a word so
+// common that the first max_rows names in order hold enough matches. Its check of a served version is statement A's, per candidate.
 func (q *Queries) SearchPackagesByWords(ctx context.Context, arg SearchPackagesByWordsParams) ([]SearchPackagesByWordsRow, error) {
 	rows, err := q.db.Query(ctx, searchPackagesByWords,
 		arg.Repos,
@@ -252,9 +249,9 @@ SELECT p.name, s.description, coalesce(pr.key, '')::text AS project_key
   JOIN service_account s ON s.principal_id = p.id
   LEFT JOIN project pr ON pr.id = s.project_id
  WHERE p.kind = 'service_account' AND p.status = 'active'
-   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(lower(p.name), t) = 0)
- ORDER BY CASE WHEN lower(p.name) = $2::text THEN 0
-               WHEN starts_with(lower(p.name), $2::text) THEN 1
+   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(p.name, t) = 0)
+ ORDER BY CASE WHEN p.name = $2::text THEN 0
+               WHEN starts_with(p.name, $2::text) THEN 1
                ELSE 3 END,
           p.name COLLATE "C"
  LIMIT $3::int
@@ -272,9 +269,10 @@ type SearchServiceAccountsRow struct {
 	ProjectKey  string
 }
 
-// The service accounts of which every term is part of the lower-cased name, active only, best first: 0 the name equals the text,
-// 1 it starts with it, 3 any other; then by name. A project's account (<project key>/<name>, Q-AUTHZ-209) matches by its stored
-// name; project_key is empty for an instance-wide account. At most max_rows.
+// The service accounts of which every term is part of the name, active only, best first: 0 the name equals the text, 1 it starts with
+// it, 3 any other; then by name. A name holds no capital letter (R-AUTH-020), so the folded terms and text are compared as they are. A
+// project's account (<project key>/<name>, Q-AUTHZ-209) matches by its stored name; project_key is empty for an instance-wide account.
+// At most max_rows.
 func (q *Queries) SearchServiceAccounts(ctx context.Context, arg SearchServiceAccountsParams) ([]SearchServiceAccountsRow, error) {
 	rows, err := q.db.Query(ctx, searchServiceAccounts, arg.Terms, arg.Text, arg.MaxRows)
 	if err != nil {
@@ -302,20 +300,23 @@ SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabl
   JOIN app_user u ON u.principal_id = p.id
   LEFT JOIN user_avatars a ON a.user_id = p.id
  WHERE p.kind = 'user'
-   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t
-                    WHERE strpos(lower(p.name), t) = 0 AND strpos(lower(coalesce(u.display_name, '')), t) = 0)
- ORDER BY CASE WHEN lower(p.name) = $2::text THEN 0
-               WHEN starts_with(lower(p.name), $2::text) THEN 1
-               WHEN strpos(' ' || regexp_replace(lower(coalesce(u.display_name, '')), '\s+', ' ', 'g'), ' ' || $2::text) > 0 THEN 2
+   AND NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality($1::text[])) AS i
+                    WHERE strpos(p.name, ($1::text[])[i]) = 0
+                      AND coalesce(u.display_name, '') !~ ($2::text[])[i])
+ ORDER BY CASE WHEN p.name = $3::text THEN 0
+               WHEN starts_with(p.name, $3::text) THEN 1
+               WHEN coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || $4::text) THEN 2
                ELSE 3 END,
           p.name COLLATE "C"
- LIMIT $3::int
+ LIMIT $5::int
 `
 
 type SearchUsersParams struct {
-	Terms   []string
-	Text    string
-	MaxRows int32
+	Terms       []string
+	Patterns    []string
+	Text        string
+	TextPattern string
+	MaxRows     int32
 }
 
 type SearchUsersRow struct {
@@ -326,12 +327,20 @@ type SearchUsersRow struct {
 	AvatarSha256 string
 }
 
-// The users of which every term is part of the lower-cased username or display name, best first by the ranks of R-API-062: 0 the
-// username equals the text, 1 it starts with it, 2 the display name or one of its words starts with it, 3 any other; then by
-// username. At most max_rows; the caller asks for one more than it shows. The avatar's digest is what a field that names a person
-// shows beside the name (R-UI-150).
+// The users of which every term is part of the username or of the display name, best first by the ranks of R-API-062: 0 the username
+// equals the text, 1 it starts with it, 2 the display name or one of its words starts with it, 3 any other; then by username. A
+// username holds no capital letter (R-AUTH-007), so it is compared with the folded terms and text; the display name is matched by the
+// patterns of textfold (terms side by side with their patterns, text_pattern the text's), so a letter outside ASCII matches in either
+// case (Q-HA-511). At most max_rows; the caller asks for one more than it shows. The avatar's digest is what a field that names a
+// person shows beside the name (R-UI-150).
 func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]SearchUsersRow, error) {
-	rows, err := q.db.Query(ctx, searchUsers, arg.Terms, arg.Text, arg.MaxRows)
+	rows, err := q.db.Query(ctx, searchUsers,
+		arg.Terms,
+		arg.Patterns,
+		arg.Text,
+		arg.TextPattern,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}

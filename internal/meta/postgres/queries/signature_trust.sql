@@ -46,7 +46,7 @@ SELECT anchor_epoch FROM signature_settings WHERE id FOR SHARE;
 
 -- name: SignatureAnchors :many
 -- Anchors by id (0: any), by scope ('': every scope but project; 'project': every project's; else that scope) and by project ('': any),
--- in scope order and then by title, with the project's key, the creator's name and the number of signatures the anchor knows: in the
+-- in scope order and then by id (the caller orders a scope's anchors by their folded title, Q-HA-511), with the project's key, the creator's name and the number of signatures the anchor knows: in the
 -- installation's scope, or for a project anchor in its project's.
 SELECT a.id, a.scope, COALESCE(a.project_id::text, '')::text AS project_id, COALESCE(pr.key, '')::text AS project_key, a.key,
        a.title, a.kind, a.material, a.enabled, COALESCE(a.note, '')::text AS note, a.version, a.created_at, a.updated_at,
@@ -60,7 +60,7 @@ SELECT a.id, a.scope, COALESCE(a.project_id::text, '')::text AS project_id, COAL
    AND (sqlc.arg(project_id)::text = '' OR a.project_id::text = sqlc.arg(project_id)::text)
    AND (sqlc.arg(id)::bigint <> 0 OR sqlc.arg(project_id)::text <> ''
         OR (sqlc.arg(scope)::text = '' AND a.scope <> 'project') OR a.scope = sqlc.arg(scope)::text)
- ORDER BY CASE a.scope WHEN 'shipped' THEN 0 WHEN 'configuration' THEN 1 WHEN 'installation' THEN 2 ELSE 3 END, lower(a.title), a.id;
+ ORDER BY CASE a.scope WHEN 'shipped' THEN 0 WHEN 'configuration' THEN 1 WHEN 'installation' THEN 2 ELSE 3 END, a.id;
 
 -- name: SignatureAnchorLock :many
 -- One anchor, locked for a change.
@@ -144,7 +144,7 @@ SELECT DISTINCT r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.for
 -- name: SignatureFindings :many
 -- One page of findings, newest first (R-SIG-038): invalid signatures with an attachment, found when they were checked, and signatures
 -- whose installation trust row is blocked, found when it was computed; within the repositories asked (all_repos, or repo_ids), one
--- repository (repo_id, 0 none), a fragment of the signer's text or a key ID (q), after the cursor (after_at, after_id).
+-- repository (repo_id, 0 none), a fragment of the signer's text or a key ID in any case (q, textfold.Pattern of it, Q-HA-511), after the cursor (after_at, after_id).
 SELECT f.signature_id, f.kind, f.scheme, f.role, f.reason, f.signer, f.subject_sha256, f.subject_name, f.found_at, f.block_id
   FROM (SELECT s.id AS signature_id, 'invalid'::text AS kind, o.scheme, s.role, COALESCE(s.reason, '')::text AS reason, s.signer,
                s.subject_sha256, COALESCE(s.subject_name, '')::text AS subject_name,
@@ -163,8 +163,8 @@ SELECT f.signature_id, f.kind, f.scheme, f.role, f.reason, f.signer, f.subject_s
                 WHERE a.signature_id = f.signature_id
                   AND (sqlc.arg(all_repos)::boolean OR a.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]))
                   AND (sqlc.arg(repo_id)::bigint = 0 OR a.repo_id = sqlc.arg(repo_id)::bigint))
-   AND (sqlc.arg(q)::text = '' OR strpos(lower(COALESCE(f.signer::text, '')), lower(sqlc.arg(q)::text)) > 0
-        OR EXISTS (SELECT 1 FROM unnest(f.key_ids) k WHERE strpos(lower(k), lower(sqlc.arg(q)::text)) > 0))
+   AND (sqlc.arg(q)::text = '' OR COALESCE(f.signer::text, '') ~ sqlc.arg(q)::text
+        OR EXISTS (SELECT 1 FROM unnest(f.key_ids) k WHERE k ~ sqlc.arg(q)::text))
    AND (sqlc.arg(after_at)::text = ''
         OR (f.found_at, f.signature_id) < (NULLIF(sqlc.arg(after_at)::text, '')::timestamptz, sqlc.arg(after_id)::bigint))
  ORDER BY f.found_at DESC, f.signature_id DESC

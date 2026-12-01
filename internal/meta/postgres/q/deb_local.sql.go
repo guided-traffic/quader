@@ -403,7 +403,7 @@ SELECT DISTINCT i.version_id
   JOIN repositories r ON r.id = b.repo_id
   JOIN project rp ON rp.id = r.project_id
  WHERE (rp.key || '/' || r.key) = ANY($1::text[]) AND i.trashed_at IS NULL AND i.version_id IS NOT NULL
-   AND strpos(lower(b.control), lower($2::text)) > 0
+   AND b.control ~ $2::text
  ORDER BY i.version_id
  LIMIT $3::bigint
 `
@@ -414,7 +414,7 @@ type DebFindVersionsParams struct {
 	MaxRows int64
 }
 
-// The versions of the repositories whose control data contains the text.
+// The versions of the repositories whose control data contains the text in any case (needle is textfold.Pattern of it, Q-HA-511).
 func (q *Queries) DebFindVersions(ctx context.Context, arg DebFindVersionsParams) ([]pgtype.Int8, error) {
 	rows, err := q.db.Query(ctx, debFindVersions, arg.Repos, arg.Needle, arg.MaxRows)
 	if err != nil {

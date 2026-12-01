@@ -35,10 +35,11 @@ func (s remoteStore) PutCachedVersion(ctx context.Context, tx meta.Tx, v rows.Ve
 	if len(v.CollectionInfo) == 0 {
 		v.CollectionInfo = json.RawMessage(`{}`)
 	}
+	sa, sb, sc := CollectionSearch(v.Name, v.CollectionInfo)
 	if err := qs.AnsibleUpsertVersion(ctx, q.AnsibleUpsertVersionParams{
 		RepoID: v.RepoID, Name: v.Name, Version: v.Version, SortKey: v.SortKey, ItemID: v.ItemID, Sha256: v.SHA256[:], Size: v.Size,
 		RequiresAnsible: v.RequiresAnsible, Dependencies: depsJSON, CollectionInfo: v.CollectionInfo, PublishedBy: noActor,
-		PublishedAt: stamp(v.PublishedAt),
+		PublishedAt: stamp(v.PublishedAt), SearchA: sa, SearchB: sb, SearchC: sc,
 	}); err != nil {
 		return err
 	}
