@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,430 spec requirements:
-813 cover catalog features, 617 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,431 spec requirements:
+813 cover catalog features, 618 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>617 requirements</summary>
+<summary>618 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3571,6 +3571,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-STOR-046 | Storage work per role and across replicas | MVP | [storage.md](../spec/storage.md) |
 | R-STOR-047 | Storage state in backups and restores | MVP | [storage.md](../spec/storage.md) |
 | R-VULN-014 | History and retention | MVP | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
+| R-VULN-054 | A write of findings is announced to what renders public state | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-038 | The grade of a version | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-039 | The grade in the API | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-040 | How many open findings of a version have a fix | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |

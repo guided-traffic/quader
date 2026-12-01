@@ -39,6 +39,9 @@ type Options struct {
 	// give the policy under which a change sets or lifts a block.
 	Enabled     bool
 	Enforcement vuln.Enforcement
+	// FindingsChanged is told, in the transaction of a change, of the repository whose finding changed, so that the signal
+	// vuln_findings is published after the commit (R-VULN-054); nil tells nobody.
+	FindingsChanged func(tx meta.Tx, repoID int64)
 }
 
 // Service changes the status of findings.
@@ -255,6 +258,9 @@ func (s *Service) one(ctx context.Context, tx meta.Tx, a Actor, l store.Locked, 
 	}
 	if err != nil {
 		return Result{}, err
+	}
+	if s.o.FindingsChanged != nil {
+		s.o.FindingsChanged(tx, l.RepoID)
 	}
 	block := blockChange(p, l, to)
 	if err := s.record(ctx, tx, a, l, to, reason, bulk, block); err != nil {

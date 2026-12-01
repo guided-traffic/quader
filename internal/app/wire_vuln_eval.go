@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"strconv"
 
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/evaluate"
 )
@@ -56,13 +59,29 @@ func (a *App) wireVulnEvaluation(_ context.Context, in infra, rp repositoryArea,
 			}
 			return nil
 		},
-		Log: a.log.With("component", "vuln-evaluate"),
+		FindingsChanged: findingsChanged(in.signals),
+		Log:             a.log.With("component", "vuln-evaluate"),
 	})
 	if err != nil {
 		return err
 	}
 	out.evaluator = svc
 	return nil
+}
+
+// findingsChanged attaches the signal vuln_findings to a transaction that wrote findings (R-VULN-054): the decimal id of the repository,
+// none for a write that names no one repository. Without the replica's signals it tells nobody.
+func findingsChanged(signals *cluster.Signals) func(tx meta.Tx, repoID int64) {
+	if signals == nil {
+		return nil
+	}
+	return func(tx meta.Tx, repoID int64) {
+		payload := ""
+		if repoID != 0 {
+			payload = strconv.FormatInt(repoID, 10)
+		}
+		signals.Notify(tx, cluster.AreaVulnFindings, payload)
+	}
 }
 
 // evaluation returns the evaluation service of the replica's area; false until the area is wired.

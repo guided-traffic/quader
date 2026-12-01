@@ -70,6 +70,8 @@ func (s *Service) ApplyImage(ctx context.Context, tx meta.Tx, in ImageApply) err
 	if err != nil || !found {
 		return err
 	}
+	// The detection is recorded in this transaction (the image's check and its operating system), whether or not a finding changes.
+	s.changed(tx, in.RepoID)
 	eco := Ecosystem{Name: advisory.EcosystemOCI}
 	rv, err := viewOfRow(row, eco)
 	if err != nil {
@@ -124,6 +126,9 @@ func (s *Service) ResolveImageFindings(ctx context.Context, tx meta.Tx, ids []st
 	if err != nil {
 		return err
 	}
+	if len(done) > 0 {
+		s.changed(tx, 0)
+	}
 	return s.resolvedEvents(ctx, ev, done, vuln.ResolvedVersionRemoved)
 }
 
@@ -136,6 +141,9 @@ func (s *Service) ResolveImageRepository(ctx context.Context, tx meta.Tx, repoID
 	done, err := ev.ResolveRepo(ctx, repoID)
 	if err != nil {
 		return err
+	}
+	if len(done) > 0 {
+		s.changed(tx, repoID)
 	}
 	return s.resolvedEvents(ctx, ev, done, vuln.ResolvedScanningDisabled)
 }

@@ -161,6 +161,9 @@ func (s *Service) OnVersionsRemoved(ctx context.Context, tx meta.Tx, versionIDs 
 	if err != nil {
 		return err
 	}
+	if len(done) > 0 {
+		s.changed(tx, 0)
+	}
 	return s.resolvedEvents(ctx, ev, done, vuln.ResolvedVersionRemoved)
 }
 

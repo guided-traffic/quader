@@ -359,12 +359,12 @@ func catalogueTriggerAreas() []string {
 	}
 }
 
-// catalogueTriggerSignals are the signals after which the trigger starts a run: a package's metadata, a malware or a signature verdict,
-// and a Bastion's contact that reported a base URL none of its registration's replicas reported within the last 24 hours
+// catalogueTriggerSignals are the signals after which the trigger starts a run: a package's metadata, a malware or a signature verdict, a
+// write of findings (vuln_findings, R-VULN-054: an evaluation, an image scan's detection, a triage), and a Bastion's contact that reported a base URL none of its registration's replicas reported within the last 24 hours
 // (bastion_base_url, Q-BAS-499, R-BAS-135): a web interface switched on before its Bastion first connected, a Bastion that moved, or
 // a new deployment of a pair, which may move the stable base URL, is built within seconds of the contact.
 func catalogueTriggerSignals() []string {
-	return []string{cluster.AreaMetadataChanged, cluster.AreaMalwareVerdict, cluster.AreaSignatureVerdict, cluster.AreaBastionBaseURL}
+	return []string{cluster.AreaMetadataChanged, cluster.AreaMalwareVerdict, cluster.AreaSignatureVerdict, cluster.AreaVulnFindings, cluster.AreaBastionBaseURL}
 }
 
 // register hears the change areas through the cache registry. A change of a registration's configuration forgets the cached answer

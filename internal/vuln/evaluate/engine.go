@@ -52,6 +52,9 @@ type Options struct {
 	// ImageRescan is the image scanning's part of a rescan of a repository of the format oci, whose work is not this package's
 	// (R-VULN-011); nil skips such a repository. The composition root sets it after the image scanning exists.
 	ImageRescan func(ctx context.Context, repoID int64, enabled bool) error
+	// FindingsChanged is told, in the writing transaction, of a write of findings in a repository (0: in repositories the write does not
+	// name), so that the signal vuln_findings is published after the commit (R-VULN-054); nil tells nobody.
+	FindingsChanged func(tx meta.Tx, repoID int64)
 }
 
 // Service is the evaluation: the [vuln.Evaluator] port and the jobs. A replica builds one; it holds no state between calls
@@ -218,6 +221,27 @@ type run struct {
 	// affected are the affected entries of the names when the caller read them with its other reads (the commit hook, one round
 	// trip); nil makes evaluateNames read them.
 	affected *[]store.AffectedRow
+	// told are the repositories whose write of findings this run told of (wrote), once each.
+	told map[int64]bool
+}
+
+// wrote tells of a write of findings in a repository, once per run and repository (R-VULN-054).
+func (r *run) wrote(repoID int64) {
+	if r.told[repoID] {
+		return
+	}
+	if r.told == nil {
+		r.told = map[int64]bool{}
+	}
+	r.told[repoID] = true
+	r.s.changed(r.tx, repoID)
+}
+
+// changed tells the hook of a write of findings in tx (Options.FindingsChanged).
+func (s *Service) changed(tx meta.Tx, repoID int64) {
+	if s.o.FindingsChanged != nil && tx != nil {
+		s.o.FindingsChanged(tx, repoID)
+	}
 }
 
 // evaluateNames evaluates stored versions against the advisory data in tx: for the versions given (a commit) or every stored
@@ -354,6 +378,7 @@ func (r *run) apply(ctx context.Context, rv repoView, v store.StoredVersion, fou
 		if err := r.ev.Rekey(ctx, f.ID, to); err != nil {
 			return err
 		}
+		r.wrote(rv.ID)
 		if err := r.ev.AddEvent(ctx, f.ID, vuln.ChangeAdvisoryChanged, f.Status, f.Status, "", map[string]any{"canonicalId": map[string]string{"from": f.AdvisoryID, "to": to}}); err != nil {
 			return err
 		}
@@ -399,6 +424,9 @@ func (r *run) apply(ctx context.Context, rv repoView, v store.StoredVersion, fou
 	for _, reason := range []vuln.ResolvedReason{vuln.ResolvedWithdrawn, vuln.ResolvedNoLongerAffected} {
 		if err := r.resolve(ctx, byReason[reason], reason); err != nil {
 			return err
+		}
+		if len(byReason[reason]) > 0 {
+			r.wrote(rv.ID)
 		}
 	}
 	return nil
@@ -451,6 +479,7 @@ func (r *run) transition(ctx context.Context, f *store.Finding, decide func(cur 
 			return false, "", "", err
 		}
 		if set {
+			r.wrote(f.RepoID)
 			from = f.Status
 			f.Status, f.BeforeResolution, f.ResolvedReason = want, "", ""
 			f.Revision++
@@ -533,6 +562,7 @@ func (r *run) merge(ctx context.Context, rv repoView, v store.StoredVersion, m *
 	if err := r.ev.MergeInto(ctx, f.ID, g.ID); err != nil {
 		return err
 	}
+	r.wrote(rv.ID)
 	if err := r.ev.AddEvent(ctx, g.ID, vuln.ChangeAdvisoryChanged, g.Status, g.Status, "", map[string]any{
 		"canonicalId": map[string]string{"from": fromAdvisory, "to": g.AdvisoryID}, "mergedFinding": f.ID, "mergedStatus": string(fromStatus),
 	}); err != nil {
@@ -608,6 +638,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 			return err
 		}
 		if inserted {
+			r.wrote(v.RepoID)
 			if err := r.ev.AddEvent(ctx, nf.ID, vuln.ChangeDetected, "", vuln.StatusNeedsTriage, "", nil); err != nil {
 				return err
 			}
@@ -643,6 +674,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 		if err := r.ev.RefreshFinding(ctx, f.ID, nf); err != nil {
 			return err
 		}
+		r.wrote(v.RepoID)
 		f.Revision++
 		switch {
 		case !done:
@@ -665,6 +697,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 			if err := r.ev.RefreshFinding(ctx, f.ID, nf); err != nil {
 				return err
 			}
+			r.wrote(v.RepoID)
 			f.Revision++
 			if !done {
 				return nil
@@ -682,6 +715,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 		if err := r.ev.RefreshFinding(ctx, f.ID, nf); err != nil {
 			return err
 		}
+		r.wrote(v.RepoID)
 	}
 	if len(changed) > 0 && !bare {
 		if err := r.ev.AddEvent(ctx, f.ID, vuln.ChangeAdvisoryChanged, f.Status, f.Status, "", map[string]any{"changed": changed}); err != nil {

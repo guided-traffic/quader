@@ -111,6 +111,30 @@ func TestR_BAS_105_AContactWithANewBaseURLStartsTheBuilder(t *testing.T) {
 	}
 }
 
+// TestR_BAS_105_AFindingChangeStartsTheBuilder: an evaluation's writes of findings, an image scan's recorded detection and a triage raise
+// vuln_findings in their transactions (R-VULN-054), and the trigger starts a run within the debounce: a public package's grade and open
+// findings reach a Bastion's pages within seconds, not with the hourly run.
+func TestR_BAS_105_AFindingChangeStartsTheBuilder(t *testing.T) {
+	signals, err := cluster.NewSignals(cluster.SignalsOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, started := fakeTrigger(true, false)
+	tr.signals = signals
+	if err := tr.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tr.Stop(context.Background()) })
+	signals.Publish(cluster.AreaVulnFindings, "12")
+	deadline := time.Now().Add(2 * time.Second)
+	for started.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if started.Load() == 0 {
+		t.Fatal("a change of findings started no run")
+	}
+}
+
 // TestR_BAS_105_AReplicaThatStartsWithAChangedConfigurationStartsARun: a change of the configuration a run reads (the default
 // endpoint's auth.anonymous, server.additional_base_urls) applies only with a restart, so the trigger starts a run when its replica
 // starts while the store does not hold what a run would leave, and none while it does.

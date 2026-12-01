@@ -237,8 +237,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1429 since each release publishes its documentation as a container of its own (R-ARCH-039, one P1 requirement of the docs
 		// package D5).
 		// 1430 since tables of the same columns on one page share their column lines (R-UI-277, one P1 requirement of the aligned tables).
-		if len(m.Reqs) != 1430 || count[prioMVP] != 746 || count[prioP1] != 645 || count[prioP2] != 39 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1430 (746, 645, 39)",
+		// 1431 since a write of findings is announced to what renders public state (R-VULN-054, one P1 requirement of the status badges).
+		if len(m.Reqs) != 1431 || count[prioMVP] != 746 || count[prioP1] != 646 || count[prioP2] != 39 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1431 (746, 646, 39)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

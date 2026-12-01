@@ -6717,7 +6717,9 @@ Priority: **P1** · Covers: quader-only
   the changes that arrive during a run wait as the one job behind it. A replica that claims jobs (`worker`, `all`) runs it; it renders the
   packages of a registration with four workers in parallel.
 - **Triggers.** A run starts 5 s after a change that can change a catalogue (the debounce: one publish arrives as several signals and change
-  areas): the signals `metadata_changed`, `malware_verdict` and `signature_verdict`, and the change areas `repo_config`, `authz`,
+  areas): the signals `metadata_changed`, `malware_verdict`, `signature_verdict` and `vuln_findings` (a write of findings: an evaluation,
+  an image scan's detection, a triage, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-054; until 2026-12-01 such a change
+  waited for the hourly run), and the change areas `repo_config`, `authz`,
   `vuln_data`, `malware_database` and `malware_settings` (a new signature set in use and a change of the rescan settings, which change
   the catalogue's state, [Q-BAS-491](#q-bas-491--a-new-set-and-a-change-of-the-rescan-settings-start-the-builder-and-only-the-state-changes)),
   and `bastion_configuration`, which a change of a registration's switches `gui`, `docs` and `hideRepositories` raises (R-BAS-102,
@@ -6790,7 +6792,7 @@ Acceptance criteria:
   `TestR_BAS_105_AReplicaThatStartsWithAChangedConfigurationStartsARun` (a start with a drift starts one run, one without none),
   `TestR_BAS_102_SwitchingTheWebInterfaceOnStartsTheBuilder` (a change of `bastion_configuration` right after an answer that no web
   interface is on starts a run), `TestR_BAS_105_AContactWithANewBaseURLStartsTheBuilder` (the signal `bastion_base_url` starts a run,
-  0.01 s, no data), and
+  0.01 s, no data), `TestR_BAS_105_AFindingChangeStartsTheBuilder` (the signal `vuln_findings` starts a run, 0.01 s, no data), and
   `Drift` in `TestR_BAS_104_NothingIsBuiltWhileTheDefaultEndpointRefusesAnonymousRequests`, milliseconds.
 - Integration (`bastioniface`): `TestR_BAS_105_AContactThatBringsANewBaseURLRaisesTheBuildersSignal`
   ([contact_signal_test.go](../../test/integration/bastioniface/contact_signal_test.go): the first contact and a move raise

@@ -509,6 +509,9 @@ func (s *Service) rescanOnce(ctx context.Context, run JobRun, rv repoView, from 
 			if err != nil {
 				return err
 			}
+			if len(done) > 0 {
+				s.changed(tx, rv.ID)
+			}
 			return s.resolvedEvents(ctx, ev, done, vuln.ResolvedScanningDisabled)
 		})
 		return 0, err

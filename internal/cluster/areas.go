@@ -133,6 +133,7 @@ func init() {
 	// seeded by 00035_vulnerabilities.
 	// >>> M4b vulnerabilities
 	RegisterArea(Area{Name: AreaVulnData, Owner: "R-VULN-027", Class: ChangeArea, PayloadVersion: 1})
+	RegisterArea(Area{Name: AreaVulnFindings, Owner: "R-VULN-054", Class: SignalArea})
 	// <<< M4b vulnerabilities
 	//
 	// The signal area of the mirror's yield to client fetches (repositories-and-proxy.md, R-REPO-055).
@@ -259,6 +260,12 @@ const AreaCIIssuerKeys = "ci_issuer_keys"
 // `vuln_nuget_page`, keyed by the epoch, validates itself against it (R-VULN-018). The payload is
 // {"ecosystem": "npm", "epoch": 42}.
 const AreaVulnData = "vuln_data"
+
+// AreaVulnFindings is the signal raised after the commit of a write of findings (R-VULN-054): an evaluation that inserted, refreshed,
+// resolved, merged or changed the status of findings, an image scan's recorded detection, and a triage. The payload is the decimal id of
+// the repository whose findings changed. The public catalogue's builder starts a run on it, so a finding change
+// reaches what an anonymous visitor reads within seconds instead of the hourly run; a consumer that misses it takes the change with that run.
+const AreaVulnFindings = "vuln_findings"
 
 // <<< M4b vulnerabilities
 
