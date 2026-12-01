@@ -188,32 +188,6 @@ func TestR_NUGET_010_PackageTypeIsLowerCasedAndValidated(t *testing.T) {
 	}
 }
 
-// TestR_NUGET_010_IDTokensSplitAtSeparatorsAndCaseChanges.
-func TestR_NUGET_010_IDTokensSplitAtSeparatorsAndCaseChanges(t *testing.T) {
-	for in, want := range map[string]string{
-		"Acme.Widgets":          "Acme Widgets",
-		"acme.widgets":          "acme widgets",
-		"Newtonsoft.Json":       "Newtonsoft Json",
-		"NewtonsoftJson":        "Newtonsoft Json",
-		"Acme-Core_Utils":       "Acme Core Utils",
-		"System.Text.Json":      "System Text Json",
-		"ABCDef":                "ABCDef",
-		"Net6Core":              "Net6 Core",
-		"a..b--c__d":            "a b c d",
-		".Leading":              "Leading",
-		"Trailing.":             "Trailing",
-		"Microsoft.AspNetCore":  "Microsoft Asp Net Core",
-		"xUnit":                 "x Unit",
-		"":                      "",
-		"Ünïcode.Ärger":         "Ünïcode Ärger",
-		"Acme.Widgets.Extra.V2": "Acme Widgets Extra V2",
-	} {
-		if got := IDTokens(in); got != want {
-			t.Errorf("IDTokens(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func hit(display string, versions ...string) rows.SearchHit {
 	h := rows.SearchHit{LowerID: strings.ToLower(display), DisplayName: display}
 	for _, v := range versions {

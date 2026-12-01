@@ -24,6 +24,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	nugetid "github.com/guided-traffic/quader/internal/formats/nuget/id"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 )
 
@@ -644,7 +645,7 @@ func namesVisible(visible []*verRec, terms []rows.SearchTerm) (text []rows.Searc
 }
 
 func matches(in rows.VersionInput, id string, terms []rows.SearchTerm) bool {
-	text := strings.ToLower(strings.Join([]string{id, in.IDTokens, in.Title, in.Tags, in.Authors, in.Summary, in.Description}, " "))
+	text := strings.ToLower(strings.Join([]string{id, nugetid.Tokens(in.DeclaredID), in.Title, in.Tags, in.Authors, in.Summary, in.Description}, " "))
 	for _, t := range terms {
 		v := strings.ToLower(t.Value)
 		if !strings.Contains(text, v) {

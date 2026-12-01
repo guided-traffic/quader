@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/formats/nuget/id"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -17,9 +18,13 @@ type searchWords struct {
 	ID, Title, Tags, Authors, Summary, Description string
 }
 
-func foldSearch(idTokens, title, tags, authors, summary, description string) searchWords {
+// foldSearch folds the parts of a version. The ID's words are those of the ID as published (id.Tokens: split at ".", "-", "_" and
+// where a capital follows a lower-case letter or a digit), so "NewtonsoftJson" is found by "json" (R-NUGET-010).
+func foldSearch(declaredID, title, tags, authors, summary, description string) searchWords {
 	w := func(s string) string { return cut(textfold.WordText(s)) }
-	return searchWords{ID: w(idTokens), Title: w(title), Tags: w(tags), Authors: w(authors), Summary: w(summary), Description: w(description)}
+	return searchWords{
+		ID: w(id.Tokens(declaredID)), Title: w(title), Tags: w(tags), Authors: w(authors), Summary: w(summary), Description: w(description),
+	}
 }
 
 // fields is search_fields: the words of each field a field term of a search reads (title:, tags:, author:, description:, summary:).
@@ -31,8 +36,8 @@ func (w searchWords) fields() (string, error) {
 }
 
 // FillSearchFields writes search_doc and search_fields of at most limit versions stored without search_fields (before migration
-// 00172), from their ID (whose words are the ID tokens the format hands over: the ID split at ".", "-" and "_") and metadata, and
-// returns how many it wrote: the migration Job calls it until it returns 0 (Q-HA-511).
+// 00172, or emptied by 00174), from their ID as published and their metadata, as InsertVersion writes them, and returns how many it
+// wrote: the migration Job calls it until it returns fewer than limit (Q-HA-511).
 func FillSearchFields(ctx context.Context, tx meta.Tx, limit int) (int, error) {
 	qs, err := queries(tx)
 	if err != nil {
@@ -50,7 +55,7 @@ func FillSearchFields(ctx context.Context, tx meta.Tx, limit int) (int, error) {
 	for i, r := range pending {
 		var m rows.Metadata
 		_ = json.Unmarshal(r.Metadata, &m) //nolint:errcheck // a column the ingestion wrote; an unreadable one gives no words
-		w := foldSearch(r.LowerID, m.Title, strings.Join(m.Tags, " "), m.Authors, m.Summary, m.Description)
+		w := foldSearch(r.DeclaredID, m.Title, strings.Join(m.Tags, " "), m.Authors, m.Summary, m.Description)
 		fields, err := w.fields()
 		if err != nil {
 			return 0, err

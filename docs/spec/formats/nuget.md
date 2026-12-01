@@ -1061,9 +1061,9 @@ Supported fields, matched case-insensitively:
 A `field:` prefix that is not in the table leaves the whole word as free text, and a field without a
 value is dropped. Every term must match (AND). A free-text term matches when it is contained in the
 lower-case ID, or when its words, as prefixes in the order written, are found in `search_doc`: an ID
-token (tokens split at `.`, `-`, `_` and at lower-to-upper case changes of the display name, so
-`Newtonsoft.Json` and `NewtonsoftJson` are found by `json`), title, tags, authors, summary or
-description. The words are folded (NFC and simple case folding, [ha-and-helm.md](../ha-and-helm.md) Q-HA-511) when the row is
+token (tokens of the ID as the version's `.nuspec` declares it, split at `.`, `-`, `_` and where a capital follows a lower-case
+letter or a digit, so `Newtonsoft.Json` and `NewtonsoftJson` are found by `json` and `NewtonsoftJsonSchema` by the phrase
+`"json schema"`), title, tags, authors, summary or description. The words are folded (NFC and simple case folding, [ha-and-helm.md](../ha-and-helm.md) Q-HA-511) when the row is
 stored and in the question, so a letter outside ASCII matches in either case; a field term reads the same words of its field
 (`search_fields`). The ID's own comparisons keep NuGet's rule: ASCII letters only (`id.Lower`, R-NUGET-003). A package matches by its **latest visible version** (the highest listed, untrashed
 version under `prerelease` and `semVerLevel`): terms and `packageType` are tested against that
@@ -1154,7 +1154,7 @@ Acceptance criteria:
 - `curl "<feed>/search?q=title:%22widget+toolkit%22"` finds `Acme.Widgets` by a phrase in its title,
   `q=version:1.1.0` finds the packages that have that version, `q=owner:acme` returns nothing.
 - `curl "<feed>/search?q=json"` finds `Newtonsoft.Json` and `NewtonsoftJsonSchema`; `q=tonsoft`
-  finds both by the substring of the ID.
+  finds both by the substring of the ID; `q=%22json+schema%22` finds `NewtonsoftJsonSchema` by the words of its ID.
 
 ### R-NUGET-011 · Autocomplete
 Priority: **P1** · Covers: PKG-NUGET-048

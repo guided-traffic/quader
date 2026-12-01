@@ -50,6 +50,7 @@ func newPatternEnv(t *testing.T) *patternEnv {
 	insert(st, "nuget-pat", seedPackage{display: "Acme.Secret.Thing", title: "Secret", description: "Withdrawn widgets", versions: vs("1.0.0", "2.0.0")})
 	insert(st, "nuget-plain", seedPackage{display: "Acme.Hidden.Tool", title: "Hidden", description: "Kept out of the virtual widgets", versions: vs("1.0.0")})
 	insert(st, "nuget-plain", seedPackage{display: "Acme.Secret.Thing", title: "Secret elsewhere", description: "Admitted widgets", versions: vs("3.0.0")})
+	st.FoldText()
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-pat"})
 	return e
 }

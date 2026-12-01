@@ -178,7 +178,7 @@ func (s *Store) InsertVersion(ctx context.Context, tx meta.Tx, in rows.VersionIn
 	if len(in.PackageTypes) == 0 {
 		in.PackageTypes = []string{"dependency"}
 	}
-	w := foldSearch(in.IDTokens, in.Title, in.Tags, in.Authors, in.Summary, in.Description)
+	w := foldSearch(in.DeclaredID, in.Title, in.Tags, in.Authors, in.Summary, in.Description)
 	fields, err := w.fields()
 	if err != nil {
 		return err

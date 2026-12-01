@@ -51,8 +51,8 @@ func TestR_NUGET_006_APushStoresThePackageItsNuspecAndTheRows(t *testing.T) {
 	if v.LowerID != "acme.widgets" || v.DeclaredID != "Acme.Widgets" || v.LowerVersion != "1.2.3" || v.OriginalVersion != "1.2.3.0" {
 		t.Errorf("identity = %q %q %q %q", v.LowerID, v.DeclaredID, v.LowerVersion, v.OriginalVersion)
 	}
-	if len(v.SortKey) == 0 || v.IDTokens != "acme widgets" || v.Tags != "widgets tools" || v.Origin != rows.OriginPush {
-		t.Errorf("sort key %x, id tokens %q, tags %q, origin %q", v.SortKey, v.IDTokens, v.Tags, v.Origin)
+	if len(v.SortKey) == 0 || v.Tags != "widgets tools" || v.Origin != rows.OriginPush {
+		t.Errorf("sort key %x, tags %q, origin %q", v.SortKey, v.Tags, v.Origin)
 	}
 	if len(v.PackageTypes) != 1 || v.PackageTypes[0] != "template" {
 		t.Errorf("package types = %v", v.PackageTypes)

@@ -22,6 +22,7 @@ func TestR_REPO_005_TheCacheSearchOfARemoteMemberAppliesTheVirtualRepositorysPat
 	for _, id := range []string{"Acme.Able", "Acme.Hidden.One", "Acme.Hidden.Two", "Acme.Hidden.Three"} {
 		insert(e.st, fNoForward, seedPackage{display: id, title: id, description: "cached " + id, versions: vs("1.0.0")})
 	}
+	e.st.FoldText()
 	a := e.start(1)[0]
 	before := e.searches.total()
 

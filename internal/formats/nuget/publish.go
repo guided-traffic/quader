@@ -136,12 +136,6 @@ func (in *incoming) packageTypes() []string {
 	return out
 }
 
-// idTokens is the ID split at its separators ".", "-" and "_", lowercased and separated by
-// spaces: the weight A part of the search document (R-NUGET-010).
-func idTokens(lowerID string) string {
-	return strings.Join(strings.FieldsFunc(lowerID, func(r rune) bool { return r == '.' || r == '-' || r == '_' }), " ")
-}
-
 // versionInput is the NuGet row of the incoming version. versionID is the id the core
 // writer gave the version row.
 func (in *incoming) versionInput(repo formats.RepoRef, versionID int64, c *pushCommit) (rows.VersionInput, error) {
@@ -155,7 +149,7 @@ func (in *incoming) versionInput(repo formats.RepoRef, versionID int64, c *pushC
 		OriginalVersion: in.version.Original(), LowerVersion: in.lowerVersion, FullVersion: in.version.FullNormalized(), SortKey: in.version.SortKey(),
 		IsPrerelease: in.version.IsPrerelease(), IsSemver2: in.isSemver2(),
 		PackageTypes: in.packageTypes(), Metadata: meta,
-		IDTokens: idTokens(in.lowerID), Title: m.Title, Tags: strings.Join(m.Tags, " "), Authors: m.Authors,
+		Title: m.Title, Tags: strings.Join(m.Tags, " "), Authors: m.Authors,
 		Summary: m.Summary, Description: m.Description, Origin: c.origin,
 		SHA512: c.digests.SHA512,
 		Files: []rows.File{{

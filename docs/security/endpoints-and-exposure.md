@@ -222,7 +222,7 @@ Subject: the order of the results of a query whose term is a quoted phrase or ho
 Live today, narrowly. Whether a package matches and what `totalHits` counts are decided on the versions the caller may read, and nothing of a hidden
 version is shown. The rank tier is taken from the latest visible version, as for a caller who reads the repository whole, so both callers see one order.
 The tier of a term that is no substring of the ID but meets its ID tokens (the phrase `"acme widgets"` against `AcmeWidgets`) depends on how that version's
-declared ID splits into tokens (`IDTokens`, R-NUGET-010), and the split follows the casing the version's `.nuspec` declares: a newer hidden version declared
+declared ID splits into tokens (`id.Tokens`, R-NUGET-010), and the split follows the casing the version's `.nuspec` declares: a newer hidden version declared
 as `Acmewidgets` moves the package from the token tier to the tier of the other fields. A consumer who compares the order of results can learn that a newer
 hidden version exists and declares the ID in another casing, and nothing more of it.
 

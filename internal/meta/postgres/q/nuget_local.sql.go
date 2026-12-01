@@ -332,17 +332,18 @@ func (q *Queries) NuGetRegistration(ctx context.Context, arg NuGetRegistrationPa
 }
 
 const nuGetSearchFieldsPending = `-- name: NuGetSearchFieldsPending :many
-SELECT version_id, lower_id, metadata FROM nuget_version WHERE search_fields IS NULL ORDER BY version_id LIMIT $1::int
+SELECT version_id, declared_id, metadata FROM nuget_version WHERE search_fields IS NULL ORDER BY version_id LIMIT $1::int
 `
 
 type NuGetSearchFieldsPendingRow struct {
-	VersionID int64
-	LowerID   string
-	Metadata  json.RawMessage
+	VersionID  int64
+	DeclaredID string
+	Metadata   json.RawMessage
 }
 
-// The versions stored without search_fields (before migration 00172): the migration Job's fill (TextFolds, Q-HA-511) folds the words of
-// their ID and metadata in Go and writes search_doc and search_fields with NuGetSearchFieldsSet. At most max_rows.
+// The versions stored without search_fields (before migration 00172, or emptied by 00174): the migration Job's fill (TextFolds,
+// Q-HA-511) folds the words of their ID as published and of their metadata in Go and writes search_doc and search_fields with
+// NuGetSearchFieldsSet. At most max_rows.
 func (q *Queries) NuGetSearchFieldsPending(ctx context.Context, maxRows int32) ([]NuGetSearchFieldsPendingRow, error) {
 	rows, err := q.db.Query(ctx, nuGetSearchFieldsPending, maxRows)
 	if err != nil {
@@ -352,7 +353,7 @@ func (q *Queries) NuGetSearchFieldsPending(ctx context.Context, maxRows int32) (
 	items := []NuGetSearchFieldsPendingRow{}
 	for rows.Next() {
 		var i NuGetSearchFieldsPendingRow
-		if err := rows.Scan(&i.VersionID, &i.LowerID, &i.Metadata); err != nil {
+		if err := rows.Scan(&i.VersionID, &i.DeclaredID, &i.Metadata); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

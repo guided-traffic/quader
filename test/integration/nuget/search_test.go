@@ -11,16 +11,16 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
-	"github.com/guided-traffic/quader/internal/formats/nuget/search"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
-	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // The search of a local repository (R-NUGET-010, R-AUTHZ-016) against PostgreSQL: the ranking,
-// the paging, the fields, the visibility filters and the per-package read decision. The rows
-// are inserted with the statement shape of NuGetInsertVersion, because the push path is not
-// the subject here; when it exists a test of the whole road (push, then search) joins this one.
+// the paging, the fields, the visibility filters and the per-package read decision. Most rows
+// are inserted by SQL with their facts only (identity, versions, metadata): search_doc and
+// search_fields are written by the product, the fill of `quader migrate` (Stack.FoldText), which
+// folds them as the writer does. The packages whose ID words are the subject (Newtonsoft.Json,
+// NewtonsoftJsonSchema) are pushed: the whole road, push then search.
 
 type seedVersion struct {
 	v        string
@@ -42,7 +42,9 @@ func vs(list ...string) []seedVersion {
 	return out
 }
 
-// insert stores a package of a repository with its versions.
+// insert stores a package of a repository with its versions, without search_doc's words and
+// search_fields: the caller runs Stack.FoldText after its inserts, whose fill writes them as the
+// writer does (the words of the ID as published and of the metadata, Q-HA-511).
 func insert(st *testenv.Stack, repo string, p seedPackage) {
 	lower := strings.ToLower(p.display)
 	st.Exec(`INSERT INTO packages (repo_id, name, display_name) SELECT id, $2, $3 FROM repositories WHERE key = $1`, repo, lower, p.display)
@@ -61,34 +63,18 @@ func insert(st *testenv.Stack, repo string, p seedPackage) {
 	if err != nil {
 		panic(err)
 	}
-	fields, err := json.Marshal(map[string]string{
-		"title": textfold.WordText(p.title), "tags": textfold.WordText(p.tags), "authors": textfold.WordText(p.authors),
-		"description": textfold.WordText(p.description), "summary": textfold.WordText(p.summary),
-	})
-	if err != nil {
-		panic(err)
-	}
 	for _, sv := range p.versions {
 		v := version.MustParse(sv.v)
 		key, pre := st.VersionKey("nuget", v.URLForm())
 		st.Exec(`INSERT INTO package_versions (package_id, version, display_version, trashed_at, sort_key, prerelease)
 		         SELECT p.id, $3, $4, CASE WHEN $5::boolean THEN now() END, $6, $7 FROM packages p JOIN repositories r ON r.id = p.repo_id
 		          WHERE r.key = $1 AND p.name = $2`, repo, lower, v.URLForm(), v.FullNormalized(), sv.trashed, key, pre)
-		// The parts and search_fields are the folded words NuGetInsertVersion stores (Q-HA-511).
 		st.Exec(`INSERT INTO nuget_version (version_id, repository_id, lower_id, declared_id, original_version, sort_key,
-		                                    is_prerelease, is_semver2, listed, published_at, package_types, metadata, search_doc, origin,
-		                                    search_fields)
-		         SELECT pv.id, r.id, $2, $3, $4, $5, $6, $7, $8, now(), $9, $10::text::jsonb,
-		                setweight(to_tsvector('simple', $11::text), 'A')
-		                || setweight(to_tsvector('simple', $12::text || ' ' || $13::text), 'B')
-		                || setweight(to_tsvector('simple', $14::text || ' ' || $15::text), 'C')
-		                || setweight(to_tsvector('simple', $16::text), 'D'),
-		                'push', $18::text::jsonb
+		                                    is_prerelease, is_semver2, listed, published_at, package_types, metadata, search_doc, origin)
+		         SELECT pv.id, r.id, $2, $3, $4, $5, $6, $7, $8, now(), $9, $10::text::jsonb, ''::tsvector, 'push'
 		           FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
-		          WHERE r.key = $1 AND p.name = $2 AND pv.version = $17`,
-			repo, lower, p.display, sv.v, v.SortKey(), v.IsPrerelease(), v.IsSemver2(), !sv.unlisted, lowerAll(types), string(md),
-			textfold.WordText(search.IDTokens(p.display)), textfold.WordText(p.title), textfold.WordText(p.tags),
-			textfold.WordText(p.authors), textfold.WordText(p.summary), textfold.WordText(p.description), v.URLForm(), string(fields))
+		          WHERE r.key = $1 AND p.name = $2 AND pv.version = $11`,
+			repo, lower, p.display, sv.v, v.SortKey(), v.IsPrerelease(), v.IsSemver2(), !sv.unlisted, lowerAll(types), string(md), v.URLForm())
 	}
 }
 
@@ -105,7 +91,7 @@ type searchEnv struct {
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokAll, tokCore, tokNoWidgets, tokNobody string
+	tokAll, tokCore, tokNoWidgets, tokNobody, tokPublisher string
 }
 
 // newSearchEnv seeds the people, their grants and the packages, then starts the replica.
@@ -119,15 +105,17 @@ func newSearchEnv(t *testing.T) *searchEnv {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "nugetsearch"})
 	e := &searchEnv{t: t, st: st}
-	all, core, noWidgets, nobody := st.User("all"), st.User("core"), st.User("nowidgets"), st.User("nobody")
+	all, core, noWidgets, nobody, publisher := st.User("all"), st.User("core"), st.User("nowidgets"), st.User("nobody"), st.User("publisher")
 	e.tokAll = st.Token(all, scope.Default())
 	e.tokCore = st.Token(core, scope.Default())
 	e.tokNoWidgets = st.Token(noWidgets, scope.Default())
 	e.tokNobody = st.Token(nobody, scope.Default())
+	e.tokPublisher = st.Token(publisher, scope.Default())
 	st.Repository("nuget-search", "local", "nuget", "{}")
 	st.Repository("nuget-other", "local", "nuget", "{}")
 	st.Policy("search-all", []string{"read"}, []string{"nuget-search", "nuget-other"}, all)
 	st.Policy("search-core", []string{"read"}, []string{"nuget-search"}, core)
+	st.Policy("search-publish", []string{"read", "deploy"}, []string{"nuget-search"}, publisher)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'package', 'include', 'acme.core' FROM authz_policy WHERE name = 'search-core'`)
 	st.Policy("search-nowidgets", []string{"read"}, []string{"nuget-search"}, noWidgets)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'package', 'exclude', 'acme.widgets' FROM authz_policy WHERE name = 'search-nowidgets'`)
@@ -146,13 +134,22 @@ func newSearchEnv(t *testing.T) *searchEnv {
 		{display: "Acme.Preview", title: "Only a pre-release", versions: vs("1.0.0-beta")},
 		{display: "Widgets", title: "Exact", description: "The ID is widgets", versions: vs("1.0.0")},
 		{display: "Widgets.Extra", title: "Prefix", versions: vs("1.0.0")},
-		{display: "Newtonsoft.Json", title: "JSON for .NET", tags: "json serialization", versions: vs("13.0.3")},
-		{display: "NewtonsoftJsonSchema", title: "Schema", versions: vs("3.0.0")},
 	} {
 		insert(st, "nuget-search", p)
 	}
 	insert(st, "nuget-other", seedPackage{display: "Acme.Other", title: "Other repository", versions: vs("1.0.0")})
+	st.FoldText()
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-search"})
+	// The packages whose ID words the search tests go the whole road: the writer builds their words from the ID as published.
+	for _, s := range []pkgSpec{
+		{id: "Newtonsoft.Json", version: "13.0.3", title: "JSON for .NET", tags: "json serialization", authors: "James Newton-King", description: "A JSON framework"},
+		{id: "NewtonsoftJsonSchema", version: "3.0.0", title: "Schema", authors: "James Newton-King", description: "Validates documents"},
+	} {
+		body, ct := form(t, nupkg(t, s))
+		if a := st.Do(e.r, "PUT", "/api/nuget/it/nuget-search/v3/package", e.tokPublisher, body, "Content-Type", ct); a.Status != 201 {
+			t.Fatalf("push %s: %d %s", s.id, a.Status, a.Body)
+		}
+	}
 	return e
 }
 
@@ -244,6 +241,10 @@ func TestR_NUGET_010_IDTokensAndSubstringsMatch(t *testing.T) {
 		{"newtonsoftjson", []string{"NewtonsoftJsonSchema"}},
 		{"nomatch", nil},
 		{"json schema", []string{"NewtonsoftJsonSchema"}},
+		// No part of an ID: these find the package only by the words of the ID as published, split where a capital follows.
+		{`"json schema"`, []string{"NewtonsoftJsonSchema"}},
+		{"json.schema", []string{"NewtonsoftJsonSchema"}},
+		{`"newtonsoft json"`, []string{"Newtonsoft.Json", "NewtonsoftJsonSchema"}},
 	} {
 		if got := e.search(e.tokAll, q(c.q)); !slices.Equal(got.ids(), c.want) || got.TotalHits != len(c.want) {
 			t.Errorf("q=%s: %v (totalHits %d), want %v", c.q, got.ids(), got.TotalHits, c.want)
@@ -497,10 +498,10 @@ func TestR_AUTHZ_016_ARowByRowScanCrossesItsBatches(t *testing.T) {
 	            WHERE r.key = 'nuget-search' AND p.name LIKE 'bulk.p%'`, key)
 	e.st.Exec(`INSERT INTO nuget_version (version_id, repository_id, lower_id, declared_id, original_version, sort_key,
 	                                      is_prerelease, is_semver2, published_at, metadata, search_doc, origin)
-	           SELECT pv.id, p.repo_id, p.name, p.display_name, '1.0.0', $1, false, false, now(), '{}'::jsonb,
-	                  setweight(to_tsvector('simple', replace(p.display_name, '.', ' ')), 'A'), 'push'
+	           SELECT pv.id, p.repo_id, p.name, p.display_name, '1.0.0', $1, false, false, now(), '{}'::jsonb, ''::tsvector, 'push'
 	             FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
 	            WHERE r.key = 'nuget-search' AND p.name LIKE 'bulk.p%'`, sortKey)
+	e.st.FoldText()
 
 	for name, tok := range map[string]string{"whole": e.tokAll, "row by row": e.tokNoWidgets} {
 		t.Run(name, func(t *testing.T) {

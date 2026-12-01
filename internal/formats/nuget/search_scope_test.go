@@ -43,7 +43,7 @@ func seedSdk(t *testing.T, twin *nugettest.Store, repo int64, versions ...[2]str
 			RepoID: repo, VersionID: int64(i + 1), LowerID: "acme.sdk", DeclaredID: "Acme.Sdk",
 			OriginalVersion: vd[0], LowerVersion: v.URLForm(), FullVersion: v.FullNormalized(), SortKey: v.SortKey(),
 			IsPrerelease: v.IsPrerelease(), IsSemver2: v.IsSemver2(), PublishedAt: time.Date(2026, 10, 28, 9, 0, 0, 0, time.UTC),
-			IDTokens: "Acme Sdk", Description: vd[1], PackageTypes: []string{"dependency"},
+			Description: vd[1], PackageTypes: []string{"dependency"},
 			Metadata: []byte(`{"description":"` + vd[1] + `"}`), Origin: rows.OriginPush,
 		})
 	}

@@ -57,9 +57,10 @@ func (e *wenv) replica(name string, env ...string) *testenv.Replica {
 type pkgSpec struct {
 	id, version, description string
 	symbols                  bool
-	// title, tags and deps put the members the documents and the search read into the .nuspec.
-	title, tags string
-	deps        bool
+	// title, tags, authors and deps put the members the documents and the search read into the .nuspec; authors is Acme when
+	// empty.
+	title, tags, authors string
+	deps                 bool
 	// depRange, when set, is the range of the one dependency of the package instead of the
 	// one deps writes.
 	depRange string
@@ -73,6 +74,9 @@ func nupkg(t testing.TB, s pkgSpec) []byte {
 	t.Helper()
 	if s.description == "" {
 		s.description = "Widgets"
+	}
+	if s.authors == "" {
+		s.authors = "Acme"
 	}
 	types := ""
 	if s.symbols {
@@ -92,8 +96,8 @@ func nupkg(t testing.TB, s pkgSpec) []byte {
 		extra += `<dependencies><group targetFramework="net8.0"><dependency id="Contoso.Util" version="[1.0.0, 2.0.0)"/></group></dependencies>`
 	}
 	nuspec := fmt.Sprintf(`<?xml version="1.0" encoding="utf-8"?>
-<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>%s</id><version>%s</version><authors>Acme</authors><description>%s</description>%s</metadata></package>`,
-		s.id, s.version, s.description, extra)
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>%s</id><version>%s</version><authors>%s</authors><description>%s</description>%s</metadata></package>`,
+		s.id, s.version, s.authors, s.description, extra)
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	files := map[string]string{s.id + ".nuspec": nuspec, "lib/net8.0/" + s.id + ".dll": "MZ" + s.version + s.description}

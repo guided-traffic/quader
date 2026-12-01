@@ -65,9 +65,9 @@ type VersionInput struct {
 	PackageTypes []string
 	// Metadata is the extracted .nuspec metadata (R-NUGET-005), a JSON object.
 	Metadata []byte
-	// The parts of search_doc: IDTokens is the ID split at its separators, space
-	// separated; Tags are the tags, space separated.
-	IDTokens, Title, Tags, Authors, Summary, Description string
+	// The parts of search_doc besides the ID, whose words the data port takes from DeclaredID
+	// (id.Tokens); Tags are the tags, space separated.
+	Title, Tags, Authors, Summary, Description string
 	// Origin is one of the Origin values.
 	Origin string
 	// FullVersion is the full normalized form (package_versions.display_version, which the
