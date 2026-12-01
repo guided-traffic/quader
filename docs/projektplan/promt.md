@@ -1044,6 +1044,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     dark scheme (the development agent's observation at a render).
   - **Decided by the owner (15:58): the memory guard's own share of a replica stays 64 MiB** ("A ist okay", of three: keep it,
     40 MiB, 48 MiB). Written at Q-ARCH-1074.
+  - **Decided by the owner (16:00): the badges' preview stands on a light strip in the dark scheme** ("Option A klingt
+    sinnvoll", of three: a strip in the dark scheme only, leave it, show it on both grounds). Built by the development agent:
+    a token `--quader-status-badge-ground` and a shadow's spread at the preview, which takes no room, so the light scheme is
+    unchanged; the web's lint and tests exit 0, the panel rendered and looked at in the dark scheme (1,024 px), the manual's
+    picture of the panel retaken.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
