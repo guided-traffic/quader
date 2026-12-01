@@ -926,6 +926,9 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-DOCKER-034
   (proposed) 300 s, R-REPO-028).
 - The upstream's schema 1 manifests are not served: the fill answers 502 with `MANIFEST_INVALID` in the detail and stores
   nothing.
+- A manifest is filled only as the type it is: its `Content-Type` is one of the four manifest types, and the document reads as that
+  type (its `mediaType` member, or by its fields when it has none), as a push requires (R-OCI-013). Otherwise the fill answers 502
+  with `MANIFEST_INVALID` in the detail and stores nothing, so the type stored and served is the type the rows read.
 
 Acceptance criteria:
 

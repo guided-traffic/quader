@@ -364,11 +364,21 @@ func (s *Server) serveManifest(w http.ResponseWriter, r *http.Request, rt route,
 	if matches(m.WrongDigest, rt.name, rt.ref) || matches(m.WrongDigest, rt.name, o.digest) {
 		data = append(bytes.Clone(data), '\n') // other bytes under the digest header of the original
 	}
+	mediaType := o.mediaType
+	if matches(m.WrongType, rt.name, rt.ref) || matches(m.WrongType, rt.name, o.digest) {
+		mediaType = otherType[mediaType]
+	}
 	h := w.Header()
-	h.Set("Content-Type", o.mediaType)
+	h.Set("Content-Type", mediaType)
 	h.Set("Docker-Content-Digest", o.digest)
 	h.Set("Etag", `"`+o.digest+`"`)
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+}
+
+// otherType is the type of the other kind of the same family, for Mode.WrongType.
+var otherType = map[string]string{
+	MediaOCIManifest: MediaOCIIndex, MediaOCIIndex: MediaOCIManifest,
+	MediaDockerManifest: MediaDockerList, MediaDockerList: MediaDockerManifest,
 }
 
 // pickPlatform returns the linux/amd64 manifest of an index, or nil when there is none.

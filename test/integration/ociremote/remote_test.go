@@ -218,6 +218,29 @@ func TestR_OCI_022_AManifestWhoseBytesAreNotTheirAnnouncedDigestIsNotStored(t *t
 	}
 }
 
+// An upstream that serves an image manifest as an index is refused by tag and by digest, and nothing is stored: the engine would
+// otherwise keep and serve the upstream's type while the rows read the body's.
+func TestR_OCI_022_AManifestServedAsAnotherTypeIsNotStored(t *testing.T) {
+	e := newEnv(t, options{})
+	rep := e.start(1)[0]
+	if err := e.stub.SetMode(ocistub.Mode{WrongType: []string{"acme/a"}}); err != nil {
+		t.Fatal(err)
+	}
+	if a := e.get(rep, rAnon, "acme/a/manifests/1.0"); a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "MANIFEST_INVALID") {
+		t.Fatalf("by tag: %d %s", a.Status, a.Body)
+	}
+	d, ok := e.stub.Digest("acme/a", "1.1")
+	if !ok {
+		t.Fatal("acme/a:1.1 is not in the corpus")
+	}
+	if a := e.get(rep, rAnon, "acme/a/manifests/"+d); a.Status != http.StatusBadGateway {
+		t.Fatalf("by digest: %d %s", a.Status, a.Body)
+	}
+	if n := e.cacheEntries(rAnon, "acme/a/") + e.itemCount(rAnon, "acme/a/") + e.manifestRows(rAnon, "acme/a"); n != 0 {
+		t.Errorf("%d entries, items or manifest rows after a manifest served as another type", n)
+	}
+}
+
 // Mechanism of R-OCI-022, not a proof of its criteria: it checks a request shape, a verification step or the memory of a miss;
 // the criteria are the 300 s revalidation, the read by digest without a request and the mismatched digest.
 func TestASchemaOneManifestIsNeverStored(t *testing.T) {

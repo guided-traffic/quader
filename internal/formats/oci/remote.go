@@ -209,9 +209,10 @@ func schema1Type(ct string) bool {
 }
 
 // AcceptResponse checks what a 2xx answer says before a byte is stored (R-OCI-020, R-OCI-022): a manifest of Docker's schema 1 is
-// refused by its type, a tag fetched with a Docker-Content-Digest is read through a reader that refuses the body whose SHA-256 is
-// not that digest (the digest of a manifest fetched by digest is the engine's check, BeforeArtifact), and a tags list the upstream
-// cut is marked as cut.
+// refused by its type, a manifest is read through a reader that refuses the body that is not of the manifest type its Content-Type
+// names (the engine stores and serves that type), a tag fetched with a Docker-Content-Digest through a reader that refuses the body
+// whose SHA-256 is not that digest (the digest of a manifest fetched by digest is the engine's check, BeforeArtifact), and a tags list
+// the upstream cut is marked as cut.
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	t, err := parseTarget(p)
 	if err != nil {
@@ -230,7 +231,15 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 		if resp.ContentLength > MaxDocumentBytes {
 			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of documents held in memory.")
 		}
-		resp.Body = &boundedBody{rc: resp.Body, left: MaxDocumentBytes}
+		want, err := manifest.MediaTypeOf(resp.Header.Get("Content-Type"))
+		if err != nil {
+			detail := "The upstream served a manifest the registry does not accept (MANIFEST_INVALID)"
+			if e, ok := errs.As(err); ok && e.Detail != "" {
+				detail += ": " + e.Detail
+			}
+			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, detail+".", errs.WithCause(err))
+		}
+		resp.Body = &typeBody{rc: &boundedBody{rc: resp.Body, left: MaxDocumentBytes}, want: want}
 		if t.kind == dirTags {
 			if want, ok := announcedDigest(resp.Header); ok {
 				resp.Body = &digestBody{rc: resp.Body, h: sha256.New(), want: want}
@@ -280,6 +289,41 @@ func (b *boundedBody) Read(p []byte) (int, error) {
 }
 
 func (b *boundedBody) Close() error { return b.rc.Close() }
+
+// typeBody passes a manifest through and fails at its end when the document is not of the type the upstream's Content-Type names: its
+// mediaType member, or by its fields when it has none (fetchedMediaType, as the fill reads it). A push refuses the same disagreement
+// (manifest.Parse); at a fill the engine would store and serve the upstream's type while the rows read the body's, so that a client is
+// handed an image manifest as an index or the reverse. Like digestBody, it relies on the consumer reading to the end; the body is held
+// in memory, within the bound of boundedBody beneath it.
+type typeBody struct {
+	rc   io.ReadCloser
+	want string
+	buf  bytes.Buffer
+	done bool
+}
+
+func (b *typeBody) Read(p []byte) (int, error) {
+	n, err := b.rc.Read(p)
+	b.buf.Write(p[:n])
+	if err == io.EOF && !b.done {
+		b.done = true
+		if got := fetchedMediaType(b.buf.Bytes()); got != b.want {
+			return n, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream served a manifest the registry does not accept "+
+				"(MANIFEST_INVALID): the document reads as "+quoteType(got)+" and was served as "+b.want+"; it was not stored.")
+		}
+	}
+	return n, err
+}
+
+func (b *typeBody) Close() error { return b.rc.Close() }
+
+// quoteType shows the type a fetched document names, bounded and escaped: it is the upstream's string.
+func quoteType(mt string) string {
+	if len(mt) > 80 {
+		mt = mt[:80]
+	}
+	return strconv.Quote(mt)
+}
 
 // digestBody passes a manifest through and fails at its end when the SHA-256 of what passed is not the digest the upstream announced.
 type digestBody struct {

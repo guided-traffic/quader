@@ -48,7 +48,7 @@ var classes = []string{ClassBase, ClassCatalog, ClassTags, ClassManifest, ClassB
 
 // Mode is the set of switches. The zero value is a healthy, Docker-Hub-like registry: anonymous token handshake, blobs by
 // redirect to the CDN host, no catalog and no referrers API. Setting a mode replaces the previous one. A repository entry
-// is a repository name; the reference entries of Schema1, WrongDigest and WrongBlob are "name" (everything of the
+// is a repository name; the reference entries of Schema1, WrongDigest, WrongType and WrongBlob are "name" (everything of the
 // repository), "name:tag" or "name@sha256:...".
 type Mode struct {
 	// Down makes the whole registry fail: DownUnavailable, DownReset or DownHang.
@@ -88,6 +88,9 @@ type Mode struct {
 	Schema1 []string `json:"schema1,omitempty"`
 	// WrongDigest lists manifests whose bytes do not match their Docker-Content-Digest.
 	WrongDigest []string `json:"wrong_digest,omitempty"`
+	// WrongType lists manifests served under the other type of their family: an image manifest as an index, an index as an image
+	// manifest, OCI or Docker alike. The body keeps its own mediaType.
+	WrongType []string `json:"wrong_type,omitempty"`
 	// WrongBlob lists blobs ("name" or "name@digest") whose bytes do not match their digest.
 	WrongBlob []string `json:"wrong_blob,omitempty"`
 	// PullQuota counts manifest GET requests against a quota and answers 429 with Docker Hub's headers when it is used up.
@@ -173,6 +176,7 @@ func (m Mode) clone() Mode {
 	m.NotFound = slices.Clone(m.NotFound)
 	m.Schema1 = slices.Clone(m.Schema1)
 	m.WrongDigest = slices.Clone(m.WrongDigest)
+	m.WrongType = slices.Clone(m.WrongType)
 	m.WrongBlob = slices.Clone(m.WrongBlob)
 	if m.PullQuota != nil {
 		q := *m.PullQuota

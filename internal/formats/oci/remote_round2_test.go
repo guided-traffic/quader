@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 )
 
 // Mechanism of R-OCI-021, not a proof of its criteria: it checks a parser or the shape of one handshake request; the criteria are
@@ -121,7 +122,7 @@ func TestAManifestIsBoundedBeforeItIsSpooled(t *testing.T) {
 	}
 	// An upstream that announces no length is stopped at the bound while the body is read.
 	chunk := strings.NewReader(strings.Repeat("x", MaxDocumentBytes+10))
-	resp := &http.Response{StatusCode: 200, Header: http.Header{}, ContentLength: -1, Body: io.NopCloser(chunk)}
+	resp := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {manifest.MediaTypeImageManifest}}, ContentLength: -1, Body: io.NopCloser(chunk)}
 	defer resp.Body.Close()
 	if err := adapter().AcceptResponse(formats.Path{Path: "app/_tags/1"}, resp); err != nil {
 		t.Fatal(err)
@@ -141,7 +142,7 @@ func TestTheDigestOfATagIsCheckedWhicheverWayTheBodyIsRead(t *testing.T) {
 	body := string(imageManifestBytes(sha([]byte("cfg")), sha([]byte("layer"))))
 	wrong := sha([]byte("another"))
 	open := func(announce string, length int64) *http.Response {
-		return &http.Response{StatusCode: 200, ContentLength: length, Header: http.Header{"Docker-Content-Digest": {announce}}, Body: io.NopCloser(strings.NewReader(body))}
+		return &http.Response{StatusCode: 200, ContentLength: length, Header: http.Header{"Docker-Content-Digest": {announce}, "Content-Type": {manifest.MediaTypeImageManifest}}, Body: io.NopCloser(strings.NewReader(body))}
 	}
 	reads := map[string]func(r io.Reader) error{
 		"to the end":               func(r io.Reader) error { _, err := io.ReadAll(r); return err },

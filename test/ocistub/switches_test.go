@@ -194,6 +194,23 @@ func TestWrongDigestManifest(t *testing.T) {
 	}
 }
 
+// A manifest under the other type of its family, its bytes and digest unchanged (R-OCI-022).
+func TestWrongTypeManifest(t *testing.T) {
+	f := newFixture(t, Config{})
+	d, _ := f.stub.Digest("acme/a", "1.0")
+	if err := f.stub.SetMode(Mode{Auth: AuthNone}); err != nil {
+		t.Fatal(err)
+	}
+	right := f.manifestOf("acme/a", "1.0").header.Get("Content-Type")
+	if err := f.stub.SetMode(Mode{Auth: AuthNone, WrongType: []string{"acme/a:1.0"}}); err != nil {
+		t.Fatal(err)
+	}
+	r := f.manifestOf("acme/a", "1.0")
+	if r.status != 200 || r.header.Get("Content-Type") != otherType[right] || sha(r.body) != d {
+		t.Errorf("%d, type %s (served as %s before), body digest %s, want %s", r.status, r.header.Get("Content-Type"), right, sha(r.body), d)
+	}
+}
+
 func TestWrongBlob(t *testing.T) {
 	f := newFixture(t, Config{})
 	layer := firstLayer(t, f.stub, "acme/a", "1.0")
