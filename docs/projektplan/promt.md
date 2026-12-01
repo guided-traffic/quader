@@ -809,6 +809,21 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     deploy to a file's path may create its link; a link follows its path when the file is replaced and ends with a delete; a
     link can be shown again. Left out, as he did not name them: an expiry, links to folders, a budget per link. The brief of U
     is written (`.dev/briefs/unlisted-1.md`); it starts when one of the four builders ends.
+  - **Landed and pushed at 10:48: the start check on the database's collation** (`ba561db5e`, one commit of the type `feat`,
+    so the push cuts a release; Q-HA-510, H-2459 closed). Landing gates on main: build, vet with the integration tag, the full
+    unit run, `generate-check`, the coverage check and links, the scan, each exit 0; the builder ran the areas `postgres`,
+    `testenv` and three backup tests, **not** the ten areas whose database statement it only reworded (the push's run shows
+    them). **Before the push the owner's database was read** with one read-only query on its primary: `quader2`, the provider
+    libc, `C` and `C`, UTF8, PostgreSQL 18.7: it passes. **The check also covers the character type**, because indexes and
+    stored columns use `lower()` and the text search parser. **A finding it brought, live in the owner's installation
+    today:** under `C` a letter outside ASCII is not folded, so a search for `ölmann` does not find `Ölmann` (person search,
+    package names, the full-text column). To repair by folding case in Go into stored columns, as NuGet's identifiers are;
+    queued as a package of its own behind the four builders. **To do by the development agent on this machine:** the
+    integration stacks 1 to 3 and the UI profile's instances hold clusters created with `en_US.utf8`; the tests pass on them
+    (each test database states `C`), a replica of the UI profile does not start on an old volume. Instance 1 is the owner's:
+    it is purged only after he said so.
+  - **Started (10:49):** the unlisted generic repository (`.dev/briefs/unlisted-1.md`, base `ba561db5e`). Four builders run:
+    the status pictures 1, the path patterns, the held download's cost, the unlisted repository.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
