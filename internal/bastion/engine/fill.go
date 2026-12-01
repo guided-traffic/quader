@@ -483,7 +483,7 @@ func (e *engine) followFill(q *rq, r *fillRun) (again bool) {
 	pkg := e.packageAnswer(ctx, q, r.repo, r.pkg, shape)
 	allowed := isFull(shape) || isFull(pkg) || (url != nil && url.Allowed && r.kind == cache.EntryArtifact)
 	result := metrics.ResultHit
-	if !allowed && shape == nil && e.d.Link.Reachable() {
+	if !allowed && shape == nil && e.d.Link.Reachable() && q.fam != familyLink { // the check never decides a link (R-BAS-139)
 		var done bool
 		if shape, pkg, done = e.checkShape(q, r.repo, r.pkg); done {
 			return false

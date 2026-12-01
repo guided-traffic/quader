@@ -27,17 +27,17 @@ const (
 // wrong length, a character outside base62, or a failed checksum. It names no part of the value.
 var ErrTokenMalformed = errors.New("mainclient: the token is not a well-formed Bastion token (qdr_bst_, 57 characters, checksum)")
 
-// TokenType returns the type ("pat", "sat", "cit" or "bst") of a syntactically valid quader token string:
+// TokenType returns the type ("pat", "sat", "cit", "bst" or "lnk") of a syntactically valid quader token string:
 // the prefix, the length, the alphabet and the checksum hold (R-AUTH-022). It is the one syntax check of the
-// Bastion: the request flow refuses a credential that fails it before any request (R-BAS-019), and
-// [ParseToken] reads the token file with it.
+// Bastion: the request flow refuses a credential that fails it before any request (R-BAS-019), a link in the path
+// of /files/-/ included (R-BAS-139), and [ParseToken] reads the token file with it.
 func TokenType(raw string) (string, bool) {
 	if len(raw) != tokenLength || !strings.HasPrefix(raw, "qdr_") || raw[7] != '_' {
 		return "", false
 	}
 	typ := raw[4:7]
 	switch typ {
-	case "pat", "sat", "cit", "bst":
+	case "pat", "sat", "cit", "bst", "lnk":
 	default:
 		return "", false
 	}

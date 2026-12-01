@@ -10998,10 +10998,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-452 questions on [spec/bastion.md](spec/bastion.md).
+454 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 452 questions</summary>
+<summary>Q-BAS: 454 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11457,6 +11457,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-539](spec/bastion.md#q-bas-539--the-quota-of-several-bastions-the-replicas-share-through-their-valkey-the-deployments-of-a-registration-through-the-main-installation) | The quota of several Bastions: the replicas share through their Valkey, the deployments of a registration through the main installation | Decided by the development agent on 2026-11-28 | (r) The replicas of one Bastion (his two pods counted alone, H-2449); (a) The deployments of one registration (a pair, R-BAS-135) | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-and-the-deployments-of-a-registration-share-its-figures-through-the-main-installation) |
 | [Q-BAS-540](spec/bastion.md#q-bas-540--the-deployments-of-a-registration-divide-its-ceiling-slots-and-throughput-equally-among-those-heard-within-three-minutes) | The deployments of a registration divide its ceiling, slots and throughput equally among those heard within three minutes | Decided by the development agent on 2026-11-28 | (D) (C) with a window of 3 minutes and an immediate tell on a join | — |
 | [Q-BAS-541](spec/bastion.md#q-bas-541--a-deployments-flood-figures-its-subjects-budgets-and-its-blocks-stay-its-own) | A deployment's flood figures, its subjects' budgets and its blocks stay its own | Decided by the development agent on 2026-11-28 | (a) Divide only what protects the main installation: the anonymous ceiling, the slots and the throughput | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-and-the-deployments-of-a-registration-share-its-figures-through-the-main-installation) |
+| [Q-BAS-542](spec/bastion.md#q-bas-542--a-link-is-a-credential-of-its-own-kind-on-the-wire) | A link is a credential of its own kind on the wire | Decided by the development agent | — | — |
+| [Q-BAS-543](spec/bastion.md#q-bas-543--a-bastion-reports-a-links-download-whatever-is-recorded) | A Bastion reports a link's download whatever is recorded | Decided by the development agent | — | — |
 
 </details>
 

@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,440 spec requirements:
-813 cover catalog features, 627 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,441 spec requirements:
+813 cover catalog features, 628 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>627 requirements</summary>
+<summary>628 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3277,6 +3277,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-BAS-134 | What a Bastion may distribute: the administrator's projects and the owner's choice | P1 | [bastion.md](../spec/bastion.md) |
 | R-BAS-135 | A pair of deployments under one registration | P1 | [bastion.md](../spec/bastion.md) |
 | R-BAS-138 | The deployments of one registration share its ceiling, slots and throughput | P1 | [bastion.md](../spec/bastion.md) |
+| R-BAS-139 | A Bastion serves a link to one file and refuses it as the main installation does | P1 | [bastion.md](../spec/bastion.md) |
 | R-EP-002 | Endpoint identity comes from the listener | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-004 | TLS on endpoint listeners: certificates by SNI, wildcard certificates, reload | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-006 | Host-root binding: the reserved mechanism | MVP | [endpoints.md](../spec/endpoints.md) |

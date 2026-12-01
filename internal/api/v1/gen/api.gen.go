@@ -11226,15 +11226,20 @@ type BastionDisableMode string
 
 // BastionDownloadEvent defines model for BastionDownloadEvent.
 type BastionDownloadEvent struct {
-	At            time.Time           `json:"at"`
-	ClientAddress string              `json:"clientAddress"`
-	Path          string              `json:"path"`
-	PrincipalId   *openapi_types.UUID `json:"principalId,omitempty"`
-	Replica       string              `json:"replica"`
-	Repository    string              `json:"repository"`
-	Sha256        string              `json:"sha256"`
-	TokenId       *openapi_types.UUID `json:"tokenId,omitempty"`
-	UserAgent     *string             `json:"userAgent,omitempty"`
+	At            time.Time `json:"at"`
+	ClientAddress string    `json:"clientAddress"`
+
+	// LinkId The link's ID of a file served through a link (R-BAS-139, storage.md R-STOR-113); `path` is then `/files/-/<name>`, the
+	// route without the link. A Bastion sends such an event whether or not downloads are recorded: the main installation counts
+	// it for the link's publisher.
+	LinkId      *openapi_types.UUID `json:"linkId,omitempty"`
+	Path        string              `json:"path"`
+	PrincipalId *openapi_types.UUID `json:"principalId,omitempty"`
+	Replica     string              `json:"replica"`
+	Repository  string              `json:"repository"`
+	Sha256      string              `json:"sha256"`
+	TokenId     *openapi_types.UUID `json:"tokenId,omitempty"`
+	UserAgent   *string             `json:"userAgent,omitempty"`
 }
 
 // BastionDownloadsRequest defines model for BastionDownloadsRequest.

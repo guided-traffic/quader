@@ -1,4 +1,4 @@
-interface version 15
+interface version 16
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -93,6 +93,7 @@ const HeaderRead = "Quader-Bastion-Read"
 const HeaderReplica = "Quader-Bastion-Replica"
 const HeaderRepository = "Quader-Bastion-Repository"
 const HeaderSubject = "Quader-Bastion-Subject"
+const LinkPrefix = "/files/-/"
 const MaxCatalogueFrameHeaderBytes = 8 << 10
 const MaxCataloguePathBytes = 4096
 const MaxCatalogueSegmentBytes = 512
@@ -141,6 +142,7 @@ const SharingUnavailable Sharing = "unavailable"
 const SubjectAnonymous SubjectKind = "anonymous"
 const SubjectAnonymousRefused SubjectKind = "anonymous_refused"
 const SubjectInvalid SubjectKind = "invalid"
+const SubjectLink SubjectKind = "link"
 const SubjectThrottled SubjectKind = "throttled"
 const SubjectToken SubjectKind = "token"
 const SyntheticCursorPrefix = "t:"
@@ -343,6 +345,7 @@ type Display: field TimeFormat string `json:"timeFormat"`
 type DownloadEvent struct
 type DownloadEvent: field At time.Time `json:"at"`
 type DownloadEvent: field ClientAddress string `json:"clientAddress"`
+type DownloadEvent: field LinkID string `json:"linkId,omitempty"`
 type DownloadEvent: field Path string `json:"path"`
 type DownloadEvent: field PrincipalID string `json:"principalId,omitempty"`
 type DownloadEvent: field Replica string `json:"replica"`

@@ -1,8 +1,8 @@
 # Links to one stored file: a credential in a path
 
 Status: built on 2026-12-01 at the main installation ([storage.md](../spec/storage.md) R-STOR-112, R-STOR-113,
-[authorization.md](../spec/authorization.md) R-AUTHZ-044, [api-and-ui.md](../spec/api-and-ui.md) R-API-088). A Bastion's side (its path
-family for `/files/-/`) and the screens are not built.
+[authorization.md](../spec/authorization.md) R-AUTHZ-044, [api-and-ui.md](../spec/api-and-ui.md) R-API-088) and at a Bastion
+([bastion.md](../spec/bastion.md) R-BAS-139).
 
 The perspective of this page is what changes when a file is opened by whoever holds an address: what the address is, what it opens and
 under which ceilings, what keeps it out of other hands, and what a holder, a guesser and a taken-over component can do.
@@ -18,6 +18,7 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
 | The link subject reads the artifact at one path of one local repository; no listing, no description, no other path, no write, no fill | [authz/link.go](../../internal/authz/link.go) |
 | Every ceiling that binds a caller binds it: the endpoint's `auth.token_types` and exposure, a Bastion's distribution, the patterns, the format's serve-time check, the malware gate, the vulnerability block, the signature gate, the limits | [rawfiles/link.go](../../internal/api/rawfiles/link.go) `serveLink`, which calls the `Stat` of every download |
 | A revoke and the delete of the file end it at their commit on every replica (no cache), and both are journaled for a restore and a Bastion's feed | [pg.go](../../internal/filelinks/pg.go), [items/delete.go](../../internal/items/delete.go), [feed.go](../../internal/bastionmain/feed.go) |
+| A Bastion that distributes the file's repository serves it at its own address: it checks the link's form offline, keeps the answer and the bytes under the link's SHA-256 and drops them at the feed's `token` entry of the revoke or the delete | [linkflow.go](../../internal/bastion/engine/linkflow.go) (R-BAS-139) |
 
 ## The cases
 
@@ -26,7 +27,8 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
 | Guessing | 2²³² values. A value that fails the checksum is refused without a statement; a well-formed wrong one costs one indexed statement and counts as a failed credential of the address (`auth.credential_failures`, R-AUTH-038): after the limit the address is answered `429` without a lookup |
 | Existence oracles | One answer for every refusal: the `404 not_found` of a missing resource with the route's headers and the `instance` `/files/-/` ([Q-STOR-537](../spec/storage.md#q-stor-537--every-refusal-of-a-link-is-one-answer)). The address names no project and no repository, so the timing of an unknown repository key (H-155) does not reach it. An unknown, a revoked and a deleted file's link cost the same one statement; a refusal after a live link costs more (H-2489) |
 | `Referer` | `Referrer-Policy: no-referrer` on every answer; the file is an attachment under the sandbox policy, so no page at the address loads anything |
-| Shared caches and search engines | `Cache-Control: private, no-store` and `X-Robots-Tag: noindex` on every answer, the refusals included |
+| Shared caches and search engines | `Cache-Control: private, no-store` and `X-Robots-Tag: noindex` on every answer, the refusals included, at the main installation and at a Bastion |
+| A Bastion | Every refusal is the main installation's, byte for byte, never a challenge; a malformed link costs no request and a wrong one counts as a failed authentication (R-BAS-036). Its cache is keyed by the link's SHA-256: only that link's own answers reach the entry, and nothing it keeps or reports (Valkey, the cache store, a download event) holds the link |
 | Request logs, spans, audit details | The scrubber redacts `qdr_lnk_…` in a path as every token and keeps the hint ([redact.go](../../internal/observability/redact.go)); a download's audit actor is the link by its ID and hint ([R-OPS-016](../spec/operations-and-observability.md)) |
 | Ingress access logs | Quader does not control them (H-2488) |
 | Browser history, shell history, chat | The link is a bearer for its life (H-2487) |
@@ -85,13 +87,15 @@ alike), every link from it answers `429` for the rest of the window. What makes 
 ### H-2498 · The publisher sees how often a link was used, not by whom
 
 Component: the downloads' count of the links (R-STOR-113). Subject: the publisher. Live. The list shows a link's downloads and its last use,
-counted per replica and written every 30 seconds; a replica that ends without its flush loses its last count. Who downloaded is in the audit's
+counted per replica and written every 30 seconds; a replica that ends without its flush loses its last count, and a Bastion's downloads from
+its cache arrive with its batches of download events, which it drops when its buffer is full (R-BAS-039, R-BAS-139). Who downloaded is in the audit's
 downloads (with `audit.record_downloads`) and the request log, by client address, which only an auditor and an operator read. What makes it
 real: a publisher who must know whether a link leaked; he revokes and creates a new one.
 
-### H-2499 · A Bastion does not serve links yet
+### H-2502 · A Bastion that cannot reach the main installation serves a link revoked meanwhile until its grace ends
 
-Component: the Bastion's path families. Subject: a file published through a Bastion by link. Live until the Bastion's side is built. The
-main installation decides a link that a Bastion forwards (the distribution's ceiling applies), but a Bastion classifies `/files/-/` as a path
-it does not serve, since `-` names no project, and its form check of a credential does not know the type `lnk`. What makes it real: a publisher who sends a
-Bastion's address of a link.
+Component: the Bastion's answers (R-BAS-139, R-BAS-027). Subject: a link revoked, or its file deleted, while a Bastion cannot poll the
+feed. Live while the Bastion is cut off. The revoke ends the link at the main installation at its commit, but the `token` entry reaches a
+Bastion only with its next feed poll; a Bastion cut off from the main installation keeps serving the link from its cache for as long as a
+token's answer would be served, at most `bastion.answers.grace_period` (15 minutes by default) past the answer's period. What makes it
+real: a link revoked because it leaked while the Bastion is cut off; the operator who must end it at once stops the Bastion's replicas.

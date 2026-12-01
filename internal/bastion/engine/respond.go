@@ -86,10 +86,14 @@ func (e *engine) problem(q *rq, err *errs.Error) {
 		err = &capped
 	}
 	shape := facts.ErrorShape
-	if q.fam == familyRegistry {
+	r := q.r
+	switch q.fam {
+	case familyRegistry:
 		shape = iface.ErrorShapeDistribution
+	case familyLink:
+		r = maskedLink(r) // no answer of the link route echoes the link (R-BAS-139)
 	}
-	writeShaped(q.w, q.r, shape, err)
+	writeShaped(q.w, r, shape, err)
 }
 
 // fail answers 502 bad_gateway or 504 gateway_timeout: the request to the main installation did not produce an

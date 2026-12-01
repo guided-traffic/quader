@@ -244,8 +244,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// requirement of U1).
 		// 1440 since a link opens one stored file to whoever holds it (R-STOR-112, R-STOR-113, R-AUTHZ-044, R-API-088, four P1
 		// requirements of L1 and L2).
-		if len(m.Reqs) != 1440 || count[prioMVP] != 746 || count[prioP1] != 655 || count[prioP2] != 39 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1440 (746, 655, 39)",
+		// 1441 since a Bastion serves a link to one file (R-BAS-139, one P1 requirement of L3).
+		if len(m.Reqs) != 1441 || count[prioMVP] != 746 || count[prioP1] != 656 || count[prioP2] != 39 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1441 (746, 656, 39)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

@@ -166,6 +166,10 @@ func (e *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !e.stepLimits(q) || !e.stepRefusal(q) || !e.stepDisabled(q) {
 		return
 	}
+	if q.fam == familyLink {
+		e.serveLink(q)
+		return
+	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
 		if q.core == coreVersion && !q.hasAuth {
@@ -382,6 +386,17 @@ func (e *engine) readPath(q *rq) {
 		q.fam = c.fam
 		q.refusal, q.refusalReason = errs.E(errs.NotFound, errs.CodeNotFound, "Nothing is served at this address."), metrics.RefusedNotServed
 	}
+	if q.fam == familyLink {
+		// The link in the path is the request's one credential (R-BAS-139): Authorization is not read, every answer carries the
+		// route's headers, and the cache key holds the link's SHA-256, never the link.
+		q.sw.link = true
+		q.cred, q.credOK = parseLink(q.r.URL.EscapedPath())
+		q.hasAuth = true
+		if q.credOK {
+			q.target = linkTarget(q.r, q.cred.key)
+		}
+		return
+	}
 	q.cred, q.credOK = parseCredential(q.r.Header, q.fam)
 	// An anonymous registry token is no credential: the request takes the anonymous limits and slots (Q-BAS-168).
 	q.hasAuth = q.hasAuth && !q.cred.dropped
@@ -461,6 +476,10 @@ func (e *engine) stepCredentials(q *rq) bool {
 	c, ok := q.cred, q.credOK
 	if !ok {
 		e.d.Guard.FailedAuth(q.ctx(), q.addr)
+		if c.link {
+			e.refuseLink(q, metrics.RefusedInvalid)
+			return false
+		}
 		e.refuse(q, e.errInvalidToken(q), metrics.RefusedInvalid)
 		return false
 	}

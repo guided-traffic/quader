@@ -42,6 +42,8 @@ type IntakeOptions struct {
 	Unit func(ctx context.Context, repository, path string) (pkg, version, key string)
 	// Usage stores the usage and the state a batch reports (R-LIM-045); its zero value stores neither.
 	Usage UsageOptions
+	// Links counts a download through a link for its publisher (storage.md R-STOR-113, R-BAS-139); nil counts none.
+	Links interface{ NoteUse(id string) }
 	Now   func() time.Time
 }
 
@@ -127,7 +129,7 @@ func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.Downloa
 		return Outcome{}, errs.E(errs.Invalid, errs.CodeInvalid, "The batch's status breaks a rule of the interface.",
 			errs.WithFields(errs.FieldError{Pointer: "/status", Code: "invalid", Detail: err.Error()}))
 	}
-	if in.o.Record {
+	if in.o.Record || len(req.Events) > 0 {
 		if err := in.admit(ctx, rec, req); err != nil {
 			return Outcome{}, err
 		}
@@ -137,6 +139,7 @@ func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.Downloa
 		return Outcome{}, err
 	}
 	out := Outcome{UsageDropped: in.acceptUsage(ctx, rec, req.Usage, now)}
+	in.noteLinks(req.Events, now)
 	if !in.o.Record {
 		out.Disabled = true
 		return out, nil
@@ -209,6 +212,20 @@ func (in *Intake) record(ctx context.Context, rec Recognition, req iface.Downloa
 	return out, nil
 }
 
+// noteLinks counts the downloads through links a Bastion served from its cache for the links' publishers (R-BAS-139, storage.md
+// R-STOR-113), whether or not downloads are recorded: the events a Bastion sends while recording is off are those of links only. An
+// event that breaks the contract, is older than max_age or names no link by an ID counts nothing.
+func (in *Intake) noteLinks(events []iface.DownloadEvent, now time.Time) {
+	if in.o.Links == nil {
+		return
+	}
+	for _, e := range events {
+		if e.LinkID != "" && uuidPattern.MatchString(e.LinkID) && validEvent(e) && now.Sub(e.At) <= in.o.MaxAge {
+			in.o.Links.NoteUse(e.LinkID)
+		}
+	}
+}
+
 // validEvent reports whether the event keeps the contract of R-BAS-016: a time, a repository, a path and the
 // digest of the bytes served.
 func validEvent(e iface.DownloadEvent) bool {
@@ -246,6 +263,10 @@ func (in *Intake) kinds(ctx context.Context, events []iface.DownloadEvent) (map[
 // Bastion reports, or anonymous. The kind comes from the principal table; a principal that is gone was a
 // user or a service account, and the event keeps its ID.
 func downloadActor(e iface.DownloadEvent, kinds map[string]string) audit.Actor {
+	if e.LinkID != "" {
+		// A download through a link: the actor is the link by its ID, as at the main installation (R-OPS-016, R-BAS-139).
+		return audit.Actor{Kind: "link", TokenID: e.LinkID, AuthMethod: "link"}
+	}
 	if e.PrincipalID == "" && e.TokenID == "" {
 		return audit.Actor{Kind: "anonymous"}
 	}

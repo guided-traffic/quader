@@ -24,6 +24,9 @@ const (
 	// familyBound is a bound-host prefix of a format outside /v2/ on a host the main installation binds to one
 	// repository (R-BAS-057). No format of today declares one.
 	familyBound
+	// familyLink is the link route /files/-/<link>/<name> (R-BAS-139, storage.md R-STOR-113): the link in the path is the
+	// request's one credential and names neither project nor repository, which the main installation's marking names.
+	familyLink
 )
 
 // The core routes of the registry root (R-BAS-051): they name no repository.
@@ -67,6 +70,11 @@ func (e *engine) classify(p string) (pathClass, bool) {
 	st := e.d.Link.State()
 	if belowRegistryRoot(p) {
 		return classifyRegistry(p, st.Handshaken, st.Formats, st.BoundRepository)
+	}
+	if strings.HasPrefix(p, iface.LinkPrefix) {
+		// Every path below /files/-/ is the link route, a malformed one too: the main installation answers it with the route's one
+		// refusal, and so does the Bastion (R-BAS-139).
+		return pathClass{fam: familyLink, format: string(qname.FamilyFiles), facts: iface.HandshakeFormats(nil).Lookup(string(qname.FamilyFiles))}, true
 	}
 	if st.BoundRepository != "" {
 		if f, ok := boundFormat(st.Formats, p); ok {

@@ -1056,7 +1056,8 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
 *(example request)*
 
 - The main installation writes each event as `artifact.downloaded` (asynchronous, R-OPS-015) with `actor` from `principalId`
-  (or `anonymous`), `token_id`, `source_ip = clientAddress`, `repository` (the qualified name) and `project`, `path` (the request path; the Bastion knows no item
+  (or `anonymous`; `link` with the link's ID as `token_id` for an event with `linkId`, R-BAS-139), `token_id`, `source_ip = clientAddress`,
+  `repository` (the qualified name) and `project`, `path` (the request path, `/files/-/<name>` for a link; the Bastion knows no item
   path), `details.sha256`, `details.origin: "bastion"`, `details.bastion: <registration name>`, `details.replica`, and
   `occurred_at = at`. An event whose `at` lies in the future is recorded at the time of receipt; one older than
   `bastions.downloads.max_age` is not recorded and is counted as dropped.
@@ -1203,7 +1204,7 @@ Q-BAS-17). Each request passes these steps in order; the first that answers ends
 3. **Path family.** `/api/v1/…` and every path outside `/api/<format>/<projectKey>/<repoKey>/…`,
    `/files/<projectKey>/<repoKey>/…` and the registry root (`/v2/<projectKey>/<repoKey>/…` and its three core routes, R-BAS-051;
    on a bound host the bound-host prefixes, R-BAS-057) answer `404 not_found` (R-BAS-003; below `/v2/` in the
-   distribution's shape, Q-BAS-169): a protocol path needs four segments before its rest, a raw path three, a registry path three. `<projectKey>/<repoKey>` is the addressed repository's qualified name for the Bastion's
+   distribution's shape, Q-BAS-169); `/files/-/…` is the link route, whose link in the path is the credential (R-BAS-139): a protocol path needs four segments before its rest, a raw path three, a registry path three. `<projectKey>/<repoKey>` is the addressed repository's qualified name for the Bastion's
    bookkeeping (answer keys, the check, cache entries) until the main installation's `Quader-Bastion-Repository` confirms it; a
    project segment that does not match `^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` or a key that does not match
    `^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$` (INV-5) answers `404` without a request, and so does `/api/npm/web` with one segment after
@@ -1247,7 +1248,8 @@ Reads at the Bastion authenticate exactly as at the main installation (owner,
 [Q-BAS-6](#q-bas-6--a-caller-reads-what-its-token-may-read-there-is-no-release-step)), with the client credentials of INV-8 and
 without sessions:
 
-- **Sources.** `Authorization: Bearer <token>`, or Basic with the token as password (any username). `X-NuGet-ApiKey` is
+- **Sources.** `Authorization: Bearer <token>`, or Basic with the token as password (any username); on `/files/-/` the link in the
+  path and nothing else (R-BAS-139), while a link (`lnk`) in `Authorization` is refused like `bst`. `X-NuGet-ApiKey` is
   never a read credential: NuGet sends it on pushes, which the Bastion refuses without reading it (R-BAS-095). The cookie is ignored
   (R-BAS-003). The credential key of every answer is the SHA-256 of
   the token string; the Bastion keeps no token in memory beyond the request, on disk or in Valkey.
@@ -8298,6 +8300,71 @@ Acceptance criteria:
   metrics, at the handshake the feed's entry starts: 2 s after the join in the run of 2026-11-29, before its next scheduled one of 5 s).
 - Web ([bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts)): the pair's line "each holds half" and "1/3", and a
   deployment heard four minutes ago no longer counted in it (R-UI-240, Q-UI-1668).
+
+## A link to one file through a Bastion
+
+The owner's words of 2026-12-01: "Ich möchte über einen Generic-Endpunkt auch Dateien veröffentlichen (Bastion) die nur mit dem richtigen
+Link gefunden werden können." The link of [storage.md](storage.md) R-STOR-112 is a token in the path of its route, so a Bastion handles it
+with what it has for tokens; only the path family is new ([Q-BAS-542](#q-bas-542--a-link-is-a-credential-of-its-own-kind-on-the-wire)).
+
+### R-BAS-139 · A Bastion serves a link to one file and refuses it as the main installation does
+Priority: **P1** · Covers: quader-only
+
+```mermaid
+sequenceDiagram
+  participant H as Holder of the link
+  participant B as Bastion
+  participant M as Main installation
+  H->>B: GET /files/-/qdr_lnk_…/x.msi
+  B->>B: form and checksum ──bad──▶ the route's 404, failed authentication counted
+  B->>B: kept answer of SHA-256(link)? invalid ──▶ the route's 404
+  B->>M: forward (the path as received, nothing else)
+  M-->>B: 200, marking: artifact, repository, subject link=<ID>, counted
+  B-->>H: the file, private, no-store, no referrer, no index
+  H->>B: GET again ──▶ served from the cache under SHA-256(link), no request
+  M-->>B: feed: token entry <link ID> (revoke, file deleted)
+  H->>B: GET ──▶ forward ──▶ the route's 404, kept as invalid
+```
+
+| What | Rule |
+|---|---|
+| The path family | `/files/-/<link>/<name>` ([iface.LinkPrefix](../../internal/bastion/iface/routes.go)): every path below `/files/-/` is the link route, a malformed one too. The link is the request's one credential: `Authorization` is not read, and a link in `Authorization` on any other family is refused like `bst` (R-BAS-019) |
+| Before any request | The link's form and checksum (R-AUTH-022) and exactly one non-empty name after it; a link that fails is the route's refusal and counts as a failed authentication (R-BAS-036), as at the main installation |
+| The credential key | The SHA-256 of the link, as for a token: the credential answer, the URL answer and the cache key (`/files/-/<SHA-256>/<name>?<query>`) hold it, never the link, so neither the cache store nor Valkey holds a link |
+| The answers | The marking's subject `link=<link ID>` ([iface.SubjectLink](../../internal/bastion/iface/marking.go)) is kept as the credential answer, the marking's repository names the URL answer, the entry and the download events. No shape answer is kept or asked: the check never decides a link |
+| Revocation | A revoke and the delete of the file are `file.link.revoked`, which the feed maps to a `token` entry of the links' IDs (R-BAS-015): the answers are dropped and the next request is forwarded within one feed poll. The main installation's refusal (its `404` marked `invalid`) is kept as the invalid answer for the answer period and counted once |
+| The main installation unreachable | A link whose answers the Bastion holds is served for as long as a token's would be (R-BAS-027), never after a `token` entry named it; one without is `503 unavailable` |
+| One refusal | Every refusal at the Bastion is the main installation's refusal of the route through a Bastion, byte for byte: `404 not_found`, `type` `about:blank`, `instance` `/files/-/`, no request ID, no challenge. A throttled address (`429`), an outage (`503`) and a method other than `GET` and `HEAD` (`405`) answer as what they are, their `instance` masked too |
+| The headers | `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` on every answer of the family, the main installation's (R-STOR-113). The Bastion's own cache is no shared cache: an entry under a link's key is served only to a request whose credential answer and URL answer are that link's, so neither another link to the same file nor a caller of the repository's own address reaches it; two links to one file share only the bytes by their content address |
+| Distribution | A link works through a Bastion only for a repository it distributes (R-BAS-134, R-AUTHZ-043), private repositories included: the main installation decides the ceiling on every forward. The anonymous caller's shape `none` on a private repository, which the Bastion refuses locally (R-BAS-022), is the anonymous caller's answer under the key `anonymous`; a link is never that caller, and `anonymousReads: false` does not refuse it |
+| The limits | Charged at the Bastion's place to the client address, as the main installation charges a link (R-LIM-001); the request limit's authenticated class for a well-formed link, the anonymous one for a malformed one (Q-BAS-529); upstream requests in the class `authenticated` of the budget |
+| A download from the cache | Reported with `linkId` and the path `/files/-/<name>`, never the link, and sent whether or not downloads are recorded, so the main installation counts it for the link's publisher ([Q-BAS-543](#q-bas-543--a-bastion-reports-a-links-download-whatever-is-recorded)); where downloads are recorded its actor is the link by its ID (R-BAS-016) |
+| The main installation's marking | The link route tells the marking stage its route (`files.link`, a download of the link's repository) once the link subject's read was allowed: a `200` is `artifact` with `Quader-Bastion-Counted`, a forward that offered a handover gets the class `handover` (R-STOR-095), a `304` renews the entry; a link that opens nothing is `pass` with the subject `invalid`, and so are a throttled address and an outage, which the Bastion keeps nothing of |
+
+Interface version 16 carries the family, the subject kind and the event's member. *Built on 2026-12-01 (package L3):* the family, the
+credential and the flow in [linkflow.go](../../internal/bastion/engine/linkflow.go) with the hooks in `request.go`, `forward.go`,
+`serve.go`, `fill.go`, `budget.go` and `respond.go`; `lnk` in [token.go](../../internal/bastion/mainclient/token.go); the reporter in
+[reporter.go](../../internal/bastion/downloads/reporter.go); the marking in [mark.go](../../internal/api/bastionmark/mark.go) and
+[rawfiles/link.go](../../internal/api/rawfiles/link.go); the intake in [downloads.go](../../internal/bastionmain/downloads.go).
+
+Acceptance criteria:
+
+- Unit ([link_test.go](../../internal/bastion/engine/link_test.go), the doubles, milliseconds, bytes):
+  `TestR_BAS_139_ALinkIsServedAndKeptLikeAToken` (five malformed paths refused without a request and counted; a link in `Authorization`
+  refused; the first read forwarded with its path and no `Authorization`, the second a hit, its event by `linkId`; neither the cache store
+  nor the answers name the link; another link and the repository's own address are forwarded; the anonymous caller's shape `none` and
+  `anonymousReads: false` refuse no link; a `token` entry drops it, the main installation's refusal is passed and then kept; `PUT` is
+  `405`), `TestR_BAS_139_AKeptLinkIsServedWhileTheMainInstallationIsUnreachable`, `TestR_BAS_139_TheRefusalIsTheMainInstallationsBytes`.
+- Unit, the rest of the wire: `TestR_BAS_139_TheSyntaxCheckKnowsALink` ([token_test.go](../../internal/bastion/mainclient/token_test.go));
+  `TestR_BAS_139_TheMarkingNamesALinkByItsID` ([link_test.go](../../internal/api/bastionmark/link_test.go));
+  `TestR_BAS_139_TheLinkRouteTellsTheMarkingItsFile` ([link_bastion_test.go](../../internal/api/rawfiles/link_bastion_test.go), the
+  handover of a forward that offered); `TestR_BAS_139_ADownloadThroughALinkCountsForItsPublisher`
+  ([downloads_link_test.go](../../internal/bastionmain/downloads_link_test.go));
+  `TestR_BAS_139_ADownloadThroughALinkIsSentWhileRecordDownloadsIsFalse` ([reporter_test.go](../../internal/bastion/downloads/reporter_test.go)).
+- Integration (`bastion`, inside `TestR_BAS_020_R_BAS_026_AnAnswerObtainedBeforeARevocationAndStoredAfterItIsNotUsed` of
+  [revocation_test.go](../../test/integration/bastion/revocation_test.go), about 1 s more, one npm tarball): a link to a file of the private
+  `npm-local` fetched twice through the Bastion with the route's headers, revoked, refused within the bound (0.9 s in the run of
+  2026-12-01), and the passed, the kept and the Bastion's own refusal are the same bytes.
 
 ## A registration the configuration declares
 
@@ -17106,6 +17173,27 @@ Status: **Decided by the development agent** on 2026-11-28 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-BAS-135, R-BAS-138; code: `FromConfiguration` of
 [settings.go](../../internal/bastion/settings/settings.go).
+
+### Q-BAS-542 · A link is a credential of its own kind on the wire
+
+Status: **Decided by the development agent** (package L3, 2026-12-01).
+
+Options: (a) the marking states a link as a token (`token=<link ID>; principal=…`), which needs a principal a link does not have and
+would charge it at the Bastion's place as a signed-in caller; (b) the subject kind `link=<link ID>`, a raise of the interface version;
+(c) no subject, the Bastion keeping only URL answers, which a `token` entry of the feed could not name. Chosen: **(b)**. The link's ID is
+what `file.link.revoked` names, so a `token` entry drops the answers as it drops a token's, and the Bastion knows from the kind that the
+caller is charged to its address and that the check never decides it. The path family and the event's `linkId` came in the same raise
+(16). **Applied in the spec:** R-BAS-139.
+
+### Q-BAS-543 · A Bastion reports a link's download whatever is recorded
+
+Status: **Decided by the development agent** (package L3, 2026-12-01).
+
+A link's publisher sees how often it was used (R-STOR-113), and through a Bastion most uses are cache hits the main installation never
+sees. Options: count only the main installation's forwards (a fill and a revalidation every few minutes, so the count says little); send
+every download event only where `audit.record_downloads` is on (off by default); send a link's event always and record it only where
+downloads are recorded. Chosen: the last. An event names the link by its ID and the route by the file's name, never the link; the intake
+counts it under the registration's event budget. **Applied in the spec:** R-BAS-139, R-BAS-016.
 
 ## What this does not cover
 

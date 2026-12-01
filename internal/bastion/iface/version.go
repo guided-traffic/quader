@@ -59,4 +59,8 @@ package iface
 // Version 15 (R-BAS-138): the configuration's member deployments ([Configuration.Deployments]), the registration's deployments the
 // main installation heard within [DeploymentWindow], which divide its anonymous ceiling, slots and throughput. 14 went out with the
 // landing of R-BAS-137 before this, so the member raises to 15.
-const InterfaceVersion = 15
+//
+// Version 16 (R-BAS-139, storage.md R-STOR-113): a link to one stored file through a Bastion. The path family /files/-/<link>/<name>
+// ([LinkPrefix]), whose link is the request's credential; the subject kind [SubjectLink] of the marking ("link=<link ID>"), which a
+// token entry of the feed names; and the download event's [DownloadEvent.LinkID].
+const InterfaceVersion = 16

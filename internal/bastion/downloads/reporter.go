@@ -104,7 +104,9 @@ func (r *Reporter) gaugeLocked() { r.o.Metrics.AuditBuffer.Set(float64(len(r.eve
 // Add implements [Buffer].
 func (r *Reporter) Add(e iface.DownloadEvent) {
 	r.mu.Lock()
-	if !r.enable {
+	if !r.enable && e.LinkID == "" {
+		// A download through a link is sent whatever the handshake says: the main installation counts it for the link's publisher,
+		// who sees how often a link was used (R-BAS-139, storage.md R-STOR-113), and records it only where downloads are recorded.
 		r.mu.Unlock()
 		return
 	}

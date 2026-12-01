@@ -30,6 +30,8 @@ type credential struct {
 	// the anonymous caller (Q-BAS-168), and dropped is true.
 	registry bool
 	dropped  bool
+	// link is the link in the path of /files/-/ (R-BAS-139): the request's one credential there, whatever else it sends.
+	link bool
 }
 
 // hintLength is the length of the public prefix of a token in logs: the prefix and four characters.
@@ -109,10 +111,11 @@ func parseCredential(h http.Header, fam family) (c credential, ok bool) {
 	return parseToken(token, method)
 }
 
-// parseToken classifies a Quader token: the syntax and the checksum, never a Bastion token (R-BAS-019).
+// parseToken classifies a Quader token: the syntax and the checksum, never a Bastion token (R-BAS-019) and never a link, which is a
+// credential of its route's path only (R-BAS-139, storage.md R-STOR-112).
 func parseToken(token, method string) (credential, bool) {
 	typ, valid := mainclient.TokenType(token)
-	if !valid || typ == "bst" {
+	if !valid || typ == "bst" || typ == "lnk" {
 		return credential{method: method}, false
 	}
 	return credential{token: token, key: credentialKey(token), hint: token[:hintLength], method: method}, true

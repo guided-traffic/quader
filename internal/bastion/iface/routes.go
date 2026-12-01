@@ -59,6 +59,9 @@ const (
 const (
 	// FilesPrefix is the raw transfer family of INV-6.
 	FilesPrefix = "/files/"
+	// LinkPrefix is the link route below it, /files/-/<link>/<name> (storage.md R-STOR-113, R-BAS-139): the link in the path is the
+	// request's one credential, and "-" is no project key, so no repository address starts so.
+	LinkPrefix = "/files/-/"
 	// APIPrefix is the family of the package protocols; its management API
 	// sub-tree is [APIv1Prefix].
 	APIPrefix = "/api/"

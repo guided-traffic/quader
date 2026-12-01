@@ -270,8 +270,13 @@ func (e *engine) downloadEvent(q *rq, repo, sha string) {
 	if q.r.Method != http.MethodGet {
 		return
 	}
-	e.d.Downloads.Add(iface.DownloadEvent{
+	ev := iface.DownloadEvent{
 		At: e.now(), TokenID: q.subject.TokenID, PrincipalID: q.subject.PrincipalID, ClientAddress: q.clientText,
 		Repository: repo, Path: q.r.URL.Path, SHA256: sha, UserAgent: q.r.UserAgent(), Replica: e.d.Replica,
-	})
+	}
+	if q.fam == familyLink {
+		// The link never leaves the Bastion: the event names the link by its ID and the route by the file's name (R-BAS-139).
+		ev.TokenID, ev.PrincipalID, ev.LinkID, ev.Path = "", "", q.subject.TokenID, linkDownloadPath(q.r)
+	}
+	e.d.Downloads.Add(ev)
 }

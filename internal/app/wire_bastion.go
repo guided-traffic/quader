@@ -312,7 +312,7 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 		Deployments: contacts.Deployments,
 		Downloads: bastionmain.NewIntake(bastionmain.IntakeOptions{
 			DB: in.db, Audit: rec, MaxBatch: cfg.Bastions.Downloads.MaxBatch, MaxAge: cfg.Bastions.Downloads.MaxAge, Record: cfg.Audit.RecordDownloads,
-			Events: a.bastionEventBudget(), Unit: a.downloadUnitOf, Usage: a.bastionUsage(),
+			Events: a.bastionEventBudget(), Unit: a.downloadUnitOf, Usage: a.bastionUsage(), Links: a.bastionLinkUses(),
 		}),
 		// The handshake's format table (R-BAS-057) and the binding of the Bastion's host as the match of /v2/ reads it.
 		Formats:         v1.BastionFormatTable(formats.List()),
@@ -322,6 +322,16 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 		Catalogue:     catalogue.NewDB(in.db),
 		SubjectLimits: a.bastionSubjectLimits(),
 	}
+}
+
+// bastionLinkUses counts the downloads through links a Bastion served from its cache for the links' publishers (R-BAS-139); nil
+// without the links' service.
+func (a *App) bastionLinkUses() interface{ NoteUse(id string) } {
+	links := part[identityArea](a.parts).links
+	if links == nil {
+		return nil // a nil *filelinks.Service in the interface would be a counter that is not nil
+	}
+	return links
 }
 
 // bastionUsage is what the intake stores the usage and the state of a Bastion's batch with (R-LIM-045): the replica's usage buffer,

@@ -518,4 +518,7 @@ type DownloadEvent struct {
 	SHA256     string `json:"sha256"`
 	UserAgent  string `json:"userAgent,omitempty"`
 	Replica    string `json:"replica"`
+	// LinkID is the link's ID of a file served through a link (R-BAS-139, storage.md R-STOR-113), empty for every other caller. Path
+	// is then the link route without the link, /files/-/<name>: the link itself never leaves the Bastion.
+	LinkID string `json:"linkId,omitempty"`
 }

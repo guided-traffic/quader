@@ -259,6 +259,7 @@ internal/bastionmain/ the main installation's seams (a domain package)
 | [engine/respond.go](../../internal/bastion/engine/respond.go) | the Bastion's own problem details, the mapping of the client's errors, the header filters |
 | [engine/answerstore.go](../../internal/bastion/engine/answerstore.go) | answers in memory and in the shared store (a copy in memory that fails a rule is dropped and the shared record is read, Q-BAS-153), negative entries, private copies, the `AnswerSink` the link calls |
 | [engine/readflow.go](../../internal/bastion/engine/readflow.go) | the decision between hit, check and miss, the check, the collapsing of misses |
+| [engine/linkflow.go](../../internal/bastion/engine/linkflow.go) | the link route `/files/-/<link>/<name>` (R-BAS-139): the link as the credential, the cache key with its SHA-256, the read flow without a check, `recordLink`, the one refusal and the route's headers |
 | [engine/forward.go](../../internal/bastion/engine/forward.go) | the forwarded request, the handling of a marked response by its class, documents and refusals |
 | [engine/fill.go](../../internal/bastion/engine/fill.go) | `fillRun`, the artifact fill that reads its source (the main installation's body, or a handover's direct read) into `cache.Fill` without the client, `newFillRun` and `runFill`, which both sources share, and `follow`, which serves the client from the spool with the withheld tail |
 | [engine/handover.go](../../internal/bastion/engine/handover.go) | the handover per blob at the Bastion: `offerFor`, `onHandover`, `checkHandover`, `fallback`, the continuation (`continuation`, `continues`, `turnToMain`), `directFill` and its one outcome, the mark and the cooldown |
@@ -624,6 +625,7 @@ flow is `engine.ServeHTTP` ([request.go](../../internal/bastion/engine/request.g
 | 4b credentials | for `GET`, `HEAD` and an anonymous `POST /v2/_token` `stepCredentials`: syntax and checksum before any request, `bst` and unknown prefixes refused, anonymous only while the handshake said `anonymousReads` (before the first handshake: `503`, Q-BAS-99), the failed-authentication timeout for a credential without a usable answer | `401 invalid_token`, `401 credentials_required`, `429 auth_timeout` |
 | 5 method | `OPTIONS` → `405`; the anonymous `POST /v2/_token` → `answerAnonymousToken`; other methods → `write` in [write.go](../../internal/bastion/engine/write.go): a declared read route with a body is forwarded, every other request refused `403 read_only` (R-BAS-095, Q-BAS-452) | |
 | 6 read flow | [readflow.go](../../internal/bastion/engine/readflow.go) `read` | below |
+| 6 link route | [linkflow.go](../../internal/bastion/engine/linkflow.go) `serveLink`: a method other than `GET`/`HEAD` `405`; the link's form, a kept `invalid`, then the entry and the link's URL answer or a forward; never the check | the route's `404` |
 
 **Read flow** (`attempt`, up to two rounds when a request waited for a collapsed fetch): kept `invalid` credential → `401`; shape answer `none` → the
 stored status; kept URL refusal → replayed; cache entry → `fromEntry`; negative entry → `fromNegative`; the anonymous caller's copy, while

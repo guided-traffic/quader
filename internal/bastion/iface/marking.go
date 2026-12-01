@@ -226,11 +226,15 @@ func parsePackage(h http.Header) (string, Read, error) {
 // SubjectKind says who a credential turned out to be (R-BAS-011, R-BAS-013).
 type SubjectKind string
 
-// The subject kinds. The header [HeaderSubject] carries token, anonymous and
-// invalid only; the check answer carries all five.
+// The subject kinds. The header [HeaderSubject] carries token, link, anonymous
+// and invalid only; the check answer carries every kind but link.
 const (
 	// SubjectToken: a valid token. ExpiresAt is its expiry, if it has one.
 	SubjectToken SubjectKind = "token"
+	// SubjectLink: a link to one stored file that opens it (storage.md R-STOR-113, R-BAS-139), the credential in the path of
+	// /files/-/<link>/<name>. TokenID is the link's ID, which a token entry of the feed names when the link is revoked or its file
+	// deleted; it has no principal and no expiry. The marking only: the check never decides a link.
+	SubjectLink SubjectKind = "link"
 	// SubjectAnonymous: no credential and anonymous access on.
 	SubjectAnonymous SubjectKind = "anonymous"
 	// SubjectAnonymousRefused: no credential and anonymous access off.
@@ -259,6 +263,10 @@ type Subject struct {
 	// caller's key and rule itself. In the marking it travels in [HeaderLimits].
 	Limits *SubjectLimits `json:"limits,omitempty"`
 }
+
+// validLinkID reports whether id can be a link's ID in [HeaderSubject]: 1 to 64 bytes of what [ValidRuleID] admits (a UUID is one),
+// with no separator of the header's members.
+func validLinkID(id string) bool { return ValidRuleID(id) }
 
 // SubjectLimits names what a Bastion charges a signed-in caller against (R-BAS-096, Q-BAS-328): the subject key of the
 // download limits (limits_subject of R-LIM-030: user:<id>, technical_token:<id>, ci:<issuer>:<project>) and the ID of the
@@ -324,6 +332,7 @@ func ParseSubjectLimits(v string) (SubjectLimits, error) {
 // Header formats the subject for [HeaderSubject] (R-BAS-013):
 //
 //	token=<token ID>; principal=<principal ID>; expires=<unix seconds>
+//	link=<link ID>
 //	anonymous
 //	invalid
 //
@@ -332,6 +341,8 @@ func ParseSubjectLimits(v string) (SubjectLimits, error) {
 // they format as invalid, which is what the response to the caller is.
 func (s Subject) Header() string {
 	switch s.Kind {
+	case SubjectLink:
+		return "link=" + s.TokenID
 	case SubjectToken:
 		out := "token=" + s.TokenID + "; principal=" + s.PrincipalID
 		if s.ExpiresAt != nil {
@@ -351,6 +362,12 @@ func ParseSubjectHeader(v string) (Subject, error) {
 		return Subject{Kind: SubjectAnonymous}, nil
 	case string(SubjectInvalid):
 		return Subject{Kind: SubjectInvalid}, nil
+	}
+	if id, ok := strings.CutPrefix(v, "link="); ok {
+		if !validLinkID(id) {
+			return Subject{}, fmt.Errorf("%w: %s %q", ErrMarking, HeaderSubject, v)
+		}
+		return Subject{Kind: SubjectLink, TokenID: id}, nil
 	}
 	s := Subject{Kind: SubjectToken}
 	seen := map[string]bool{}

@@ -6222,7 +6222,8 @@ Priority: **P1** · Covers: quader-only
   and nothing else, under the endpoint's exposure and a Bastion's distribution. The name after the link must be the file's own name. The
   file is then resolved and served as a `GET` of `/files/` would be: the repository's patterns, the format's serve-time check, the malware
   gate, the vulnerability block, the signature gate, the download limits (charged to the client address, R-LIM-001), and a handover per
-  blob to a Bastion, which never carries the link.
+  blob to a Bastion, which never carries the link. Through a Bastion the answer is marked a download of the link's repository with the
+  subject `link=<ID>`, and the Bastion serves the link at its own address ([bastion.md](bastion.md) R-BAS-139).
 - **One refusal** ([Q-STOR-537](#q-stor-537--every-refusal-of-a-link-is-one-answer)): an unknown, revoked, malformed link, one the endpoint
   does not accept, a name that is not the file's, a file that is gone, a refused decision and every answer of the checks of a stored file,
   the waits of the gates included, are the `404 not_found` of a missing resource: one status, one body, the same headers. Its `instance` is

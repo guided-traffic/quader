@@ -9,9 +9,11 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -101,6 +103,17 @@ func (h *Handler) serveLink(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, m, linkAnswer(err))
 		return
 	}
+	if obs := bastionmain.ObserverFrom(r.Context()); obs != nil {
+		// Through a Bastion the marking names the link's repository and marks the file a download like every file of /files/: the
+		// class artifact, or handover for a forward that offered one and got it, Quader-Bastion-Counted, and the link subject the
+		// authentication stage accepted (R-BAS-139). A Bastion keeps the answer and the bytes under the link's SHA-256.
+		match := linkRoute(r, l.Repo)
+		if _, err := obs.Matched(w, r, match); err != nil {
+			httpserver.Problem(w, m, linkAnswer(err))
+			return
+		}
+		caller = decided(obs, r, caller, match)
+	}
 	if charge := limits.FromContext(r.Context()); charge != nil {
 		caller.Access = &refusedAccess{Access: caller.Access, charge: charge} // a refused decision is a refused request (R-LIM-008)
 	}
@@ -119,6 +132,14 @@ func (h *Handler) serveLink(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.serveFile(w, m, caller, res, served); err != nil {
 		httpserver.Problem(w, m, linkAnswer(err))
+	}
+}
+
+// linkRoute is the route a request on the link route is, as the marking stage sees it (R-BAS-013, R-BAS-139): a read of one stored
+// file of the link's repository, a download.
+func linkRoute(r *http.Request, key qname.Repo) bastionmain.RouteMatch {
+	return bastionmain.RouteMatch{
+		Format: bastionmain.FormatFiles, Repo: key, Method: r.Method, Name: "files.link", Kind: bastionmain.KindDownload, Action: authz.Read,
 	}
 }
 

@@ -76,3 +76,26 @@ func TestR_BAS_006_TheHolderReplacesTheTokenAtomically(t *testing.T) {
 		t.Fatal("a fresh holder holds a token")
 	}
 }
+
+// TestR_BAS_139_TheSyntaxCheckKnowsALink: a link (R-STOR-112) passes the Bastion's check as the type lnk, and a link with one
+// flipped character fails it as it fails the main installation's, so a Bastion refuses a malformed link without a request.
+func TestR_BAS_139_TheSyntaxCheckKnowsALink(t *testing.T) {
+	for i := 0; i < 50; i++ {
+		raw, err := token.Generate(token.TypeLNK)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if typ, ok := TokenType(raw); !ok || typ != "lnk" {
+			t.Fatalf("TokenType(%q) = %q, %v", raw, typ, ok)
+		}
+		flipped := raw[:20] + string(rune(map[bool]byte{true: 'a', false: 'b'}[raw[20] != 'a'])) + raw[21:]
+		_, ours := TokenType(flipped)
+		_, theirs := token.Check(flipped)
+		if ours != (theirs == nil) {
+			t.Fatalf("flipped link %q: ours %v, theirs %v", flipped, ours, theirs)
+		}
+		if _, err := ParseToken(raw); !errors.Is(err, ErrTokenMalformed) {
+			t.Fatalf("a link read as a Bastion token: %v", err)
+		}
+	}
+}

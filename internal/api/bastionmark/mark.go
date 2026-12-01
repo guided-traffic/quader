@@ -113,6 +113,13 @@ type decision struct {
 func (s *state) noteCaller(p httpserver.Principal) {
 	sub := iface.Subject{Kind: iface.SubjectInvalid}
 	switch {
+	case p.Kind == httpserver.KindLink:
+		// A link that opens its file is the link subject, named by the link's ID, which a token entry of the feed names when the
+		// link is revoked or its file deleted (R-BAS-139); a link that opens nothing stays invalid. A throttled address and an
+		// outage are no statement about the link, which the Bastion reads from the status (429, 503) and keeps nothing of.
+		if l := p.Credential.Link; l != nil && l.Opens() {
+			sub = iface.Subject{Kind: iface.SubjectLink, TokenID: p.Credential.TokenID}
+		}
 	case p.Anonymous:
 		sub = iface.Subject{Kind: iface.SubjectAnonymous}
 	case p.Credential.TokenID != "" && p.ID != "":

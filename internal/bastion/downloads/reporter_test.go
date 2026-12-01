@@ -134,6 +134,21 @@ func TestR_BAS_039_EventsAreSentOnlyWhileRecordDownloadsIsTrue(t *testing.T) {
 	}
 }
 
+// TestR_BAS_139_ADownloadThroughALinkIsSentWhileRecordDownloadsIsFalse: the main installation counts a link's downloads for its
+// publisher whatever it records, so a download through a link is sent while recordDownloads is false; no other event is.
+func TestR_BAS_139_ADownloadThroughALinkIsSentWhileRecordDownloadsIsFalse(t *testing.T) {
+	e := newEnv(t, nil)
+	link := ev(1)
+	link.LinkID, link.Path = "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12", "/files/-/x.msi"
+	e.r.Add(ev(2))
+	e.r.Add(link)
+	e.run(t)
+	eventually(t, "the link's event is sent", func() bool { return len(e.snd.events()) == 1 })
+	if got := e.snd.events()[0]; got.LinkID != link.LinkID {
+		t.Fatalf("sent %+v", got)
+	}
+}
+
 // TestR_BAS_039_ABatchGoesAtBatchSizeAndAPartialOneAtTheFlushInterval: a full batch does not wait for the
 // interval; the rest goes with the next interval; the events keep their time.
 func TestR_BAS_039_ABatchGoesAtBatchSizeAndAPartialOneAtTheFlushInterval(t *testing.T) {

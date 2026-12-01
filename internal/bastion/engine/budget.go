@@ -17,15 +17,22 @@ import (
 // answer for is learned from the main installation's answer: that request is counted then and refused by nothing of the
 // budgets (Q-BAS-471).
 
-// statusWriter keeps the status the request was answered with, for the count of a refused request (R-LIM-008).
+// statusWriter keeps the status the request was answered with, for the count of a refused request (R-LIM-008). On the link route it
+// also sets the link's headers on whatever answer goes out (R-BAS-139).
 type statusWriter struct {
 	http.ResponseWriter
 	status int
+	// link is set once the request is known to be on the link route: every answer carries the headers of the main installation's link
+	// route, whatever wrote it.
+	link bool
 }
 
 func (s *statusWriter) WriteHeader(code int) {
 	if s.status == 0 {
 		s.status = code
+		if s.link {
+			linkHeaders(s.Header())
+		}
 	}
 	s.ResponseWriter.WriteHeader(code)
 }
@@ -33,6 +40,9 @@ func (s *statusWriter) WriteHeader(code int) {
 func (s *statusWriter) Write(p []byte) (int, error) {
 	if s.status == 0 {
 		s.status = http.StatusOK
+		if s.link {
+			linkHeaders(s.Header())
+		}
 	}
 	return s.ResponseWriter.Write(p)
 }
@@ -55,7 +65,9 @@ func (e *engine) stepBudget(q *rq) bool {
 		return true
 	}
 	switch {
-	case q.cred.anonymous || !q.hasAuth:
+	case q.cred.anonymous || !q.hasAuth || q.cred.link:
+		// A link names a file, not a person: it is charged to the client address, as the main installation charges it (R-BAS-139,
+		// R-LIM-001).
 		e.startCharge(q, iface.Subject{Kind: iface.SubjectAnonymous}, true)
 	case q.credAns != nil && q.credAns.Subject.Kind == iface.SubjectToken:
 		e.startCharge(q, q.credAns.Subject, false)

@@ -4,9 +4,13 @@ package bastion
 
 import (
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // bound is the revocation bound of R-BAS-026: a revocation at the main installation is refused at every replica
@@ -176,4 +180,33 @@ func TestR_BAS_020_R_BAS_026_AnAnswerObtainedBeforeARevocationAndStoredAfterItIs
 	if got.Status != http.StatusUnauthorized {
 		t.Fatalf("after the revocation the token gets %d, want 401", got.Status)
 	}
+
+	// TestR_BAS_139 in the same world: a link to a file of the private npm-local, which the Bastion distributes, is fetched through the
+	// Bastion with no other credential, kept, and refused within the revocation bound once it is revoked, with the main installation's
+	// own refusal of the link route.
+	t.Run("R-BAS-139 a link through the Bastion until it is revoked", func(t *testing.T) {
+		links := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/npm-local/links"
+		created := w.mustAPI("POST", links+"?path="+url.QueryEscape("@acme/sdk/-/sdk-1.0.0.tgz"), http.StatusCreated, nil).JSON(t)
+		address, id := created["address"].(string), created["id"].(string)
+		lc := callOpts{addr: "198.51.100.43"}
+		for i := 0; i < 2; i++ {
+			got := r.do(t, "GET", address, lc)
+			if got.Status != http.StatusOK || len(got.Body) == 0 || got.Header.Get("Cache-Control") != "private, no-store" ||
+				got.Header.Get("Referrer-Policy") != "no-referrer" || got.Header.Get("X-Robots-Tag") != "noindex" {
+				t.Fatalf("fetch %d: %d %v", i, got.Status, got.Header)
+			}
+		}
+		w.mustAPI("DELETE", links+"/"+id, http.StatusNoContent, nil)
+		t.Logf("refused after %v", refused(t, b, address, lc, http.StatusNotFound))
+		// The refusal the main installation answered through the Bastion, the one the Bastion kept, and its own of a malformed link are
+		// one answer (Q-STOR-537).
+		malformed := r.do(t, "GET", "/files/-/qdr_lnk_"+strings.Repeat("0", 49)+"/sdk-1.0.0.tgz", lc)
+		kept := r.do(t, "GET", address, lc)
+		for _, got := range []reply{kept, malformed} {
+			if got.Status != http.StatusNotFound || string(got.Body) != string(malformed.Body) || got.Header.Get("Www-Authenticate") != "" ||
+				got.Header.Get("Cache-Control") != "private, no-store" || strings.Contains(string(got.Body), "qdr_lnk_") {
+				t.Fatalf("the refusals differ: %d %s %v / %s", got.Status, got.Body, got.Header, malformed.Body)
+			}
+		}
+	})
 }

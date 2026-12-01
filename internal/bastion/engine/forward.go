@@ -185,6 +185,10 @@ func (e *engine) process(q *rq, resp *mainclient.Response, sent time.Time, bl *b
 	}
 	m := resp.Marking
 	e.recordAnswers(q, resp, sent)
+	if q.fam == familyLink && m.Class == iface.ClassPass && resp.Status == http.StatusNotFound && bl != nil && bl.ent != nil {
+		// The link opens nothing any more: its entry, which only its own URL answer reached, goes (R-BAS-139).
+		e.dropEntry(q.ctx(), q.cacheKey)
+	}
 	if q.passOnly && m.Class != iface.ClassHandover {
 		e.onPassOnly(q, resp)
 		return
@@ -222,6 +226,10 @@ func (e *engine) process(q *rq, resp *mainclient.Response, sent time.Time, bl *b
 func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time) {
 	m, ctx := resp.Marking, q.ctx()
 	sub := m.Subject
+	if q.fam == familyLink {
+		e.recordLink(q, resp, sent)
+		return
+	}
 	switch sub.Kind {
 	case iface.SubjectToken:
 		q.subject = sub
