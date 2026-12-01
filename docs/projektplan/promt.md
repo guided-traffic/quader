@@ -874,6 +874,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   - **The collation check's run is green whole** (46620225461: 41 jobs, the four shards with the ten areas its builder had not
     run); the owner's installation ran its migration with the check and is on that release, every Deployment ready. The shard
     of the held download passed at its second attempt.
+  - **Landed and pushed at 11:48: the unlisted generic repository** (two commits of the type `feat`, `d753eb01d` at the head;
+    R-GENERIC-018, Q-GENERIC-15 to 18, ADR-323, no migration: `unlisted` is a member of the repository's document). One rule
+    in the decision point (`unlistedReads`); a level reads a file by its path and the repository itself, never a listing, a
+    path's information or a search inside it; a missing and a refused path answer the same bytes and both count as refused
+    requests; a Bastion's catalogue leaves the repository out and its shape is `partial`. Gaps H-2483 to H-2486 on
+    `visibility.md` (the path is the only secret; a deleted file up to ten minutes at a Bastion; the path in logs, audit and
+    webhooks; the timing of a path outside the include patterns). The landing merged it onto the status pictures: the
+    coverage pages regenerated, the pinned count 1436. Landing gates each exit 0. **Not verified by its builder:** no request
+    through a real Bastion; the timing of a found against a missing path.
+  - **Landed and pushed at 11:53: no path pattern where packages have no path** (`964399894`, `feat`; Q-AUTHZ-343, H-720 closed,
+    ADR-174 amended). The format says it (`catalog.Facts.NoPackageDocument`: Debian, ClamAV); a pattern that restricts is
+    refused in a policy, an exposure rule, a token scope and a CI inline grant, with the sentence; `**` restricts nothing and
+    is taken. **Decided by its builder:** a selector that comes to cover such a repository later, and a grant stored before,
+    fail closed as before (ignoring the pattern would let an exclude expose the repository). **To know:** package names narrow
+    listings and files, but a principal with package-scoped read cannot use a Debian repository as an APT source; for an
+    `apt` audience the way is a repository of its own (in the decision, the security page and the manual). The landing merged
+    three conflicts with the unlisted repository (both add a fact to the format list) and regenerated; gates each exit 0,
+    the web's translations and types checked after the merge.
+  - **Releases of the morning:** the collation check, the measurement fix, the status pictures 1; the two above cut the next.
+    **Four builders run:** the case folding, the status pictures 2, the shutdown's hold (started 11:49), the idle replica's
+    memory (11:51). **Queued, its brief written:** the generated links at the main installation (`.dev/briefs/links-1.md`).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
