@@ -84,27 +84,6 @@ func TestR_NUGET_014_DiscoveryRefusesAnIndexWithoutTheRequiredResources(t *testi
 	}
 }
 
-func TestR_NUGET_015_JoinEscapesEverySegmentOnce(t *testing.T) {
-	base, _ := url.Parse("https://h.test/v3-flat/")
-	u, err := Join(base, "Ünïcode.pkg", "1.0.0", "a b.nupkg")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if u.String() != "https://h.test/v3-flat/%C3%9Cn%C3%AFcode.pkg/1.0.0/a%20b.nupkg" {
-		t.Errorf("url = %s", u)
-	}
-	for _, bad := range []string{"", ".", "..", "a\x00b", `a\b`} {
-		if _, err := Join(base, "id", bad); err == nil {
-			t.Errorf("segment %q was joined", bad)
-		}
-	}
-	// A segment with a slash stays one segment.
-	u, err = Join(base, "a/b")
-	if err != nil || u.String() != "https://h.test/v3-flat/a%2Fb" {
-		t.Errorf("a/b = %v %v", u, err)
-	}
-}
-
 func TestR_NUGET_015_SearchURLSortsTheParameters(t *testing.T) {
 	d, _ := ParseDiscovery([]byte(nugetOrgIndex))
 	u, ok := d.SearchURL(url.Values{"take": {"20"}, "q": {"json"}, "prerelease": {"true"}})

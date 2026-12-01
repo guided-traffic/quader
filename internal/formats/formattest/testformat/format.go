@@ -39,6 +39,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
 // ID is the format name.
@@ -1213,8 +1214,13 @@ func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p form
 	return formats.ProbeFiles(p), nil
 }
 
+// UpstreamRequest builds the address the way every format does (R-REPO-025, upstreamurl.Path).
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
-	return http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(rc.Upstream.String(), "/")+"/"+p.Path, nil)
+	u, err := upstreamurl.Path(rc.Upstream, p.Path)
+	if err != nil {
+		return nil, err
+	}
+	return http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 }
 
 func (remoteAdapter) AcceptResponse(_ formats.Path, resp *http.Response) error {

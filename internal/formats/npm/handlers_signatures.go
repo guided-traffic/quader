@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
 // The endpoints of npm's signatures (signatures.md R-SIG-028, Q-SIG-34, Q-SIG-35): the registry's keys and a version's attestations,
@@ -353,15 +354,14 @@ type attestationEntry struct {
 // signatureUpstreamRequest is the upstream request of the two documents: below the remote's URL, the name's scope separator as %2f
 // as the public registry writes it.
 func signatureUpstreamRequest(ctx context.Context, base *url.URL, n name.Name, version string, keys bool) (*http.Request, error) {
-	rest, raw := KeysPath, KeysPath
+	segs := strings.Split(KeysPath, "/")
 	if !keys {
-		spec := n.String() + "@" + version
-		rest, raw = AttestationsPrefix+spec, AttestationsPrefix+url.PathEscape(spec)
+		segs = append(strings.Split(strings.TrimSuffix(AttestationsPrefix, "/"), "/"), n.String()+"@"+version)
 	}
-	u := *base
-	u.User, u.Fragment, u.RawQuery = nil, "", ""
-	u.Path = strings.TrimSuffix(base.Path, "/") + "/" + rest
-	u.RawPath = strings.TrimSuffix(base.EscapedPath(), "/") + "/" + raw
+	u, err := upstreamurl.Join(base, segs...)
+	if err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))

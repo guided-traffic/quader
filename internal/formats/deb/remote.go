@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
 // The remote class (R-DEB-019 to R-DEB-023). The remote engine owns the request path, the freshness, the collapsing of concurrent
@@ -134,12 +134,16 @@ func joinDir(dir, rel string) string {
 }
 
 // UpstreamRequest maps a canonical path to the upstream request (R-DEB-019): the path below remote.url, the same path the client asked
-// for. The address is derived from the repository's URL, never from a host a client named.
+// for, every segment percent-encoded again (R-REPO-025), so a client's "..;" reaches the upstream as the name "..%3B" and never as a dot
+// segment with a path parameter. The address is derived from the repository's URL, never from a host a client named.
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
 	if analyzeRemote(p.Path).kind == rkNone {
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
 	}
-	u := url.URL{Scheme: rc.Upstream.Scheme, Host: rc.Upstream.Host, Path: strings.TrimRight(rc.Upstream.Path, "/") + "/" + p.Path}
+	u, err := upstreamurl.Path(rc.Upstream, p.Path)
+	if err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))

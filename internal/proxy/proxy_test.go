@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -21,51 +20,6 @@ import (
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
 )
-
-func TestUpstreamURLBuilder(t *testing.T) {
-	base := UpstreamBase{URL: must(url.Parse("https://registry.example/root/"))}
-	t.Run("R-REPO-025 every segment is encoded again: %2e%2e becomes %252e%252e and a b becomes a%20b", func(t *testing.T) {
-		for in, want := range map[string]string{
-			"pkg/%2e%2e/-/x.tgz": "https://registry.example/root/pkg/%252e%252e/-/x.tgz",
-			"a b/c":              "https://registry.example/root/a%20b/c",
-			"100%/x":             "https://registry.example/root/100%25/x",
-			"@scope/name":        "https://registry.example/root/@scope/name",
-			"":                   "https://registry.example/root/",
-		} {
-			u, err := base.Path(in)
-			if err != nil || u.String() != want {
-				t.Errorf("Path(%q) = %v, %v; want %s", in, u, err, want)
-			}
-		}
-	})
-	t.Run("R-REPO-025 a slash inside a segment is %2F and no input decodes to a dot segment", func(t *testing.T) {
-		u, err := base.Segments("@scope/name", "-", "name-1.tgz")
-		if err != nil || u.String() != "https://registry.example/root/@scope%2Fname/-/name-1.tgz" {
-			t.Fatalf("%v %v", u, err)
-		}
-		for _, bad := range [][]string{{".."}, {"."}, {""}, {"a", "..", "b"}, {"a\x00b"}} {
-			if _, err := base.Segments(bad...); err == nil {
-				t.Errorf("Segments(%q) was accepted", bad)
-			}
-		}
-		for _, in := range []string{"a/../b", "./a", "a//b"} {
-			if _, err := base.Path(in); err == nil {
-				t.Errorf("Path(%q) was accepted", in)
-			}
-		}
-		for _, in := range []string{"%2e%2e", "%252e%252e", "a%2fb", "..%2f.."} {
-			u, err := base.Path("pkg/" + in)
-			if err != nil {
-				continue
-			}
-			for _, seg := range strings.Split(strings.TrimPrefix(u.EscapedPath(), "/root/"), "/") {
-				if d, _ := url.PathUnescape(seg); d == ".." || d == "." {
-					t.Errorf("Path(%q) = %s decodes to a dot segment", in, u)
-				}
-			}
-		}
-	})
-}
 
 func must[T any](v T, err error) T {
 	if err != nil {

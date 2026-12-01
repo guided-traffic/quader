@@ -21,7 +21,7 @@ host or a URL a client sent.
 |---|---|---|---|
 | 1 | The API root is a metadata document of the repository: stored, revalidated, collapsed and counted like every other | the engine's discovery step (`Discoverer`), [remote_discovery.go](../../internal/formats/ansible/remote_discovery.go) | 502 `upstream_unavailable` when the document is no API root, with the hint that a Galaxy's API root usually ends in `/api/`; nothing is stored |
 | 2 | A prefix is a relative path of at most 128 characters: no scheme, no leading slash, no `.` or `..` segment, no query | `parseDiscovery` | 502 `upstream_unavailable` |
-| 3 | A collection name, a version and a role id that reach the wire are the ones the grammar of the path accepts; every segment is one escaped segment | `parseTarget`, `upstreamURL` | the path is no resource of the remote: 404 |
+| 3 | A collection name, a version and a role id that reach the wire are the ones the grammar of the path accepts; every segment, those of the API prefixes the root announced included, is one escaped segment | `parseTarget`, `galaxyURL` (through `upstreamurl`) | the path is no resource of the remote: 404 |
 | 4 | The host of an address is the upstream's origin or matches `remote.extraHosts`; a redirect leaves `https` for `http` never | the upstream client of the engine (`Allowed`) | 502 `foreign_host_denied`, 502 `insecure_redirect`; no request is sent |
 | 5 | The credential of the remote goes to the origin and to the `extraHosts` entries with `sendCredentials`, and nowhere else | the client's hop policy | the request carries no `Authorization` to a host the remote does not send it to |
 

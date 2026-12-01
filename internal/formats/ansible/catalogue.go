@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
 // The upstream catalogue of an Ansible Galaxy remote (remote-curation.md R-CUR-007, formats/ansible.md R-ANS-047): the keyword search of
@@ -34,23 +35,13 @@ func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover
 	}, nil
 }
 
-// apiURL is an address below the repository's API root and the v3 prefix its root document names.
-func apiURL(ctx context.Context, u discover.Upstream, rest string, q url.Values) (*url.URL, error) {
+// apiURL is an address below the repository's API root and the v3 prefix its root document names, ending in "/".
+func apiURL(ctx context.Context, u discover.Upstream, q url.Values, segs ...string) (*url.URL, error) {
 	d, err := mirrorDiscovery(ctx, u)
 	if err != nil {
 		return nil, err
 	}
-	base := *u.Base()
-	base.User, base.Fragment, base.RawFragment, base.RawQuery = nil, "", "", ""
-	if !strings.HasSuffix(base.Path, "/") {
-		base.Path += "/"
-	}
-	target, err := url.Parse(base.String() + d.v3 + rest)
-	if err != nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "The Galaxy address does not build.", errs.WithCause(err))
-	}
-	target.RawQuery = q.Encode()
-	return target, nil
+	return galaxyURL(u.Base(), d.v3, q.Encode(), true, segs...)
 }
 
 // galaxyPage is the frame of a v3 list answer.
@@ -91,9 +82,9 @@ func pageLimit(limit, bound int) int {
 func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
 	limit := pageLimit(q.Limit, discover.MaxSearchHits)
 	offset := discover.Offset(q.Cursor)
-	target, err := apiURL(ctx, u, "plugin/ansible/search/collection-versions/", url.Values{
+	target, err := apiURL(ctx, u, url.Values{
 		"keywords": {strings.TrimSpace(q.Text)}, "is_highest": {"true"}, "limit": {strconv.Itoa(limit)}, "offset": {strconv.Itoa(offset)},
-	})
+	}, "plugin", "ansible", "search", "collection-versions")
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
@@ -173,16 +164,19 @@ func namespaceChar(r rune) bool { return r >= 'a' && r <= 'z' || r >= '0' && r <
 // namespaceAccount is the namespace's own document, `v3/namespaces/{name}/`: 200 for a namespace the Galaxy has, 404 for one it does
 // not (recorded on 2026-11-24, testdata/catalogue/README.md). The collection index answers an unknown namespace with an empty page.
 func namespaceAccount(ctx context.Context, u discover.Upstream, ns string) (*url.URL, error) {
-	return apiURL(ctx, u, "namespaces/"+url.PathEscape(ns)+"/", nil)
+	return apiURL(ctx, u, nil, "namespaces", ns)
 }
 
 // namespaceKnown is the page of a namespace whose first page lists nothing: unknown when its document answers 404 (Q-CUR-165). The
 // document's address is the listing's, beside its collections/, so the root document is not read again.
 func namespaceKnown(ctx context.Context, u discover.Upstream, listing *url.URL, ns string) (discover.LevelPage, error) {
-	account := *listing
-	account.Path = strings.TrimSuffix(listing.Path, "collections/") + "namespaces/" + ns + "/"
-	account.RawPath, account.RawQuery = "", ""
-	return discover.EmptyOrUnknown(ctx, u, &account)
+	parent := *listing
+	parent.Path, parent.RawPath = strings.TrimSuffix(listing.Path, "collections/"), strings.TrimSuffix(listing.EscapedPath(), "collections/")
+	account, err := upstreamurl.Dir(&parent, "namespaces", ns)
+	if err != nil {
+		return discover.LevelPage{}, err
+	}
+	return discover.EmptyOrUnknown(ctx, u, account)
 }
 
 // namespaceByRule is the page of a namespace whose name holds a character no Galaxy namespace holds: unknown, asked for nothing, with
@@ -225,14 +219,14 @@ func (remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq disco
 	var err error
 	switch len(rq.Level.Path) {
 	case 0:
-		target, err = apiURL(ctx, u, "namespaces/", q)
+		target, err = apiURL(ctx, u, q, "namespaces")
 	case 1:
 		ns := strings.ToLower(rq.Level.Path[0])
 		if bad := discover.Forbidden(ns, namespaceChar); bad != "" {
 			return namespaceByRule(ctx, u, ns, bad)
 		}
 		q.Set("namespace", ns)
-		target, err = apiURL(ctx, u, "collections/", q)
+		target, err = apiURL(ctx, u, q, "collections")
 	default:
 		return discover.LevelPage{}, errs.E(errs.Invalid, errs.CodeValidation, "A level of a Galaxy is one namespace.")
 	}

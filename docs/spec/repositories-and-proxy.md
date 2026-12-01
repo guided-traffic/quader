@@ -2955,7 +2955,8 @@ execute these steps in order:
 - The upstream request URL MUST be built from `url` and the canonical path by percent-encoding
   every path segment again ([RFC 3986, section 3.3](https://www.rfc-editor.org/rfc/rfc3986#section-3.3):
   `%` becomes `%25`; separators inside a name, such as npm's scoped-name `/`, follow the format
-  page). A canonical path is never concatenated into an upstream URL as it is. It has been decoded
+  page), through one builder that the engine and every format share (`internal/upstreamurl`), which sends a `;` as `%3B`.
+  A canonical path is never concatenated into an upstream URL as it is. It has been decoded
   once (Terms), so a client that sent `%252e%252e` would otherwise make Quader request `..` from
   the upstream, with the upstream credentials of R-REPO-033.
 - Fetched content is committed through the upload pipeline of [storage.md](storage.md) (spool,

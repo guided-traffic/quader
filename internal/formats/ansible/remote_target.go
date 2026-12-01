@@ -1,7 +1,6 @@
 package ansible
 
 import (
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -196,6 +195,3 @@ func roleWordOK(s string) bool {
 	}
 	return true
 }
-
-// escapeSeg escapes a path segment of an upstream address.
-func escapeSeg(s string) string { return url.PathEscape(s) }

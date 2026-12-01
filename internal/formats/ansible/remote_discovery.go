@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
 // discovery is what the stored discovery document of an upstream parsed to (R-ANS-016): the path prefixes of its v3 and v1 APIs,
@@ -114,41 +115,46 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
+// galaxyURL is an address below the API root: the root's path, the prefix the root announced and the segments, each of them encoded
+// as one path segment by the one builder of upstream addresses (upstreamurl, R-REPO-025), so neither a name of the client's path nor a
+// prefix of the upstream's answer reaches the wire as a dot segment or a path parameter. dir ends the path in "/", as the Galaxy's
+// documents and lists are addressed; a file is not.
+func galaxyURL(root *url.URL, prefix, query string, dir bool, segs ...string) (*url.URL, error) {
+	var all []string
+	if p := strings.TrimSuffix(prefix, "/"); p != "" {
+		all = strings.Split(p, "/")
+	}
+	join := upstreamurl.Join
+	if dir {
+		join = upstreamurl.Dir
+	}
+	u, err := join(root, append(all, segs...)...)
+	if err != nil {
+		return nil, err
+	}
+	u.RawQuery = query
+	return u, nil
+}
+
 // upstreamURL is the address of a document or file below the API root.
 func upstreamURL(root *url.URL, d *discovery, t target, variant string) (*url.URL, error) {
-	base := *root
-	base.User, base.Fragment, base.RawFragment, base.RawQuery = nil, "", "", ""
-	if !strings.HasSuffix(base.Path, "/") {
-		base.Path += "/"
-	}
-	build := func(prefix, rest, query string) (*url.URL, error) {
-		raw := base.String() + prefix + rest
-		if query != "" {
-			raw += "?" + query
-		}
-		u, err := url.Parse(raw)
-		if err != nil {
-			return nil, errs.E(errs.Internal, errs.CodeInternal, "The upstream address does not build.", errs.WithCause(err))
-		}
-		return u, nil
-	}
-	coll := func(t target) string { return "collections/" + escapeSeg(t.ns) + "/" + escapeSeg(t.name) + "/" }
+	coll := func(t target, more ...string) []string { return append([]string{"collections", t.ns, t.name}, more...) }
 	switch t.kind {
 	case kindCollection:
-		return build(d.v3, coll(t), "")
+		return galaxyURL(root, d.v3, "", true, coll(t)...)
 	case kindVersions:
 		offset, ok := parseOffsetVariant(variant)
 		if !ok {
 			return nil, errs.E(errs.Internal, errs.CodeInternal, "The version list of a collection is stored in pages with the variant offset=<n>.")
 		}
-		return build(d.v3, coll(t)+"versions/", "limit="+strconv.Itoa(upstreamListLimit)+"&offset="+strconv.Itoa(offset))
+		return galaxyURL(root, d.v3, "limit="+strconv.Itoa(upstreamListLimit)+"&offset="+strconv.Itoa(offset), true, coll(t, "versions")...)
 	case kindVersion:
-		return build(d.v3, coll(t)+"versions/"+escapeSeg(t.version)+"/", "")
+		return galaxyURL(root, d.v3, "", true, coll(t, "versions", t.version)...)
 	case kindDocs:
 		// The default address; the version document's own href, when it has a usable one, replaces it through the URL map (R-ANS-035).
-		return build(d.v3, coll(t)+"versions/"+escapeSeg(t.version)+"/"+segDocsBlob+"/", "")
+		return galaxyURL(root, d.v3, "", true, coll(t, "versions", t.version, segDocsBlob)...)
 	case kindArchive:
-		return build(d.v3, "artifacts/collections/"+escapeSeg(t.file), "")
+		return galaxyURL(root, d.v3, "", false, "artifacts", "collections", t.file)
 	}
 	if d.v1 == "" {
 		return nil, missing()
@@ -159,17 +165,17 @@ func upstreamURL(root *url.URL, d *discovery, t target, variant string) (*url.UR
 		if !ok {
 			return nil, errs.E(errs.Internal, errs.CodeInternal, "The role lookup is stored with the variant owner=<owner>&name=<name>.")
 		}
-		return build(d.v1, "roles/", "owner__username="+url.QueryEscape(owner)+"&name="+url.QueryEscape(name))
+		return galaxyURL(root, d.v1, "owner__username="+url.QueryEscape(owner)+"&name="+url.QueryEscape(name), true, "roles")
 	case kindRoleVersions:
 		page, ok := parsePageVariant(variant)
 		if !ok {
 			return nil, errs.E(errs.Internal, errs.CodeInternal, "The versions of a role are stored in pages with the variant page=<n>.")
 		}
-		return build(d.v1, "roles/"+t.roleID+"/versions/", "page_size="+strconv.Itoa(roleVersionsPageSize)+"&page="+strconv.Itoa(page))
+		return galaxyURL(root, d.v1, "page_size="+strconv.Itoa(roleVersionsPageSize)+"&page="+strconv.Itoa(page), true, "roles", t.roleID, "versions")
 	case kindRoleArchive:
-		return build(d.v1, "roles/archives/"+t.roleID+"/"+escapeSeg(t.roleRef)+collection.ArchiveSuffix, "")
+		return galaxyURL(root, d.v1, "", false, "roles", "archives", t.roleID, t.roleRef+collection.ArchiveSuffix)
 	case kindRoleContent:
-		return build(d.v1, "roles/"+t.roleID+"/content/", "")
+		return galaxyURL(root, d.v1, "", true, "roles", t.roleID, "content")
 	}
 	return nil, missing()
 }

@@ -195,14 +195,9 @@ func mirrorDiscovery(ctx context.Context, u discover.Upstream) (*discovery, erro
 
 // indexPage reads one page of the collection index at offset.
 func indexPage(ctx context.Context, u discover.Upstream, d *discovery, offset int) ([]indexEntry, int, error) {
-	base := *u.Base()
-	base.User, base.Fragment, base.RawFragment, base.RawQuery = nil, "", "", ""
-	if !strings.HasSuffix(base.Path, "/") {
-		base.Path += "/"
-	}
-	target, err := url.Parse(base.String() + d.v3 + "collections/?limit=" + strconv.Itoa(indexPageSize) + "&offset=" + strconv.Itoa(offset))
+	target, err := galaxyURL(u.Base(), d.v3, "limit="+strconv.Itoa(indexPageSize)+"&offset="+strconv.Itoa(offset), true, "collections")
 	if err != nil {
-		return nil, 0, errs.E(errs.Internal, errs.CodeInternal, "The index address does not build.", errs.WithCause(err))
+		return nil, 0, err
 	}
 	resp, err := u.Get(ctx, target, "application/json", maxIndexBytes)
 	if err != nil {

@@ -92,6 +92,9 @@ func layerTable() []layerRule {
 		// The rows a serve-time check decides on, read by the item lookup (R-ARCH-027): plain types, no imports. A leaf so that
 		// the item store, the format contract and the remote engine spell one type.
 		{"internal/servefacts", layerLeaf},
+		// The one builder of an upstream address below a remote's URL (repositories-and-proxy.md R-REPO-025): errs and the standard
+		// library only, a leaf so that the remote engine and every format's adapter encode each path segment the same way.
+		{"internal/upstreamurl", layerLeaf},
 		// The untrusted-content limits and bounded readers import only errs and the standard library. They are a leaf since
 		// the vulnerability scanning (Q-VULN-23): the OSV decoder (internal/vuln/osv, a leaf like the other pure parsers)
 		// reads the advisory archives through them, and a leaf may not import an edge package.

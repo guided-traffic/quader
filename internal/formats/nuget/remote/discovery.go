@@ -195,24 +195,6 @@ func base(raw string) (*url.URL, error) {
 	return u, nil
 }
 
-// Join returns base with the segments appended, each as one path segment: a segment that is
-// empty, a dot, a dot-dot or holds a NUL or a backslash never reaches the wire (R-ARCH-005).
-func Join(base *url.URL, segments ...string) (*url.URL, error) {
-	u := *base
-	u.User, u.Fragment, u.RawFragment, u.RawQuery = nil, "", "", ""
-	path := strings.TrimSuffix(base.Path, "/")
-	raw := strings.TrimSuffix(base.EscapedPath(), "/")
-	for _, s := range segments {
-		if s == "" || s == "." || s == ".." || strings.ContainsAny(s, "\x00\\") {
-			return nil, errs.E(errs.Invalid, errs.CodeInvalidPath, "The path has a segment that cannot be sent to an upstream.")
-		}
-		path += "/" + s
-		raw += "/" + url.PathEscape(s)
-	}
-	u.Path, u.RawPath = path, raw
-	return &u, nil
-}
-
 // SearchURL returns the address of the search resource for a query: the parameters sorted by
 // name, so that equal queries share one cached answer. ok is false when the upstream announced
 // no search resource.

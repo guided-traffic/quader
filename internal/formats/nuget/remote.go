@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
 // The remote class (R-NUGET-014, R-NUGET-015). The remote engine owns the request path, the
@@ -203,15 +204,15 @@ func (a remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteCon
 func upstreamURL(d *remote.Discovery, t target) (*url.URL, error) {
 	switch t.kind {
 	case kindVersions:
-		return remote.Join(d.Content, t.id, indexFile)
+		return upstreamurl.Join(d.Content, t.id, indexFile)
 	case kindPackage:
-		return remote.Join(d.Content, t.id, t.version, NupkgFile(t.id, t.version))
+		return upstreamurl.Join(d.Content, t.id, t.version, NupkgFile(t.id, t.version))
 	case kindSpec:
-		return remote.Join(d.Content, t.id, t.version, t.id+nuspecSuffix)
+		return upstreamurl.Join(d.Content, t.id, t.version, t.id+nuspecSuffix)
 	case kindRegIndex:
-		return remote.Join(d.Registration, t.id, indexFile)
+		return upstreamurl.Join(d.Registration, t.id, indexFile)
 	case kindRegPage:
-		return remote.Join(d.Registration, t.id, registrationPageSeg, t.lower, t.upper+jsonSuffix)
+		return upstreamurl.Join(d.Registration, t.id, registrationPageSeg, t.lower, t.upper+jsonSuffix)
 	}
 	return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
 }

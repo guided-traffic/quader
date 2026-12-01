@@ -7,16 +7,15 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/servefacts"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
 // Kind says what a request fetches: an immutable artifact or a metadata document
@@ -288,39 +287,15 @@ type ProbeResult struct {
 // of the repository's settings.
 type UpstreamBase struct{ URL *url.URL }
 
-// Path returns the upstream URL for a canonical path (R-REPO-025): the base path
-// plus every segment percent-encoded again, so that a canonical segment `%2e%2e`
-// (which a client sent as `%252e%252e`) becomes `%252e%252e` and `a b` becomes
-// `a%20b`. A canonical path is never concatenated into a URL as it is.
+// Path returns the upstream URL for a canonical path (R-REPO-025): the base path plus every segment percent-encoded again
+// (upstreamurl.Path, the one builder the formats use too). A canonical path is never concatenated into a URL as it is.
 func (b UpstreamBase) Path(canonical string) (*url.URL, error) {
-	if canonical == "" {
-		return b.Segments()
-	}
-	return b.Segments(strings.Split(canonical, "/")...)
+	return upstreamurl.Path(b.URL, canonical)
 }
 
-// Segments returns the upstream URL below the base for decoded segments, each
-// encoded as one path segment: a "/" inside a segment (npm's scoped name) is
-// encoded as %2F, which the format page prescribes where the upstream expects it.
-// A segment that is empty, ".", ".." or contains a NUL is refused, so no input
-// produces a path that decodes to a dot segment.
+// Segments returns the upstream URL below the base for decoded segments, each encoded as one path segment (upstreamurl.Join).
 func (b UpstreamBase) Segments(segs ...string) (*url.URL, error) {
-	u := *b.URL
-	u.User, u.Fragment, u.RawQuery = nil, "", ""
-	path := strings.TrimSuffix(b.URL.Path, "/")
-	raw := strings.TrimSuffix(b.URL.EscapedPath(), "/")
-	for _, s := range segs {
-		if s == "" || s == "." || s == ".." || strings.ContainsRune(s, 0) {
-			return nil, errs.E(errs.Invalid, errs.CodeInvalidPath, "The path has a segment that cannot be sent to an upstream.")
-		}
-		path += "/" + s
-		raw += "/" + url.PathEscape(s)
-	}
-	u.Path, u.RawPath = path, raw
-	if len(segs) == 0 {
-		u.Path, u.RawPath = path+"/", raw+"/"
-	}
-	return &u, nil
+	return upstreamurl.Join(b.URL, segs...)
 }
 
 // Prepared is what [Adapter.PrepareFill] derived from a fetched document outside any
