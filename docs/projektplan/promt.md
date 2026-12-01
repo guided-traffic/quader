@@ -910,6 +910,36 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     when a pod that has the fix is stopped, should log "stopped" 5 to 10 s after "shutting down"; read then.
   - **Started (12:25):** the generated links at the main installation (`.dev/briefs/links-1.md`, base `6dada7cec`). Four
     builders run: the case folding, the status pictures 2, the idle replica's memory, the links.
+  - **Main was red from 11:31 to 12:47 by two of the development agent's landings, both repaired (`0d1812f43`):** the status
+    pictures' table was missing from the decision which tables go with a retired upstream repository
+    (`TestR_REPO_067_…`, area `conventions`, shard b): migration 00171 adds its delete to the purge, the area ran green on the
+    local stack before the push. And the manual's picture of the open search was stale since the unlisted repository added a
+    repository to the render seed (19 to 20 in the row behind the search): retaken, looked at. **Why the landing gates missed
+    both:** they run no integration area and no render; the push's run is the gate that does. Kept from it: a landing that
+    adds a table runs the area `conventions`, and one that changes the render seed retakes the docs shots, before the push.
+    **Once red and not again, not read at its cause:** two stacked tables of the storage settings 5 px apart
+    (`admin-settings-storage`, run 46627386428 only).
+  - **Landed and pushed at 12:53: the status pictures, package 2** (`c30507cb8` at the head; a `fix` and two `feat`). The
+    Bastion's address under `/ui/data/v1/`, answered from its catalogue alone, the same pictures as the main installation's;
+    web interface off, not ready, unknown or not distributed: the "not found" picture with the same headers; a stale catalogue
+    withholds the green that depends on the main installation still checking and keeps a verified signature. The **Badge**
+    button on a public package's and version's page of both applications, three pictures and the Markdown or HTML to copy,
+    naming the distributing Bastion's host. **The brief's premise of its first item was wrong** (the development agent's):
+    package 1 already kept an unknown name's refusal for a minute; what changed is a cache of the refusals' own, so a walk of
+    unknown names cannot push kept pictures out, and no row is written in read-only maintenance. The landing merged the
+    developer page and the two translation files (regenerated, checked) and ran the web's tests (exit 0); the new docs shot
+    retaken on instance 1 and looked at. **Open, the builder's proposal:** the four decisions of the development agent stand
+    as text in R-API-087; they get their `Q-API` numbers with the next change of that page.
+  - **Landed and pushed at 12:55: an idle replica holds 16 MiB less** (two commits of the type `fix`, `b5837d96e` at the head).
+    A Sentinel probe allocates 19 KB instead of 1.4 MB (small buffers and a ring of two slots; a fresh connection per probe is
+    kept, because it shows the Sentinel is reachable now). A replica keeps the table of operations, not the parsed OpenAPI
+    document: live heap of `api` 51.5 to about 35 MiB, `packages` 40.4 to about 24, `worker` 42.3 to about 24.7 (measured per
+    role, two rounds). `replicaOwnBytes` stays 64 MiB: the admission test's held peak moved by 2 MiB only. **Proposed by its
+    builder, not applied, the owner's to decide:** to define that figure by the live bytes and lower it to 40 MiB, which
+    would lower the least memory limit of a pod from 377 to about 236 MiB. Visible: `servers[0].url` of the served YAML is
+    written in double quotes.
+  - **Two builders run:** the case folding, the links at the main installation. Two places are free; nothing else is queued
+    that does not wait for one of them.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
