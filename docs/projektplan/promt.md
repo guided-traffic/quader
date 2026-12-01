@@ -725,6 +725,19 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   - **A third function asked for (09:20):** endpoints of the main installation and the Bastion whose answer shows the current
     vulnerabilities and malware findings of a public image inside a foreign page, his projects' pages on GitHub. A third
     research reads the code for it.
+  - **H-80, decided and narrowed: the test jobs log in with a read-only token** (his choice of three). He stored
+    `DOCKERHUB_READ_TOKEN` in the repository; the 41 logins of `release.yml` and `performance.yml` name it, `DOCKERHUB_PAT`
+    stays in `build.yml` alone, a test of the workflows holds that (`395212d37`). **Two mistakes of the development agent on
+    the way:** it switched without knowing whose token it was (the first token was of his own user, the jobs name the
+    organisation's: five jobs red for three minutes, run 46607290379 cancelled, the switch taken back with `537784c20`), then
+    switched to his own user (`7450d8d22`), which would have put every pull of the pipeline on the account his installation's
+    Docker Hub remote uses; he then made a read-only token of the organisation's user. In run 46608362064 the first four
+    logins passed. **Still open in the gap:** whoever can push a branch can write any secret's name into a workflow; secrets
+    bound to an environment of `main` would close it (a setting of the repository, asked of him as its own question).
+  - **His additions to the third function (09:26):** "Diese Bilder über den Zustand musst du mir vorher bitte in den Artefacts
+    zeigen. Die Bilder sollen pro öffentliches Image und Scanzeitpunkt so gerendert werden, dass dafür beim Ausliefern nicht
+    jedes mal viel Rechenzeit gebraucht wird." Passed to the research; the designs are shown to him in a page before anything
+    is built.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
