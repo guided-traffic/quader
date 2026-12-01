@@ -87,7 +87,7 @@ func TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse(t *testing.T
 	}{
 		{"unknown", LinkPrefix + unknown + "/x.msi", accepting, LinkUnknown, 1},
 		{"revoked", LinkPrefix + revoked + "/x.msi", accepting, LinkUnknown, 1},
-		{"a flipped checksum", LinkPrefix + good[:56] + "x/x.msi", accepting, LinkMalformed, 0},
+		{"a flipped checksum", LinkPrefix + flipLast(good) + "/x.msi", accepting, LinkMalformed, 0},
 		{"a personal token in the path", LinkPrefix + pat + "/x.msi", accepting, LinkMalformed, 0},
 		{"nothing after the route", LinkPrefix, accepting, LinkMalformed, 0},
 		{"an endpoint that does not accept lnk", LinkPrefix + good + "/x.msi", defaultRules(), LinkNotAccepted, 0},
@@ -126,4 +126,15 @@ func TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse(t *testing.T
 			t.Fatalf("err %v, %d lookups", err, links.lookups-before)
 		}
 	})
+}
+
+// flipLast changes a token's last character to another one, so its checksum no longer holds. Setting it to a fixed
+// letter would leave a token that already ends in that letter unchanged, one draw in 62.
+func flipLast(token string) string {
+	last := token[len(token)-1]
+	repl := byte('x')
+	if last == repl {
+		repl = 'y'
+	}
+	return token[:len(token)-1] + string(repl)
 }
