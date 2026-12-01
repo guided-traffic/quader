@@ -715,6 +715,16 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     **Read after the rollout (09:13):** the Valkey ready, both Bastion pods restarted and ready, each logged "valkey connected"
     once, no warning and no error line. **Not verified:** the card's Replicas line (no sign-in), and the limits counted over
     both replicas (no request to the public host). The gap stays on its page for every Bastion without a Valkey.
+  - **Monitoring in the owner's installation, decided: on, with the alerts** (his choice of three: monitors and rules,
+    monitors only, leave it off). Pushed to his Flux repository (`d945421`): `metrics.serviceMonitor.enabled` and
+    `metrics.prometheusRule.enabled` in both releases. **Read at 09:21 from the cluster's Prometheus:** thirteen targets of the
+    two ServiceMonitors up (every pod of the main installation and both Bastion pods; the chart's network policy alone admits
+    the scrape, no label of the cluster was needed), 77 alerting rules loaded, none firing and none pending, the series of
+    `quader_audit_events_dropped_total` present. `quader_bastion_shared_state{state="shared"}` is 1 on both Bastion pods: the
+    Valkey of the item above is in use by both. **Not verified:** where his Alertmanager sends an alert.
+  - **A third function asked for (09:20):** endpoints of the main installation and the Bastion whose answer shows the current
+    vulnerabilities and malware findings of a public image inside a foreign page, his projects' pages on GitHub. A third
+    research reads the code for it.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
