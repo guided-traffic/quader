@@ -11,6 +11,10 @@ import (
 	"testing"
 )
 
+// NewDatabase is what follows the name in the CREATE DATABASE of every database a test makes from nothing: the settings Quader
+// starts on (R-HA-013), stated so the database passes whatever locale the server was initialized with.
+const NewDatabase = "TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C'"
+
 const hint = "run `make integration-up` in the main checkout, then `test/integration/run.sh <packages and flags>` or `test/integration/locked.sh make test-integration` (they take a free instance of the stack, hold its lock and load its env file, .dev/integration/env for instance 1)"
 
 // Get returns the value of a QUADER_TEST_* variable, failing the test if it is unset.

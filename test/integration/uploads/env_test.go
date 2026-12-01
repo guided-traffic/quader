@@ -136,7 +136,7 @@ func templateDB(tb testing.TB, maint *pgx.Conn, base config.Database) string {
 		name := "quader_uploads_tmpl_" + runID(tb)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
-		if _, err := maint.Exec(ctx, "CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+		if _, err := maint.Exec(ctx, "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
 			template.err = fmt.Errorf("create the template database: %w", err)
 			return
 		}

@@ -75,6 +75,12 @@ func (s stack) admin(t testing.TB, database string) *pgx.Conn {
 // returned connection is an admin connection to that database.
 func (s stack) newDatabase(t testing.TB) (name string, conn *pgx.Conn) {
 	t.Helper()
+	return s.newDatabaseWith(t, testenv.NewDatabase)
+}
+
+// newDatabaseWith is newDatabase with the options of its CREATE DATABASE.
+func (s stack) newDatabaseWith(t testing.TB, options string) (name string, conn *pgx.Conn) {
+	t.Helper()
 	var b [5]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		t.Fatal(err)
@@ -82,7 +88,7 @@ func (s stack) newDatabase(t testing.TB) (name string, conn *pgx.Conn) {
 	name = "quader_pg_" + hex.EncodeToString(b[:])
 	maint := s.admin(t, "postgres")
 	ctx := context.Background()
-	if _, err := maint.Exec(ctx, "CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if _, err := maint.Exec(ctx, "CREATE DATABASE "+name+" "+options); err != nil {
 		t.Fatalf("create database: %v", err)
 	}
 	t.Cleanup(func() {

@@ -28,7 +28,7 @@ import (
 // templateFormat is part of the template's hash. Raise it when what the harness puts into a template changes other than through
 // the migration files (the options of the migration, the settings of the database), so that no stack clones a template of the
 // old kind.
-const templateFormat = "1"
+const templateFormat = "2"
 
 // templateMarker is the comment of every template database the harness makes. The harness drops a database only when its name
 // matches templateNames and it carries this comment, so it never drops a database it did not make.
@@ -138,7 +138,7 @@ func ensureTemplate(ctx context.Context, maintDSN string, cfg config.Database, s
 	if err := dropTemplate(ctx, maint, build); err != nil {
 		return "", false, err
 	}
-	if _, err := maint.Exec(ctx, "CREATE DATABASE "+build+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if _, err := maint.Exec(ctx, "CREATE DATABASE "+build+" "+NewDatabase); err != nil {
 		return "", false, fmt.Errorf("create %s: %w", build, err)
 	}
 	if err := buildTemplate(ctx, maint, cfg, steps, build, name); err != nil {

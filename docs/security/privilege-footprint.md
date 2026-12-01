@@ -27,7 +27,8 @@ writable for the runtime, because the runtime sets the deletion pause and later 
 
 At start, every replica runs the preflight ([preflight.go](../../internal/meta/postgres/preflight.go)):
 
-- the server version (16 or later), and `UTF8` encoding;
+- the server version (16 or later), `UTF8` encoding, and a database whose collation and character type are `C`
+  ([Q-HA-510](../spec/ha-and-helm.md#q-ha-510--quader-starts-only-on-a-database-that-orders-and-classifies-text-like-c));
 - a superuser runtime role is refused unless `database.preflight.allow_superuser: true`;
 - after migration 5 has applied, a runtime login that can still write `schema_migration` or `schema_state` is refused, with the
   `REVOKE` that would fix it named in the error (`checkBookkeeping`). A superuser or the owner of the tables is skipped;

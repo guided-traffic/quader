@@ -126,6 +126,37 @@ func (q *Queries) BackgroundMigrationJob(ctx context.Context, kind string) ([]Ba
 	return items, nil
 }
 
+const databaseLocale = `-- name: DatabaseLocale :one
+SELECT d.datlocprovider::text AS provider,
+       d.datcollate::text     AS lc_collate,
+       d.datctype::text       AS lc_ctype,
+       coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale', '')::text AS provider_locale
+  FROM pg_catalog.pg_database d
+ WHERE d.datname = current_database()
+`
+
+type DatabaseLocaleRow struct {
+	Provider       string
+	LcCollate      string
+	LcCtype        string
+	ProviderLocale string
+}
+
+// The connected database's default collation and character type (R-HA-013, Q-HA-510): the provider (c libc, b builtin, i ICU),
+// LC_COLLATE, LC_CTYPE and the provider's own locale. PostgreSQL 17 renamed daticulocale to datlocale; the row's JSON form reads
+// whichever column the server has.
+func (q *Queries) DatabaseLocale(ctx context.Context) (DatabaseLocaleRow, error) {
+	row := q.db.QueryRow(ctx, databaseLocale)
+	var i DatabaseLocaleRow
+	err := row.Scan(
+		&i.Provider,
+		&i.LcCollate,
+		&i.LcCtype,
+		&i.ProviderLocale,
+	)
+	return i, err
+}
+
 const getSchemaState = `-- name: GetSchemaState :one
 SELECT applied, compat_floor FROM schema_state
 `

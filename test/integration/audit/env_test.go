@@ -106,7 +106,7 @@ func newEnv(t *testing.T) *env {
 	ensureRuntimeRole(t, st)
 	name := "quader_audit_" + randHex(5)
 	maint := st.admin(t, "postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
 		t.Fatalf("create database: %v", err)
 	}
 	t.Cleanup(func() {

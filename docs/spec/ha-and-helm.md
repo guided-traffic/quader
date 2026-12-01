@@ -1957,6 +1957,7 @@ Routing reads to replicas is Deferred.
 | Setting | Requirement | Reason |
 |---|---|---|
 | `server_encoding` | `UTF8` (checked at startup) | Package names and metadata are Unicode |
+| The database's collation and character type | `LC_COLLATE` and `LC_CTYPE` `C` (or `POSIX`), with the provider `libc` or `builtin` and its locale `C` (checked at startup, [Q-HA-510](#q-ha-510--quader-starts-only-on-a-database-that-orders-and-classifies-text-like-c)) | Byte order and ASCII-only case rules are the same in every PostgreSQL, C library and ICU version, so no update of them reorders the indexes on text columns or on `lower()` under the rows |
 | `max_connections` | ≥ the budget of R-HA-016 (checked by the migration Job) | Scaling out without it exhausts connections |
 | `tcp_keepalives_idle`, `tcp_keepalives_interval`, `tcp_keepalives_count` | Recommended `60`, `10`, `6` | The server ends the session of a vanished replica, and releases its advisory locks, within about 2 minutes instead of the OS default ([connection settings](https://www.postgresql.org/docs/current/runtime-config-connection.html)). Quader sends the same values as startup parameters on every session it opens, the lock-holding ones included (R-HA-015), so the advisory-lock bound holds without this server setting; the server setting still covers other clients |
 | `client_connection_check_interval` | Recommended `10s` for other clients | Detects a vanished client during a long query. Quader sets its own per session, `database.session.client_connection_check_interval` (1 s), as a startup parameter or, through a transaction-mode pooler, a role default (R-HA-015, [architecture.md](architecture.md) Q-ARCH-1041), so its bound holds without this server setting |
@@ -1968,12 +1969,11 @@ Routing reads to replicas is Deferred.
 
 - Quader sets `TimeZone=UTC` and its `search_path` per session and stores time as `timestamptz`, so
   the server's time zone setting does not matter.
-- Project and repository keys and item paths are declared with `COLLATE "C"`: byte-wise ordering is stable, so an
-  operating-system collation update on the database server cannot corrupt their indexes. Other indexed text columns
-  (package names, principal names) still carry the database's collation
-  ([H-2459](#h-2459--indexed-text-columns-other-than-keys-and-paths-carry-the-databases-collation)); the package list
-  orders names through an index of their `COLLATE "C"` form. Case-insensitive matching (NuGet IDs) uses normalized columns computed in Go, not
-  database collations.
+- Every text column orders by bytes, because the database does: an update of the server's collation library cannot reorder an
+  index under its rows. The columns declared `COLLATE "C"` (project and repository keys, item paths, migration 00165) say so twice;
+  a new column needs no collation of its own. `lower()`, `ILIKE` and the text search parser change only ASCII letters, so a search
+  matches a capital non-ASCII letter only as typed (Q-HA-510). Case-insensitive matching of NuGet IDs uses normalized columns
+  computed in Go, not the database.
 - **Network locality (HA-008).** The database MUST be in the same region as the replicas. Each
   request makes several sequential round trips, so the round-trip time to the primary adds
   directly to request latency. Below 2 ms is recommended. Cross-region primaries are not
@@ -2003,6 +2003,9 @@ spec:
     initdb:
       database: quader                    # example
       owner: quader_owner                 # example
+      encoding: UTF8                      # default
+      localeCollate: C                    # default of the operator; required (Q-HA-510)
+      localeCType: C                      # default of the operator; required (Q-HA-510)
   storage:
     size: 50Gi                             # example; see R-HA-050
 ```
@@ -2011,6 +2014,8 @@ Acceptance criteria:
 
 - Starting against PostgreSQL 15 exits with status 1 and the log line names `15.x` and the minimum
   `16`.
+- Starting against a database whose collation or character type is not C's exits with status 1, and the log line names
+  what the database has and the `CREATE DATABASE` statement of a fitting one (Q-HA-510).
 - The CI matrix runs the integration suite against every supported major version (16, 17 and 18;
   19 once it is added).
 - `SHOW tcp_keepalives_idle` on the test cluster returns `60`; R-HA-006's partition test passes.
@@ -2036,7 +2041,7 @@ CREATE ROLE quader_owner LOGIN PASSWORD :'owner_password';   -- migration Job on
 CREATE ROLE quader_app NOLOGIN;                              -- grant holder
 CREATE ROLE quader_app_a LOGIN PASSWORD :'app_password' IN ROLE quader_app;
 CREATE ROLE quader_app_b LOGIN IN ROLE quader_app;          -- rotation partner (R-HA-017), no password yet
-CREATE DATABASE quader OWNER quader_owner ENCODING 'UTF8' TEMPLATE template0;
+CREATE DATABASE quader OWNER quader_owner TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C';
 \connect quader
 REVOKE ALL ON DATABASE quader FROM PUBLIC;
 GRANT CONNECT ON DATABASE quader TO quader_app;
@@ -6665,7 +6670,7 @@ pinned by digest.
 | File | Content |
 |---|---|
 | `deploy/dev/kind.yaml` | One control-plane and three worker nodes, labeled with three zones, so spreading, drains and node loss can be exercised with two replicas per role (R-HA-059) |
-| `deploy/dev/postgres.yaml` | CloudNativePG `Cluster` `quader-db`: 2 instances, synchronous replication with `dataDurability: preferred` (a stopped standby does not pause writes on a laptop), the settings of R-HA-013, `bootstrap.initdb` with database `quader` and owner `quader` (single-role mode) |
+| `deploy/dev/postgres.yaml` | CloudNativePG `Cluster` `quader-db`: 2 instances, synchronous replication with `dataDurability: preferred` (a stopped standby does not pause writes on a laptop), the settings of R-HA-013, `bootstrap.initdb` with database `quader` and owner `quader` (single-role mode), `UTF8`, `localeCollate` and `localeCType` `C` |
 | `deploy/dev/pooler.yaml` | Optional pooler overlay (`dev-up POOLER=1`): CloudNativePG `Pooler` resources `quader-db-pooler-rw` and `quader-db-pooler-control` in transaction mode with 2 instances each, as in R-HA-058, and the values that point `database.host`, `database.control_host` and `database.session_host` at them |
 | `deploy/dev/valkey.yaml` | Valkey with Sentinel (Q-HA-15), from the official `valkey/valkey` image: StatefulSet `quader-valkey` with 2 pods (pod 0 starts as primary, pod 1 as its replica) and StatefulSet `quader-valkey-sentinel` with 3 pods, both behind headless Services and spread over the three nodes, each with an `emptyDir` and no claim. Sentinels monitor the primary as `quader` with quorum 2, `down-after-milliseconds 5000`, `failover-timeout 60000`, `resolve-hostnames yes` and `announce-hostnames yes`, so stable pod host names survive restarts. An init container asks the running Sentinels for the current primary before a Sentinel or Valkey pod starts, so a restarted pod does not announce pod 0 as primary after a failover. TLS only (`port 0`, `tls-port 6379`, Sentinel `tls-port 26379`, `tls-replication yes`, `tls-auth-clients optional`), the ACL user `quader` with the example rule of [architecture.md](architecture.md) R-ARCH-031, a Sentinel password, `maxmemory 256mb`, `maxmemory-policy allkeys-lru`, `save ""`, `appendonly no`, a PDB with `maxUnavailable: 1` for each StatefulSet, and the ingress NetworkPolicy of R-HA-042 that admits only Quader's `web` and `worker` pods and the Valkey pods themselves (H-49) |
 | `deploy/dev/s3.yaml` | Single-process SeaweedFS Deployment (master, volume server, filer and S3 gateway in one `weed` process) with an `emptyDir`, Service `quader-s3` on port 9000 mapped to the S3 gateway, plus a Job that creates bucket `quader-blobs` with versioning enabled, bucket `quader-pg-archive` for the WAL archive (Q-HA-3) and bucket `quader-backups` as backup target (R-HA-060) |
@@ -13636,6 +13641,69 @@ exit 137 (the gap H-798). The nightly 46340142915 closed that gap by its own rul
 R-HA-045. **Applied in the spec:** R-HA-052 (the row "Maintenance stays quiet"), R-OPS-046's evidence. Code: the set `alerts` in
 [e2e.sh](../../deploy/dev/e2e.sh).
 
+### Q-HA-510 · Quader starts only on a database that orders and classifies text like C
+
+Status: **Decided by the owner on 2026-12-01** — the refusal at start, of three options (refuse at start, declare every column
+`COLLATE "C"`, leave the gap documented): one condition in one place instead of a property 167 columns and every future one must
+keep. No switch turns it off. Which settings pass was decided by the development agent the same day; that part stands until the owner
+objects. Closes H-2459.
+
+Context: an index on text is ordered by the rules of its collation, and on `lower()` by those of the character type. When an update
+changes the rules under an existing index, the index misses or duplicates rows, a unique one included, until a `REINDEX`. What
+PostgreSQL's documentation of 16, 17 and 18 says of each setting ([Locale Support](https://www.postgresql.org/docs/18/locale.html),
+[Collation Support](https://www.postgresql.org/docs/18/collation.html), [CREATE DATABASE](https://www.postgresql.org/docs/18/sql-createdatabase.html)):
+
+| Provider and locale | Order | Character type | Rules change | Passes |
+|---|---|---|---|---|
+| `libc` `C` or `POSIX` (16+) | Bytes | Only ASCII letters are letters | Never: "stable across all versions for a given database encoding" | Yes |
+| `libc` with any other name (`en_US.utf8`, `de_DE.UTF-8`, `C.UTF-8`) | The C library's | The C library's | With the C library; "the same locale name may have different behavior on different platforms" | No |
+| `builtin` `C` (17+) | Bytes | ASCII | Never: "identical to the C locale in the libc provider" | Yes |
+| `builtin` `C.UTF-8` (17+) | Code points | Unicode, simple case mapping | With a major version: "stable within a PostgreSQL major version" | No |
+| `builtin` `PG_UNICODE_FAST` (18+) | Code points | Unicode, full case mapping | With a major version, as `C.UTF-8` | No |
+| `icu`, any locale (16+) | ICU's | ICU's | With the ICU library: "results may depend on the version of the ICU library used" | No |
+
+**The character type is checked too**, because the schema has indexes and stored columns that depend on it: `packages_name_lower`
+on `lower(name)` and the stored `packages.name_words` (00076), the GIN index on `lower(display_name)` with its predicate (00135), the
+stored `tag_sort_key` and `tag_prerelease`, whose functions call `lower()` (00116, 00123, 00126), and the stored `search` vector of
+00071, whose parser reads `LC_CTYPE` whatever the provider: "The parser's notion of a 'letter' is determined by the database's
+locale setting, specifically `lc_ctype`" ([Parsers](https://www.postgresql.org/docs/18/textsearch-parsers.html)). `LC_COLLATE` is
+required to be `C` under `builtin` as well: there it only sets the operating system's environment, and that nothing reads it was not
+verified; `C` costs nothing when the database is created.
+
+Measured on 2026-12-01 with the pinned image of PostgreSQL 18.6, one database per row of the table: `lower('ÖLMANN')` is `Ölmann`
+under `C` and `ölmann` under `en_US.utf8`, ICU, `C.UTF-8` and `PG_UNICODE_FAST`; `'Ölmann' ILIKE 'öl%'` is false under `C`;
+`to_tsvector('simple', 'Ölmann')` keeps `Ölmann` as a word, unlowered.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `LC_COLLATE` and `LC_CTYPE` `C` or `POSIX` for every provider; the provider `libc`, or `builtin` with `C` (chosen) | The rows "Yes" of the table | No update of PostgreSQL, the C library or ICU changes an index; works on 16 | `lower()`, `ILIKE` and the text search change only ASCII letters: a search for `ölmann` does not find `Ölmann` |
+| (b) (a) and `builtin` `C.UTF-8` and `PG_UNICODE_FAST` | Unicode case rules where the server has them | Case-insensitive search of every letter | Not on 16; a major upgrade with `pg_upgrade` keeps the indexes on `lower()` and the stored vectors of the older Unicode tables: the gap again, at every major version |
+| (c) The collation only, any character type | `LC_CTYPE` free | Unicode case rules of the C library | The indexes on `lower()` follow the C library's rules: H-2459's corruption, through the character type |
+
+**Choice:** (a). **Rationale:** it is the only choice that closes the gap for every supported version without a condition on how a
+major version is upgraded. The search's cost is a capital letter outside ASCII, typed in the other case; the owner's own
+installation runs `C` and `C` already. The development agent would revisit it when a search must fold such letters: the fold would be
+computed in Go into a stored column, as NuGet IDs are, not by the database.
+
+The refusal names what the database has, what Quader needs and the statement of a fitting database,
+`CREATE DATABASE <name> TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C'`, with CloudNativePG's
+`localeCollate: C` and `localeCType: C`; the encoding's refusal names the same statement. `LOCALE_PROVIDER libc` is part of it because
+a database created from `template0` otherwise takes the cluster's provider. Every process runs it (`serverChecks`): a replica in
+`Open`, the migration Job in `Migrate`, the backup Job through `Open` with the role `backup`, a restore in its check 6.
+
+**Applied in the spec:** R-HA-013 (the row of the server settings, the paragraph below the table, the CloudNativePG example, the
+acceptance), R-HA-014 (the provisioning statement); H-2459 is closed. Code: `localeFits`, `createDatabaseHint` and `serverChecks` in
+[preflight.go](../../internal/meta/postgres/preflight.go), `DatabaseLocale` in
+[migration.sql](../../internal/meta/postgres/queries/migration.sql); every database the repository creates states the settings
+([compose.yaml](../../test/integration/compose.yaml), [deploy/ui-dev/compose.yaml](../../deploy/ui-dev/compose.yaml),
+[postgres.yaml](../../deploy/dev/postgres.yaml), [restore-ns.yaml](../../deploy/dev/restore-ns.yaml), `testenv.NewDatabase` of
+[testenv.go](../../test/integration/testenv/testenv.go)), and the `up.sh` of each profile names an older database's settings and the
+command that replaces it. Tests: `TestR_HA_013_ADatabaseStartsOnlyWhenItOrdersAndClassifiesTextLikeC` and
+`TestR_HA_013_TheRefusalNamesTheStatementThatCreatesAFittingDatabase` ([preflight_test.go](../../internal/meta/postgres/preflight_test.go),
+unit, milliseconds, 15 rows of PostgreSQL 16 to 19), `TestR_HA_013_AReplicaRefusesADatabaseThatDoesNotOrderTextLikeC`
+([collation_test.go](../../test/integration/postgres/collation_test.go), integration, `postgres`, 0.3 s, two empty databases: the
+unit test cannot show that the server's row, the provider included, reaches the decision).
+
 ### H-37 · A database restore revives revoked credentials and removed grants
 
 Restoring PostgreSQL to time *t*, from the platform layer (R-HA-025) or from a Quader backup taken at
@@ -13801,15 +13869,6 @@ being rescheduled looks like for seconds, so they count as silence; every new re
 `valkey.startup_answer_timeout` and then becomes ready with the `valkey` check `degraded` (`no_sentinel` or `connecting`), and a
 rollout replaces every working replica with a degraded one, 30 s per pod, instead of stalling. `QuaderValkeyUnavailable` fires
 once every replica has been degraded for 2 minutes, and the WARN line of each start names the bound and the reason.
-
-### H-2459 · Indexed text columns other than keys and paths carry the database's collation
-
-Component: the schema of `internal/meta/postgres/migrations`. Subject: 167 indexed text columns, among them `packages.name`,
-`principal.name` and `limit_profile.key`. Dormant until the database server's operating system updates its collation library under
-an existing index: an index ordered by the old rules then misses or duplicates rows, a unique one included, until it is rebuilt
-(`REINDEX`). Project and repository keys and item paths are `COLLATE "C"` since migration 00165. Closing it changes the columns of
-unique constraints first; changing `packages.name` also changes the package list's order (case before bytes), which is the owner's
-decision.
 
 ### H-2461 · No Prometheus watches a drain of a pooler instance
 

@@ -384,7 +384,7 @@ the stack, because Sentinel rewrote the configuration of the data nodes.
 
 | Service | Container (instance 1) | Host address (instance 1) | Notes |
 |---|---|---|---|
-| PostgreSQL 18 (the version under test, Q-ARCH-219) | `quader-it-postgres` | `127.0.0.1:15432` | user `quader`, database `quader`, superuser; data on tmpfs (`PGDATA` set in the compose file); TLS only (`hostssl`) |
+| PostgreSQL 18 (the version under test, Q-ARCH-219) | `quader-it-postgres` | `127.0.0.1:15432` | user `quader`, database `quader`, superuser; initialized with `LC_COLLATE` and `LC_CTYPE` `C` (R-HA-013, `up.sh` refuses a cluster of other settings); data on tmpfs (`PGDATA` set in the compose file); TLS only (`hostssl`) |
 | PgBouncer | `quader-it-pgbouncer` | `127.0.0.1:16432` | `pool_mode = transaction`, a catch-all database entry, `max_prepared_statements = 100`; the admin console is the database `pgbouncer`; TLS in (`require`) and out (`verify-full`) |
 | Valkey primary, replica | `quader-it-valkey-primary`, `quader-it-valkey-replica` | `127.0.0.1:16379`, `:16380` | `port 0`, `tls-port`, `tls-replication yes`, ACL file with the users below |
 | Sentinels | `quader-it-valkey-sentinel-{1,2,3}` | `127.0.0.1:26381` to `:26383` | TLS only, password-protected, monitor name `quader`, quorum 2, `down-after-milliseconds 3000` |

@@ -106,7 +106,7 @@ func newEnv(t *testing.T) *env {
 	host, user, pass := testenv.Get(t, "QUADER_TEST_PG_HOST"), testenv.Get(t, "QUADER_TEST_PG_USER"), testenv.Get(t, "QUADER_TEST_PG_PASSWORD")
 	name := "quader_login_" + randHex(5)
 	maint := connect(t, "postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
 		t.Fatalf("create database: %v", err)
 	}
 	t.Cleanup(func() { _, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)") })

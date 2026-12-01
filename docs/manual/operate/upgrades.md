@@ -75,8 +75,8 @@ fixes it.
 
 `quader migrate status` prints the same report as `GET /api/v1/system/migrations`, from the binary it runs in.
 
-Keys and paths in the database are ordered byte by byte; package and principal names still follow the database's collation. After an
-update of the database server's collation library, rebuild Quader's indexes (`REINDEX SCHEMA quader`).
+The database orders text by bytes ([Install](installation.md#the-database)), so an update of the server's C library or ICU needs no
+`REINDEX`.
 
 ## After the upgrade
 

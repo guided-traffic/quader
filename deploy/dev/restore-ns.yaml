@@ -43,6 +43,10 @@ spec:
     initdb:
       database: quader
       owner: quader
+      # Text ordered and classified like C (R-HA-013): stated, not left to the operator's default.
+      encoding: UTF8
+      localeCollate: C
+      localeCType: C
       postInitApplicationSQL:
         - CREATE SCHEMA quader AUTHORIZATION quader
   storage:

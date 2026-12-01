@@ -82,7 +82,7 @@ func newEnv(t *testing.T) *env {
 	}
 	name := "quader_authz_" + randHex(5)
 	maint := connect("postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
 		t.Fatalf("create database: %v", err)
 	}
 	t.Cleanup(func() {

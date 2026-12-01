@@ -49,6 +49,10 @@ spec:
     initdb:
       database: quader
       owner: quader
+      # Text ordered and classified like C (R-HA-013): stated, not left to the operator's default.
+      encoding: UTF8
+      localeCollate: C
+      localeCType: C
       postInitApplicationSQL:
         # the slow-statement log, for the role quader alone: a statement or COMMIT of quader above 50 ms shows in the primary's log, which the e2e cluster state keeps.
         # Per-statement logging rules out one slow statement only: the time is then between statements (idle in transaction) or spread over several (active). Set on the

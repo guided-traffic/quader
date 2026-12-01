@@ -62,7 +62,7 @@ func newTwin(t *testing.T) *twin {
 		}
 		_ = maint.Close(context.Background())
 	})
-	if _, err := maint.Exec(ctx, "CREATE DATABASE "+tw.src+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if _, err := maint.Exec(ctx, "CREATE DATABASE "+tw.src+" "+testenv.NewDatabase); err != nil {
 		t.Fatalf("create database: %v", err)
 	}
 	dir := t.TempDir()

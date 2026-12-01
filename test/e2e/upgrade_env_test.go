@@ -255,7 +255,7 @@ func resetInstallation(t testing.TB) {
 	}
 	waitFor(t, "the pods of the release to be gone", 5*time.Minute, 2*time.Second, func() bool { return !upPodsExist(t) })
 	primary := pgPrimary(t)
-	for _, stmt := range []string{"DROP DATABASE IF EXISTS quader WITH (FORCE)", "CREATE DATABASE quader OWNER quader"} {
+	for _, stmt := range []string{"DROP DATABASE IF EXISTS quader WITH (FORCE)", "CREATE DATABASE quader OWNER quader TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C'"} {
 		if out, err := kubectl("-n", cfg.namespace, "exec", primary, "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", stmt); err != nil {
 			t.Fatalf("%s: %v\n%s", stmt, err, out)
 		}

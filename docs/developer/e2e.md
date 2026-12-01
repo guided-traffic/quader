@@ -4098,7 +4098,7 @@ flowchart LR
 The tests replace the installation, so they are sets of their own and end by putting the current dev release back.
 
 1. **Reset** ([upgrade_env_test.go](../../test/e2e/upgrade_env_test.go) `resetInstallation`): `helm uninstall quader`, `DROP DATABASE quader WITH (FORCE)` and
-   `CREATE DATABASE quader OWNER quader` on the primary of `quader-db`, and `FLUSHALL` on Valkey (`valkey-cli.sh`). There are no down migrations, and the upgrade is to run the
+   `CREATE DATABASE quader OWNER quader` with the settings of R-HA-013 (`C`, `C`) on the primary of `quader-db`, and `FLUSHALL` on Valkey (`valkey-cli.sh`). There are no down migrations, and the upgrade is to run the
    migration Job on the schema of the older release, so the older release gets an empty database and migrates it itself. Then
    `emptyStoreLocations` deletes every version and delete marker below `quader/` of the buckets `quader-blobs` (the connection's location: the
    marker `_connection` of R-STOR-051, the blobs, the revocation journal) and `quader-backups` (the backup target's, with its marker), in one Job

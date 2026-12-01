@@ -35,7 +35,8 @@ services:
       POSTGRES_USER: quader
       POSTGRES_PASSWORD: quader-it
       POSTGRES_DB: quader
-      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      # The cluster orders and classifies text like C, as Quader requires (R-HA-013), not by the image's default en_US.utf8.
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=libc --lc-collate=C --lc-ctype=C
       # The PostgreSQL 18 image defaults to /var/lib/postgresql/18/docker; the tmpfs below is the data directory.
       PGDATA: /var/lib/postgresql/data
     entrypoint: ["/conf/postgres.sh"]

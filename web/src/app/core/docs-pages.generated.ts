@@ -319,6 +319,7 @@ export interface DocPages {
     | 'install'
     | 'prerequisites'
     | 'remove-an-installation'
+    | 'the-database'
     | 'verify-the-installation'
     | 'write-the-values';
   'operate/configuration':

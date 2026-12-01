@@ -19,10 +19,12 @@ import (
 // minServerVersion is the PostgreSQL floor (R-HA-013, Q-HA-2).
 const minServerVersion = 160000
 
-// serverChecks is the part of the preflight that every process runs
-// (R-HA-013, R-HA-014): server version, encoding and the runtime role.
+// serverChecks is the part of the preflight that every process runs (R-HA-013, R-HA-014): server version, encoding, the
+// database's collation and character type, and the runtime role. Replicas run it in Open, the migration Job in Migrate, the
+// backup Job through Open with the role backup, a restore in its check 6.
 func serverChecks(ctx context.Context, db q.DBTX, cfg config.Database) (q.ServerInfoRow, error) {
-	info, err := q.New(db).ServerInfo(ctx)
+	qs := q.New(db)
+	info, err := qs.ServerInfo(ctx)
 	if err != nil {
 		return info, err
 	}
@@ -30,12 +32,55 @@ func serverChecks(ctx context.Context, db q.DBTX, cfg config.Database) (q.Server
 		return info, fmt.Errorf("PostgreSQL %s is older than the supported minimum 16 (server_version_num %d)", info.Version, info.VersionNum)
 	}
 	if !strings.EqualFold(info.Encoding, "UTF8") {
-		return info, fmt.Errorf("the database encoding is %s, Quader needs UTF8", info.Encoding)
+		return info, fmt.Errorf("the database encoding is %s, Quader needs UTF8; %s", info.Encoding, createDatabaseHint(cfg.Name))
+	}
+	loc, err := qs.DatabaseLocale(ctx)
+	if err != nil {
+		return info, err
+	}
+	if found, ok := localeFits(loc); !ok {
+		return info, fmt.Errorf("the database %q %s: an index on text would follow rules that an update of PostgreSQL, the operating "+
+			"system or ICU can change under it, and then miss or duplicate rows; Quader needs a database that orders and classifies "+
+			"text like C (LC_COLLATE 'C' and LC_CTYPE 'C', with the provider libc or the provider builtin and its locale C; R-HA-013); %s",
+			cfg.Name, found, createDatabaseHint(cfg.Name))
 	}
 	if info.IsSuperuser && !cfg.Preflight.AllowSuperuser {
 		return info, fmt.Errorf("the database role %q is a superuser; Quader refuses it unless database.preflight.allow_superuser is true", info.RoleName)
 	}
 	return info, nil
+}
+
+// localeFits decides whether the database's default collation and character type are C's, which order by bytes and classify
+// ASCII only, the same in every version of PostgreSQL and every library (Q-HA-510). LC_COLLATE and LC_CTYPE are C or POSIX for
+// every provider: the text search parser reads LC_CTYPE whatever the provider. The provider is libc, or builtin with its locale C;
+// builtin's C.UTF-8 and PG_UNICODE_FAST take their character type from PostgreSQL's Unicode tables, which change with a major
+// version under the indexes on lower(), and ICU's rules change with the ICU library. found names what the database has.
+func localeFits(loc q.DatabaseLocaleRow) (found string, ok bool) {
+	isC := func(s string) bool { return s == "C" || s == "POSIX" }
+	var provider string
+	ok = isC(loc.LcCollate) && isC(loc.LcCtype)
+	switch loc.Provider {
+	case "c":
+		provider = "the provider libc"
+	case "b":
+		provider = fmt.Sprintf("the provider builtin with the locale '%s'", loc.ProviderLocale)
+		ok = ok && loc.ProviderLocale == "C"
+	case "i":
+		provider = fmt.Sprintf("the provider ICU with the locale '%s'", loc.ProviderLocale)
+		ok = false
+	default:
+		provider = fmt.Sprintf("the unknown provider '%s'", loc.Provider)
+		ok = false
+	}
+	return fmt.Sprintf("has %s, LC_COLLATE '%s' and LC_CTYPE '%s'", provider, loc.LcCollate, loc.LcCtype), ok
+}
+
+// createDatabaseHint is the statement that creates a database Quader starts on, for the messages of the encoding and the
+// collation (R-HA-013).
+func createDatabaseHint(name string) string {
+	return fmt.Sprintf("create one with CREATE DATABASE %s TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LC_COLLATE 'C' "+
+		"LC_CTYPE 'C' (CloudNativePG: bootstrap.initdb with localeCollate: C and localeCType: C) and, for an installation that "+
+		"has data, restore its backup there", pgx.Identifier{name}.Sanitize())
 }
 
 // preflight runs when a replica opens its pools.

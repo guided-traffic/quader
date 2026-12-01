@@ -64,7 +64,7 @@ func newInstall(t *testing.T) *install {
 	var b [5]byte
 	_, _ = rand.Read(b[:])
 	name := "quader_srv_" + hex.EncodeToString(b[:])
-	if _, err := maint.Exec(ctx, "CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if _, err := maint.Exec(ctx, "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

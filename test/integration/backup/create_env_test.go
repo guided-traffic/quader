@@ -91,7 +91,7 @@ func newInstall(t *testing.T) *install {
 	var err error
 	in.dbName = "quader_bak_" + runID()
 	maint := connect("postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+in.dbName+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+in.dbName+" "+testenv.NewDatabase); err != nil {
 		t.Fatalf("create database: %v", err)
 	}
 	t.Cleanup(func() { _, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+in.dbName+" WITH (FORCE)") })

@@ -1358,8 +1358,8 @@ but check 7's probe object, MUST check, and exit `6` naming the first failed che
    IDs.
 5. The blob prefix of every configured connection is empty: `ListObjectsV2` of its `<prefix>/` returns no key outside
    `_probe/` and a marker of this installation (R-BAK-030). When check 4 accepted an anchor, objects under `sha256/` are accepted too.
-6. The database server's version is supported ([ha-and-helm.md](ha-and-helm.md) R-HA-013), and the
-   credential owns the schema (owner credential).
+6. The database server's version is supported, the database is `UTF8` and its collation and character type are `C`
+   ([ha-and-helm.md](ha-and-helm.md) R-HA-013), and the credential owns the schema (owner credential).
 7. The target and the blob store are reachable with the configured credentials: one `HeadObject`
    on the target, and one `PutObject` plus `DeleteObject` of `<prefix>/_probe/<pod>` on the blob
    store. A restore writes nothing to the target (Q-BAK-33).

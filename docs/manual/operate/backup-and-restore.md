@@ -114,7 +114,7 @@ itself. It checks first and exits `6` naming the first check that fails:
 | Backup | The manifest and every file it names are in the target |
 | Version | The image embeds the backup's migrations unchanged: restore with the version `quader backup list` shows |
 | Keys | `secrets.encryption` opens every key and storage key the backup needs; `restore.identity.existingSecret` holds an encrypted backup's identity |
-| Database | The schema exists, is empty and owned by the login; PostgreSQL is supported |
+| Database | The schema exists, is empty and owned by the login; the server and database [fit](installation.md#the-database) |
 | Object store | Every connection's prefix is empty and reachable; the blobs go to the first connection without `drain: true` |
 | Journal | A source connection's journal can be listed, or `restore.skipRevocationJournal: true` |
 

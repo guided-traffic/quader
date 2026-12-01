@@ -26,7 +26,8 @@ per-connection statement cache), which works with and without `max_prepared_stat
 login and the setting. Direct and session-mode connections send all of them, plus `tcp_keepalives_*`, as startup
 parameters, and wrap pgx's dial with client keepalive and `TCP_USER_TIMEOUT` (Linux).
 
-`Open` checks, with the retry below: server version >= 16, `UTF8`, runtime role not superuser unless
+`Open` checks, with the retry below: server version >= 16, `UTF8`, a database that orders and classifies text like C (`LC_COLLATE` and
+`LC_CTYPE` `C` or `POSIX`, the provider `libc` or `builtin` with `C`; `localeFits`, Q-HA-510), runtime role not superuser unless
 `database.preflight.allow_superuser`, and on `worker`/`all` that the session endpoint keeps session state
 (five `pg_backend_pid()` calls; a pooler that refuses the startup parameters gives the same
 `ErrSessionState` message). It warns when the runtime role owns the schema (single-role mode).
@@ -464,6 +465,8 @@ deferred constraint trigger that raises `AI008` at commit (R-AUTHZ-033).
 `COLLATE "C"`, so their unique indexes and every `ORDER BY` of a key follow the bytes, not the database's locale. A trigger naming a column in
 `UPDATE OF` blocks the change of its type, so the step drops `project_key_fixed` and `repositories_upstream_fixed` and creates them again.
 Every other operand that meets a key is a parameter, a literal or the other key, so no statement mixes two collations.
+Since Q-HA-510 the database itself orders by bytes, so these declarations change nothing and stay; a new column needs no collation of
+its own. `lower()`, `ILIKE` and the text search parser fold only ASCII letters under `C`.
 
 ### 00011 · Authorization (WP1.3)
 

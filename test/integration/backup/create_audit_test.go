@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 func (in *install) migrateWithRole(t testing.TB, cfg config.Database, role string) {
@@ -126,7 +127,7 @@ func TestR_BAK_015_DefaultPrivilegesReachTablesTheMigrationLoginCreatesLater(t *
 	maint := dialDB(t, "postgres")
 	owner, bk := createRole(t, maint, "o"), createRole(t, maint, "b")
 	name := "quader_bak_" + runID()
-	if _, err := maint.Exec(ctx, `CREATE DATABASE `+name+` OWNER `+owner+` ENCODING 'UTF8' TEMPLATE template0`); err != nil {
+	if _, err := maint.Exec(ctx, `CREATE DATABASE `+name+` OWNER `+owner+" "+testenv.NewDatabase); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = maint.Exec(context.Background(), `DROP DATABASE IF EXISTS `+name+` WITH (FORCE)`) })

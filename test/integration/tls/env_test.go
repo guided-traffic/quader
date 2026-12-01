@@ -68,7 +68,7 @@ func newDatabase(t *testing.T) string {
 		t.Fatalf("connect to PostgreSQL: %v", err)
 	}
 	name := "quader_tls_" + randHex(5)
-	if _, err := maint.Exec(ctx, "CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if _, err := maint.Exec(ctx, "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

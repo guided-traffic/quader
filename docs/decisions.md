@@ -11878,10 +11878,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-272 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+273 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 272 questions</summary>
+<summary>Q-HA: 273 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12157,6 +12157,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-507](spec/ha-and-helm.md#q-ha-507--retrymax_elapsed-counts-again-after-a-serialization-failure-or-a-deadlock) | `retry.max_elapsed` counts again after a serialization failure or a deadlock | Decided by the development agent on 2026-11-27 | (a) A serialization failure or a deadlock restarts the budget and the backoff: the next attempt's wait for a connection and any failover after it count from there | — |
 | [Q-HA-508](spec/ha-and-helm.md#q-ha-508--the-chart-refuses-cache-budgets-that-reach-the-heap-gates-low-water-mark) | The chart refuses cache budgets that reach the heap gate's low-water mark | Decided by the development agent on 2026-11-28 | (a) Raise `api.resources.limits.memory` to 1280Mi (and the profiles' 1Gi limits of `api` and `packages`), then refuse values whose budgets plus 64 MiB reach 0.7 × ratio × the limit | — |
 | [Q-HA-509](spec/ha-and-helm.md#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers) | Drain variant D stays out of the set alerts, which runs without the poolers | Decided by the development agent on 2026-11-30 | (c) Keep variant D out of the set | — |
+| [Q-HA-510](spec/ha-and-helm.md#q-ha-510--quader-starts-only-on-a-database-that-orders-and-classifies-text-like-c) | Quader starts only on a database that orders and classifies text like C | Decided by the owner on 2026-12-01 | (a) `LC_COLLATE` and `LC_CTYPE` `C` or `POSIX` for every provider; the provider `libc`, or `builtin` with `C` | — |
 
 </details>
 

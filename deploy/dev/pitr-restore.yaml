@@ -26,6 +26,7 @@ spec:
       client_connection_check_interval: "10s"
       log_parameter_max_length: "0"
       track_wal_io_timing: "on"
+  # A physical recovery: the databases keep the source cluster's encoding and locale (postgres.yaml: UTF8, C, C; R-HA-013).
   bootstrap:
     recovery:
       source: quader-db-archive

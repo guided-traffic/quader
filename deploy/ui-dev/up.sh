@@ -57,6 +57,18 @@ put "$secrets/idp-client-secret" "$(head -c 18 /dev/urandom | base64 | tr '+/' '
 
 "${compose[@]}" up -d --wait --wait-timeout 240
 
+# Quader starts only on a database that orders and classifies text like C (R-HA-013). compose.yaml initializes a new volume so;
+# a volume initialized before it said so keeps the image's language and cannot be converted in place.
+db_locale="$(docker exec "$UI_PROJECT-postgres" psql -U quader -d quader -Atc \
+  "SELECT datlocprovider::text || ' ' || datcollate || ' ' || datctype FROM pg_database WHERE datname = 'quader'")"
+if [ "$db_locale" != "c C C" ]; then
+  echo "The database of instance $UI_INSTANCE was created with the provider, LC_COLLATE and LC_CTYPE '$db_locale', not 'c C C':" >&2
+  echo "quader refuses to start on a database that does not order and classify text like C (R-HA-013), and the volume cannot be" >&2
+  echo "converted. Start the instance anew; its repositories, packages and settings are lost, make ui-renders seeds them again:" >&2
+  echo "  make ui-dev-down UI_INSTANCE=$UI_INSTANCE PURGE=1 && make ui-dev-up UI_INSTANCE=$UI_INSTANCE" >&2
+  exit 1
+fi
+
 # Buckets: the integration stack's seed command, pointed at this profile's S3 store.
 QUADER_TEST_S3_ENDPOINT="https://127.0.0.1:$UI_S3_PORT" QUADER_TEST_S3_REGION=us-east-1 \
   QUADER_TEST_S3_ACCESS_KEY="$(cat "$secrets/s3-id")" QUADER_TEST_S3_SECRET_KEY="$(cat "$secrets/s3-secret")" \

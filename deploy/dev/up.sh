@@ -306,6 +306,14 @@ task_postgres() {
   local ready
   ready="$(kn get cluster quader-db -o jsonpath='{.status.readyInstances}')"
   [ "$ready" = "2" ] || { echo "quader-db has $ready ready instances, want 2"; exit 1; }
+  # Quader starts only on a database that orders and classifies text like C (R-HA-013). The bootstrap of postgres.yaml says so;
+  # a cluster bootstrapped otherwise keeps its settings, which no apply changes.
+  local db_locale
+  db_locale="$(kn exec "$(kn get cluster quader-db -o jsonpath='{.status.currentPrimary}')" -c postgres -- psql -U postgres -d quader -Atc \
+    "SELECT datlocprovider::text || ' ' || datcollate || ' ' || datctype FROM pg_database WHERE datname = 'quader'")"
+  [ "$db_locale" = "c C C" ] || die "the database quader of quader-db has the provider, LC_COLLATE and LC_CTYPE '$db_locale', not 'c C C':
+quader refuses to start on a database that does not order and classify text like C (R-HA-013), and the cluster cannot be
+converted in place. Create the profile anew (its data is lost): make dev-down && make dev-up"
   if [ "$POOLER" = "1" ]; then
     # A transaction-mode pooler cannot pass these five settings as startup parameters (R-HA-058); preflight refuses to start
     # without them as role defaults. The values are the defaults of database.session (internal/config/database.go). Idempotent.

@@ -103,8 +103,8 @@ func (s *RestoreSession) readRestoredFrom(ctx context.Context) (string, error) {
 	return v.BackupID, nil
 }
 
-// ServerCheck is the server half of check 6: a supported PostgreSQL major version (R-HA-013), UTF8, and a role that is not a
-// superuser unless database.preflight.allow_superuser allows it.
+// ServerCheck is the server half of check 6: a supported PostgreSQL major version (R-HA-013), UTF8, the collation and character
+// type C, and a role that is not a superuser unless database.preflight.allow_superuser allows it.
 func (s *RestoreSession) ServerCheck(ctx context.Context) error {
 	_, err := serverChecks(ctx, s.conn, s.cfg)
 	return err

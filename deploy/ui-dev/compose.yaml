@@ -20,7 +20,8 @@ services:
       POSTGRES_USER: quader
       POSTGRES_PASSWORD: quader-ui-dev
       POSTGRES_DB: quader
-      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      # The cluster orders and classifies text like C, as Quader requires (R-HA-013), not by the image's default en_US.utf8.
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=libc --lc-collate=C --lc-ctype=C
     # The integration stack's entrypoint and pg_hba.conf: the key is copied to a postgres-owned directory, and
     # only hostssl connections are accepted.
     entrypoint: ["/conf/postgres.sh"]

@@ -9,7 +9,7 @@ The chart deploys none of these; Quader's pods need no persistent volume.
 | Need | Requirement |
 |---|---|
 | Kubernetes, Helm | Kubernetes 1.30 or later; the chart is tested with Helm 4. The pods meet the restricted Pod Security Standard. |
-| PostgreSQL | 16 or later, a `UTF8` database and a login that is not a superuser. A [CloudNativePG](https://cloudnative-pg.io/documentation/) cluster gives what the chart reads: the read-write Service, the application Secret and the CA Secret. |
+| PostgreSQL | 16 or later, a `UTF8` database that orders text like C ([below](#the-database)) and a login that is not a superuser. A [CloudNativePG](https://cloudnative-pg.io/documentation/) cluster gives what the chart reads: the read-write Service, the application Secret and the CA Secret. |
 | Valkey | 9.0 or later with [Sentinel](https://valkey.io/topics/sentinel/), over TLS, with at least three Sentinels (standalone is for development and refused under `highAvailability.enforce`). Its network policy admits only the release's `api`, `packages` and `worker` pods; a Bastion has a Valkey of its own ([Bastion](../bastion/set-up-a-bastion.md#a-valkey-of-the-bastions-own)). |
 | Object storage | An S3-compatible bucket and its credentials; SeaweedFS, MinIO and Ceph RGW need `force_path_style: true`. |
 | Certificates | A [cert-manager](https://cert-manager.io/docs/) issuer of one CA, or a TLS Secret per kind of pod ([TLS and certificates](tls-and-certificates.md#without-cert-manager)). |
@@ -30,6 +30,16 @@ The default pods, with no CPU limit:
 The last three run while their scanning is on and the signatures come from the updater, the defaults; their figures add up
 their two containers. The chart refuses a serving pod's memory limit that its cache budgets would fill past the
 low-water mark of its memory guard: such a replica would answer `503` for good once the guard closed.
+
+### The database
+
+Quader starts only on a database whose collation and character type are `C`. Their rules never change; a language's can change with
+an update of the server's C library or ICU and silently corrupt the indexes built on them. A refused start logs what the database has.
+
+| Created by | Settings |
+|---|---|
+| CloudNativePG | `bootstrap.initdb` with `encoding: UTF8`, `localeCollate: C`, `localeCType: C` (the operator's defaults) |
+| A managed service, or by hand | `CREATE DATABASE quader TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C'` |
 
 ## Get the chart
 

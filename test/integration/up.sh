@@ -56,6 +56,18 @@ echo "$line" > "$state/valkey-line"
 
 docker compose -p "$IT_PROJECT" -f test/integration/compose.yaml up -d --wait --wait-timeout 240
 
+# Quader starts only on a database that orders and classifies text like C (R-HA-013). A change of compose.yaml recreates the
+# container above, and its data directory is a tmpfs, so a cluster of other settings is one that outlived such a change.
+db_locale="$(docker exec "$IT_PROJECT-postgres" psql -U quader -d quader -Atc \
+  "SELECT datlocprovider::text || ' ' || datcollate || ' ' || datctype FROM pg_database WHERE datname = 'quader'")"
+if [ "$db_locale" != "c C C" ]; then
+  echo "The PostgreSQL of $IT_PROJECT was initialized with the provider, LC_COLLATE and LC_CTYPE '$db_locale', not 'c C C':" >&2
+  echo "Quader refuses to start on a database that does not order and classify text like C (R-HA-013). The container keeps" >&2
+  echo "its data on a tmpfs and holds only test databases; recreate it (the tests that run on this instance now fail):" >&2
+  echo "  docker compose -p $IT_PROJECT -f test/integration/compose.yaml up -d --wait --force-recreate postgres" >&2
+  exit 1
+fi
+
 # The Bastion's Valkey reads its ACL file at start only, and a bind mount of one file keeps the file it started with: a changed
 # conf/users-bastion.acl applies after a restart of that container, which holds nothing but what the Bastion's areas write.
 acl_sum="$(cksum < test/integration/conf/users-bastion.acl)"

@@ -130,7 +130,7 @@ func emptyDatabase(t *testing.T) config.Database {
 	t.Helper()
 	name := "quader_bak_dst_" + runID()
 	maint := dialDB(t, "postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)") })

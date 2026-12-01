@@ -188,7 +188,8 @@ through the dev server works only against a Quader whose base URL is `https://lo
 - A new installation is empty: repositories and packages are created through the UI or the API, or by the seed of
   `make ui-renders`.
 - A database that applied a migration which has changed since is refused by `migrate up` ("a changed migration needs a new
-  database"): `make ui-dev-down PURGE=1` and `make ui-dev-up`, with the instance's `UI_INSTANCE`.
+  database"), and a volume initialized before the profile set `LC_COLLATE` and `LC_CTYPE` `C` is refused by `up.sh` (R-HA-013):
+  `make ui-dev-down PURGE=1` and `make ui-dev-up`, with the instance's `UI_INSTANCE`.
 
 **What a cold load asks of the read class** (measured once on 2026-11-23 on instance 2 of the profile with the render seed, `UI_RENDERS_COUNT=1
 make ui-renders GREP=…`): Home and Projects 8 GETs of the API (9 as the administrator), Repositories of a project 9 (10), all repositories
