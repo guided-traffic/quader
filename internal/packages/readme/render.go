@@ -183,13 +183,20 @@ func (r *Renderer) SanitizeHTML(src string) string {
 
 // SanitizeHTMLLinked is [Renderer.SanitizeHTML] for HTML whose relative links point at pages the caller knows, such as the links the
 // Ansible documentation's converter makes to an entry or an option (R-ANS-048): every link target that is not an absolute address goes
-// through links, which keeps or removes it.
-func (r *Renderer) SanitizeHTMLLinked(src string, links Links) string {
+// through links, which keeps or removes it. rule names links with its version when links depends on the target alone: the result is then
+// kept in the Work's Store under the rule, so the same HTML is sanitized once; "" keeps nothing.
+func (r *Renderer) SanitizeHTMLLinked(src string, links Links, rule string) string {
 	if len(src) > MaxHTMLBytes {
 		return plain(src)
 	}
-	out, _ := r.finish(r.policy.SanitizeBytes([]byte(src)), links)
-	return out
+	job := func() Result {
+		out, _ := r.finish(r.policy.SanitizeBytes([]byte(src)), links)
+		return Result{HTML: out}
+	}
+	if rule == "" {
+		return job().HTML
+	}
+	return r.work.cached(key(kindSanitize+"\x00"+rule, r.hash, src), job).HTML
 }
 
 // RenderHTML sanitizes HTML an upstream rendered (an Ansible role's readme_html, R-ANS-039): the allowlist, the link rules and the image

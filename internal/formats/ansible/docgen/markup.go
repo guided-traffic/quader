@@ -3,6 +3,7 @@ package docgen
 import (
 	"html"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -17,9 +18,9 @@ import (
 // the two together one of another entry; an option of a role's entry point is "#parameter-<entry point>--<path>" (R-ANS-052). [PageLink]
 // is the grammar of exactly these addresses; the sanitizer of the operations keeps a relative link only when it matches.
 
-// MarkupVersion is the version of what the converter makes of a text. It is raised with every change of its output: the documentation
-// is converted on every read, so nothing stored changes with it, and the public catalogue of a Bastion, which keeps the converted pages,
-// renders them again when it changes (bastion.md R-BAS-124).
+// MarkupVersion is the version of what the converter makes of a text. It is raised with every change of its output or of [PageLink]: the
+// documentation is converted on every read, so nothing stored changes with it; the sanitized prose is cached under a key that names it, and
+// the public catalogue of a Bastion, which keeps the converted pages, renders them again when it changes (bastion.md R-BAS-124).
 const MarkupVersion = 1
 
 // MaxMarkupInput is the longest text one conversion reads; more is cut (R-ANS-039).
@@ -112,8 +113,9 @@ func OptionPath(spelled string) string {
 // sanitizes the result with the policy of R-UI-008.
 func RenderMarkup(text string, links *Links) string {
 	var b strings.Builder
-	r := renderer{out: &b, links: links}
-	r.run(cut(text), 0)
+	r := newRenderer(&b, cut(text))
+	r.links = links
+	r.run(0, len(r.src), 0)
 	return b.String()
 }
 
@@ -121,8 +123,9 @@ func RenderMarkup(text string, links *Links) string {
 // entry.
 func PlainText(text string) string {
 	var b strings.Builder
-	r := renderer{out: &b, plain: true}
-	r.run(cut(text), 0)
+	r := newRenderer(&b, cut(text))
+	r.plain = true
+	r.run(0, len(r.src), 0)
 	return b.String()
 }
 
@@ -137,10 +140,67 @@ func cut(s string) string {
 	return s
 }
 
+// renderer converts one cut text, src. Every scan of src, the one of run and the one of a macro's argument, skips the character after a
+// backslash and starts at 0 or after a parenthesis that is not escaped, so all of them read the same characters as escaped: where an
+// argument closes depends only on where it opens, and [pairParens] finds it for every opening parenthesis in one pass. A conversion is
+// therefore linear in the length of src (R-ANS-039); scanning ahead from every macro that never closes was quadratic.
 type renderer struct {
 	out   *strings.Builder
+	src   string
 	plain bool
 	links *Links
+	// opens are the positions of the parentheses that are not escaped, ascending; nested[k] is the position of the parenthesis that closes
+	// opens[k] when the parentheses between count, first[k] of the first one that is not escaped; -1 for none.
+	opens, nested, first []int
+}
+
+func newRenderer(out *strings.Builder, src string) *renderer {
+	r := &renderer{out: out, src: src}
+	r.pairParens()
+	return r
+}
+
+// pairParens finds, in one pass, where the argument of every opening parenthesis closes: with the parentheses inside counted (a stack) and
+// at the first closing one (every opening one since the last closing one closes there).
+func (r *renderer) pairParens() {
+	var stack []int
+	pending := 0
+	for i := 0; i < len(r.src); i++ {
+		switch r.src[i] {
+		case '\\':
+			i++
+		case '(':
+			stack = append(stack, len(r.opens))
+			r.opens = append(r.opens, i)
+			r.nested = append(r.nested, -1)
+			r.first = append(r.first, -1)
+		case ')':
+			if n := len(stack); n > 0 {
+				r.nested[stack[n-1]] = i
+				stack = stack[:n-1]
+			}
+			for ; pending < len(r.opens); pending++ {
+				r.first[pending] = i
+			}
+		}
+	}
+}
+
+// closing returns the position of the parenthesis that closes the argument opened at open, before limit: the one that balances it with nest,
+// the first one without. The caller has read open as a parenthesis that is not escaped.
+func (r *renderer) closing(open, limit int, nest bool) (int, bool) {
+	k, found := slices.BinarySearch(r.opens, open)
+	if !found {
+		return 0, false
+	}
+	at := r.first[k]
+	if nest {
+		at = r.nested[k]
+	}
+	if at < 0 || at >= limit {
+		return 0, false
+	}
+	return at, true
 }
 
 // macroTag returns the tag of a macro ("" for the macros that write a link or text only) and whether its argument is literal text.
@@ -166,30 +226,33 @@ func (r *renderer) text(s string) {
 	r.out.WriteString(html.EscapeString(s))
 }
 
-// run writes s, finding the macros in it. depth is the nesting of emphasis macros.
-func (r *renderer) run(s string, depth int) {
-	i, last := 0, 0
-	flush := func(to int) {
-		if to > last {
-			r.text(unescapeMarkup(s[last:to]))
+// run writes src[from:to], finding the macros in it. depth is the nesting of emphasis macros. The argument of a macro is the text up to the
+// first closing parenthesis that is not escaped; with nest the parentheses inside count, so an emphasis macro can hold another macro and a
+// URL can hold parentheses.
+func (r *renderer) run(from, to, depth int) {
+	s := r.src
+	i, last := from, from
+	flush := func(end int) {
+		if end > last {
+			r.text(unescapeMarkup(s[last:end]))
 		}
 	}
-	for i < len(s) {
+	for i < to {
 		c := s[i]
 		if c == '\\' {
 			i += 2
 			continue
 		}
-		if !isUpper(c) || i > 0 && isWordByte(s[i-1]) {
+		if !isUpper(c) || i > from && isWordByte(s[i-1]) {
 			i++
 			continue
 		}
 		j := i
-		for j < len(s) && isUpper(s[j]) {
+		for j < to && isUpper(s[j]) {
 			j++
 		}
 		name := s[i:j]
-		if name == "HORIZONTALLINE" && (j >= len(s) || !isWordByte(s[j])) {
+		if name == "HORIZONTALLINE" && (j >= to || !isWordByte(s[j])) {
 			flush(i)
 			if r.plain {
 				r.out.WriteByte(' ')
@@ -200,45 +263,25 @@ func (r *renderer) run(s string, depth int) {
 			continue
 		}
 		tag, code, ok := macroTag(name)
-		if !ok || j >= len(s) || s[j] != '(' {
+		if !ok || j >= to || s[j] != '(' {
 			i = j
 			continue
 		}
-		arg, end, closed := macroArgument(s, j+1, !code || name == "U" || name == "L" || name == "R")
+		closeAt, closed := r.closing(j, to, !code || name == "U" || name == "L" || name == "R")
 		if !closed || !code && depth >= maxMarkupDepth {
 			i = j
 			continue
 		}
 		flush(i)
-		r.macro(name, tag, code, arg, depth)
-		i, last = end, end
+		r.macro(name, tag, code, j+1, closeAt, depth)
+		i, last = closeAt+1, closeAt+1
 	}
-	flush(len(s))
+	flush(to)
 }
 
-// macroArgument returns the text between the parenthesis that opens at start-1 and the first closing one that is not escaped, and the
-// index after it. With nest the parentheses inside count, so an emphasis macro can hold another macro and a URL can hold parentheses.
-func macroArgument(s string, start int, nest bool) (arg string, end int, closed bool) {
-	level := 0
-	for i := start; i < len(s); i++ {
-		switch s[i] {
-		case '\\':
-			i++
-		case '(':
-			if nest {
-				level++
-			}
-		case ')':
-			if level == 0 {
-				return s[start:i], i + 1, true
-			}
-			level--
-		}
-	}
-	return "", 0, false
-}
-
-func (r *renderer) macro(name, tag string, code bool, arg string, depth int) {
+// macro writes the macro name whose argument is src[from:to].
+func (r *renderer) macro(name, tag string, code bool, from, to, depth int) {
+	arg := r.src[from:to]
 	switch name {
 	case "R", "L":
 		text, ref := splitArgument(arg)
@@ -280,7 +323,7 @@ func (r *renderer) macro(name, tag string, code bool, arg string, depth int) {
 		if !r.plain {
 			r.out.WriteString("<" + tag + ">")
 		}
-		r.run(arg, depth+1)
+		r.run(from, to, depth+1)
 		if !r.plain {
 			r.out.WriteString("</" + tag + ">")
 		}

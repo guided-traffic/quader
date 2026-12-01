@@ -1601,6 +1601,11 @@ Three kinds of text reach a browser or a client from the documentation, and each
   output then runs through the sanitizer so that the converter cannot be the weak point; links that leave Quader get `rel="nofollow noopener
   noreferrer"`, and a relative link is kept only when it is one of the page-relative addresses the converter builds
   ([Q-ANS-94](#q-ans-94--a-link-to-the-documentation-is-a-page-relative-address-the-server-builds-from-names-it-found)).
+- **Cost.** The converter runs at every read of an entry and, as `PlainText`, for the search text of a publish, so it is linear in its input:
+  one pass pairs the parentheses that are not escaped, one pass converts. 64 KiB of any shape converts in a few milliseconds (macros that
+  never close took 1 s when each scanned to the end). The sanitized result is kept in the renderer's cache `readme_renderings` under the
+  digest of the converted text and the name of the page-link rule with `MarkupVersion` (`SanitizeHTMLLinked`), so a repeated read pays the
+  conversion alone; the sanitizing is the larger part, up to about 50 ms for 64 KiB of links.
 - **reStructuredText is not rendered**, and neither does the Galaxy's importer (Client and library behaviour): a `README.rst` is no README, a `.rst`
   file below `docs/` is no file, and the page says so in a muted line when `collection_info.readme` names one (the warning `readme_not_markdown`).
 - **No HTML is stored for a generated entry.** A generated row holds Markdown and structured text; HTML exists only in an answer. An upstream's HTML is stored
@@ -2042,7 +2047,8 @@ the tree's group Documentation ([Q-ANS-98](#q-ans-98--the-changelog-is-read-from
   `pre` element.
 - **Bounds.** At most 4 MiB of a member are read and 100,000 YAML nodes decoded; the stored body is at most 512 KiB, cut after the last
   whole version (or line) that fits, and `truncated` is set. A changelog.yaml beyond the read bound or refused is a warning, and the next
-  source is used. A changelog is never a reason to refuse a publish.
+  source is used. A changelog is never a reason to refuse a publish. The conversion is linear in the nodes: 20,000 categories of one
+  release convert in about 30 ms (a lookup per category took 71 s for 48,000).
 - **When it is read.** At a local publish (the generator) and at the fill of a remote's archive (`InspectFill`, the same pass under the
   bounds of R-ANS-031); the upstream's `docs-blob/` holds none. It is stored per version in `ansible_changelogs`, with a row of format
   `none` for an archive that has none; the reindex reads it again for a row of an older generator, for a remote from the cached archive

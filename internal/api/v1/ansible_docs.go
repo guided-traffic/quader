@@ -450,8 +450,11 @@ type markupHTML struct {
 // keepPageLink keeps a relative link only when it is one of the addresses the converter builds (Q-ANS-94).
 func keepPageLink(href string) (string, bool) { return href, docgen.PageLink(href) }
 
+// pageLinkRule names keepPageLink in the renderer's cache: the converted prose is sanitized once per replica and policy, not at every read.
+var pageLinkRule = "ansible-page-link/" + strconv.Itoa(docgen.MarkupVersion)
+
 func (m markupHTML) html(s string) string {
-	return m.rd.SanitizeHTMLLinked(docgen.RenderMarkup(s, m.links), keepPageLink)
+	return m.rd.SanitizeHTMLLinked(docgen.RenderMarkup(s, m.links), keepPageLink, pageLinkRule)
 }
 
 // added is the collection of a version_added: the one the source names, else addedIn; nil without a version_added.

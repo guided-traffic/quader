@@ -32,7 +32,7 @@ markup converter), [internal/formats/ansible](../../internal/formats/ansible) (`
 |---|---|---|
 | A generated README or `docs/` file, a changelog in Markdown | Markdown row, rendered when an answer needs it, once per text, policy and replica | goldmark and the README allowlist, link and image rules of R-UI-008 |
 | A changelog in reStructuredText | Text row | Escaped into a `pre` element, then the same allowlist |
-| The prose of a plugin or of a role's entry point | Ansible markup in the row | `docgen.RenderMarkup` escapes all text first and recognizes a fixed macro set, links only for `http` and `https` and to addresses of `docgen.PageLink` built from names the server found; then the same allowlist |
+| The prose of a plugin or of a role's entry point | Ansible markup in the row, converted at every read, sanitized once per converted text, policy and replica | `docgen.RenderMarkup` escapes all text first and recognizes a fixed macro set, links only for `http` and `https` and to addresses of `docgen.PageLink` built from names the server found; then the same allowlist |
 | An upstream's `html`, `readme_html` | Stored as received, sanitized when an answer needs it (once per text, policy and replica), by `docs-blob/` and by the file operation | `Host.Markup().SanitizeHTML`, the allowlist of R-UI-008 |
 | An example, a sample, a default | JSON text | The UI binds it as text in a code block; it is never highlighted or evaluated |
 
@@ -40,6 +40,12 @@ markup converter), [internal/formats/ansible](../../internal/formats/ansible) (`
 rendering, and a changed policy never confirms an answer sanitized under the old one. A remote's rows are its stored document, read and
 parsed for every request ([H-2473](#h-2473--every-request-for-a-remotes-docs-blob-reads-and-parses-the-stored-document-and-a-full-answer-is-up-to-42-mb)). The format cannot sanitize on its own (R-ARCH-008 refuses it the renderer): the Host hands it the one implementation ([Q-ANS-66](../spec/formats/ansible.md#q-ans-66--the-host-gains-a-markup-capability-because-a-format-may-import-neither-the-renderer-nor-bluemonday)),
 so there is one policy, and a policy change applies to stored upstream documents at once because nothing sanitized is stored.
+
+The converter is linear in its input (one pass pairs the parentheses, then one pass converts; R-ANS-039): a prose string of its 64 KiB
+bound converts in a few milliseconds whatever its shape, and the search text of a publish is built with the same converter. The
+sanitizing of the converted prose, linear too and the larger cost (up to about 50 ms for 64 KiB of links), is kept in the README
+renderer's cache under the digest of the converted text, so a repeated read of an entry, a revalidation included, pays the conversion
+alone. The entry's validator is computed from its answer, so a revalidation still converts.
 
 ## What an upstream can make Quader do
 

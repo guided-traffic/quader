@@ -156,7 +156,7 @@ func TestR_UI_008_OneInputIsRenderedOnce(t *testing.T) {
 }
 
 // TestR_UI_008_TheKeyNamesWhatDecidesTheOutput: a renderer keeps its Markdown, its upstream HTML and its sanitized HTML apart and keeps
-// nothing of a rendering whose links are the caller's; two renderers of other policies share a Work and not their results. Bytes.
+// nothing of a rendering whose links are the caller's unless the caller names them, apart per name; two renderers of other policies share a Work and not their results. Bytes.
 func TestR_UI_008_TheKeyNamesWhatDecidesTheOutput(t *testing.T) {
 	store := newMapStore()
 	work := NewWork(WorkOptions{Store: store})
@@ -179,6 +179,16 @@ func TestR_UI_008_TheKeyNamesWhatDecidesTheOutput(t *testing.T) {
 	plainR.RenderLinked("[x](y.md)", func(string) (string, bool) { return "z", true })
 	if len(store.m) != 4 {
 		t.Fatal("a rendering with the caller's links was kept")
+	}
+	calls := 0
+	page := func(h string) (string, bool) { calls++; return h, h == "#a" }
+	const linked = `<a href="#a">a</a><a href="#b">b</a>`
+	plainR.SanitizeHTMLLinked(linked, page, "")
+	first := plainR.SanitizeHTMLLinked(linked, page, "page/1")
+	again := plainR.SanitizeHTMLLinked(linked, page, "page/1")
+	plainR.SanitizeHTMLLinked(linked, page, "page/2")
+	if len(store.m) != 6 || calls != 6 || again != first || !strings.Contains(first, `href="#a"`) || strings.Contains(first, `#b`) {
+		t.Fatalf("named links: %d kept, %d calls, %q then %q", len(store.m), calls, first, again)
 	}
 	cut := plainR.Render(strings.Repeat("a", 2<<10))
 	if again := plainR.Render(strings.Repeat("a", 1<<10)); !cut.Truncated || again.Truncated {

@@ -59,6 +59,16 @@ flowchart LR
 The cache answers only a caller who already holds the input's bytes, because the key is their digest. A refused or abandoned rendering
 answers the escaped source in a `pre` element, as a README over its size does; the reader sees the text and the notice that it was cut.
 
+Sanitizing HTML (an upstream's, or the Ansible converter's output) takes no slot and no time limit: bluemonday and the finisher are
+linear, at most about 80 ms for the 1 MiB HTML bound in the deepest nesting tried, and the result is cached like a rendering. HTML whose
+relative links go through a caller's rule is cached only when the caller names the rule (the Ansible prose's page links,
+`SanitizeHTMLLinked`); the name and its version are part of the key.
+
+| Converter before the renderer | Runs | Cost |
+|---|---|---|
+| The Ansible markup (`docgen.RenderMarkup`, `PlainText`) | at every read of an entry, at a publish for the search text | Linear, a few ms at its 64 KiB bound (R-ANS-039) |
+| A changelog.yaml to Markdown (`docgen/changelog.go`) | at a publish and at the fill of a remote's archive | Linear in its nodes, about 70 ms at the 100,000-node bound (R-ANS-053) |
+
 ## What this does not cover
 
 - [H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges): the cache's growth after a request was admitted is outside the memory charges.

@@ -268,11 +268,18 @@ func release(ver string, rel *yamlNode, collection string) string {
 		known[s[0]] = true
 		list(&b, "### "+s[1], textList(member(changes, s[0])))
 	}
-	keys, _ := pairs(changes)
+	// The other categories by name, each with the value of its first key, read in one pass: a lookup per key was quadratic in them.
+	keys, vals := pairs(changes)
+	first := make(map[string]*yamlNode, len(keys))
+	for i, k := range keys {
+		if _, seen := first[k]; !seen {
+			first[k] = vals[i]
+		}
+	}
 	sort.Strings(keys)
 	for _, k := range keys {
 		if !known[k] {
-			list(&b, "### "+mdText(title(k)), textList(member(changes, k)))
+			list(&b, "### "+mdText(title(k)), textList(first[k]))
 		}
 	}
 	types, plugins := pairs(member(rel, "plugins"))

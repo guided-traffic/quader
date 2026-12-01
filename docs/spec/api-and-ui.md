@@ -4485,7 +4485,11 @@ client.
   - every finished rendering, the fallback of a refused or abandoned one included, is kept in the
     replica's cache `readme_renderings` (32 MiB, 15 minutes) under the kind of call, `PolicyHash` and the
     input's digest, and concurrent callers of one input share one rendering. The fallback of an abandoned
-    rendering is replaced by its result when goldmark returns.
+    rendering is replaced by its result when goldmark returns;
+  - sanitizing HTML takes no slot and no time limit: bluemonday and the finisher are linear (at most about
+    80 ms at the 1 MiB bound in the deepest nesting tried), and the result is kept in the same cache; HTML
+    whose relative links go through the caller's rule is kept only when the caller names the rule, and the
+    name is part of the key.
 - The client binds the HTML with `[innerHTML]`, so Angular's sanitizer runs a second time; the
   Trusted Types CSP of R-UI-001 is the third layer. That second layer removes every `id` and `name`
   and does not know `vbscript:`; the component therefore finishes the job after binding: it drops a link
