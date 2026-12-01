@@ -1094,6 +1094,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   - **Step one of the published security fixes is done (20:45).** Three collections, each ending in questions checkable
     in Quader's code: 40, 39 and 65 questions, from 122, about 110 and 852 fixes read (the third cut to what a repository
     manager has: 798 left out by area, counted). Nothing is judged yet. Step two starts: checkers cut by Quader's areas.
+  - **Step two of the published security fixes is done (21:15): 144 questions answered by ten checkers, one per area; 25
+    gaps (9 medium, 16 low, none critical), each with who can use it, whether a default installation has it, and the proof.**
+    The classes that were critical elsewhere hold: a blob of an unreadable repository by digest, path normalization against
+    the read decision, a remote's cache key and the identity of an upstream's answer, poisoning across a virtual repository's
+    members, the address policy on every redirect hop, SQL through sort and filter parameters, the renderers after the
+    allowlist. The collection with every gap, the known gaps that are worse than their page says, the pages that say what
+    the code does not do, what is open and what holds without a test: `.dev/research/post-beta/prior-art/FINDINGS.md`; the
+    proof tests are on the checkers' branches. A red job of the day beside it: the new check of generated files failed in
+    CI because the browser tab's icon was compressed to other bytes on amd64 than on arm64 by the same Node.js; the icon is
+    now written so that the match finder has no say (reproduced and compared in an amd64 container, pixels unchanged).
+  - **The owner at 21:08: "Bitte erstmal nur sammeln und aufschreiben"** (three repair builders had been started and were
+    stopped, nothing of them landed), **and at 21:16, into the night: "immer mit 2 OPUS Agents parallel an 2 Findings zu
+    arbeiten, incl. nach main bringen die Pipeline grün bekommen"**, to go on tomorrow if the budget ends. So: two builders
+    at a time, one gap each, most severe first, each landed with its gates and its run read. Four gaps wait for the owner's
+    word because their repair is a rule of his own features (what ends a file link; what an external user's delegated
+    credentials read; whether a stored upstream credential survives a change of the URL for every role, Q-REPO-127; by what a
+    pending account is claimed at its first sign-in). Not yet written as `H-<n>` on the pages of `docs/security/`: a gap
+    that is repaired this night needs no entry, the rest get theirs when the night's repairs are counted.
+  - **Night, repairs landed** (the gap's number is the collection's):
+    - 8, a token with `admin: true` whose owner is no administrator derived a token with system items it did not itself
+      exercise: `Scope.Within` keeps the subset rule for system items whatever `admin` says (R-AUTH-027).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
